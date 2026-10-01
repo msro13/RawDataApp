@@ -1,0 +1,19 @@
+# Publishes the JavaScript on every push to main as an over-the-air update.
+# The standalone (preview) app downloads it the next time it is opened, so
+# no rebuild or reinstall is needed for code changes. Native changes (new
+# native modules, icon, app.json native settings) still need a new build
+# and a bump of "version" in app.json, which is the update runtime version.
+name: Publish update
+
+on:
+  push:
+    branches: ['main']
+
+jobs:
+  publish_update:
+    name: Publish update to the preview channel
+    type: update
+    environment: preview
+    params:
+      channel: preview
+      platform: android

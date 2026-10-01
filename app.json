@@ -4,6 +4,9 @@
     "slug": "flight-train",
     "owner": "my-team-mgl",
     "version": "1.0.0",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
     "icon": "./assets/images/icon.png",
     "orientation": "default",
     "scheme": "flighttrain",
@@ -50,6 +53,10 @@
       "eas": {
         "projectId": "51b5132e-ec05-4ecc-9bfa-8117d3aa25f1"
       }
+    },
+    "updates": {
+      "url": "https://u.expo.dev/51b5132e-ec05-4ecc-9bfa-8117d3aa25f1",
+      "fallbackToCacheTimeout": 3000
     }
   }
 }
