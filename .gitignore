@@ -40,3 +40,8 @@ yarn-error.*
 *.tsbuildinfo
 
 app-example
+
+# Airbus A350 Tutorials (confidential, never commit): images extracted from
+# the PDF for Task Sharing, and the page notes.
+assets/tutorial/
+docs/tutorial/
