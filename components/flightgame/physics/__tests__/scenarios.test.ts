@@ -1,0 +1,252 @@
+// Flight-model regression tests. Each scenario flies the real physics step at
+// 60 Hz with scripted inputs and checks the result against A350-900 targets
+// from reports/A350 flight game physics realism.md.
+//
+// Run with: npm run test:physics
+//
+// Targets that the model does not meet yet are marked `todo` with the stage
+// that fixes them; they run and report, but do not fail the suite.
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import { isa } from "../atmosphere";
+import { initialState, trimState } from "../integrator";
+import { computeILSAndBird, defaultILS } from "../ils";
+import { C, MS_TO_KT, R2D } from "../state";
+import {
+  altFt,
+  at,
+  casKt,
+  deg,
+  fly,
+  hands,
+  maxOf,
+  meanOf,
+  minOf,
+  pitchDeg,
+  speedOnElevator,
+  vsFpm,
+  window,
+  type Pilot,
+} from "./sim";
+
+const STAGE2 = { todo: "stage 2: Airbus control laws" };
+const STAGE3 = { todo: "stage 3: engines and aerodynamics" };
+const STAGE1 = { todo: "stage 1: quick bug fixes" };
+
+// Lever position of the CL (max climb) detent. A320 lever angles 0/25/35/45°
+// mapped onto 0..1 (A320-derived; the A350 uses the same detent philosophy).
+const CL_LEVER = 25 / 45;
+
+const ils = (s: ReturnType<typeof initialState>) =>
+  computeILSAndBird(s, defaultILS, defaultILS.runwayCourseRad * R2D);
+
+// Pull until the flight path reaches `gammaDeg`, then release the stick.
+function pullTo(gammaDeg: number, thrust: number): Pilot {
+  let released = false;
+  return (_t, s) => {
+    if (!released && deg(s.gamma) >= gammaDeg) released = true;
+    return { stickX: 0, stickY: released ? 0 : 0.3, thrust };
+  };
+}
+
+// Full roll until |bank| reaches `bankDeg`, then release the stick.
+function rollTo(bankDeg: number, thrust: number): Pilot {
+  let released = false;
+  return (_t, s) => {
+    if (!released && Math.abs(deg(s.phi)) >= bankDeg) released = true;
+    return { stickX: released ? 0 : 1, stickY: 0, thrust };
+  };
+}
+
+const releaseTime = (trace: ReturnType<typeof fly>) =>
+  trace.find((p) => p.i.stickX === 0 && p.i.stickY === 0)?.t ?? NaN;
+
+describe("energy and kinematics (already realistic)", () => {
+  it("trimmed level flight stays put for two minutes", () => {
+    const { state, lever } = trimState({ altFt: 10_000, casKt: 250 });
+    const trace = fly(state, hands(lever), 120);
+    const end = trace[trace.length - 1].s;
+    assert.ok(Math.abs(casKt(end) - 250) < 1, `CAS ${casKt(end)}`);
+    assert.ok(Math.abs(altFt(end) - 10_000) < 20, `alt ${altFt(end)}`);
+  });
+
+  it("idle in level flight decelerates about 1 kt/s", () => {
+    const { state } = trimState({ altFt: 3_000, casKt: 250 });
+    const trace = fly(state, hands(0), 10);
+    const decel = (casKt(trace[0].s) - casKt(at(trace, 10).s)) / 10;
+    assert.ok(decel > 0.8 && decel < 1.4, `decel ${decel.toFixed(2)} kt/s`);
+  });
+
+  it("climbing without power costs ~0.33 kt/s of TAS per degree", () => {
+    const { state, lever } = trimState({ altFt: 5_000, casKt: 250 });
+    const trace = fly(state, pullTo(6, lever), 20);
+    const tr = releaseTime(trace);
+    const seg = window(trace, tr + 0.5, tr + 4.5);
+    const measured =
+      ((seg[0].s.vTAS - seg[seg.length - 1].s.vTAS) * MS_TO_KT) / 4;
+    const expected = meanOf(
+      seg,
+      (p) => C.g * Math.sin(p.s.gamma) * MS_TO_KT
+    );
+    assert.ok(
+      Math.abs(measured / expected - 1) < 0.25,
+      `measured ${measured.toFixed(2)} vs expected ${expected.toFixed(2)} kt/s`
+    );
+  });
+
+  it("turn rate follows g·tan(bank)/V at 30° bank", () => {
+    const { state, lever } = trimState({ altFt: 5_000, casKt: 250 });
+    const trace = fly(state, rollTo(30, lever), 15);
+    const a = at(trace, 8).s;
+    const b = at(trace, 13).s;
+    const measured = deg(b.psi - a.psi) / 5;
+    const expected = deg((C.g * Math.tan(a.phi)) / a.vTAS);
+    assert.ok(
+      Math.abs(measured / expected - 1) < 0.03,
+      `${measured.toFixed(2)} vs ${expected.toFixed(2)} °/s`
+    );
+  });
+});
+
+describe("stage 1: start, ILS and ground", () => {
+  it("the start is trimmed: no pitch jump or sag", STAGE1, () => {
+    const s0 = initialState();
+    const trace = fly(s0, hands(s0.thrustCmd), 2);
+    const s2 = at(trace, 2).s;
+    assert.ok(
+      Math.abs(pitchDeg(s2) - pitchDeg(s0)) < 0.5,
+      `pitch ${pitchDeg(s0).toFixed(2)} → ${pitchDeg(s2).toFixed(2)}`
+    );
+    assert.ok(
+      Math.abs(deg(s2.gamma - s0.gamma)) < 0.3,
+      `γ ${deg(s0.gamma).toFixed(2)} → ${deg(s2.gamma).toFixed(2)}`
+    );
+  });
+
+  it("the start is on the localizer and glideslope", STAGE1, () => {
+    const d = ils(initialState());
+    assert.ok(Math.abs(d.locNorm) < 0.05, `LOC ${d.locNorm.toFixed(3)} dot`);
+    assert.ok(Math.abs(d.gsNorm) < 0.05, `G/S ${d.gsNorm.toFixed(3)} dot`);
+  });
+
+  it("hands-off from the start tracks the localizer to the runway", STAGE1, () => {
+    const s0 = initialState();
+    const trace = fly(s0, hands(s0.thrustCmd), 60);
+    const d0 = ils(s0);
+    const d60 = ils(at(trace, 60).s);
+    assert.ok(Math.abs(d60.locNorm) < 0.2, `LOC ${d60.locNorm.toFixed(2)} dot`);
+    assert.ok(
+      d60.ilsDmeNm < d0.ilsDmeNm - 2,
+      `DME ${d0.ilsDmeNm.toFixed(2)} → ${d60.ilsDmeNm.toFixed(2)} NM`
+    );
+  });
+});
+
+describe("stage 2: normal-law pitch and roll", () => {
+  it("neutral stick holds the flight path", STAGE2, () => {
+    const { state, lever } = trimState({ altFt: 5_000, casKt: 250 });
+    const trace = fly(state, pullTo(10, lever), 30);
+    const tr = releaseTime(trace);
+    const g1 = deg(at(trace, tr + 1).s.gamma);
+    const g15 = deg(at(trace, tr + 15).s.gamma);
+    assert.ok(Math.abs(g15 - g1) < 0.15, `γ ${g1.toFixed(2)} → ${g15.toFixed(2)}`);
+  });
+
+  it("full aft stick stops at +30° pitch and never slows below stall speed", STAGE2, () => {
+    const { state, lever } = trimState({ altFt: 5_000, casKt: 250 });
+    const trace = fly(state, hands(lever, 0, 1), 90);
+    const vs1g =
+      Math.sqrt((2 * state.mass * C.g) / (C.rho0 * C.S * C.CLmax)) * MS_TO_KT;
+    const eas = (p: (typeof trace)[number]) =>
+      p.s.vTAS * Math.sqrt(isa(-p.s.z).rho / C.rho0) * MS_TO_KT;
+    const maxPitch = maxOf(trace, (p) => pitchDeg(p.s));
+    const minEas = minOf(trace, eas);
+    assert.ok(maxPitch <= 30.5, `max pitch ${maxPitch.toFixed(1)}°`);
+    assert.ok(minEas >= vs1g, `min ${minEas.toFixed(0)} kt vs VS1g ${vs1g.toFixed(0)} kt`);
+  });
+
+  it("full aft stick at idle triggers alpha floor (TOGA)", STAGE2, () => {
+    const { state } = trimState({ altFt: 5_000, casKt: 250 });
+    const trace = fly(state, hands(0, 0, 1), 60);
+    const maxThrust = maxOf(trace, (p) => p.s.thrustPct);
+    assert.ok(maxThrust > 0.9, `max thrust ${(maxThrust * 100).toFixed(0)}%`);
+  });
+
+  it("released at 45° bank it rolls back to 33° and stops the descent", STAGE2, () => {
+    const { state, lever } = trimState({ altFt: 5_000, casKt: 250 });
+    const trace = fly(state, rollTo(45, lever), 50);
+    const tr = releaseTime(trace);
+    const bank = Math.abs(deg(at(trace, tr + 15).s.phi));
+    const seg = window(trace, tr, tr + 30);
+    const loss = altFt(seg[0].s) - minOf(seg, (p) => altFt(p.s));
+    const vsDrift = Math.abs(
+      vsFpm(at(trace, tr + 30).s) - vsFpm(at(trace, tr + 15).s)
+    );
+    assert.ok(bank > 32 && bank < 34, `bank ${bank.toFixed(2)}°`);
+    assert.ok(loss < 800, `altitude loss ${loss.toFixed(0)} ft`);
+    assert.ok(vsDrift < 300, `VS drift ${vsDrift.toFixed(0)} fpm`);
+  });
+
+  it("bank angle never snaps when a protection engages", STAGE2, () => {
+    const { state } = trimState({ altFt: 20_000, casKt: 320 });
+    // Hold full right roll at the 67° limit and push into an overspeed, so
+    // the high-speed protection lowers the bank limit.
+    const trace = fly(
+      state,
+      (t) => ({ stickX: 1, stickY: t < 4 ? 0 : -0.3, thrust: 1 }),
+      40
+    );
+    let maxRate = 0;
+    for (let k = 1; k < trace.length; k++) {
+      const rate = Math.abs(deg(trace[k].s.phi - trace[k - 1].s.phi)) / (1 / 60);
+      maxRate = Math.max(maxRate, rate);
+    }
+    assert.ok(maxRate < 25, `max roll rate ${maxRate.toFixed(0)}°/s`);
+  });
+
+  it("full forward stick at idle stays below VD and −15° pitch", STAGE2, () => {
+    const { state } = trimState({ altFt: 20_000, casKt: 300 });
+    const trace = fly(state, hands(0, 0, -1), 60);
+    const maxCas = maxOf(trace, (p) => casKt(p.s));
+    const maxMach = maxOf(trace, (p) => p.s.vTAS / isa(-p.s.z).a);
+    const minPitch = minOf(trace, (p) => pitchDeg(p.s));
+    assert.ok(maxCas < C.vmoKt + 30, `max CAS ${maxCas.toFixed(0)} kt`);
+    assert.ok(maxMach < 0.93, `max Mach ${maxMach.toFixed(3)}`);
+    assert.ok(minPitch >= -15.5, `min pitch ${minPitch.toFixed(1)}°`);
+  });
+});
+
+describe("stage 3: engines and performance", () => {
+  it("go-around thrust is slow at first and complete within 8 s", STAGE3, () => {
+    const { state } = trimState({ altFt: 2_000, casKt: 220 });
+    // Settle at idle, then slam the lever to TOGA.
+    const trace = fly(state, (t) => hands(t < 20 ? 0 : 1)(t, state), 45);
+    const final = at(trace, 45).s.thrustPct;
+    const f3 = at(trace, 23).s.thrustPct / final;
+    const f8 = at(trace, 28).s.thrustPct / final;
+    assert.ok(f3 < 0.35, `${(f3 * 100).toFixed(0)}% after 3 s`);
+    assert.ok(f8 >= 0.9, `${(f8 * 100).toFixed(0)}% after 8 s`);
+  });
+
+  it("TOGA climb at FL100 / 250 kt is about 3,600 fpm", STAGE3, () => {
+    const { state } = trimState({ altFt: 10_000, casKt: 250 });
+    const trace = fly(state, speedOnElevator(250, 1), 60);
+    const vs = meanOf(window(trace, 40, 60), (p) => vsFpm(p.s));
+    assert.ok(vs > 3_000 && vs < 4_300, `VS ${vs.toFixed(0)} fpm`);
+  });
+
+  it("CL climb at FL100 / 250 kt matches ~2,300 fpm", STAGE3, () => {
+    const { state } = trimState({ altFt: 10_000, casKt: 250 });
+    const trace = fly(state, speedOnElevator(250, CL_LEVER), 60);
+    const vs = meanOf(window(trace, 40, 60), (p) => vsFpm(p.s));
+    assert.ok(vs > 1_900 && vs < 2_900, `VS ${vs.toFixed(0)} fpm`);
+  });
+
+  it("CL climb near sea level matches ~3,000 fpm", STAGE3, () => {
+    const { state } = trimState({ altFt: 1_500, casKt: 250 });
+    const trace = fly(state, speedOnElevator(250, CL_LEVER), 40);
+    const vs = meanOf(window(trace, 20, 40), (p) => vsFpm(p.s));
+    assert.ok(vs > 2_500 && vs < 3_600, `VS ${vs.toFixed(0)} fpm`);
+  });
+});

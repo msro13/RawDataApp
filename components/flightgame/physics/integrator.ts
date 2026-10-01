@@ -173,6 +173,51 @@ export function initialState(): AircraftState {
   };
 }
 
+export type TrimRequest = {
+  altFt: number;
+  casKt: number;
+  gammaDeg?: number;
+  mass?: number;
+};
+
+// Steady, wings-level state on the given flight path: lift balances the
+// weight component and thrust balances drag plus the weight component along
+// the path. Returns the state and the thrust lever position that holds it.
+export function trimState(r: TrimRequest): {
+  state: AircraftState;
+  lever: number;
+} {
+  const mass = r.mass ?? C.initMass;
+  const gamma = (r.gammaDeg ?? 0) * D2R;
+  const altM = r.altFt * FT_TO_M;
+  const { rho } = isa(altM);
+  const vTAS = casToTas(r.casKt / MS_TO_KT, rho);
+  const qS = 0.5 * rho * vTAS * vTAS * C.S;
+  const W = mass * C.g;
+  const CL = (W * Math.cos(gamma)) / qS;
+  const alpha = C.alpha0 + CL / C.CLalpha;
+  const D = (C.CD0 + C.k * CL * CL) * qS;
+  const T = (D + W * Math.sin(gamma)) / Math.cos(alpha);
+  const lever = clamp(T / (C.TmaxSL * (rho / C.rho0)), 0, 1);
+  return {
+    state: {
+      x: 0,
+      y: 0,
+      z: -altM,
+      vTAS,
+      gamma,
+      psi: C.initHeadingDeg * D2R,
+      phi: 0,
+      theta: gamma + alpha,
+      alpha,
+      mass,
+      thrustCmd: lever,
+      thrustPct: lever,
+    },
+    lever,
+  };
+}
+
 export function isStalled(s: AircraftState): boolean {
   const { rho } = isa(-s.z);
   const v = Math.max(s.vTAS, 1);
