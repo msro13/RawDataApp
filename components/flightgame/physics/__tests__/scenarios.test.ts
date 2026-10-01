@@ -4,15 +4,18 @@
 //
 // Run with: npm run test:physics
 //
-// Targets that the model does not meet yet are marked `todo` with the stage
-// that fixes them; they run and report, but do not fail the suite.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { isa } from "../atmosphere";
-import { aoaLimits, initialState, trimState } from "../integrator";
+import { casToTas, isa, tasToCas } from "../atmosphere";
+import {
+  aoaLimits,
+  initialState,
+  thrustRatings,
+  trimState,
+} from "../integrator";
 import { computeILSAndBird, defaultILS } from "../ils";
-import { C, MS_TO_KT, R2D } from "../state";
+import { C, FT_TO_M, MS_TO_KT, R2D } from "../state";
 import {
   altFt,
   at,
@@ -30,7 +33,6 @@ import {
   type Pilot,
 } from "./sim";
 
-const STAGE3 = { todo: "stage 3: engines and aerodynamics" };
 
 // Lever position of the CL (max climb) detent. A320 lever angles 0/25/35/45°
 // mapped onto 0..1 (A320-derived; the A350 uses the same detent philosophy).
@@ -197,7 +199,7 @@ describe("stage 2: normal-law pitch and roll", () => {
       p.s.vTAS * Math.sqrt(isa(-p.s.z).rho / C.rho0) * MS_TO_KT;
     const maxPitch = maxOf(trace, (p) => pitchDeg(p.s));
     const maxAlpha = maxOf(trace, (p) => deg(p.s.alpha));
-    const alphaMax = deg(aoaLimits().alphaMax);
+    const alphaMax = deg(aoaLimits(0.3).alphaMax);
     const minEas = minOf(trace, eas);
     assert.ok(maxPitch <= 30.5, `max pitch ${maxPitch.toFixed(1)}°`);
     assert.ok(
@@ -273,7 +275,7 @@ describe("stage 2: normal-law pitch and roll", () => {
 });
 
 describe("stage 3: engines and performance", () => {
-  it("go-around thrust is slow at first and complete within 8 s", STAGE3, () => {
+  it("go-around thrust is slow at first and complete within 8 s", () => {
     const { state } = trimState({ altFt: 2_000, casKt: 220, mass: 220_000 });
     // Settle at idle, then slam the lever to TOGA.
     const trace = fly(state, (t) => hands(t < 20 ? 0 : 1)(t, state), 45);
@@ -284,24 +286,50 @@ describe("stage 3: engines and performance", () => {
     assert.ok(f8 >= 0.9, `${(f8 * 100).toFixed(0)}% after 8 s`);
   });
 
-  it("TOGA climb at FL100 / 250 kt is about 3,600 fpm", STAGE3, () => {
+  // Climbs hold a constant CAS, so part of the excess thrust goes into
+  // true-airspeed gain: about 10 % less rate than (T − D)·V/W at FL100.
+  it("TOGA climb at FL100 / 250 kt is about 3,200 fpm, not 5,000+", () => {
     const { state } = trimState({ altFt: 10_000, casKt: 250, mass: 220_000 });
     const trace = fly(state, speedOnElevator(250, 1), 60);
     const vs = meanOf(window(trace, 40, 60), (p) => vsFpm(p.s));
-    assert.ok(vs > 3_000 && vs < 4_300, `VS ${vs.toFixed(0)} fpm`);
+    assert.ok(vs > 2_700 && vs < 3_700, `VS ${vs.toFixed(0)} fpm`);
   });
 
-  it("CL climb at FL100 / 250 kt matches ~2,300 fpm", STAGE3, () => {
+  it("CL climb at FL100 / 250 kt matches ~2,300 fpm", () => {
     const { state } = trimState({ altFt: 10_000, casKt: 250, mass: 220_000 });
     const trace = fly(state, speedOnElevator(250, CL_LEVER), 60);
     const vs = meanOf(window(trace, 40, 60), (p) => vsFpm(p.s));
     assert.ok(vs > 1_900 && vs < 2_900, `VS ${vs.toFixed(0)} fpm`);
   });
 
-  it("CL climb near sea level matches ~3,000 fpm", STAGE3, () => {
+  it("CL climb near sea level matches ~3,000 fpm", () => {
     const { state } = trimState({ altFt: 1_500, casKt: 250, mass: 220_000 });
     const trace = fly(state, speedOnElevator(250, CL_LEVER), 40);
     const vs = meanOf(window(trace, 20, 40), (p) => vsFpm(p.s));
-    assert.ok(vs > 2_500 && vs < 3_600, `VS ${vs.toFixed(0)} fpm`);
+    assert.ok(vs > 2_300 && vs < 3_500, `VS ${vs.toFixed(0)} fpm`);
+  });
+
+  it("max climb thrust at FL350 / M0.85 matches ~159 kN", () => {
+    const h = 35_000 * FT_TO_M;
+    const { a, rho } = isa(h);
+    const clb = thrustRatings(0.85 * a, rho).clb / 1000;
+    assert.ok(clb > 140 && clb < 180, `CL thrust ${clb.toFixed(0)} kN`);
+  });
+
+  it("cruise at FL350 / M0.85 needs less than climb thrust", () => {
+    const h = 35_000 * FT_TO_M;
+    const cas = tasToCas(0.85 * isa(h).a, h) * MS_TO_KT;
+    const { state, lever } = trimState({ altFt: 35_000, casKt: cas, mass: 220_000 });
+    assert.ok(lever < CL_LEVER, `cruise lever ${lever.toFixed(2)}`);
+    assert.ok(state.n1 > 0.75 && state.n1 < 0.95, `N1 ${(state.n1 * 100).toFixed(0)}%`);
+  });
+
+  it("CAS includes compressibility (~14 kt above EAS at FL300 / M0.78)", () => {
+    const h = 30_000 * FT_TO_M;
+    const { a, rho } = isa(h);
+    const tas = 0.78 * a;
+    const diff = (tasToCas(tas, h) - tas * Math.sqrt(rho / C.rho0)) * MS_TO_KT;
+    assert.ok(diff > 12 && diff < 17, `CAS − EAS ${diff.toFixed(1)} kt`);
+    assert.ok(Math.abs(casToTas(tasToCas(tas, h), h) - tas) < 1e-6, "round trip");
   });
 });

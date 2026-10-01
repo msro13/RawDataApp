@@ -12,8 +12,9 @@ export type AircraftState = {
   alpha: number; // angle of attack, rad
   // Mass + thrust
   mass: number; // kg
-  thrustCmd: number; // 0..1, commanded
-  thrustPct: number; // 0..1, actual (lagged)
+  thrustCmd: number; // 0..1, thrust lever position
+  n1: number; // 0..1, engine spool (N1-like) state
+  thrustPct: number; // 0..1, actual thrust as a fraction of TOGA available
   // Ground contact
   onGround: boolean;
   crashed: boolean; // simulation frozen until reset
@@ -36,16 +37,42 @@ export type AircraftState = {
 export type ThrustLock = "NONE" | "A.FLOOR" | "TOGA LK";
 
 export const C = {
-  // Aero (A350-900 public-data ballparks)
-  S: 443, // wing area, m²
-  CLalpha: 5.5, // per rad
-  CLmax: 1.4, // clean
-  CD0: 0.020,
-  k: 0.043, // induced drag factor, L/D_max ≈ 17
-  alpha0: 0, // zero-lift AoA, rad
+  // Aero, clean (A350-900)
+  S: 443, // wing area, m² (official)
+  CLmax: 1.4, // clean, 1 g stall (computed / plausible)
+  CD0: 0.017, // max L/D ≈ 19.4, from a fuel-burn cross-check (estimate)
+  k: 0.039, // induced drag factor (estimate)
+  // Lift slope rises with Mach: 4.6/rad below M0.5 to 5.8/rad at M0.85
+  // (estimate), so cruise α reads 2–3°.
+  CLalphaLow: 4.6,
+  CLalphaHigh: 5.8,
+  CLalphaMachLow: 0.5,
+  CLalphaMachHigh: 0.85,
+  alpha0: (-2.5 * Math.PI) / 180, // zero-lift AoA, rad (CL0 ≈ 0.2, estimate)
 
-  // Engines (2× Trent XWB-84, SL static total)
-  TmaxSL: 750_000, // N
+  // Engines: 2 × Trent XWB-84
+  thrustStatic: 749_000, // N, static SL TOGA, 2 × 374.5 kN (official, snippet)
+  // TOGA lapse: thrustStatic·(1 − 0.00182·V + 1.8e-6·V²)·σ^0.66, V = TAS kt,
+  // capped at the quadratic's minimum (computed, OpenAP fit)
+  togaLapseA: 0.00182,
+  togaLapseB: 1.8e-6,
+  togaLapseVmaxKt: 505,
+  sigmaExp: 0.66,
+  mctFrac: 0.85, // MCT/FLX = 0.85·TOGA (official ratio, 317.6/374.5)
+  clbFrac: 0.445, // CL = max(0.445·static·σ^0.66, 0.77·TOGA), ≤ MCT (computed)
+  clbFracOfToga: 0.77,
+  // Lever detents on 0..1, from lever angles 0/25/35/45° (A320-derived)
+  leverCl: 25 / 45,
+  leverMct: 35 / 45,
+  // N1-like spool: rate-limited, thrust = TOGA·((n − 0.2)/0.8)^1.8.
+  // Flight idle to 95 % go-around thrust in ≈7.2 s (CS 25.119: ≤ 8 s);
+  // the rates are estimates.
+  n1Idle: 0.22,
+  n1Exp: 1.8,
+  n1UpRateLow: 0.07, // /s below n 0.5
+  n1UpRateMid: 0.12, // /s from 0.5 to 0.7
+  n1UpRateHigh: 0.18, // /s above 0.7
+  n1DownRate: 0.2, // /s (estimate)
 
   // Atmosphere / physics
   g: 9.80665,
@@ -57,7 +84,6 @@ export const C = {
   gammaAir: 1.4,
 
   // Control law (A350 Normal Law, FCOM-derived)
-  tauThrust: 2.0, // s, first-order thrust lag
   stickDeadband: 0.05, // both axes, rescaled so output starts at 0
 
   // Lateral law (FCOM DSC-27 extract unless noted)

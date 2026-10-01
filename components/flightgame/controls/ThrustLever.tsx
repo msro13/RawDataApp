@@ -1,5 +1,8 @@
 import React, { useMemo, useRef, useState } from "react";
-import { PanResponder, StyleSheet, View, Image } from "react-native";
+import { PanResponder, StyleSheet, Text, View, Image } from "react-native";
+import * as Haptics from "expo-haptics";
+
+import { C } from "@/components/flightgame/physics/state";
 
 type Props = {
   width: number;
@@ -7,6 +10,23 @@ type Props = {
   onChange: (t: number) => void;
   initial?: number;
 };
+
+// Airbus-style detents. The lever sticks to a detent when dragged close to
+// it, with a haptic click.
+const DETENTS = [
+  { value: 0, label: "IDLE" },
+  { value: C.leverCl, label: "CL" },
+  { value: C.leverMct, label: "MCT" },
+  { value: 1, label: "TOGA" },
+];
+const DETENT_CAPTURE = 0.03;
+
+function snapToDetent(v: number): number {
+  for (const d of DETENTS) {
+    if (Math.abs(v - d.value) < DETENT_CAPTURE) return d.value;
+  }
+  return v;
+}
 
 export default function ThrustLever({
   width,
@@ -37,7 +57,15 @@ export default function ThrustLever({
         },
         onPanResponderMove: (_e, g) => {
           const delta = -g.dy / Math.max(heightRef.current, 1);
-          const next = Math.max(0, Math.min(1, startRef.current + delta));
+          const raw = Math.max(0, Math.min(1, startRef.current + delta));
+          const next = snapToDetent(raw);
+          const prev = thrustRef.current;
+          if (
+            next !== prev &&
+            DETENTS.some((d) => d.value === next)
+          ) {
+            Haptics.selectionAsync().catch(() => {});
+          }
           thrustRef.current = next;
           setThrust(next);
           onChangeRef.current(next);
@@ -46,7 +74,8 @@ export default function ThrustLever({
     []
   );
 
-  const leverY = (1 - thrust) * (height - 56);
+  const travel = height - 56;
+  const leverY = (1 - thrust) * travel;
 
   return (
     <View
@@ -54,12 +83,17 @@ export default function ThrustLever({
       {...responder.panHandlers}
     >
       <View style={styles.track} />
-      {[0.25, 0.5, 0.75].map((p) => (
-        <View
-          key={p}
-          style={[styles.detent, { top: (1 - p) * (height - 56) + 24 }]}
-        />
-      ))}
+      {DETENTS.map((d) => {
+        const top = (1 - d.value) * travel + 24;
+        return (
+          <React.Fragment key={d.label}>
+            <View style={[styles.detent, { top }]} />
+            <Text style={[styles.detentLabel, { top: top - 6 }]}>
+              {d.label}
+            </Text>
+          </React.Fragment>
+        );
+      })}
       <View style={[styles.lever, { top: leverY }]}>
         <View style={styles.leverHandle}>
           <Image
@@ -91,7 +125,15 @@ const styles = StyleSheet.create({
     position: "absolute",
     width: 24,
     height: 2,
-    backgroundColor: "rgba(255,255,255,0.3)",
+    backgroundColor: "rgba(255,255,255,0.45)",
+  },
+  detentLabel: {
+    position: "absolute",
+    left: 2,
+    color: "rgba(255,255,255,0.6)",
+    fontSize: 9,
+    fontFamily: "Courier",
+    fontWeight: "700",
   },
   lever: {
     position: "absolute",

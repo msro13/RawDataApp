@@ -6,6 +6,7 @@ import AttitudeIndicator from "./AttitudeIndicator";
 import HeadingTape from "./HeadingTape";
 import SpeedTape from "./SpeedTape";
 import VSI from "./VSI";
+import { C } from "@/components/flightgame/physics/state";
 
 export type PFDData = {
   iasKt: number;
@@ -15,6 +16,8 @@ export type PFDData = {
   pitchDeg: number;
   bankDeg: number;
   thrustPct: number;
+  n1Pct: number;
+  thrustLever: number; // 0..1
   stalled: boolean;
   onGround: boolean;
   crashed: boolean;
@@ -56,16 +59,29 @@ export default function PFD({ width, height, data }: Props) {
       <View style={[styles.fmaRow, { height: FMA_H }]}>
         {/* No autopilot or autothrust is simulated, so only real modes show. */}
         <View style={styles.fmaCol}>
-          {data.thrustLock !== "NONE" && (
+          {data.thrustLock !== "NONE" ? (
             <View style={[styles.fmaBox, { borderColor: "#ffb300" }]}>
               <Text style={[styles.fmaText, { color: "#00ff00" }]}>
                 {data.thrustLock}
               </Text>
             </View>
-          )}
+          ) : data.thrustLever >= 1 ? (
+            <View style={styles.fmaBox}>
+              <Text style={[styles.fmaText, { color: "#ffffff" }]}>MAN TOGA</Text>
+            </View>
+          ) : data.thrustLever === C.leverMct ? (
+            <View style={styles.fmaBox}>
+              <Text style={[styles.fmaText, { color: "#ffffff" }]}>MAN MCT</Text>
+            </View>
+          ) : null}
         </View>
         <View style={styles.fmaDivider} />
-        <View style={styles.fmaCol} />
+        <View style={styles.fmaCol}>
+          <Text style={[styles.fmaText, { color: "#ffffff" }]}>N1</Text>
+          <Text style={[styles.fmaText, { color: "#00ff00" }]}>
+            {Math.round(data.n1Pct)}%
+          </Text>
+        </View>
         <View style={styles.fmaDivider} />
         <View style={styles.fmaCol} />
         <View style={styles.fmaDivider} />
@@ -198,7 +214,7 @@ const styles = StyleSheet.create({
   },
   lowEnergyBanner: {
     position: "absolute",
-    top: 12,
+    bottom: 64,
     left: "50%",
     marginLeft: -90,
     width: 180,

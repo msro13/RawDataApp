@@ -39,13 +39,24 @@ function shapeStick(v: number): number {
   return (Math.sign(v) * (a - C.stickDeadband)) / (1 - C.stickDeadband);
 }
 
+// Lift-curve slope (per rad), rising with Mach.
+export function liftSlope(mach: number): number {
+  const t = clamp(
+    (mach - C.CLalphaMachLow) / (C.CLalphaMachHigh - C.CLalphaMachLow),
+    0,
+    1
+  );
+  return C.CLalphaLow + t * (C.CLalphaHigh - C.CLalphaLow);
+}
+
 // Angle-of-attack thresholds. They are defined as CL fractions so the
 // matching speeds follow weight and load factor as on the real aircraft.
-export function aoaLimits() {
+export function aoaLimits(mach: number) {
   const clMax = C.CLmax * C.clAlphaMaxFrac;
   const clFloor = clMax * C.clFloorFrac;
   const clProt = clMax * C.clProtFrac;
-  const toAlpha = (cl: number) => C.alpha0 + cl / C.CLalpha;
+  const cla = liftSlope(mach);
+  const toAlpha = (cl: number) => C.alpha0 + cl / cla;
   return {
     clStall: C.CLmax,
     clMax,
@@ -72,24 +83,82 @@ export function step(
   return s.onGround ? groundStep(s, i, dt) : airStep(s, i, dt);
 }
 
-// Thrust: first-order lag, density lapse.
-function engines(s: AircraftState, lever: number, rho: number, dt: number) {
-  const thrustPct = lag(s.thrustPct, clamp(lever, 0, 1), C.tauThrust, dt);
-  const T = thrustPct * C.TmaxSL * (rho / C.rho0);
-  return { thrustPct, T };
+// Total thrust (N) available at the current speed and altitude for each
+// rating: TOGA, FLX/MCT and CL (max climb).
+export function thrustRatings(vTAS: number, rho: number) {
+  const vKt = Math.min(vTAS * MS_TO_KT, C.togaLapseVmaxKt);
+  const sigmaLapse = Math.pow(rho / C.rho0, C.sigmaExp);
+  const toga =
+    C.thrustStatic *
+    (1 - C.togaLapseA * vKt + C.togaLapseB * vKt * vKt) *
+    sigmaLapse;
+  const mct = C.mctFrac * toga;
+  const clb = Math.min(
+    mct,
+    Math.max(C.clbFrac * C.thrustStatic * sigmaLapse, C.clbFracOfToga * toga)
+  );
+  return { toga, mct, clb };
+}
+
+type Ratings = ReturnType<typeof thrustRatings>;
+
+// Manual thrust: the lever sets thrust linearly between the detent ratings.
+function leverThrust(lever: number, r: Ratings): number {
+  if (lever <= C.leverCl) return (lever / C.leverCl) * r.clb;
+  if (lever <= C.leverMct)
+    return r.clb + ((lever - C.leverCl) / (C.leverMct - C.leverCl)) * (r.mct - r.clb);
+  return r.mct + ((lever - C.leverMct) / (1 - C.leverMct)) * (r.toga - r.mct);
+}
+
+function leverForThrust(T: number, r: Ratings): number {
+  if (T <= r.clb) return (T / r.clb) * C.leverCl;
+  if (T <= r.mct)
+    return C.leverCl + ((T - r.clb) / (r.mct - r.clb)) * (C.leverMct - C.leverCl);
+  return C.leverMct + ((T - r.mct) / (r.toga - r.mct)) * (1 - C.leverMct);
+}
+
+// Spool state → fraction of TOGA thrust, and back.
+const thrustFraction = (n1: number) =>
+  Math.pow(Math.max(0, n1 - 0.2) / 0.8, C.n1Exp);
+const n1ForFraction = (f: number) =>
+  Math.max(C.n1Idle, 0.2 + 0.8 * Math.pow(clamp(f, 0, 1), 1 / C.n1Exp));
+
+// Engines: the lever sets a thrust target; N1 spools toward it at a
+// rate-limited, N1-dependent rate (slow at low N1, then a surge).
+function engines(
+  s: AircraftState,
+  lever: number,
+  vTAS: number,
+  rho: number,
+  dt: number
+) {
+  const r = thrustRatings(vTAS, rho);
+  const target = n1ForFraction(leverThrust(clamp(lever, 0, 1), r) / r.toga);
+  const rate =
+    target < s.n1
+      ? C.n1DownRate
+      : s.n1 < 0.5
+        ? C.n1UpRateLow
+        : s.n1 < 0.7
+          ? C.n1UpRateMid
+          : C.n1UpRateHigh;
+  const n1 = moveToward(s.n1, target, rate * dt);
+  const thrustPct = thrustFraction(n1);
+  return { n1, thrustPct, T: thrustPct * r.toga };
 }
 
 function airStep(s: AircraftState, i: Inputs, dt: number): AircraftState {
   const altitude = -s.z;
   const { rho, a } = isa(altitude);
   const v = Math.max(s.vTAS, 1);
-  const vCASKt = tasToCas(s.vTAS, rho) * MS_TO_KT;
+  const vCASKt = tasToCas(v, altitude) * MS_TO_KT;
   const vEasKt = v * Math.sqrt(rho / C.rho0) * MS_TO_KT;
   const mach = v / a;
+  const cla = liftSlope(mach);
   const W = s.mass * C.g;
   const qS = 0.5 * rho * v * v * C.S;
   const vDotKt = s.vDot * MS_TO_KT;
-  const lim = aoaLimits();
+  const lim = aoaLimits(mach);
 
   const stickX = shapeStick(i.stickX);
   const stickY = shapeStick(i.stickY);
@@ -133,9 +202,10 @@ function airStep(s: AircraftState, i: Inputs, dt: number): AircraftState {
   ) {
     thrustLock = "NONE";
   }
-  const { thrustPct, T } = engines(
+  const { n1, thrustPct, T } = engines(
     s,
     thrustLock === "NONE" ? lever : 1,
+    v,
     rho,
     dt
   );
@@ -221,7 +291,7 @@ function airStep(s: AircraftState, i: Inputs, dt: number): AircraftState {
         C.alphaProtSpeedDampDegPerKts * vDotKt * D2R -
         Math.max(0, thetaDeg - C.alphaProtPitchWashoutDeg) * D2R
     );
-    nzCmd = ((alphaCmd - C.alpha0) * C.CLalpha * qS) / W;
+    nzCmd = ((alphaCmd - C.alpha0) * cla * qS) / W;
   }
 
   // Pitch-attitude protection: nose-up authority fades over the last 5° to
@@ -245,7 +315,8 @@ function airStep(s: AircraftState, i: Inputs, dt: number): AircraftState {
 
   // α that delivers nz, never beyond α_max. A feed-forward on the speed
   // trend cancels the response lag so the flight path really is held.
-  let targetAlpha = C.alpha0 + Math.min(nz * W / Math.max(qS, 1), lim.clMax) / C.CLalpha;
+  let targetAlpha =
+    C.alpha0 + Math.min((nz * W) / Math.max(qS, 1), lim.clMax) / cla;
   targetAlpha -= C.tauPitch * 2 * (targetAlpha - C.alpha0) * (s.vDot / v);
   targetAlpha = Math.min(targetAlpha, lim.alphaMax);
   const alpha = lag(s.alpha, targetAlpha, C.tauPitch, dt);
@@ -254,7 +325,7 @@ function airStep(s: AircraftState, i: Inputs, dt: number): AircraftState {
   const speedBrakes = s.speedBrakes
     ? overspeedKt > 2 && !alphaProt
     : !alphaProt && (overspeedKt > 10 || (overspeedKt > 5 && vDotKt > 0));
-  const CL = (alpha - C.alpha0) * C.CLalpha;
+  const CL = (alpha - C.alpha0) * cla;
   const L = CL * qS;
   const CD = C.CD0 + C.k * CL * CL + (speedBrakes ? C.speedBrakeCD : 0);
   const D = CD * qS;
@@ -307,6 +378,7 @@ function airStep(s: AircraftState, i: Inputs, dt: number): AircraftState {
     alpha,
     mass: s.mass,
     thrustCmd: lever,
+    n1,
     thrustPct,
     onGround,
     crashed,
@@ -328,9 +400,9 @@ function airStep(s: AircraftState, i: Inputs, dt: number): AircraftState {
 // friction, and autobrake plus ground spoilers when the levers are at idle.
 // Lifts off once lift exceeds weight.
 function groundStep(s: AircraftState, i: Inputs, dt: number): AircraftState {
-  const { rho } = isa(0);
+  const { rho, a } = isa(0);
   const lever = clamp(i.thrust, 0, 1);
-  const { thrustPct, T } = engines(s, lever, rho, dt);
+  const { n1, thrustPct, T } = engines(s, lever, s.vTAS, rho, dt);
   const atIdle = lever <= C.idleLeverMax;
 
   const phi = moveToward(s.phi, 0, C.groundRollLevelRateDeg * D2R * dt);
@@ -343,7 +415,7 @@ function groundStep(s: AircraftState, i: Inputs, dt: number): AircraftState {
 
   const v = s.vTAS;
   const qS = 0.5 * rho * v * v * C.S;
-  const CL = (alpha - C.alpha0) * C.CLalpha;
+  const CL = (alpha - C.alpha0) * liftSlope(v / a);
   const spoilers = atIdle;
   const L = spoilers ? 0 : CL * qS;
   const D = (C.CD0 + C.k * CL * CL + (spoilers ? C.spoilerCD : 0)) * qS;
@@ -367,6 +439,7 @@ function groundStep(s: AircraftState, i: Inputs, dt: number): AircraftState {
     theta,
     alpha,
     thrustCmd: lever,
+    n1,
     thrustPct,
     onGround: L <= W,
     vDot,
@@ -416,15 +489,17 @@ export function trimState(r: TrimRequest): {
   const mass = r.mass ?? C.initMass;
   const gamma = (r.gammaDeg ?? 0) * D2R;
   const altM = r.altFt * FT_TO_M;
-  const { rho } = isa(altM);
-  const vTAS = casToTas(r.casKt / MS_TO_KT, rho);
+  const { rho, a } = isa(altM);
+  const vTAS = casToTas(r.casKt / MS_TO_KT, altM);
   const qS = 0.5 * rho * vTAS * vTAS * C.S;
   const W = mass * C.g;
   const CL = (W * Math.cos(gamma)) / qS;
-  const alpha = C.alpha0 + CL / C.CLalpha;
+  const alpha = C.alpha0 + CL / liftSlope(vTAS / a);
   const D = (C.CD0 + C.k * CL * CL) * qS;
-  const T = (D + W * Math.sin(gamma)) / Math.cos(alpha);
-  const lever = clamp(T / (C.TmaxSL * (rho / C.rho0)), 0, 1);
+  const T = Math.max(0, (D + W * Math.sin(gamma)) / Math.cos(alpha));
+  const ratings = thrustRatings(vTAS, rho);
+  const lever = clamp(leverForThrust(T, ratings), 0, 1);
+  const n1 = n1ForFraction(T / ratings.toga);
   return {
     state: {
       x: 0,
@@ -438,7 +513,8 @@ export function trimState(r: TrimRequest): {
       alpha,
       mass,
       thrustCmd: lever,
-      thrustPct: lever,
+      n1,
+      thrustPct: thrustFraction(n1),
       onGround: false,
       crashed: false,
       vDot: 0,
@@ -460,21 +536,31 @@ export function trimState(r: TrimRequest): {
 // Aerodynamic stall: only reachable outside normal law, since α is limited
 // to α_max below the stall.
 export function isStalled(s: AircraftState): boolean {
-  return !s.onGround && s.alpha >= aoaLimits().alphaStall;
+  return (
+    !s.onGround &&
+    s.alpha >= aoaLimits(s.vTAS / isa(-s.z).a).alphaStall
+  );
 }
 
-// Characteristic speeds for the speed tape, in CAS knots at the current
-// weight and altitude (1 g).
+// Characteristic speeds for the speed tape, in CAS knots. VLS is the 1 g
+// value for the weight; the α-prot and α-max speeds come from the current α
+// (V·√(CL_now / CL_threshold), A320-derived), so they move with load factor.
 export function speedTapeSpeeds(s: AircraftState) {
-  const { rho } = isa(-s.z);
-  const lim = aoaLimits();
+  const alt = -s.z;
+  const { rho, a } = isa(alt);
+  const lim = aoaLimits(s.vTAS / a);
   const toCasKt = (easMs: number) =>
-    tasToCas(easMs / Math.sqrt(rho / C.rho0), rho) * MS_TO_KT;
-  const vs1g = thresholdEas(s.mass, lim.clStall);
+    tasToCas(easMs / Math.sqrt(rho / C.rho0), alt) * MS_TO_KT;
+  const casKt = tasToCas(s.vTAS, alt) * MS_TO_KT;
+  const clNow = (s.alpha - C.alpha0) * liftSlope(s.vTAS / a);
+  const at = (cl: number) =>
+    clNow > 0.05
+      ? casKt * Math.sqrt(clNow / cl)
+      : toCasKt(thresholdEas(s.mass, cl));
   return {
-    vlsKt: toCasKt(vs1g * C.vlsFactor),
-    vAlphaProtKt: toCasKt(thresholdEas(s.mass, lim.clProt)),
-    vAlphaMaxKt: toCasKt(thresholdEas(s.mass, lim.clMax)),
+    vlsKt: toCasKt(thresholdEas(s.mass, lim.clStall) * C.vlsFactor),
+    vAlphaProtKt: at(lim.clProt),
+    vAlphaMaxKt: at(lim.clMax),
     vmaxKt: C.vmoKt,
   };
 }

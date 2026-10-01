@@ -17,7 +17,7 @@ import Sidestick, {
 import ThrustLever from "@/components/flightgame/controls/ThrustLever";
 import PFD, { type PFDData } from "@/components/flightgame/pfd/PFD";
 import { useGameLoop } from "@/components/flightgame/useGameLoop";
-import { isa, tasToCas } from "@/components/flightgame/physics/atmosphere";
+import { tasToCas } from "@/components/flightgame/physics/atmosphere";
 import {
   initialState,
   isStalled,
@@ -37,8 +37,7 @@ const HUD_EVERY_N_FRAMES = 6; // ~10 Hz UI refresh on a 60 Hz physics loop
 
 function toPFDData(s: AircraftState): PFDData {
   const altM = -s.z;
-  const { rho } = isa(altM);
-  const vCAS = tasToCas(s.vTAS, rho);
+  const vCAS = tasToCas(s.vTAS, altM);
   const vsMs = s.vTAS * Math.sin(s.gamma);
   
   const ilsData = computeILSAndBird(
@@ -55,6 +54,8 @@ function toPFDData(s: AircraftState): PFDData {
     pitchDeg: s.theta * R2D,
     bankDeg: s.phi * R2D,
     thrustPct: s.thrustPct * 100,
+    n1Pct: s.n1 * 100,
+    thrustLever: s.thrustCmd,
     stalled: isStalled(s),
     onGround: s.onGround,
     crashed: s.crashed,

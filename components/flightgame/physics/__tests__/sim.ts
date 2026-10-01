@@ -1,6 +1,6 @@
 // Scenario helpers for the physics regression tests. They drive the real
 // `step()` at the game's fixed 60 Hz timestep with scripted pilot inputs.
-import { isa, tasToCas } from "../atmosphere";
+import { tasToCas } from "../atmosphere";
 import { step, type Inputs } from "../integrator";
 import {
   type AircraftState,
@@ -53,7 +53,7 @@ export function speedOnElevator(targetKt: number, thrust: number): Pilot {
 }
 
 export const casKt = (s: AircraftState) =>
-  tasToCas(s.vTAS, isa(-s.z).rho) * MS_TO_KT;
+  tasToCas(s.vTAS, -s.z) * MS_TO_KT;
 export const altFt = (s: AircraftState) => -s.z * M_TO_FT;
 export const vsFpm = (s: AircraftState) =>
   s.vTAS * Math.sin(s.gamma) * MS_TO_FPM;
