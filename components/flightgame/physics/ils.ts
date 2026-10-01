@@ -1,5 +1,6 @@
 import type { AircraftState } from "./state";
 
+// Same NED frame as the integrator: x = North, y = East (metres).
 export type RunwayILS = {
   thresholdX_m: number;
   thresholdY_m: number;
@@ -10,8 +11,8 @@ export type RunwayILS = {
 };
 
 export const defaultILS: RunwayILS = {
-  thresholdX_m: 18520, // Exactly 10 NM
-  thresholdY_m: 0,
+  thresholdX_m: 0,
+  thresholdY_m: 18520, // Exactly 10 NM east of the start point
   runwayCourseRad: Math.PI / 2, // 90°
   thresholdElevation_m: 0,
   glidePathDeg: 3.0,
@@ -22,11 +23,11 @@ export function runwayFrame(ac: AircraftState, ils: RunwayILS) {
   const dx = ils.thresholdX_m - ac.x;
   const dy = ils.thresholdY_m - ac.y;
 
-  const dirX = Math.sin(ils.runwayCourseRad);
-  const dirY = Math.cos(ils.runwayCourseRad);
+  const dirX = Math.cos(ils.runwayCourseRad);
+  const dirY = Math.sin(ils.runwayCourseRad);
 
-  const rightX = Math.cos(ils.runwayCourseRad);
-  const rightY = -Math.sin(ils.runwayCourseRad);
+  const rightX = -Math.sin(ils.runwayCourseRad);
+  const rightY = Math.cos(ils.runwayCourseRad);
 
   const along_m = dx * dirX + dy * dirY;
   const cross_m = dx * rightX + dy * rightY; // Positive = runway is to the right

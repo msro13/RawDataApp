@@ -26,7 +26,6 @@ import {
 import { computeILSAndBird, defaultILS } from "@/components/flightgame/physics/ils";
 import type { AircraftState } from "@/components/flightgame/physics/state";
 import {
-  C,
   M_TO_FT,
   MS_TO_FPM,
   MS_TO_KT,
@@ -41,8 +40,11 @@ function toPFDData(s: AircraftState): PFDData {
   const vCAS = tasToCas(s.vTAS, rho);
   const vsMs = s.vTAS * Math.sin(s.gamma);
   
-  // Note: ILS course is 90 degrees logic (Math.PI/2)
-  const ilsData = computeILSAndBird(s, defaultILS, defaultILS.runwayCourseRad);
+  const ilsData = computeILSAndBird(
+    s,
+    defaultILS,
+    defaultILS.runwayCourseRad * R2D
+  );
 
   return {
     iasKt: vCAS * MS_TO_KT,
@@ -53,7 +55,8 @@ function toPFDData(s: AircraftState): PFDData {
     bankDeg: s.phi * R2D,
     thrustPct: s.thrustPct * 100,
     stalled: isStalled(s),
-    onGround: altM <= 0.5,
+    onGround: s.onGround,
+    crashed: s.crashed,
     ...ilsData,
   };
 }
@@ -63,8 +66,10 @@ export default function FlightGameScreen() {
   const [layout, setLayout] = useState({ w: 0, h: 0 });
 
   const stickRef = useRef<SidestickValue>({ x: 0, y: 0 });
-  const thrustRef = useRef<number>(C.initThrust);
   const stateRef = useRef<AircraftState>(initialState());
+  const thrustRef = useRef<number>(stateRef.current.thrustCmd);
+  // Remounts the thrust lever on reset so its graphic matches thrustRef.
+  const [leverKey, setLeverKey] = useState(0);
   const frameCountRef = useRef(0);
 
   const [pfdData, setPfdData] = useState<PFDData>(() =>
@@ -104,7 +109,8 @@ export default function FlightGameScreen() {
 
   const onReset = useCallback(() => {
     stateRef.current = initialState();
-    thrustRef.current = C.initThrust;
+    thrustRef.current = stateRef.current.thrustCmd;
+    setLeverKey((k) => k + 1);
     setPfdData(toPFDData(stateRef.current));
   }, []);
 
@@ -132,10 +138,11 @@ export default function FlightGameScreen() {
           <View style={styles.landscapeRoot}>
             <View style={[styles.landscapeSide, { width: landscapeSideWidth }]}>
               <ThrustLever
+                key={leverKey}
                 width={landscapeSideWidth}
                 height={layout.h * 0.8}
                 onChange={onThrustChange}
-                initial={C.initThrust}
+                initial={thrustRef.current}
               />
             </View>
             <View style={[styles.pfdArea, { width: landscapePfdWidth, height: layout.h }]}>
@@ -156,10 +163,11 @@ export default function FlightGameScreen() {
             <View style={[styles.controlsLayer, { height: portraitControlsHeight }]}>
               <View style={[styles.leverCol, { width: leverWidth }]}>
                 <ThrustLever
+                  key={leverKey}
                   width={leverWidth}
                   height={portraitControlsHeight}
                   onChange={onThrustChange}
-                  initial={C.initThrust}
+                  initial={thrustRef.current}
                 />
               </View>
               <View style={styles.spacer} />
@@ -192,22 +200,22 @@ export default function FlightGameScreen() {
           {/* Runway */}
           <View style={{
             position: "absolute",
-            left: (defaultILS.thresholdX_m / 25000) * 200,
-            top: 75 - (defaultILS.thresholdY_m / 25000) * 150,
+            left: (defaultILS.thresholdY_m / 25000) * 200,
+            top: 75 - (defaultILS.thresholdX_m / 25000) * 150,
             width: 8, height: 8, backgroundColor: "lime", borderRadius: 4, marginLeft: -4, marginTop: -4
           }} />
           {/* Aircraft */}
           <View style={{
             position: "absolute",
-            left: (s.x / 25000) * 200,
-            top: 75 - (s.y / 25000) * 150,
+            left: (s.y / 25000) * 200,
+            top: 75 - (s.x / 25000) * 150,
             width: 6, height: 6, backgroundColor: "red", borderRadius: 3, marginLeft: -3, marginTop: -3
           }} />
           {/* Heading Line */}
            <View style={{
             position: "absolute",
-            left: (s.x / 25000) * 200,
-            top: 75 - (s.y / 25000) * 150,
+            left: (s.y / 25000) * 200,
+            top: 75 - (s.x / 25000) * 150,
             width: 10, height: 10,
             transform: [
               { rotate: `${s.psi}rad` },

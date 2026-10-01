@@ -162,7 +162,7 @@ export default function AttitudeIndicator({
         <View style={[styles.ilsDot, { left: width / 2 - locHalfW / 2, top: locY }]} />
         <View style={[styles.ilsDot, { left: width / 2 + locHalfW / 2, top: locY }]} />
         <View style={[styles.ilsDot, { left: width / 2 + locHalfW, top: locY }]} />
-        {locNorm !== undefined && (
+        {locNorm !== undefined && locValid !== false && (
           <View style={[styles.locDiamond, { left: locX, top: locY }]} />
         )}
       </View>
@@ -173,7 +173,7 @@ export default function AttitudeIndicator({
         <View style={[styles.ilsDot, { top: gsCenterY - gsHalfH / 2, left: gsX }]} />
         <View style={[styles.ilsDot, { top: gsCenterY + gsHalfH / 2, left: gsX }]} />
         <View style={[styles.ilsDot, { top: gsCenterY + gsHalfH, left: gsX }]} />
-        {gsNorm !== undefined && (
+        {gsNorm !== undefined && gsValid !== false && (
           <View style={[styles.gsDiamond, { top: gsY, left: gsX }]} />
         )}
       </View>

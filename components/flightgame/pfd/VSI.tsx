@@ -16,7 +16,7 @@ function fpmToUnit(fpm: number): number {
   const a = Math.abs(fpm);
   if (a <= 2000) return s * (a / 2000) * 0.6;
   const extra = Math.min(1, (a - 2000) / (MAX_FPM - 2000));
-  return s * (0.6 + extra * 0.);
+  return s * (0.6 + extra * 0.4);
 }
 
 export default function VSI({ vsFpm, width, height }: Props) {

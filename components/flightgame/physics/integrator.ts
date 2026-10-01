@@ -1,5 +1,14 @@
 import { casToTas, isa, tasToCas } from "./atmosphere";
-import { AircraftState, C, D2R, FT_TO_M, MS_TO_KT } from "./state";
+import { defaultILS } from "./ils";
+import {
+  AircraftState,
+  C,
+  D2R,
+  FT_TO_M,
+  M_TO_FT,
+  MS_TO_FPM,
+  MS_TO_KT,
+} from "./state";
 
 export type Inputs = {
   stickX: number; // -1..1, right = +roll
@@ -9,6 +18,9 @@ export type Inputs = {
 
 const clamp = (v: number, lo: number, hi: number) =>
   Math.max(lo, Math.min(hi, v));
+
+const moveToward = (v: number, target: number, maxDelta: number) =>
+  v + clamp(target - v, -maxDelta, maxDelta);
 
 const TWO_PI = Math.PI * 2;
 const wrap2pi = (x: number) => ((x % TWO_PI) + TWO_PI) % TWO_PI;
@@ -21,16 +33,26 @@ export function step(
   i: Inputs,
   dt: number
 ): AircraftState {
+  if (s.crashed) return s;
+  return s.onGround ? groundStep(s, i, dt) : airStep(s, i, dt);
+}
+
+// Thrust: first-order lag, density lapse.
+function engines(s: AircraftState, i: Inputs, rho: number, dt: number) {
+  const thrustCmd = clamp(i.thrust, 0, 1);
+  const lagAlpha = 1 - Math.exp(-dt / C.tauThrust);
+  const thrustPct = s.thrustPct + (thrustCmd - s.thrustPct) * lagAlpha;
+  const T = thrustPct * C.TmaxSL * (rho / C.rho0);
+  return { thrustCmd, thrustPct, T };
+}
+
+function airStep(s: AircraftState, i: Inputs, dt: number): AircraftState {
   const altitude = -s.z;
   const { rho } = isa(altitude);
   const v = Math.max(s.vTAS, 1);
   const vCASKt = tasToCas(s.vTAS, rho) * MS_TO_KT;
 
-  // Thrust: first-order lag, density lapse.
-  const thrustCmd = clamp(i.thrust, 0, 1);
-  const lagAlpha = 1 - Math.exp(-dt / C.tauThrust);
-  const thrustPct = s.thrustPct + (thrustCmd - s.thrustPct) * lagAlpha;
-  const T = thrustPct * C.TmaxSL * (rho / C.rho0);
+  const { thrustCmd, thrustPct, T } = engines(s, i, rho, dt);
 
   // --- Protection flags (use prior-step α / current vCAS) ---
   const alphaMax = C.CLmax / C.CLalpha + C.alpha0;
@@ -93,7 +115,7 @@ export function step(
   const liftNeeded = nz * s.mass * C.g;
   let targetCL = liftNeeded / Math.max(qS, 1);
   if (targetCL > C.CLmax) targetCL = C.CLmax;
-  
+
   const targetAlpha = C.alpha0 + targetCL / C.CLalpha;
 
   // Airbus FBW / pitch inertia simulation: smooth alpha transitions so attitude doesn't snap abruptly
@@ -119,13 +141,6 @@ export function step(
   let gamma = s.gamma + gammaDot * dt;
   gamma = clamp(gamma, -GAMMA_LIMIT, GAMMA_LIMIT);
 
-  // Ground reaction logic
-  let z = s.z - vTAS * Math.sin(gamma) * dt;
-  if (z >= 0) {
-    z = 0;
-    if (gamma < 0) gamma = 0;
-  }
-
   // Attitude.
   let theta = gamma + alpha;
   theta = clamp(theta, C.thetaMin, C.thetaMax);
@@ -135,6 +150,19 @@ export function step(
   const vE = vTAS * Math.cos(gamma) * Math.sin(psi);
   const x = s.x + vN * dt;
   const y = s.y + vE * dt;
+  let z = s.z - vTAS * Math.sin(gamma) * dt;
+
+  // Touchdown: classify the contact, then hand over to the ground model.
+  let onGround = false;
+  let crashed = false;
+  if (z >= 0) {
+    z = 0;
+    const sinkFpm = -vTAS * Math.sin(gamma) * MS_TO_FPM;
+    crashed =
+      sinkFpm > C.crashSinkFpm || Math.abs(phi) > C.crashBankDeg * D2R;
+    onGround = !crashed;
+    gamma = 0;
+  }
 
   return {
     x,
@@ -149,28 +177,73 @@ export function step(
     mass: s.mass,
     thrustCmd,
     thrustPct,
+    onGround,
+    crashed,
   };
 }
 
-export function initialState(): AircraftState {
-  const altM = C.initAltFt * FT_TO_M;
-  const { rho } = isa(altM);
-  const vTAS = casToTas(C.initCasKt / 1.94384, rho);
-  // Start the aircraft positioned to smoothly fly the defaultILS (aligned at y=0, starting around x=0, heading 90 degrees)
+// Runway roll: wings level, pitch set by the stick (rotation / de-rotation),
+// friction, and autobrake plus ground spoilers when the levers are at idle.
+// Lifts off once lift exceeds weight.
+function groundStep(s: AircraftState, i: Inputs, dt: number): AircraftState {
+  const { rho } = isa(0);
+  const { thrustCmd, thrustPct, T } = engines(s, i, rho, dt);
+  const atIdle = thrustCmd <= C.idleLeverMax;
+
+  const phi = moveToward(s.phi, 0, C.groundRollLevelRateDeg * D2R * dt);
+  const thetaCmd = clamp(i.stickY, 0, 1) * C.rotationMaxDeg * D2R;
+  const theta = Math.max(
+    0,
+    moveToward(s.theta, thetaCmd, C.rotationRateDeg * D2R * dt)
+  );
+  const alpha = theta; // flight path is along the runway
+
+  const v = s.vTAS;
+  const qS = 0.5 * rho * v * v * C.S;
+  const CL = (alpha - C.alpha0) * C.CLalpha;
+  const spoilers = atIdle;
+  const L = spoilers ? 0 : CL * qS;
+  const D = (C.CD0 + C.k * CL * CL + (spoilers ? C.spoilerCD : 0)) * qS;
+  const W = s.mass * C.g;
+  const N = Math.max(0, W - L);
+  const brake = atIdle && v > 0.5 ? C.brakeDecel * s.mass : 0;
+  const vDot = (T * Math.cos(alpha) - D - C.muRoll * N - brake) / s.mass;
+  const vTAS = Math.max(0, v + vDot * dt);
+
+  const x = s.x + vTAS * Math.cos(s.psi) * dt;
+  const y = s.y + vTAS * Math.sin(s.psi) * dt;
+
   return {
-    x: 0,
-    y: 0,
-    z: -altM,
+    ...s,
+    x,
+    y,
+    z: 0,
     vTAS,
-    gamma: -3 * D2R,
-    psi: C.initHeadingDeg * D2R,
-    phi: 0,
-    theta: 1 * D2R,
-    alpha: 0,
-    mass: C.initMass,
-    thrustCmd: C.initThrust,
-    thrustPct: C.initThrust,
+    gamma: 0,
+    phi,
+    theta,
+    alpha,
+    thrustCmd,
+    thrustPct,
+    onGround: L <= W,
   };
+}
+
+// On the localizer and glideslope at the start point, trimmed for the
+// approach descent.
+export function initialState(): AircraftState {
+  const ils = defaultILS;
+  const distM = Math.hypot(ils.thresholdX_m, ils.thresholdY_m);
+  const altM =
+    ils.thresholdElevation_m +
+    ils.tch_m +
+    Math.tan(ils.glidePathDeg * D2R) * distM;
+  return trimState({
+    altFt: altM * M_TO_FT,
+    casKt: C.initCasKt,
+    gammaDeg: -ils.glidePathDeg,
+    mass: C.initMass,
+  }).state;
 }
 
 export type TrimRequest = {
@@ -213,12 +286,15 @@ export function trimState(r: TrimRequest): {
       mass,
       thrustCmd: lever,
       thrustPct: lever,
+      onGround: false,
+      crashed: false,
     },
     lever,
   };
 }
 
 export function isStalled(s: AircraftState): boolean {
+  if (s.onGround) return false;
   const { rho } = isa(-s.z);
   const v = Math.max(s.vTAS, 1);
   const qS = 0.5 * rho * v * v * C.S;

@@ -17,6 +17,7 @@ export type PFDData = {
   thrustPct: number;
   stalled: boolean;
   onGround: boolean;
+  crashed: boolean;
   locNorm?: number;
   gsNorm?: number;
   locValid?: boolean;
@@ -103,9 +104,15 @@ export default function PFD({ width, height, data }: Props) {
               <Text style={styles.stallText}>STALL</Text>
             </View>
           )}
-          {data.onGround && (
+          {data.onGround && !data.crashed && (
             <View style={styles.groundBanner}>
               <Text style={styles.groundText}>GROUND</Text>
+            </View>
+          )}
+          {data.crashed && (
+            <View style={styles.crashBanner}>
+              <Text style={styles.crashText}>CRASH</Text>
+              <Text style={styles.crashHint}>press ⟲ to restart</Text>
             </View>
           )}
         </View>
@@ -183,6 +190,29 @@ const styles = StyleSheet.create({
     marginLeft: -50,
     width: 100,
     alignItems: "center",
+  },
+  crashBanner: {
+    position: "absolute",
+    top: "40%",
+    left: "50%",
+    marginLeft: -90,
+    width: 180,
+    paddingVertical: 8,
+    alignItems: "center",
+    borderWidth: 2,
+    borderColor: "#ff1744",
+    backgroundColor: "rgba(0,0,0,0.75)",
+  },
+  crashText: {
+    color: "#ff1744",
+    fontSize: 24,
+    fontWeight: "900",
+    letterSpacing: 4,
+  },
+  crashHint: {
+    color: "rgba(255,255,255,0.8)",
+    fontSize: 12,
+    marginTop: 2,
   },
   groundText: {
     color: "#ffb300",

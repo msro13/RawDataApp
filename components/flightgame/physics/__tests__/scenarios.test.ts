@@ -32,7 +32,6 @@ import {
 
 const STAGE2 = { todo: "stage 2: Airbus control laws" };
 const STAGE3 = { todo: "stage 3: engines and aerodynamics" };
-const STAGE1 = { todo: "stage 1: quick bug fixes" };
 
 // Lever position of the CL (max climb) detent. A320 lever angles 0/25/35/45°
 // mapped onto 0..1 (A320-derived; the A350 uses the same detent philosophy).
@@ -110,7 +109,7 @@ describe("energy and kinematics (already realistic)", () => {
 });
 
 describe("stage 1: start, ILS and ground", () => {
-  it("the start is trimmed: no pitch jump or sag", STAGE1, () => {
+  it("the start is trimmed: no pitch jump or sag", () => {
     const s0 = initialState();
     const trace = fly(s0, hands(s0.thrustCmd), 2);
     const s2 = at(trace, 2).s;
@@ -124,13 +123,13 @@ describe("stage 1: start, ILS and ground", () => {
     );
   });
 
-  it("the start is on the localizer and glideslope", STAGE1, () => {
+  it("the start is on the localizer and glideslope", () => {
     const d = ils(initialState());
     assert.ok(Math.abs(d.locNorm) < 0.05, `LOC ${d.locNorm.toFixed(3)} dot`);
     assert.ok(Math.abs(d.gsNorm) < 0.05, `G/S ${d.gsNorm.toFixed(3)} dot`);
   });
 
-  it("hands-off from the start tracks the localizer to the runway", STAGE1, () => {
+  it("hands-off from the start tracks the localizer to the runway", () => {
     const s0 = initialState();
     const trace = fly(s0, hands(s0.thrustCmd), 60);
     const d0 = ils(s0);
@@ -140,6 +139,43 @@ describe("stage 1: start, ILS and ground", () => {
       d60.ilsDmeNm < d0.ilsDmeNm - 2,
       `DME ${d0.ilsDmeNm.toFixed(2)} → ${d60.ilsDmeNm.toFixed(2)} NM`
     );
+  });
+
+  it("a hard impact is a crash and freezes the simulation", () => {
+    const { state } = trimState({ altFt: 300, casKt: 250, gammaDeg: -6 });
+    const trace = fly(state, hands(0), 20);
+    const end = trace[trace.length - 1].s;
+    assert.ok(end.crashed, "crashed");
+    assert.equal(at(trace, 19).s.x, end.x, "frozen after the crash");
+  });
+
+  it("a gentle touchdown at idle lands and brakes to a stop", () => {
+    const { state } = trimState({ altFt: 50, casKt: 165, gammaDeg: -0.6 });
+    const trace = fly(state, hands(0), 120);
+    const end = trace[trace.length - 1].s;
+    assert.ok(end.onGround && !end.crashed, "landed");
+    assert.ok(casKt(end) < 1, `still rolling at ${casKt(end).toFixed(0)} kt`);
+  });
+
+  it("full thrust on the runway accelerates, rotates and lifts off", () => {
+    const { state } = trimState({ altFt: 0, casKt: 150 });
+    const parked = {
+      ...state,
+      z: 0,
+      vTAS: 0,
+      gamma: 0,
+      theta: 0,
+      alpha: 0,
+      onGround: true,
+    };
+    const trace = fly(
+      parked,
+      (_t, s) => ({ stickX: 0, stickY: casKt(s) > 150 ? 0.7 : 0, thrust: 1 }),
+      90
+    );
+    const end = trace[trace.length - 1].s;
+    assert.ok(!end.onGround && !end.crashed, "airborne");
+    assert.ok(altFt(end) > 200, `alt ${altFt(end).toFixed(0)} ft`);
   });
 });
 
@@ -219,7 +255,7 @@ describe("stage 2: normal-law pitch and roll", () => {
 
 describe("stage 3: engines and performance", () => {
   it("go-around thrust is slow at first and complete within 8 s", STAGE3, () => {
-    const { state } = trimState({ altFt: 2_000, casKt: 220 });
+    const { state } = trimState({ altFt: 2_000, casKt: 220, mass: 220_000 });
     // Settle at idle, then slam the lever to TOGA.
     const trace = fly(state, (t) => hands(t < 20 ? 0 : 1)(t, state), 45);
     const final = at(trace, 45).s.thrustPct;
@@ -230,21 +266,21 @@ describe("stage 3: engines and performance", () => {
   });
 
   it("TOGA climb at FL100 / 250 kt is about 3,600 fpm", STAGE3, () => {
-    const { state } = trimState({ altFt: 10_000, casKt: 250 });
+    const { state } = trimState({ altFt: 10_000, casKt: 250, mass: 220_000 });
     const trace = fly(state, speedOnElevator(250, 1), 60);
     const vs = meanOf(window(trace, 40, 60), (p) => vsFpm(p.s));
     assert.ok(vs > 3_000 && vs < 4_300, `VS ${vs.toFixed(0)} fpm`);
   });
 
   it("CL climb at FL100 / 250 kt matches ~2,300 fpm", STAGE3, () => {
-    const { state } = trimState({ altFt: 10_000, casKt: 250 });
+    const { state } = trimState({ altFt: 10_000, casKt: 250, mass: 220_000 });
     const trace = fly(state, speedOnElevator(250, CL_LEVER), 60);
     const vs = meanOf(window(trace, 40, 60), (p) => vsFpm(p.s));
     assert.ok(vs > 1_900 && vs < 2_900, `VS ${vs.toFixed(0)} fpm`);
   });
 
   it("CL climb near sea level matches ~3,000 fpm", STAGE3, () => {
-    const { state } = trimState({ altFt: 1_500, casKt: 250 });
+    const { state } = trimState({ altFt: 1_500, casKt: 250, mass: 220_000 });
     const trace = fly(state, speedOnElevator(250, CL_LEVER), 40);
     const vs = meanOf(window(trace, 20, 40), (p) => vsFpm(p.s));
     assert.ok(vs > 2_500 && vs < 3_600, `VS ${vs.toFixed(0)} fpm`);

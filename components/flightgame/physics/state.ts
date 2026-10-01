@@ -14,6 +14,9 @@ export type AircraftState = {
   mass: number; // kg
   thrustCmd: number; // 0..1, commanded
   thrustPct: number; // 0..1, actual (lagged)
+  // Ground contact
+  onGround: boolean;
+  crashed: boolean; // simulation frozen until reset
 };
 
 export const C = {
@@ -60,12 +63,21 @@ export const C = {
   vmoKt: 340, // CAS, m/s converted at use site
   vmoBiasRangeKt: 20, // CAS overshoot to ramp full nose-up bias
 
-  // Initial condition
-  initAltFt: 3184, // Puts aircraft exactly on 3.0deg glideslope at 10 NM
+  // Ground (touchdown classification thresholds are game design choices)
+  crashSinkFpm: 1000, // touchdown sink rate that counts as a crash
+  crashBankDeg: 10, // wingtip / nacelle strike at touchdown
+  rotationMaxDeg: 10, // pitch reached with full aft stick on the ground
+  rotationRateDeg: 3, // °/s, rotation and de-rotation rate
+  groundRollLevelRateDeg: 10, // °/s, wings level after touchdown
+  muRoll: 0.02, // rolling friction (computed)
+  brakeDecel: 1.2, // m/s², autobrake with levers at idle (A320-derived)
+  spoilerCD: 0.06, // ground spoiler drag increment, levers at idle (estimate)
+  idleLeverMax: 0.05, // lever below this counts as IDLE
+
+  // Initial condition: on the localizer and glideslope, 10 NM out
   initCasKt: 250,
   initHeadingDeg: 90,
-  initThrust: 0.25,
-  initMass: 220_000, // kg
+  initMass: 190_000, // kg, typical approach weight (estimate; MLW 207 t)
 };
 
 export const D2R = Math.PI / 180;
