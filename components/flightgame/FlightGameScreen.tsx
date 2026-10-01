@@ -21,6 +21,7 @@ import { isa, tasToCas } from "@/components/flightgame/physics/atmosphere";
 import {
   initialState,
   isStalled,
+  speedTapeSpeeds,
   step,
 } from "@/components/flightgame/physics/integrator";
 import { computeILSAndBird, defaultILS } from "@/components/flightgame/physics/ils";
@@ -57,6 +58,10 @@ function toPFDData(s: AircraftState): PFDData {
     stalled: isStalled(s),
     onGround: s.onGround,
     crashed: s.crashed,
+    thrustLock: s.thrustLock,
+    speedBrakes: s.speedBrakes,
+    lowEnergy: s.lowEnergy,
+    ...(s.onGround ? {} : speedTapeSpeeds(s)),
     ...ilsData,
   };
 }

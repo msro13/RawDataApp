@@ -17,7 +17,23 @@ export type AircraftState = {
   // Ground contact
   onGround: boolean;
   crashed: boolean; // simulation frozen until reset
+  // Normal-law memory
+  vDot: number; // m/s², last along-path acceleration
+  rollRate: number; // rad/s, actual roll rate (lagged demand)
+  gammaRef: number; // rad, flight path held while the pitch stick is neutral
+  pitchNeutralTime: number; // s since the pitch stick returned to neutral
+  alphaProt: boolean; // high-AoA protection: the stick commands α
+  protExitTimer: number; // s the stick has been pushed while in α-prot
+  hsp: boolean; // high-speed protection engaged
+  speedBrakes: boolean; // speedbrakes auto-extended by the HSP
+  thrustLock: ThrustLock;
+  thrustLockLever: number; // lever position when α-floor engaged
+  lowEnergy: boolean; // SPEED SPEED SPEED
 };
+
+// A.FLOOR: α-floor is commanding TOGA. TOGA LK: α is back below α-floor but
+// TOGA stays locked until the pilot moves the thrust lever.
+export type ThrustLock = "NONE" | "A.FLOOR" | "TOGA LK";
 
 export const C = {
   // Aero (A350-900 public-data ballparks)
@@ -42,26 +58,56 @@ export const C = {
 
   // Control law (A350 Normal Law, FCOM-derived)
   tauThrust: 2.0, // s, first-order thrust lag
+  stickDeadband: 0.05, // both axes, rescaled so output starts at 0
 
-  // Lateral law
-  phiHold: (33 * Math.PI) / 180, // knee for spiral stability + turn comp
+  // Lateral law (FCOM DSC-27 extract unless noted)
+  phiHold: (33 * Math.PI) / 180, // neutral spiral stability / turn comp limit
   phiMaxClean: (67 * Math.PI) / 180, // bank limit, clean
-  phiMaxProt: (45 * Math.PI) / 180, // bank limit when a protection is active
+  phiMaxProt: (45 * Math.PI) / 180, // bank limit in α-prot, HSP, nose-down prot
   rollRateMax: (15 * Math.PI) / 180, // rad/s, full sidestick
-  rollRateProt: (7.5 * Math.PI) / 180, // rad/s, under α-prot
-  rollBackTau: 4, // s, time const to roll back toward 33° beyond knee
+  rollRateProt: (7.5 * Math.PI) / 180, // rad/s, in α-prot
+  // Roll-back beyond 33°: 0 at 33°, 15°/s at 66°, 20°/s at 71° (A320-derived)
+  rollBackAt66: (15 * Math.PI) / 180,
+  rollBackAt71: (20 * Math.PI) / 180,
+  rollBackOverLimit: (15 * Math.PI) / 180, // rad/s, above an active bank limit
+  rollRateCmdMax: (20 * Math.PI) / 180, // rad/s, total roll-rate demand
+  rollTau: 0.3, // s, roll-rate response lag (estimate)
 
   // Pitch / load-factor law
-  thetaMax: (30 * Math.PI) / 180, // FCOM: +30° pitch attitude limit
-  thetaMin: (-15 * Math.PI) / 180, // FCOM: -15° pitch attitude limit
-  nzMin: -1.0, // clean FBW
-  nzMax: 2.5, // clean 
+  thetaMax: (30 * Math.PI) / 180, // +30° pitch attitude limit (FAA SC)
+  thetaMin: (-15 * Math.PI) / 180, // −15° pitch attitude limit (FAA SC)
+  // Max pitch is reduced by up to 5° between VLS+25 and VLS+5 (A320-derived)
+  thetaLowSpeedReductionDeg: 5,
+  thetaProtGPerDeg: 0.1, // g per degree inside the attitude limits (estimate)
+  nzMin: -1.0, // clean FBW (FAA SC)
+  nzMax: 2.5, // clean (FAA SC)
+  tauPitch: 0.5, // s, α response lag standing in for the short period
+  pathHoldGain: 0.3, // 1/s, restores the held flight path (estimate)
+  pathCaptureDelay: 1.0, // s after stick release before the path is captured
 
-  // α-protection
-  alphaProtFrac: 0.9, // α_prot ≈ 0.9·α_max
-  // High-speed protection
-  vmoKt: 340, // CAS, m/s converted at use site
-  vmoBiasRangeKt: 20, // CAS overshoot to ramp full nose-up bias
+  // High-AoA protection, as fractions of CL (A320-derived; A350 values are
+  // not public)
+  clAlphaMaxFrac: 0.93, // CL(α_max) / CLmax (1 g stall)
+  clFloorFrac: 0.9, // CL(α_floor) / CL(α_max)
+  clProtFrac: 0.79, // CL(α_prot) / CL(α_max)
+  vlsFactor: 1.28, // VLS / VS1g, clean (A320-derived)
+  alphaProtSpeedDampDegPerKts: 0.8, // α-prot phugoid damping (A320-derived)
+  alphaProtPitchWashoutDeg: 22.5, // α-prot command reduced above this pitch (A320-derived)
+  protExitStick: -0.5, // full exit push
+  protExitDelay: 0.5, // s of a light push to exit
+  floorMaxMach: 0.6, // α-floor inhibited above this Mach (A320-derived)
+  floorMinAltFt: 100, // α-floor inhibited below this height (A320-derived)
+  togaLkClearLever: 0.05, // lever movement that clears TOGA LK (game choice)
+
+  // High-speed protection (FAA SC / Airbus Safety First; gains estimated)
+  vmoKt: 340, // CAS, knots
+  mmo: 0.89,
+  hspTriggerKt: 10, // engages at VMO+10 kt (or MMO+0.02) ...
+  hspAnticipationS: 3, // ... earlier when accelerating
+  hspGainGPerKt: 0.03, // nose-up g per knot of predicted overspeed
+  hspMaxG: 0.75, // nose-up authority (A320-derived)
+  hspFwdFadeKt: 25, // forward stick authority gone at this predicted overspeed
+  speedBrakeCD: 0.025, // auto speedbrake drag increment (estimate)
 
   // Ground (touchdown classification thresholds are game design choices)
   crashSinkFpm: 1000, // touchdown sink rate that counts as a crash

@@ -18,6 +18,13 @@ export type PFDData = {
   stalled: boolean;
   onGround: boolean;
   crashed: boolean;
+  thrustLock: "NONE" | "A.FLOOR" | "TOGA LK";
+  speedBrakes: boolean;
+  lowEnergy: boolean;
+  vlsKt?: number;
+  vAlphaProtKt?: number;
+  vAlphaMaxKt?: number;
+  vmaxKt?: number;
   locNorm?: number;
   gsNorm?: number;
   locValid?: boolean;
@@ -47,24 +54,22 @@ export default function PFD({ width, height, data }: Props) {
   return (
     <View style={[styles.container, { width, height }]}>
       <View style={[styles.fmaRow, { height: FMA_H }]}>
+        {/* No autopilot or autothrust is simulated, so only real modes show. */}
         <View style={styles.fmaCol}>
-          <Text style={[styles.fmaText, {color: '#00ff00'}]}>SPEED</Text>
-          <Text style={[styles.fmaText, {color: '#00ffff'}]}>BTV</Text>
+          {data.thrustLock !== "NONE" && (
+            <View style={[styles.fmaBox, { borderColor: "#ffb300" }]}>
+              <Text style={[styles.fmaText, { color: "#00ff00" }]}>
+                {data.thrustLock}
+              </Text>
+            </View>
+          )}
         </View>
         <View style={styles.fmaDivider} />
-        <View style={styles.fmaCol}>
-          <View style={styles.fmaBox}>
-            <Text style={[styles.fmaText, {color: '#00ff00'}]}>G/S</Text>
-          </View>
-        </View>
+        <View style={styles.fmaCol} />
+        <View style={styles.fmaDivider} />
+        <View style={styles.fmaCol} />
         <View style={styles.fmaDivider} />
         <View style={styles.fmaCol}>
-          <Text style={[styles.fmaText, {color: '#00ff00'}]}>LOC</Text>
-        </View>
-        <View style={styles.fmaDivider} />
-        <View style={styles.fmaCol}>
-          <Text style={[styles.fmaText, {color: '#ffffff'}]}>CAT3</Text>
-          <Text style={[styles.fmaText, {color: '#ffffff'}]}>DUAL</Text>
           <View style={{flexDirection: 'row'}}>
             <Text style={[styles.fmaText, {color: '#cccccc'}]}>BARO </Text>
             <Text style={[styles.fmaText, {color: '#00ffff'}]}>528</Text>
@@ -72,14 +77,22 @@ export default function PFD({ width, height, data }: Props) {
         </View>
         <View style={styles.fmaDivider} />
         <View style={styles.fmaCol}>
-          <Text style={[styles.fmaText, {color: '#ffffff'}]}>AP1+2</Text>
-          <Text style={[styles.fmaText, {color: '#ffffff'}]}>1FD2</Text>
-          <Text style={[styles.fmaText, {color: '#ffffff'}]}>A/THR</Text>
+          {data.speedBrakes && (
+            <Text style={[styles.fmaText, { color: "#ffb300" }]}>SPD BRK</Text>
+          )}
         </View>
       </View>
 
       <View style={[styles.body, { height: bodyH }]}>
-        <SpeedTape iasKt={data.iasKt} width={SPD_W} height={bodyH} />
+        <SpeedTape
+          iasKt={data.iasKt}
+          width={SPD_W}
+          height={bodyH}
+          vlsKt={data.vlsKt}
+          vAlphaProtKt={data.vAlphaProtKt}
+          vAlphaMaxKt={data.vAlphaMaxKt}
+          vmaxKt={data.vmaxKt}
+        />
         <View style={{ width: adiW, height: bodyH }}>
           <AttitudeIndicator
             pitchDeg={data.pitchDeg}
@@ -102,6 +115,11 @@ export default function PFD({ width, height, data }: Props) {
           {data.stalled && (
             <View style={styles.stallBanner}>
               <Text style={styles.stallText}>STALL</Text>
+            </View>
+          )}
+          {data.lowEnergy && !data.stalled && (
+            <View style={styles.lowEnergyBanner}>
+              <Text style={styles.lowEnergyText}>SPEED SPEED SPEED</Text>
             </View>
           )}
           {data.onGround && !data.crashed && (
@@ -177,6 +195,22 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: "900",
     letterSpacing: 2,
+  },
+  lowEnergyBanner: {
+    position: "absolute",
+    top: 12,
+    left: "50%",
+    marginLeft: -90,
+    width: 180,
+    alignItems: "center",
+    paddingVertical: 3,
+    backgroundColor: "rgba(0,0,0,0.5)",
+  },
+  lowEnergyText: {
+    color: "#ffb300",
+    fontSize: 15,
+    fontWeight: "900",
+    letterSpacing: 1,
   },
   groundBanner: {
     position: "absolute",

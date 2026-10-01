@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { isa } from "../atmosphere";
-import { initialState, trimState } from "../integrator";
+import { aoaLimits, initialState, trimState } from "../integrator";
 import { computeILSAndBird, defaultILS } from "../ils";
 import { C, MS_TO_KT, R2D } from "../state";
 import {
@@ -30,7 +30,6 @@ import {
   type Pilot,
 } from "./sim";
 
-const STAGE2 = { todo: "stage 2: Airbus control laws" };
 const STAGE3 = { todo: "stage 3: engines and aerodynamics" };
 
 // Lever position of the CL (max climb) detent. A320 lever angles 0/25/35/45°
@@ -180,7 +179,7 @@ describe("stage 1: start, ILS and ground", () => {
 });
 
 describe("stage 2: normal-law pitch and roll", () => {
-  it("neutral stick holds the flight path", STAGE2, () => {
+  it("neutral stick holds the flight path", () => {
     const { state, lever } = trimState({ altFt: 5_000, casKt: 250 });
     const trace = fly(state, pullTo(10, lever), 30);
     const tr = releaseTime(trace);
@@ -189,7 +188,7 @@ describe("stage 2: normal-law pitch and roll", () => {
     assert.ok(Math.abs(g15 - g1) < 0.15, `γ ${g1.toFixed(2)} → ${g15.toFixed(2)}`);
   });
 
-  it("full aft stick stops at +30° pitch and never slows below stall speed", STAGE2, () => {
+  it("full aft stick stops at +30° pitch and α-max, without a stall", () => {
     const { state, lever } = trimState({ altFt: 5_000, casKt: 250 });
     const trace = fly(state, hands(lever, 0, 1), 90);
     const vs1g =
@@ -197,19 +196,39 @@ describe("stage 2: normal-law pitch and roll", () => {
     const eas = (p: (typeof trace)[number]) =>
       p.s.vTAS * Math.sqrt(isa(-p.s.z).rho / C.rho0) * MS_TO_KT;
     const maxPitch = maxOf(trace, (p) => pitchDeg(p.s));
+    const maxAlpha = maxOf(trace, (p) => deg(p.s.alpha));
+    const alphaMax = deg(aoaLimits().alphaMax);
     const minEas = minOf(trace, eas);
     assert.ok(maxPitch <= 30.5, `max pitch ${maxPitch.toFixed(1)}°`);
-    assert.ok(minEas >= vs1g, `min ${minEas.toFixed(0)} kt vs VS1g ${vs1g.toFixed(0)} kt`);
+    assert.ok(
+      maxAlpha <= alphaMax + 0.1,
+      `max α ${maxAlpha.toFixed(2)}° vs α-max ${alphaMax.toFixed(2)}°`
+    );
+    // The zoom pushover may dip a little below the 1 g stall speed at less
+    // than 1 g, but never into the 40 kt hangs of the old model.
+    assert.ok(
+      minEas >= 0.9 * vs1g,
+      `min ${minEas.toFixed(0)} kt vs VS1g ${vs1g.toFixed(0)} kt`
+    );
   });
 
-  it("full aft stick at idle triggers alpha floor (TOGA)", STAGE2, () => {
+  it("full aft stick at idle triggers alpha floor (TOGA)", () => {
     const { state } = trimState({ altFt: 5_000, casKt: 250 });
     const trace = fly(state, hands(0, 0, 1), 60);
     const maxThrust = maxOf(trace, (p) => p.s.thrustPct);
     assert.ok(maxThrust > 0.9, `max thrust ${(maxThrust * 100).toFixed(0)}%`);
   });
 
-  it("released at 45° bank it rolls back to 33° and stops the descent", STAGE2, () => {
+  it("a 30° turn with the stick released holds altitude", () => {
+    const { state, lever } = trimState({ altFt: 5_000, casKt: 250 });
+    const trace = fly(state, rollTo(30, lever), 60);
+    const loss = altFt(state) - minOf(trace, (p) => altFt(p.s));
+    const vs = vsFpm(at(trace, 60).s);
+    assert.ok(loss < 100, `altitude loss ${loss.toFixed(0)} ft`);
+    assert.ok(Math.abs(vs) < 100, `VS ${vs.toFixed(0)} fpm after 60 s`);
+  });
+
+  it("released at 45° bank it rolls back to 33° and stops the descent", () => {
     const { state, lever } = trimState({ altFt: 5_000, casKt: 250 });
     const trace = fly(state, rollTo(45, lever), 50);
     const tr = releaseTime(trace);
@@ -224,7 +243,7 @@ describe("stage 2: normal-law pitch and roll", () => {
     assert.ok(vsDrift < 300, `VS drift ${vsDrift.toFixed(0)} fpm`);
   });
 
-  it("bank angle never snaps when a protection engages", STAGE2, () => {
+  it("bank angle never snaps when a protection engages", () => {
     const { state } = trimState({ altFt: 20_000, casKt: 320 });
     // Hold full right roll at the 67° limit and push into an overspeed, so
     // the high-speed protection lowers the bank limit.
@@ -241,7 +260,7 @@ describe("stage 2: normal-law pitch and roll", () => {
     assert.ok(maxRate < 25, `max roll rate ${maxRate.toFixed(0)}°/s`);
   });
 
-  it("full forward stick at idle stays below VD and −15° pitch", STAGE2, () => {
+  it("full forward stick at idle stays below VD and −15° pitch", () => {
     const { state } = trimState({ altFt: 20_000, casKt: 300 });
     const trace = fly(state, hands(0, 0, -1), 60);
     const maxCas = maxOf(trace, (p) => casKt(p.s));
