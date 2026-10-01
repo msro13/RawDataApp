@@ -18,6 +18,9 @@ export type AircraftState = {
   // Ground contact
   onGround: boolean;
   crashed: boolean; // simulation frozen until reset
+  // Sidestick position after the rate limit (raw −1..1, before shaping)
+  stickX: number;
+  stickY: number;
   // Normal-law memory
   vDot: number; // m/s², last along-path acceleration
   rollRate: number; // rad/s, actual roll rate (lagged demand)
@@ -85,6 +88,10 @@ export const C = {
 
   // Control law (A350 Normal Law, FCOM-derived)
   stickDeadband: 0.05, // both axes, rescaled so output starts at 0
+  // Non-linear stick gearing, like the Airbus sidestick: output =
+  // (1 − e)·x + e·x³, so half deflection gives ~24 % authority (estimate).
+  stickExpo: 0.7,
+  stickRate: 4, // /s, stick position rate limit; no steps on grab/release (A320-derived)
 
   // Lateral law (FCOM DSC-27 extract unless noted)
   phiHold: (33 * Math.PI) / 180, // neutral spiral stability / turn comp limit
@@ -146,8 +153,10 @@ export const C = {
   spoilerCD: 0.06, // ground spoiler drag increment, levers at idle (estimate)
   idleLeverMax: 0.05, // lever below this counts as IDLE
 
-  // Initial condition: on the localizer and glideslope, 10 NM out
-  initCasKt: 250,
+  // Initial condition: level on the localizer at 3,000 ft and 210 kt,
+  // 12 NM out and below the glideslope, which is intercepted at ~9.3 NM
+  initAltFt: 3000,
+  initCasKt: 210,
   initHeadingDeg: 90,
   initMass: 190_000, // kg, typical approach weight (estimate; MLW 207 t)
 };

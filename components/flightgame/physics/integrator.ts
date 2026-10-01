@@ -1,5 +1,4 @@
 import { casToTas, isa, tasToCas } from "./atmosphere";
-import { defaultILS } from "./ils";
 import {
   AircraftState,
   C,
@@ -32,11 +31,23 @@ const wrap2pi = (x: number) => ((x % TWO_PI) + TWO_PI) % TWO_PI;
 // Numeric guard only; the pitch-attitude protection keeps γ far inside it.
 const GAMMA_LIMIT = 60 * D2R;
 
-// Dead band with the output rescaled so it starts from zero at the edge.
+// Dead band (output rescaled to start from zero at its edge), then the
+// non-linear gearing: fine control near neutral, full authority at the stop.
 function shapeStick(v: number): number {
   const a = Math.abs(clamp(v, -1, 1));
   if (a < C.stickDeadband) return 0;
-  return (Math.sign(v) * (a - C.stickDeadband)) / (1 - C.stickDeadband);
+  const x = (Math.sign(v) * (a - C.stickDeadband)) / (1 - C.stickDeadband);
+  return (1 - C.stickExpo) * x + C.stickExpo * x * x * x;
+}
+
+// The stick position moves at a limited rate, so grabbing or releasing it
+// never steps the command.
+function rateLimitStick(s: AircraftState, i: Inputs, dt: number) {
+  const maxDelta = C.stickRate * dt;
+  return {
+    stickX: moveToward(s.stickX, clamp(i.stickX, -1, 1), maxDelta),
+    stickY: moveToward(s.stickY, clamp(i.stickY, -1, 1), maxDelta),
+  };
 }
 
 // Lift-curve slope (per rad), rising with Mach.
@@ -160,8 +171,9 @@ function airStep(s: AircraftState, i: Inputs, dt: number): AircraftState {
   const vDotKt = s.vDot * MS_TO_KT;
   const lim = aoaLimits(mach);
 
-  const stickX = shapeStick(i.stickX);
-  const stickY = shapeStick(i.stickY);
+  const stickPos = rateLimitStick(s, i, dt);
+  const stickX = shapeStick(stickPos.stickX);
+  const stickY = shapeStick(stickPos.stickY);
   const lever = clamp(i.thrust, 0, 1);
   const thetaDeg = (s.gamma + s.alpha) * R2D;
 
@@ -382,6 +394,7 @@ function airStep(s: AircraftState, i: Inputs, dt: number): AircraftState {
     thrustPct,
     onGround,
     crashed,
+    ...stickPos,
     vDot,
     rollRate,
     gammaRef: onGround ? 0 : gammaRef,
@@ -406,7 +419,8 @@ function groundStep(s: AircraftState, i: Inputs, dt: number): AircraftState {
   const atIdle = lever <= C.idleLeverMax;
 
   const phi = moveToward(s.phi, 0, C.groundRollLevelRateDeg * D2R * dt);
-  const thetaCmd = clamp(i.stickY, 0, 1) * C.rotationMaxDeg * D2R;
+  const stickPos = rateLimitStick(s, i, dt);
+  const thetaCmd = clamp(stickPos.stickY, 0, 1) * C.rotationMaxDeg * D2R;
   const theta = Math.max(
     0,
     moveToward(s.theta, thetaCmd, C.rotationRateDeg * D2R * dt)
@@ -442,6 +456,7 @@ function groundStep(s: AircraftState, i: Inputs, dt: number): AircraftState {
     n1,
     thrustPct,
     onGround: L <= W,
+    ...stickPos,
     vDot,
     rollRate: 0,
     gammaRef: 0,
@@ -455,19 +470,12 @@ function groundStep(s: AircraftState, i: Inputs, dt: number): AircraftState {
   };
 }
 
-// On the localizer and glideslope at the start point, trimmed for the
-// approach descent.
+// Level on the localizer below the glideslope, as on a real ILS intercept,
+// trimmed at the initial speed.
 export function initialState(): AircraftState {
-  const ils = defaultILS;
-  const distM = Math.hypot(ils.thresholdX_m, ils.thresholdY_m);
-  const altM =
-    ils.thresholdElevation_m +
-    ils.tch_m +
-    Math.tan(ils.glidePathDeg * D2R) * distM;
   return trimState({
-    altFt: altM * M_TO_FT,
+    altFt: C.initAltFt,
     casKt: C.initCasKt,
-    gammaDeg: -ils.glidePathDeg,
     mass: C.initMass,
   }).state;
 }
@@ -517,6 +525,8 @@ export function trimState(r: TrimRequest): {
       thrustPct: thrustFraction(n1),
       onGround: false,
       crashed: false,
+      stickX: 0,
+      stickY: 0,
       vDot: 0,
       rollRate: 0,
       gammaRef: gamma,

@@ -124,10 +124,28 @@ describe("stage 1: start, ILS and ground", () => {
     );
   });
 
-  it("the start is on the localizer and glideslope", () => {
-    const d = ils(initialState());
+  it("the start is level on the localizer, below the glideslope", () => {
+    const s0 = initialState();
+    const d = ils(s0);
     assert.ok(Math.abs(d.locNorm) < 0.05, `LOC ${d.locNorm.toFixed(3)} dot`);
-    assert.ok(Math.abs(d.gsNorm) < 0.05, `G/S ${d.gsNorm.toFixed(3)} dot`);
+    assert.ok(d.gsNorm > 0.5, `G/S ${d.gsNorm.toFixed(2)} dot (fly up)`);
+    assert.equal(s0.gamma, 0, "level");
+    assert.ok(Math.abs(casKt(s0) - C.initCasKt) < 0.5, `CAS ${casKt(s0)}`);
+  });
+
+  it("flown level, the glideslope centres about 9.3 NM out", () => {
+    const s0 = initialState();
+    const trace = fly(s0, hands(s0.thrustCmd), 120);
+    const capture = trace.find((p) => ils(p.s).gsNorm <= 0);
+    assert.ok(capture, "glideslope never centred");
+    const dme = ils(capture.s).ilsDmeNm;
+    assert.ok(Math.abs(dme - 9.3) < 0.3, `centred at ${dme.toFixed(2)} NM`);
+  });
+
+  it("thrust to idle from the start slows the aircraft ~1 kt/s", () => {
+    const trace = fly(initialState(), hands(0), 30);
+    const loss = casKt(trace[0].s) - casKt(at(trace, 30).s);
+    assert.ok(loss > 22 && loss < 40, `lost ${loss.toFixed(0)} kt in 30 s`);
   });
 
   it("hands-off from the start tracks the localizer to the runway", () => {
@@ -181,6 +199,21 @@ describe("stage 1: start, ILS and ground", () => {
 });
 
 describe("stage 2: normal-law pitch and roll", () => {
+  it("half stick deflection gives about a quarter of the roll rate", () => {
+    const { state, lever } = trimState({ altFt: 5_000, casKt: 250 });
+    const trace = fly(state, hands(lever, 0.5), 3);
+    const rate = deg(at(trace, 3).s.rollRate);
+    assert.ok(rate > 2.5 && rate < 4.5, `${rate.toFixed(1)}°/s at half stick`);
+  });
+
+  it("grabbing full stick ramps in instead of stepping", () => {
+    const { state, lever } = trimState({ altFt: 5_000, casKt: 250 });
+    const trace = fly(state, hands(lever, 0, 1), 1);
+    const pos = at(trace, 0.1).s.stickY;
+    assert.ok(pos <= 0.45, `stick at ${pos.toFixed(2)} after 0.1 s`);
+    assert.ok(at(trace, 0.5).s.stickY === 1, "full after 0.5 s");
+  });
+
   it("neutral stick holds the flight path", () => {
     const { state, lever } = trimState({ altFt: 5_000, casKt: 250 });
     const trace = fly(state, pullTo(10, lever), 30);

@@ -12,7 +12,7 @@ export type RunwayILS = {
 
 export const defaultILS: RunwayILS = {
   thresholdX_m: 0,
-  thresholdY_m: 18520, // Exactly 10 NM east of the start point
+  thresholdY_m: 12 * 1852, // 12 NM east of the start point
   runwayCourseRad: Math.PI / 2, // 90°
   thresholdElevation_m: 0,
   glidePathDeg: 3.0,
@@ -109,6 +109,6 @@ export function computeILSAndBird(
     birdTrackDeg,
     ilsDmeNm,
     locValid: along_m > 0,
-    gsValid: along_m > 926 && along_m < 22224, // valid from ~0.5 NM to 12 NM
+    gsValid: along_m > 926 && along_m < 15 * 1852, // ~0.5 NM to 15 NM
   };
 }

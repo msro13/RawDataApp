@@ -12,12 +12,15 @@ type Props = {
 };
 
 const CENTERING_RETURN = true;
+// Thumb travel (dp) for full deflection: twice the stick's radius, so small
+// thumb movements give small commands.
+const TRAVEL_PER_SIZE = 1.0;
 
 export default function Sidestick({ size, onChange }: Props) {
   const [value, setValue] = useState<SidestickValue>({ x: 0, y: 0 });
 
-  const halfRef = useRef(size / 2);
-  halfRef.current = size / 2;
+  const travelRef = useRef(size * TRAVEL_PER_SIZE);
+  travelRef.current = size * TRAVEL_PER_SIZE;
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
 
@@ -28,9 +31,9 @@ export default function Sidestick({ size, onChange }: Props) {
       onChangeRef.current(next);
       return;
     }
-    const half = Math.max(halfRef.current, 1);
-    const x = Math.max(-1, Math.min(1, dx / half));
-    const y = Math.max(-1, Math.min(1, dy / half));
+    const travel = Math.max(travelRef.current, 1);
+    const x = Math.max(-1, Math.min(1, dx / travel));
+    const y = Math.max(-1, Math.min(1, dy / travel));
     const next = { x, y };
     setValue(next);
     onChangeRef.current(next);
