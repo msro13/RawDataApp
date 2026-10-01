@@ -4,18 +4,20 @@
     "slug": "flight-train",
     "owner": "my-team-mgl",
     "version": "1.0.0",
+    "icon": "./assets/images/icon.png",
     "orientation": "default",
     "scheme": "flighttrain",
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.msro13.flighttrain",
-      "icon": "./assets/icon.icon"
+      "icon": "./assets/images/icon.png"
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
-        "backgroundColor": "#ffffff"
+        "backgroundImage": "./assets/images/adaptive-icon-background.png",
+        "backgroundColor": "#0E1219"
       },
       "package": "com.msro13.flighttrain"
     },
