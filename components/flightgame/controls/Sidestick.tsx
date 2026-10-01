@@ -1,5 +1,6 @@
 import React, { useMemo, useRef, useState } from "react";
-import { PanResponder, StyleSheet, View, Image } from "react-native";
+import { StyleSheet, View, Image } from "react-native";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
 
 export type SidestickValue = {
   x: number;
@@ -39,20 +40,16 @@ export default function Sidestick({ size, onChange }: Props) {
     onChangeRef.current(next);
   };
 
-  const responder = useMemo(
+  // Gesture handler (not PanResponder) so the stick and thrust lever can be
+  // held at the same time: PanResponder allows only one responder app-wide.
+  const pan = useMemo(
     () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => true,
-        onStartShouldSetPanResponderCapture: () => true,
-        onMoveShouldSetPanResponder: () => true,
-        onMoveShouldSetPanResponderCapture: () => true,
-        onPanResponderTerminationRequest: () => false,
-        onShouldBlockNativeResponder: () => true,
-        onPanResponderGrant: (_e, g) => update(g.dx, g.dy, false),
-        onPanResponderMove: (_e, g) => update(g.dx, g.dy, false),
-        onPanResponderRelease: (_e, g) => update(g.dx, g.dy, true),
-        onPanResponderTerminate: (_e, g) => update(g.dx, g.dy, true),
-      }),
+      Gesture.Pan()
+        .runOnJS(true)
+        .minDistance(0)
+        .onBegin(() => update(0, 0, false))
+        .onUpdate((e) => update(e.translationX, e.translationY, false))
+        .onFinalize(() => update(0, 0, true)),
     []
   );
 
@@ -61,25 +58,24 @@ export default function Sidestick({ size, onChange }: Props) {
   const knobY = value.y * knobOffset;
 
   return (
-    <View
-      style={[styles.zone, { width: size, height: size }]}
-      {...responder.panHandlers}
-    >
-      <View style={styles.ring} />
-      <View style={styles.crossH} />
-      <View style={styles.crossV} />
-      <View
-        style={[
-          styles.knob,
-          { transform: [{ translateX: knobX }, { translateY: knobY }] },
-        ]}
-      >
-        <Image
-          source={require("@/components/flightgame/controls/sidestick.png")}
-          style={{ width: "100%", height: "100%", resizeMode: "contain" }}
-        />
+    <GestureDetector gesture={pan}>
+      <View style={[styles.zone, { width: size, height: size }]}>
+        <View style={styles.ring} />
+        <View style={styles.crossH} />
+        <View style={styles.crossV} />
+        <View
+          style={[
+            styles.knob,
+            { transform: [{ translateX: knobX }, { translateY: knobY }] },
+          ]}
+        >
+          <Image
+            source={require("@/components/flightgame/controls/sidestick.png")}
+            style={{ width: "100%", height: "100%", resizeMode: "contain" }}
+          />
+        </View>
       </View>
-    </View>
+    </GestureDetector>
   );
 }
 

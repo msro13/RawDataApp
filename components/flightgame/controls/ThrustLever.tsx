@@ -1,6 +1,7 @@
 import React, { useMemo, useRef, useState } from "react";
-import { PanResponder, StyleSheet, Text, View, Image } from "react-native";
+import { StyleSheet, Text, View, Image } from "react-native";
 import * as Haptics from "expo-haptics";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
 
 import { C } from "@/components/flightgame/physics/state";
 
@@ -43,20 +44,18 @@ export default function ThrustLever({
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
 
-  const responder = useMemo(
+  // Gesture handler (not PanResponder) so the lever and sidestick can be
+  // held at the same time: PanResponder allows only one responder app-wide.
+  const pan = useMemo(
     () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => true,
-        onStartShouldSetPanResponderCapture: () => true,
-        onMoveShouldSetPanResponder: () => true,
-        onMoveShouldSetPanResponderCapture: () => true,
-        onPanResponderTerminationRequest: () => false,
-        onShouldBlockNativeResponder: () => true,
-        onPanResponderGrant: () => {
+      Gesture.Pan()
+        .runOnJS(true)
+        .minDistance(0)
+        .onBegin(() => {
           startRef.current = thrustRef.current;
-        },
-        onPanResponderMove: (_e, g) => {
-          const delta = -g.dy / Math.max(heightRef.current, 1);
+        })
+        .onUpdate((e) => {
+          const delta = -e.translationY / Math.max(heightRef.current, 1);
           const raw = Math.max(0, Math.min(1, startRef.current + delta));
           const next = snapToDetent(raw);
           const prev = thrustRef.current;
@@ -69,8 +68,7 @@ export default function ThrustLever({
           thrustRef.current = next;
           setThrust(next);
           onChangeRef.current(next);
-        },
-      }),
+        }),
     []
   );
 
@@ -78,31 +76,30 @@ export default function ThrustLever({
   const leverY = (1 - thrust) * travel;
 
   return (
-    <View
-      style={[styles.zone, { width, height }]}
-      {...responder.panHandlers}
-    >
-      <View style={styles.track} />
-      {DETENTS.map((d) => {
-        const top = (1 - d.value) * travel + 24;
-        return (
-          <React.Fragment key={d.label}>
-            <View style={[styles.detent, { top }]} />
-            <Text style={[styles.detentLabel, { top: top - 6 }]}>
-              {d.label}
-            </Text>
-          </React.Fragment>
-        );
-      })}
-      <View style={[styles.lever, { top: leverY }]}>
-        <View style={styles.leverHandle}>
-          <Image
-            source={require("@/components/flightgame/controls/thrust.png")}
-            style={{ width: "100%", height: "100%", resizeMode: "contain" }}
-          />
+    <GestureDetector gesture={pan}>
+      <View style={[styles.zone, { width, height }]}>
+        <View style={styles.track} />
+        {DETENTS.map((d) => {
+          const top = (1 - d.value) * travel + 24;
+          return (
+            <React.Fragment key={d.label}>
+              <View style={[styles.detent, { top }]} />
+              <Text style={[styles.detentLabel, { top: top - 6 }]}>
+                {d.label}
+              </Text>
+            </React.Fragment>
+          );
+        })}
+        <View style={[styles.lever, { top: leverY }]}>
+          <View style={styles.leverHandle}>
+            <Image
+              source={require("@/components/flightgame/controls/thrust.png")}
+              style={{ width: "100%", height: "100%", resizeMode: "contain" }}
+            />
+          </View>
         </View>
       </View>
-    </View>
+    </GestureDetector>
   );
 }
 
