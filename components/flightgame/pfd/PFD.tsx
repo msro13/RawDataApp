@@ -47,7 +47,7 @@ const FMA_H = 68;
 const HDG_H = 50;
 const SPD_W = 64;
 const ALT_W = 72;
-const VSI_W = 28;
+const VSI_W = 44;
 
 export default function PFD({ width, height, data }: Props) {
   const bodyH = Math.max(0, height - FMA_H);
@@ -151,7 +151,7 @@ export default function PFD({ width, height, data }: Props) {
           )}
         </View>
         <AltitudeTape altFt={data.altFt} width={ALT_W} height={bodyH} />
-        <VSI vsFpm={data.vsFpm} width={VSI_W} height={bodyH} />
+        <VSI vsFpm={data.vsFpm} altFt={data.altFt} width={VSI_W} height={bodyH} />
       </View>
     </View>
   );

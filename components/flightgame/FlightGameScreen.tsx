@@ -9,6 +9,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import Constants from "expo-constants";
 import { useRouter } from "expo-router";
 
 import Sidestick, {
@@ -34,6 +35,8 @@ import {
 } from "@/components/flightgame/physics/state";
 
 const HUD_EVERY_N_FRAMES = 6; // ~10 Hz UI refresh on a 60 Hz physics loop
+const CODE_VERSION =
+  (Constants.expoConfig?.extra?.gitCommit as string | undefined) ?? "dev";
 
 function toPFDData(s: AircraftState): PFDData {
   const altM = -s.z;
@@ -232,6 +235,7 @@ export default function FlightGameScreen() {
           }}>
             <View style={{ width: 2, height: 10, backgroundColor: "red" }} />
           </View>
+          <Text style={styles.codeVersion}>code {CODE_VERSION}</Text>
         </View>
       </View>
     </SafeAreaView>
@@ -318,6 +322,14 @@ const styles = StyleSheet.create({
     color: "#fff",
     fontSize: 18,
     fontWeight: "bold",
+  },
+  codeVersion: {
+    position: "absolute",
+    left: 4,
+    bottom: 2,
+    color: "rgba(255,255,255,0.5)",
+    fontSize: 9,
+    fontFamily: "Courier",
   },
   navMap: {
     position: 'absolute',

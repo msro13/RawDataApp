@@ -3,62 +3,143 @@ import { StyleSheet, Text, View } from "react-native";
 
 type Props = {
   vsFpm: number;
+  altFt: number; // height above the runway, for the amber thresholds
   width: number;
   height: number;
 };
 
+// Airbus vertical speed scale: ±6,000 fpm, non-linear so the needle is
+// precise near zero. Position as a fraction of the half-height:
+// 1,000 fpm → 0.55, 2,000 → 0.77, 6,000 → 1.0 (measured from the A320/A350
+// PFD layout).
 const MAX_FPM = 6000;
+const MARGIN = 10;
+const SCALE: [number, number][] = [
+  [0, 0],
+  [1000, 0.55],
+  [2000, 0.77],
+  [MAX_FPM, 1],
+];
 
-// Non-linear scale: compressed beyond 2000 fpm so the needle is precise
-// around cruise but still has range up/down to ±6000.
-function fpmToUnit(fpm: number): number {
-  const s = Math.sign(fpm);
-  const a = Math.abs(fpm);
-  if (a <= 2000) return s * (a / 2000) * 0.6;
-  const extra = Math.min(1, (a - 2000) / (MAX_FPM - 2000));
-  return s * (0.6 + extra * 0.4);
+export function fpmToUnit(fpm: number): number {
+  const a = Math.min(Math.abs(fpm), MAX_FPM);
+  for (let k = 1; k < SCALE.length; k++) {
+    const [v1, u1] = SCALE[k];
+    if (a <= v1) {
+      const [v0, u0] = SCALE[k - 1];
+      return Math.sign(fpm) * (u0 + ((a - v0) / (v1 - v0)) * (u1 - u0));
+    }
+  }
+  return Math.sign(fpm);
 }
 
-export default function VSI({ vsFpm, width, height }: Props) {
-  const u = fpmToUnit(vsFpm); // -1..1
-  const half = height / 2;
-  const needleY = half - u * (half - 8);
-  const showReadout = Math.abs(vsFpm) >= 100;
+// Green normally; amber beyond the scale or when sinking fast close to the
+// ground (Airbus thresholds).
+function isAmber(fpm: number, altFt: number): boolean {
+  return (
+    Math.abs(fpm) > MAX_FPM ||
+    (fpm < -2000 && altFt < 2500) ||
+    (fpm < -1200 && altFt < 1000)
+  );
+}
+
+const LABELLED = [1, 2, 6]; // thousands of fpm
+const SMALL = [0.5, 1.5];
+const TICK_X = 11;
+const TIP_X = 18; // needle tip, just right of the ticks
+const PIVOT_OUTSIDE = 34; // needle pivot, this far right of the scale
+
+export default function VSI({ vsFpm, altFt, width, height }: Props) {
+  const half = height / 2 - MARGIN;
+  const cy = height / 2;
+  const yOf = (fpm: number) => cy - fpmToUnit(fpm) * half;
+
+  // The needle points from a pivot off the right of the scale to the
+  // speed on the scale; only the part over the scale is visible.
+  const tipY = yOf(vsFpm);
+  const pivotX = width + PIVOT_OUTSIDE;
+  const dx = pivotX - TIP_X;
+  const dy = cy - tipY;
+  const len = Math.hypot(dx, dy);
+  const angle = Math.atan2(dy, dx);
+  const color = isAmber(vsFpm, altFt) ? "#ffb300" : "#00ff00";
+  const showReadout = Math.abs(vsFpm) >= 200;
+
+  // Narrower above ±1,500 fpm, as on the real scale.
+  const taperH = (1 - fpmToUnit(1500)) * half + MARGIN;
+  const taperW = width * 0.35;
 
   return (
     <View style={[styles.wrap, { width, height }]}>
-      {[2, 1, -1, -2].map((m) => {
-        const y = half - fpmToUnit(m * 1000) * (half - 8);
-        return (
-          <View key={m} style={[styles.tick, { top: y - 1 }]} />
-        );
-      })}
-      {[6, -6].map((m) => {
-        const y = half - fpmToUnit(m * 1000) * (half - 8);
-        return (
-          <View
-            key={m}
-            style={[styles.tick, { top: y - 1, width: 6 }]}
-          />
-        );
-      })}
-      <Text style={[styles.edgeLabel, { top: 2 }]}>6</Text>
-      <Text style={[styles.edgeLabel, { bottom: 2 }]}>6</Text>
+      <View style={styles.body} />
+      <View
+        style={[
+          styles.cut,
+          {
+            top: 0,
+            borderTopWidth: taperH,
+            borderLeftWidth: taperW,
+            borderTopColor: "#000",
+          },
+        ]}
+      />
+      <View
+        style={[
+          styles.cut,
+          {
+            bottom: 0,
+            borderBottomWidth: taperH,
+            borderLeftWidth: taperW,
+            borderBottomColor: "#000",
+          },
+        ]}
+      />
 
-      <View style={[styles.needle, { top: needleY - 1 }]} />
+      {LABELLED.flatMap((k) => [k, -k]).map((k) => {
+        const y = yOf(k * 1000);
+        return (
+          <React.Fragment key={k}>
+            <Text style={[styles.label, { top: y - 7 }]}>{Math.abs(k)}</Text>
+            <View style={[styles.tick, { top: y - 1, width: 5 }]} />
+          </React.Fragment>
+        );
+      })}
+      {SMALL.flatMap((k) => [k, -k]).map((k) => (
+        <View
+          key={k}
+          style={[styles.tick, { top: yOf(k * 1000) - 1, width: 3 }]}
+        />
+      ))}
+
+      <View
+        style={[
+          styles.needle,
+          {
+            left: TIP_X,
+            top: tipY - 1.5,
+            width: len,
+            backgroundColor: color,
+            transform: [
+              { translateX: -len / 2 },
+              { rotate: `${angle}rad` },
+              { translateX: len / 2 },
+            ],
+          },
+        ]}
+      />
 
       {showReadout && (
-        <Text
+        <View
           style={[
-            styles.readout,
-            vsFpm > 0 ? { top: 18 } : { bottom: 18 },
+            styles.readoutBox,
+            vsFpm > 0 ? { top: tipY - 17 } : { top: tipY + 3 },
           ]}
         >
-          {(vsFpm >= 0 ? "+" : "") + Math.round(vsFpm / 50) * 50}
-        </Text>
+          <Text style={[styles.readout, { color }]}>
+            {String(Math.min(99, Math.round(Math.abs(vsFpm) / 100))).padStart(2, "0")}
+          </Text>
+        </View>
       )}
-
-      <View style={styles.centerLine} />
     </View>
   );
 }
@@ -66,45 +147,48 @@ export default function VSI({ vsFpm, width, height }: Props) {
 const styles = StyleSheet.create({
   wrap: {
     overflow: "hidden",
-    backgroundColor: "rgba(65,70,100,0.85)",
-    borderLeftWidth: 1,
-    borderLeftColor: "rgba(255,255,255,0.2)",
+    backgroundColor: "#000",
+  },
+  body: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "#5c5f63",
+  },
+  cut: {
+    position: "absolute",
+    right: 0,
+    width: 0,
+    height: 0,
+    borderLeftColor: "transparent",
+  },
+  label: {
+    position: "absolute",
+    left: 2,
+    width: 8,
+    color: "#ffffff",
+    fontSize: 11,
+    lineHeight: 14,
+    fontFamily: "Courier",
+    fontWeight: "700",
   },
   tick: {
     position: "absolute",
-    left: 0,
-    width: 10,
+    left: TICK_X,
     height: 2,
-    backgroundColor: "rgba(255,255,255,0.7)",
-  },
-  centerLine: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    top: "50%",
-    height: 1,
-    marginTop: -0.5,
-    backgroundColor: "rgba(255,255,255,0.3)",
+    backgroundColor: "#ffffff",
   },
   needle: {
     position: "absolute",
-    left: 0,
-    right: 4,
-    height: 2,
-    backgroundColor: "#ffe600",
+    height: 3,
   },
-  edgeLabel: {
+  readoutBox: {
     position: "absolute",
-    right: 2,
-    color: "rgba(255,255,255,0.7)",
-    fontSize: 9,
-    fontFamily: "Courier",
+    left: TIP_X - 2,
+    paddingHorizontal: 1,
+    backgroundColor: "rgba(0,0,0,0.85)",
   },
   readout: {
-    position: "absolute",
-    right: 2,
-    color: "#ffe600",
-    fontSize: 11,
+    fontSize: 12,
+    lineHeight: 14,
     fontFamily: "Courier",
     fontWeight: "700",
   },
