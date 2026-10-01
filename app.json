@@ -1,15 +1,14 @@
 {
   "expo": {
-    "name": "UI Playground",
-    "slug": "expo-ui-playground",
+    "name": "Flight Train",
+    "slug": "flight-train",
     "version": "1.0.0",
     "orientation": "default",
-    "scheme": "expouiplayground",
+    "scheme": "flighttrain",
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.betoatexpo.expo-ui-playground",
-      "appleTeamId": "T2A8YY9YDW",
+      "bundleIdentifier": "com.msro13.flighttrain",
       "icon": "./assets/icon.icon"
     },
     "android": {
@@ -17,7 +16,7 @@
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "backgroundColor": "#ffffff"
       },
-      "package": "com.betoatexpo.expouiplayground"
+      "package": "com.msro13.flighttrain"
     },
     "web": {
       "bundler": "metro",
@@ -44,10 +43,7 @@
       "typedRoutes": true
     },
     "extra": {
-      "router": {},
-      "eas": {
-        "projectId": "4c3694a0-9a80-44a6-b534-a2dd5caddbd4"
-      }
+      "router": {}
     }
   }
 }
