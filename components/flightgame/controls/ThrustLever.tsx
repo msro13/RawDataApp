@@ -3,7 +3,7 @@ import { StyleSheet, Text, View, Image } from "react-native";
 import * as Haptics from "expo-haptics";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 
-import { C } from "@/components/flightgame/physics/state";
+import { A350_900 } from "@/sim/aircraft/profiles/a350-900";
 
 type Props = {
   width: number;
@@ -16,8 +16,8 @@ type Props = {
 // it, with a haptic click.
 const DETENTS = [
   { value: 0, label: "IDLE" },
-  { value: C.leverCl, label: "CL" },
-  { value: C.leverMct, label: "MCT" },
+  { value: A350_900.leverCl, label: "CL" },
+  { value: A350_900.leverMct, label: "MCT" },
   { value: 1, label: "TOGA" },
 ];
 const DETENT_CAPTURE = 0.03;

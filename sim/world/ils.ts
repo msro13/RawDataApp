@@ -1,4 +1,4 @@
-import type { AircraftState } from "./state";
+import type { AircraftState } from "../aircraft/state";
 
 // Same NED frame as the integrator: x = North, y = East (metres).
 export type RunwayILS = {

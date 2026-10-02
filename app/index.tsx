@@ -2,6 +2,7 @@ import React from "react";
 import {
   View,
   Text,
+  Platform,
   ScrollView,
   TouchableOpacity,
   StyleSheet,
@@ -65,6 +66,28 @@ export default function HomeScreen() {
         </View>
         <Text style={[styles.chevron, { color: colors.secondaryText }]}>›</Text>
       </TouchableOpacity>
+
+      {/* The A320 session is built for desktop browsers. */}
+      {Platform.OS === "web" && (
+        <TouchableOpacity
+          style={[styles.card, { backgroundColor: colors.card }]}
+          onPress={() => router.push("/session")}
+          activeOpacity={0.7}
+        >
+          <View style={[styles.cardIcon, { backgroundColor: colors.sessionBg }]}>
+            <Text style={styles.cardEmoji}>🛫</Text>
+          </View>
+          <View style={styles.cardInfo}>
+            <Text style={[styles.cardTitle, { color: colors.text }]}>
+              A320 Sim Session
+            </Text>
+            <Text style={[styles.cardDesc, { color: colors.secondaryText }]}>
+              Gatwick → Stansted training session (in development)
+            </Text>
+          </View>
+          <Text style={[styles.chevron, { color: colors.secondaryText }]}>›</Text>
+        </TouchableOpacity>
+      )}
     </ScrollView>
   );
 }
@@ -76,6 +99,7 @@ const lightColors = {
   secondaryText: "#8e8e93",
   accentBg: "#E3F0FF",
   gameBg: "#E8F5E9",
+  sessionBg: "#FFF3E0",
 };
 
 const darkColors = {
@@ -85,6 +109,7 @@ const darkColors = {
   secondaryText: "#8e8e93",
   accentBg: "#1a2a3a",
   gameBg: "#1a3a20",
+  sessionBg: "#3a2a10",
 };
 
 const styles = StyleSheet.create({

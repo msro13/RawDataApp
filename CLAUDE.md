@@ -1,0 +1,10 @@
+# Flight Train: notes for Claude
+
+- Expo SDK 55 app in TypeScript. A350 modules: `components/flightgame` (game screen, PFD, controls) and `data/tasksharing.ts`.
+- `sim/` is the simulation core: pure TypeScript, no React, runs headless in Node. Flight model in `sim/aircraft` (one `AircraftProfile` per type in `profiles/`), environment and navigation in `sim/world`, units in `sim/units.ts`.
+- Current project: the A320 EGKK → EGSS simulator training session. The plan and every decision are in `docs/plans/a320-sim-session.md`; update it when a decision changes.
+- Source documents (FCOM, FCTM, QRH, OM-A/C, charts, cockpit posters) are large and proprietary:
+  - never read a whole PDF; follow `docs/intake/README.md` (split with `npm run intake:*`, then delegate to the `doc-intake` agent);
+  - once extracts exist, work from `docs/extracts/`;
+  - commit document-derived content only while `msro13/Flight-Train` is private, and never commit `.intake/` or raw files.
+- Tests: `npm run test:sim` (every simulation test; `test:physics` is just the A350 flight model; needs `npm install`), `npm run test:intake` (plain Node, needs poppler and ImageMagick). Headless runs: `npm run sim:run -- <scenario>` writes `.sim-out/`.

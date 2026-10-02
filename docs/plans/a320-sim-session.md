@@ -1,0 +1,250 @@
+# Plan: A320 simulator training session, EGKK → EGSS (desktop web, "watch" mode)
+
+Status: approved on 2026-10-02. This is a living document: when a decision changes, update it here.
+
+## Context
+
+**Why.** The aim is to turn Flight Train from a "fly the PFD" game into a faithful re-creation of an airline full-flight-simulator session that **runs by itself**. A virtual crew flies an A320ceo (CFM56-5B) from London Gatwick to London Stansted. The user follows it in a desktop browser, as if sitting in the jump seat.
+
+The sector covers:
+- pre-flight setup from cold & dark, with checklists;
+- normal before-take-off items;
+- SID, route and STAR;
+- an RNP APCH LNAV/VNAV in managed FINAL APP;
+- a go-around because the crew is not visual at the minimum;
+- an ILS after the ILS is reported back in service;
+- a manual landing, then taxi, parking and securing.
+
+Every action, callout, limit and value comes from the documents the user will supply: FCOM, FCTM, QRH, checklist, charts, sample OM-A and OM-C, and cockpit posters.
+
+**Today (reusable).** An Expo SDK 55 / RN 0.83 / TypeScript app. It is an Android preview build with OTA updates, and web output is already configured (`react-native-web`, metro, static output). It contains:
+- The A350 **Task Sharing** module (`data/tasksharing.ts`).
+- The A350 **Flight Game**:
+  - point-mass flight model with Airbus normal law and protections, engines with ratings, spool and detents, ISA and compressible CAS, ground contact;
+  - PFD components;
+  - touch controls;
+  - headless physics tests (`npm run test:physics`).
+- `research_notes/…/real_a320_*.md`, which already holds A320 FBW law and CFM56 data, taken from the FlyByWire A32NX code.
+
+**Missing.**
+- A320 aircraft profile; flaps, gear, spoilers and reversers; wind; take-off and landing phases.
+- Geography and navigation data.
+- FMS, AP/FD, A/THR, FMA.
+- ND, ECAM, MCDU, FCU.
+- Systems model.
+- Crew, procedures and ATC engine; audio.
+- 3D outside view; cockpit panels.
+- Session player.
+
+## Decisions (from the Q&A)
+| Topic | Decision |
+|---|---|
+| Aircraft | **A320ceo, CFM56-5B** |
+| User role | **Watch only.** The AI crew does everything. No prompts, no hand-flying, no scoring. |
+| Before-take-off items | Normal items only: briefing/review, T.O CONFIG test, cabin report, line-up checklist. No failures. |
+| Platform | **Desktop web browser**, built from the **same Expo app** (web export). |
+| Hosting | **Private, login-protected site.** Default: Cloudflare Pages + Cloudflare Access, free for small teams. |
+| Repo | **`msro13/Flight-Train` made private** before any proprietary content is committed. Raw PDFs are never committed. |
+| Language | English |
+| Cockpit | **Full:** 2×PFD/ND, E/WD, SD, FCU + EFIS CPs, 2×MCDU, ISIS. Overhead, glareshield, main panel and pedestal **built from the user's cockpit posters, with live overlays**. |
+| Outside view | Synthetic 3D (three.js): runway, markings, approach and runway lights, cloud base, visibility, simple terrain. |
+| Viewer aids | **Live SOP tracker** (current flow or checklist, CM1/CM2 and PF/PM badges, FCOM/OM refs) and **subtitles + R/T log**. |
+| Length | **Condensed, about 45–60 min.** Busy phases run in real time, quiet ones compressed. Chapters, pause. |
+| Start | **Cold & dark** at the EGKK stand. |
+| Taxi | **Time-jump.** Taxi flows and checklists play while the aircraft cuts from stand to holding point, and from runway exit to stand. |
+| Weather | **One fixed script:** METAR, TAF, ATIS and NOTAMs. |
+| NPA | **RNP APCH LNAV/VNAV, managed FINAL APP.** The NOTAM says ILS U/S. After the go-around, ATC reports the ILS restored. |
+| Go-around | **Not visual at DA.** Cloud base sits between the ILS DA and the LNAV/VNAV DA, with RVR above both approach-ban values. |
+| End | Manual landing (CAT I, AP off near the minimum), roll-out, vacate, time-jump taxi, PARKING and SECURING checklists. **The session then simply ends.** |
+| Crew | **F/O is PF** and the Captain is PM. The Captain taxis and keeps CM1-only duties; transfers of control follow OM-A and FCOM. |
+| Charts | **EFB pane with the user's real chart pages**, following the phase. Private site only, and only if the chart licence allows. |
+| Voices | **AI-generated**: one TTS pass, with distinct voices for CAPT, F/O and each ATC unit. Aircraft aural alerts are synthesised. |
+| Flight data | **Generated, plausible** OFP, loadsheet and T/O performance (FLEX, V-speeds). Marked "training only". |
+| A350 modules | **Unchanged.** The A320 session is a new home-screen card, shown on web only. |
+| Document processing | **In the cloud.** Raw files sit in a second private repo (`flight-train-sources`). Scripts split them with no model tokens, and `doc-intake` agents on cheaper models (Sonnet, Haiku) read only the needed sections. See `docs/intake/README.md`. |
+
+**Defaults assumed (override at review if wrong):**
+- Daytime.
+- Full UK R/T with real frequencies from the charts and AIP.
+- Textbook crew with no errors.
+- Where company OM and FCOM differ, the **OM wins** and the difference is logged.
+- Session controls: play/pause, speed Auto/1×/2×/4×/8×, chapter jump, back 30 s.
+- The camera follows the action: overhead, pedestal or MCDU pop up when the crew works there, and the view can be locked.
+- The TTS provider is chosen after a short voice comparison (OpenAI vs ElevenLabs).
+
+## Session storyboard (chapters)
+| # | Chapter | Time handling |
+|---|---|---|
+| 1 | Cold & dark → safety exterior inspection → preliminary cockpit preparation (BAT, EXT PWR, APU, ADIRS) | Flows in real time; ADIRS alignment and the walkaround compressed |
+| 2 | Cockpit preparation: overhead scan, MCDU (INIT, F-PLN with SID, RAD NAV, PERF T/O), FCU and EFIS, take-off briefing, ATC clearance, COCKPIT PREP C/L | Real time |
+| 3 | Final loadsheet, before-start flow and C/L, pushback, engine start (CFM56 sequence), after-start flow and C/L | Real time; pushback compressed |
+| 4 | Time-jump taxi to the 26L holding point (runway from the fixed weather), TAXI C/L, before-take-off items, LINE-UP C/L | Real time over the jump |
+| 5 | Take-off (F/O PF; Captain's hand on the thrust levers per OM), SRS/RWY, AP1, thrust reduction, acceleration, flap retraction, AFTER T/O-CLIMB C/L, TA 6000 → STD | Real time |
+| 6 | Climb, short cruise, descent preparation: EGSS ATIS with ILS U/S, RNP 22 brief, MCDU arrival, APPROACH C/L | ×4–×8 auto; flows real time |
+| 7 | Descent, STAR (hold if charted or cleared), approach phase, early-stabilised RNP final per FCTM/OM | ×2 → real time |
+| 8 | FINAL APP to DA: "MINIMUM", not visual, "GO AROUND – FLAPS", missed approach | Real time |
+| 9 | ATC reports the ILS restored: activate APPR phase, ARR → ILS 22, re-brief, vectors, checklist per SOP | ×2 and real time |
+| 10 | ILS 22: AP off near the minimum, manual landing, RETARD, spoilers, reverse, autobrake, 70 kt, vacate, transfer of control to the Captain | Real time |
+| 11 | After-landing flow, time-jump taxi to the stand, PARKING and SECURING C/L, end | Real time over the jump |
+
+Chapter start states are **snapshots generated at build time by the headless runner**, so a jump loads instantly and is identical on every run.
+
+## Architecture
+```
+┌──────────── Presentation: Expo web (RN-web), desktop layout ───────────────────────┐
+│ Views: Main (3D outside view + glareshield + main panel with live displays) ·       │
+│        Overhead · Pedestal · MCDU close-up · EFB charts   (auto-follow or locked)   │
+│ Displays: PFD · ND · E/WD · SD · MCDU · FCU/EFIS · ISIS · RMP/ATC panel overlays     │
+│ Poster panels + state overlays · SOP tracker · Subtitles/R-T log · Transport bar     │
+└────────── subscribes to SimStore (per-display rate) ▲ ──────────────────────────────┘
+┌──────────── Simulation core `sim/` (pure TypeScript, no React, headless) ───────────┐
+│ core/       clock (fixed 60 Hz, sub-stepping ×1–×8, pause), store, snapshots, events│
+│ crew/       Director (chapter/phase state machine) · Procedure runner (flows, C/L,  │
+│             callouts, transfers of control) · CM1/CM2 agents · pilot model (manual  │
+│             rotation and landing) · ATC agent · audio cue queue                     │
+│ autoflight/ FMS (flight plan, leg sequencing, path, VNAV, speeds, PERF phases, GA,  │
+│             ACTIVATE APPR) · MCDU page model · FG (AP/FD) · A/THR · FMA · FCU/EFIS  │
+│ aircraft/   profiles (A350-900 from today's `C`, new A320ceo-CFM56) · flight model ·│
+│             FBW laws (normal + ground + flare) · systems (ELEC, APU, ADIRS, ENG     │
+│             start, FUEL, HYD, lights/signs, XPDR, RMP) · ECAM (memos, SD pages,     │
+│             T.O CONFIG) · aural alerts (RA callouts, MINIMUM, RETARD, chimes)       │
+│ world/      WGS-84 → local ENU · airports and runways · navaids/ILS · procedures   │
+│             (ARINC-424 leg subset) · weather (wind, QNH, OAT, cloud, RVR) · terrain │
+└──────────────────────────────────────────────────────────────────────────────────────┘
+content/a320/   procedures · atc · nav · scenario · panels (poster hotspot maps) · charts · voice manifest
+```
+**Principles**
+1. **Headless and deterministic.**
+   - `sim/` runs in Node for tests: the whole 60-min session in seconds. This extends `sim/aircraft/__tests__/sim.ts`.
+   - The same code builds the chapter snapshots.
+2. **One command API.** The crew agents act only through commands: switch, knob, lever, MCDU key, FCU, flaps/gear, callout. A future "user takes over" mode therefore costs little.
+3. **Data, not code, for content.**
+   - Every step has an `actor`, a `trigger`, an `effect`, an expected state, an optional `say` line and a mandatory `ref`.
+   - A coverage report compares document steps with implemented ones.
+4. **AP and A/THR drive the FBW law.**
+   - FG outputs nz and roll demands into the normal law, and A/THR commands thrust within the lever detent.
+   - For manual phases, the pilot model moves the virtual sidestick and levers, following the FD.
+5. **No whole-tree re-renders.**
+   - Each display subscribes to the store at its own rate: PFD/ND/3D view 60 Hz, ECAM 10 Hz, MCDU on change.
+   - Static and moving layers are memoised.
+
+**Rendering.**
+- Instruments and overlays: `react-native-svg`, which renders as DOM SVG on web. If profiling shows SVG can't hold 60 fps, the PFD/ND fall back to Skia.
+- Outside view: three.js / @react-three/fiber in an **Expo DOM component** (`'use dom'`). It runs natively on web and could run in a WebView on mobile later.
+
+**Poster panels.** Each cockpit poster is a background image. `content/a320/panels/<panel>.json` maps every control: id, type (pb-sw, guarded, toggle, rotary, selector, lever, display), position, legend rectangles and states. Overlays draw lit or dark legends, switch positions and knob angles, and the live displays fill the poster's screen areas.
+
+A dev-only **calibration page** (`/dev/panels`) is used to place hotspots by clicking on the poster: Claude does the first pass from the images, then refines it there.
+
+**Audio.** A small engine with priority and ducking: aural alerts above ATC above crew lines. A "Start session" click unlocks browser audio.
+- Voices: pre-generated clips plus a manifest.
+- Chimes: synthesised with WebAudio.
+
+## Content and document pipeline
+1. **Confidentiality first.**
+   - The user makes the repo private. Until that is confirmed, nothing proprietary is pushed.
+2. **Intake** (details: `docs/intake/README.md`).
+   - Raw files live in a second private repo (`flight-train-sources`) that a cloud session attaches. They are never committed to this repo.
+   - Scripts (`npm run intake:*`, no model tokens) split PDFs into indexed sections, render chart pages and tile posters into `.intake/` (gitignored).
+   - `doc-intake` agents (`.claude/agents/doc-intake.md`) on cheaper models read only the sections each task needs and write `docs/extracts/<family>/<topic>.md` in the format of `docs/intake/extract-format.md`. The main session reviews and commits.
+3. **Build content** from the extracts:
+   - `content/a320/procedures/` (flows, checklist, callouts, transfers of control);
+   - `content/a320/nav/`: EGKK/EGSS runways, SID, route, STAR, hold, RNP 22, missed approach, ILS 22, navaids, VAR, cross-checked against the public UK AIP;
+   - `content/a320/scenario/egkk-egss.ts`: weather, NOTAMs, generated OFP, loadsheet and T/O performance, chapters;
+   - `content/a320/atc/` (UK R/T script);
+   - `content/a320/limits/` (OM-A stabilisation gates, OM-C minima, FCOM limitations);
+   - `content/a320/charts/`: page images and phase index for the EFB.
+4. **Voices.** `scripts/gen-voices.ts` collects every `say` line, hashes text and voice, calls the chosen TTS, and writes to `assets/audio/voice/` with a manifest.
+   - The API key comes from an environment variable and is never committed.
+5. **Validators.**
+   - `scripts/validate-nav.ts`: leg bearings and distances against the charts; constraints consistent.
+   - `npm run content:coverage`: document steps vs implemented steps.
+
+## Tools and dependencies
+- **New in the app:**
+  - `react-native-svg`;
+  - `three`, `@react-three/fiber` and `@react-three/drei` (DOM component);
+  - `expo-audio`, with a Web Audio adapter in `.web.ts` if needed;
+  - `expo-keep-awake`.
+  - Already installed and reused: `react-native-reanimated`, `react-native-webview` (DOM components on native later).
+- **Dev and offline:**
+  - tsx + node:test (existing);
+  - `npm run sim:run` (headless trace CSV and event log) and `npm run sim:snapshots`;
+  - the intake kit: `npm run intake:inventory|split|render|tile` (poppler and ImageMagick, no npm dependencies) and the `doc-intake` agent;
+  - the nav validator, the voice generator and the panel calibration page.
+- **Services:**
+  - Cloudflare Pages + Access, with the build `npx expo export -p web` → `dist/`, deployed on push to `main`;
+  - one TTS account (OpenAI or ElevenLabs).
+  - The existing EAS Android OTA workflow stays unchanged; the session card is hidden on native.
+
+## Milestones (vertical slices, each watchable on the private site)
+- **M0 Foundations.**
+  - Repo private; Cloudflare Pages + Access skeleton; `app/session` route; web-only home card.
+  - Physics moved to `sim/aircraft`, with `C` refactored into profiles. The A350 game and `test:physics` stay green.
+  - Clock, store and snapshots; geo ENU; headless runner; content schemas; first document intake.
+- **M1 Slice "Take-off & SID".**
+  - A320ceo profile: aero by CONF, CFM56-5B4 thrust and spool, gear, spoilers, flare and ground laws (from `research_notes/real_a320_*`).
+  - EGKK data and SID; FMS lateral, SRS/CLB/ALT, A/THR; A320 PFD and FMA, ND, FCU, E/WD (engines and memo).
+  - First 3D outside view; take-off callouts with subtitles.
+- **M2 Slice "Arrival, NPA, go-around, ILS, landing".**
+  - Route, STAR and hold; VNAV and FINAL APP LNAV/VNAV with V/DEV; DA and aural callouts; GA mode logic.
+  - ILS LOC/G/S, manual-landing pilot model, roll-out with reversers and autobrake; ATC agent; weather script.
+  - **Headless full-flight test.**
+- **M3 Slice "Cold & dark → line-up".**
+  - Systems model; poster panels and calibration page; MCDU pages; SD pages; flows, checklist and SOP tracker.
+  - Briefings; generated OFP, loadsheet and performance; engine start; time-jump taxi.
+- **M4 Slice "After landing → securing" + whole session.**
+  - Parking and securing; chapters and snapshots; tuning of the speed-up; EFB charts; AI voices.
+  - Cross-browser QA (Chrome, Edge, Safari, Firefox); performance pass; 45–60 min target.
+
+## Reuse map
+- **Physics:**
+  - `sim/aircraft/integrator.ts` (moved from `components/flightgame/physics` in M0): `step`, `airStep`/`groundStep`, `trimState`, `thrustRatings`, `speedTapeSpeeds`, `aoaLimits`, which now take an `AircraftProfile` (`sim/aircraft/profile.ts`; A350 values in `profiles/a350-900.ts`).
+  - `sim/world/atmosphere.ts`: `isa`, `casToTas`, `tasToCas`.
+  - `sim/world/ils.ts`: `runwayFrame`, `locErrorDeg`, `gsErrorDeg`, generalised per runway and approach.
+- **Displays and controls:**
+  - `components/flightgame/pfd/*`: SpeedTape (bands), AltitudeTape, VSI, HeadingTape and AttitudeIndicator (FPV, LS) move into a shared `components/instruments/` used by both the game and the session; the A320 FMA and extras live in the session.
+  - `ThrustLever` detent logic and `Sidestick` shaping become the virtual-pilot input path.
+- **Tests and data:**
+  - `sim/aircraft/__tests__/sim.ts` (`fly`, `at`, `window`, `maxOf`…) is the base of the scenario test harness.
+  - `data/tasksharing.ts` is the template for the A320 task-sharing data structure (A350 data untouched).
+
+## Verification
+- `npm run test:physics` (A350) stays green.
+- New `npm run test:sim` covers:
+  - A320 performance checks: take-off roll, climb rates, VAPP, landing roll;
+  - FMS and FG unit tests;
+  - a **full-session headless test** that asserts:
+    - chapter and checklist order;
+    - every executed step has a `ref`;
+    - SID/STAR XTK within limits, and RNP final XTK ≤ 0.1 NM;
+    - V/DEV within the OM-A limit;
+    - stabilised by the OM-A gate;
+    - GA at DA when not visual;
+    - ILS within ±½ dot;
+    - touchdown in the TDZ, below 600 fpm;
+    - stop, vacate, securing complete.
+- `npm run content:coverage` and `scripts/validate-nav.ts` are clean.
+- **Browser:** `npx expo start --web` locally, then the deployed private preview. Watch each slice with an FPS overlay (target 60 fps for PFD/ND and the 3D view) and check audio and chapter jumps.
+
+## What I need from you
+1. Switch `msro13/Flight-Train` to **private** (GitHub → Settings → General → Danger Zone).
+2. Documents for the **A320ceo CFM56-5B**, uploaded to the private `flight-train-sources` repo (layout and upload steps in `docs/intake/README.md`):
+   - FCOM PRO-NOR (SOPs from safety exterior inspection to securing, task sharing, standard callouts);
+   - FCOM procedures for RNP APCH / LNAV-VNAV;
+   - FCOM DSC for AFS/FMGS, ECAM, ELEC, APU, ADIRS, ENG start;
+   - FCOM LIM;
+   - FCTM normal-operations chapters (take-off, NPA/RNP, go-around, ILS, manual landing);
+   - QRH and the normal checklist card;
+   - charts: EGKK aerodrome/stands/SID; route; EGSS STAR, RNP 22, ILS 22, aerodrome/stands;
+   - OM-A (callouts, stabilised approach, minima and approach ban, transfer of control, noise abatement, fuel policy) and OM-C (EGKK, EGSS);
+   - **cockpit posters** (overhead, glareshield, main panel, pedestal), ideally ≥ 4000 px wide.
+3. Later: a Cloudflare account (or another host with login protection) and a TTS API key at the voice step.
+
+## Risks and mitigations
+- **Proprietary content exposure.** Private repo, a login-protected site, no raw PDFs in git.
+- **Chart and poster licences.** Private use only; the user confirms licence terms.
+- **A320 data accuracy.** Aero and engine data are public approximations, which is good enough to watch. Generated performance data carries a "training only" label.
+- **Browser performance with many displays.** Per-display subscriptions, profiling from M1, and Skia as a fallback.
+- **Browser audio autoplay rules.** A start button unlocks audio.
+- **Scope (cold & dark → securing).** Vertical slices give something watchable early, starting with the take-off.

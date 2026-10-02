@@ -7,21 +7,18 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { casToTas, isa, tasToCas } from "../atmosphere";
-import {
-  aoaLimits,
-  initialState,
-  thrustRatings,
-  trimState,
-} from "../integrator";
-import { computeILSAndBird, defaultILS } from "../ils";
-import { C, FT_TO_M, MS_TO_KT, R2D } from "../state";
+import { FT_TO_M, MS_TO_KT, PHYS, R2D } from "../../units";
+import { casToTas, isa, tasToCas } from "../../world/atmosphere";
+import { computeILSAndBird, defaultILS } from "../../world/ils";
+import * as fm from "../integrator";
+import { A350_900 } from "../profiles/a350-900";
+import type { AircraftState } from "../state";
 import {
   altFt,
   at,
   casKt,
   deg,
-  fly,
+  fly as flyProfile,
   hands,
   maxOf,
   meanOf,
@@ -32,6 +29,16 @@ import {
   window,
   type Pilot,
 } from "./sim";
+
+// These are the A350 game's tests: every helper below flies the A350-900.
+const C = { ...PHYS, ...A350_900 };
+const fly = (s0: AircraftState, pilot: Pilot, seconds: number) =>
+  flyProfile(A350_900, s0, pilot, seconds);
+const initialState = () => fm.initialState(A350_900);
+const trimState = (r: fm.TrimRequest) => fm.trimState(A350_900, r);
+const aoaLimits = (mach: number) => fm.aoaLimits(A350_900, mach);
+const thrustRatings = (vTAS: number, rho: number) =>
+  fm.thrustRatings(A350_900, vTAS, rho);
 
 
 // Lever position of the CL (max climb) detent. A320 lever angles 0/25/35/45°
