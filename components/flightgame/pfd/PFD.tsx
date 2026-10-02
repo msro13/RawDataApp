@@ -6,7 +6,7 @@ import AttitudeIndicator from "./AttitudeIndicator";
 import HeadingTape from "./HeadingTape";
 import SpeedTape from "./SpeedTape";
 import VSI from "./VSI";
-import { C } from "@/components/flightgame/physics/state";
+import { A350_900 } from "@/sim/aircraft/profiles/a350-900";
 
 export type PFDData = {
   iasKt: number;
@@ -69,7 +69,7 @@ export default function PFD({ width, height, data }: Props) {
             <View style={styles.fmaBox}>
               <Text style={[styles.fmaText, { color: "#ffffff" }]}>MAN TOGA</Text>
             </View>
-          ) : data.thrustLever === C.leverMct ? (
+          ) : data.thrustLever === A350_900.leverMct ? (
             <View style={styles.fmaBox}>
               <Text style={[styles.fmaText, { color: "#ffffff" }]}>MAN MCT</Text>
             </View>

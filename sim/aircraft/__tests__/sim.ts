@@ -1,14 +1,10 @@
 // Scenario helpers for the physics regression tests. They drive the real
 // `step()` at the game's fixed 60 Hz timestep with scripted pilot inputs.
-import { tasToCas } from "../atmosphere";
+import { M_TO_FT, MS_TO_FPM, MS_TO_KT, R2D } from "../../units";
+import { tasToCas } from "../../world/atmosphere";
 import { step, type Inputs } from "../integrator";
-import {
-  type AircraftState,
-  M_TO_FT,
-  MS_TO_FPM,
-  MS_TO_KT,
-  R2D,
-} from "../state";
+import type { AircraftProfile } from "../profile";
+import type { AircraftState } from "../state";
 
 export const DT = 1 / 60;
 
@@ -16,6 +12,7 @@ export type Sample = { t: number; s: AircraftState; i: Inputs };
 export type Pilot = (t: number, s: AircraftState) => Inputs;
 
 export function fly(
+  p: AircraftProfile,
   s0: AircraftState,
   pilot: Pilot,
   seconds: number
@@ -27,7 +24,7 @@ export function fly(
     const t = k * DT;
     const i = pilot(t, s);
     out.push({ t, s, i });
-    s = step(s, i, DT);
+    s = step(p, s, i, DT);
   }
   out.push({ t: n * DT, s, i: pilot(n * DT, s) });
   return out;

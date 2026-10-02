@@ -1,46 +1,11 @@
-export type AircraftState = {
-  // Position (NED frame, metres). z is positive down, so altitude = -z.
-  x: number;
-  y: number;
-  z: number;
-  // Kinematics
-  vTAS: number; // true airspeed, m/s
-  gamma: number; // flight-path angle, rad
-  psi: number; // heading, rad (0 = north, π/2 = east)
-  phi: number; // bank, rad
-  theta: number; // pitch, rad
-  alpha: number; // angle of attack, rad
-  // Mass + thrust
-  mass: number; // kg
-  thrustCmd: number; // 0..1, thrust lever position
-  n1: number; // 0..1, engine spool (N1-like) state
-  thrustPct: number; // 0..1, actual thrust as a fraction of TOGA available
-  // Ground contact
-  onGround: boolean;
-  crashed: boolean; // simulation frozen until reset
-  // Sidestick position after the rate limit (raw −1..1, before shaping)
-  stickX: number;
-  stickY: number;
-  // Normal-law memory
-  vDot: number; // m/s², last along-path acceleration
-  rollRate: number; // rad/s, actual roll rate (lagged demand)
-  gammaRef: number; // rad, flight path held while the pitch stick is neutral
-  pitchNeutralTime: number; // s since the pitch stick returned to neutral
-  alphaProt: boolean; // high-AoA protection: the stick commands α
-  protExitTimer: number; // s the stick has been pushed while in α-prot
-  hsp: boolean; // high-speed protection engaged
-  speedBrakes: boolean; // speedbrakes auto-extended by the HSP
-  thrustLock: ThrustLock;
-  thrustLockLever: number; // lever position when α-floor engaged
-  lowEnergy: boolean; // SPEED SPEED SPEED
-};
+import type { AircraftProfile } from "../profile";
 
-// A.FLOOR: α-floor is commanding TOGA. TOGA LK: α is back below α-floor but
-// TOGA stays locked until the pilot moves the thrust lever.
-export type ThrustLock = "NONE" | "A.FLOOR" | "TOGA LK";
+// A350-900 with Trent XWB-84 engines: the free-flight game's aircraft.
+// Sources: reports/A350 flight game physics realism.md.
+export const A350_900: AircraftProfile = {
+  name: "A350-900",
 
-export const C = {
-  // Aero, clean (A350-900)
+  // Aero, clean
   S: 443, // wing area, m² (official)
   CLmax: 1.4, // clean, 1 g stall (computed / plausible)
   CD0: 0.017, // max L/D ≈ 19.4, from a fuel-burn cross-check (estimate)
@@ -76,15 +41,6 @@ export const C = {
   n1UpRateMid: 0.12, // /s from 0.5 to 0.7
   n1UpRateHigh: 0.18, // /s above 0.7
   n1DownRate: 0.2, // /s (estimate)
-
-  // Atmosphere / physics
-  g: 9.80665,
-  rho0: 1.225,
-  p0: 101325,
-  T0: 288.15,
-  lapse: 0.0065, // K/m
-  R: 287.05,
-  gammaAir: 1.4,
 
   // Control law (A350 Normal Law, FCOM-derived)
   stickDeadband: 0.05, // both axes, rescaled so output starts at 0
@@ -160,11 +116,3 @@ export const C = {
   initHeadingDeg: 90,
   initMass: 190_000, // kg, typical approach weight (estimate; MLW 207 t)
 };
-
-export const D2R = Math.PI / 180;
-export const R2D = 180 / Math.PI;
-export const MS_TO_KT = 1.94384;
-export const KT_TO_MS = 1 / MS_TO_KT;
-export const M_TO_FT = 3.28084;
-export const FT_TO_M = 1 / M_TO_FT;
-export const MS_TO_FPM = 196.85;

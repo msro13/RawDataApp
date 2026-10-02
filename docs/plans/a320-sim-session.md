@@ -115,7 +115,7 @@ content/a320/   procedures · atc · nav · scenario · panels (poster hotspot m
 ```
 **Principles**
 1. **Headless and deterministic.**
-   - `sim/` runs in Node for tests: the whole 60-min session in seconds. This extends `physics/__tests__/sim.ts`.
+   - `sim/` runs in Node for tests: the whole 60-min session in seconds. This extends `sim/aircraft/__tests__/sim.ts`.
    - The same code builds the chapter snapshots.
 2. **One command API.** The crew agents act only through commands: switch, knob, lever, MCDU key, FCU, flaps/gear, callout. A future "user takes over" mode therefore costs little.
 3. **Data, not code, for content.**
@@ -199,14 +199,14 @@ A dev-only **calibration page** (`/dev/panels`) is used to place hotspots by cli
 
 ## Reuse map
 - **Physics:**
-  - `components/flightgame/physics/integrator.ts`: `step`, `airStep`/`groundStep`, `trimState`, `thrustRatings`, `speedTapeSpeeds`, `aoaLimits`. These are extended with a profile parameter.
-  - `atmosphere.ts`: `isa`, `casToTas`, `tasToCas`.
-  - `ils.ts`: `runwayFrame`, `locErrorDeg`, `gsErrorDeg`, generalised per runway and approach.
+  - `sim/aircraft/integrator.ts` (moved from `components/flightgame/physics` in M0): `step`, `airStep`/`groundStep`, `trimState`, `thrustRatings`, `speedTapeSpeeds`, `aoaLimits`, which now take an `AircraftProfile` (`sim/aircraft/profile.ts`; A350 values in `profiles/a350-900.ts`).
+  - `sim/world/atmosphere.ts`: `isa`, `casToTas`, `tasToCas`.
+  - `sim/world/ils.ts`: `runwayFrame`, `locErrorDeg`, `gsErrorDeg`, generalised per runway and approach.
 - **Displays and controls:**
   - `components/flightgame/pfd/*`: SpeedTape (bands), AltitudeTape, VSI, HeadingTape and AttitudeIndicator (FPV, LS) move into a shared `components/instruments/` used by both the game and the session; the A320 FMA and extras live in the session.
   - `ThrustLever` detent logic and `Sidestick` shaping become the virtual-pilot input path.
 - **Tests and data:**
-  - `physics/__tests__/sim.ts` (`fly`, `at`, `window`, `maxOf`…) is the base of the scenario test harness.
+  - `sim/aircraft/__tests__/sim.ts` (`fly`, `at`, `window`, `maxOf`…) is the base of the scenario test harness.
   - `data/tasksharing.ts` is the template for the A320 task-sharing data structure (A350 data untouched).
 
 ## Verification

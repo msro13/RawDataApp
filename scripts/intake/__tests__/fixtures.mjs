@@ -1,3 +1,5 @@
+import { Buffer } from "node:buffer";
+
 // Builds small text PDFs for the intake tests: one page per entry, lines
 // drawn top to bottom in Helvetica, so pdftotext reads them back.
 export function makePdf(pages) {
