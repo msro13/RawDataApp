@@ -1,5 +1,8 @@
+import type { AutobrakeMode } from "./profile";
+
 export type AircraftState = {
-  // Position (NED frame, metres). z is positive down, so altitude = -z.
+  // Position (NED frame, metres). z is positive down, so altitude above mean
+  // sea level = -z.
   x: number;
   y: number;
   z: number;
@@ -12,7 +15,7 @@ export type AircraftState = {
   alpha: number; // angle of attack, rad
   // Mass + thrust
   mass: number; // kg
-  thrustCmd: number; // 0..1, thrust lever position
+  thrustCmd: number; // thrust lever: 0 IDLE … 1 TOGA, negative = reverse
   n1: number; // 0..1, engine spool (N1-like) state
   thrustPct: number; // 0..1, actual thrust as a fraction of TOGA available
   // Ground contact
@@ -29,10 +32,31 @@ export type AircraftState = {
   alphaProt: boolean; // high-AoA protection: the stick commands α
   protExitTimer: number; // s the stick has been pushed while in α-prot
   hsp: boolean; // high-speed protection engaged
-  speedBrakes: boolean; // speedbrakes auto-extended by the HSP
+  speedBrakes: boolean; // speedbrakes auto-extended by the HSP (A350)
   thrustLock: ThrustLock;
   thrustLockLever: number; // lever position when α-floor engaged
   lowEnergy: boolean; // SPEED SPEED SPEED
+  flareTheta: number | null; // rad, flare-law attitude reference; null above it
+
+  // Systems. Profiles without a system keep its fields at their defaults
+  // (clean, gear down, everything stowed).
+  flapsLever: number; // 0, 1, 2, 3, 4 = FULL
+  confTarget: number; // ladder index the slats and flaps are moving to
+  confPos: number; // ladder position: 0 = CONF 0 … 5 = FULL, fractional in transit
+  takeoffConf: boolean; // flaps untouched since lift-off (take-off VLS)
+  gearDown: boolean; // gear lever
+  gearPos: number; // 0 up and locked … 1 down and locked
+  speedbrakeLever: number; // 0 RET … 1 FULL
+  speedbrakePos: number; // 0..1, flight spoilers as speedbrakes
+  spoilersArmed: boolean; // ground spoilers
+  groundSpoilerPos: number; // 0..1
+  reverser: number; // 0 stowed … 1 deployed
+  autobrake: AutobrakeMode; // armed mode
+  autobrakeSel: AutobrakeMode; // last selection, so a disarm sticks
+  autobrakeActive: boolean; // braking now
+  autobrakeTimer: number; // s since the ground spoilers extended
+  landed: boolean; // on the ground after a touchdown (not a take-off roll)
+  flexFrac: number; // FLX thrust as a fraction of TOGA; 0 = no FLEX TEMP
 };
 
 // A.FLOOR: α-floor is commanding TOGA. TOGA LK: α is back below α-floor but
