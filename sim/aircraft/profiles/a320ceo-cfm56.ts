@@ -1,0 +1,229 @@
+import type { AircraftProfile, ConfId, HighLiftConfig } from "../profile";
+
+const deg = (d: number) => (d * Math.PI) / 180;
+
+// One slat/flap configuration. Flapped configurations share the protection
+// fractions (FBW A32NX FAC tables, relative to α0), the load-factor limits
+// 0..+2 g and VLS = 1.23·VS1g; θmax is 30° except in CONF FULL.
+const conf = (
+  id: ConfId,
+  slatsDeg: number,
+  flapsDeg: number,
+  CLmax: number,
+  CLalpha: number,
+  alpha0Deg: number,
+  CD0: number,
+  k: number,
+  vfeKt: number,
+  transitS: number,
+  thetaMaxDeg = 30
+): HighLiftConfig => ({
+  id,
+  slatsDeg,
+  flapsDeg,
+  CLmax,
+  CLalpha,
+  alpha0: deg(alpha0Deg),
+  CD0,
+  k,
+  clProtFrac: 0.88,
+  clFloorFrac: 0.94,
+  vfeKt,
+  vlsFactor: 1.23,
+  nzMin: 0,
+  nzMax: 2,
+  thetaMax: deg(thetaMaxDeg),
+  transitS,
+});
+
+// A320ceo with CFM56-5B4 engines: the aircraft of the EGKK → EGSS training
+// session. Sources: research_notes/A350 flight game physics realism/
+// real_a320_engines_performance.md and real_a320_handling_fbw.md. Values
+// marked "estimate" or "calibrated" are tuned against the targets in
+// __tests__/a320.test.ts until the FCOM and QRH extracts replace them.
+export const A320CEO_CFM56: AircraftProfile = {
+  name: "A320ceo CFM56-5B4",
+
+  // Aero, clean
+  S: 122.6, // wing area, m² (Jenkinson, Civil Jet Aircraft Design)
+  // 1 g stall CL: FBW's 171 KTAS clean stall at ~79 t gives 1.33 (computed)
+  CLmax: 1.35,
+  // OpenAP polar 0.018 + 0.039·CL² on 124 m² (0.0182 on 122.6 m²); CD0
+  // raised to put green dot on the pilots' 2·W + 85 kt (calibrated)
+  CD0: 0.019,
+  k: 0.039,
+  // Lift slope 5.6/rad at M0.4 rising to 6.6/rad at M0.8 (estimate; JSBSim
+  // 5.3 at low speed), so cruise at M0.78 reads ≈2.5° of pitch
+  CLalphaLow: 5.6,
+  CLalphaHigh: 6.6,
+  CLalphaMachLow: 0.4,
+  CLalphaMachHigh: 0.8,
+  alpha0: deg(-2), // zero-lift AoA (FBW −1.84°, JSBSim −2.7°)
+  // Drag rise ΔCD0 (FBW A32NX flight_model.cfg, sim)
+  waveDrag: [
+    [0.7, 0],
+    [0.75, 0.0008],
+    [0.8, 0.0015],
+    [0.85, 0.01],
+    [0.9, 0.15],
+  ],
+
+  // Engines: 2 × CFM56-5B4
+  thrustStatic: 236_000, // N, 2 × 117.9 kN static SL (ICAO databank via OpenAP)
+  // TOGA lapse 1 − 0.00162·V + 1.42e-6·V²: 0.922 / 0.851 / 0.789 / 0.734 at
+  // 50 / 100 / 150 / 200 kt, as the Bartel-Young deck (computed)
+  togaLapseA: 0.00162,
+  togaLapseB: 1.42e-6,
+  togaLapseVmaxKt: 570,
+  sigmaExp: 0.73,
+  mctFrac: 0.9, // estimate (no sourced MCT/TOGA ratio)
+  // CL = 0.46·T0·σ^0.73 fits OpenAP within 8 % from SL to FL390 (computed);
+  // at low speed CL stays near 70 % of TOGA, so the thrust reduction after a
+  // FLEX take-off is a moderate step (estimate)
+  clbFrac: 0.46,
+  clbFracOfToga: 0.7,
+  // Lever detents on 0..1 from TLA 0/25/35/45° (secondary)
+  leverCl: 25 / 45,
+  leverMct: 35 / 45,
+  // Spool state: idle 0.20 (FBW low idle N1 19.6 %); approach idle 0.28
+  // (estimate). Rates ≈9 %/s low, ≈18 %/s high, from the forum figures
+  // (29→67 % in 4 s, 67→83 % in 1 s): idle to 95 % TOGA in ≈6.5 s, from
+  // approach idle in ≈5.5 s (CS 25.119: ≤ 8 s)
+  n1Idle: 0.2,
+  n1IdleApproach: 0.28,
+  n1Exp: 1.8,
+  n1UpRateLow: 0.09,
+  n1UpRateMid: 0.14,
+  n1UpRateHigh: 0.18,
+  n1DownRate: 0.2, // estimate
+
+  // Sidestick (A320-derived, as the A350 game)
+  stickDeadband: 0.05,
+  stickExpo: 0.7,
+  stickRate: 4,
+
+  // Lateral normal law (FBW A32NX LateralNormalLaw and docs)
+  phiHold: deg(33),
+  phiMaxClean: deg(67),
+  phiMaxProt: deg(45), // α-prot; the HSP's 40° is not modelled separately
+  rollRateMax: deg(15), // 15°/s × lateral stick
+  rollRateProt: deg(15), // not reduced in α-prot
+  rollBackAt66: deg(15),
+  rollBackAt71: deg(20),
+  rollBackOverLimit: deg(15),
+  rollRateCmdMax: deg(20),
+  rollTau: 0.3, // estimate
+
+  // Pitch normal law, clean (FBW A32NX PitchNormalLaw and docs)
+  thetaMax: deg(30), // 25° in CONF FULL (see highLift)
+  thetaMin: deg(-15),
+  thetaLowSpeedReductionDeg: 5, // between VLS + 25 and VLS + 5
+  thetaProtGPerDeg: 0.1, // estimate
+  nzMin: -1,
+  nzMax: 2.5,
+  tauPitch: 0.5,
+  pathHoldGain: 0.3,
+  pathCaptureDelay: 1,
+
+  // High-AoA protection, clean (FBW FAC tables relative to α0: α-prot at
+  // 0.79 and α-floor at 0.90 of the α-max lift; VLS 1.28·VS1g)
+  clAlphaMaxFrac: 0.93,
+  clFloorFrac: 0.9,
+  clProtFrac: 0.79,
+  vlsFactor: 1.28,
+  alphaProtSpeedDampDegPerKts: 0.8,
+  alphaProtPitchWashoutDeg: 22.5,
+  protExitStick: -0.5,
+  protExitDelay: 0.5,
+  floorMaxMach: 0.6,
+  floorMinAltFt: 100,
+  togaLkClearLever: 0.05,
+  // SPEED SPEED SPEED: CONF 2 and beyond, 100–2,000 ft RA (FBW docs)
+  lowEnergy: { minConf: 3, raFt: [100, 2000] },
+
+  // High-speed protection: VMO 350 kt / MMO 0.82, from VMO + 6 kt; full
+  // forward stick then holds about VMO + 16 kt (FBW docs and code)
+  vmoKt: 350,
+  mmo: 0.82,
+  hspTriggerKt: 6,
+  hspAnticipationS: 3,
+  hspGainGPerKt: 0.03,
+  hspMaxG: 0.75,
+  hspFwdFadeKt: 16,
+
+  // Ground
+  crashSinkFpm: 1000, // game design choice
+  crashBankDeg: 10, // game design choice
+  rotationMaxDeg: 15, // pitch with full aft stick on the ground (SRS target)
+  rotationRateDeg: 3, // °/s (FCTM: about 3°/s)
+  groundRollLevelRateDeg: 10,
+  muRoll: 0.02,
+  idleLeverMax: 0.05,
+
+  // Slats/flaps: angles and VFE (FBW, matching the placards), CLmax from
+  // the stall speeds the notes derive (clean 1.35 and FULL 2.8 anchored,
+  // the steps between interpolated), α0 for realistic pitch attitudes
+  // (≈3° on a 3° glide path in CONF FULL), polar steps calibrated so that
+  // CONF FULL + gear needs ≈40 kN on a 3° path (estimate). Transit times are
+  // estimates.
+  highLift: {
+    configs: [
+      conf("1", 18, 0, 1.95, 5.4, -3.5, 0.025, 0.04, 230, 7),
+      conf("1+F", 18, 10, 2.15, 5.3, -7.3, 0.031, 0.041, 215, 6),
+      conf("2", 22, 15, 2.35, 5.2, -9, 0.037, 0.042, 200, 6),
+      conf("3", 22, 20, 2.55, 5.1, -11, 0.043, 0.043, 185, 4),
+      conf("FULL", 27, 40, 2.8, 5.0, -13.5, 0.051, 0.044, 177, 10, 25),
+    ],
+    autoRetractKt: 210, // flap auto-retraction 1+F → 1
+    takeoffVlsFactor: 1.13, // FBW FAC
+    sFactor: 1.22, // S = 1.21–1.23·VS1g clean (Airbus, via search snippet)
+    fFactor: 1.22, // estimate, on VS1g CONF 1+F
+  },
+  gear: {
+    CD0: 0.017, // OpenAP
+    extendS: 12, // estimate
+    retractS: 10, // estimate
+    vleKt: 280,
+    mle: 0.67,
+  },
+  speedbrake: {
+    CD0: 0.03, // JSBSim 0.04 at full; +1 kt/s at 250 kt (notes: 0.75–1.5)
+    liftLossCL: 0.06, // estimate: VLS a few knots higher
+    fullS: 2, // estimate
+  },
+  groundSpoilers: {
+    CD0: 0.07, // estimate
+    liftFactor: 0.3, // estimate
+    fullS: 1, // estimate
+    minArmedRtoKt: 72,
+  },
+  reverser: {
+    efficiency: 0.4, // estimate: MAX REV ≈ 35 kN at 130 kt
+    n1Max: 0.72, // estimate
+    deployS: 2, // estimate
+  },
+  brakes: {
+    muMax: 0.45, // dry runway with anti-skid (estimate)
+    autobrakeDecel: { LO: 1.7, MED: 3 }, // m/s²
+    autobrakeDelayS: { LO: 4, MED: 2 },
+    pedalDisarm: 0.3, // estimate
+  },
+  // FBW A32NX: attitude memorised at 50 ft RA, then from 30 ft ramped to −2°
+  // at (θ + 2)/8 °/s, ≈0.7 °/s for a 3.5° approach attitude. Stick
+  // authority and gain are estimates.
+  flare: {
+    memAltFt: 50,
+    rampAltFt: 30,
+    targetDeg: -2,
+    rampRateDegS: 0.7,
+    stickDeg: 30,
+    gainGPerDeg: 0.1,
+  },
+
+  // Initial condition: clean, level at 3,000 ft and 220 kt (just above green
+  // dot at 64 t), on the A350 game's default localizer heading
+  initAltFt: 3000,
+  initCasKt: 220,
+  initHeadingDeg: 90,
+  initMass: 64_000, // kg, typical landing weight (MLW 64.5–66 t)
+};
