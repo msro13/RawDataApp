@@ -18,17 +18,11 @@ import Sidestick, {
 import ThrustLever from "@/components/flightgame/controls/ThrustLever";
 import PFD, { type PFDData } from "@/components/flightgame/pfd/PFD";
 import { useGameLoop } from "@/components/flightgame/useGameLoop";
-import {
-  initialState,
-  isStalled,
-  speedTapeSpeeds,
-  step,
-} from "@/sim/aircraft/integrator";
+import { pfdData } from "@/components/flightgame/pfd/pfdData";
+import { initialState, step } from "@/sim/aircraft/integrator";
 import { A350_900 } from "@/sim/aircraft/profiles/a350-900";
 import type { AircraftState } from "@/sim/aircraft/state";
-import { M_TO_FT, MS_TO_FPM, MS_TO_KT, R2D } from "@/sim/units";
-import { tasToCas } from "@/sim/world/atmosphere";
-import { computeILSAndBird, defaultILS } from "@/sim/world/ils";
+import { defaultILS } from "@/sim/world/ils";
 
 // The free-flight game flies the A350-900.
 const AIRCRAFT = A350_900;
@@ -37,37 +31,7 @@ const HUD_EVERY_N_FRAMES = 6; // ~10 Hz UI refresh on a 60 Hz physics loop
 const CODE_VERSION =
   (Constants.expoConfig?.extra?.gitCommit as string | undefined) ?? "dev";
 
-function toPFDData(s: AircraftState): PFDData {
-  const altM = -s.z;
-  const vCAS = tasToCas(s.vTAS, altM);
-  const vsMs = s.vTAS * Math.sin(s.gamma);
-  
-  const ilsData = computeILSAndBird(
-    s,
-    defaultILS,
-    defaultILS.runwayCourseRad * R2D
-  );
-
-  return {
-    iasKt: vCAS * MS_TO_KT,
-    altFt: altM * M_TO_FT,
-    vsFpm: vsMs * MS_TO_FPM,
-    headingDeg: s.psi * R2D,
-    pitchDeg: s.theta * R2D,
-    bankDeg: s.phi * R2D,
-    thrustPct: s.thrustPct * 100,
-    n1Pct: s.n1 * 100,
-    thrustLever: s.thrustCmd,
-    stalled: isStalled(AIRCRAFT, s),
-    onGround: s.onGround,
-    crashed: s.crashed,
-    thrustLock: s.thrustLock,
-    speedBrakes: s.speedBrakes,
-    lowEnergy: s.lowEnergy,
-    ...(s.onGround ? {} : speedTapeSpeeds(AIRCRAFT, s)),
-    ...ilsData,
-  };
-}
+const toPFDData = (s: AircraftState): PFDData => pfdData(AIRCRAFT, s);
 
 export default function FlightGameScreen() {
   const router = useRouter();
