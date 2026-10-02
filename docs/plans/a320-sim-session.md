@@ -61,6 +61,7 @@ Every action, callout, limit and value comes from the documents the user will su
 | Voices | **AI-generated**: one TTS pass, with distinct voices for CAPT, F/O and each ATC unit. Aircraft aural alerts are synthesised. |
 | Flight data | **Generated, plausible** OFP, loadsheet and T/O performance (FLEX, V-speeds). Marked "training only". |
 | A350 modules | **Unchanged.** The A320 session is a new home-screen card, shown on web only. |
+| Document processing | **In the cloud.** Raw files sit in a second private repo (`flight-train-sources`). Scripts split them with no model tokens, and `doc-intake` agents on cheaper models (Sonnet, Haiku) read only the needed sections. See `docs/intake/README.md`. |
 
 **Defaults assumed (override at review if wrong):**
 - Daytime.
@@ -142,10 +143,10 @@ A dev-only **calibration page** (`/dev/panels`) is used to place hotspots by cli
 ## Content and document pipeline
 1. **Confidentiality first.**
    - The user makes the repo private. Until that is confirmed, nothing proprietary is pushed.
-2. **Intake.**
-   - The user uploads PDFs to the session; alternatively, they can be pushed to the private repo under `docs/sources/` with LFS, which stays gitignored by default.
-   - Claude extracts the needed chapters, with page and section refs, into `docs/extracts/*.md`.
-   - Raw PDFs are not committed.
+2. **Intake** (details: `docs/intake/README.md`).
+   - Raw files live in a second private repo (`flight-train-sources`) that a cloud session attaches. They are never committed to this repo.
+   - Scripts (`npm run intake:*`, no model tokens) split PDFs into indexed sections, render chart pages and tile posters into `.intake/` (gitignored).
+   - `doc-intake` agents (`.claude/agents/doc-intake.md`) on cheaper models read only the sections each task needs and write `docs/extracts/<family>/<topic>.md` in the format of `docs/intake/extract-format.md`. The main session reviews and commits.
 3. **Build content** from the extracts:
    - `content/a320/procedures/` (flows, checklist, callouts, transfers of control);
    - `content/a320/nav/`: EGKK/EGSS runways, SID, route, STAR, hold, RNP 22, missed approach, ILS 22, navaids, VAR, cross-checked against the public UK AIP;
@@ -169,7 +170,7 @@ A dev-only **calibration page** (`/dev/panels`) is used to place hotspots by cli
 - **Dev and offline:**
   - tsx + node:test (existing);
   - `npm run sim:run` (headless trace CSV and event log) and `npm run sim:snapshots`;
-  - PDF extraction (pdf skill / pdftotext);
+  - the intake kit: `npm run intake:inventory|split|render|tile` (poppler and ImageMagick, no npm dependencies) and the `doc-intake` agent;
   - the nav validator, the voice generator and the panel calibration page.
 - **Services:**
   - Cloudflare Pages + Access, with the build `npx expo export -p web` → `dist/`, deployed on push to `main`;
@@ -228,7 +229,7 @@ A dev-only **calibration page** (`/dev/panels`) is used to place hotspots by cli
 
 ## What I need from you
 1. Switch `msro13/Flight-Train` to **private** (GitHub → Settings → General → Danger Zone).
-2. Documents for the **A320ceo CFM56-5B**:
+2. Documents for the **A320ceo CFM56-5B**, uploaded to the private `flight-train-sources` repo (layout and upload steps in `docs/intake/README.md`):
    - FCOM PRO-NOR (SOPs from safety exterior inspection to securing, task sharing, standard callouts);
    - FCOM procedures for RNP APCH / LNAV-VNAV;
    - FCOM DSC for AFS/FMGS, ECAM, ELEC, APU, ADIRS, ENG start;

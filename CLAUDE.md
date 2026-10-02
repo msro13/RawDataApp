@@ -1,0 +1,9 @@
+# Flight Train: notes for Claude
+
+- Expo SDK 55 app in TypeScript. Existing A350 modules: `components/flightgame` (physics, PFD, controls) and `data/tasksharing.ts`.
+- Current project: the A320 EGKK → EGSS simulator training session. The plan and every decision are in `docs/plans/a320-sim-session.md`; update it when a decision changes.
+- Source documents (FCOM, FCTM, QRH, OM-A/C, charts, cockpit posters) are large and proprietary:
+  - never read a whole PDF; follow `docs/intake/README.md` (split with `npm run intake:*`, then delegate to the `doc-intake` agent);
+  - once extracts exist, work from `docs/extracts/`;
+  - commit document-derived content only while `msro13/Flight-Train` is private, and never commit `.intake/` or raw files.
+- Tests: `npm run test:physics` (needs `npm install`), `npm run test:intake` (plain Node, needs poppler and ImageMagick).
