@@ -50,3 +50,6 @@ docs/tutorial/
 # verbatim text and images the intake scripts split out of them.
 docs/sources/
 .intake/
+
+# Headless simulation runs (npm run sim:run)
+.sim-out/

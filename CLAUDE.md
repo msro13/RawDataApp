@@ -7,4 +7,4 @@
   - never read a whole PDF; follow `docs/intake/README.md` (split with `npm run intake:*`, then delegate to the `doc-intake` agent);
   - once extracts exist, work from `docs/extracts/`;
   - commit document-derived content only while `msro13/Flight-Train` is private, and never commit `.intake/` or raw files.
-- Tests: `npm run test:physics` (needs `npm install`), `npm run test:intake` (plain Node, needs poppler and ImageMagick).
+- Tests: `npm run test:sim` (every simulation test; `test:physics` is just the A350 flight model; needs `npm install`), `npm run test:intake` (plain Node, needs poppler and ImageMagick). Headless runs: `npm run sim:run -- <scenario>` writes `.sim-out/`.

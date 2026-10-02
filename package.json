@@ -12,6 +12,7 @@
     "test:physics": "tsx --test sim/aircraft/__tests__/*.test.ts",
     "test:sim": "tsx --test 'sim/**/__tests__/*.test.ts'",
     "test:intake": "node --test scripts/intake/__tests__/*.test.mjs",
+    "sim:run": "tsx sim/headless/cli.ts",
     "intake:inventory": "node scripts/intake/inventory.mjs",
     "intake:split": "node scripts/intake/split-pdf.mjs",
     "intake:render": "node scripts/intake/render-pages.mjs",
