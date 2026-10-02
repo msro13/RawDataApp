@@ -2,7 +2,7 @@
 // `step()` at the game's fixed 60 Hz timestep with scripted pilot inputs.
 import { M_TO_FT, MS_TO_FPM, MS_TO_KT, R2D } from "../../units";
 import { tasToCas } from "../../world/atmosphere";
-import { step, type Inputs } from "../integrator";
+import { SEA_LEVEL, step, type Env, type Inputs } from "../integrator";
 import type { AircraftProfile } from "../profile";
 import type { AircraftState } from "../state";
 
@@ -15,7 +15,8 @@ export function fly(
   p: AircraftProfile,
   s0: AircraftState,
   pilot: Pilot,
-  seconds: number
+  seconds: number,
+  env: Env = SEA_LEVEL
 ): Sample[] {
   const out: Sample[] = [];
   let s = s0;
@@ -24,7 +25,7 @@ export function fly(
     const t = k * DT;
     const i = pilot(t, s);
     out.push({ t, s, i });
-    s = step(p, s, i, DT);
+    s = step(p, s, i, DT, env);
   }
   out.push({ t: n * DT, s, i: pilot(n * DT, s) });
   return out;

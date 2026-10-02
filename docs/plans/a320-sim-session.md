@@ -184,6 +184,14 @@ A dev-only **calibration page** (`/dev/panels`) is used to place hotspots by cli
   - Clock, store and snapshots; geo ENU; headless runner; content schemas; first document intake.
 - **M1 Slice "Take-off & SID".**
   - A320ceo profile: aero by CONF, CFM56-5B4 thrust and spool, gear, spoilers, flare and ground laws (from `research_notes/real_a320_*`).
+    - **Done** (`sim/aircraft/profiles/a320ceo-cfm56.ts`):
+      - slat/flap ladder 0 → 1 → 1+F → 2 → 3 → FULL, with the 1+F rules and auto-retraction at 210 kt;
+      - gear, speedbrakes, ground spoilers, reversers, autobrake LO/MED/MAX and pedals;
+      - FLEX, approach idle, flare law and airfield elevation;
+      - characteristic speeds: VLS (1.13 after take-off), Vα-prot, Vα-max, green dot, S, F, VFE, VLE, VMAX.
+    - Calibrated in `sim/aircraft/__tests__/a320.test.ts`: thrust lapse, climb rates, green dot, VAPP, approach N1, go-around spool-up, FLEX take-off roll and initial climb, RTO, landing rolls.
+    - The A350 output is bit-for-bit unchanged.
+    - Values marked "estimate" in the profile get replaced from the FCOM/QRH extracts once they exist: transit times, VLS/F/S by weight, autobrake, N1 targets.
   - EGKK data and SID; FMS lateral, SRS/CLB/ALT, A/THR; A320 PFD and FMA, ND, FCU, E/WD (engines and memo).
   - First 3D outside view; take-off callouts with subtitles.
 - **M2 Slice "Arrival, NPA, go-around, ILS, landing".**
@@ -199,7 +207,8 @@ A dev-only **calibration page** (`/dev/panels`) is used to place hotspots by cli
 
 ## Reuse map
 - **Physics:**
-  - `sim/aircraft/integrator.ts` (moved from `components/flightgame/physics` in M0): `step`, `airStep`/`groundStep`, `trimState`, `thrustRatings`, `speedTapeSpeeds`, `aoaLimits`, which now take an `AircraftProfile` (`sim/aircraft/profile.ts`; A350 values in `profiles/a350-900.ts`).
+  - `sim/aircraft/integrator.ts` (moved from `components/flightgame/physics` in M0): `step`, `airStep`/`groundStep`, `trimState`, `groundState`, which take an `AircraftProfile` (`sim/aircraft/profile.ts`; `profiles/a350-900.ts`, `profiles/a320ceo-cfm56.ts`) and an `Env` with the ground elevation.
+  - Around it: `aero.ts` (configuration ladder, drag, AoA thresholds), `engines.ts` (ratings, detents, FLEX, approach idle, reverse, spool), `systems.ts` (flaps, gear, speedbrakes, ground spoilers, reversers, autobrake) and `speeds.ts` (speed tape, `characteristicSpeeds`).
   - `sim/world/atmosphere.ts`: `isa`, `casToTas`, `tasToCas`.
   - `sim/world/ils.ts`: `runwayFrame`, `locErrorDeg`, `gsErrorDeg`, generalised per runway and approach.
 - **Displays and controls:**
@@ -210,9 +219,9 @@ A dev-only **calibration page** (`/dev/panels`) is used to place hotspots by cli
   - `data/tasksharing.ts` is the template for the A320 task-sharing data structure (A350 data untouched).
 
 ## Verification
-- `npm run test:physics` (A350) stays green.
+- `npm run test:physics` stays green: the A350 tests are unchanged, and `a320.test.ts` holds the A320 calibration.
 - New `npm run test:sim` covers:
-  - A320 performance checks: take-off roll, climb rates, VAPP, landing roll;
+  - A320 performance checks: take-off roll, climb rates, VAPP, landing roll (done in M1);
   - FMS and FG unit tests;
   - a **full-session headless test** that asserts:
     - chapter and checklist order;

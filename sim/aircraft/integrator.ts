@@ -1,13 +1,48 @@
 import { D2R, FT_TO_M, M_TO_FT, MS_TO_FPM, MS_TO_KT, PHYS, R2D } from "../units";
 import { casToTas, isa, tasToCas } from "../world/atmosphere";
-import type { AircraftProfile } from "./profile";
+import {
+  aeroAt,
+  aoaLimitsFor,
+  confIndex,
+  flapsLeverFor,
+  thresholdEas,
+  vlsFactorFor,
+} from "./aero";
+import {
+  DETENT,
+  engines,
+  idleFor,
+  leverForThrust,
+  n1ForFraction,
+  thrustFraction,
+  thrustRatings,
+} from "./engines";
+import type { AircraftProfile, AutobrakeMode, ConfId } from "./profile";
 import type { AircraftState } from "./state";
+import { SYSTEMS_DEFAULT, systemsStep, type Systems } from "./systems";
+
+export { aoaLimits, liftSlope } from "./aero";
+export { thrustRatings } from "./engines";
+export { characteristicSpeeds, isStalled, speedTapeSpeeds } from "./speeds";
 
 export type Inputs = {
   stickX: number; // -1..1, right = +roll
   stickY: number; // -1..1, pull-back (+) = nose up (more nz)
-  thrust: number; // 0..1
+  thrust: number; // 0 IDLE … 1 TOGA; −1..0 reverse (MAX REV at −1), ground only
+  // Systems (profiles without them ignore these). Omitted = unchanged.
+  flapsLever?: number; // 0, 1, 2, 3, 4 = FULL
+  gearDown?: boolean;
+  speedbrakeLever?: number; // 0 RET … 1 FULL
+  spoilersArmed?: boolean;
+  autobrake?: AutobrakeMode;
+  brakes?: number; // 0..1, both pedals
+  flexFrac?: number; // FLX thrust / TOGA from the FLEX TEMP (set on the ground)
 };
+
+// Where the aircraft is flying: the ground elevation under it (runway or
+// terrain), so the model knows its height and where the ground is.
+export type Env = { groundElevM: number };
+export const SEA_LEVEL: Env = { groundElevM: 0 };
 
 const clamp = (v: number, lo: number, hi: number) =>
   Math.max(lo, Math.min(hi, v));
@@ -43,133 +78,54 @@ function rateLimitStick(p: AircraftProfile, s: AircraftState, i: Inputs, dt: num
   };
 }
 
-// Lift-curve slope (per rad), rising with Mach.
-export function liftSlope(p: AircraftProfile, mach: number): number {
-  const t = clamp(
-    (mach - p.CLalphaMachLow) / (p.CLalphaMachHigh - p.CLalphaMachLow),
-    0,
-    1
-  );
-  return p.CLalphaLow + t * (p.CLalphaHigh - p.CLalphaLow);
-}
-
-// Angle-of-attack thresholds. They are defined as CL fractions so the
-// matching speeds follow weight and load factor as on the real aircraft.
-export function aoaLimits(p: AircraftProfile, mach: number) {
-  const clMax = p.CLmax * p.clAlphaMaxFrac;
-  const clFloor = clMax * p.clFloorFrac;
-  const clProt = clMax * p.clProtFrac;
-  const cla = liftSlope(p, mach);
-  const toAlpha = (cl: number) => p.alpha0 + cl / cla;
-  return {
-    clStall: p.CLmax,
-    clMax,
-    clFloor,
-    clProt,
-    alphaStall: toAlpha(p.CLmax),
-    alphaMax: toAlpha(clMax),
-    alphaFloor: toAlpha(clFloor),
-    alphaProt: toAlpha(clProt),
-  };
-}
-
-// 1 g speeds (EAS, m/s) at which the aircraft would sit at each threshold.
-function thresholdEas(p: AircraftProfile, mass: number, cl: number) {
-  return Math.sqrt((2 * mass * PHYS.g) / (PHYS.rho0 * p.S * cl));
-}
+// Thrust lever position: reverse only exists with reversers.
+const leverOf = (p: AircraftProfile, i: Inputs) =>
+  clamp(i.thrust, p.reverser ? -1 : 0, 1);
 
 export function step(
   p: AircraftProfile,
   s: AircraftState,
   i: Inputs,
-  dt: number
+  dt: number,
+  env: Env = SEA_LEVEL
 ): AircraftState {
   if (s.crashed) return s;
-  return s.onGround ? groundStep(p, s, i, dt) : airStep(p, s, i, dt);
+  return s.onGround ? groundStep(p, s, i, dt, env) : airStep(p, s, i, dt, env);
 }
 
-// Total thrust (N) available at the current speed and altitude for each
-// rating: TOGA, FLX/MCT and CL (max climb).
-export function thrustRatings(p: AircraftProfile, vTAS: number, rho: number) {
-  const vKt = Math.min(vTAS * MS_TO_KT, p.togaLapseVmaxKt);
-  const sigmaLapse = Math.pow(rho / PHYS.rho0, p.sigmaExp);
-  const toga =
-    p.thrustStatic *
-    (1 - p.togaLapseA * vKt + p.togaLapseB * vKt * vKt) *
-    sigmaLapse;
-  const mct = p.mctFrac * toga;
-  const clb = Math.min(
-    mct,
-    Math.max(p.clbFrac * p.thrustStatic * sigmaLapse, p.clbFracOfToga * toga)
-  );
-  return { toga, mct, clb };
-}
-
-type Ratings = ReturnType<typeof thrustRatings>;
-
-// Manual thrust: the lever sets thrust linearly between the detent ratings.
-function leverThrust(p: AircraftProfile, lever: number, r: Ratings): number {
-  if (lever <= p.leverCl) return (lever / p.leverCl) * r.clb;
-  if (lever <= p.leverMct)
-    return r.clb + ((lever - p.leverCl) / (p.leverMct - p.leverCl)) * (r.mct - r.clb);
-  return r.mct + ((lever - p.leverMct) / (1 - p.leverMct)) * (r.toga - r.mct);
-}
-
-function leverForThrust(p: AircraftProfile, T: number, r: Ratings): number {
-  if (T <= r.clb) return (T / r.clb) * p.leverCl;
-  if (T <= r.mct)
-    return p.leverCl + ((T - r.clb) / (r.mct - r.clb)) * (p.leverMct - p.leverCl);
-  return p.leverMct + ((T - r.mct) / (r.toga - r.mct)) * (1 - p.leverMct);
-}
-
-// Spool state → fraction of TOGA thrust, and back.
-const thrustFraction = (p: AircraftProfile, n1: number) =>
-  Math.pow(Math.max(0, n1 - 0.2) / 0.8, p.n1Exp);
-const n1ForFraction = (p: AircraftProfile, f: number) =>
-  Math.max(p.n1Idle, 0.2 + 0.8 * Math.pow(clamp(f, 0, 1), 1 / p.n1Exp));
-
-// Engines: the lever sets a thrust target; N1 spools toward it at a
-// rate-limited, N1-dependent rate (slow at low N1, then a surge).
-function engines(
+function airStep(
   p: AircraftProfile,
   s: AircraftState,
-  lever: number,
-  vTAS: number,
-  rho: number,
-  dt: number
-) {
-  const r = thrustRatings(p, vTAS, rho);
-  const target = n1ForFraction(p, leverThrust(p, clamp(lever, 0, 1), r) / r.toga);
-  const rate =
-    target < s.n1
-      ? p.n1DownRate
-      : s.n1 < 0.5
-        ? p.n1UpRateLow
-        : s.n1 < 0.7
-          ? p.n1UpRateMid
-          : p.n1UpRateHigh;
-  const n1 = moveToward(s.n1, target, rate * dt);
-  const thrustPct = thrustFraction(p, n1);
-  return { n1, thrustPct, T: thrustPct * r.toga };
-}
-
-function airStep(p: AircraftProfile, s: AircraftState, i: Inputs, dt: number): AircraftState {
+  i: Inputs,
+  dt: number,
+  env: Env
+): AircraftState {
   const altitude = -s.z;
+  const heightFt = (altitude - env.groundElevM) * M_TO_FT;
   const { rho, a } = isa(altitude);
   const v = Math.max(s.vTAS, 1);
   const vCASKt = tasToCas(v, altitude) * MS_TO_KT;
   const vEasKt = v * Math.sqrt(rho / PHYS.rho0) * MS_TO_KT;
   const mach = v / a;
-  const cla = liftSlope(p, mach);
   const W = s.mass * PHYS.g;
   const qS = 0.5 * rho * v * v * p.S;
   const vDotKt = s.vDot * MS_TO_KT;
-  const lim = aoaLimits(p, mach);
+  const lever = leverOf(p, i);
+
+  const sys = systemsStep(p, s, i, dt, {
+    onGround: false,
+    casKt: vCASKt,
+    lever,
+    speedbrakeInhibit:
+      s.alphaProt || s.thrustLock !== "NONE" || lever > p.leverMct + DETENT,
+  });
+  const ae = aeroAt(p, sys, mach);
+  const cla = ae.cla;
+  const lim = aoaLimitsFor(ae);
 
   const stickPos = rateLimitStick(p, s, i, dt);
   const stickX = shapeStick(p, stickPos.stickX);
   const stickY = shapeStick(p, stickPos.stickY);
-  const lever = clamp(i.thrust, 0, 1);
   const thetaDeg = (s.gamma + s.alpha) * R2D;
 
   // --- High-speed protection (VMO/MMO, anticipating on acceleration) ---
@@ -196,7 +152,7 @@ function airStep(p: AircraftProfile, s: AircraftState, i: Inputs, dt: number): A
   let thrustLock = s.thrustLock;
   let thrustLockLever = s.thrustLockLever;
   const floorArmed =
-    mach < p.floorMaxMach && altitude * M_TO_FT > p.floorMinAltFt;
+    mach < p.floorMaxMach && heightFt > p.floorMinAltFt;
   if (floorArmed && s.alpha > lim.alphaFloor) {
     if (thrustLock !== "A.FLOOR") thrustLockLever = lever;
     thrustLock = "A.FLOOR";
@@ -212,7 +168,12 @@ function airStep(p: AircraftProfile, s: AircraftState, i: Inputs, dt: number): A
   const { n1, thrustPct, T } = engines(
     p,
     s,
-    thrustLock === "NONE" ? lever : 1,
+    {
+      lever: thrustLock === "NONE" ? lever : 1,
+      idle: idleFor(p, true, sys.confPos),
+      flexFrac: sys.flexFrac,
+      reverser: sys.reverser,
+    },
     v,
     rho,
     dt
@@ -268,8 +229,8 @@ function airStep(p: AircraftProfile, s: AircraftState, i: Inputs, dt: number): A
   let nzCmd =
     nRef +
     (stickY >= 0
-      ? stickY * (p.nzMax - nRef)
-      : stickY * (nRef - p.nzMin) * fwdAuthority);
+      ? stickY * (ae.nzMax - nRef)
+      : stickY * (nRef - ae.nzMin) * fwdAuthority);
   // Flight-path memory: captured once the pitch stick has been neutral for
   // a moment, restored while bank is within 33° (stands in for the C*
   // integrator).
@@ -279,6 +240,24 @@ function airStep(p: AircraftProfile, s: AircraftState, i: Inputs, dt: number): A
   let gammaRef = pathMemory ? s.gammaRef : s.gamma;
   if (pathMemory && Math.abs(phi) <= p.phiHold + 0.5 * D2R) {
     nzCmd += (p.pathHoldGain * (gammaRef - s.gamma) * v) / PHYS.g;
+  }
+  // Flare law: below memAltFt in a descent the attitude is memorised and
+  // the stick moves the attitude around it; below rampAltFt the reference
+  // sinks toward targetDeg, so a neutral stick lowers the nose.
+  let flareTheta = s.flareTheta;
+  const fl = p.flare;
+  if (fl) {
+    if (heightFt > fl.memAltFt) flareTheta = null;
+    else if (flareTheta === null) {
+      if (s.gamma < 0 && !sys.takeoffConf) flareTheta = s.gamma + s.alpha;
+    } else if (heightFt <= fl.rampAltFt) {
+      flareTheta = moveToward(flareTheta, fl.targetDeg * D2R, fl.rampRateDegS * D2R * dt);
+    }
+    if (flareTheta !== null) {
+      const thetaCmdDeg = (flareTheta + stickY * fl.stickDeg * D2R) * R2D;
+      nzCmd = nRef + fl.gainGPerDeg * (thetaCmdDeg - thetaDeg);
+      gammaRef = s.gamma;
+    }
   }
   if (hsp) {
     nzCmd = Math.max(
@@ -295,18 +274,19 @@ function airStep(p: AircraftProfile, s: AircraftState, i: Inputs, dt: number): A
       lim.alphaProt +
         (stickY >= 0
           ? stickY * (lim.alphaMax - lim.alphaProt)
-          : stickY * (lim.alphaProt - p.alpha0)) +
+          : stickY * (lim.alphaProt - ae.alpha0)) +
         p.alphaProtSpeedDampDegPerKts * vDotKt * D2R -
         Math.max(0, thetaDeg - p.alphaProtPitchWashoutDeg) * D2R
     );
-    nzCmd = ((alphaCmd - p.alpha0) * cla * qS) / W;
+    nzCmd = ((alphaCmd - ae.alpha0) * cla * qS) / W;
   }
 
   // Pitch-attitude protection: nose-up authority fades over the last 5° to
   // θ_max (reduced near VLS) and reverses beyond it; same for nose-down.
-  const vlsKt = thresholdEas(p, s.mass, p.CLmax) * p.vlsFactor * MS_TO_KT;
+  const vlsKt =
+    thresholdEas(p, s.mass, ae.clStall) * vlsFactorFor(p, sys, ae) * MS_TO_KT;
   const thetaMaxDeg =
-    p.thetaMax * R2D -
+    ae.thetaMax * R2D -
     clamp(
       p.thetaLowSpeedReductionDeg - (vEasKt - (vlsKt + 5)) * 0.25,
       0,
@@ -319,23 +299,25 @@ function airStep(p: AircraftProfile, s: AircraftState, i: Inputs, dt: number): A
   );
   if (nzAttitude !== nzCmd) gammaRef = s.gamma; // the limit owns the path
   nzCmd = nzAttitude;
-  const nz = clamp(nzCmd, p.nzMin, p.nzMax);
+  const nz = clamp(nzCmd, ae.nzMin, ae.nzMax);
 
   // α that delivers nz, never beyond α_max. A feed-forward on the speed
   // trend cancels the response lag so the flight path really is held.
   let targetAlpha =
-    p.alpha0 + Math.min((nz * W) / Math.max(qS, 1), lim.clMax) / cla;
-  targetAlpha -= p.tauPitch * 2 * (targetAlpha - p.alpha0) * (s.vDot / v);
+    ae.alpha0 + Math.min((nz * W) / Math.max(qS, 1), lim.clMax) / cla;
+  targetAlpha -= p.tauPitch * 2 * (targetAlpha - ae.alpha0) * (s.vDot / v);
   targetAlpha = Math.min(targetAlpha, lim.alphaMax);
   const alpha = lag(s.alpha, targetAlpha, p.tauPitch, dt);
 
   // --- Forces ---
-  const speedBrakes = s.speedBrakes
-    ? overspeedKt > 2 && !alphaProt
-    : !alphaProt && (overspeedKt > 10 || (overspeedKt > 5 && vDotKt > 0));
-  const CL = (alpha - p.alpha0) * cla;
+  const speedBrakes =
+    p.speedBrakeCD !== undefined &&
+    (s.speedBrakes
+      ? overspeedKt > 2 && !alphaProt
+      : !alphaProt && (overspeedKt > 10 || (overspeedKt > 5 && vDotKt > 0)));
+  const CL = (alpha - ae.alpha0) * cla;
   const L = CL * qS;
-  const CD = p.CD0 + p.k * CL * CL + (speedBrakes ? p.speedBrakeCD : 0);
+  const CD = ae.CD0 + ae.k * CL * CL + (speedBrakes ? p.speedBrakeCD ?? 0 : 0);
   const D = CD * qS;
 
   const vDot = (T * Math.cos(alpha) - D - W * Math.sin(s.gamma)) / s.mass;
@@ -349,11 +331,14 @@ function airStep(p: AircraftProfile, s: AircraftState, i: Inputs, dt: number): A
   const theta = gamma + alpha;
 
   // Low-energy alert: slow, decelerating and without thrust coming.
+  const le = p.lowEnergy;
   const lowEnergy =
     thrustLock === "NONE" &&
     vEasKt < vlsKt &&
     vDotKt < -0.3 &&
-    thrustPct < 0.5;
+    thrustPct < 0.5 &&
+    (!le ||
+      (sys.confPos >= le.minConf && heightFt >= le.raFt[0] && heightFt <= le.raFt[1]));
 
   // NED position integration.
   const vN = vTAS * Math.cos(gamma) * Math.cos(psi);
@@ -365,11 +350,13 @@ function airStep(p: AircraftProfile, s: AircraftState, i: Inputs, dt: number): A
   // Touchdown: classify the contact, then hand over to the ground model.
   let onGround = false;
   let crashed = false;
-  if (z >= 0) {
-    z = 0;
+  if (z >= -env.groundElevM) {
+    z = -env.groundElevM;
     const sinkFpm = -vTAS * Math.sin(gamma) * MS_TO_FPM;
     crashed =
-      sinkFpm > p.crashSinkFpm || Math.abs(phi) > p.crashBankDeg * D2R;
+      sinkFpm > p.crashSinkFpm ||
+      Math.abs(phi) > p.crashBankDeg * D2R ||
+      sys.gearPos < 1;
     onGround = !crashed;
     gamma = 0;
   }
@@ -402,16 +389,45 @@ function airStep(p: AircraftProfile, s: AircraftState, i: Inputs, dt: number): A
     thrustLock: onGround ? "NONE" : thrustLock,
     thrustLockLever,
     lowEnergy,
+    flareTheta: onGround ? null : flareTheta,
+    ...sys,
+    landed: onGround,
   };
 }
 
 // Runway roll: wings level, pitch set by the stick (rotation / de-rotation),
-// friction, and autobrake plus ground spoilers when the levers are at idle.
-// Lifts off once lift exceeds weight.
-function groundStep(p: AircraftProfile, s: AircraftState, i: Inputs, dt: number): AircraftState {
-  const { rho, a } = isa(0);
-  const lever = clamp(i.thrust, 0, 1);
-  const { n1, thrustPct, T } = engines(p, s, lever, s.vTAS, rho, dt);
+// rolling friction, ground spoilers, reversers and brakes. Lifts off once
+// lift exceeds weight.
+function groundStep(
+  p: AircraftProfile,
+  s: AircraftState,
+  i: Inputs,
+  dt: number,
+  env: Env
+): AircraftState {
+  const elev = env.groundElevM;
+  const { rho, a } = isa(elev);
+  const v = s.vTAS;
+  const lever = leverOf(p, i);
+  const sys = systemsStep(p, s, i, dt, {
+    onGround: true,
+    casKt: tasToCas(v, elev) * MS_TO_KT,
+    lever,
+    speedbrakeInhibit: true,
+  });
+  const { n1, thrustPct, T } = engines(
+    p,
+    s,
+    {
+      lever,
+      idle: idleFor(p, false, sys.confPos),
+      flexFrac: sys.flexFrac,
+      reverser: sys.reverser,
+    },
+    v,
+    rho,
+    dt
+  );
   const atIdle = lever <= p.idleLeverMax;
 
   const phi = moveToward(s.phi, 0, p.groundRollLevelRateDeg * D2R * dt);
@@ -423,26 +439,58 @@ function groundStep(p: AircraftProfile, s: AircraftState, i: Inputs, dt: number)
   );
   const alpha = theta; // flight path is along the runway
 
-  const v = s.vTAS;
+  const ae = aeroAt(p, sys, v / a);
   const qS = 0.5 * rho * v * v * p.S;
-  const CL = (alpha - p.alpha0) * liftSlope(p, v / a);
-  const spoilers = atIdle;
-  const L = spoilers ? 0 : CL * qS;
-  const D = (p.CD0 + p.k * CL * CL + (spoilers ? p.spoilerCD : 0)) * qS;
+  const CL = (alpha - ae.alpha0) * ae.cla;
   const W = s.mass * PHYS.g;
+  const gs = p.groundSpoilers;
+  let L: number;
+  let CD: number;
+  if (gs) {
+    L = CL * qS * (1 - sys.groundSpoilerPos * (1 - gs.liftFactor));
+    CD = ae.CD0 + ae.k * CL * CL + sys.groundSpoilerPos * gs.CD0;
+  } else {
+    // Simple model: the spoilers dump all lift whenever the levers are idle.
+    L = atIdle ? 0 : CL * qS;
+    CD = ae.CD0 + ae.k * CL * CL + (atIdle ? p.spoilerCD ?? 0 : 0);
+  }
+  const D = CD * qS;
   const N = Math.max(0, W - L);
-  const brake = atIdle && v > 0.5 ? p.brakeDecel * s.mass : 0;
-  const vDot = (T * Math.cos(alpha) - D - p.muRoll * N - brake) / s.mass;
+  const rolling = p.muRoll * N;
+  const Tx = T * Math.cos(alpha);
+
+  let brake: number;
+  const br = p.brakes;
+  if (br) {
+    // Pedals command a share of the friction available; the autobrake
+    // regulates the total deceleration (MAX: all the friction there is).
+    const maxBrake = br.muMax * N;
+    brake = clamp(i.brakes ?? 0, 0, 1) * maxBrake;
+    if (sys.autobrakeActive) {
+      const target =
+        sys.autobrake === "LO"
+          ? br.autobrakeDecel.LO
+          : sys.autobrake === "MED"
+            ? br.autobrakeDecel.MED
+            : Infinity;
+      const needed = target * s.mass + Tx - D - rolling;
+      brake = Math.max(brake, clamp(needed, 0, maxBrake));
+    }
+  } else {
+    brake = atIdle && v > 0.5 ? (p.brakeDecel ?? 0) * s.mass : 0;
+  }
+  const vDot = (Tx - D - rolling - brake) / s.mass;
   const vTAS = Math.max(0, v + vDot * dt);
 
   const x = s.x + vTAS * Math.cos(s.psi) * dt;
   const y = s.y + vTAS * Math.sin(s.psi) * dt;
+  const onGround = L <= W;
 
   return {
     ...s,
     x,
     y,
-    z: 0,
+    z: -elev,
     vTAS,
     gamma: 0,
     phi,
@@ -451,7 +499,7 @@ function groundStep(p: AircraftProfile, s: AircraftState, i: Inputs, dt: number)
     thrustCmd: lever,
     n1,
     thrustPct,
-    onGround: L <= W,
+    onGround,
     ...stickPos,
     vDot,
     rollRate: 0,
@@ -463,6 +511,9 @@ function groundStep(p: AircraftProfile, s: AircraftState, i: Inputs, dt: number)
     speedBrakes: false,
     thrustLock: "NONE",
     lowEnergy: false,
+    flareTheta: null,
+    ...sys,
+    landed: onGround && s.landed,
   };
 }
 
@@ -477,11 +528,28 @@ export function initialState(p: AircraftProfile): AircraftState {
 }
 
 export type TrimRequest = {
-  altFt: number;
+  altFt: number; // above mean sea level
   casKt: number;
   gammaDeg?: number;
   mass?: number;
+  headingDeg?: number;
+  conf?: ConfId; // default clean
+  gearDown?: boolean; // default up (profiles with a gear system)
 };
+
+// Systems set for a configuration, everything else stowed.
+function systemsFor(p: AircraftProfile, conf: ConfId, gearDown: boolean): Systems {
+  const index = confIndex(p, conf);
+  if (index < 0) throw new Error(`${p.name} has no CONF ${conf}`);
+  return {
+    ...SYSTEMS_DEFAULT,
+    flapsLever: index === 0 ? 0 : flapsLeverFor(conf),
+    confTarget: index,
+    confPos: index,
+    gearDown: p.gear ? gearDown : true,
+    gearPos: !p.gear || gearDown ? 1 : 0,
+  };
+}
 
 // Steady, wings-level state on the given flight path: lift balances the
 // weight component and thrust balances drag plus the weight component along
@@ -495,15 +563,17 @@ export function trimState(p: AircraftProfile, r: TrimRequest): {
   const altM = r.altFt * FT_TO_M;
   const { rho, a } = isa(altM);
   const vTAS = casToTas(r.casKt / MS_TO_KT, altM);
+  const sys = systemsFor(p, r.conf ?? "0", r.gearDown ?? false);
+  const ae = aeroAt(p, sys, vTAS / a);
   const qS = 0.5 * rho * vTAS * vTAS * p.S;
   const W = mass * PHYS.g;
   const CL = (W * Math.cos(gamma)) / qS;
-  const alpha = p.alpha0 + CL / liftSlope(p, vTAS / a);
-  const D = (p.CD0 + p.k * CL * CL) * qS;
+  const alpha = ae.alpha0 + CL / ae.cla;
+  const D = (ae.CD0 + ae.k * CL * CL) * qS;
   const T = Math.max(0, (D + W * Math.sin(gamma)) / Math.cos(alpha));
   const ratings = thrustRatings(p, vTAS, rho);
   const lever = clamp(leverForThrust(p, T, ratings), 0, 1);
-  const n1 = n1ForFraction(p, T / ratings.toga);
+  const n1 = n1ForFraction(p, T / ratings.toga, idleFor(p, true, sys.confPos));
   return {
     state: {
       x: 0,
@@ -511,7 +581,7 @@ export function trimState(p: AircraftProfile, r: TrimRequest): {
       z: -altM,
       vTAS,
       gamma,
-      psi: p.initHeadingDeg * D2R,
+      psi: (r.headingDeg ?? p.initHeadingDeg) * D2R,
       phi: 0,
       theta: gamma + alpha,
       alpha,
@@ -534,39 +604,64 @@ export function trimState(p: AircraftProfile, r: TrimRequest): {
       thrustLock: "NONE",
       thrustLockLever: lever,
       lowEnergy: false,
+      flareTheta: null,
+      ...sys,
+      landed: false,
     },
     lever,
   };
 }
 
-// Aerodynamic stall: only reachable outside normal law, since α is limited
-// to α_max below the stall.
-export function isStalled(p: AircraftProfile, s: AircraftState): boolean {
-  return (
-    !s.onGround &&
-    s.alpha >= aoaLimits(p, s.vTAS / isa(-s.z).a).alphaStall
-  );
-}
+export type GroundRequest = {
+  mass?: number;
+  headingDeg?: number;
+  elevM?: number; // runway elevation
+  conf?: ConfId; // default clean
+  spoilersArmed?: boolean;
+  autobrake?: AutobrakeMode;
+  flexFrac?: number;
+};
 
-// Characteristic speeds for the speed tape, in CAS knots. VLS is the 1 g
-// value for the weight; the α-prot and α-max speeds come from the current α
-// (V·√(CL_now / CL_threshold), A320-derived), so they move with load factor.
-export function speedTapeSpeeds(p: AircraftProfile, s: AircraftState) {
-  const alt = -s.z;
-  const { rho, a } = isa(alt);
-  const lim = aoaLimits(p, s.vTAS / a);
-  const toCasKt = (easMs: number) =>
-    tasToCas(easMs / Math.sqrt(rho / PHYS.rho0), alt) * MS_TO_KT;
-  const casKt = tasToCas(s.vTAS, alt) * MS_TO_KT;
-  const clNow = (s.alpha - p.alpha0) * liftSlope(p, s.vTAS / a);
-  const at = (cl: number) =>
-    clNow > 0.05
-      ? casKt * Math.sqrt(clNow / cl)
-      : toCasKt(thresholdEas(p, s.mass, cl));
+// Stopped on the runway, engines at idle: ready for take-off.
+export function groundState(p: AircraftProfile, r: GroundRequest = {}): AircraftState {
+  const sys = systemsFor(p, r.conf ?? "0", true);
+  const autobrake = p.brakes ? r.autobrake ?? "OFF" : "OFF";
   return {
-    vlsKt: toCasKt(thresholdEas(p, s.mass, lim.clStall) * p.vlsFactor),
-    vAlphaProtKt: at(lim.clProt),
-    vAlphaMaxKt: at(lim.clMax),
-    vmaxKt: p.vmoKt,
+    x: 0,
+    y: 0,
+    z: -(r.elevM ?? 0),
+    vTAS: 0,
+    gamma: 0,
+    psi: (r.headingDeg ?? p.initHeadingDeg) * D2R,
+    phi: 0,
+    theta: 0,
+    alpha: 0,
+    mass: r.mass ?? p.initMass,
+    thrustCmd: 0,
+    n1: p.n1Idle,
+    thrustPct: thrustFraction(p, p.n1Idle),
+    onGround: true,
+    crashed: false,
+    stickX: 0,
+    stickY: 0,
+    vDot: 0,
+    rollRate: 0,
+    gammaRef: 0,
+    pitchNeutralTime: 0,
+    alphaProt: false,
+    protExitTimer: 0,
+    hsp: false,
+    speedBrakes: false,
+    thrustLock: "NONE",
+    thrustLockLever: 0,
+    lowEnergy: false,
+    flareTheta: null,
+    ...sys,
+    takeoffConf: !!p.highLift,
+    spoilersArmed: !!p.groundSpoilers && (r.spoilersArmed ?? false),
+    autobrake,
+    autobrakeSel: autobrake,
+    flexFrac: r.flexFrac ?? 0,
+    landed: false,
   };
 }
