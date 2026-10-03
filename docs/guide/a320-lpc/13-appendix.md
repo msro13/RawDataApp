@@ -187,8 +187,9 @@ Your documents leave these to the operator (OM-A / OM-C) or the examiner. Ask be
 8. The company stabilisation gates. The FCOM gives 1000 ft above the airfield in IMC, 500 ft in VMC.
 9. The approach ban and minima rules. The RVR values on the charts are the state minima.
 10. The raw-data ILS set-up: FDs, A/THR.
-11. Autobrake choice and REV MAX or REV IDLE on landing; when control passes to the Captain after landing.
-12. Which six Form 1158 / Appendix 9 items (3.4 and 3.6) the examiner will give.
+11. Where the single-engine and raw-data ILS approaches are flown (Luton 25 is the only ILS in the pack without a NOTAM), and which Luton chart edition applies: the missed approach turns at D1.5 ILJ on your LPC chart but at D2.3 ILJ on the newer one.
+12. Autobrake choice and REV MAX or REV IDLE on landing; when control passes to the Captain after landing.
+13. Which six Form 1158 / Appendix 9 items (3.4 and 3.6) the examiner will give.
 
 <div class="end-note">
 

@@ -1,6 +1,6 @@
 # 13. Raw-data ILS approach (two engines)
 
-The brief lists it for the LST and ATPL skill test: "Raw Data ILS Approach (2 engines)" (LPC p.1). It doesn't say where. Both NOTAM'd ILSs (Gatwick 26L "on test", Stansted 22 unserviceable) are out, so the ILS available in your pack is **Luton ILS DME 25** (chart 51-2; data in the quick reference and chapter 12). The examiner may also restore an ILS: Stansted 31-2 data are in chapter 10 and the quick reference.
+The brief lists it for the LST and ATPL skill test: "Raw Data ILS Approach (2 engines)" (LPC p.1). It doesn't say where. Both NOTAM'd ILSs (Gatwick 26L "on test", Stansted 22 unserviceable) are out, so the ILS available in your pack is **Luton ILS DME 25** (chart 51-2; data in the quick reference and chapter 12). The examiner may also restore an ILS: the Stansted 22 and Gatwick 26L ILS data are in the quick reference.
 
 ## 13.1 Set-up
 

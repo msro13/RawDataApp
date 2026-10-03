@@ -103,7 +103,7 @@ Not uploaded, so not used:
 | Runway 08R/26L | 3317 m × 45 m; TORA 26L from the runway head 3255 m | 20-9 LPC p.4 |
 | D-ATIS · Delivery · Ground · Tower | 136.525 · 121.955 · 121.805 · 124.230 | 20-9 LPC p.4 |
 | Transition altitude | 6000 ft | 20-3U LPC p.3 |
-| ILS 26L | IWW 110.9, **"on test" by NOTAM** | LPC p.1 |
+| ILS 26L | IWW 110.9, **"on test" by NOTAM**. If restored: 257°, 3.00°, TCH 52 ft; FAF D5.5 IWW 2000 (MANDATORY); **DA 396 ft (200)**, RVR 550 m. Missed approach: climb to 3000, straight ahead until passing 2000 or D1.0 IWW inbound, whichever is later, then LEFT onto heading 178° | LPC p.1; 21-2 LPC p.7 |
 | MSA | 090–180°: 2200 · 180–270°: 2300 · 270–360°: 2000 · 360–090°: 2100 | 21-0B LPC p.6 |
 
 ### WIZAD 1X (RNAV 1, chart 20-3U, 21 JAN 22)
@@ -126,7 +126,7 @@ Not uploaded, so not used:
 | Elevation / threshold 22 | 348 ft / 348 ft | 30-9 LPC p.12 |
 | Runway | 3049 m × 46 m, grooved | 30-9 LPC p.12 |
 | ATIS · Radar · Director · Tower · Ground | 127.180 / 114.550 · 120.625 · 136.2 · 123.805 (125.550 by ATC) · 121.730 | 30-9, 30-1R, 31-2 |
-| ILS 22 | ISX 110.5, **unserviceable by NOTAM** | LPC p.1 |
+| ILS 22 | ISX 110.5, **unserviceable by NOTAM**. If the examiner restores it: 222°, 3.00°, TCH 49 ft; FAF D6.6 ISX 2500; **DA 548 ft (200)**, RVR 550 m; LOC only DA/MDA 740 ft (392). Missed approach as for the RNP below | LPC p.1; 31-2 LPC p.14 |
 | RNP Z 22 | IF TOTVO 2500, MAX 200 KT. FAF SS22F 2500 (MANDATORY). 3.00°, TCH 49 ft. MAPt RW22 | 32-3 LPC p.15 |
 | 3D minimum | LNAV/VNAV **DA 710 ft (362)**, RVR 1000 m with approach lights | 32-3 LPC p.15 |
 | 2D minimum | LNAV CDFA **DA/MDA 770 ft (422)**, RVR 1300 m with approach lights | 32-3 LPC p.15 |
