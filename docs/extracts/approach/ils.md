@@ -9,7 +9,7 @@ sources:
     section: NO-110
     pages: 165
     revision: "06 MAR 14"
-status: draft
+status: reviewed
 ---
 
 # ILS approach (FCTM NO-120)

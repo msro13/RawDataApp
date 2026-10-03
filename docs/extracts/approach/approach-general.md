@@ -5,7 +5,7 @@ sources:
     section: NO-110
     pages: 159-170
     revision: "06 MAR 14"
-status: draft
+status: reviewed
 ---
 
 # Approach general (FCTM NO-110)

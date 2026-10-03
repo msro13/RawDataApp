@@ -17,7 +17,7 @@ sources:
     section: NO-100
     pages: 157-158
     revision: "09 OCT 12"
-status: draft
+status: reviewed
 ---
 
 # Climb, descent preparation, descent, holding (FCTM NO-060, NO-080, NO-090, NO-100)

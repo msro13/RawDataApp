@@ -9,7 +9,7 @@ sources:
     section: NO-110
     pages: 164-165
     revision: "06 MAR 14"
-status: draft
+status: reviewed
 ---
 
 # Non-precision approach, managed FINAL APP (FCTM NO-130)

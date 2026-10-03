@@ -81,7 +81,7 @@ Every action, callout, limit and value comes from the documents the user will su
 | 4 | Time-jump taxi to the 26L holding point (runway from the fixed weather), TAXI C/L, before-take-off items, LINE-UP C/L | Real time over the jump |
 | 5 | Take-off (F/O PF; Captain's hand on the thrust levers per OM), SRS/RWY, AP1, thrust reduction, acceleration, flap retraction, AFTER T/O-CLIMB C/L, TA 6000 → STD | Real time |
 | 6 | Climb, short cruise, descent preparation: EGSS ATIS with ILS U/S, RNP 22 brief, MCDU arrival, APPROACH C/L | ×4–×8 auto; flows real time |
-| 7 | Descent, STAR (hold if charted or cleared), approach phase, early-stabilised RNP final per FCTM/OM | ×2 → real time |
+| 7 | Descent, STAR (hold if charted or cleared), approach phase, RNP final in FINAL APP flown as a decelerated approach (CONF 1 and S at the FAF, landing configuration at VAPP by 1,000 ft: FCTM NO-110 p.160, NO-130 p.176), unless the OM-A requires early stabilisation | ×2 → real time |
 | 8 | FINAL APP to DA: "MINIMUM", not visual, "GO AROUND – FLAPS", missed approach | Real time |
 | 9 | ATC reports the ILS restored: activate APPR phase, ARR → ILS 22, re-brief, vectors, checklist per SOP | ×2 and real time |
 | 10 | ILS 22: AP off near the minimum, manual landing, RETARD, spoilers, reverse, autobrake, 70 kt, vacate, transfer of control to the Captain | Real time |
@@ -159,6 +159,16 @@ A dev-only **calibration page** (`/dev/panels`) is used to place hotspots by cli
 5. **Validators.**
    - `scripts/validate-nav.ts`: leg bearings and distances against the charts; constraints consistent.
    - `npm run content:coverage`: document steps vs implemented steps.
+
+**Extraction status** (`docs/extracts/`):
+- Reviewed: the normal checklist card, and the FCTM normal-operations chapters (take-off, climb and descent, approach general, ILS, NPA, landing, go-around).
+- Sources received in `msro13/flight-train-sources`: FCTM, QRH, the normal checklist card, Jeppesen charts for EGKK, EGSS and EGGW, and the MEL (not needed).
+- Still to come: the FCOM (SOP flows, standard callouts, RNP APCH, systems, limitations), the OM-A and OM-C, and the cockpit posters.
+- Open questions from the FCTM, to settle once the FCOM and OM-A are in:
+  - take-off FMA strings, AP engagement height, thrust reduction and acceleration altitudes;
+  - the go-around flow and callouts;
+  - where the AP is disconnected for the manual landing;
+  - the company's stabilisation gates.
 
 ## Tools and dependencies
 - **New in the app:**

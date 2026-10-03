@@ -5,7 +5,7 @@ sources:
     section: NO-170
     pages: 199-210
     revision: "06 MAR 14"
-status: draft
+status: reviewed
 ---
 
 # Landing (FCTM NO-170)

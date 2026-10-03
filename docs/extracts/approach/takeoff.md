@@ -5,7 +5,7 @@ sources:
     section: NO-050
     pages: 121-128
     revision: "06 MAR 14"
-status: draft
+status: reviewed
 ---
 
 # Take-off (FCTM NO-050)
