@@ -18,6 +18,10 @@ sources:
     pages: 54-55
     revision: "11 DEC 13"
   - doc: fcom
+    section: PRO-ABN-80 D (CREW INCAPACITATION)
+    pages: 392
+    revision: "11 DEC 13"
+  - doc: fcom
     section: PRO-ABN-01 (memory-item list, task sharing, initiation of procedures)
     pages: 37-38
     revision: "11 DEC 13"
@@ -432,3 +436,106 @@ Differences FCOM / QRH: identical. The FCTM adds the actors, the 5 s and 2.5 s t
 | Vertical speed in the last 2 000 ft of a climb or descent | limit 1 500 ft/min | especially with traffic converging in altitude (to avoid an unwanted RA) | FCTM SI-060 p.332 |
 | TCAS mode | TA (only) in case of engine failure, flight with landing gear down, and at airports or procedures with a known potential for unwanted RAs; ABV in climb, ALL in cruise, BELOW in descent or if cruising within 2 000 ft of FL 410, THRT in heavy-traffic terminal areas | selection recommendation | FCTM SI-060 p.332 |
 
+
+## LOSS OF BRAKING
+
+FCOM PRO-ABN-32 O p.255 (ident 17 MAR 11); QRH 32.01A p.65 (ident 08 FEB 13). Memory scope: the whole procedure (PRO-ABN-01 p.37). FCTM: applied from memory "if the flight crew does not perceive deceleration when required".
+
+### Procedure
+
+| # | Actor | Item | Action / state | When | Ref |
+|---|---|---|---|---|---|
+| 1 | PF† | [M] REV | MAX | IF NO BRAKING AVAILABLE | PRO-ABN-32 p.255; QRH p.65 |
+| 2 | PF† | [M] BRAKE PEDALS | RELEASE (before the switch goes OFF: the same pedal force gives more braking in alternate mode) | | PRO-ABN-32 p.255; QRH p.65 |
+| 3 | PNF | [M] A/SKID & N/W STRG | OFF (alternate braking); FCTM: the PF calls "LOSS OF BRAKING" and the PNF selects it; in urgency the PF may select it himself without a call | | PRO-ABN-32 p.255; QRH p.65; FCTM AO-032 p.271 |
+| 4 | PF† | [M] BRAKE PEDALS | PRESS, with care | | PRO-ABN-32 p.255; QRH p.65 |
+| 5 | PF† | [M] MAX BRK PR | 1000 PSI: monitor the BRAKES PRESS indicator; at low ground speed adjust as required | | PRO-ABN-32 p.255; QRH p.65 |
+| 6 | PF† | [M] PARKING BRAKE | SHORT AND SUCCESSIVE APPLICATIONS; asymmetry may be felt at each one; if possible delay until low speed (tire burst, lateral control) | If STILL NO BRAKING | PRO-ABN-32 p.255; QRH p.65 |
+
+Differences FCOM / QRH: the QRH prints the action lines only. (QRH p.65)
+
+### FCTM technique
+
+- Reverse efficiency decreases with speed. Full reverse may be used to a complete stop, but high reverse at low speed can cause re-ingestion, engine stalls and excessive EGT, and reverse increases the FOD risk. (FCTM AO-032 p.271)
+- Break the switch action into three steps: release the pedals; A/SKID & N/W STRG OFF; modulate pedal pressure to 1 000 PSI maximum. (FCTM AO-032 p.271)
+
+### Callouts
+
+| Trigger | Who | Callout | Reply | Ref |
+|---|---|---|---|---|
+| Braking system loss | PF | "LOSS OF BRAKING" | - | PRO-NOR-SOP-90 p.583; FCTM AO-032 p.271 |
+
+### Limits
+
+| Parameter | Value | Condition / phase | Ref |
+|---|---|---|---|
+| Alternate brake pressure | about 1 000 PSI maximum | | PRO-ABN-32 p.255 |
+
+## STALL RECOVERY
+
+FCOM PRO-ABN-10 I p.54 (ident 18 MAR 11); QRH 80.08A p.109 (ident 21 MAR 11). Memory scope: the whole procedure. Trigger: any stall indication (aural warning, buffet).
+
+### Procedure
+
+| # | Actor | Item | Action / state | When | Ref |
+|---|---|---|---|---|---|
+| 1 | PF† | [M] NOSE DOWN PITCH CONTROL | APPLY (reduces the angle of attack); if pitch-down authority is lacking, reducing thrust may be necessary | immediately | PRO-ABN-10 p.54; QRH p.109 |
+| 2 | PF† | [M] BANK | WINGS LEVEL | | PRO-ABN-10 p.54; QRH p.109 |
+| 3 | PF† | [M] THRUST | INCREASE SMOOTHLY AS NEEDED; one engine inoperative: compensate the asymmetry progressively with rudder | when out of stall (no more stall indications) | PRO-ABN-10 p.54; QRH p.109 |
+| 4 | - | [M] SPEEDBRAKES | CHECK RETRACTED | | PRO-ABN-10 p.54; QRH p.109 |
+| 5 | PF† | [M] FLIGHT PATH | RECOVER SMOOTHLY; with a risk of ground contact, once clearly out of stall establish a positive climb gradient smoothly | | PRO-ABN-10 p.54; QRH p.109 |
+| 6 | PF† | [M] FLAP 1 | SELECT | clean configuration and below 20 000 ft | PRO-ABN-10 p.54; QRH p.109 |
+
+Differences FCOM / QRH: identical. (QRH p.109)
+
+### FCTM technique
+
+- Stall indications: the aural stall warning (set close to the angle of attack where buffet starts, with margin even on contaminated wings) and stall buffet; apply the procedure as soon as either is recognised. (FCTM AO-020 p.246)
+- First priority is reducing the angle of attack with nose-down sidestick; minimising height loss is secondary. Do not apply maximum thrust immediately: spool-up is slow and the under-wing engines pitch the nose up. (FCTM AO-020 p.246)
+- FCTM wording: FLAPS 1 "if in clean configuration and below FL 200". (FCTM AO-020 p.246)
+
+### Callouts
+
+| Trigger | Who | Callout | Reply | Ref |
+|---|---|---|---|---|
+| Any stall indication recognised | PF | "STALL, I have control" | - | PRO-NOR-SOP-90 p.583 |
+
+## STALL WARNING AT LIFT-OFF
+
+FCOM PRO-ABN-10 J p.55 (ident 18 MAR 11); QRH 80.08A p.109 (ident 08 FEB 13). Memory scope: the whole procedure. Cause: a spurious warning in NORMAL law from a damaged angle-of-attack probe.
+
+### Procedure
+
+| # | Actor | Item | Action / state | When | Ref |
+|---|---|---|---|---|---|
+| 1 | PF† | [M] THRUST | TOGA | stall warning at lift-off | PRO-ABN-10 p.55; QRH p.109 |
+| 2 | PF† | [M] PITCH ATTITUDE | 15° | at the same time | PRO-ABN-10 p.55; QRH p.109 |
+| 3 | PF† | [M] BANK | WINGS LEVEL | | PRO-ABN-10 p.55; QRH p.109 |
+| 4 | - | Warning still on | consider it spurious once a safe flight path and speed are achieved and maintained | | PRO-ABN-10 p.55; FCTM AO-020 p.247 |
+
+Differences FCOM / QRH: identical.
+
+### Callouts
+
+| Trigger | Who | Callout | Reply | Ref |
+|---|---|---|---|---|
+| Stall warning at lift-off | PF | "STALL, TOGA 15°" | - | PRO-NOR-SOP-90 p.583 |
+
+## CREW INCAPACITATION
+
+FCOM PRO-ABN-80 D p.392 (ident 13 JAN 11). Listed as a memory item in PRO-ABN-01 p.37 (not in the FCTM OP-040 list). No QRH page found.
+
+### Procedure
+
+| # | Actor | Item | Action / state | When | Ref |
+|---|---|---|---|---|---|
+| 1 | remaining pilot | Cabin attendant | call as soon as practicable, best by PA: "ATTENTION, PURSER TO COCKPIT PLEASE" | crew member incapacitated | PRO-ABN-80 p.392 |
+| 2 | CABIN | Incapacitated pilot | tighten and manually lock the shoulder harness; push the seat fully aft; recline the seat back | | PRO-ABN-80 p.392 |
+| 3 | CABIN | Removal | takes 2 people; if not possible, one cabin attendant stays in the cockpit to watch the incapacitated pilot | | PRO-ABN-80 p.392 |
+| 4 | remaining pilot (with the purser) | Assistance | request a medically qualified passenger; check for a type-qualified company pilot on board | | PRO-ABN-80 p.392 |
+
+## Open questions
+
+- PRO-ABN-01 p.38 says no action before 400 ft except cancelling warnings, but the memory items (windshear, EGPWS, stall at lift-off) are by nature immediate; the documents do not state the exception explicitly.
+- Crew incapacitation: who takes control and how the remaining pilot uses the AP are not printed on p.392 (company OM).
+- The PF / PNF actor for most memory items is inferred from the PF duties (`PF†`).
