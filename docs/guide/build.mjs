@@ -3,9 +3,12 @@
 //   npm i --no-save marked@14 playwright    (or set NODE_PATH to where they are)
 //   node docs/guide/build.mjs docs/guide/a320-fo-session docs/guide/a320-fo-session.pdf
 //
+// An optional guide.json in the chapters directory sets the document title
+// and the footer text: { "title": "...", "footer": "..." }.
+//
 // The chapters are document-derived: build and commit only while the
 // repository is private (CLAUDE.md).
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 
@@ -18,6 +21,12 @@ if (!srcDir || !outPdf) {
   console.error("usage: node docs/guide/build.mjs <chapters dir> <out.pdf>");
   process.exit(1);
 }
+
+const meta = {
+  title: "A320 refresher: EGKK to EGSS",
+  footer: "A320 refresher · EGKK → EGSS · First officer's guide · training use only",
+  ...(existsSync(join(srcDir, "guide.json")) ? JSON.parse(readFileSync(join(srcDir, "guide.json"), "utf8")) : {}),
+};
 
 const chapters = readdirSync(srcDir)
   .filter((f) => f.endsWith(".md"))
@@ -67,7 +76,7 @@ td:last-child, th:last-child { font-size: 7.4pt; color: #4a5568; min-width: 19mm
 .end-note { margin-top: 16px; font-size: 8.6pt; color: #4a5568; border-top: 1px solid #c4cfdd; padding-top: 6px; }
 `;
 
-const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>A320 refresher: EGKK to EGSS</title><style>${css}</style></head><body>${chapters.join("\n")}</body></html>`;
+const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${meta.title}</title><style>${css}</style></head><body>${chapters.join("\n")}</body></html>`;
 const htmlPath = resolve(outPdf.replace(/\.pdf$/, ".html"));
 writeFileSync(htmlPath, html);
 
@@ -76,7 +85,7 @@ const browser = await chromium.launch({
 });
 const page = await browser.newPage();
 await page.goto(`file://${htmlPath}`, { waitUntil: "load" });
-const footer = `<div style="font-family: 'Liberation Sans', Arial, sans-serif; font-size: 7pt; color: #6b7280; width: 100%; padding: 0 13mm; display: flex; justify-content: space-between;"><span>A320 refresher · EGKK → EGSS · First officer's guide · training use only</span><span><span class="pageNumber"></span> / <span class="totalPages"></span></span></div>`;
+const footer = `<div style="font-family: 'Liberation Sans', Arial, sans-serif; font-size: 7pt; color: #6b7280; width: 100%; padding: 0 13mm; display: flex; justify-content: space-between;"><span>${meta.footer}</span><span><span class="pageNumber"></span> / <span class="totalPages"></span></span></div>`;
 await page.pdf({
   path: resolve(outPdf),
   format: "A4",
