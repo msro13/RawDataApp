@@ -76,4 +76,5 @@ Other exceedance callouts (SPEED, SINK RATE, PITCH, BANK) are in `approach-gener
 - This chapter does not say when the AP is disconnected for a manual landing (only "early enough to evaluate the drift before the flare", NO-110 p.165) nor what FD/bird configuration to use afterwards (FCOM SOP, OM-A minimum AP use height).
 - "LAND" and "FLARE" appear as FMA modes only in NO-180 p.212; their engagement heights are not in these pages.
 - Decelerated versus early stabilised for ILS 22 depends on the G/S angle (3.5 ° test) and the forecast tailwind (weather script, charts).
+- The tailwind test (> 10 kt "if permitted by the AFM") depends on the AFM tailwind limit, not in the FCTM (FCOM LIM pending).
 - The raw data (bird) technique and G/S-from-above are recorded for completeness; neither is planned in the session.

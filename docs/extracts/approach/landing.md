@@ -95,6 +95,7 @@ Notes: the FCTM says PNF (= PM in the session). Generic for A318/A319/A320/A321 
 - The FCTM gives "RETARD" at 20 ft; the automatic callout height and whether A/THR retards the levers itself are FCOM DSC / SOP items.
 - Autobrake mode and reverse use for the session landing (EGSS runway, weather script) are FCOM SOP / OM-A choices; the FCTM guidance is LO on long dry, MED on short or contaminated, REV MAX standard, REV IDLE optional on dry.
 - The REV IDLE conditions on a wet runway are in FCOM SOP DESCENT PREPARATION (not read, FCOM pending).
+- VAPP is "determined with the wind corrections (provided in FCOM/QRH) by using the FMGS functions" (p.209): the correction limits and the VAPP computation are in FCOM/QRH, not read.
 - "Taxi speed" for stowing reversers and the "70 kt" call-out are not defined as callouts in this chapter.
 - No numerical de-rotation pitch rate; only technique.
 - The tail strike pitch limit indicator and "PITCH-PITCH" are options; whether they are fitted is unknown.

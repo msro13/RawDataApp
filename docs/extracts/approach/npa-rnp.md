@@ -86,7 +86,7 @@ Other exceedance callouts (SPEED, SINK RATE, PITCH, BANK) are in `approach-gener
 - No RNP-specific content: RNP value and ANP checks, GPS PRIMARY and "NAV ACCY" HIGH/LOW handling in RNP APCH, LNAV/VNAV minima (DA), temperature limits and RNP-specific go-around rules are not in these pages. The FCOM RNP APCH / LNAV-VNAV procedure is pending.
 - The FCTM speaks of MDA/MDH; the RNP LNAV/VNAV minimum is a DA (mapping inferred); loss of height after the minimum is not covered here.
 - Decelerated versus early stabilised for FINAL APP: NO-130 p.176 allows decelerated; the plan assumes early stabilised (NO-110 p.160 asks to enter VAPP as constraint at the FAF for that technique). OM-A / FCOM decide (OM governs).
-- OEI limitation refers to FCOM/LIM-22-10 (not read); not relevant to the normal session.
+- OEI limitation refers to FCOM/LIM-22-10 (not read); not relevant to the normal session. The cold weather paragraph points to FCTM SI-010 (Cold Weather Operations and Icing Conditions), not read.
 - The minimum OAT value is chart-specific (RNP 22 chart pending).
 - The "Low" navigation accuracy cells for FINAL APP and NAV FPA are "-" (printed); meaning not stated.
 - LOC only and LOC back course are recorded for completeness; neither is used in the session.

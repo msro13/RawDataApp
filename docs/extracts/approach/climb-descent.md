@@ -52,7 +52,7 @@ Notes: the FCTM says PNF (= PM in the session) and is generic for A318/A319/A320
 | 10 | - | RADIO NAV | check | | NO-090 p.156 |
 | 11 | - | NAV ACCY | check | | NO-090 p.156 |
 
-Flow order is the number order (figures: arrows 1 to 5 climb, 1 to 6 descent). The actor is not printed except for the climb EFIS option.
+Flow order is the number order (figures: arrows 1 to 5 climb, 1 to 6 descent). The actor is not printed except for the climb EFIS option. (NO-060 p.132, NO-090 p.156)
 
 ## Descent preparation flow
 
