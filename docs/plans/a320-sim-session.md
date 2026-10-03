@@ -60,6 +60,7 @@ Every action, callout, limit and value comes from the documents the user will su
 | Charts | **EFB pane with the user's real chart pages**, following the phase. Private site only, and only if the chart licence allows. |
 | Voices | **AI-generated**: one TTS pass, with distinct voices for CAPT, F/O and each ATC unit. Aircraft aural alerts are synthesised. |
 | Flight data | **Generated, plausible** OFP, loadsheet and T/O performance (FLEX, V-speeds). Marked "training only". |
+| Company manuals | **Airbus policy for now.** The OM-A and OM-C are not provided yet, so the FCOM and FCTM stand in for them. Every OM-dependent item (stabilisation gates, callouts, minima and approach-ban policy, transfer of control) is flagged in the extracts to revisit when they arrive. |
 | A350 modules | **Unchanged.** The A320 session is a new home-screen card, shown on web only. |
 | Document processing | **In the cloud.** Raw files sit in a second private repo (`flight-train-sources`). Scripts split them with no model tokens, and `doc-intake` agents on cheaper models (Sonnet, Haiku) read only the needed sections. See `docs/intake/README.md`. |
 
@@ -170,7 +171,7 @@ A dev-only **calibration page** (`/dev/panels`) is used to place hotspots by cli
   - Weather that forces the go-around: cloud base between 200 and 362 ft above the runway (for example BKN003), with RVR above 1,000 m (for example 1,500 m), so the RNP is flown legally and the ILS succeeds.
   - The charts print no fix or threshold coordinates (only the two airport reference points), so the navigation database takes them from the public UK AIP. Leg types are inferred.
 - Sources received in `msro13/flight-train-sources`: the FCOM procedures and limitations volume (PRO, LIM, OEB; being extracted), FCTM, QRH, the normal checklist card, Jeppesen charts for EGKK, EGSS and EGGW, and the MEL (not needed).
-- Still to come: the FCOM systems description volume (DSC), the OM-A and OM-C, and the cockpit posters.
+- Still to come: the FCOM systems description volume (DSC, the user uploads it next), the cockpit posters, and later perhaps the OM-A and OM-C (Airbus policy stands in meanwhile).
 - Open questions from the FCTM, to settle once the FCOM and OM-A are in:
   - take-off FMA strings, AP engagement height, thrust reduction and acceleration altitudes;
   - the go-around flow and callouts;

@@ -5,7 +5,7 @@ sources:
     section: PRO-NOR-SOP-90
     pages: 578–589
     revision: "13 AUG 10 / 11 DEC 13"
-status: draft
+status: reviewed
 ---
 
 ## Checklist Callouts
