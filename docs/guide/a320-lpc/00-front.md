@@ -142,4 +142,31 @@ Not uploaded, so not used:
 | Minima | LNAV/VNAV DA 580 ft (384); LNAV CDFA DA/MDA 610 ft (414); minimum temperature −10 °C | 22-3 LPC p.8 |
 | Missed approach | Climb to 3000, straight ahead until passing 2000 or 1 NM inbound RW26L, whichever is later, then LEFT onto heading 178°, then as directed | 22-3 LPC p.8 |
 
-<!-- LUTON -->
+### Luton (EGGW), the alternate: ILS DME 25 (charts 51-2, 51-0C, 50-9)
+
+| Item | Value | Ref |
+|---|---|---|
+| Elevation / threshold 25 | 527 ft / 508 ft | 50-9 LPC p.18; 51-2 LPC p.20 |
+| Runway 07/25 | 2162 m × 45 m, grooved. Runway 25 landing distance beyond the threshold 2080 m, beyond the glide slope 1784 m | 50-9 LPC p.18 |
+| ATIS · Radar · Tower · Ground | 120.580 · 129.550 · 132.555 (126.725 by ATC) · 121.755 | 51-2 LPC p.20 |
+| ILS 25 | ILJ 109.15, course 254°, 3.00°, TCH 55 ft. The ILS DME reads zero at the threshold | 51-2 LPC p.20 |
+| Fixes | IF FITME (D10.7 ILJ) 3000. FAF D7.7 ILJ [FF25] 3000. LUT 345 at D3.9 ILJ, glide slope 1800 | 51-2 LPC p.20 |
+| CAT I minimum | **DA 708 ft (200)**, RVR 550 m (1200 m with the approach lights out) | 51-2 LPC p.20 |
+| DME check altitudes | 7 NM 2780 · 6 NM 2460 · 5 NM 2150 · 4 NM 1830 · 3 NM 1510 · 2 NM 1200 · 1 NM 890 | 51-2 LPC p.20 |
+| Missed approach | Climb to 3000. Straight ahead to **D1.5 ILJ** outbound or 1500 ft, whichever is later, then LEFT onto track 088°, climb to 3000, then as directed | 51-2 LPC p.20 |
+| Hold | at LUT: inbound 254°, outbound 074° to D10.0 ILJ, MAX 210 KT; normally not lower than 3000 | 51-2 LPC p.20 |
+| From ABBOT (no radar) | ABBOT, leaving FL080 · 265° · D12.0 BKY 6000 and D6.0 BKY 6000 (both MANDATORY) · BKY 3000 · 217° to D3.3 BKY · then onto the localizer at D7.7 ILJ. "Do not proceed beyond ABBOT without ATC clearance" | 51-0C LPC p.19 |
+| MSA (LUT) | 090–270°: 2000 · 270–360°: 2100 · 360–090°: 2200 | 51-2 LPC p.20 |
+| Radio failure in the missed approach | Missed approach to 3000, then back to LUT to hold at 3000, or as directed | 51-2 LPC p.20 |
+
+<div class="box technique">
+
+**Newer Luton charts in your chart file (11 JUL 25)** (`lpc/lpc-charts`)
+
+- The missed approach turns at **D2.3 ILJ** instead of D1.5 ILJ.
+- The second Tower frequency is 126.730.
+- The ABBOT hold is 264°/084° (R-084 BKY).
+
+Use the edition the examiner hands you, and check this line at the briefing.
+
+</div>

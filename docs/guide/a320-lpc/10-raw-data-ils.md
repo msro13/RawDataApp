@@ -10,7 +10,7 @@ The brief lists it for the LST and ATPL skill test: "Raw Data ILS Approach (2 en
 | AP and FDs | Off: you fly the bird against the raw LOC and G/S deviations. The FCTM's raw-data technique flies the bird, not FD bars. The exact set-up for the test (FDs off, A/THR on or off) is an examiner / **OM** point | FCTM NO-120 p.173 |
 | LS pb | ON both sides: check the LOC and G/S scales and deviations and the ident on the PFD | FCTM NO-120 p.171 |
 | PERF APPR | CAT I DA in the BARO (MDA) field | FCTM NO-120 p.171; SRP-01-70 p.685 |
-| RVR | The ILS minimum RVR rises to **750 m when a flight director, autopilot or HUD to DA is not used**: this note is printed on both 31-2 and 51-2 | 31-2; 51-2 LPC p.20 |
+| RVR | CAT I with all lights: RVR 550 m, raw data included. With the touchdown-zone or centreline lights out, 550 m only with a flight director, autopilot or HUD to DA; otherwise **750 m** (the chart note is attached to the "TDZ or CL out" value on 31-2 and 51-2) | 31-2; 51-2 LPC p.20 |
 
 ## 13.2 Flying it
 
