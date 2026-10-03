@@ -60,6 +60,7 @@ Every action, callout, limit and value comes from the documents the user will su
 | Charts | **EFB pane with the user's real chart pages**, following the phase. Private site only, and only if the chart licence allows. |
 | Voices | **AI-generated**: one TTS pass, with distinct voices for CAPT, F/O and each ATC unit. Aircraft aural alerts are synthesised. |
 | Flight data | **Generated, plausible** OFP, loadsheet and T/O performance (FLEX, V-speeds). Marked "training only". |
+| Company manuals | **Airbus policy for now.** The OM-A and OM-C are not provided yet, so the FCOM and FCTM stand in for them. Every OM-dependent item (stabilisation gates, callouts, minima and approach-ban policy, transfer of control) is flagged in the extracts to revisit when they arrive. |
 | A350 modules | **Unchanged.** The A320 session is a new home-screen card, shown on web only. |
 | Document processing | **In the cloud.** Raw files sit in a second private repo (`flight-train-sources`). Scripts split them with no model tokens, and `doc-intake` agents on cheaper models (Sonnet, Haiku) read only the needed sections. See `docs/intake/README.md`. |
 
@@ -81,7 +82,7 @@ Every action, callout, limit and value comes from the documents the user will su
 | 4 | Time-jump taxi to the 26L holding point (runway from the fixed weather), TAXI C/L, before-take-off items, LINE-UP C/L | Real time over the jump |
 | 5 | Take-off (F/O PF; Captain's hand on the thrust levers per OM), SRS/RWY, AP1, thrust reduction, acceleration, flap retraction, AFTER T/O-CLIMB C/L, TA 6000 → STD | Real time |
 | 6 | Climb, short cruise, descent preparation: EGSS ATIS with ILS U/S, RNP 22 brief, MCDU arrival, APPROACH C/L | ×4–×8 auto; flows real time |
-| 7 | Descent, STAR (hold if charted or cleared), approach phase, early-stabilised RNP final per FCTM/OM | ×2 → real time |
+| 7 | Descent, STAR (hold if charted or cleared), approach phase, RNP final in FINAL APP flown as a decelerated approach (CONF 1 and S at the FAF, landing configuration at VAPP by 1,000 ft: FCTM NO-110 p.160, NO-130 p.176), unless the OM-A requires early stabilisation | ×2 → real time |
 | 8 | FINAL APP to DA: "MINIMUM", not visual, "GO AROUND – FLAPS", missed approach | Real time |
 | 9 | ATC reports the ILS restored: activate APPR phase, ARR → ILS 22, re-brief, vectors, checklist per SOP | ×2 and real time |
 | 10 | ILS 22: AP off near the minimum, manual landing, RETARD, spoilers, reverse, autobrake, 70 kt, vacate, transfer of control to the Captain | Real time |
@@ -159,6 +160,23 @@ A dev-only **calibration page** (`/dev/panels`) is used to place hotspots by cli
 5. **Validators.**
    - `scripts/validate-nav.ts`: leg bearings and distances against the charts; constraints consistent.
    - `npm run content:coverage`: document steps vs implemented steps.
+
+**Extraction status** (`docs/extracts/`):
+- Reviewed: the normal checklist card, the FCTM normal-operations chapters (take-off, climb and descent, approach general, ILS, NPA, landing, go-around), and the EGKK/EGSS Jeppesen charts.
+- What the charts fix for the scenario:
+  - EGKK SIDs: WIZAD 4M (26L), WIZAD 4V (26R), WIZAD 1X RNAV 1 (26L); elevation 203 ft.
+  - EGSS STARs: DET 2A and LOGAN 2A, both ending in the ABBOT hold, then the runway 22 initial approach (30-2Q). Elevation 348 ft.
+  - EGSS runway 22 ILS: DA 548 ft (200 ft); FAF D6.6 ISX at 2,500 ft; RVR 550 m.
+  - EGSS RNP Z runway 22: LNAV/VNAV DA 710 ft (362 ft), LNAV MDA 770 ft (422 ft); IF TOTVO, FAF SS22F at 2,500 ft; RVR 1,000 m with approach lights.
+  - Weather that forces the go-around: cloud base between 200 and 362 ft above the runway (for example BKN003), with RVR above 1,000 m (for example 1,500 m), so the RNP is flown legally and the ILS succeeds.
+  - The charts print no fix or threshold coordinates (only the two airport reference points), so the navigation database takes them from the public UK AIP. Leg types are inferred.
+- Sources received in `msro13/flight-train-sources`: the FCOM procedures and limitations volume (PRO, LIM, OEB; being extracted), FCTM, QRH, the normal checklist card, Jeppesen charts for EGKK, EGSS and EGGW, and the MEL (not needed).
+- Still to come: the FCOM systems description volume (DSC, the user uploads it next), the cockpit posters, and later perhaps the OM-A and OM-C (Airbus policy stands in meanwhile).
+- Open questions from the FCTM, to settle once the FCOM and OM-A are in:
+  - take-off FMA strings, AP engagement height, thrust reduction and acceleration altitudes;
+  - the go-around flow and callouts;
+  - where the AP is disconnected for the manual landing;
+  - the company's stabilisation gates.
 
 ## Tools and dependencies
 - **New in the app:**

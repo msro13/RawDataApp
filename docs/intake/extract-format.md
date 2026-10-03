@@ -52,7 +52,7 @@ Use only the tables that apply, in this order. Keep headings short (`## Flow`, `
 | Seq | Fix | Lat | Lon | Leg | Course °M | Dist NM | Altitude | Speed | Notes | Ref |
 |---|---|---|---|---|---|---|---|---|---|---|
 
-- Leg: ARINC 424 type (IF, TF, CF, DF, CA, FA, VA, VM, VI, HM, RF).
+- Leg: ARINC 424 type (IF, TF, CF, DF, CA, CD, CI, FA, VA, VM, VI, HM, HA, HF, RF). CD is course to a DME distance, CI course to an intercept.
 - Altitude: `5000` (at), `A5000` (at or above), `B5000` (at or below), `A3000B5000` (window).
 - Coordinates as published (`N51 08.9 W000 11.4`); add `(AIP)` when taken from the UK AIP instead of the chart.
 - Also list runway thresholds, elevations, minima, frequencies and magnetic variation shown on the chart.
