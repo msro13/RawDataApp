@@ -193,6 +193,14 @@ A dev-only **calibration page** (`/dev/panels`) is used to place hotspots by cli
     - The A350 output is bit-for-bit unchanged.
     - Values marked "estimate" in the profile get replaced from the FCOM/QRH extracts once they exist: transit times, VLS/F/S by weight, autobrake, N1 targets.
   - EGKK data and SID; FMS lateral, SRS/CLB/ALT, A/THR; A320 PFD and FMA, ND, FCU, E/WD (engines and memo).
+    - **Autoflight core done** (`sim/autoflight`), with the crew acting only through FCU and pushbutton commands:
+      - vertical: SRS (take-off and go-around), CLB, OP CLB, OP DES, ALT*, ALT, V/S, FPA, G/S*, G/S;
+      - lateral: RWY, RWY TRK, HDG, TRK, LOC*, LOC, GA TRK;
+      - A/THR: MAN TOGA/FLX/MCT, THR CLB, THR IDLE, SPEED, MACH, LVR CLB, A.FLOOR and TOGA LK;
+      - AP/FD/A/THR engagement and disconnection, flight phases and managed speed, FMA text.
+    - The autopilot sends load-factor and roll-rate orders into the normal law, so the protections stay active; the A/THR sends a thrust demand that the lever limits.
+    - `sim/autoflight/__tests__` flies the scenarios headless: FLEX take-off to level-off, HDG turns, V/S and OP DES with captures and the ALT* reversion, speed changes, ILS LOC/G/S capture and tracking, go-around at 200 ft.
+    - Still to come with the FMS: NAV, managed descent (DES), FINAL APP / APP NAV, altitude constraints; the MCDU's ACTIVATE APPR is a function call until then.
   - First 3D outside view; take-off callouts with subtitles.
 - **M2 Slice "Arrival, NPA, go-around, ILS, landing".**
   - Route, STAR and hold; VNAV and FINAL APP LNAV/VNAV with V/DEV; DA and aural callouts; GA mode logic.

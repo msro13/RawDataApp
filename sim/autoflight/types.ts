@@ -1,0 +1,96 @@
+// Autoflight (AP/FD and A/THR) state for the A320 family. Mode names are the
+// FMA's. Managed lateral navigation, managed descent and the final approach
+// modes (NAV, DES, FINAL APP) come with the FMS.
+
+export type VerticalMode =
+  | "SRS"
+  | "CLB"
+  | "OP CLB"
+  | "OP DES"
+  | "ALT*"
+  | "ALT"
+  | "V/S"
+  | "FPA"
+  | "G/S*"
+  | "G/S";
+
+export type LateralMode = "RWY" | "RWY TRK" | "HDG" | "TRK" | "LOC*" | "LOC" | "GA TRK";
+
+export type ThrustMode =
+  | "MAN TOGA"
+  | "MAN FLX"
+  | "MAN MCT"
+  | "MAN THR"
+  | "THR CLB"
+  | "THR IDLE"
+  | "SPEED"
+  | "MACH"
+  | "A.FLOOR"
+  | "TOGA LK";
+
+// FMGS flight phases: they choose the managed speed.
+export type FlightPhase =
+  | "PREFLIGHT"
+  | "TAKEOFF"
+  | "CLIMB"
+  | "CRUISE"
+  | "DESCENT"
+  | "APPROACH"
+  | "GO AROUND";
+
+// ARMED: the levers are beyond the CL detent (manual thrust, A/THR blue).
+export type AthrState = "OFF" | "ARMED" | "ACTIVE";
+
+export type Fcu = {
+  speedManaged: boolean;
+  speedKt: number; // selected CAS
+  machMode: boolean; // the selected target is a Mach number
+  mach: number;
+  headingDeg: number; // selected heading, or track in TRK/FPA (no wind: the same)
+  altitudeFt: number;
+  vsFpm: number;
+  fpaDeg: number;
+  trkFpa: boolean; // HDG V/S – TRK FPA pushbutton
+};
+
+// Performance data the crew enters (MCDU PERF pages). Heights are above the
+// runway: departure for take-off, destination for the go-around.
+export type PerfData = {
+  v2Kt: number;
+  vappKt: number;
+  flexTempC?: number;
+  thrRedAglFt: number;
+  accAglFt: number;
+  gaThrRedAglFt: number;
+  gaAccAglFt: number;
+  speedLimitKt: number; // 250 kt below 10,000 ft
+  speedLimitAltFt: number;
+  climbKt: number;
+  climbMach: number;
+  cruiseAltFt: number;
+  cruiseMach: number;
+  descentKt: number;
+  descentMach: number;
+};
+
+export type AutoflightState = {
+  t: number; // s since the autoflight started
+  fcu: Fcu;
+  ap1: boolean;
+  ap2: boolean;
+  fd1: boolean;
+  fd2: boolean;
+  athr: AthrState;
+  vertical: VerticalMode | null;
+  lateral: LateralMode | null;
+  locArmed: boolean;
+  gsArmed: boolean;
+  thrustMode: ThrustMode | null;
+  lvrClb: boolean; // LVR CLB flashing: set the levers to CL
+  phase: FlightPhase;
+  holdTrackDeg: number; // RWY TRK and GA TRK
+  srsTargetKt: number;
+  liftoffT: number | null;
+  prevCasKt: number | null;
+  casRateKtS: number; // speed trend
+};

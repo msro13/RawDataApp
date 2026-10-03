@@ -1,0 +1,605 @@
+// Autoflight for the A320 family: flight guidance (AP/FD modes, their
+// engagement, captures and reversions) and the autothrust. Each step reads
+// the aircraft and the crew's levers and sidestick, and returns the orders
+// for the flight model (Inputs.ap and Inputs.athr) and the flight director.
+//
+// The crew acts only through commands (sim/content/schema.ts): FCU knobs
+// ({ fcu, action, value }) and pushbuttons ({ press: control id }).
+import { DETENT } from "../aircraft/engines";
+import type { Env } from "../aircraft/integrator";
+import type { AircraftProfile } from "../aircraft/profile";
+import { characteristicSpeeds, type CharacteristicSpeeds } from "../aircraft/speeds";
+import type { AircraftState } from "../aircraft/state";
+import type { Command } from "../content/schema";
+import { M_TO_FT, MS_TO_FPM, MS_TO_KT, R2D } from "../units";
+import { isa, tasToCas } from "../world/atmosphere";
+import type { RunwayILS } from "../world/ils";
+import {
+  altHoldVsFpm,
+  athrForSpeed,
+  bankForLoc,
+  bankForTrack,
+  captureBandFt,
+  captureVsFpm,
+  gammaForGlideslope,
+  gammaForSpeed,
+  gammaForVs,
+  ilsGeometry,
+  K_LOC,
+  locTrackDeg,
+  MAX_G,
+  MAX_G_SPEED,
+  MAX_G_SRS,
+  nzForPath,
+  rollRateForBank,
+  wrap180,
+  type IlsGeometry,
+} from "./laws";
+import type { AutoflightState, Fcu, FlightPhase, PerfData, VerticalMode } from "./types";
+
+// Control ids of the autoflight pushbuttons, as the panel maps name them.
+export const AF_CONTROLS = {
+  AP1: "GLARE.FCU.AP1",
+  AP2: "GLARE.FCU.AP2",
+  ATHR: "GLARE.FCU.ATHR",
+  LOC: "GLARE.FCU.LOC",
+  APPR: "GLARE.FCU.APPR",
+  SPD_MACH: "GLARE.FCU.SPD_MACH",
+  TRK_FPA: "GLARE.FCU.HDG_TRK",
+  FD1: "GLARE.EFIS_L.FD",
+  FD2: "GLARE.EFIS_R.FD",
+  ATHR_DISC: "PED.ENG.ATHR_DISC", // instinctive disconnect on the thrust levers
+  AP_DISC: "SIDE.SIDESTICK.AP_DISC", // takeover pushbutton on the sidesticks
+} as const;
+
+export type AutoflightContext = {
+  perf: PerfData;
+  env: Env; // ground elevation: heights are above it
+  ils?: RunwayILS; // the ILS tuned for LOC and G/S
+};
+
+// What the crew is doing with the levers and the sidestick this step.
+export type CrewControls = { lever: number; stickX: number; stickY: number };
+
+export type AutoflightOutput = {
+  af: AutoflightState;
+  ap?: { nz: number; rollRate: number }; // autopilot orders
+  athr?: number; // autothrust demand, fraction of TOGA
+  fd?: { pitchDeg: number; bankDeg: number }; // flight director targets
+};
+
+// A stick deflection beyond this disconnects the autopilot.
+const STICK_OVERRIDE = 0.5;
+// The autopilot engages from this long after lift-off and above this height.
+const AP_AFTER_LIFTOFF_S = 5;
+const AP_MIN_HEIGHT_FT = 100;
+
+export function initialAutoflight(fcu: Partial<Fcu> = {}): AutoflightState {
+  return {
+    t: 0,
+    fcu: {
+      speedManaged: true,
+      speedKt: 250,
+      machMode: false,
+      mach: 0.78,
+      headingDeg: 0,
+      altitudeFt: 5000,
+      vsFpm: 0,
+      fpaDeg: 0,
+      trkFpa: false,
+      ...fcu,
+    },
+    ap1: false,
+    ap2: false,
+    fd1: true,
+    fd2: true,
+    athr: "OFF",
+    vertical: null,
+    lateral: null,
+    locArmed: false,
+    gsArmed: false,
+    thrustMode: null,
+    lvrClb: false,
+    phase: "PREFLIGHT",
+    holdTrackDeg: 0,
+    srsTargetKt: 0,
+    liftoffT: null,
+    prevCasKt: null,
+    casRateKtS: 0,
+  };
+}
+
+// What the laws and the mode logic read from the aircraft.
+type Derived = {
+  casKt: number;
+  machNow: number;
+  altFt: number;
+  heightFt: number;
+  vsFpm: number;
+  headingDeg: number;
+  speeds: CharacteristicSpeeds;
+  ils?: IlsGeometry;
+};
+
+function derive(p: AircraftProfile, s: AircraftState, ctx: AutoflightContext): Derived {
+  const alt = -s.z;
+  return {
+    casKt: tasToCas(s.vTAS, alt) * MS_TO_KT,
+    machNow: s.vTAS / isa(alt).a,
+    altFt: alt * M_TO_FT,
+    heightFt: (alt - ctx.env.groundElevM) * M_TO_FT,
+    vsFpm: s.vTAS * Math.sin(s.gamma) * MS_TO_FPM,
+    headingDeg: ((s.psi * R2D) % 360 + 360) % 360,
+    speeds: characteristicSpeeds(p, s),
+    ils: ctx.ils ? ilsGeometry(s, ctx.ils) : undefined,
+  };
+}
+
+const casForMach = (s: AircraftState, mach: number) =>
+  tasToCas(mach * isa(-s.z).a, -s.z) * MS_TO_KT;
+
+const apEngaged = (af: AutoflightState) => af.ap1 || af.ap2;
+const fdOn = (af: AutoflightState) => af.fd1 || af.fd2;
+const round = (v: number, step: number) => Math.round(v / step) * step;
+
+const CLIMBING: VerticalMode[] = ["SRS", "CLB", "OP CLB"];
+
+type SpeedTarget = { kt: number; mach: boolean }; // CAS; mach: set as a Mach number
+
+// CAS or Mach, whichever is lower: below the crossover altitude the CAS.
+function casOrMach(s: AircraftState, kt: number, mach: number): SpeedTarget {
+  const machKt = casForMach(s, mach);
+  return machKt < kt ? { kt: machKt, mach: true } : { kt, mach: false };
+}
+
+// Managed speed by flight phase; in approach the manoeuvring speed of the
+// flaps lever position.
+function managedSpeed(af: AutoflightState, s: AircraftState, d: Derived, perf: PerfData): SpeedTarget {
+  const sp = d.speeds;
+  const kt = (v: number): SpeedTarget => ({ kt: v, mach: false });
+  switch (af.phase) {
+    case "PREFLIGHT":
+    case "TAKEOFF":
+      return kt(perf.v2Kt + 10);
+    case "CLIMB":
+      return d.altFt < perf.speedLimitAltFt
+        ? kt(perf.speedLimitKt)
+        : casOrMach(s, perf.climbKt, perf.climbMach);
+    case "CRUISE":
+      return { kt: casForMach(s, perf.cruiseMach), mach: true };
+    case "DESCENT":
+      return d.altFt < perf.speedLimitAltFt
+        ? kt(perf.speedLimitKt)
+        : casOrMach(s, perf.descentKt, perf.descentMach);
+    case "APPROACH": {
+      const lever = s.flapsLever;
+      if (lever === 0) return kt(sp.greenDotKt);
+      if (lever === 1) return kt(sp.sKt ?? sp.greenDotKt);
+      if (lever < 4) return kt(sp.fKt ?? sp.greenDotKt);
+      return kt(perf.vappKt);
+    }
+    case "GO AROUND":
+      return kt(sp.greenDotKt);
+  }
+}
+
+// The speed the FG and the A/THR fly: SRS's, or the managed or selected
+// target, kept between VLS and VMAX.
+export function speedTarget(
+  af: AutoflightState,
+  s: AircraftState,
+  d: Derived,
+  perf: PerfData
+): SpeedTarget {
+  let t: SpeedTarget;
+  if (af.vertical === "SRS") t = { kt: af.srsTargetKt, mach: false };
+  else if (af.fcu.speedManaged) t = managedSpeed(af, s, d, perf);
+  else if (af.fcu.machMode) t = { kt: casForMach(s, af.fcu.mach), mach: true };
+  else t = { kt: af.fcu.speedKt, mach: false };
+  return { ...t, kt: Math.min(Math.max(t.kt, d.speeds.vlsKt), d.speeds.vmaxKt) };
+}
+
+// ALT is armed whenever the active mode moves toward the FCU altitude.
+export function altArmed(af: AutoflightState, altFt: number): boolean {
+  const v = af.vertical;
+  const above = af.fcu.altitudeFt > altFt;
+  if (v === null || v === "ALT*" || v === "ALT" || v === "G/S*" || v === "G/S") return false;
+  if (CLIMBING.includes(v)) return above;
+  if (v === "OP DES") return !above;
+  const rising = v === "V/S" ? af.fcu.vsFpm > 0 : af.fcu.fpaDeg > 0;
+  const sinking = v === "V/S" ? af.fcu.vsFpm < 0 : af.fcu.fpaDeg < 0;
+  return (rising && above) || (sinking && !above);
+}
+
+// Approach phase (MCDU PERF APPR: ACTIVATE APPR) until the FMS exists.
+export function activateApproach(af: AutoflightState): AutoflightState {
+  return { ...af, phase: "APPROACH" };
+}
+
+export function applyCommand(
+  p: AircraftProfile,
+  af0: AutoflightState,
+  s: AircraftState,
+  cmd: Command,
+  ctx: AutoflightContext
+): AutoflightState {
+  const af: AutoflightState = { ...af0, fcu: { ...af0.fcu } };
+  const d = derive(p, s, ctx);
+  const fcu = af.fcu;
+  if ("fcu" in cmd) {
+    const { fcu: knob, action, value } = cmd;
+    switch (knob) {
+      case "SPD":
+        if (action === "set" && value !== undefined) {
+          if (fcu.machMode) fcu.mach = value;
+          else fcu.speedKt = value;
+        } else if (action === "pull") {
+          if (value !== undefined) fcu.speedKt = value;
+          else if (fcu.speedManaged) fcu.speedKt = Math.round(speedTarget(af, s, d, ctx.perf).kt);
+          fcu.speedManaged = false;
+        } else if (action === "push") fcu.speedManaged = true;
+        break;
+      case "HDG":
+        if (action === "set" && value !== undefined) fcu.headingDeg = value;
+        else if (action === "pull") {
+          fcu.headingDeg = value ?? fcu.headingDeg;
+          af.lateral = fcu.trkFpa ? "TRK" : "HDG";
+        }
+        // push (NAV) needs the flight plan: FMS
+        break;
+      case "ALT":
+        if (action === "set" && value !== undefined) {
+          fcu.altitudeFt = value;
+          // A new altitude during the capture: V/S at the current rate.
+          if (af.vertical === "ALT*") {
+            af.vertical = "V/S";
+            fcu.vsFpm = round(d.vsFpm, 100);
+          }
+        } else if (action === "pull") {
+          if (value !== undefined) fcu.altitudeFt = value;
+          if (fcu.altitudeFt > d.altFt + 50) af.vertical = "OP CLB";
+          else if (fcu.altitudeFt < d.altFt - 50) af.vertical = "OP DES";
+        } else if (action === "push" && fcu.altitudeFt > d.altFt + 50) {
+          af.vertical = "CLB"; // managed descent (DES) needs the FMS
+        }
+        break;
+      case "VS":
+      case "FPA": {
+        const fpa = knob === "FPA";
+        if (action === "set" && value !== undefined) {
+          if (fpa) fcu.fpaDeg = value;
+          else fcu.vsFpm = value;
+        } else if (action === "pull" || action === "push") {
+          if (fpa) fcu.fpaDeg = action === "push" ? 0 : value ?? Math.round(s.gamma * R2D * 10) / 10;
+          else fcu.vsFpm = action === "push" ? 0 : value ?? round(d.vsFpm, 100);
+          af.vertical = fpa ? "FPA" : "V/S";
+        }
+        break;
+      }
+    }
+    return af;
+  }
+  if ("press" in cmd) {
+    switch (cmd.press) {
+      case AF_CONTROLS.AP1:
+      case AF_CONTROLS.AP2: {
+        const key = cmd.press === AF_CONTROLS.AP1 ? "ap1" : "ap2";
+        if (af[key]) af[key] = false;
+        else if (apAllowed(af, s, d)) {
+          af[key] = true;
+          // Without FD modes the autopilot engages in the basic modes.
+          if (af.vertical === null) {
+            af.vertical = fcu.trkFpa ? "FPA" : "V/S";
+            fcu.vsFpm = round(d.vsFpm, 100);
+            fcu.fpaDeg = Math.round(s.gamma * R2D * 10) / 10;
+          }
+          if (af.lateral === null) {
+            af.lateral = fcu.trkFpa ? "TRK" : "HDG";
+            fcu.headingDeg = Math.round(d.headingDeg);
+          }
+        }
+        break;
+      }
+      case AF_CONTROLS.AP_DISC:
+        af.ap1 = false;
+        af.ap2 = false;
+        break;
+      case AF_CONTROLS.ATHR:
+        af.athr = af.athr === "OFF" ? "ARMED" : "OFF";
+        break;
+      case AF_CONTROLS.ATHR_DISC:
+        af.athr = "OFF";
+        break;
+      case AF_CONTROLS.LOC:
+        af.locArmed = !af.locArmed;
+        if (!af.locArmed) af.gsArmed = false;
+        break;
+      case AF_CONTROLS.APPR: {
+        const arm = !(af.locArmed && af.gsArmed);
+        af.locArmed = arm && af.lateral !== "LOC" && af.lateral !== "LOC*";
+        af.gsArmed = arm && af.vertical !== "G/S" && af.vertical !== "G/S*";
+        break;
+      }
+      case AF_CONTROLS.FD1:
+        af.fd1 = !af.fd1;
+        break;
+      case AF_CONTROLS.FD2:
+        af.fd2 = !af.fd2;
+        break;
+      case AF_CONTROLS.SPD_MACH:
+        if (fcu.machMode) fcu.speedKt = Math.round(casForMach(s, fcu.mach));
+        else fcu.mach = Math.round(d.machNow * 100) / 100;
+        fcu.machMode = !fcu.machMode;
+        break;
+      case AF_CONTROLS.TRK_FPA:
+        fcu.trkFpa = !fcu.trkFpa;
+        if (af.lateral === "HDG" || af.lateral === "TRK") af.lateral = fcu.trkFpa ? "TRK" : "HDG";
+        if (af.vertical === "V/S" || af.vertical === "FPA") {
+          af.vertical = fcu.trkFpa ? "FPA" : "V/S";
+          fcu.fpaDeg = Math.round(s.gamma * R2D * 10) / 10;
+          fcu.vsFpm = round(d.vsFpm, 100);
+        }
+        break;
+    }
+  }
+  return af;
+}
+
+function apAllowed(af: AutoflightState, s: AircraftState, d: Derived): boolean {
+  if (s.onGround || s.alphaProt || d.heightFt < AP_MIN_HEIGHT_FT) return false;
+  return af.liftoffT === null || af.t - af.liftoffT >= AP_AFTER_LIFTOFF_S;
+}
+
+export function autoflightStep(
+  p: AircraftProfile,
+  af0: AutoflightState,
+  s: AircraftState,
+  crew: CrewControls,
+  ctx: AutoflightContext,
+  dt: number
+): AutoflightOutput {
+  const af: AutoflightState = { ...af0, fcu: { ...af0.fcu } };
+  const { perf } = ctx;
+  const d = derive(p, s, ctx);
+  af.t += dt;
+  // Speed trend: CAS rate (the first step estimates it from the TAS rate).
+  af.casRateKtS =
+    af.prevCasKt === null
+      ? s.vDot * MS_TO_KT * (d.casKt / Math.max(s.vTAS * MS_TO_KT, 1))
+      : (d.casKt - af.prevCasKt) / dt;
+  af.prevCasKt = d.casKt;
+  const lever = crew.lever;
+  const toga = lever >= 1 - DETENT;
+  const flxMct = Math.abs(lever - p.leverMct) < DETENT;
+
+  // --- Take-off: levers to FLX/MCT or TOGA on the ground ---
+  if (s.onGround && af.phase === "PREFLIGHT" && (toga || flxMct)) {
+    af.phase = "TAKEOFF";
+    af.athr = "ARMED";
+    af.srsTargetKt = perf.v2Kt + 10;
+    if (fdOn(af)) {
+      af.vertical = "SRS";
+      af.lateral = "RWY";
+    }
+  }
+  if (af.phase === "TAKEOFF" && !s.onGround && af.liftoffT === null) af.liftoffT = af.t;
+  if (af.lateral === "RWY" && !s.onGround && d.heightFt >= 30) {
+    af.lateral = "RWY TRK";
+    af.holdTrackDeg = d.headingDeg;
+  }
+
+  // --- Go-around: TOGA in flight with the slats or flaps out ---
+  if (!s.onGround && toga && s.confPos > 0 && af.phase !== "TAKEOFF" && af.phase !== "GO AROUND") {
+    af.phase = "GO AROUND";
+    af.fd1 = true;
+    af.fd2 = true;
+    af.vertical = "SRS";
+    af.lateral = "GA TRK";
+    af.holdTrackDeg = d.headingDeg;
+    af.locArmed = false;
+    af.gsArmed = false;
+    af.athr = "ARMED";
+    af.srsTargetKt = Math.max(perf.vappKt, Math.min(d.casKt, d.speeds.vlsKt + 15));
+  }
+
+  // --- Autopilot disconnection ---
+  if (
+    apEngaged(af) &&
+    (Math.abs(crew.stickX) > STICK_OVERRIDE ||
+      Math.abs(crew.stickY) > STICK_OVERRIDE ||
+      s.alphaProt ||
+      s.onGround)
+  ) {
+    af.ap1 = false;
+    af.ap2 = false;
+  }
+  // Without AP or FD there is no guidance mode.
+  if (!apEngaged(af) && !fdOn(af)) {
+    af.vertical = null;
+    af.lateral = null;
+    af.locArmed = false;
+    af.gsArmed = false;
+  }
+
+  // --- Phases and SRS's end at the acceleration altitude ---
+  if (af.phase === "TAKEOFF" && !s.onGround && d.heightFt >= perf.accAglFt) {
+    af.phase = "CLIMB";
+    if (af.vertical === "SRS") af.vertical = "CLB";
+  }
+  if (af.phase === "GO AROUND" && d.heightFt >= perf.gaAccAglFt && af.vertical === "SRS") {
+    af.vertical = "CLB";
+  }
+  af.phase = nextPhase(af, d, perf);
+
+  // --- Altitude capture and hold ---
+  const altErr = d.altFt - af.fcu.altitudeFt;
+  if (altArmed(af, d.altFt) && Math.abs(altErr) <= captureBandFt(d.vsFpm) + 5) af.vertical = "ALT*";
+  if (af.vertical === "ALT*" && Math.abs(altErr) < 20) af.vertical = "ALT";
+
+  // --- Localizer and glideslope ---
+  const g = d.ils;
+  if (g && ctx.ils) {
+    const toCourse = wrap180(d.headingDeg - g.courseDeg);
+    if (af.locArmed && g.alongM > 0 && Math.abs(g.locDeg) < 2.5) {
+      // Capture once the LOC law asks for no more than the present intercept.
+      const asked = wrap180(locTrackDeg(g) - g.courseDeg);
+      const closing = Math.sign(g.crossM) === Math.sign(toCourse) || Math.abs(g.crossM) < 30;
+      if (closing && Math.abs(asked) <= Math.abs(toCourse) + 1) {
+        af.lateral = "LOC*";
+        af.locArmed = false;
+      }
+    }
+    if (af.lateral === "LOC*" && Math.abs(g.crossM) * K_LOC < 1 && Math.abs(toCourse) < 3) af.lateral = "LOC";
+    const locOn = af.lateral === "LOC*" || af.lateral === "LOC";
+    if (af.gsArmed && locOn && g.alongM > 0 && Math.abs(g.gsDeg) < 0.7) {
+      const gammaGs = gammaForGlideslope(s, g, ctx.ils.glidePathDeg);
+      const below = g.heightErrM > 0;
+      if ((below && gammaGs <= s.gamma) || (!below && gammaGs >= s.gamma)) {
+        af.vertical = "G/S*";
+        af.gsArmed = false;
+      }
+    }
+    if (af.vertical === "G/S*" && Math.abs(g.gsDeg) < 0.1) af.vertical = "G/S";
+  }
+
+  // --- Autothrust ---
+  const target = speedTarget(af, s, d, perf);
+  athrLogic(p, af, s, d, lever, perf, target.mach);
+
+  // --- Guidance ---
+  const gammaT = verticalLaw(af, s, d, target.kt, ctx);
+  const bankT = lateralLaw(af, s, d);
+  const out: AutoflightOutput = { af };
+  if (apEngaged(af) && gammaT !== null && bankT !== null) {
+    const v = af.vertical;
+    const maxG = v === "SRS" ? MAX_G_SRS : v === "CLB" || v === "OP CLB" || v === "OP DES" ? MAX_G_SPEED : MAX_G;
+    out.ap = { nz: nzForPath(s, gammaT, maxG), rollRate: rollRateForBank(s, bankT) };
+  }
+  if (fdOn(af) && gammaT !== null) {
+    out.fd = { pitchDeg: (gammaT + s.alpha) * R2D, bankDeg: (bankT ?? 0) * R2D };
+  }
+  if (af.athr === "ACTIVE" && s.thrustLock === "NONE") {
+    out.athr =
+      af.thrustMode === "THR CLB"
+        ? 1
+        : af.thrustMode === "THR IDLE"
+          ? 0
+          : athrForSpeed(p, s, d.casKt, target.kt);
+  }
+  return out;
+}
+
+function nextPhase(af: AutoflightState, d: Derived, perf: PerfData): FlightPhase {
+  switch (af.phase) {
+    case "CLIMB":
+      return af.vertical === "ALT" && af.fcu.altitudeFt >= perf.cruiseAltFt ? "CRUISE" : "CLIMB";
+    case "CRUISE":
+      return af.fcu.altitudeFt < d.altFt - 1000 && af.vertical !== "ALT" ? "DESCENT" : "CRUISE";
+    default:
+      return af.phase;
+  }
+}
+
+function athrLogic(
+  p: AircraftProfile,
+  af: AutoflightState,
+  s: AircraftState,
+  d: Derived,
+  lever: number,
+  perf: PerfData,
+  machTarget: boolean
+) {
+  if (s.thrustLock !== "NONE") {
+    // α-floor engages the A/THR in A.FLOOR, then TOGA LK.
+    af.athr = "ACTIVE";
+    af.thrustMode = s.thrustLock;
+    af.lvrClb = false;
+    return;
+  }
+  if (af.athr !== "OFF") {
+    if (lever <= p.idleLeverMax) af.athr = "OFF";
+    else af.athr = lever <= p.leverCl + DETENT ? "ACTIVE" : "ARMED";
+  }
+  if (af.athr === "OFF") af.thrustMode = null;
+  else if (af.athr === "ARMED") {
+    af.thrustMode =
+      lever >= 1 - DETENT
+        ? "MAN TOGA"
+        : Math.abs(lever - p.leverMct) < DETENT
+          ? s.flexFrac > 0
+            ? "MAN FLX"
+            : "MAN MCT"
+          : "MAN THR";
+  } else {
+    const v = af.vertical;
+    af.thrustMode =
+      v !== null && CLIMBING.includes(v)
+        ? "THR CLB"
+        : v === "OP DES"
+          ? "THR IDLE"
+          : machTarget
+            ? "MACH"
+            : "SPEED";
+  }
+  const thrRed = af.phase === "GO AROUND" ? perf.gaThrRedAglFt : perf.thrRedAglFt;
+  af.lvrClb =
+    af.athr === "ARMED" &&
+    !s.onGround &&
+    (af.phase === "TAKEOFF" || af.phase === "CLIMB" || af.phase === "GO AROUND") &&
+    d.heightFt >= thrRed;
+}
+
+function verticalLaw(
+  af: AutoflightState,
+  s: AircraftState,
+  d: Derived,
+  targetKt: number,
+  ctx: AutoflightContext
+): number | null {
+  const altErr = d.altFt - af.fcu.altitudeFt;
+  switch (af.vertical) {
+    case null:
+      return null;
+    case "SRS": {
+      // V2 + 10 (or the go-around speed), at no more than 18° of pitch and
+      // at least 120 fpm.
+      const gamma = gammaForSpeed(s, d.casKt, af.casRateKtS, targetKt);
+      const maxGamma = 18 * (Math.PI / 180) - s.alpha;
+      return Math.max(Math.min(gamma, maxGamma), gammaForVs(s, 120));
+    }
+    case "CLB":
+    case "OP CLB":
+      return Math.max(gammaForSpeed(s, d.casKt, af.casRateKtS, targetKt), 0);
+    case "OP DES":
+      return Math.min(gammaForSpeed(s, d.casKt, af.casRateKtS, targetKt), 0);
+    case "ALT*":
+      return gammaForVs(s, captureVsFpm(altErr));
+    case "ALT":
+      return gammaForVs(s, altHoldVsFpm(altErr));
+    case "V/S":
+      return gammaForVs(s, af.fcu.vsFpm);
+    case "FPA":
+      return af.fcu.fpaDeg * (Math.PI / 180);
+    case "G/S*":
+    case "G/S":
+      return d.ils && ctx.ils ? gammaForGlideslope(s, d.ils, ctx.ils.glidePathDeg) : s.gamma;
+  }
+}
+
+function lateralLaw(af: AutoflightState, s: AircraftState, d: Derived): number | null {
+  switch (af.lateral) {
+    case null:
+      return null;
+    case "RWY":
+      return 0;
+    case "RWY TRK":
+    case "GA TRK":
+      return bankForTrack(s, af.holdTrackDeg);
+    case "HDG":
+    case "TRK":
+      return bankForTrack(s, af.fcu.headingDeg);
+    case "LOC*":
+    case "LOC":
+      return d.ils ? bankForLoc(s, d.ils) : 0;
+  }
+}
