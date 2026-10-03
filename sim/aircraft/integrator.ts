@@ -37,6 +37,12 @@ export type Inputs = {
   autobrake?: AutobrakeMode;
   brakes?: number; // 0..1, both pedals
   flexFrac?: number; // FLX thrust / TOGA from the FLEX TEMP (set on the ground)
+  // Autoflight orders (sim/autoflight). With the autopilot engaged, its load
+  // factor and roll-rate demands replace the sidestick's; the protections
+  // still apply. With the autothrust active, its thrust demand (fraction of
+  // TOGA) replaces the lever's, which still sets the maximum.
+  ap?: { nz: number; rollRate: number };
+  athr?: number;
 };
 
 // Where the aircraft is flying: the ground elevation under it (runway or
@@ -173,6 +179,7 @@ function airStep(
       idle: idleFor(p, true, sys.confPos),
       flexFrac: sys.flexFrac,
       reverser: sys.reverser,
+      athr: thrustLock === "NONE" ? i.athr : undefined,
     },
     v,
     rho,
@@ -211,7 +218,7 @@ function airStep(
         clamp((absPhi - phiLimit) / (5 * D2R), 0, 1)
       : 0;
   const rollRateCmd = clamp(
-    stickRoll + spiral + overLimit,
+    (i.ap ? i.ap.rollRate : stickRoll + spiral) + overLimit,
     -p.rollRateCmdMax,
     p.rollRateCmdMax
   );
@@ -246,7 +253,12 @@ function airStep(
   // sinks toward targetDeg, so a neutral stick lowers the nose.
   let flareTheta = s.flareTheta;
   const fl = p.flare;
-  if (fl) {
+  if (i.ap) {
+    // The autopilot flies the path; the flare law stays out.
+    nzCmd = i.ap.nz;
+    gammaRef = s.gamma;
+    flareTheta = null;
+  } else if (fl) {
     if (heightFt > fl.memAltFt) flareTheta = null;
     else if (flareTheta === null) {
       if (s.gamma < 0 && !sys.takeoffConf) flareTheta = s.gamma + s.alpha;
@@ -423,6 +435,7 @@ function groundStep(
       idle: idleFor(p, false, sys.confPos),
       flexFrac: sys.flexFrac,
       reverser: sys.reverser,
+      athr: i.athr,
     },
     v,
     rho,

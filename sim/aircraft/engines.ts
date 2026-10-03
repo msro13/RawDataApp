@@ -63,6 +63,7 @@ export type EngineDemand = {
   idle: number; // spool floor
   flexFrac: number; // FLX thrust / TOGA in the FLX/MCT detent; 0 = MCT
   reverser: number; // reverser position, 0 stowed … 1 deployed
+  athr?: number; // autothrust demand, fraction of TOGA (the lever sets the maximum)
 };
 
 // The lever sets a thrust target; N1 spools toward it at a rate-limited,
@@ -85,10 +86,12 @@ export function engines(
         : d.idle;
   } else {
     const lever = clamp(d.lever, 0, 1);
-    const T =
+    const leverMax =
       d.flexFrac > 0 && Math.abs(lever - p.leverMct) < DETENT
         ? d.flexFrac * r.toga
         : leverThrust(p, lever, r);
+    const T =
+      d.athr === undefined ? leverMax : Math.min(clamp(d.athr, 0, 1) * r.toga, leverMax);
     target = n1ForFraction(p, T / r.toga, d.idle);
   }
   const rate =
