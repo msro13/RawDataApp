@@ -161,9 +161,16 @@ A dev-only **calibration page** (`/dev/panels`) is used to place hotspots by cli
    - `npm run content:coverage`: document steps vs implemented steps.
 
 **Extraction status** (`docs/extracts/`):
-- Reviewed: the normal checklist card, and the FCTM normal-operations chapters (take-off, climb and descent, approach general, ILS, NPA, landing, go-around).
-- Sources received in `msro13/flight-train-sources`: FCTM, QRH, the normal checklist card, Jeppesen charts for EGKK, EGSS and EGGW, and the MEL (not needed).
-- Still to come: the FCOM (SOP flows, standard callouts, RNP APCH, systems, limitations), the OM-A and OM-C, and the cockpit posters.
+- Reviewed: the normal checklist card, the FCTM normal-operations chapters (take-off, climb and descent, approach general, ILS, NPA, landing, go-around), and the EGKK/EGSS Jeppesen charts.
+- What the charts fix for the scenario:
+  - EGKK SIDs: WIZAD 4M (26L), WIZAD 4V (26R), WIZAD 1X RNAV 1 (26L); elevation 203 ft.
+  - EGSS STARs: DET 2A and LOGAN 2A, both ending in the ABBOT hold, then the runway 22 initial approach (30-2Q). Elevation 348 ft.
+  - EGSS runway 22 ILS: DA 548 ft (200 ft); FAF D6.6 ISX at 2,500 ft; RVR 550 m.
+  - EGSS RNP Z runway 22: LNAV/VNAV DA 710 ft (362 ft), LNAV MDA 770 ft (422 ft); IF TOTVO, FAF SS22F at 2,500 ft; RVR 1,000 m with approach lights.
+  - Weather that forces the go-around: cloud base between 200 and 362 ft above the runway (for example BKN003), with RVR above 1,000 m (for example 1,500 m), so the RNP is flown legally and the ILS succeeds.
+  - The charts print no fix or threshold coordinates (only the two airport reference points), so the navigation database takes them from the public UK AIP. Leg types are inferred.
+- Sources received in `msro13/flight-train-sources`: the FCOM procedures and limitations volume (PRO, LIM, OEB; being extracted), FCTM, QRH, the normal checklist card, Jeppesen charts for EGKK, EGSS and EGGW, and the MEL (not needed).
+- Still to come: the FCOM systems description volume (DSC), the OM-A and OM-C, and the cockpit posters.
 - Open questions from the FCTM, to settle once the FCOM and OM-A are in:
   - take-off FMA strings, AP engagement height, thrust reduction and acceleration altitudes;
   - the go-around flow and callouts;

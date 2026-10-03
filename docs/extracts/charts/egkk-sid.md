@@ -9,12 +9,12 @@ sources:
     section: "20-3U (WIZAD 1X RNAV)"
     pages: 3
     revision: "21 JAN 22 (Eff 27 Jan)"
-status: draft
+status: reviewed
 ---
 
 # EGKK SIDs on the supplied pages (all to WIZAD)
 
-Ref format: Jeppesen chart number, then the PDF page (for example `20-3X8 p.2`). Courses are magnetic. Image detail was read at 200 dpi.
+Ref format: Jeppesen chart number, then the PDF page (for example `20-3X8 p.2`). Courses are magnetic. Image detail was read at 200 dpi. Chart CHANGES lines: 20-3X8 "None."; 20-3U "Tactical routing note revised."
 
 How to read the Navigation data tables: one row per leg, ending at the Fix. Course, Dist and the turn direction describe the leg into that fix. Altitude and Speed are the constraint at the fix. Altitude notation: `6000` at, `A5000` at or above, `B6000` at or below, `A3000B6000` window. Speed `MAX 250` is the chart's "MAX 250 KT". The charts print no ARINC leg types and no coordinates for any SID fix, so every leg type is `(inferred)` from the routing text and every Lat/Lon is "not printed".
 
@@ -68,8 +68,8 @@ Routing text: "Straight ahead to D2.3 IWW, turn LEFT, intercept MAY R282 inbound
 
 | Seq | Fix | Lat | Lon | Leg | Course °M | Dist NM | Altitude | Speed | Notes | Ref |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 1 | D2.3 IWW | not printed | not printed | CD (inferred) | 257 | | | | straight ahead from the runway to 2.3 DME of LOC/DME 110.9 IWW; no turns below 710; NMT crossing at min 1210 | 20-3X8 p.2 |
-| 2 | D13.0 MAY | not printed | not printed | CI (inferred) | 102 | | | | at D2.3 IWW turn LEFT (about 155°) and intercept MAY R282 inbound by D13.0 MAY; inbound course 102° printed | 20-3X8 p.2 |
+| 1 | D2.3 IWW | not printed | not printed | CD (inferred) | 257 | | | | straight ahead from the runway to 2.3 DME of LOC/DME 110.9 IWW; no turns below 710; the Noise Monitoring Terminal position is on 20-4A (not supplied) | 20-3X8 p.2 |
+| 2 | D13.0 MAY | not printed | not printed | CI (inferred) | 102 | | | | at D2.3 IWW turn LEFT (257° to 102°, about 155°) and intercept MAY R282 inbound by D13.0 MAY; inbound course 102° printed | 20-3X8 p.2 |
 | 3 | D9.0 MAY | not printed | not printed | CF (inferred) | 102 | 4.0 | A3000B6000 | | on MAY R282 inbound | 20-3X8 p.2 |
 | 4 | MAY | not printed | not printed | CF (inferred) | 102 | 9.0 | A5000B6000 | | MAY VOR/DME 117.9; "R282" printed on the leg | 20-3X8 p.2 |
 | 5 | D35.0 DVR | not printed | not printed | CF (inferred) | 078 | 12.8 | 6000 | | at MAY turn LEFT and intercept DVR R258 inbound (course 078° printed) | 20-3X8 p.2 |
@@ -116,4 +116,5 @@ Notes for 20-3U (Ref: 20-3U p.3):
 - 20-3U is dated 21 JAN 22 (Eff 27 Jan) whereas 20-3X8 is dated 1 AUG 25: the RNAV chart is older and its currency is unconfirmed. It also uses R283 / 103° into MAY where 4M/4V use R282 / 102°.
 - WIZAD 4V (RWY 26R) shares the 4M routing and the single D2.3 IWW DME fix; the chart does not say which localizer DME is meant for 26R. The "D32.2" label near WIZAD is read as the distance from MAY (equals 12.8 + 19.4).
 - The page map listed p.2 as "20-3X8 / 20-4A" and p.3 as "20-3U / 20-4": only 20-3X8 and 20-3U are on those pages.
-- "Delivery" and "Director" frequencies are printed without the asterisk meaning; LONDON Control frequency is not printed.
+- The asterisk before "GATWICK Delivery" on 20-3X8 is not explained; the LONDON Control frequency is not printed.
+- CD and CI are valid ARINC 424 leg types but are not in the list given in docs/intake/extract-format.md (IF, TF, CF, DF, CA, FA, VA, VM, VI, HM, RF). If the FMS model lacks them, the first leg could be modelled as a straight climb to a DME distance and the second as a turn to intercept the radial.

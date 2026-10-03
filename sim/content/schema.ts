@@ -97,7 +97,8 @@ export type Callout = {
 };
 
 // Navigation data, from the charts (ARINC 424 leg types).
-export type LegType = "IF" | "TF" | "CF" | "DF" | "CA" | "FA" | "VA" | "VM" | "VI" | "HM" | "HA" | "HF" | "RF";
+export type LegType =
+  | "IF" | "TF" | "CF" | "DF" | "CA" | "CD" | "CI" | "FA" | "VA" | "VM" | "VI" | "HM" | "HA" | "HF" | "RF";
 
 export type AltitudeConstraint = { at?: number; atOrAbove?: number; atOrBelow?: number }; // ft
 

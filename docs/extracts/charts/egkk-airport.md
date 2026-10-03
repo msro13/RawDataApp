@@ -21,12 +21,12 @@ sources:
     section: "21-0B, 21-2 (MSA only)"
     pages: 6-7
     revision: "25 JUL 25, 7 NOV 25"
-status: draft
+status: reviewed
 ---
 
 # EGKK / LGW London Gatwick: aerodrome and departure data
 
-Ref format: Jeppesen chart number, then the PDF page of `CHARTS.pdf` (for example `20-9 p.4`). Heights in ft, distances in m or ft as printed, courses magnetic. The chart pages are what the PDF contains: p.5 (20-9A) is the parking-stand chart, and the take-off minima and runway data are on p.4 (20-9).
+Ref format: Jeppesen chart number, then the PDF page of `CHARTS.pdf` (for example `20-9 p.4`). Heights in ft, distances in m or ft as printed, courses magnetic. The chart pages are what the PDF contains: p.5 (20-9A) is the parking-stand chart, and the take-off minima and runway data are on p.4 (20-9). Chart CHANGES lines: 20-9 "New EASA."; 20-9A "None."; 20-1R "Sector added, altitude."
 
 ## Aerodrome
 
@@ -60,9 +60,9 @@ Ref format: Jeppesen chart number, then the PDF page of `CHARTS.pdf` (for exampl
 | Seq | Fix | Lat | Lon | Leg | Course °M | Dist NM | Altitude | Speed | Notes | Ref |
 |---|---|---|---|---|---|---|---|---|---|---|
 | 1 | IWW | not printed | not printed | | 257 | | | | LOC/DME 110.9, ILS Rwy 26L; "ILS DME reads zero at Rwy 26L threshold" | 21-0B p.6 |
-| 2 | IGG | not printed | not printed | | | | | | ILS/DME named "IGG/IWW" on 20-1R; the other runway's ILS, frequency not printed | 20-1R p.1 |
+| 2 | IGG | not printed | not printed | | | | | | shares the label "IGG/IWW ILS DME" on 20-1R; presumably the ILS of the opposite runway direction (inferred); frequency not printed | 20-1R p.1 |
 | 3 | MAY | not printed | not printed | | | | | | Mayfield VOR/DME 117.9 | 20-3X8 p.2; 21-0B p.6 |
-| 4 | DVR | not printed | not printed | | | | | | Dover VOR/DME 114.95 | 20-3X8 p.2 |
+| 4 | DVR | not printed | not printed | | | | | | VOR/DME 114.95 (the name is not printed on the chart) | 20-3X8 p.2 |
 | 5 | MID | not printed | not printed | | | | | | Midhurst VOR/DME 114.0 | 21-0B p.6 |
 | 6 | OCK, BIG, GWC, EPM | not printed | not printed | | | | | | Ockham VOR/DME, Biggin VOR/DME, Goodwood VOR/DME, Epsom NDB; frequencies not printed | 20-1R p.1 |
 
@@ -105,12 +105,12 @@ Header: "Std/State TAKE-OFF". R = RVR, V = visibility. RCLM = runway centre line
 
 | Parameter | Value | Condition / phase | Ref |
 |---|---|---|---|
-| Take-off minimum | R125m | RCLM and RL and CL (spacing 15 m or less) and RVR; Low Visibility Procedures required; approval for low-visibility take-off required. Note 1: RWY 08R, 26L: R75m with approved lateral guidance system | 20-9 p.4 |
-| Take-off minimum | R150m | RCLM and RL and CL and RVR; Low Visibility Procedures and approval required (header spans this column) | 20-9 p.4 |
-| Take-off minimum | R300m | DAY: RCLM and RL and RVR. NIGHT: RCLM and RVR and (RL or CL). Header "Low Visibility Procedures required / Approval for Low Visibility Take-off required" spans this column | 20-9 p.4 |
-| Take-off minimum | R/V400m | DAY: RCLM or RL or CL. NIGHT: RL or CL | 20-9 p.4 |
-| Take-off minimum | R/V500m | adequate visual reference, DAY | 20-9 p.4 |
-| Take-off minimum | NA | adequate visual reference, NIGHT | 20-9 p.4 |
+| Take-off minimum | R125m | "RCLM & RL & CL (spacing 15m or less) & RVR"; Low Visibility Procedures required; approval for Low Visibility Take-off required. Note 1: RWY 08R, 26L: R75m with approved lateral guidance system | 20-9 p.4 |
+| Take-off minimum | R150m | "RCLM & RL & CL & RVR"; the two Low Visibility header lines span this column | 20-9 p.4 |
+| Take-off minimum | R300m | DAY "RCLM & RL & RVR"; NIGHT "RCLM & RVR & RL or CL"; the two Low Visibility header lines ("Low Visibility Procedures required", "Approval for Low Visibility Take-off required") span this column | 20-9 p.4 |
+| Take-off minimum | R/V400m | DAY "RCLM or RL or CL"; NIGHT "RL or CL" | 20-9 p.4 |
+| Take-off minimum | R/V500m | "Adequate Vis Ref", DAY | 20-9 p.4 |
+| Take-off minimum | NA | "Adequate Vis Ref", NIGHT | 20-9 p.4 |
 
 ## Hot spots (information only, not ATC instructions)
 
@@ -182,9 +182,9 @@ Centre ARP. The radius is not printed. Sector order as drawn in the MSA circle, 
 
 - Runway threshold and end coordinates, and fix and navaid coordinates, are not printed on any EGKK page (only the ARP N51 08.9 W000 11.4). They must come from the UK AIP.
 - The page map named p.5 "airport/runway data, take-off minima": p.5 is the parking-stand chart (20-9A). Take-off minima and runway data are on p.4.
-- Asterisk before "GATWICK Delivery (Cpt)" and "Ground", and the meaning of "(Cpt)", are not explained on the chart.
+- Asterisk before "GATWICK Delivery (Cpt)" and "Ground", and the meaning of "(Cpt)", are not explained on the chart. Delivery is printed as 121.955, the same figure as STANSTED Delivery on 30-9; both are as printed and not checked against the AIP.
 - 20-1R: the geometry of the radar minimum altitude area (outline and the two local 2100 areas) is only drawn, not described. Sector positions are inferred from the radial ticks and from the SID plan overlay.
 - 20-1R was revised 7 JUN 24, older than the 2025 pages; the 20-9 take-off minima carry "New EASA" in CHANGES.
-- Stand list is a visual read; stands 99, 109 to 111 and any L/R sub-stands are not verified.
+- Stand list is a visual read at 200 dpi. The text layer also contains the numbers 99 and 109 to 111 near Pier 6, but no such labels are visible on the image, so they are omitted. L/R sub-stand labels are not itemised.
 - The elevation figures near each threshold (196/203/192/196) were assigned to thresholds from the arrows on the image.
 - Take-off run available for 26L from the rwy head is 10,679 ft (3255 m); how it relates to the 10,883 ft physical length (stopway/extension) is not stated.
