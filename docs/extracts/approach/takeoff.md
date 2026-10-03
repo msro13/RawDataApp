@@ -73,10 +73,14 @@ Notes: the FCTM says PNF (= PM in the session). It is generic for A318/A319/A320
 
 ## Noise abatement (figure)
 
-| Procedure | Take-off phase | Power reduction / acceleration | At 3000 ft | Ref |
-|---|---|---|---|---|
-| NADP 1 (noise close to the aerodrome) | take-off thrust, V2 + 10 to 20 kt | initiate power reduction at or above 800 ft; climb at V2 + 10 to 20 kt, maintain reduced power, keep slats/flaps in take-off configuration | maintain positive rate of climb, accelerate smoothly to en-route climb speed, retract slats/flaps on schedule | NO-050 p.128 |
-| NADP 2 (noise distant from the aerodrome) | take-off thrust, V2 + 10 to 20 kt | not before 800 ft, with positive rate of climb: accelerate toward S speed + 10 to 20 kt and reduce power with the first slats/flaps retraction; OR once slats/flaps are retracted: reduce power and climb at S speed + 10 to 20 kt | transition smoothly to en-route climb speed | NO-050 p.128 |
+| Parameter | Value | Condition / phase | Ref |
+|---|---|---|---|
+| NADP 1 (noise close to the aerodrome): take-off | take-off thrust, climb at V2 + 10 to 20 kt | until power reduction | NO-050 p.128 |
+| NADP 1: power reduction | initiate at or above 800 ft; then climb at V2 + 10 to 20 kt with reduced power and slats/flaps kept in take-off configuration | at or above 800 ft | NO-050 p.128 |
+| NADP 1: acceleration | maintain positive rate of climb, accelerate smoothly to en-route climb speed, retract slats/flaps on schedule | at 3000 ft | NO-050 p.128 |
+| NADP 2 (noise distant from the aerodrome): take-off | take-off thrust, climb at V2 + 10 to 20 kt | until 800 ft | NO-050 p.128 |
+| NADP 2: acceleration and power | accelerate toward S speed + 10 to 20 kt and reduce power with the first slats/flaps retraction; OR once slats/flaps are retracted, reduce power and climb at S speed + 10 to 20 kt (positive rate of climb maintained) | not before 800 ft | NO-050 p.128 |
+| NADP 2: en-route speed | transition smoothly to en-route climb speed | at 3000 ft | NO-050 p.128 |
 
 ## System behaviour
 

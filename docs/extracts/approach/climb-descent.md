@@ -75,24 +75,25 @@ In-flight landing performance assessment triggers (NO-080 p.143): wet runway (sm
 
 ## Approach briefing
 
-| # | Actor | Item | Content | Cross-check | Ref |
+| # | Actor | Item | Action / state | When | Ref |
 |---|---|---|---|---|---|
-| 1 | PF | General | aircraft type and technical status; NOTAM | | NO-080 p.146 |
-| 2 | PF | Weather | accessibility; runway in use | | NO-080 p.146 |
-| 3 | PF | Fuel | extra fuel | FUEL PRED page | NO-080 p.146 |
-| 4 | PF | Descent | TOD (time, position) | F-PLN page | NO-080 p.146 |
-| 5 | PF | Descent | MORA, STAR, MSA | F-PLN page | NO-080 p.146 |
-| 6 | PF | Descent | altitude and speed constraints | (none printed) | NO-080 p.146 |
-| 7 | PF | Holding, if expected | entry in holding pattern; MHA and MAX speed | | NO-080 p.146 |
-| 8 | PF | Approach | approach type | PERF APPR and ND | NO-080 p.147 |
-| 9 | PF | Approach | altitude and final descent point identification | F-PLN | NO-080 p.147 |
-| 10 | PF | Approach | glide path | PFD/FMA | NO-080 p.147 |
-| 11 | PF | Approach | minima | PERF APPR | NO-080 p.147 |
-| 12 | PF | Approach | missed approach procedure | F-PLN | NO-080 p.147 |
-| 13 | PF | Approach | alternate considerations | F-PLN | NO-080 p.147 |
-| 14 | PF | Approach | management of degraded navigation | | NO-080 p.147 |
-| 15 | PF | Landing | runway data (length, surface smooth/grooved/porous, contaminant type and depth, braking action if available, expected wind); landing performance versus runway data; tail strike awareness; use of autobrake (mode, manual take over); use of reverses (IDLE, Max); expected taxi route | | NO-080 p.147 |
-| 16 | PF | Radio aids | | RAD NAV | NO-080 p.147 |
+| 1 | PF | Briefing | inform the PNF of the intended course of action: practical, relevant to the expected weather, concise, logical; resolve any misunderstanding | at a time of low workload if possible | NO-080 p.146 |
+| 2 | PF | General | aircraft type and technical status; NOTAM | briefing | NO-080 p.146 |
+| 3 | PF | Weather | accessibility; runway in use | briefing | NO-080 p.146 |
+| 4 | PF | Fuel | extra fuel (cross-check: FUEL PRED page) | briefing | NO-080 p.146 |
+| 5 | PF | Descent | TOD (time, position) (cross-check: F-PLN page) | briefing | NO-080 p.146 |
+| 6 | PF | Descent | MORA, STAR, MSA (cross-check: F-PLN page) | briefing | NO-080 p.146 |
+| 7 | PF | Descent | altitude and speed constraints (no cross-check printed) | briefing | NO-080 p.146 |
+| 8 | PF | Holding | entry in holding pattern; MHA and MAX speed | briefing, if a hold is expected | NO-080 p.146 |
+| 9 | PF | Approach | approach type (cross-check: PERF APPR and ND) | briefing | NO-080 p.147 |
+| 10 | PF | Approach | altitude and final descent point identification (cross-check: F-PLN) | briefing | NO-080 p.147 |
+| 11 | PF | Approach | glide path (cross-check: PFD/FMA) | briefing | NO-080 p.147 |
+| 12 | PF | Approach | minima (cross-check: PERF APPR) | briefing | NO-080 p.147 |
+| 13 | PF | Approach | missed approach procedure (cross-check: F-PLN) | briefing | NO-080 p.147 |
+| 14 | PF | Approach | alternate considerations (cross-check: F-PLN) | briefing | NO-080 p.147 |
+| 15 | PF | Approach | management of degraded navigation | briefing | NO-080 p.147 |
+| 16 | PF | Landing | runway data (length, surface smooth/grooved/porous, contaminant type and depth, braking action if available, expected wind); landing performance versus runway data; tail strike awareness; use of autobrake (mode, manual take over); use of reverses (IDLE, Max); expected taxi route | briefing | NO-080 p.147 |
+| 17 | PF | Radio aids | (cross-check: RAD NAV) | briefing | NO-080 p.147 |
 
 ## Descent flow
 
