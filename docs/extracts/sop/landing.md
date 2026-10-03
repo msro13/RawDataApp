@@ -32,7 +32,7 @@ In stabilized approach conditions the flare height is approximately 30 ft (p.565
 
 | # | Actor | Item | Action / state | When | Ref |
 |---|---|---|---|---|---|
-| 5 | PNF | DEROTATION | INITIATE: lower the nosewheel without undue delay. The PNF continues to monitor the attitude | at touchdown | PRO-NOR-SOP-19 p.565 |
+| 5 | - | DEROTATION | INITIATE: lower the nosewheel without undue delay. The PNF continues to monitor the attitude (no actor printed for the derotation itself; the PNF is named only for the monitoring) | at touchdown | PRO-NOR-SOP-19 p.565 |
 | 6 | - | BOTH THRUST LEVERS | REV MAX or REV IDLE. REV IDLE (kept until taxi speed): dry runway only and only if landing performance permits. Any other case: immediately select REV MAX on all reverser levers after the main landing gear touches down. REV MAX is mandatory if a failure impacts landing performance or if required due to an emergency. Once reverse is selected a full stop landing must be performed | after main landing gear touchdown | PRO-NOR-SOP-19 p.566 |
 | 7 | - | GROUND SPOILERS | CHECK/ANNOUNCE: WHEEL SD page shows ground spoilers extended. If none extended: verify both thrust levers at IDLE or REV detent, set both thrust reverser levers to REV MAX, fully press the brake pedals | after touchdown | PRO-NOR-SOP-19 p.566 |
 | 8 | - | REVERSERS | CHECK/ANNOUNCE: ECAM E/WD shows the reverse deployment as expected (REV green) | | PRO-NOR-SOP-19 p.566 |
