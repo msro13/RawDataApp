@@ -1,6 +1,6 @@
 # Flight Train: notes for Claude
 
-- Expo SDK 55 app in TypeScript. A350 modules: `components/flightgame` (game screen, PFD, controls) and `data/tasksharing.ts`.
+- Expo SDK 55 app in TypeScript. A350 module: Task Sharing (`data/tasksharing.ts`). The flight game (`components/flightgame`: game screen, PFD, pedestal controls) flies the A320 profile from `flightGameStart()`; its headless twin is the `a320-game-approach` scenario in `sim/headless/scenarios.ts`.
 - `sim/` is the simulation core: pure TypeScript, no React, runs headless in Node. Flight model in `sim/aircraft` (one `AircraftProfile` per type in `profiles/`; optional systems such as flaps, gear, spoilers and brakes in `systems.ts`; the A350 output must stay bit-for-bit unchanged), environment and navigation in `sim/world`, AP/FD and A/THR in `sim/autoflight` (orders go into the normal law; the crew acts through `Command`s), units in `sim/units.ts`.
 - Current project: the A320 EGKK → EGSS simulator training session. The plan and every decision are in `docs/plans/a320-sim-session.md`; update it when a decision changes.
 - Source documents (FCOM, FCTM, QRH, OM-A/C, charts, cockpit posters) are large and proprietary:

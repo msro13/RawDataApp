@@ -8,20 +8,26 @@ export type SidestickValue = {
 };
 
 type Props = {
-  size: number;
+  size: number; // the drawn stick
+  // Touch area, centred on the stick; defaults to the stick's size. A
+  // larger area makes the stick easy to grab on small screens.
+  zoneWidth?: number;
+  zoneHeight?: number;
   onChange: (v: SidestickValue) => void;
 };
 
 const CENTERING_RETURN = true;
 // Thumb travel (dp) for full deflection: twice the stick's radius, so small
-// thumb movements give small commands.
+// thumb movements give small commands. A small stick (narrow phones) keeps
+// the travel of a 170 dp one, so it is no more sensitive.
 const TRAVEL_PER_SIZE = 1.0;
+const MIN_TRAVEL = 170;
 
-export default function Sidestick({ size, onChange }: Props) {
+function Sidestick({ size, zoneWidth, zoneHeight, onChange }: Props) {
   const [value, setValue] = useState<SidestickValue>({ x: 0, y: 0 });
 
-  const travelRef = useRef(size * TRAVEL_PER_SIZE);
-  travelRef.current = size * TRAVEL_PER_SIZE;
+  const travelRef = useRef(Math.max(size * TRAVEL_PER_SIZE, MIN_TRAVEL));
+  travelRef.current = Math.max(size * TRAVEL_PER_SIZE, MIN_TRAVEL);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
 
@@ -59,10 +65,10 @@ export default function Sidestick({ size, onChange }: Props) {
 
   return (
     <GestureDetector gesture={pan}>
-      <View style={[styles.zone, { width: size, height: size }]}>
-        <View style={styles.ring} />
-        <View style={styles.crossH} />
-        <View style={styles.crossV} />
+      <View style={[styles.zone, { width: zoneWidth ?? size, height: zoneHeight ?? size }]}>
+        <View style={[styles.ring, { width: size * 0.8, height: size * 0.8 }]} />
+        <View style={[styles.crossH, { width: size * 0.8 }]} />
+        <View style={[styles.crossV, { height: size * 0.8 }]} />
         <View
           style={[
             styles.knob,
@@ -87,21 +93,17 @@ const styles = StyleSheet.create({
   },
   ring: {
     position: "absolute",
-    width: "80%",
-    height: "80%",
     borderRadius: 9999,
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.25)",
   },
   crossH: {
     position: "absolute",
-    width: "80%",
     height: 1,
     backgroundColor: "rgba(255,255,255,0.15)",
   },
   crossV: {
     position: "absolute",
-    height: "80%",
     width: 1,
     backgroundColor: "rgba(255,255,255,0.15)",
   },
@@ -113,3 +115,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
 });
+
+// Memoised: the game screen redraws ten times a second for the displays.
+export default React.memo(Sidestick);

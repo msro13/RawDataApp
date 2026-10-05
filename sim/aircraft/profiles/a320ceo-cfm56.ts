@@ -85,6 +85,10 @@ export const A320CEO_CFM56: AircraftProfile = {
   // Lever detents on 0..1 from TLA 0/25/35/45° (secondary)
   leverCl: 25 / 45,
   leverMct: 35 / 45,
+  // Manual thrust: the lever commands N1 (FADEC), so level flight at 220 kt
+  // needs the levers about half-way to CL; thrust-linear levers put it a
+  // quarter of the way, close to IDLE.
+  leverLaw: "n1",
   // Spool state: idle 0.20 (FBW low idle N1 19.6 %); approach idle 0.28
   // (estimate). Rates ≈9 %/s low, ≈18 %/s high, from the forum figures
   // (29→67 % in 4 s, 67→83 % in 1 s): idle to 95 % TOGA in ≈6.5 s, from

@@ -39,6 +39,11 @@ export interface AircraftProfile {
   // Lever positions of the CL and FLX/MCT detents on 0..1 (IDLE 0, TOGA 1).
   leverCl: number;
   leverMct: number;
+  // How the lever sets manual thrust between the detents. "n1": the lever
+  // commands N1, linear between the N1 of the detent ratings, as the FADEC
+  // does, so level flight sits about half-way between IDLE and CL. Absent:
+  // thrust linear between the ratings (the A350 game's original law).
+  leverLaw?: "n1";
   // N1-like spool state n: thrust = TOGA·((n − 0.2)/0.8)^n1Exp; rates in 1/s.
   n1Idle: number;
   // Approach idle: the higher idle the FADEC selects in flight with the slats

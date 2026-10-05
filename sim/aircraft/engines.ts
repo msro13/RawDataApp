@@ -31,8 +31,36 @@ export function thrustRatings(p: AircraftProfile, vTAS: number, rho: number) {
 
 export type Ratings = ReturnType<typeof thrustRatings>;
 
-// Manual thrust: the lever sets thrust linearly between the detent ratings.
+// Piecewise-linear interpolation over increasing xs, held at the ends.
+function interp(x: number, xs: readonly number[], ys: readonly number[]): number {
+  if (x <= xs[0]) return ys[0];
+  for (let k = 1; k < xs.length; k++) {
+    if (x <= xs[k]) {
+      return ys[k - 1] + ((x - xs[k - 1]) / (xs[k] - xs[k - 1])) * (ys[k] - ys[k - 1]);
+    }
+  }
+  return ys[ys.length - 1];
+}
+
+// Spool state that gives thrust T, without the idle floor.
+const n1OfThrust = (p: AircraftProfile, T: number, r: Ratings) =>
+  0.2 + 0.8 * Math.pow(clamp(T / r.toga, 0, 1), 1 / p.n1Exp);
+
+// Lever positions of IDLE, CL, FLX/MCT and TOGA, and the N1 of each.
+function n1Stations(p: AircraftProfile, r: Ratings) {
+  return {
+    levers: [0, p.leverCl, p.leverMct, 1],
+    n1: [p.n1Idle, n1OfThrust(p, r.clb, r), n1OfThrust(p, r.mct, r), 1],
+  };
+}
+
+// Manual thrust. The lever sets thrust linearly between the detent ratings,
+// or with the n1 law sets N1 linearly between them.
 export function leverThrust(p: AircraftProfile, lever: number, r: Ratings): number {
+  if (p.leverLaw === "n1") {
+    const st = n1Stations(p, r);
+    return thrustFraction(p, interp(lever, st.levers, st.n1)) * r.toga;
+  }
   if (lever <= p.leverCl) return (lever / p.leverCl) * r.clb;
   if (lever <= p.leverMct)
     return r.clb + ((lever - p.leverCl) / (p.leverMct - p.leverCl)) * (r.mct - r.clb);
@@ -40,6 +68,10 @@ export function leverThrust(p: AircraftProfile, lever: number, r: Ratings): numb
 }
 
 export function leverForThrust(p: AircraftProfile, T: number, r: Ratings): number {
+  if (p.leverLaw === "n1") {
+    const st = n1Stations(p, r);
+    return interp(n1OfThrust(p, T, r), st.n1, st.levers);
+  }
   if (T <= r.clb) return (T / r.clb) * p.leverCl;
   if (T <= r.mct)
     return p.leverCl + ((T - r.clb) / (r.mct - r.clb)) * (p.leverMct - p.leverCl);

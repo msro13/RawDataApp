@@ -11,6 +11,7 @@ import { describe, it } from "node:test";
 
 import { FT_TO_M, MS_TO_KT } from "../../units";
 import { casToTas, isa, tasToCas } from "../../world/atmosphere";
+import { leverForThrust, leverThrust } from "../engines";
 import * as fm from "../integrator";
 import { A350_900 } from "../profiles/a350-900";
 import { A320CEO_CFM56 as P } from "../profiles/a320ceo-cfm56";
@@ -178,10 +179,55 @@ describe("A320 engines (CFM56-5B4)", () => {
   it("cruise at FL350 / M0.78 needs about 80 % of max climb thrust", () => {
     const h = 35_000 * FT_TO_M;
     const cas = tasToCas(0.78 * isa(h).a, h) * MS_TO_KT;
-    const { lever } = trim({ altFt: 35_000, casKt: cas, mass: MLW_TYPICAL });
-    // Below the CL detent thrust is linear in lever position.
-    const share = lever / P.leverCl;
+    const { state, lever } = trim({ altFt: 35_000, casKt: cas, mass: MLW_TYPICAL });
+    const r = fm.thrustRatings(P, state.vTAS, isa(h).rho);
+    const share = leverThrust(P, lever, r) / r.clb;
     assert.ok(share > 0.65 && share < 0.92, `${(share * 100).toFixed(0)} % of CL thrust`);
+  });
+
+  it("the levers command N1: the detents give the ratings, IDLE gives idle", () => {
+    for (const [altFtv, kt] of [
+      [0, 0],
+      [0, 140],
+      [10_000, 250],
+      [35_000, 460],
+    ]) {
+      const h = altFtv * FT_TO_M;
+      const r = fm.thrustRatings(P, kt / MS_TO_KT, isa(h).rho);
+      const near = (a: number, b: number) => Math.abs(a - b) < 1e-6 * r.toga;
+      assert.ok(near(leverThrust(P, 0, r), 0), "IDLE");
+      assert.ok(near(leverThrust(P, P.leverCl, r), r.clb), "CL");
+      assert.ok(near(leverThrust(P, P.leverMct, r), r.mct), "FLX/MCT");
+      assert.ok(near(leverThrust(P, 1, r), r.toga), "TOGA");
+      for (const lever of [0.1, 0.3, 0.5, 0.7, 0.9]) {
+        const back = leverForThrust(P, leverThrust(P, lever, r), r);
+        assert.ok(Math.abs(back - lever) < 1e-9, `lever ${lever} → ${back}`);
+      }
+    }
+  });
+
+  it("level flight and the final approach need the levers about half-way to CL", () => {
+    const level = trim({ altFt: 3_000, casKt: 220, mass: MLW_TYPICAL });
+    const approach = finalApproach(1_000);
+    for (const [name, t] of [
+      ["clean, level at 220 kt", level],
+      ["CONF FULL, gear down, 3° path at VAPP", approach],
+    ] as const) {
+      const share = t.lever / P.leverCl;
+      assert.ok(share > 0.4 && share < 0.65, `${name}: ${(share * 100).toFixed(0)} % of the IDLE–CL travel`);
+      assert.ok(t.state.n1 > 0.5 && t.state.n1 < 0.62, `${name}: N1 ${(t.state.n1 * 100).toFixed(0)} %`);
+    }
+  });
+
+  it("clean, idle holds the speed on a 3° path; CONF FULL and the gear slow it", () => {
+    const rate = (s0: AircraftState) => {
+      const trace = fly(s0, hold(0), 10);
+      return (casKt(at(trace, 10).s) - casKt(s0)) / 10;
+    };
+    const clean = rate(trim({ altFt: 3_000, casKt: 210, mass: MLW_TYPICAL, gammaDeg: -3 }).state);
+    const full = rate(finalApproach(2_000).state);
+    assert.ok(Math.abs(clean) < 0.3, `clean at idle: ${clean.toFixed(2)} kt/s`);
+    assert.ok(full < -0.7, `CONF FULL + gear at idle: ${full.toFixed(2)} kt/s`);
   });
 
   it("go-around thrust: 95 % within 6 s from approach idle, 8 s from idle", () => {
