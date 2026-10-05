@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from "react";
-import { StyleSheet, View, Image } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 
 export type SidestickValue = {
@@ -61,6 +61,7 @@ export default function Sidestick({ size, onChange }: Props) {
     <GestureDetector gesture={pan}>
       <View style={[styles.zone, { width: size, height: size }]}>
         <View style={styles.ring} />
+        <View style={styles.ringInner} />
         <View style={styles.crossH} />
         <View style={styles.crossV} />
         <View
@@ -69,10 +70,10 @@ export default function Sidestick({ size, onChange }: Props) {
             { transform: [{ translateX: knobX }, { translateY: knobY }] },
           ]}
         >
-          <Image
-            source={require("@/components/flightgame/controls/sidestick.png")}
-            style={{ width: "100%", height: "100%", resizeMode: "contain" }}
-          />
+          <View style={styles.knobCap}>
+            <View style={styles.knobGrip} />
+            <View style={styles.knobGrip} />
+          </View>
         </View>
       </View>
     </GestureDetector>
@@ -87,23 +88,32 @@ const styles = StyleSheet.create({
   },
   ring: {
     position: "absolute",
-    width: "80%",
-    height: "80%",
+    width: "84%",
+    height: "84%",
+    borderRadius: 9999,
+    borderWidth: 1.5,
+    borderColor: "rgba(120,200,255,0.35)",
+    backgroundColor: "rgba(14,18,25,0.7)",
+  },
+  ringInner: {
+    position: "absolute",
+    width: "42%",
+    height: "42%",
     borderRadius: 9999,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.25)",
+    borderColor: "rgba(120,200,255,0.18)",
   },
   crossH: {
     position: "absolute",
-    width: "80%",
+    width: "84%",
     height: 1,
-    backgroundColor: "rgba(255,255,255,0.15)",
+    backgroundColor: "rgba(120,200,255,0.18)",
   },
   crossV: {
     position: "absolute",
-    height: "80%",
+    height: "84%",
     width: 1,
-    backgroundColor: "rgba(255,255,255,0.15)",
+    backgroundColor: "rgba(120,200,255,0.18)",
   },
   knob: {
     width: 64,
@@ -111,5 +121,30 @@ const styles = StyleSheet.create({
     borderRadius: 32,
     alignItems: "center",
     justifyContent: "center",
+    backgroundColor: "#2A313C",
+    borderWidth: 2,
+    borderColor: "#4A5565",
+    shadowColor: "#000",
+    shadowOpacity: 0.6,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 6,
+  },
+  knobCap: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 5,
+    backgroundColor: "#171C24",
+    borderWidth: 1,
+    borderColor: "#00E0A0",
+  },
+  knobGrip: {
+    width: 20,
+    height: 2,
+    borderRadius: 1,
+    backgroundColor: "rgba(0,224,160,0.7)",
   },
 });
