@@ -1,9 +1,9 @@
 // A320 flaps lever, right of the thrust levers on the pedestal: 0 forward
 // (top) to FULL aft, one gate per position. Drag the handle, or tap above or
 // below it to move one position.
+import * as Haptics from "expo-haptics";
 import React, { useMemo, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import * as Haptics from "expo-haptics";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 
 import { PEDESTAL, markingFont } from "./pedestal";
@@ -15,7 +15,7 @@ type Props = {
   initial?: number;
 };
 
-const POSITIONS = ["0", "1", "2", "3", "FULL"];
+const POSITIONS = ["0", "", "2", "3", "FULL"];
 const LAST = POSITIONS.length - 1;
 // Travel and slot as fractions of the plate; the gates are marked on the
 // outer (right) side.
@@ -94,7 +94,7 @@ function FlapsLever({ width, height, onChange, initial = 0 }: Props) {
                   fontSize: font,
                   lineHeight: font * 1.1,
                   top: yOf(n) - font * 0.55,
-                  left: slotX + handleW / 2 + 3,
+                  left: slotX + handleW / 2 + 6,
                 },
               ]}
             >
@@ -157,7 +157,7 @@ const styles = StyleSheet.create({
   },
   handle: {
     position: "absolute",
-    backgroundColor: "#d3d8de",
+    backgroundColor: "#2e3032",
     borderWidth: 1,
     borderColor: "#5b6168",
     overflow: "hidden",
@@ -168,7 +168,7 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    backgroundColor: "#8d949c",
+    backgroundColor: "#2f3134",
   },
   title: {
     position: "absolute",

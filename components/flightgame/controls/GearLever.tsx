@@ -2,9 +2,9 @@
 // wheel-shaped knob, UP or DOWN, and a red arrow that lights with the
 // L/G GEAR NOT DOWN warning. Each gear has a light: green ▼ down and
 // locked, red UNLK in transit. Tap the lever to move it, or drag it.
+import * as Haptics from "expo-haptics";
 import React, { useMemo, useRef } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import * as Haptics from "expo-haptics";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 
 import { PEDESTAL } from "./pedestal";
