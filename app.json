@@ -3,7 +3,7 @@
     "name": "Flight Train",
     "slug": "flight-train",
     "owner": "my-team-mgl",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "runtimeVersion": {
       "policy": "appVersion"
     },
@@ -41,6 +41,7 @@
         }
       ],
       "expo-font",
+      "expo-status-bar",
       "expo-web-browser",
       "expo-video",
       "expo-image"
