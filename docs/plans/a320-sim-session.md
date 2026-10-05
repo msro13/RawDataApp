@@ -197,7 +197,7 @@ A dev-only **calibration page** (`/dev/panels`) is used to place hotspots by cli
 - **Services:**
   - Cloudflare Pages + Access, with the build `npx expo export -p web` → `dist/`, deployed on push to `main`;
   - one TTS account (OpenAI or ElevenLabs).
-  - The existing EAS Android OTA workflow stays unchanged; the session card is hidden on native.
+  - The EAS Android OTA workflow (`.eas/workflows/publish-update.yml`) is manual-only since 5 Oct 2026 (user decision): nothing runs on EAS when main changes, and builds or update publishes happen only when the user asks. The session card is hidden on native.
 
 ## Milestones (vertical slices, each watchable on the private site)
 - **M0 Foundations.**
