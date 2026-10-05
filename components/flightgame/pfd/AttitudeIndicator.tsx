@@ -1,485 +1,283 @@
+// Airbus attitude sphere: sky and ground inside a circle cut by straight
+// sides, a pitch scale shown only between two chords, a fixed bank scale
+// with a roll index that turns with the horizon, the fixed aircraft symbol
+// and, as a game aid, the flight path vector ("bird").
 import React from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { View } from "react-native";
+
+import { Box, Poly, Seg, Txt } from "./prims";
+import {
+  CHORD_DY,
+  COLORS,
+  CX,
+  CY,
+  HDG_PX_PER_DEG,
+  PITCH_PX_PER_DEG,
+  SPHERE_HALF_W,
+  SPHERE_R,
+} from "./theme";
 
 type Props = {
+  k: number;
   pitchDeg: number;
   bankDeg: number;
-  width: number;
-  height: number;
-  locNorm?: number;
-  gsNorm?: number;
-  locValid?: boolean;
-  gsValid?: boolean;
+  headingDeg: number;
   fpaDeg?: number;
   birdTrackDeg?: number;
-  ilsDmeNm?: number;
 };
 
-const PX_PER_DEG = 8;
-const LADDER_DEGS = [-30, -20, -10, -5, 5, 10, 20, 30];
-const BANK_MARKS = [-60, -45, -30, -20, -10, 10, 20, 30, 45, 60];
+const R = SPHERE_R;
+const HW = SPHERE_HALF_W;
+const D = 2 * R;
+// Size of the rotating sky/ground and pitch-scale groups: large enough to
+// cover the sphere at any bank with the horizon pushed far off by pitch.
+const G = 2800;
+const LADDER_SPAN_DEG = 24; // pitch-scale lines drawn either side of the pitch
 
-export default function AttitudeIndicator({
-  pitchDeg,
-  bankDeg,
-  width,
-  height,
-  locNorm,
-  gsNorm,
-  locValid,
-  gsValid,
-  fpaDeg,
-  birdTrackDeg,
-  ilsDmeNm,
-}: Props) {
-  const pitchOffset = pitchDeg * PX_PER_DEG;
-  const radius = Math.min(width, height) * 0.45;
+const deg2rad = (d: number) => (d * Math.PI) / 180;
 
-  const locHalfW = radius * 0.6;
-  const locY = height * 0.85;
-  const locX = width / 2 + (locNorm !== undefined ? Math.max(-1.1, Math.min(1.1, locNorm)) : 0) * locHalfW;
-
-  const gsHalfH = radius * 0.6;
-  const gsX = width * 0.88;
-  const gsCenterY = height / 2;
-  const gsY = gsCenterY - (gsNorm !== undefined ? Math.max(-1.1, Math.min(1.1, gsNorm)) : 0) * gsHalfH;
-
-  // Green Bird FPV laterally rests at the center unless there is wind drift.
-  const driftDeg = 0; // (track - heading)
-  const birdX = width / 2 + driftDeg;
-  
-  // The bird's vertical position relative to the SCREEN center must account for the Horizon offset.
-  // Horizon moves by `pitchDeg`, bird must reflect `fpaDeg` relative to the Horizon.
-  const birdY = height / 2 + (pitchDeg - (fpaDeg || 0)) * PX_PER_DEG;
-  const showBird = fpaDeg !== undefined && birdTrackDeg !== undefined;
-
-  return (
-    <View style={[styles.wrap, { width, height }]}>
-      {/* Circular clipping area for the globe */}
-      <View style={[styles.globeClip, { width: width, height: height, borderRadius: width / 2 }]}>
-        <View
-          style={[
-            styles.horizonGroup,
-            {
-              transform: [
-                { rotate: `${-bankDeg}deg` },
-                { translateY: pitchOffset },
-              ],
-            },
-          ]}
-        >
-          <View style={styles.horizonTop} />
-          <View style={styles.horizonBottom} />
-          <View style={styles.horizonLine} />
-
-          {LADDER_DEGS.map((d) => {
-            const y = -d * PX_PER_DEG;
-            const isMajor = Math.abs(d) % 10 === 0;
-            const w = isMajor ? 90 : 50;
-            return (
-              <View
-                key={d}
-                style={[styles.ladderRow, { top: "50%", marginTop: y - 8 }]}
-              >
-                <View style={[styles.ladderBar, { width: w }]} />
-                <Text style={styles.ladderLabel}>{Math.abs(d)}</Text>
-                <View style={[styles.ladderBar, { width: w }]} />
-              </View>
-            );
-          })}
-        </View>
-      </View>
-
-      {/* Fixed Bank Scale Ticks and Top Inverted Triangle */}
-      <View
-        style={[
-          styles.bankScaleOrbit,
-          {
-            width: radius * 2,
-            height: radius * 2,
-            top: height / 2 - radius,
-            left: width / 2 - radius,
-          },
-        ]}
-        pointerEvents="none"
-      >
-        <View style={styles.fixedRollGroup}>
-          <View style={styles.rollPointerOutline} />
-        </View>
-
-        {BANK_MARKS.map((a) => {
-          const isMajor = Math.abs(a) % 30 === 0;
-          return (
-            <View
-              key={a}
-              style={[
-                styles.bankOrbitor,
-                { transform: [{ rotate: `${a}deg` }] },
-              ]}
-            >
-              <View style={[styles.bankMark, { height: isMajor ? 12 : 6 }]} />
-            </View>
-          );
-        })}
-      </View>
-
-      {/* Rotating Roll Pointer and Slip Indicator */}
-      <View
-        style={[
-          styles.bankScaleOrbit,
-           {
-            width: radius * 2,
-            height: radius * 2,
-            top: height / 2 - radius,
-            left: width / 2 - radius,
-            transform: [{ rotate: `${bankDeg}deg` }],
-          },
-        ]}
-        pointerEvents="none"
-      >
-        <View style={styles.rotatingRollGroup}>
-          <View style={styles.rollArrow} />
-          <View style={styles.betaTarget} />
-        </View>
-      </View>
-
-      {/* Fixed aircraft reference symbol - black center squares with yellow borders */}
-      <View style={styles.aircraftSymbol} pointerEvents="none">
-        <View style={styles.aircraftWingLeft}>
-          <View style={styles.wingHorizLeft} />
-          <View style={styles.wingVertLeft} />
-        </View>
-        <View style={styles.aircraftDot} />
-        <View style={styles.aircraftWingRight}>
-          <View style={styles.wingHorizRight} />
-          <View style={styles.wingVertRight} />
-        </View>
-      </View>
-
-      {/* LOC Scale and Diamond */}
-      <View style={StyleSheet.absoluteFill} pointerEvents="none">
-        <View style={[styles.ilsDot, { left: width / 2 - locHalfW, top: locY }]} />
-        <View style={[styles.ilsDot, { left: width / 2 - locHalfW / 2, top: locY }]} />
-        <View style={[styles.ilsDot, { left: width / 2 + locHalfW / 2, top: locY }]} />
-        <View style={[styles.ilsDot, { left: width / 2 + locHalfW, top: locY }]} />
-        {locNorm !== undefined && locValid !== false && (
-          <View style={[styles.locDiamond, { left: locX, top: locY }]} />
-        )}
-      </View>
-
-      {/* GS Scale and Diamond */}
-      <View style={StyleSheet.absoluteFill} pointerEvents="none">
-        <View style={[styles.ilsDot, { top: gsCenterY - gsHalfH, left: gsX }]} />
-        <View style={[styles.ilsDot, { top: gsCenterY - gsHalfH / 2, left: gsX }]} />
-        <View style={[styles.ilsDot, { top: gsCenterY + gsHalfH / 2, left: gsX }]} />
-        <View style={[styles.ilsDot, { top: gsCenterY + gsHalfH, left: gsX }]} />
-        {gsNorm !== undefined && gsValid !== false && (
-          <View style={[styles.gsDiamond, { top: gsY, left: gsX }]} />
-        )}
-      </View>
-
-      {/* Green Bird (FPV) */}
-      {showBird && (
-        <View
-          style={[
-            styles.birdGroup,
-            { top: birdY, left: birdX },
-          ]}
-          pointerEvents="none"
-        >
-          <View style={styles.birdFin} />
-          <View style={styles.birdWingRow}>
-            <View style={styles.birdWing} />
-            <View style={styles.birdBody} />
-            <View style={styles.birdWing} />
-          </View>
-        </View>
-      )}
-
-      {/* ILS DME Indicator on Bottom Left */}
-      {ilsDmeNm !== undefined && (
-        <View style={styles.ilsDmeBlock}>
-          <Text style={styles.ilsDmeLabel}>ILS</Text>
-          <Text style={styles.ilsDmeValue}>
-            {ilsDmeNm.toFixed(1)} <Text style={styles.ilsDmeUnit}>NM</Text>
-          </Text>
-        </View>
-      )}
-    </View>
-  );
+// Point at radius r from the sphere centre, `a` degrees right of vertical.
+function polar(r: number, a: number): [number, number] {
+  return [CX + r * Math.sin(deg2rad(a)), CY - r * Math.cos(deg2rad(a))];
 }
 
-const styles = StyleSheet.create({
-  wrap: {
-    overflow: "hidden",
-    backgroundColor: "#000",
-  },
-  globeClip: {
-    overflow: "hidden",
-    justifyContent: "center",
-    alignItems: "center", // creates the circle effect tangent to Left/Right
-  },
-  horizonGroup: {
-    position: "absolute",
-    top: "-150%",
-    bottom: "-150%",
-    left: "-150%",
-    right: "-150%",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  horizonTop: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    height: "50%",
-    backgroundColor: "#0072ff",
-  },
-  horizonBottom: {
-    position: "absolute",
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: "50%",
-    backgroundColor: "#653b1b",
-  },
-  horizonLine: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    top: "50%",
-    height: 2,
-    marginTop: -1,
-    backgroundColor: "#ffffff",
-  },
-  ladderRow: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    height: 16,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-  },
-  ladderBar: {
-    height: 2,
-    backgroundColor: "#ffffff",
-  },
-  ladderLabel: {
-    color: "#ffffff",
-    fontSize: 10,
-    fontFamily: "Courier",
-    fontWeight: "700",
-  },
-  bankScaleOrbit: {
-    position: "absolute",
-    alignItems: "center",
-    justifyContent: "flex-start",
-  },
-  bankOrbitor: {
-    ...StyleSheet.absoluteFillObject,
-    alignItems: "center",
-    justifyContent: "flex-start",
-  },
-  bankMark: {
-    width: 2,
-    backgroundColor: "#ffffff",
-    marginTop: -4, 
-  },
-  fixedRollGroup: {
-    position: "absolute",
-    top: -2,
-    left: 0,
-    right: 0,
-    alignItems: "center",
-  },
-  rollPointerOutline: {
-    width: 0,
-    height: 0,
-    borderLeftWidth: 8,
-    borderRightWidth: 8,
-    borderTopWidth: 10,
-    borderLeftColor: "transparent",
-    borderRightColor: "transparent",
-    borderTopColor: "#ffe600",
-  },
-  rotatingRollGroup: {
-    position: "absolute",
-    top: 10,
-    left: 0,
-    right: 0,
-    alignItems: "center",
-  },
-  rollArrow: {
-    width: 0,
-    height: 0,
-    borderLeftWidth: 8,
-    borderRightWidth: 8,
-    borderBottomWidth: 10,
-    borderLeftColor: "transparent",
-    borderRightColor: "transparent",
-    borderBottomColor: "#ffe600",
-    marginBottom: 2,
-  },
-  betaTarget: {
-    width: 14,
-    height: 6,
-    backgroundColor: "transparent",
-    borderWidth: 2,
-    borderColor: "#ffe600",
-  },
-  aircraftSymbol: {
-    position: "absolute",
-    top: "50%",
-    left: 0,
-    right: 0,
-    marginTop: -8,
-    flexDirection: "row",
-    alignItems: "flex-start",
-    justifyContent: "center",
-  },
-  aircraftWingLeft: {
-    width: 60,
-    height: 20,
-    marginTop: 4,
-  },
-  wingHorizLeft: {
-    width: 60,
-    height: 8,
-    backgroundColor: "#000",
-    borderWidth: 2,
-    borderColor: "#ffe600",
-  },
-  wingVertLeft: {
-    position: "absolute",
-    right: 0,
-    top: 2,
-    width: 8,
-    height: 18,
-    backgroundColor: "#000",
-    borderWidth: 2,
-    borderColor: "#ffe600",
-    borderTopWidth: 0,
-  },
-  aircraftWingRight: {
-    width: 60,
-    height: 20,
-    marginTop: 4,
-  },
-  wingHorizRight: {
-    width: 60,
-    height: 8,
-    backgroundColor: "#000",
-    borderWidth: 2,
-    borderColor: "#ffe600",
-  },
-  wingVertRight: {
-    position: "absolute",
-    left: 0,
-    top: 2,
-    width: 8,
-    height: 18,
-    backgroundColor: "#000",
-    borderWidth: 2,
-    borderColor: "#ffe600",
-    borderTopWidth: 0,
-  },
-  aircraftDot: {
-    width: 8,
-    height: 8,
-    backgroundColor: "#000",
-    borderWidth: 2,
-    borderColor: "#ffe600",
-    marginHorizontal: 30,
-    marginTop: 8,
-  },
-  ilsDot: {
-    position: "absolute",
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    borderWidth: 1,
-    borderColor: "#fff",
-    backgroundColor: "transparent",
-    marginLeft: -3,
-    marginTop: -3,
-  },
-  locDiamond: {
-    position: "absolute",
-    width: 12,
-    height: 12,
-    borderWidth: 2,
-    borderColor: "#ff00ff", // Magenta for ILS deviations
-    transform: [{ rotate: "45deg" }],
-    marginLeft: -6,
-    marginTop: -6,
-  },
-  gsDiamond: {
-    position: "absolute",
-    width: 12,
-    height: 12,
-    borderWidth: 2,
-    borderColor: "#ff00ff",
-    transform: [{ rotate: "45deg" }],
-    marginLeft: -6,
-    marginTop: -6,
-  },
-  birdGroup: {
-    position: "absolute",
-    width: 40,
-    height: 40,
-    marginLeft: -20,
-    marginTop: -20,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  birdWingRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  birdBody: {
-    width: 14,
-    height: 14,
-    borderRadius: 7,
-    borderWidth: 2,
-    borderColor: "#00ff00",
-  },
-  birdWing: {
-    width: 12,
-    height: 0,
-    borderTopWidth: 2,
-    borderColor: "#00ff00",
-  },
-  birdFin: {
-    width: 0,
-    height: 8,
-    borderLeftWidth: 2,
-    borderColor: "#00ff00",
-    marginBottom: -2,
-  },
-  ilsDmeBlock: {
-    position: "absolute",
-    bottom: 20,
-    left: 20,
-    flexDirection: "column",
-    alignItems: "flex-start",
-  },
-  ilsDmeLabel: {
-    color: "#ff00ff",
-    fontSize: 14,
-    fontFamily: "Courier",
-    fontWeight: "bold",
-  },
-  ilsDmeValue: {
-    color: "#ff00ff",
-    fontSize: 16,
-    fontFamily: "Courier",
-    fontWeight: "bold",
-  },
-  ilsDmeUnit: {
-    fontSize: 12,
-  },
-});
+function PitchLadder({ k, pitchDeg }: { k: number; pitchDeg: number }) {
+  const c = G / 2;
+  const lines: React.ReactNode[] = [];
+  const lo = Math.ceil((pitchDeg - LADDER_SPAN_DEG) / 2.5) * 2.5;
+  for (let d = lo; d <= pitchDeg + LADDER_SPAN_DEG; d += 2.5) {
+    if (Math.abs(d) < 0.1 || Math.abs(d) > 90) continue;
+    const y = c - d * PITCH_PX_PER_DEG;
+    const major = Math.abs(d % 10) < 0.1;
+    const medium = !major && Math.abs(d % 5) < 0.1;
+    const half = major ? 56 : medium ? 30 : 16;
+    lines.push(<Seg key={`l${d}`} k={k} x1={c - half} y1={y} x2={c + half} y2={y} w={4} color={COLORS.white} />);
+    if (major) {
+      const label = String(Math.abs(Math.round(d)));
+      lines.push(
+        <Txt key={`a${d}`} k={k} x={c - 101} y={y} size={25} color={COLORS.white} align="center">
+          {label}
+        </Txt>,
+        <Txt key={`b${d}`} k={k} x={c + 101} y={y} size={25} color={COLORS.white} align="center">
+          {label}
+        </Txt>
+      );
+    }
+  }
+  return <>{lines}</>;
+}
+
+function HorizonHeadingMarks({ k, headingDeg }: { k: number; headingDeg: number }) {
+  const c = G / 2;
+  const marks: React.ReactNode[] = [];
+  const first = Math.ceil((headingDeg - 40) / 10) * 10;
+  for (let h = first; h <= headingDeg + 40; h += 10) {
+    const x = c + (h - headingDeg) * HDG_PX_PER_DEG;
+    marks.push(<Seg key={h} k={k} x1={x} y1={c} x2={x} y2={c + 14} w={3} color={COLORS.white} />);
+  }
+  return <>{marks}</>;
+}
+
+export default function AttitudeIndicator({ k, pitchDeg, bankDeg, headingDeg, fpaDeg, birdTrackDeg }: Props) {
+  const pitch = Math.max(-90, Math.min(90, pitchDeg));
+  const shift = pitch * PITCH_PX_PER_DEG;
+  const horizonTransform = [{ rotate: `${-bankDeg}deg` }, { translateY: shift * k }];
+
+  // Bank scale: open boxes at 10, 20 and 30 degrees, lines at 45, green
+  // double marks at 67 (bank angle protection).
+  const bankScale: React.ReactNode[] = [];
+  for (const side of [-1, 1]) {
+    for (const a of [10, 20, 30]) {
+      const [x, y] = polar(R + 12, side * a);
+      bankScale.push(
+        <View
+          key={`b${side * a}`}
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            left: (x - 5) * k,
+            top: (y - 10) * k,
+            width: 10 * k,
+            height: 20 * k,
+            borderWidth: 3 * k,
+            borderColor: COLORS.white,
+            transform: [{ rotate: `${side * a}deg` }],
+          }}
+        />
+      );
+    }
+    const [x1, y1] = polar(R + 3, side * 45);
+    const [x2, y2] = polar(R + 30, side * 45);
+    bankScale.push(<Seg key={`b${side * 45}`} k={k} x1={x1} y1={y1} x2={x2} y2={y2} w={4} color={COLORS.white} />);
+    for (const off of [-5, 5]) {
+      const a = side * 67 + (off / (R + 10)) * (180 / Math.PI);
+      const [gx1, gy1] = polar(R + 2, a);
+      const [gx2, gy2] = polar(R + 20, a);
+      bankScale.push(<Seg key={`g${side}${off}`} k={k} x1={gx1} y1={gy1} x2={gx2} y2={gy2} w={3} color={COLORS.green} />);
+    }
+  }
+
+  // Roll index (moves with the horizon) and sideslip index, drawn in a
+  // square centred on the sphere and rotated with the bank.
+  const RI = R + 40;
+  const ox = CX - RI;
+  const oy = CY - RI;
+  const rollIndex: [number, number][] = [
+    [CX, CY - R + 2],
+    [CX + 19, CY - R + 30],
+    [CX - 19, CY - R + 30],
+  ];
+  const slip: [number, number][] = [
+    [CX - 21, CY - R + 36],
+    [CX + 21, CY - R + 36],
+    [CX + 31, CY - R + 52],
+    [CX - 31, CY - R + 52],
+  ];
+  const local = (pts: [number, number][]) => pts.map(([x, y]) => [x - ox, y - oy] as [number, number]);
+
+  // Aircraft symbol: two L-shaped wings and a centre square, black with a
+  // yellow outline.
+  const leftWing: [number, number][] = [
+    [217, 491],
+    [318, 491],
+    [318, 537],
+    [300, 537],
+    [300, 509],
+    [217, 509],
+  ];
+  const rightWing = leftWing.map(([x, y]) => [2 * CX - x, y] as [number, number]);
+
+  // Flight path vector, placed from the flight path angle relative to the
+  // horizon. No wind is simulated, so it stays on the centre line.
+  const showBird = fpaDeg !== undefined && birdTrackDeg !== undefined;
+  const birdY = CY + (pitch - (fpaDeg ?? 0)) * PITCH_PX_PER_DEG;
+
+  return (
+    <>
+      {/* Sphere: straight sides (outer clip) and round top and bottom (inner clip). */}
+      <View
+        pointerEvents="none"
+        style={{
+          position: "absolute",
+          left: (CX - HW) * k,
+          top: (CY - R) * k,
+          width: 2 * HW * k,
+          height: D * k,
+          overflow: "hidden",
+        }}
+      >
+        <View
+          style={{
+            position: "absolute",
+            left: (HW - R) * k,
+            top: 0,
+            width: D * k,
+            height: D * k,
+            borderRadius: R * k,
+            overflow: "hidden",
+            backgroundColor: COLORS.ground,
+          }}
+        >
+          <View
+            style={{
+              position: "absolute",
+              left: (R - G / 2) * k,
+              top: (R - G / 2) * k,
+              width: G * k,
+              height: G * k,
+              transform: horizonTransform,
+            }}
+          >
+            <View style={{ position: "absolute", left: 0, top: 0, width: G * k, height: (G / 2) * k, backgroundColor: COLORS.sky }} />
+            <Seg k={k} x1={0} y1={G / 2} x2={G} y2={G / 2} w={4} color={COLORS.white} />
+            <HorizonHeadingMarks k={k} headingDeg={headingDeg} />
+          </View>
+
+          {/* Pitch scale, visible only between the chords. */}
+          <View
+            style={{
+              position: "absolute",
+              left: 0,
+              top: (R - CHORD_DY) * k,
+              width: D * k,
+              height: 2 * CHORD_DY * k,
+              overflow: "hidden",
+            }}
+          >
+            <View
+              style={{
+                position: "absolute",
+                left: (R - G / 2) * k,
+                top: (CHORD_DY - G / 2) * k,
+                width: G * k,
+                height: G * k,
+                transform: horizonTransform,
+              }}
+            >
+              <PitchLadder k={k} pitchDeg={pitch} />
+            </View>
+          </View>
+
+          <Seg k={k} x1={0} y1={R - CHORD_DY} x2={D} y2={R - CHORD_DY} w={4} color={COLORS.white} />
+          <Seg k={k} x1={0} y1={R + CHORD_DY} x2={D} y2={R + CHORD_DY} w={4} color={COLORS.white} />
+        </View>
+      </View>
+
+      {bankScale}
+      {/* Fixed zero-bank index above the scale. */}
+      <Poly
+        k={k}
+        pts={[
+          [CX - 18, CY - R - 28],
+          [CX + 18, CY - R - 28],
+          [CX, CY - R - 5],
+        ]}
+        color={COLORS.yellow}
+      />
+
+      <View
+        pointerEvents="none"
+        style={{
+          position: "absolute",
+          left: ox * k,
+          top: oy * k,
+          width: 2 * RI * k,
+          height: 2 * RI * k,
+          transform: [{ rotate: `${-bankDeg}deg` }],
+        }}
+      >
+        <Poly k={k} pts={local(rollIndex)} color={COLORS.yellow} />
+        <Poly k={k} pts={local(slip)} color={COLORS.yellow} />
+      </View>
+
+      <Box k={k} x={217} y={491} w={101} h={18} fill={COLORS.black} />
+      <Box k={k} x={300} y={491} w={18} h={46} fill={COLORS.black} />
+      <Box k={k} x={2 * CX - 318} y={491} w={101} h={18} fill={COLORS.black} />
+      <Box k={k} x={2 * CX - 318} y={491} w={18} h={46} fill={COLORS.black} />
+      <Poly k={k} pts={leftWing} color={COLORS.yellow} />
+      <Poly k={k} pts={rightWing} color={COLORS.yellow} />
+      <Box k={k} x={CX - 9} y={CY - 9} w={18} h={18} fill={COLORS.black} stroke={COLORS.yellow} sw={4} />
+
+      {showBird && (
+        <>
+          <View
+            pointerEvents="none"
+            style={{
+              position: "absolute",
+              left: (CX - 12) * k,
+              top: (birdY - 12) * k,
+              width: 24 * k,
+              height: 24 * k,
+              borderRadius: 12 * k,
+              borderWidth: 4 * k,
+              borderColor: COLORS.green,
+            }}
+          />
+          <Seg k={k} x1={CX - 36} y1={birdY} x2={CX - 12} y2={birdY} w={4} color={COLORS.green} />
+          <Seg k={k} x1={CX + 12} y1={birdY} x2={CX + 36} y2={birdY} w={4} color={COLORS.green} />
+          <Seg k={k} x1={CX} y1={birdY - 12} x2={CX} y2={birdY - 27} w={4} color={COLORS.green} />
+        </>
+      )}
+    </>
+  );
+}

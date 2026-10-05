@@ -1,10 +1,16 @@
+// Airbus-style primary flight display, drawn on a square 1000 × 1000 design
+// canvas (see theme.ts) and scaled to fit the space it is given.
 import React from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { View } from "react-native";
 
 import AltitudeTape from "./AltitudeTape";
 import AttitudeIndicator from "./AttitudeIndicator";
+import FMA from "./FMA";
 import HeadingTape from "./HeadingTape";
+import LsScales from "./LsScales";
+import { Box, Txt } from "./prims";
 import SpeedTape from "./SpeedTape";
+import { COLORS, CX } from "./theme";
 import VSI from "./VSI";
 import { A350_900 } from "@/sim/aircraft/profiles/a350-900";
 
@@ -35,239 +41,90 @@ export type PFDData = {
   fpaDeg?: number;
   birdTrackDeg?: number;
   ilsDmeNm?: number;
+  ilsCourseDeg?: number;
 };
 
 type Props = {
   width: number;
   height: number;
   data: PFDData;
+  leverMct?: number;
 };
 
-const FMA_H = 68;
-const HDG_H = 50;
-const SPD_W = 64;
-const ALT_W = 72;
-const VSI_W = 44;
+// A game banner (not on the real PFD): text in a box, centred on x.
+function Banner({
+  k,
+  y,
+  text,
+  color,
+  size = 34,
+  sub,
+}: {
+  k: number;
+  y: number;
+  text: string;
+  color: string;
+  size?: number;
+  sub?: string;
+}) {
+  const w = (text.length * 0.635 + 1.2) * size;
+  const h = size * (sub ? 2.3 : 1.5);
+  return (
+    <>
+      <Box k={k} x={CX - w / 2} y={y - size * 0.75} w={w} h={h} fill="rgba(0,0,0,0.7)" stroke={color} sw={4} />
+      <Txt k={k} x={CX} y={y} size={size} color={color} align="center" bold>
+        {text}
+      </Txt>
+      {sub && (
+        <Txt k={k} x={CX} y={y + size * 0.95} size={size * 0.5} color={COLORS.white} align="center">
+          {sub}
+        </Txt>
+      )}
+    </>
+  );
+}
 
-export default function PFD({ width, height, data }: Props) {
-  const bodyH = Math.max(0, height - FMA_H);
-  const adiH = Math.max(0, bodyH - HDG_H);
-  const adiW = Math.max(0, width - SPD_W - ALT_W - VSI_W);
+export default function PFD({ width, height, data, leverMct = A350_900.leverMct }: Props) {
+  const side = Math.max(0, Math.min(width, height));
+  const k = side / 1000;
 
   return (
-    <View style={[styles.container, { width, height }]}>
-      <View style={[styles.fmaRow, { height: FMA_H }]}>
-        {/* No autopilot or autothrust is simulated, so only real modes show. */}
-        <View style={styles.fmaCol}>
-          {data.thrustLock !== "NONE" ? (
-            <View style={[styles.fmaBox, { borderColor: "#ffb300" }]}>
-              <Text style={[styles.fmaText, { color: "#00ff00" }]}>
-                {data.thrustLock}
-              </Text>
-            </View>
-          ) : data.thrustLever >= 1 ? (
-            <View style={styles.fmaBox}>
-              <Text style={[styles.fmaText, { color: "#ffffff" }]}>MAN TOGA</Text>
-            </View>
-          ) : data.thrustLever === A350_900.leverMct ? (
-            <View style={styles.fmaBox}>
-              <Text style={[styles.fmaText, { color: "#ffffff" }]}>MAN MCT</Text>
-            </View>
-          ) : null}
-        </View>
-        <View style={styles.fmaDivider} />
-        <View style={styles.fmaCol}>
-          <Text style={[styles.fmaText, { color: "#ffffff" }]}>N1</Text>
-          <Text style={[styles.fmaText, { color: "#00ff00" }]}>
-            {Math.round(data.n1Pct)}%
-          </Text>
-        </View>
-        <View style={styles.fmaDivider} />
-        <View style={styles.fmaCol} />
-        <View style={styles.fmaDivider} />
-        <View style={styles.fmaCol}>
-          <View style={{flexDirection: 'row'}}>
-            <Text style={[styles.fmaText, {color: '#cccccc'}]}>BARO </Text>
-            <Text style={[styles.fmaText, {color: '#00ffff'}]}>528</Text>
-          </View>
-        </View>
-        <View style={styles.fmaDivider} />
-        <View style={styles.fmaCol}>
-          {data.speedBrakes && (
-            <Text style={[styles.fmaText, { color: "#ffb300" }]}>SPD BRK</Text>
-          )}
-        </View>
-      </View>
-
-      <View style={[styles.body, { height: bodyH }]}>
+    <View style={{ width, height, backgroundColor: COLORS.black, alignItems: "center", justifyContent: "center" }}>
+      <View style={{ width: side, height: side, overflow: "hidden", backgroundColor: COLORS.black }}>
+        <AttitudeIndicator
+          k={k}
+          pitchDeg={data.pitchDeg}
+          bankDeg={data.bankDeg}
+          headingDeg={data.headingDeg}
+          fpaDeg={data.fpaDeg}
+          birdTrackDeg={data.birdTrackDeg}
+        />
+        <LsScales
+          k={k}
+          locNorm={data.locNorm}
+          gsNorm={data.gsNorm}
+          locValid={data.locValid}
+          gsValid={data.gsValid}
+          ilsDmeNm={data.ilsDmeNm}
+        />
         <SpeedTape
+          k={k}
           iasKt={data.iasKt}
-          width={SPD_W}
-          height={bodyH}
           vlsKt={data.vlsKt}
           vAlphaProtKt={data.vAlphaProtKt}
           vAlphaMaxKt={data.vAlphaMaxKt}
           vmaxKt={data.vmaxKt}
         />
-        <View style={{ width: adiW, height: bodyH }}>
-          <AttitudeIndicator
-            pitchDeg={data.pitchDeg}
-            bankDeg={data.bankDeg}
-            locNorm={data.locNorm}
-            gsNorm={data.gsNorm}
-            locValid={data.locValid}
-            gsValid={data.gsValid}
-            fpaDeg={data.fpaDeg}
-            birdTrackDeg={data.birdTrackDeg}
-            ilsDmeNm={data.ilsDmeNm}
-            width={adiW}
-            height={adiH}
-          />
-          <HeadingTape
-            headingDeg={data.headingDeg}
-            width={adiW}
-            height={HDG_H}
-          />
-          {data.stalled && (
-            <View style={styles.stallBanner}>
-              <Text style={styles.stallText}>STALL</Text>
-            </View>
-          )}
-          {data.lowEnergy && !data.stalled && (
-            <View style={styles.lowEnergyBanner}>
-              <Text style={styles.lowEnergyText}>SPEED SPEED SPEED</Text>
-            </View>
-          )}
-          {data.onGround && !data.crashed && (
-            <View style={styles.groundBanner}>
-              <Text style={styles.groundText}>GROUND</Text>
-            </View>
-          )}
-          {data.crashed && (
-            <View style={styles.crashBanner}>
-              <Text style={styles.crashText}>CRASH</Text>
-              <Text style={styles.crashHint}>press ⟲ to restart</Text>
-            </View>
-          )}
-        </View>
-        <AltitudeTape altFt={data.altFt} width={ALT_W} height={bodyH} />
-        <VSI vsFpm={data.vsFpm} altFt={data.altFt} width={VSI_W} height={bodyH} />
+        <AltitudeTape k={k} altFt={data.altFt} />
+        <VSI k={k} vsFpm={data.vsFpm} altFt={data.altFt} />
+        <HeadingTape k={k} headingDeg={data.headingDeg} ilsCourseDeg={data.ilsCourseDeg} />
+        <FMA k={k} thrustLock={data.thrustLock} thrustLever={data.thrustLever} leverMct={leverMct} />
+
+        {data.stalled && <Banner k={k} y={345} text="STALL" color={COLORS.red} size={40} />}
+        {data.lowEnergy && !data.stalled && <Banner k={k} y={655} text="SPEED SPEED SPEED" color={COLORS.amber} size={30} />}
+        {data.onGround && !data.crashed && <Banner k={k} y={655} text="GROUND" color={COLORS.amber} size={30} />}
+        {data.crashed && <Banner k={k} y={470} text="CRASH" color={COLORS.red} size={46} sub="press ⟲ to restart" />}
       </View>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    backgroundColor: "#000",
-    overflow: "hidden",
-  },
-  fmaRow: {
-    flexDirection: "row",
-    alignItems: "stretch",
-    paddingHorizontal: 0,
-  },
-  fmaCol: {
-    flex: 1,
-    alignItems: "center",
-    paddingTop: 4,
-  },
-  fmaDivider: {
-    width: 1,
-    backgroundColor: "rgba(255,255,255,0.3)",
-    marginVertical: 4,
-  },
-  fmaText: {
-    fontSize: 16,
-    fontFamily: "Courier",
-    lineHeight: 20,
-  },
-  fmaBox: {
-    borderWidth: 1,
-    borderColor: "#ffffff",
-    paddingHorizontal: 4,
-    paddingVertical: 1,
-  },
-  body: {
-    flexDirection: "row",
-    alignItems: "stretch",
-  },
-  stallBanner: {
-    position: "absolute",
-    top: 12,
-    alignSelf: "center",
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    borderWidth: 2,
-    borderColor: "#ff1744",
-    backgroundColor: "rgba(0,0,0,0.5)",
-    left: "50%",
-    marginLeft: -40,
-    width: 80,
-    alignItems: "center",
-  },
-  stallText: {
-    color: "#ff1744",
-    fontSize: 16,
-    fontWeight: "900",
-    letterSpacing: 2,
-  },
-  lowEnergyBanner: {
-    position: "absolute",
-    bottom: 64,
-    left: "50%",
-    marginLeft: -90,
-    width: 180,
-    alignItems: "center",
-    paddingVertical: 3,
-    backgroundColor: "rgba(0,0,0,0.5)",
-  },
-  lowEnergyText: {
-    color: "#ffb300",
-    fontSize: 15,
-    fontWeight: "900",
-    letterSpacing: 1,
-  },
-  groundBanner: {
-    position: "absolute",
-    bottom: 12,
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    borderWidth: 2,
-    borderColor: "#ffb300",
-    backgroundColor: "rgba(0,0,0,0.5)",
-    left: "50%",
-    marginLeft: -50,
-    width: 100,
-    alignItems: "center",
-  },
-  crashBanner: {
-    position: "absolute",
-    top: "40%",
-    left: "50%",
-    marginLeft: -90,
-    width: 180,
-    paddingVertical: 8,
-    alignItems: "center",
-    borderWidth: 2,
-    borderColor: "#ff1744",
-    backgroundColor: "rgba(0,0,0,0.75)",
-  },
-  crashText: {
-    color: "#ff1744",
-    fontSize: 24,
-    fontWeight: "900",
-    letterSpacing: 4,
-  },
-  crashHint: {
-    color: "rgba(255,255,255,0.8)",
-    fontSize: 12,
-    marginTop: 2,
-  },
-  groundText: {
-    color: "#ffb300",
-    fontSize: 14,
-    fontWeight: "900",
-    letterSpacing: 2,
-  },
-});

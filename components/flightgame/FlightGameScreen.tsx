@@ -17,12 +17,12 @@ import Sidestick, {
 } from "@/components/flightgame/controls/Sidestick";
 import ThrustLever from "@/components/flightgame/controls/ThrustLever";
 import PFD, { type PFDData } from "@/components/flightgame/pfd/PFD";
+import { tightenDots } from "@/components/flightgame/pfd/prims";
 import { useGameLoop } from "@/components/flightgame/useGameLoop";
 import { pfdData } from "@/components/flightgame/pfd/pfdData";
 import { initialState, step } from "@/sim/aircraft/integrator";
 import { A350_900 } from "@/sim/aircraft/profiles/a350-900";
 import type { AircraftState } from "@/sim/aircraft/state";
-import { defaultILS } from "@/sim/world/ils";
 
 // The free-flight game flies the A350-900.
 const AIRCRAFT = A350_900;
@@ -92,119 +92,101 @@ export default function FlightGameScreen() {
     setLayout({ w: width, h: height });
   };
 
+  // The PFD is square, as in the cockpit. Portrait: PFD on top, controls
+  // below. Landscape: PFD in the middle, lever on the left, stick on the
+  // right.
   const isLandscape = layout.w > layout.h;
-  const portraitPfdHeight = layout.h * (5 / 6);
-  const portraitControlsHeight = layout.h / 6;
+  const pfdSide = isLandscape
+    ? Math.min(layout.h, layout.w * 0.6)
+    : Math.min(layout.w, layout.h * 0.6);
 
-  const landscapeSideWidth = Math.max(layout.w * 0.15, 100);
-  const landscapePfdWidth = layout.w - landscapeSideWidth * 2;
+  const portraitControlsH = layout.h - pfdSide;
+  const sideW = (layout.w - pfdSide) / 2;
 
-  const leverWidth = 100;
-  const stickZone = Math.max(layout.w * 0.3, layout.h * 0.2);
-  const s = stateRef.current;
+  const leverW = 100;
+  const leverH = isLandscape ? layout.h * 0.8 : Math.min(portraitControlsH - 40, 300);
+  const stickSize = isLandscape
+    ? Math.min(sideW * 0.9, layout.h * 0.7)
+    : Math.min(layout.w - leverW - 40, layout.w * 0.5, portraitControlsH * 0.75);
+
+  const lever = (
+    <ThrustLever
+      key={leverKey}
+      width={leverW}
+      height={Math.max(leverH, 120)}
+      onChange={onThrustChange}
+      initial={thrustRef.current}
+    />
+  );
+  const engine = <EngineReadout n1Pct={pfdData.n1Pct} speedBrakes={pfdData.speedBrakes} />;
+  const buttons = (
+    <View style={styles.buttons}>
+      <TouchableOpacity style={styles.iconBtn} onPress={onReset} hitSlop={12}>
+        <Text style={styles.iconText}>⟲</Text>
+      </TouchableOpacity>
+      <TouchableOpacity style={styles.iconBtn} onPress={() => router.back()} hitSlop={12}>
+        <Text style={styles.iconText}>✕</Text>
+      </TouchableOpacity>
+    </View>
+  );
+  const version = <Text style={styles.codeVersion}>code {CODE_VERSION}</Text>;
 
   return (
     <SafeAreaView style={styles.safe}>
       <StatusBar hidden />
       <View style={styles.root} onLayout={onRootLayout}>
-        {isLandscape ? (
-          <View style={styles.landscapeRoot}>
-            <View style={[styles.landscapeSide, { width: landscapeSideWidth }]}>
-              <ThrustLever
-                key={leverKey}
-                width={landscapeSideWidth}
-                height={layout.h * 0.8}
-                onChange={onThrustChange}
-                initial={thrustRef.current}
-              />
-            </View>
-            <View style={[styles.pfdArea, { width: landscapePfdWidth, height: layout.h }]}>
-              {layout.w > 0 && <PFD width={landscapePfdWidth} height={layout.h} data={pfdData} />}
-            </View>
-            <View style={[styles.landscapeSide, { width: landscapeSideWidth }]}>
-              <Sidestick
-                size={Math.min(landscapeSideWidth, layout.h * 0.8)}
-                onChange={onStickChange}
-              />
-            </View>
-          </View>
-        ) : (
-          <View style={styles.portraitRoot}>
-            <View style={[styles.pfdArea, { height: portraitPfdHeight }]}>
-              {layout.w > 0 && <PFD width={layout.w} height={portraitPfdHeight} data={pfdData} />}
-            </View>
-            <View style={[styles.controlsLayer, { height: portraitControlsHeight }]}>
-              <View style={[styles.leverCol, { width: leverWidth }]}>
-                <ThrustLever
-                  key={leverKey}
-                  width={leverWidth}
-                  height={portraitControlsHeight}
-                  onChange={onThrustChange}
-                  initial={thrustRef.current}
-                />
+        {layout.w > 0 &&
+          (isLandscape ? (
+            <View style={styles.row}>
+              <View style={[styles.side, { width: sideW }]}>
+                <View style={styles.leverRow}>
+                  {lever}
+                  {engine}
+                </View>
+                {version}
               </View>
-              <View style={styles.spacer} />
-              <View style={[styles.stickCol, { width: stickZone }]}>
-                <Sidestick size={portraitControlsHeight} onChange={onStickChange} />
+              <PFD width={pfdSide} height={layout.h} data={pfdData} />
+              <View style={[styles.side, { width: sideW }]}>
+                {buttons}
+                <Sidestick size={stickSize} onChange={onStickChange} />
               </View>
             </View>
-          </View>
-        )}
-
-        <View style={styles.topRightCol}>
-          <TouchableOpacity
-            style={styles.iconBtn}
-            onPress={onReset}
-            hitSlop={12}
-          >
-            <Text style={styles.iconText}>⟲</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.iconBtn}
-            onPress={() => router.back()}
-            hitSlop={12}
-          >
-            <Text style={styles.iconText}>✕</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Live Debug Navigation Display */}
-        <View style={styles.navMap} pointerEvents="none">
-          {/* Runway */}
-          <View style={{
-            position: "absolute",
-            left: (defaultILS.thresholdY_m / 25000) * 200,
-            top: 75 - (defaultILS.thresholdX_m / 25000) * 150,
-            width: 8, height: 8, backgroundColor: "lime", borderRadius: 4, marginLeft: -4, marginTop: -4
-          }} />
-          {/* Aircraft */}
-          <View style={{
-            position: "absolute",
-            left: (s.y / 25000) * 200,
-            top: 75 - (s.x / 25000) * 150,
-            width: 6, height: 6, backgroundColor: "red", borderRadius: 3, marginLeft: -3, marginTop: -3
-          }} />
-          {/* Heading Line */}
-           <View style={{
-            position: "absolute",
-            left: (s.y / 25000) * 200,
-            top: 75 - (s.x / 25000) * 150,
-            width: 10, height: 10,
-            transform: [
-              { rotate: `${s.psi}rad` },
-              { translateY: -10 }
-            ],
-            justifyContent: 'flex-start',
-            alignItems: 'center'
-          }}>
-            <View style={{ width: 2, height: 10, backgroundColor: "red" }} />
-          </View>
-          <Text style={styles.codeVersion}>code {CODE_VERSION}</Text>
-        </View>
+          ) : (
+            <View style={styles.column}>
+              <PFD width={layout.w} height={pfdSide} data={pfdData} />
+              <View style={[styles.controls, { height: portraitControlsH }]}>
+                {lever}
+                <View style={[styles.engineCorner, { left: leverW + 8 }]}>{engine}</View>
+                <View style={styles.spacer} />
+                <View style={styles.stickCol}>
+                  <Sidestick size={stickSize} onChange={onStickChange} />
+                </View>
+                {buttons}
+                {version}
+              </View>
+            </View>
+          ))}
       </View>
     </SafeAreaView>
   );
 }
+
+// Engine and memo readouts beside the thrust lever, in place of the ECAM:
+// a real PFD shows neither.
+function EngineReadout({ n1Pct, speedBrakes }: { n1Pct: number; speedBrakes: boolean }) {
+  return (
+    <View style={styles.engine}>
+      <Text style={styles.engineLabel}>N1</Text>
+      <Text style={styles.engineValue}>
+        {tightenDots(n1Pct.toFixed(1), -2.5)}
+        <Text style={styles.engineUnit}> %</Text>
+      </Text>
+      {speedBrakes && <Text style={styles.memo}>SPEED BRK</Text>}
+    </View>
+  );
+}
+
+const PANEL_FONT = "B612Mono";
 
 const styles = StyleSheet.create({
   safe: {
@@ -215,61 +197,70 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: "#000",
   },
-  landscapeRoot: {
+  row: {
     flex: 1,
     flexDirection: "row",
   },
-  landscapeSide: {
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#111",
-    borderRightWidth: StyleSheet.hairlineWidth,
-    borderLeftWidth: StyleSheet.hairlineWidth,
-    borderColor: "rgba(255,255,255,0.1)",
-  },
-  portraitRoot: {
+  column: {
     flex: 1,
     flexDirection: "column",
   },
-  pfdArea: {
-    width: "100%",
+  side: {
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#000",
+    backgroundColor: "#111",
   },
-  controlsLayer: {
+  controls: {
     width: "100%",
     flexDirection: "row",
-    alignItems: "stretch",
+    alignItems: "center",
     backgroundColor: "#111",
-    borderTopWidth: 1,
+    borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: "rgba(255,255,255,0.2)",
+  },
+  leverRow: {
+    flexDirection: "row",
+    alignItems: "center",
   },
   spacer: {
     flex: 1,
   },
-  leverCol: {
-    alignItems: "center",
-    justifyContent: "center",
-    borderRightWidth: StyleSheet.hairlineWidth,
-    borderRightColor: "rgba(255,255,255,0.1)",
-  },
   stickCol: {
     alignItems: "center",
     justifyContent: "center",
-    borderLeftWidth: StyleSheet.hairlineWidth,
-    borderLeftColor: "rgba(255,255,255,0.1)",
+    paddingRight: 12,
   },
-  colLabel: {
-    position: "absolute",
-    bottom: 8,
-    color: "rgba(255,255,255,0.4)",
-    fontSize: 10,
-    letterSpacing: 2,
+  engine: {
+    marginLeft: 4,
+    minWidth: 88,
   },
-  topRightCol: {
+  engineCorner: {
     position: "absolute",
-    top: 8,
+    top: 14,
+  },
+  engineLabel: {
+    color: "#ffffff",
+    fontFamily: PANEL_FONT,
+    fontSize: 14,
+  },
+  engineValue: {
+    color: "#3fe05c",
+    fontFamily: PANEL_FONT,
+    fontSize: 24,
+  },
+  engineUnit: {
+    color: "#45d3f7",
+    fontSize: 14,
+  },
+  memo: {
+    marginTop: 8,
+    color: "#3fe05c",
+    fontFamily: PANEL_FONT,
+    fontSize: 13,
+  },
+  buttons: {
+    position: "absolute",
+    top: 10,
     right: 12,
     flexDirection: "row",
     gap: 8,
@@ -289,22 +280,10 @@ const styles = StyleSheet.create({
   },
   codeVersion: {
     position: "absolute",
-    left: 4,
-    bottom: 2,
-    color: "rgba(255,255,255,0.5)",
+    left: 6,
+    bottom: 4,
+    color: "rgba(255,255,255,0.4)",
     fontSize: 9,
     fontFamily: "Courier",
   },
-  navMap: {
-    position: 'absolute',
-    top: 20,
-    left: '50%',
-    marginLeft: -100,
-    width: 200,
-    height: 150,
-    backgroundColor: 'rgba(0,20,0,0.8)',
-    borderWidth: 1,
-    borderColor: 'green',
-    overflow: 'hidden',
-  }
 });

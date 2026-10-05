@@ -1,7 +1,16 @@
+import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 export default function RootLayout() {
+  // B612 Mono, the open cockpit font Airbus designed for its displays, used
+  // by the PFD. Rendering does not wait for it: text falls back to the
+  // system font for the moment it takes to load.
+  useFonts({
+    B612Mono: require("../assets/fonts/b612/B612Mono-Regular.ttf"),
+    "B612Mono-Bold": require("../assets/fonts/b612/B612Mono-Bold.ttf"),
+  });
+
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <Stack screenOptions={{ headerShown: false }}>

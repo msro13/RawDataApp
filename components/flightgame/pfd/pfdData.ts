@@ -37,5 +37,6 @@ export function pfdData(
     lowEnergy: s.lowEnergy,
     ...(s.onGround ? {} : speedTapeSpeeds(p, s)),
     ...ilsData,
+    ilsCourseDeg: ils.runwayCourseRad * R2D,
   };
 }
