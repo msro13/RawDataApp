@@ -11,6 +11,10 @@ type Props = {
   k: number;
   vsFpm: number;
   altFt: number; // height above the runway, for the amber thresholds
+  // Zero line and scale ends; a taller PFD lengthens the scale.
+  cy?: number;
+  y0?: number;
+  y1?: number;
 };
 
 // Position as a fraction of the half-height: 1,000 fpm → 0.55,
@@ -47,16 +51,16 @@ function isAmber(fpm: number, altFt: number): boolean {
 
 const X0 = 906;
 const X1 = 970;
-const Y0 = 185;
-const Y1 = 815;
-const HALF = 280; // ±6,000 fpm
+// ±6,000 fpm sits this far inside the ends of the scale.
+const END_MARGIN = 35;
 const TAPER_X = 941; // the top and bottom ends narrow to here
 const TAPER_H = 80;
 const TIP_X = 930;
 const PIVOT_X = 1060;
 
-export default function VSI({ k, vsFpm, altFt }: Props) {
-  const yOf = (fpm: number) => CY - fpmToUnit(fpm) * HALF;
+export default function VSI({ k, vsFpm, altFt, cy = CY, y0: Y0 = 185, y1: Y1 = 815 }: Props) {
+  const HALF = Math.min(cy - Y0, Y1 - cy) - END_MARGIN; // ±6,000 fpm
+  const yOf = (fpm: number) => cy - fpmToUnit(fpm) * HALF;
   const tipY = yOf(vsFpm);
   const color = isAmber(vsFpm, altFt) ? COLORS.amber : COLORS.green;
   const showReadout = Math.abs(vsFpm) >= 200;
@@ -113,7 +117,7 @@ export default function VSI({ k, vsFpm, altFt }: Props) {
         }}
       />
       {scale}
-      <Seg k={k} x1={908} y1={CY} x2={950} y2={CY} w={8} color={COLORS.yellow} />
+      <Seg k={k} x1={908} y1={cy} x2={950} y2={cy} w={8} color={COLORS.yellow} />
 
       {/* Needle, visible only over the scale. */}
       <View
@@ -127,7 +131,7 @@ export default function VSI({ k, vsFpm, altFt }: Props) {
           overflow: "hidden",
         }}
       >
-        <Seg k={k} x1={TIP_X - X0} y1={tipY - Y0} x2={PIVOT_X - X0} y2={CY - Y0} w={5} color={color} />
+        <Seg k={k} x1={TIP_X - X0} y1={tipY - Y0} x2={PIVOT_X - X0} y2={cy - Y0} w={5} color={color} />
       </View>
 
       {showReadout && (

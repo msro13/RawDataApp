@@ -13,6 +13,7 @@ type Props = {
   locValid?: boolean;
   gsValid?: boolean;
   ilsDmeNm?: number;
+  dmeShift?: number; // extra drop of the DME readout, which sits by the heading scale
 };
 
 const LOC_Y = 794;
@@ -58,7 +59,7 @@ function Diamond({ k, x, y }: { k: number; x: number; y: number }) {
 
 const clamp = (v: number) => Math.max(-1.08, Math.min(1.08, v));
 
-export default function LsScales({ k, locNorm, gsNorm, locValid, gsValid, ilsDmeNm }: Props) {
+export default function LsScales({ k, locNorm, gsNorm, locValid, gsValid, ilsDmeNm, dmeShift = 0 }: Props) {
   return (
     <>
       {[-2, -1, 1, 2].map((n) => (
@@ -79,10 +80,10 @@ export default function LsScales({ k, locNorm, gsNorm, locValid, gsValid, ilsDme
           <Txt k={k} x={636} y={752} size={30} color={COLORS.magenta}>
             ILS
           </Txt>
-          <Txt k={k} x={30} y={908} size={34} color={COLORS.magenta}>
+          <Txt k={k} x={30} y={908 + dmeShift} size={34} color={COLORS.magenta}>
             {ilsDmeNm.toFixed(1)}
           </Txt>
-          <Txt k={k} x={30 + (ilsDmeNm.toFixed(1).length + 0.2) * 34 * 0.635} y={912} size={24} color={COLORS.magenta}>
+          <Txt k={k} x={30 + (ilsDmeNm.toFixed(1).length + 0.2) * 34 * 0.635} y={912 + dmeShift} size={24} color={COLORS.magenta}>
             NM
           </Txt>
         </>

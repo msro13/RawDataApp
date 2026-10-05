@@ -10,23 +10,22 @@ import { COLORS, CY } from "./theme";
 type Props = {
   k: number;
   altFt: number;
+  // Reference line and tape ends; a taller PFD lengthens the tape.
+  cy?: number;
+  y0?: number;
+  y1?: number;
 };
 
 const X0 = 744;
 const X1 = 826;
-const Y0 = 238;
-const Y1 = 732;
 const PX_PER_FT = 0.436;
 const W = X1 - X0;
-const H = Y1 - Y0;
-const C = CY - Y0;
 
-// Window: left part over the tape, taller drum part to its right.
-const WIN_TOP = 470;
-const WIN_BOTTOM = 530;
+// Window, relative to the reference line: left part over the tape, taller
+// drum part to its right.
+const WIN_HALF = 30;
 const DRUM_X1 = 880;
-const DRUM_TOP = 452;
-const DRUM_BOTTOM = 548;
+const DRUM_HALF = 48;
 const DRUM_STEP = 30;
 
 const hundreds = (ft: number) => {
@@ -34,8 +33,14 @@ const hundreds = (ft: number) => {
   return (h < 0 ? "-" : "") + String(Math.abs(h)).padStart(3, "0");
 };
 
-export default function AltitudeTape({ k, altFt }: Props) {
-  const span = H / 2 / PX_PER_FT + 100;
+export default function AltitudeTape({ k, altFt, cy = CY, y0: Y0 = 238, y1: Y1 = 732 }: Props) {
+  const H = Y1 - Y0;
+  const C = cy - Y0;
+  const WIN_TOP = cy - WIN_HALF;
+  const WIN_BOTTOM = cy + WIN_HALF;
+  const DRUM_TOP = cy - DRUM_HALF;
+  const DRUM_BOTTOM = cy + DRUM_HALF;
+  const span = Math.max(C, H - C) / PX_PER_FT + 100;
   const marks: React.ReactNode[] = [];
   const chevrons: React.ReactNode[] = [];
   for (let v = Math.ceil((altFt - span) / 100) * 100; v <= altFt + span; v += 100) {
@@ -47,10 +52,10 @@ export default function AltitudeTape({ k, altFt }: Props) {
           {hundreds(v)}
         </Txt>
       );
-      const cy = y + Y0;
-      if (cy > Y0 + 10 && cy < Y1 - 10 && Math.abs(cy - CY) > 40) {
+      const ly = y + Y0;
+      if (ly > Y0 + 10 && ly < Y1 - 10 && Math.abs(ly - cy) > 40) {
         chevrons.push(
-          <Txt key={`c${v}`} k={k} x={743} y={cy} size={24} color={COLORS.white} align="right">
+          <Txt key={`c${v}`} k={k} x={743} y={ly} size={24} color={COLORS.white} align="right">
             {">"}
           </Txt>
         );
@@ -63,7 +68,7 @@ export default function AltitudeTape({ k, altFt }: Props) {
   const bigText = (altFt < 0 && big === 0 ? "-" : "") + String(big);
   const base = Math.floor(altFt / 20) * 20;
   const frac = (altFt - base) / 20;
-  const drumC = CY - DRUM_TOP;
+  const drumC = cy - DRUM_TOP;
   const drum: React.ReactNode[] = [];
   for (let n = -2; n <= 2; n++) {
     const value = base + n * 20;
@@ -105,11 +110,11 @@ export default function AltitudeTape({ k, altFt }: Props) {
       <Seg k={k} x1={741} y1={Y1} x2={870} y2={Y1} w={5} color={COLORS.tapeEdge} />
 
       {/* Altitude reference line from the sphere to the window. */}
-      <Seg k={k} x1={684} y1={CY} x2={X0} y2={CY} w={8} color={COLORS.yellow} />
+      <Seg k={k} x1={684} y1={cy} x2={X0} y2={cy} w={8} color={COLORS.yellow} />
 
       <Box k={k} x={X0} y={WIN_TOP} w={W} h={WIN_BOTTOM - WIN_TOP} fill={COLORS.black} />
       <Box k={k} x={X1} y={DRUM_TOP} w={DRUM_X1 - X1} h={DRUM_BOTTOM - DRUM_TOP} fill={COLORS.black} />
-      <Txt k={k} x={X1 - 1} y={CY} size={42} color={COLORS.green} align="right">
+      <Txt k={k} x={X1 - 1} y={cy} size={42} color={COLORS.green} align="right">
         {bigText}
       </Txt>
       <View
@@ -141,10 +146,10 @@ export default function AltitudeTape({ k, altFt }: Props) {
       />
 
       {/* Barometric reference: the game flies standard pressure, QNH 1013. */}
-      <Txt k={k} x={748} y={818} size={30} color={COLORS.white}>
+      <Txt k={k} x={748} y={Y1 + 86} size={30} color={COLORS.white}>
         QNH
       </Txt>
-      <Txt k={k} x={818} y={818} size={32} color={COLORS.cyan}>
+      <Txt k={k} x={818} y={Y1 + 86} size={32} color={COLORS.cyan}>
         1013
       </Txt>
     </>

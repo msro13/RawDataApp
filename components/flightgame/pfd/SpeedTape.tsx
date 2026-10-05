@@ -19,12 +19,14 @@ type Props = {
   fKt?: number;
   vfeNextKt?: number;
   speedTrendKt?: number;
+  // Reference line and tape ends; a taller PFD lengthens the tape.
+  cy?: number;
+  y0?: number;
+  y1?: number;
 };
 
 const X0 = 21; // tape left edge
 const X1 = 147; // tape right edge
-const Y0 = 253; // tape top
-const Y1 = 765; // tape bottom
 const PX_PER_KT = 6;
 const MIN_KT = 30; // the scale starts at 30 kt
 const BAND_X = 134;
@@ -32,8 +34,6 @@ const BAND_W = 11;
 const STRIPE = 11;
 
 const W = X1 - X0;
-const H = Y1 - Y0;
-const C = CY - Y0; // reference line in tape coordinates
 
 function Band({
   k,
@@ -42,6 +42,8 @@ function Band({
   ias,
   color,
   stripe,
+  C,
+  H,
 }: {
   k: number;
   from: number;
@@ -49,6 +51,8 @@ function Band({
   ias: number;
   color: string;
   stripe?: string;
+  C: number; // reference line in tape coordinates
+  H: number; // tape height
 }) {
   const yOf = (v: number) => C - (v - ias) * PX_PER_KT;
   const top = Math.max(0, Math.min(yOf(from), yOf(to)));
@@ -111,14 +115,19 @@ export default function SpeedTape({
   fKt,
   vfeNextKt,
   speedTrendKt = 0,
+  cy = CY,
+  y0: Y0 = 253,
+  y1: Y1 = 765,
 }: Props) {
+  const H = Y1 - Y0;
+  const C = cy - Y0; // reference line in tape coordinates
   const ias = Math.max(0, iasKt);
   // Screen y of a speed, and whether it is on the visible part of the tape.
-  const yAt = (v: number) => CY - (v - ias) * PX_PER_KT;
+  const yAt = (v: number) => cy - (v - ias) * PX_PER_KT;
   const inView = (v: number | undefined): v is number =>
     v !== undefined && yAt(v) > Y0 + 8 && yAt(v) < Y1 - 8;
   // Speed trend arrow from the reference line to the speed in 10 s.
-  const trendTip = Math.max(Y0 + 4, Math.min(Y1 - 4, CY - speedTrendKt * PX_PER_KT));
+  const trendTip = Math.max(Y0 + 4, Math.min(Y1 - 4, cy - speedTrendKt * PX_PER_KT));
   const trendUp = speedTrendKt > 0;
   const span = H / 2 / PX_PER_KT + 10;
   const marks: React.ReactNode[] = [];
@@ -150,15 +159,15 @@ export default function SpeedTape({
       >
         {marks}
         {vmaxKt !== undefined && (
-          <Band k={k} from={vmaxKt} to={vmaxKt + 400} ias={ias} color={COLORS.red} stripe={COLORS.black} />
+          <Band k={k} C={C} H={H} from={vmaxKt} to={vmaxKt + 400} ias={ias} color={COLORS.red} stripe={COLORS.black} />
         )}
         {vlsKt !== undefined && vAlphaProtKt !== undefined && (
-          <Band k={k} from={vAlphaProtKt} to={vlsKt} ias={ias} color={COLORS.amber} />
+          <Band k={k} C={C} H={H} from={vAlphaProtKt} to={vlsKt} ias={ias} color={COLORS.amber} />
         )}
         {vAlphaProtKt !== undefined && vAlphaMaxKt !== undefined && (
-          <Band k={k} from={vAlphaMaxKt} to={vAlphaProtKt} ias={ias} color={COLORS.amber} stripe={COLORS.black} />
+          <Band k={k} C={C} H={H} from={vAlphaMaxKt} to={vAlphaProtKt} ias={ias} color={COLORS.amber} stripe={COLORS.black} />
         )}
-        {vAlphaMaxKt !== undefined && <Band k={k} from={0} to={vAlphaMaxKt} ias={ias} color={COLORS.red} />}
+        {vAlphaMaxKt !== undefined && <Band k={k} C={C} H={H} from={0} to={vAlphaMaxKt} ias={ias} color={COLORS.red} />}
       </View>
 
       <Seg k={k} x1={12} y1={Y0} x2={172} y2={Y0} w={5} color={COLORS.tapeEdge} />
@@ -203,7 +212,7 @@ export default function SpeedTape({
 
       {Math.abs(speedTrendKt) >= TREND_MIN_KT && (
         <>
-          <Seg k={k} x1={122} y1={CY} x2={122} y2={trendTip + (trendUp ? 10 : -10)} w={5} color={COLORS.yellow} />
+          <Seg k={k} x1={122} y1={cy} x2={122} y2={trendTip + (trendUp ? 10 : -10)} w={5} color={COLORS.yellow} />
           <FillTri
             k={k}
             x={122 - 10}
@@ -217,9 +226,9 @@ export default function SpeedTape({
       )}
 
       {/* Fixed speed reference: yellow line stubs and index. */}
-      <Seg k={k} x1={X0} y1={CY} x2={44} y2={CY} w={6} color={COLORS.yellow} />
-      <Seg k={k} x1={110} y1={CY} x2={X1} y2={CY} w={6} color={COLORS.yellow} />
-      <FillTri k={k} x={X1} y={CY - 13} w={25} h={26} dir="left" color={COLORS.yellow} />
+      <Seg k={k} x1={X0} y1={cy} x2={44} y2={cy} w={6} color={COLORS.yellow} />
+      <Seg k={k} x1={110} y1={cy} x2={X1} y2={cy} w={6} color={COLORS.yellow} />
+      <FillTri k={k} x={X1} y={cy - 13} w={25} h={26} dir="left" color={COLORS.yellow} />
     </>
   );
 }

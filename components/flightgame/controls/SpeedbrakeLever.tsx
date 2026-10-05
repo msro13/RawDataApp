@@ -2,11 +2,10 @@
 // (top) is RET, aft is FULL. It moves continuously with clicks at RET, 1/2
 // and FULL.
 import React, { useMemo, useRef, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
 import * as Haptics from "expo-haptics";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 
-import { PEDESTAL, markingFont } from "./pedestal";
+import { LadderPlate, LeverKnob, labelWidth, ladderReach } from "./LeverParts";
 
 type Props = {
   width: number;
@@ -15,11 +14,6 @@ type Props = {
   initial?: number;
 };
 
-// Travel and slot as fractions of the plate; the markings are on the outer
-// (left) side.
-const TOP = 0.1;
-const BOTTOM = 0.72;
-const SLOT_X = 0.72;
 const DETENTS = [
   { v: 0, label: "RET" },
   { v: 0.5, label: "1/2" },
@@ -27,12 +21,27 @@ const DETENTS = [
 ];
 const CAPTURE = 0.06;
 
+// The plate's layout, px: the slot near the inner (right) edge, the markings
+// on the outer side, the travel from RET at `top` to FULL at `bottom`.
+function layout(W: number, H: number) {
+  const knobW = Math.min(W * 0.46, 24);
+  const knobH = Math.max(15, 0.095 * H);
+  const stem = Math.max(4, 0.025 * H);
+  const slotW = Math.max(7, 0.15 * W);
+  const slotX = W - knobW / 2 - 3;
+  const font = Math.max(6.5, Math.min(9, (slotX - ladderReach(slotW) - 3) / labelWidth("FULL", 1)));
+  const top = knobH + stem + 6;
+  const bottom = 0.76 * H;
+  return { knobW, knobH, stem, slotW, slotX, font, top, bottom };
+}
+
 function SpeedbrakeLever({ width, height, onChange, initial = 0 }: Props) {
   const [value, setValue] = useState(initial);
   const valueRef = useRef(initial);
   const startRef = useRef(initial);
-  const heightRef = useRef(height);
-  heightRef.current = height;
+  const L = layout(width, height);
+  const travelRef = useRef(L.bottom - L.top);
+  travelRef.current = L.bottom - L.top;
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
 
@@ -45,7 +54,7 @@ function SpeedbrakeLever({ width, height, onChange, initial = 0 }: Props) {
           startRef.current = valueRef.current;
         })
         .onUpdate((e) => {
-          const travel = (BOTTOM - TOP) * Math.max(heightRef.current, 1);
+          const travel = Math.max(travelRef.current, 1);
           const raw = Math.max(0, Math.min(1, startRef.current + e.translationY / travel));
           const detent = DETENTS.find((d) => Math.abs(raw - d.v) < CAPTURE);
           const next = detent ? detent.v : raw;
@@ -57,127 +66,28 @@ function SpeedbrakeLever({ width, height, onChange, initial = 0 }: Props) {
     []
   );
 
-  const W = width;
-  const H = height;
-  const font = markingFont(W * 2.4);
-  const yOf = (v: number) => (TOP + v * (BOTTOM - TOP)) * H;
-  const slotW = Math.max(6, W * 0.16);
-  const slotX = SLOT_X * W;
-  const headW = W * 0.46;
-  const headH = Math.max(12, H * 0.065);
+  const yOf = (v: number) => L.top + v * (L.bottom - L.top);
 
   return (
     <GestureDetector gesture={pan}>
-      <View style={[styles.plate, { width: W, height: H }]}>
-        <View
-          style={[
-            styles.slot,
-            {
-              left: slotX - slotW / 2,
-              width: slotW,
-              top: (TOP - 0.04) * H,
-              height: (BOTTOM - TOP + 0.08) * H,
-            },
-          ]}
-        />
-        {DETENTS.map((d) => (
-          <React.Fragment key={d.label}>
-            <View style={[styles.notch, { left: slotX - slotW / 2 - 5, top: yOf(d.v) - 1.5 }]} />
-            <Text
-              style={[
-                styles.label,
-                {
-                  fontSize: font,
-                  lineHeight: font * 1.1,
-                  top: yOf(d.v) - font * 0.55,
-                  right: W - (slotX - slotW / 2 - 5),
-                },
-              ]}
-            >
-              {d.label}
-            </Text>
-          </React.Fragment>
-        ))}
-        <View
-          style={[
-            styles.head,
-            {
-              left: slotX - headW / 2,
-              width: headW,
-              top: yOf(value) - headH / 2,
-              height: headH,
-              borderRadius: headH * 0.3,
-            },
-          ]}
-        >
-          <View style={[styles.shine, { height: headH * 0.35 }]} />
-        </View>
-        <View style={[styles.title, { top: (BOTTOM + 0.08) * H }]}>
-          {["SPEED", "BRAKE"].map((l) => (
-            <Text key={l} style={[styles.titleText, { fontSize: font * 0.85, lineHeight: font }]}>
-              {l}
-            </Text>
-          ))}
-        </View>
-      </View>
+      <LadderPlate
+        width={width}
+        height={height}
+        slotX={L.slotX}
+        slotW={L.slotW}
+        top={yOf(0)}
+        bottom={yOf(1)}
+        marks={DETENTS.map((d) => ({ y: yOf(d.v), label: d.label }))}
+        font={L.font}
+        labels="left"
+        title={["SPEED", "BRAKE"]}
+        titleTop={L.bottom + 0.075 * height}
+      >
+        <LeverKnob x={L.slotX} y={yOf(value)} w={L.knobW} h={L.knobH} stem={L.stem} />
+      </LadderPlate>
     </GestureDetector>
   );
 }
-
-const styles = StyleSheet.create({
-  plate: {
-    backgroundColor: PEDESTAL.plate,
-    borderRadius: 8,
-    borderWidth: 2,
-    borderColor: PEDESTAL.plateEdge,
-    overflow: "hidden",
-  },
-  slot: {
-    position: "absolute",
-    backgroundColor: PEDESTAL.slot,
-    borderRadius: 3,
-    borderWidth: 2,
-    borderColor: PEDESTAL.slotFrame,
-  },
-  notch: {
-    position: "absolute",
-    width: 5,
-    height: 3,
-    backgroundColor: PEDESTAL.notch,
-  },
-  label: {
-    position: "absolute",
-    color: PEDESTAL.label,
-    fontWeight: "800",
-    includeFontPadding: false,
-  },
-  head: {
-    position: "absolute",
-    backgroundColor: PEDESTAL.lever,
-    borderWidth: 1,
-    borderColor: PEDESTAL.leverEdge,
-    overflow: "hidden",
-    elevation: 4,
-  },
-  shine: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    backgroundColor: "rgba(255,255,255,0.14)",
-  },
-  title: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    alignItems: "center",
-  },
-  titleText: {
-    color: PEDESTAL.label,
-    fontWeight: "800",
-    includeFontPadding: false,
-  },
-});
 
 // Memoised: the game screen redraws ten times a second for the displays.
 export default React.memo(SpeedbrakeLever);
