@@ -61,7 +61,8 @@ Every action, callout, limit and value comes from the documents the user will su
 | Voices | **AI-generated**: one TTS pass, with distinct voices for CAPT, F/O and each ATC unit. Aircraft aural alerts are synthesised. |
 | Flight data | **Generated, plausible** OFP, loadsheet and T/O performance (FLEX, V-speeds). Marked "training only". |
 | Company manuals | **Airbus policy for now.** The OM-A and OM-C are not provided yet, so the FCOM and FCTM stand in for them. Every OM-dependent item (stabilisation gates, callouts, minima and approach-ban policy, transfer of control) is flagged in the extracts to revisit when they arrive. |
-| A350 modules | **Unchanged.** The A320 session is a new home-screen card, shown on web only. |
+| A350 modules | **Task Sharing unchanged.** The A320 session is a new home-screen card, shown on web only. |
+| Flight game | **Flies the A320** (decided 5 Oct 2026): the session's profile, so it has slats/flaps, gear, speedbrakes, reversers and autobrake. Pedestal-style speedbrake, thrust (with reverse) and flaps levers, a gear lever with the LDG GEAR lights, ground spoilers armed and autobrake LO at the start. The A350 profile stays in the code, bit-for-bit unchanged. Headless twin: scenario `a320-game-approach`. |
 | Document processing | **In the cloud.** Raw files sit in a second private repo (`flight-train-sources`). Scripts split them with no model tokens, and `doc-intake` agents on cheaper models (Sonnet, Haiku) read only the needed sections. See `docs/intake/README.md`. |
 
 **Defaults assumed (override at review if wrong):**
@@ -209,6 +210,7 @@ A dev-only **calibration page** (`/dev/panels`) is used to place hotspots by cli
       - slat/flap ladder 0 → 1 → 1+F → 2 → 3 → FULL, with the 1+F rules and auto-retraction at 210 kt;
       - gear, speedbrakes, ground spoilers, reversers, autobrake LO/MED/MAX and pedals;
       - FLEX, approach idle, flare law and airfield elevation;
+      - manual thrust: the levers command N1 linearly between the detents, as the FADEC does (`leverLaw: "n1"`), so level flight and the stabilised final sit about half-way between IDLE and CL;
       - characteristic speeds: VLS (1.13 after take-off), Vα-prot, Vα-max, green dot, S, F, VFE, VLE, VMAX.
     - Calibrated in `sim/aircraft/__tests__/a320.test.ts`: thrust lapse, climb rates, green dot, VAPP, approach N1, go-around spool-up, FLEX take-off roll and initial climb, RTO, landing rolls.
     - The A350 output is bit-for-bit unchanged.

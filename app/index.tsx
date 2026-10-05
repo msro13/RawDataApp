@@ -61,7 +61,7 @@ export default function HomeScreen() {
             Flight Game
           </Text>
           <Text style={[styles.cardDesc, { color: colors.secondaryText }]}>
-            Two-finger PFD flying — left thrust, right sidestick
+            Hand-fly the A320 ILS — thrust, flaps, gear, speedbrake, sidestick
           </Text>
         </View>
         <Text style={[styles.chevron, { color: colors.secondaryText }]}>›</Text>

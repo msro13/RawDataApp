@@ -34,6 +34,12 @@ export type PFDData = {
   vAlphaProtKt?: number;
   vAlphaMaxKt?: number;
   vmaxKt?: number;
+  greenDotKt?: number;
+  sKt?: number;
+  fKt?: number;
+  vfeNextKt?: number;
+  speedTrendKt?: number;
+  crashReason?: string;
   locNorm?: number;
   gsNorm?: number;
   locValid?: boolean;
@@ -114,6 +120,11 @@ export default function PFD({ width, height, data, leverMct = A350_900.leverMct 
           vAlphaProtKt={data.vAlphaProtKt}
           vAlphaMaxKt={data.vAlphaMaxKt}
           vmaxKt={data.vmaxKt}
+          greenDotKt={data.greenDotKt}
+          sKt={data.sKt}
+          fKt={data.fKt}
+          vfeNextKt={data.vfeNextKt}
+          speedTrendKt={data.speedTrendKt}
         />
         <AltitudeTape k={k} altFt={data.altFt} />
         <VSI k={k} vsFpm={data.vsFpm} altFt={data.altFt} />
@@ -123,7 +134,16 @@ export default function PFD({ width, height, data, leverMct = A350_900.leverMct 
         {data.stalled && <Banner k={k} y={345} text="STALL" color={COLORS.red} size={40} />}
         {data.lowEnergy && !data.stalled && <Banner k={k} y={655} text="SPEED SPEED SPEED" color={COLORS.amber} size={30} />}
         {data.onGround && !data.crashed && <Banner k={k} y={655} text="GROUND" color={COLORS.amber} size={30} />}
-        {data.crashed && <Banner k={k} y={470} text="CRASH" color={COLORS.red} size={46} sub="press ⟲ to restart" />}
+        {data.crashed && (
+          <Banner
+            k={k}
+            y={470}
+            text="CRASH"
+            color={COLORS.red}
+            size={46}
+            sub={data.crashReason ? `${data.crashReason} · press ⟲` : "press ⟲ to restart"}
+          />
+        )}
       </View>
     </View>
   );
