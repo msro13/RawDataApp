@@ -1,13 +1,13 @@
-# Publishes the JavaScript on every push to main as an over-the-air update.
-# The standalone (preview) app downloads it the next time it is opened, so
-# no rebuild or reinstall is needed for code changes. Native changes (new
-# native modules, icon, app.json native settings) still need a new build
-# and a bump of "version" in app.json, which is the update runtime version.
+# Publishes the JavaScript as an over-the-air update to the preview channel.
+# Manual only: nothing runs on EAS when main changes. Start it with
+# `eas workflow:run .eas/workflows/publish-update.yml` or from the Expo
+# dashboard. Native changes (new native modules, icon, app.json native
+# settings, an SDK upgrade) need a new build and a bump of "version" in
+# app.json, which is the update runtime version.
 name: Publish update
 
 on:
-  push:
-    branches: ['main']
+  workflow_dispatch: {}
 
 jobs:
   publish_update:
