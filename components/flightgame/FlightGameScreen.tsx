@@ -103,8 +103,8 @@ export default function FlightGameScreen() {
   const portraitControlsH = layout.h - pfdSide;
   const sideW = (layout.w - pfdSide) / 2;
 
-  const leverW = 100;
-  const leverH = isLandscape ? layout.h * 0.8 : Math.min(portraitControlsH - 40, 300);
+  const leverW = isLandscape ? Math.min(150, sideW - 16) : 150;
+  const leverH = isLandscape ? layout.h * 0.72 : Math.min(portraitControlsH - 40, 320);
   const stickSize = isLandscape
     ? Math.min(sideW * 0.9, layout.h * 0.7)
     : Math.min(layout.w - leverW - 40, layout.w * 0.5, portraitControlsH * 0.75);
@@ -139,10 +139,8 @@ export default function FlightGameScreen() {
           (isLandscape ? (
             <View style={styles.row}>
               <View style={[styles.side, { width: sideW }]}>
-                <View style={styles.leverRow}>
-                  {lever}
-                  {engine}
-                </View>
+                {lever}
+                <View style={styles.engineBelow}>{engine}</View>
                 {version}
               </View>
               <PFD width={pfdSide} height={layout.h} data={pfdData} />
@@ -155,8 +153,8 @@ export default function FlightGameScreen() {
             <View style={styles.column}>
               <PFD width={layout.w} height={pfdSide} data={pfdData} />
               <View style={[styles.controls, { height: portraitControlsH }]}>
-                {lever}
-                <View style={[styles.engineCorner, { left: leverW + 8 }]}>{engine}</View>
+                <View style={styles.leverCol}>{lever}</View>
+                <View style={[styles.engineCorner, { left: leverW + 20 }]}>{engine}</View>
                 <View style={styles.spacer} />
                 <View style={styles.stickCol}>
                   <Sidestick size={stickSize} onChange={onStickChange} />
@@ -218,12 +216,11 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: "rgba(255,255,255,0.2)",
   },
-  leverRow: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
   spacer: {
     flex: 1,
+  },
+  leverCol: {
+    paddingLeft: 10,
   },
   stickCol: {
     alignItems: "center",
@@ -237,6 +234,10 @@ const styles = StyleSheet.create({
   engineCorner: {
     position: "absolute",
     top: 14,
+  },
+  engineBelow: {
+    marginTop: 10,
+    flexDirection: "row",
   },
   engineLabel: {
     color: "#ffffff",
