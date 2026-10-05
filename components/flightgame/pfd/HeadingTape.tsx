@@ -1,135 +1,84 @@
-import React, { useMemo } from "react";
-import { StyleSheet, Text, View } from "react-native";
+// Airbus heading scale under the attitude sphere: tens of degrees, a yellow
+// fixed reference above it, the green track diamond and the magenta ILS
+// course when it is in view.
+import React from "react";
+import { View } from "react-native";
+
+import { Poly, Seg, Txt } from "./prims";
+import { COLORS, CX, HDG_PX_PER_DEG } from "./theme";
 
 type Props = {
+  k: number;
   headingDeg: number;
-  width: number;
-  height: number;
+  ilsCourseDeg?: number;
 };
 
-const PX_PER_DEG = 4;
-const MAJOR_EVERY = 5;
-const LABEL_EVERY = 10;
-const VISIBLE_DEG = 50;
+const X0 = 232;
+const X1 = 665;
+const Y0 = 875;
+const Y1 = 952;
+const W = X1 - X0;
+const H = Y1 - Y0;
+const C = CX - X0;
 
-const CARDINALS: Record<number, string> = {
-  0: "N",
-  90: "E",
-  180: "S",
-  270: "W",
-};
+const wrap360 = (d: number) => ((d % 360) + 360) % 360;
+const delta = (a: number, b: number) => ((((a - b) % 360) + 540) % 360) - 180;
 
-function wrap360(d: number) {
-  return ((d % 360) + 360) % 360;
-}
-
-export default function HeadingTape({ headingDeg, width, height }: Props) {
+export default function HeadingTape({ k, headingDeg, ilsCourseDeg }: Props) {
   const hdg = wrap360(headingDeg);
-  const ticks = useMemo(() => {
-    const lo = Math.floor((hdg - VISIBLE_DEG) / MAJOR_EVERY) * MAJOR_EVERY;
-    const hi = Math.ceil((hdg + VISIBLE_DEG) / MAJOR_EVERY) * MAJOR_EVERY;
-    const out: number[] = [];
-    for (let v = lo; v <= hi; v += MAJOR_EVERY) out.push(v);
-    return out;
-  }, [hdg]);
+  const span = W / 2 / HDG_PX_PER_DEG + 5;
+  const marks: React.ReactNode[] = [];
+  for (let v = Math.ceil((hdg - span) / 5) * 5; v <= hdg + span; v += 5) {
+    const x = C + (v - hdg) * HDG_PX_PER_DEG;
+    const major = v % 10 === 0;
+    marks.push(<Seg key={`t${v}`} k={k} x1={x} y1={0} x2={x} y2={major ? 15 : 9} w={4} color={COLORS.white} />);
+    if (major) {
+      marks.push(
+        <Txt key={`l${v}`} k={k} x={x} y={50} size={34} color={COLORS.white} align="center">
+          {String(wrap360(v) / 10)}
+        </Txt>
+      );
+    }
+  }
+
+  const courseOff = ilsCourseDeg !== undefined ? delta(ilsCourseDeg, hdg) : undefined;
+  const courseX = courseOff !== undefined ? C + courseOff * HDG_PX_PER_DEG : undefined;
 
   return (
-    <View style={[styles.wrap, { width, height }]}>
-      <View style={styles.track}>
-        {ticks.map((v) => {
-          const offset = (v - hdg) * PX_PER_DEG;
-          const isLabel = v % LABEL_EVERY === 0;
-          const display = wrap360(v);
-          const cardinal = CARDINALS[display];
-          return (
-            <View
-              key={v}
-              style={[
-                styles.tickCol,
-                { left: width / 2 + offset - 12 },
-              ]}
-            >
-              <View
-                style={[
-                  styles.tick,
-                  { height: isLabel ? 10 : 6 },
-                ]}
-              />
-              {isLabel && (
-                <Text style={cardinal ? styles.cardinal : styles.label}>
-                  {cardinal ?? (display / 10).toFixed(0).padStart(2, "0")}
-                </Text>
-              )}
-            </View>
-          );
-        })}
+    <>
+      <View
+        pointerEvents="none"
+        style={{
+          position: "absolute",
+          left: X0 * k,
+          top: Y0 * k,
+          width: W * k,
+          height: H * k,
+          backgroundColor: COLORS.tape,
+          borderWidth: 3 * k,
+          borderColor: COLORS.tapeEdge,
+          overflow: "hidden",
+        }}
+      >
+        {marks}
+        {courseX !== undefined && courseX > 4 && courseX < W - 4 && (
+          <Seg k={k} x1={courseX} y1={0} x2={courseX} y2={H} w={5} color={COLORS.magenta} />
+        )}
       </View>
 
-      <View style={styles.center} pointerEvents="none">
-        <View style={styles.diamond} />
-        <View style={styles.pointerLine} />
-      </View>
-    </View>
+      {/* Track (no wind is simulated, so it equals the heading). */}
+      <Poly
+        k={k}
+        pts={[
+          [CX, Y0 + 3],
+          [CX + 8, Y0 + 13],
+          [CX, Y0 + 23],
+          [CX - 8, Y0 + 13],
+        ]}
+        w={3.5}
+        color={COLORS.green}
+      />
+      <Seg k={k} x1={CX} y1={846} x2={CX} y2={Y0 + 9} w={7} color={COLORS.yellow} />
+    </>
   );
 }
-
-const styles = StyleSheet.create({
-  wrap: {
-    overflow: "hidden",
-    backgroundColor: "rgba(65,70,100,0.85)",
-    borderTopWidth: 1,
-    borderTopColor: "#ffffff",
-  },
-  track: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    top: 0,
-    bottom: 0,
-  },
-  tickCol: {
-    position: "absolute",
-    top: 2,
-    width: 24,
-    alignItems: "center",
-  },
-  tick: {
-    width: 2,
-    backgroundColor: "#ffffff",
-  },
-  label: {
-    marginTop: 1,
-    color: "#ffffff",
-    fontSize: 12,
-    fontFamily: "Courier",
-    fontWeight: "700",
-  },
-  cardinal: {
-    marginTop: 1,
-    color: "#ffe600",
-    fontSize: 13,
-    fontFamily: "Courier",
-    fontWeight: "800",
-  },
-  center: {
-    position: "absolute",
-    top: -10,
-    left: "50%",
-    alignItems: "center",
-    width: 40,
-    marginLeft: -20,
-  },
-  diamond: {
-    width: 12,
-    height: 12,
-    borderWidth: 2,
-    borderColor: "#00ff00",
-    transform: [{ rotate: "45deg" }],
-    marginBottom: -4,
-  },
-  pointerLine: {
-    width: 4,
-    height: 38,
-    backgroundColor: "#ffe600",
-  },
-});

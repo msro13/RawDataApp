@@ -1,19 +1,21 @@
+// Airbus vertical speed scale: ±6,000 fpm, non-linear so the needle is
+// precise near zero, with a needle pointing from a pivot off the right edge
+// and a readout in hundreds of fpm.
 import React from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { View } from "react-native";
+
+import { Box, Seg, Txt } from "./prims";
+import { COLORS, CY } from "./theme";
 
 type Props = {
+  k: number;
   vsFpm: number;
   altFt: number; // height above the runway, for the amber thresholds
-  width: number;
-  height: number;
 };
 
-// Airbus vertical speed scale: ±6,000 fpm, non-linear so the needle is
-// precise near zero. Position as a fraction of the half-height:
-// 1,000 fpm → 0.55, 2,000 → 0.77, 6,000 → 1.0 (measured from the A320/A350
-// PFD layout).
+// Position as a fraction of the half-height: 1,000 fpm → 0.55,
+// 2,000 → 0.77, 6,000 → 1.0 (measured from the A320/A350 PFD layout).
 const MAX_FPM = 6000;
-const MARGIN = 10;
 const SCALE: [number, number][] = [
   [0, 0],
   [1000, 0.55],
@@ -43,153 +45,106 @@ function isAmber(fpm: number, altFt: number): boolean {
   );
 }
 
-const LABELLED = [1, 2, 6]; // thousands of fpm
-const SMALL = [0.5, 1.5];
-const TICK_X = 11;
-const TIP_X = 18; // needle tip, just right of the ticks
-const PIVOT_OUTSIDE = 34; // needle pivot, this far right of the scale
+const X0 = 906;
+const X1 = 970;
+const Y0 = 185;
+const Y1 = 815;
+const HALF = 280; // ±6,000 fpm
+const TAPER_X = 941; // the top and bottom ends narrow to here
+const TAPER_H = 80;
+const TIP_X = 930;
+const PIVOT_X = 1060;
 
-export default function VSI({ vsFpm, altFt, width, height }: Props) {
-  const half = height / 2 - MARGIN;
-  const cy = height / 2;
-  const yOf = (fpm: number) => cy - fpmToUnit(fpm) * half;
-
-  // The needle points from a pivot off the right of the scale to the
-  // speed on the scale; only the part over the scale is visible.
+export default function VSI({ k, vsFpm, altFt }: Props) {
+  const yOf = (fpm: number) => CY - fpmToUnit(fpm) * HALF;
   const tipY = yOf(vsFpm);
-  const pivotX = width + PIVOT_OUTSIDE;
-  const dx = pivotX - TIP_X;
-  const dy = cy - tipY;
-  const len = Math.hypot(dx, dy);
-  const angle = Math.atan2(dy, dx);
-  const color = isAmber(vsFpm, altFt) ? "#ffb300" : "#00ff00";
+  const color = isAmber(vsFpm, altFt) ? COLORS.amber : COLORS.green;
   const showReadout = Math.abs(vsFpm) >= 200;
 
-  // Narrower above ±1,500 fpm, as on the real scale.
-  const taperH = (1 - fpmToUnit(1500)) * half + MARGIN;
-  const taperW = width * 0.35;
+  const scale: React.ReactNode[] = [];
+  for (const t of [1, 2, 6]) {
+    for (const s of [1, -1]) {
+      const y = yOf(s * t * 1000);
+      scale.push(
+        <Txt key={`l${s * t}`} k={k} x={911} y={y} size={27} color={COLORS.white}>
+          {String(t)}
+        </Txt>,
+        <Box key={`b${s * t}`} k={k} x={934} y={y - 4} w={9} h={8} fill={COLORS.white} />
+      );
+    }
+  }
+  for (const t of [0.5, 1.5]) {
+    for (const s of [1, -1]) {
+      const y = yOf(s * t * 1000);
+      scale.push(<Seg key={`d${s * t}`} k={k} x1={934} y1={y} x2={950} y2={y} w={4} color={COLORS.white} />);
+    }
+  }
 
   return (
-    <View style={[styles.wrap, { width, height }]}>
-      <View style={styles.body} />
+    <>
+      <Box k={k} x={X0} y={Y0} w={X1 - X0} h={Y1 - Y0} fill={COLORS.tape} />
+      {/* Black corner triangles narrow the scale at both ends. */}
       <View
-        style={[
-          styles.cut,
-          {
-            top: 0,
-            borderTopWidth: taperH,
-            borderLeftWidth: taperW,
-            borderTopColor: "#000",
-          },
-        ]}
+        pointerEvents="none"
+        style={{
+          position: "absolute",
+          left: TAPER_X * k,
+          top: Y0 * k,
+          width: 0,
+          height: 0,
+          borderTopWidth: TAPER_H * k,
+          borderLeftWidth: (X1 - TAPER_X) * k,
+          borderTopColor: COLORS.black,
+          borderLeftColor: "transparent",
+        }}
       />
       <View
-        style={[
-          styles.cut,
-          {
-            bottom: 0,
-            borderBottomWidth: taperH,
-            borderLeftWidth: taperW,
-            borderBottomColor: "#000",
-          },
-        ]}
+        pointerEvents="none"
+        style={{
+          position: "absolute",
+          left: TAPER_X * k,
+          top: (Y1 - TAPER_H) * k,
+          width: 0,
+          height: 0,
+          borderBottomWidth: TAPER_H * k,
+          borderLeftWidth: (X1 - TAPER_X) * k,
+          borderBottomColor: COLORS.black,
+          borderLeftColor: "transparent",
+        }}
       />
+      {scale}
+      <Seg k={k} x1={908} y1={CY} x2={950} y2={CY} w={8} color={COLORS.yellow} />
 
-      {LABELLED.flatMap((k) => [k, -k]).map((k) => {
-        const y = yOf(k * 1000);
-        return (
-          <React.Fragment key={k}>
-            <Text style={[styles.label, { top: y - 7 }]}>{Math.abs(k)}</Text>
-            <View style={[styles.tick, { top: y - 1, width: 5 }]} />
-          </React.Fragment>
-        );
-      })}
-      {SMALL.flatMap((k) => [k, -k]).map((k) => (
-        <View
-          key={k}
-          style={[styles.tick, { top: yOf(k * 1000) - 1, width: 3 }]}
-        />
-      ))}
-
+      {/* Needle, visible only over the scale. */}
       <View
-        style={[
-          styles.needle,
-          {
-            left: TIP_X,
-            top: tipY - 1.5,
-            width: len,
-            backgroundColor: color,
-            transform: [
-              { translateX: -len / 2 },
-              { rotate: `${angle}rad` },
-              { translateX: len / 2 },
-            ],
-          },
-        ]}
-      />
+        pointerEvents="none"
+        style={{
+          position: "absolute",
+          left: X0 * k,
+          top: Y0 * k,
+          width: (X1 - X0) * k,
+          height: (Y1 - Y0) * k,
+          overflow: "hidden",
+        }}
+      >
+        <Seg k={k} x1={TIP_X - X0} y1={tipY - Y0} x2={PIVOT_X - X0} y2={CY - Y0} w={5} color={color} />
+      </View>
 
       {showReadout && (
-        <View
-          style={[
-            styles.readoutBox,
-            vsFpm > 0 ? { top: tipY - 17 } : { top: tipY + 3 },
-          ]}
-        >
-          <Text style={[styles.readout, { color }]}>
+        <>
+          <Box
+            k={k}
+            x={TIP_X}
+            y={vsFpm > 0 ? tipY - 40 : tipY + 6}
+            w={38}
+            h={34}
+            fill={COLORS.black}
+          />
+          <Txt k={k} x={TIP_X + 19} y={vsFpm > 0 ? tipY - 23 : tipY + 23} size={26} color={color} align="center">
             {String(Math.min(99, Math.round(Math.abs(vsFpm) / 100))).padStart(2, "0")}
-          </Text>
-        </View>
+          </Txt>
+        </>
       )}
-    </View>
+    </>
   );
 }
-
-const styles = StyleSheet.create({
-  wrap: {
-    overflow: "hidden",
-    backgroundColor: "#000",
-  },
-  body: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: "#5c5f63",
-  },
-  cut: {
-    position: "absolute",
-    right: 0,
-    width: 0,
-    height: 0,
-    borderLeftColor: "transparent",
-  },
-  label: {
-    position: "absolute",
-    left: 2,
-    width: 8,
-    color: "#ffffff",
-    fontSize: 11,
-    lineHeight: 14,
-    fontFamily: "Courier",
-    fontWeight: "700",
-  },
-  tick: {
-    position: "absolute",
-    left: TICK_X,
-    height: 2,
-    backgroundColor: "#ffffff",
-  },
-  needle: {
-    position: "absolute",
-    height: 3,
-  },
-  readoutBox: {
-    position: "absolute",
-    left: TIP_X - 2,
-    paddingHorizontal: 1,
-    backgroundColor: "rgba(0,0,0,0.85)",
-  },
-  readout: {
-    fontSize: 12,
-    lineHeight: 14,
-    fontFamily: "Courier",
-    fontWeight: "700",
-  },
-});

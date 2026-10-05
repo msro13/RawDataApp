@@ -4,7 +4,7 @@ sources:
   - doc: checklist
     section: p1-2
     pages: 1-2
-    revision: none printed (card marked "JET FLIGHT | TRAINING", "GBN ATO-4299")
+    revision: none printed (card marked "JET FLIGHT | TRAINING", "GBR.ATO-0260")
 status: reviewed
 ---
 
@@ -21,6 +21,7 @@ Card order: page 1 holds the challenge-response checklists, page 2 the prelimina
 | 5 | FUEL QUANTITY | KG.LB | | checklist p.1 |
 | 6 | TO DATA | SET | | checklist p.1 |
 | 7 | BARO REF | SET | BOTH | checklist p.1 |
+| — | (line printed on the card: "down to the line" ends here) | | | checklist p.1 image |
 | 8 | WINDOWS/DOORS | CLOSED | BOTH | checklist p.1 |
 | 9 | BEACON | ON | | checklist p.1 |
 | 10 | THR LEVERS | IDLE | | checklist p.1 |
@@ -52,6 +53,7 @@ Card order: page 1 holds the challenge-response checklists, page 2 the prelimina
 | | - SPLRS ARM | | | checklist p.1 |
 | | - FLAPS TO | | | checklist p.1 |
 | | - TO CONFIG NORM | | | checklist p.1 |
+| — | (line printed on the card: "down to the line" ends here) | | | checklist p.1 image |
 | 8 | TAKEOFF RWY | ____ CONFIRM | BOTH | checklist p.1 |
 | 9 | CABIN CREW | ADVISED | | checklist p.1 |
 | 10 | TCAS | TA OR TA/RA | | checklist p.1 |
@@ -65,6 +67,7 @@ Card order: page 1 holds the challenge-response checklists, page 2 the prelimina
 | 1 | LDG GEAR | UP | | checklist p.1 |
 | 2 | FLAPS | RETRACTED | | checklist p.1 |
 | 3 | PACKS | ON | | checklist p.1 |
+| — | (line printed on the card: "down to the line" ends here) | | | checklist p.1 image |
 | 4 | BARO REF | SET | BOTH | checklist p.1 |
 
 ## APPROACH
@@ -217,9 +220,9 @@ Aide-memoire printed on the card, citing FCTM NO-080 P 2-5:
 
 ## Open questions
 
-- Revision date or document date not printed on pages 1-2; document marked as "JET FLIGHT | TRAINING" and "GBN ATO-4299"
+- Revision date or document date not printed on pages 1-2; document marked as "JET FLIGHT | TRAINING" and "GBR.ATO-0260" (read from the p.1 image)
 - Items marked with asterisk (*) in PRELIMINARY COCKPIT PREP may have special significance but no explicit "read by" designation shown
 - Blank fields (e.g., "FLAP SETTING CONF ____", "V1. VR. V2/FLX TEMP ________") to be filled in with values per flight plan
 - ECAM MEMO sub-items shown as bullet points under main challenge
-- The card has no TAXI checklist: its BEFORE TAKEOFF starts with the items Airbus lists under TAXI (flight controls … ECAM MEMO) and has no printed "line" between them and TAKEOFF RWY … PACKS. When each part is read comes from the FCOM/OM.
+- The card has no TAXI checklist: its BEFORE TAKEOFF starts with the items Airbus lists under TAXI (flight controls … ECAM MEMO). The p.1 image shows a ruled line under the ECAM MEMO block, so TAKEOFF RWY … PACKS are "below the line" (see the line rows in the tables).
 - "*DIFSRIP*" heading on the departure briefing aide-memoire is not expanded on the card.
