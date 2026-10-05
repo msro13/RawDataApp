@@ -1,3 +1,5 @@
+import Constants from "expo-constants";
+import { useRouter } from "expo-router";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   BackHandler,
@@ -9,8 +11,6 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import Constants from "expo-constants";
-import { useRouter } from "expo-router";
 
 import FlapsLever from "@/components/flightgame/controls/FlapsLever";
 import GearLever from "@/components/flightgame/controls/GearLever";
@@ -21,8 +21,8 @@ import SpeedbrakeLever from "@/components/flightgame/controls/SpeedbrakeLever";
 import ThrustLever from "@/components/flightgame/controls/ThrustLever";
 import { EngineReadout, Memos, panelData, type PanelData } from "@/components/flightgame/Ecam";
 import PFD, { type PFDData } from "@/components/flightgame/pfd/PFD";
-import { useGameLoop } from "@/components/flightgame/useGameLoop";
 import { pfdData } from "@/components/flightgame/pfd/pfdData";
+import { useGameLoop } from "@/components/flightgame/useGameLoop";
 import { step } from "@/sim/aircraft/integrator";
 import { A320CEO_CFM56 } from "@/sim/aircraft/profiles/a320ceo-cfm56";
 import type { AircraftState } from "@/sim/aircraft/state";
