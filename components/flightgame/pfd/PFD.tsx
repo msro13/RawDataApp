@@ -5,12 +5,12 @@ import { View } from "react-native";
 
 import AltitudeTape from "./AltitudeTape";
 import AttitudeIndicator from "./AttitudeIndicator";
-import FMA from "./FMA";
+import FMA, { FMA_DIVIDERS } from "./FMA";
 import HeadingTape from "./HeadingTape";
 import LsScales from "./LsScales";
 import { Box, Txt } from "./prims";
 import SpeedTape from "./SpeedTape";
-import { COLORS, CX } from "./theme";
+import { COLORS, CX, CY } from "./theme";
 import VSI from "./VSI";
 import { A350_900 } from "@/sim/aircraft/profiles/a350-900";
 
@@ -55,6 +55,7 @@ type Props = {
   height: number;
   data: PFDData;
   leverMct?: number;
+  corner?: React.ReactNode; // drawn in the FMA's right-hand column
 };
 
 // A game banner (not on the real PFD): text in a box, centred on x.
@@ -90,29 +91,52 @@ function Banner({
   );
 }
 
-export default function PFD({ width, height, data, leverMct = A350_900.leverMct }: Props) {
+// Moves a part of the PFD down by dy design units, so parts drawn for the
+// square canvas can sit lower on a taller one.
+function Shift({ k, dy, children }: { k: number; dy: number; children: React.ReactNode }) {
+  return (
+    <View
+      pointerEvents="none"
+      style={{ position: "absolute", left: 0, top: dy * k, width: 1000 * k, height: 1000 * k }}
+    >
+      {children}
+    </View>
+  );
+}
+
+export default function PFD({ width, height, data, leverMct = A350_900.leverMct, corner }: Props) {
+  // The canvas is 1000 units wide. When the box is taller than wide (phone
+  // portrait), the PFD fills it: the canvas grows downwards, the sphere and
+  // its scales move down by dy, the speed, altitude and vertical speed
+  // scales get longer, and the heading scale stays at the bottom.
   const side = Math.max(0, Math.min(width, height));
   const k = side / 1000;
+  const canvasH = height > width ? height / Math.max(k, 1e-6) : 1000;
+  const dy = (canvasH - 1000) / 2;
+  const cy = CY + dy;
 
   return (
     <View style={{ width, height, backgroundColor: COLORS.black, alignItems: "center", justifyContent: "center" }}>
-      <View style={{ width: side, height: side, overflow: "hidden", backgroundColor: COLORS.black }}>
-        <AttitudeIndicator
-          k={k}
-          pitchDeg={data.pitchDeg}
-          bankDeg={data.bankDeg}
-          headingDeg={data.headingDeg}
-          fpaDeg={data.fpaDeg}
-          birdTrackDeg={data.birdTrackDeg}
-        />
-        <LsScales
-          k={k}
-          locNorm={data.locNorm}
-          gsNorm={data.gsNorm}
-          locValid={data.locValid}
-          gsValid={data.gsValid}
-          ilsDmeNm={data.ilsDmeNm}
-        />
+      <View style={{ width: side, height: canvasH * k, overflow: "hidden", backgroundColor: COLORS.black }}>
+        <Shift k={k} dy={dy}>
+          <AttitudeIndicator
+            k={k}
+            pitchDeg={data.pitchDeg}
+            bankDeg={data.bankDeg}
+            headingDeg={data.headingDeg}
+            fpaDeg={data.fpaDeg}
+            birdTrackDeg={data.birdTrackDeg}
+          />
+          <LsScales
+            k={k}
+            locNorm={data.locNorm}
+            gsNorm={data.gsNorm}
+            locValid={data.locValid}
+            gsValid={data.gsValid}
+            ilsDmeNm={data.ilsDmeNm}
+            dmeShift={dy}
+          />
+        </Shift>
         <SpeedTape
           k={k}
           iasKt={data.iasKt}
@@ -125,24 +149,37 @@ export default function PFD({ width, height, data, leverMct = A350_900.leverMct 
           fKt={data.fKt}
           vfeNextKt={data.vfeNextKt}
           speedTrendKt={data.speedTrendKt}
+          cy={cy}
+          y0={253}
+          y1={765 + 2 * dy}
         />
-        <AltitudeTape k={k} altFt={data.altFt} />
-        <VSI k={k} vsFpm={data.vsFpm} altFt={data.altFt} />
-        <HeadingTape k={k} headingDeg={data.headingDeg} ilsCourseDeg={data.ilsCourseDeg} />
+        <AltitudeTape k={k} altFt={data.altFt} cy={cy} y0={238} y1={732 + 2 * dy} />
+        <VSI k={k} vsFpm={data.vsFpm} altFt={data.altFt} cy={cy} y0={185} y1={815 + 2 * dy} />
+        <Shift k={k} dy={2 * dy}>
+          <HeadingTape k={k} headingDeg={data.headingDeg} ilsCourseDeg={data.ilsCourseDeg} />
+        </Shift>
         <FMA k={k} thrustLock={data.thrustLock} thrustLever={data.thrustLever} leverMct={leverMct} />
 
-        {data.stalled && <Banner k={k} y={345} text="STALL" color={COLORS.red} size={40} />}
-        {data.lowEnergy && !data.stalled && <Banner k={k} y={655} text="SPEED SPEED SPEED" color={COLORS.amber} size={30} />}
-        {data.onGround && !data.crashed && <Banner k={k} y={655} text="GROUND" color={COLORS.amber} size={30} />}
-        {data.crashed && (
-          <Banner
-            k={k}
-            y={470}
-            text="CRASH"
-            color={COLORS.red}
-            size={46}
-            sub={data.crashReason ? `${data.crashReason} · press ⟲` : "press ⟲ to restart"}
-          />
+        <Shift k={k} dy={dy}>
+          {data.stalled && <Banner k={k} y={345} text="STALL" color={COLORS.red} size={40} />}
+          {data.lowEnergy && !data.stalled && <Banner k={k} y={655} text="SPEED SPEED SPEED" color={COLORS.amber} size={30} />}
+          {data.onGround && !data.crashed && <Banner k={k} y={655} text="GROUND" color={COLORS.amber} size={30} />}
+          {data.crashed && (
+            <Banner
+              k={k}
+              y={470}
+              text="CRASH"
+              color={COLORS.red}
+              size={46}
+              sub={data.crashReason ? `${data.crashReason} · press ⟲` : "press ⟲ to restart"}
+            />
+          )}
+        </Shift>
+        {/* Game controls (reset, close) in the FMA's right-hand column. */}
+        {corner && (
+          <View style={{ position: "absolute", top: 0, right: 0, width: (1000 - FMA_DIVIDERS[3]) * k, height: 170 * k }}>
+            {corner}
+          </View>
         )}
       </View>
     </View>
