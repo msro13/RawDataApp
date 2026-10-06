@@ -53,6 +53,29 @@ def sprite_from_plate(img, plate, region, thr=22):
     out[r0:r1, c0:c1, :3] = np.clip(rgb, 0, 255); out[r0:r1, c0:c1, 3] = a * 255
     return out
 
+def largest_part(sprite):
+    """Keeps the sprite's largest connected shape (drops stray fragments)."""
+    on = sprite[..., 3] > 230   # the solid core; faint edges don't connect parts
+    seen = np.zeros_like(on); best = None
+    for y, x in zip(*np.nonzero(on)):
+        if seen[y, x]: continue
+        stack, comp = [(y, x)], []
+        seen[y, x] = True
+        while stack:
+            cy, cx = stack.pop(); comp.append((cy, cx))
+            for ny, nx in ((cy + 1, cx), (cy - 1, cx), (cy, cx + 1), (cy, cx - 1)):
+                if 0 <= ny < on.shape[0] and 0 <= nx < on.shape[1] and on[ny, nx] and not seen[ny, nx]:
+                    seen[ny, nx] = True; stack.append((ny, nx))
+        if best is None or len(comp) > len(best): best = comp
+    keep = np.zeros_like(on)
+    if best:
+        ys, xs = zip(*best); keep[list(ys), list(xs)] = True
+    grow = keep.copy()
+    for _ in range(2):   # the anti-aliased edge round the core
+        g = grow.copy(); g[1:] |= grow[:-1]; g[:-1] |= grow[1:]; g[:, 1:] |= grow[:, :-1]; g[:, :-1] |= grow[:, 1:]; grow = g
+    sprite[..., 3] *= grow
+    return sprite
+
 def over(dst, src):  # src (RGBA) over dst (RGB)
     a = src[..., 3:4] / 255
     return dst * (1 - a) + src[..., :3] * a
@@ -85,14 +108,15 @@ plate_img = img.copy()
 plate_img[knob[..., 3] > 0] = plate
 for r in range(204, 238): plate_img[r, 97:131] = img[r + 36, 97:131]   # slot ribs from below
 x0, b0, x1, b1 = 37, 166, 186, 191                                       # GND SPLRS ARMED placard
-plate_img[b0 - 3:b1 + 3, x0 - 6:x1 + 3] = plate
+plate_img[b0 - 3:b1 + 3, x0 - 12:x1 + 3] = plate
 save(WORK + "/z_sb.png", plate_img)
 pc = "#%02x%02x%02x" % tuple(int(v) for v in plate)
 subprocess.run(["convert", WORK + "/z_sb.png", "-fill", pc, "-stroke", "white", "-strokewidth", "2",
                 "-draw", f"rectangle {x0},{b0} {x1},{b1}", "-stroke", "none", "-fill", "white", "-font", "Liberation-Sans-Bold",
                 "-pointsize", "14", "-gravity", "NorthWest", "-annotate", f"+{x0 + 7}+{b0 + 5}", "GND SPLRS ARMED",
                 f"{OUT}/speedbrake_plate.png"], check=True)
-save(f"{OUT}/speedbrake_knob.png", knob)
+knob[:43, :, 3] = 0   # above the knob's top edge
+save(f"{OUT}/speedbrake_knob.png", largest_part(knob))
 geo["speedbrake"] = dict(w=img.shape[1], h=img.shape[0], ret=(2728.8 - SB[1]) * Z, half=(2759.2 - SB[1]) * Z, full=(2793.2 - SB[1]) * Z, drawnAt=(2728.8 - SB[1]) * Z)
 
 # --- Gear lever: wheel knob and shaft over the placard ----------------------
@@ -111,6 +135,7 @@ for r in range(top, 314):
     if lum[r, 70] < 140 or lum[r, 101] < 140: plate_img[r, 62:110] = img[slot_rows[(r - top) % len(slot_rows)], 62:110]
     else: plate_img[r, 76:97] = plac
 plate_img[313:417, 64:108] = plac
+for r in range(250, 314): plate_img[r, 62:110] = img[170 + (r - 250) % 64, 62:110]   # slot ribs, clean
 save(f"{OUT}/gear_plate.png", plate_img); save(f"{OUT}/gear_knob.png", knob); save(f"{OUT}/gear_shaft.png", shaft)
 geo["gear"] = dict(w=img.shape[1], h=img.shape[0], shaftTop=top, knobDown=365, knobUp=185)
 
@@ -122,7 +147,7 @@ R.extract(fa, fb, F, Z, WORK + "/z_fl")
 fbg = load(WORK + "/z_fl_bg.png")[..., :3]; fpart = load(WORK + "/z_fl_part.png")
 full = render(WORK + "/z1.pdf", F)
 lum = fpart[..., :3].mean(axis=2)
-k0, k1, kc0, kc1 = box(F, 1366, 2742, 1434, 2814)
+k0, k1, kc0, kc1 = box(F, 1368.7, 2742, 1424, 2814)   # the knob only, not the gate frame
 dark = np.zeros(lum.shape, bool); sat = fpart[..., :3].max(axis=2) - fpart[..., :3].min(axis=2)
 dark[k0:k1, kc0:kc1] = (lum[k0:k1, kc0:kc1] < 105) & (sat[k0:k1, kc0:kc1] < 40) & (fpart[k0:k1, kc0:kc1, 3] > 150)
 sil = np.zeros_like(dark)
@@ -148,3 +173,47 @@ static, kn = static[:, :240], kn[:, :240]   # stop short of the FLAPS label
 save(f"{OUT}/flaps_plate.png", static); save(f"{OUT}/flaps_knob.png", kn)
 geo["flaps"] = dict(w=static.shape[1], h=static.shape[0], zero=(2732 - F[1]) * Z, full=(2814.2 - F[1]) * Z, drawnAt=(2732 - F[1]) * Z)
 print(json.dumps({k: {kk: (round(v, 1) if isinstance(v, float) else v) for kk, v in g.items()} for k, g in geo.items()}))
+
+# --- Clean edges -------------------------------------------------------------
+# Each plate keeps only its own panel (a rounded rectangle, poster pixels);
+# around it the poster's neighbouring panels fade into the plain panel
+# colour, so every control sits cleanly on the app's pedestal.
+PLATE = np.array([96, 113, 128], np.float32)  # #607180
+
+def keep_panel(name, x0, y0, x1, y1, r, feather):
+    path = f"{OUT}/{name}_plate.png"
+    img = load(path)[..., :3]
+    h, w = img.shape[:2]
+    ys, xs = np.mgrid[0:h, 0:w].astype(np.float32) + 0.5
+    # Signed distance to the rounded rectangle (negative inside).
+    dx = np.maximum(np.maximum(x0 + r - xs, xs - (x1 - r)), 0)
+    dy = np.maximum(np.maximum(y0 + r - ys, ys - (y1 - r)), 0)
+    inside = np.minimum(np.maximum(np.maximum(x0 - xs, xs - x1), np.maximum(y0 - ys, ys - y1)), 0)
+    d = np.sqrt(dx ** 2 + dy ** 2) - r + inside
+    keep = np.clip(0.5 - d / feather, 0, 1)[..., None]
+    save(path, img * keep + PLATE * (1 - keep))
+
+keep_panel("thrust", 40, 120, 476, 786, 22, 5)
+keep_panel("speedbrake", 12, 158, 206, 452, 14, 6)
+keep_panel("flaps", 24, 8, 226, 330, 16, 8)
+keep_panel("gear", 10, 16, 240, 406, 22, 3)
+
+# The flaps gate is grey and white only: neutralise colour fringes left by
+# the cut, keeping each pixel's brightness.
+fp = load(f"{OUT}/flaps_plate.png")[..., :3]
+sat = fp.max(axis=2) - fp.min(axis=2)
+fringe = sat > 45
+lum = fp.mean(axis=2, keepdims=True)
+fp[fringe] = (lum * PLATE / PLATE.mean())[fringe]
+save(f"{OUT}/flaps_plate.png", fp)
+
+# The poster's shadow of the speedbrake lever, behind the right-hand marks:
+# everything there but the white marks becomes plain panel.
+sb = load(f"{OUT}/speedbrake_plate.png")[..., :3]
+zone = sb[196:446, 140:212]
+bright = zone.mean(axis=2) >= 170
+near = bright.copy()   # the marks and their anti-aliased edge
+near[1:] |= bright[:-1]; near[:-1] |= bright[1:]; near[:, 1:] |= bright[:, :-1]; near[:, :-1] |= bright[:, 1:]
+zone[~near] = PLATE
+save(f"{OUT}/speedbrake_plate.png", sb)
+

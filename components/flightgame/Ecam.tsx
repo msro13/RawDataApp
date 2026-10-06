@@ -366,10 +366,10 @@ const styles = StyleSheet.create({
   strip: {
     flexDirection: "row",
     alignItems: "center",
-    borderTopWidth: 1,
-    borderTopColor: "#39424d",
-    borderBottomWidth: 1,
-    borderBottomColor: "#05070a",
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: "#0b0f14",
+    boxShadow: "0px 1px 0px rgba(255, 255, 255, 0.16), 0px 2px 5px rgba(0, 0, 0, 0.35)",
     overflow: "hidden",
   },
   divider: {

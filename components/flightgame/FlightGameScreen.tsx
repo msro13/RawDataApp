@@ -2,12 +2,14 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   BackHandler,
   LayoutChangeEvent,
+  Platform,
   SafeAreaView,
   StatusBar,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
+  type ViewStyle,
 } from "react-native";
 import Constants from "expo-constants";
 import { useRouter } from "expo-router";
@@ -47,6 +49,13 @@ const hudOf = (s: AircraftState): Hud => ({
 const PFD_SHARE = 0.59;
 const PAD = 4;
 const LIGHTS_H = 30;
+const BEZEL = 5; // margin round the ECAM strip
+
+// The pedestal's top edge, in the shadow of the instrument panel.
+const SHADE = {
+  [Platform.OS === "web" ? "backgroundImage" : "experimental_backgroundImage"]:
+    "linear-gradient(180deg, rgba(0, 0, 0, 0.32) 0%, rgba(0, 0, 0, 0) 100%)",
+} as ViewStyle;
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -143,7 +152,7 @@ export default function FlightGameScreen() {
   const rightW = (isLandscape ? W - pfdW : W) - leftW;
   const stripH = Math.round(clamp(ctrlH * (isLandscape ? 0.24 : 0.2), 56, 88));
   const pedH = ctrlH - stripH;
-  const sbW = Math.round(leftW * 0.32);
+  const sbW = Math.round(leftW * 0.37);
   const thrW = leftW - sbW;
   const topH = Math.round(ctrlH * 0.56);
   const flapsW = Math.round(rightW * 0.57);
@@ -153,7 +162,9 @@ export default function FlightGameScreen() {
 
   const left = (
     <View style={{ width: leftW, height: ctrlH }}>
-      <EcamStrip width={leftW} height={stripH} data={hud.panel} memos={isLandscape} />
+      <View style={styles.bezel}>
+        <EcamStrip width={leftW - 2 * BEZEL} height={stripH - 2 * BEZEL} data={hud.panel} memos={isLandscape} />
+      </View>
       <View style={styles.row}>
         <SpeedbrakeLever key={`sb${controlsKey}`} width={sbW} height={pedH} onChange={onSpeedbrakeChange} />
         <ThrustLever
@@ -226,6 +237,7 @@ export default function FlightGameScreen() {
               <View style={[styles.row, styles.pedestal, styles.divider]}>
                 {left}
                 {right}
+                <View pointerEvents="none" style={[styles.shade, SHADE]} />
                 {version}
               </View>
             </View>
@@ -259,6 +271,16 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: "#2a3138",
   },
+  bezel: {
+    padding: BEZEL,
+  },
+  shade: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    top: 0,
+    height: 10,
+  },
   lights: {
     height: LIGHTS_H,
     justifyContent: "center",
@@ -284,8 +306,8 @@ const styles = StyleSheet.create({
     position: "absolute",
     right: 4,
     bottom: 2,
-    color: "rgba(255,255,255,0.45)",
-    fontSize: 8,
+    color: "rgba(255,255,255,0.28)",
+    fontSize: 7,
     fontFamily: "Courier",
   },
 });

@@ -15,8 +15,9 @@ type Props = {
 };
 
 // Poster pixels on the canvas: the knob's stem at RET, 1/2 and FULL (the
-// poster draws it at RET). The frame keeps the slot and the right-hand marks.
-const ART: Art = { w: 222, h: 468, frame: [70, 30, 200, 446] };
+// poster draws it at RET). The frame keeps the whole panel: the placard and
+// the marks on both sides.
+const ART: Art = { w: 222, h: 468, frame: [12, 30, 208, 446] };
 const RET_Y = 230.4;
 const HALF_Y = 321.6;
 const FULL_Y = 423.6;
