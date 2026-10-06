@@ -7,15 +7,14 @@ import {
   StatusBar,
   StyleSheet,
   Text,
-  TouchableOpacity,
   View,
   type ViewStyle,
 } from "react-native";
 import Constants from "expo-constants";
-import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 
 import FlapsLever from "@/components/flightgame/controls/FlapsLever";
+import GameButtons from "@/components/flightgame/GameButtons";
 import GearLever, {
   GearLights,
   gearLightsHeight,
@@ -246,25 +245,14 @@ export default function FlightGameScreen() {
   // The buttons sit in the FMA's last column (AP/FD/A/THR status, blank in
   // the game), 16.3% of the PFD's design width: reset and close, sound below.
   const btn = clamp((0.163 * Math.min(pfdW, pfdH) - 15) / 2, 20, 28);
-  const btnStyle = [styles.iconBtn, { width: btn, height: btn, borderRadius: btn / 2 }];
-  const iconStyle = [styles.iconText, { fontSize: btn * 0.54 }];
   const buttons = (
-    <View style={styles.buttons}>
-      <TouchableOpacity style={btnStyle} onPress={onReset} hitSlop={10}>
-        <Text style={iconStyle}>⟲</Text>
-      </TouchableOpacity>
-      <TouchableOpacity style={btnStyle} onPress={() => router.back()} hitSlop={10}>
-        <Text style={iconStyle}>✕</Text>
-      </TouchableOpacity>
-      <TouchableOpacity
-        style={btnStyle}
-        onPress={() => setMuted((m) => !m)}
-        hitSlop={10}
-        accessibilityLabel={muted ? "Sound on" : "Sound off"}
-      >
-        <MaterialIcons name={muted ? "volume-off" : "volume-up"} size={btn * 0.62} color="#fff" />
-      </TouchableOpacity>
-    </View>
+    <GameButtons
+      size={btn}
+      muted={muted}
+      onReset={onReset}
+      onClose={() => router.back()}
+      onToggleSound={() => setMuted((m) => !m)}
+    />
   );
   const version = <Text style={styles.codeVersion}>code {CODE_VERSION}</Text>;
   const pfd = (
@@ -336,24 +324,6 @@ const styles = StyleSheet.create({
   lights: {
     marginTop: LIGHTS_GAP,
     alignItems: "center",
-  },
-  buttons: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "center",
-    gap: 5,
-    padding: 5,
-  },
-  iconBtn: {
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "rgba(255,255,255,0.1)",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.18)",
-  },
-  iconText: {
-    color: "#fff",
-    fontWeight: "bold",
   },
   codeVersion: {
     position: "absolute",
