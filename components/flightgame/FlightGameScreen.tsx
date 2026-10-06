@@ -15,7 +15,11 @@ import Constants from "expo-constants";
 import { useRouter } from "expo-router";
 
 import FlapsLever from "@/components/flightgame/controls/FlapsLever";
-import GearLever, { GearLights } from "@/components/flightgame/controls/GearLever";
+import GearLever, {
+  GearLights,
+  gearLightsHeight,
+  gearPlacardHeight,
+} from "@/components/flightgame/controls/GearLever";
 import { POSTER_PLATE } from "@/components/flightgame/controls/PosterPart";
 import Sidestick, {
   type SidestickValue,
@@ -48,7 +52,7 @@ const hudOf = (s: AircraftState): Hud => ({
 // Portrait: the PFD's share of the screen height.
 const PFD_SHARE = 0.59;
 const PAD = 4;
-const LIGHTS_H = 30;
+const LIGHTS_GAP = 3; // between the L/G placard and the LDG GEAR lights
 const BEZEL = 5; // margin round the ECAM strip
 
 // The pedestal's top edge, in the shadow of the instrument panel.
@@ -154,9 +158,13 @@ export default function FlightGameScreen() {
   const pedH = ctrlH - stripH;
   const sbW = Math.round(leftW * 0.37);
   const thrW = leftW - sbW;
-  const topH = Math.round(ctrlH * 0.56);
+  // The top row is as tall as the gear column (the L/G placard with the
+  // LDG GEAR lights tucked under it); the rest is the sidestick's.
   const flapsW = Math.round(rightW * 0.57);
   const gearW = rightW - flapsW;
+  const placardH = gearPlacardHeight(gearW);
+  const lightsH = gearLightsHeight(gearW - 2 * PAD);
+  const topH = Math.round(placardH + LIGHTS_GAP + lightsH);
   const stickZoneH = ctrlH - topH;
   const stickSize = Math.max(80, Math.min(rightW - 2 * PAD, stickZoneH - 2 * PAD));
 
@@ -186,7 +194,7 @@ export default function FlightGameScreen() {
         <View style={{ width: gearW, height: topH }}>
           <GearLever
             width={gearW}
-            height={topH - LIGHTS_H}
+            height={placardH}
             down={gearDown}
             warning={hud.panel.gearNotDown}
             onChange={onGearChange}
@@ -282,8 +290,8 @@ const styles = StyleSheet.create({
     height: 10,
   },
   lights: {
-    height: LIGHTS_H,
-    justifyContent: "center",
+    marginTop: LIGHTS_GAP,
+    alignItems: "center",
   },
   buttons: {
     flexDirection: "row",

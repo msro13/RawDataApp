@@ -19,16 +19,25 @@ type Props = {
 };
 
 const DRAG_PX = 8;
+const CAPTION_GAP = 2;
 const RED_LIT = "#ff3b30";
 // Poster pixels on the canvas (the poster draws the lever down): the knob
 // moves up by KNOB_UP; the shaft shows only with the lever down. ARROW is the
 // black inside of the DOWN arrow: shaft x0, x1, y0, y1, then the head.
-const ART: Art = { w: 264, h: 462, frame: [14, 22, 246, 452] };
+// The frame is the placard itself, plus room for the knob's tyres below
+// it with the lever down.
+const ART: Art = { w: 264, h: 462, frame: [8, 14, 242, 418] };
 const KNOB_UP = -180;
 const ARROW = { shaft: [165, 177, 289, 336], head: [159, 183, 334, 355] };
 const plate = require("@/assets/pedestal/gear_plate.png");
 const knob = require("@/assets/pedestal/gear_knob.png");
 const shaft = require("@/assets/pedestal/gear_shaft.png");
+
+// Height of the placard drawn across a column this wide.
+export function gearPlacardHeight(width: number): number {
+  const [x0, y0, x1, y1] = ART.frame;
+  return (width * (y1 - y0)) / (x1 - x0);
+}
 
 function GearLever({ width, height, down, warning, onChange }: Props) {
   const downRef = useRef(down);
@@ -91,15 +100,25 @@ function GearLever({ width, height, down, warning, onChange }: Props) {
   );
 }
 
+// The LDG GEAR indicator's sizes for a given width: the caption, then the
+// three units.
+function lightsLayout(width: number) {
+  const unitW = Math.min(20, (width - 6) / 3);
+  const unitH = unitW * 1.2;
+  const font = Math.max(6, unitW * 0.3);
+  const caption = Math.max(7, font * 1.05);
+  return { unitW, unitH, font, caption, height: caption * 1.15 + CAPTION_GAP + unitH };
+}
+
+export const gearLightsHeight = (width: number) => lightsLayout(width).height;
+
 export function GearLights({ width, gearPos }: { width: number; gearPos: number }) {
   const locked = gearPos >= 1;
   const unlocked = gearPos > 0 && gearPos < 1;
-  const unitW = Math.min(22, (width - 8) / 3);
-  const unitH = unitW * 1.25;
-  const font = Math.max(6, unitW * 0.3);
+  const { unitW, unitH, font, caption } = lightsLayout(width);
   return (
     <View style={styles.lights}>
-      <Text style={[styles.caption, { fontSize: Math.max(7, font * 1.05) }]}>LDG GEAR</Text>
+      <Text style={[styles.caption, { fontSize: caption, lineHeight: caption * 1.15 }]}>LDG GEAR</Text>
       <View style={styles.units}>
         {["L", "N", "R"].map((g) => (
           <View key={g} style={[styles.unit, { width: unitW, height: unitH }]}>
@@ -142,7 +161,7 @@ const styles = StyleSheet.create({
   caption: {
     color: "#f2f4f6",
     fontWeight: "800",
-    marginBottom: 2,
+    marginBottom: CAPTION_GAP,
     includeFontPadding: false,
   },
   units: {
