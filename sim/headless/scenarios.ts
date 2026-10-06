@@ -1,21 +1,109 @@
 // Scenarios the headless runner knows. The A320 EGKK → EGSS session joins
 // this list once its content exists; until then the flight game's ILS start
 // exercises the pipeline.
-import { initialState } from "../aircraft/integrator";
+import { initialState, trimState } from "../aircraft/integrator";
+import type { ConfId } from "../aircraft/profile";
 import { A320CEO_CFM56 } from "../aircraft/profiles/a320ceo-cfm56";
+import { characteristicSpeeds } from "../aircraft/speeds";
 import { A350_900 } from "../aircraft/profiles/a350-900";
 import type { AircraftState } from "../aircraft/state";
-import { D2R, M_TO_FT, MS_TO_FPM, MS_TO_KT, PHYS, R2D } from "../units";
+import { D2R, M_TO_FT, MS_TO_FPM, MS_TO_KT, NM_TO_M, PHYS, R2D } from "../units";
 import { tasToCas } from "../world/atmosphere";
 import { computeILSAndBird, defaultILS, runwayFrame } from "../world/ils";
 import type { Scenario } from "./runner";
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
-// The flight game's start: the A320 level at 3,000 ft on the localizer,
-// 12 NM out, clean with the gear up, ground spoilers armed and autobrake LO
-// (as after the approach checklist).
-export function flightGameStart(): AircraftState {
+// Where the flight game starts, chosen on its setup screen.
+export type GameStart = {
+  distNm: number; // where the aircraft joins the localizer, from the threshold
+  angleDeg: number; // intercept angle; 0 = established on the localizer
+  side: "L" | "R"; // side of the final approach course it comes from, seen inbound
+};
+
+// Joining at an angle, the aircraft starts this far before the intercept
+// point, along its track (about a minute).
+export const INTERCEPT_LEAD_NM = 3;
+
+// Configuration by distance on a decelerated approach: clean far out,
+// landing configuration inside 4 NM.
+function configFor(distNm: number): { conf: ConfId; gearDown: boolean } {
+  if (distNm >= 11) return { conf: "0", gearDown: false };
+  if (distNm >= 8) return { conf: "1", gearDown: false };
+  if (distNm >= 6) return { conf: "2", gearDown: false };
+  if (distNm >= 4) return { conf: "3", gearDown: true };
+  return { conf: "FULL", gearDown: true };
+}
+
+// Target speed for a configuration at the game's weight: S in CONF 1, F in
+// CONF 2 and 3, VAPP (VLS + 5 kt, no wind) in CONF FULL.
+function targetSpeedKt(conf: ConfId, gearDown: boolean, altFt: number): number {
+  const p = A320CEO_CFM56;
+  if (conf === "0") return p.initCasKt;
+  const probe = trimState(p, { altFt, casKt: 160, mass: p.initMass, conf, gearDown }).state;
+  const v = characteristicSpeeds(p, probe);
+  if (conf === "1") return Math.round(v.sKt ?? 180);
+  if (conf === "FULL") return Math.round(v.vlsKt + 5);
+  return Math.round(v.fKt ?? 160);
+}
+
+export type GameStartPlan = {
+  state: AircraftState;
+  headingDeg: number;
+  altFt: number;
+  casKt: number;
+  conf: ConfId;
+  gearDown: boolean;
+  onGlideslope: boolean; // established on the localizer and glideslope
+};
+
+// The aircraft for a start: on the extended centreline at the chosen
+// distance, or INTERCEPT_LEAD_NM before it on a heading that joins at the
+// chosen angle. Height is 3,000 ft or the glideslope's at the intercept
+// point, whichever is lower: established on the glideslope it descends on
+// it, otherwise it flies level to the intercept.
+export function gameStartPlan(start: GameStart): GameStartPlan {
+  const p = A320CEO_CFM56;
+  const ils = defaultILS;
+  const course = ils.runwayCourseRad;
+  // From the right of the course (seen inbound) the aircraft turns left
+  // onto it, so it heads to the left of the course; and the other way round.
+  const heading = course + (start.side === "R" ? -1 : 1) * start.angleDeg * D2R;
+  const lead = start.angleDeg > 0 ? INTERCEPT_LEAD_NM * NM_TO_M : 0;
+  const ix = ils.thresholdX_m - Math.cos(course) * start.distNm * NM_TO_M;
+  const iy = ils.thresholdY_m - Math.sin(course) * start.distNm * NM_TO_M;
+  const gsFt =
+    (start.distNm * NM_TO_M * Math.tan(ils.glidePathDeg * D2R) + ils.tch_m + ils.thresholdElevation_m) * M_TO_FT;
+  const altFt = Math.round(Math.min(p.initAltFt, gsFt));
+  const onGlideslope = gsFt < p.initAltFt && start.angleDeg === 0;
+  const { conf, gearDown } = configFor(start.distNm);
+  const casKt = targetSpeedKt(conf, gearDown, altFt);
+  const trimmed = trimState(p, {
+    altFt,
+    casKt,
+    mass: p.initMass,
+    gammaDeg: onGlideslope ? -ils.glidePathDeg : 0,
+    headingDeg: heading * R2D,
+    conf,
+    gearDown,
+  }).state;
+  const state: AircraftState = {
+    ...trimmed,
+    x: ix - Math.cos(heading) * lead,
+    y: iy - Math.sin(heading) * lead,
+    spoilersArmed: true,
+    autobrake: "LO",
+    autobrakeSel: "LO",
+  };
+  const headingDeg = ((Math.round(heading * R2D) % 360) + 360) % 360;
+  return { state, headingDeg, altFt, casKt, conf, gearDown, onGlideslope };
+}
+
+// The flight game's start. With no choice made: the A320 level at 3,000 ft
+// on the localizer, 12 NM out, clean with the gear up, ground spoilers armed
+// and autobrake LO (as after the approach checklist).
+export function flightGameStart(start?: GameStart): AircraftState {
+  if (start) return gameStartPlan(start).state;
   return {
     ...initialState(A320CEO_CFM56),
     spoilersArmed: true,

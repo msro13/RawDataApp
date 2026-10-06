@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from "react";
-import { StyleSheet, View, Image } from "react-native";
+import { Image, Platform, StyleSheet, View, type ViewStyle } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 
 export type SidestickValue = {
@@ -60,19 +60,18 @@ function Sidestick({ size, zoneWidth, zoneHeight, onChange }: Props) {
   );
 
   const knobOffset = size * 0.4;
+  const knobSize = Math.max(56, Math.min(88, size * 0.46));
   const knobX = value.x * knobOffset;
   const knobY = value.y * knobOffset;
 
   return (
     <GestureDetector gesture={pan}>
       <View style={[styles.zone, { width: zoneWidth ?? size, height: zoneHeight ?? size }]}>
-        <View style={[styles.ring, { width: size * 0.8, height: size * 0.8 }]} />
-        <View style={[styles.crossH, { width: size * 0.8 }]} />
-        <View style={[styles.crossV, { height: size * 0.8 }]} />
+        <View style={[styles.well, WELL, { width: size * 0.84, height: size * 0.84 }]} />
         <View
           style={[
             styles.knob,
-            { transform: [{ translateX: knobX }, { translateY: knobY }] },
+            { width: knobSize, height: knobSize, transform: [{ translateX: knobX }, { translateY: knobY }] },
           ]}
         >
           <Image
@@ -85,32 +84,27 @@ function Sidestick({ size, zoneWidth, zoneHeight, onChange }: Props) {
   );
 }
 
+// The stick's well in the side console: a recessed disc, lit from above.
+const WELL = {
+  backgroundColor: "#3a4552",
+  [Platform.OS === "web" ? "backgroundImage" : "experimental_backgroundImage"]:
+    "radial-gradient(circle at 50% 42%, #29313b 0%, #333c47 48%, #45515f 78%, #56636f 100%)",
+  boxShadow: "inset 0px 3px 7px rgba(0, 0, 0, 0.55), 0px 1px 0px rgba(255, 255, 255, 0.16)",
+} as ViewStyle;
+
 const styles = StyleSheet.create({
   zone: {
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: "transparent",
   },
-  ring: {
+  well: {
     position: "absolute",
     borderRadius: 9999,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.25)",
-  },
-  crossH: {
-    position: "absolute",
-    height: 1,
-    backgroundColor: "rgba(255,255,255,0.15)",
-  },
-  crossV: {
-    position: "absolute",
-    width: 1,
-    backgroundColor: "rgba(255,255,255,0.15)",
+    borderColor: "rgba(0, 0, 0, 0.35)",
   },
   knob: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
     alignItems: "center",
     justifyContent: "center",
   },
