@@ -3,7 +3,7 @@
     "name": "Flight Train",
     "slug": "flight-train",
     "owner": "my-team-mgl",
-    "version": "1.3.0",
+    "version": "1.4.0",
     "runtimeVersion": {
       "policy": "appVersion"
     },
@@ -44,7 +44,16 @@
       "expo-status-bar",
       "expo-web-browser",
       "expo-video",
-      "expo-image"
+      "expo-image",
+      [
+        "react-native-audio-api",
+        {
+          "iosBackgroundMode": false,
+          "androidForegroundService": false,
+          "androidPermissions": [],
+          "disableFFmpeg": true
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

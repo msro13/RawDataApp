@@ -1,0 +1,65 @@
+// The flight game's sound for the flight state: the warning computers'
+// callouts and alerts (sim/aircraft/aural), the loops' mix and the one-off
+// moments. The game calls update from its loop and reset with its reset.
+import { useCallback, useEffect, useRef } from "react";
+import { AppState, Platform } from "react-native";
+
+import { AURAL_INIT, auralStep, type AuralState } from "@/sim/aircraft/aural";
+import type { AircraftProfile } from "@/sim/aircraft/profile";
+import type { AircraftState } from "@/sim/aircraft/state";
+
+import { GameSound } from "./GameSound";
+import { mixFor, soundEvents } from "./mix";
+
+export function useGameSound(p: AircraftProfile, muted: boolean) {
+  const soundRef = useRef<GameSound | null>(null);
+  const auralRef = useRef<AuralState>(AURAL_INIT);
+  const prevRef = useRef<AircraftState | null>(null);
+
+  useEffect(() => {
+    let sound: GameSound;
+    try {
+      sound = new GameSound();
+    } catch (e) {
+      console.warn("Flight game: no sound", e);
+      return;
+    }
+    soundRef.current = sound;
+    sound.load().catch((e) => console.warn("Flight game: the sounds did not load", e));
+    const app = AppState.addEventListener("change", (state) => (state === "active" ? sound.resume() : sound.suspend()));
+    // Browsers only start audio after a tap or a click on the page.
+    const unlock = () => sound.resume();
+    if (Platform.OS === "web") window.addEventListener("pointerdown", unlock);
+    return () => {
+      app.remove();
+      if (Platform.OS === "web") window.removeEventListener("pointerdown", unlock);
+      sound.close();
+      soundRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    soundRef.current?.setMuted(muted);
+  }, [muted]);
+
+  const update = useCallback(
+    (s: AircraftState, dt: number) => {
+      const sound = soundRef.current;
+      if (!sound) return;
+      const out = auralStep(p, s, auralRef.current, dt);
+      auralRef.current = out.state;
+      const events = prevRef.current ? soundEvents(prevRef.current, s) : {};
+      prevRef.current = s;
+      sound.update(mixFor(p, s), out.say, out.crc, events);
+    },
+    [p]
+  );
+
+  const reset = useCallback(() => {
+    auralRef.current = AURAL_INIT;
+    prevRef.current = null;
+    soundRef.current?.reset();
+  }, []);
+
+  return { update, reset };
+}

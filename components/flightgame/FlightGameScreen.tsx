@@ -12,6 +12,7 @@ import {
   type ViewStyle,
 } from "react-native";
 import Constants from "expo-constants";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 
 import FlapsLever from "@/components/flightgame/controls/FlapsLever";
@@ -30,6 +31,7 @@ import { EcamStrip, panelData, type PanelData } from "@/components/flightgame/Ec
 import PFD, { type PFDData } from "@/components/flightgame/pfd/PFD";
 import { useGameLoop } from "@/components/flightgame/useGameLoop";
 import { pfdData } from "@/components/flightgame/pfd/pfdData";
+import { useGameSound } from "@/components/flightgame/sound/useGameSound";
 import { step } from "@/sim/aircraft/integrator";
 import { A320CEO_CFM56 } from "@/sim/aircraft/profiles/a320ceo-cfm56";
 import type { AircraftState } from "@/sim/aircraft/state";
@@ -40,6 +42,7 @@ import { flightGameStart, type GameStart } from "@/sim/headless/scenarios";
 const AIRCRAFT = A320CEO_CFM56;
 
 const HUD_EVERY_N_FRAMES = 6; // ~10 Hz UI refresh on a 60 Hz physics loop
+const SOUND_EVERY_N_FRAMES = 3; // 20 Hz sound updates
 const CODE_VERSION =
   (Constants.expoConfig?.extra?.gitCommit as string | undefined) ?? "dev";
 
@@ -97,6 +100,9 @@ export default function FlightGameScreen() {
   // Remounts the levers on reset so their graphics match the new state.
   const [controlsKey, setControlsKey] = useState(0);
   const frameCountRef = useRef(0);
+  const soundCountRef = useRef(0);
+  const [muted, setMuted] = useState(false);
+  const { update: updateSound, reset: resetSound } = useGameSound(AIRCRAFT, muted);
 
   const [hud, setHud] = useState<Hud>(() => hudOf(stateRef.current));
 
@@ -136,7 +142,11 @@ export default function FlightGameScreen() {
       if (frameCountRef.current === 0) {
         setHud(hudOf(stateRef.current));
       }
-    }, [])
+      soundCountRef.current = (soundCountRef.current + 1) % SOUND_EVERY_N_FRAMES;
+      if (soundCountRef.current === 0) {
+        updateSound(stateRef.current, SOUND_EVERY_N_FRAMES * dt);
+      }
+    }, [updateSound])
   );
 
   useEffect(() => {
@@ -154,7 +164,8 @@ export default function FlightGameScreen() {
     setGearDown(s.gearDown);
     setControlsKey((k) => k + 1);
     setHud(hudOf(s));
-  }, [start]);
+    resetSound();
+  }, [start, resetSound]);
 
   const onRootLayout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
@@ -233,7 +244,7 @@ export default function FlightGameScreen() {
     </View>
   );
   // The buttons sit in the FMA's last column (AP/FD/A/THR status, blank in
-  // the game), 16.3% of the PFD's design width.
+  // the game), 16.3% of the PFD's design width: reset and close, sound below.
   const btn = clamp((0.163 * Math.min(pfdW, pfdH) - 15) / 2, 20, 28);
   const btnStyle = [styles.iconBtn, { width: btn, height: btn, borderRadius: btn / 2 }];
   const iconStyle = [styles.iconText, { fontSize: btn * 0.54 }];
@@ -244,6 +255,14 @@ export default function FlightGameScreen() {
       </TouchableOpacity>
       <TouchableOpacity style={btnStyle} onPress={() => router.back()} hitSlop={10}>
         <Text style={iconStyle}>✕</Text>
+      </TouchableOpacity>
+      <TouchableOpacity
+        style={btnStyle}
+        onPress={() => setMuted((m) => !m)}
+        hitSlop={10}
+        accessibilityLabel={muted ? "Sound on" : "Sound off"}
+      >
+        <MaterialIcons name={muted ? "volume-off" : "volume-up"} size={btn * 0.62} color="#fff" />
       </TouchableOpacity>
     </View>
   );
@@ -320,6 +339,7 @@ const styles = StyleSheet.create({
   },
   buttons: {
     flexDirection: "row",
+    flexWrap: "wrap",
     justifyContent: "center",
     gap: 5,
     padding: 5,

@@ -1,0 +1,53 @@
+// The flight game's continuous sound: how loud and how fast each loop plays
+// for the flight state, and the moments that sound once (touchdown, gear
+// locks). A loop's rate scales its pitch: the engine whine is made at N1
+// 50 %, so it plays at N1 / 50 % and its tones follow the fan.
+import type { AircraftProfile } from "@/sim/aircraft/profile";
+import type { AircraftState } from "@/sim/aircraft/state";
+import { MS_TO_FPM, MS_TO_KT } from "@/sim/units";
+import { tasToCas } from "@/sim/world/atmosphere";
+
+export const LOOP_NAMES = ["engWhine", "engRoar", "wind", "buffet", "runway", "reverse", "hydraulic"] as const;
+export type LoopName = (typeof LOOP_NAMES)[number];
+export type Mix = Record<LoopName, { gain: number; rate: number }>;
+
+const ENGINE_REF_N1 = 0.5;
+const RUNWAY_REF_MS = 60; // the runway loop's ground speed: 5 light thumps a second
+
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+
+export function mixFor(p: AircraftProfile, s: AircraftState): Mix {
+  if (s.crashed) {
+    return Object.fromEntries(LOOP_NAMES.map((n) => [n, { gain: 0, rate: 1 }])) as Mix;
+  }
+  const power = clamp((s.n1 - p.n1Idle) / (1 - p.n1Idle), 0, 1);
+  const q = clamp((tasToCas(s.vTAS, -s.z) * MS_TO_KT) / 250, 0, 1.4); // airspeed over 250 kt
+  const q2 = q * q; // ~ dynamic pressure
+  const drag = 0.5 * s.gearPos + 0.8 * s.speedbrakePos + 0.6 * s.groundSpoilerPos;
+  const moving = Math.abs(s.confPos - s.confTarget) > 1e-3 || (s.gearPos > 0 && s.gearPos < 1);
+  const roll = s.onGround ? s.vTAS : 0;
+  return {
+    engWhine: { gain: 0.3 + 0.4 * power, rate: clamp(s.n1 / ENGINE_REF_N1, 0.3, 2.2) },
+    engRoar: { gain: 1.2 * (0.05 + 0.8 * power ** 1.5), rate: 0.75 + 0.5 * power },
+    wind: { gain: 1.1 * Math.min(q2, 1.2), rate: 0.8 + 0.3 * q },
+    buffet: { gain: clamp(1.8 * drag * q2, 0, 1), rate: 0.8 + 0.4 * q },
+    runway: { gain: 0.7 * clamp(roll / 30, 0, 1), rate: clamp(roll / RUNWAY_REF_MS, 0.2, 1.5) },
+    reverse: { gain: 1.4 * s.reverser * (0.2 + 0.8 * power), rate: 0.8 + 0.4 * power },
+    hydraulic: { gain: moving ? 0.25 : 0, rate: 1 },
+  };
+}
+
+export type SoundEvents = {
+  touchdown?: number; // loudness 0..1, from the sink rate
+  gearLock?: boolean; // gear up and locked, or down and locked
+};
+
+export function soundEvents(prev: AircraftState, s: AircraftState): SoundEvents {
+  const e: SoundEvents = {};
+  if (!prev.onGround && !prev.crashed && (s.onGround || s.crashed)) {
+    const sinkFpm = -prev.vTAS * Math.sin(prev.gamma) * MS_TO_FPM;
+    e.touchdown = s.crashed ? 1 : clamp(0.3 + sinkFpm / 500, 0.3, 1);
+  }
+  if ((prev.gearPos < 1 && s.gearPos >= 1) || (prev.gearPos > 0 && s.gearPos <= 0)) e.gearLock = true;
+  return e;
+}
