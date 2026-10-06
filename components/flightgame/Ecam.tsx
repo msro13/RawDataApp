@@ -2,9 +2,8 @@
 // of this): the slats/flaps display, the two N1 dials and the memos, with
 // the L/G GEAR NOT DOWN warning.
 import React from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Platform, StyleSheet, Text, View, type ViewStyle } from "react-native";
 
-import { DISPLAY } from "@/components/flightgame/controls/pedestal";
 import { Poly, Seg, tightenDots } from "@/components/flightgame/pfd/prims";
 import { confId } from "@/sim/aircraft/aero";
 import { idleFor, leverThrust, n1ForFraction, thrustRatings } from "@/sim/aircraft/engines";
@@ -97,6 +96,14 @@ const C = {
   red: "#ff3b30",
   line: "#2c343d",
 };
+// Dark display glass: a CSS gradient (React Native draws it with
+// experimental_backgroundImage, the web with background-image) over a solid
+// colour for anything that cannot.
+const DISPLAY = {
+  backgroundColor: "#12161b",
+  [Platform.OS === "web" ? "backgroundImage" : "experimental_backgroundImage"]:
+    "linear-gradient(180deg, #1b2027 0%, #12161b 55%, #0d1014 100%)",
+} as ViewStyle;
 const FONT = "B612Mono";
 const FONT_BOLD = "B612Mono-Bold";
 const DIVIDER = 7; // a divider line and its margins
@@ -309,11 +316,23 @@ function Memos({ data, font, width }: { data: PanelData; font: number; width: nu
 
 // --- The strip ---------------------------------------------------------------
 
-export function EcamStrip({ width, height, data }: { width: number; height: number; data: PanelData }) {
+export function EcamStrip({
+  width,
+  height,
+  data,
+  memos = true,
+}: {
+  width: number;
+  height: number;
+  data: PanelData;
+  memos?: boolean; // the memo column, where there is room for it
+}) {
   const pad = 4;
   const innerH = height - 2 * pad;
-  const flapsW = clamp(width * 0.27, 72, 104);
-  const dialW = clamp((width * 0.35 - 14) / 2, 38, 64);
+  const flapsW = memos ? clamp(width * 0.27, 72, 104) : clamp(width * 0.42, 72, 120);
+  const dialW = memos
+    ? clamp((width * 0.35 - 14) / 2, 38, 64)
+    : Math.min(64, (width - flapsW - 2 * pad - DIVIDER - 14) / 2);
   const n1W = dialW * 2 + 14;
   const memoW = width - flapsW - n1W - 2 * pad - 2 * DIVIDER;
   // The longest memo, "GND SPLRS ARMED" (15 characters), fits on one line.
@@ -331,10 +350,14 @@ export function EcamStrip({ width, height, data }: { width: number; height: numb
         </View>
         <Dial w={dialW} n1={data.n1Pct} tla={data.tlaN1Pct} reverser={data.reverser} />
       </View>
-      <View style={styles.divider} />
-      <View style={[styles.memos, { width: memoW }]}>
-        <Memos data={data} font={memoFont} width={memoText} />
-      </View>
+      {memos && (
+        <>
+          <View style={styles.divider} />
+          <View style={[styles.memos, { width: memoW }]}>
+            <Memos data={data} font={memoFont} width={memoText} />
+          </View>
+        </>
+      )}
     </View>
   );
 }

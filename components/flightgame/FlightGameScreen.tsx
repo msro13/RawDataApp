@@ -14,7 +14,7 @@ import { useRouter } from "expo-router";
 
 import FlapsLever from "@/components/flightgame/controls/FlapsLever";
 import GearLever, { GearLights } from "@/components/flightgame/controls/GearLever";
-import { PANEL } from "@/components/flightgame/controls/pedestal";
+import { POSTER_PLATE } from "@/components/flightgame/controls/PosterPart";
 import Sidestick, {
   type SidestickValue,
 } from "@/components/flightgame/controls/Sidestick";
@@ -43,14 +43,10 @@ const hudOf = (s: AircraftState): Hud => ({
   panel: panelData(AIRCRAFT, s),
 });
 
-// Width of the speedbrake and flaps levers beside the thrust quadrant
-// (narrower on small phones).
-const SPEEDBRAKE_W = [50, 56];
-const FLAPS_W = [56, 60];
-const GAP = 5;
-const PAD = 6;
 // Portrait: the PFD's share of the screen height.
-const PFD_SHARE = 0.65;
+const PFD_SHARE = 0.59;
+const PAD = 4;
+const LIGHTS_H = 30;
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -133,77 +129,65 @@ export default function FlightGameScreen() {
     setLayout({ w: width, h: height });
   };
 
-  // Portrait: the PFD fills the top 65% of the screen (taller than wide);
-  // below it the ECAM strip, the pedestal levers, and on the right the gear
-  // lever, its lights and the sidestick. Landscape: a square PFD in the
-  // middle, the strip and levers on its left, gear and stick on its right.
+  // Portrait: the PFD on the top 59% of the screen. Below it, on the left,
+  // the ECAM strip over the speedbrake and the thrust quadrant; on the
+  // right, the flaps and gear levers over the sidestick. Landscape: a square
+  // PFD in the middle, the same two groups either side.
   const W = layout.w;
   const H = layout.h;
   const isLandscape = W > H;
   const pfdW = isLandscape ? Math.min(H, W * 0.6) : W;
   const pfdH = isLandscape ? H : Math.round(H * PFD_SHARE);
-  const ctrlH = H - pfdH;
-  const leftW = isLandscape ? (W - pfdW) * 0.6 : W - clamp(W * 0.25, 92, 128);
-  const rightW = isLandscape ? W - pfdW - leftW : W - leftW;
-  const stripH = isLandscape ? clamp(H * 0.22, 66, 90) : clamp(ctrlH * 0.24, 62, 80);
-  const pedH = (isLandscape ? H : ctrlH) - stripH;
-  const narrow = leftW < 300 ? 0 : 1;
-  const sbW = SPEEDBRAKE_W[narrow];
-  const flapsW = FLAPS_W[narrow];
-  const leverH = Math.max(pedH - 2 * PAD, 120);
-  const leverW = clamp(leftW - sbW - flapsW - 2 * GAP - 2 * PAD, 110, 200);
-  const gearW = clamp(rightW * 0.62, 52, 76);
-  const gearH = clamp(isLandscape ? H * 0.3 : ctrlH * 0.42, 96, 150);
-  const lightsH = 34;
-  const stickZoneH = (isLandscape ? H : ctrlH) - gearH - lightsH - 3 * PAD;
-  const stickSize = Math.max(80, Math.min(rightW - 8, stickZoneH));
+  const ctrlH = isLandscape ? H : H - pfdH;
+  const leftW = Math.round(isLandscape ? (W - pfdW) * 0.6 : W * 0.53);
+  const rightW = (isLandscape ? W - pfdW : W) - leftW;
+  const stripH = Math.round(clamp(ctrlH * (isLandscape ? 0.24 : 0.2), 56, 88));
+  const pedH = ctrlH - stripH;
+  const sbW = Math.round(leftW * 0.32);
+  const thrW = leftW - sbW;
+  const topH = Math.round(ctrlH * 0.56);
+  const flapsW = Math.round(rightW * 0.57);
+  const gearW = rightW - flapsW;
+  const stickZoneH = ctrlH - topH;
+  const stickSize = Math.max(80, Math.min(rightW - 2 * PAD, stickZoneH - 2 * PAD));
 
-  const levers = (
-    <View style={[styles.cluster, { padding: PAD }]}>
-      <SpeedbrakeLever
-        key={`sb${controlsKey}`}
-        width={sbW}
-        height={leverH}
-        onChange={onSpeedbrakeChange}
-      />
-      <ThrustLever
-        key={`thr${controlsKey}`}
-        width={leverW}
-        height={leverH}
-        leverCl={AIRCRAFT.leverCl}
-        leverMct={AIRCRAFT.leverMct}
-        onChange={onThrustChange}
-        initial={thrustRef.current}
-      />
-      <FlapsLever
-        key={`fl${controlsKey}`}
-        width={flapsW}
-        height={leverH}
-        onChange={onFlapsChange}
-      />
-    </View>
-  );
-  const rightColumn = (
-    <View style={[styles.rightCol, { width: rightW, paddingTop: PAD }]}>
-      <GearLever
-        width={gearW}
-        height={gearH}
-        down={gearDown}
-        warning={hud.panel.gearNotDown}
-        onChange={onGearChange}
-      />
-      <View style={{ height: lightsH, justifyContent: "center" }}>
-        <GearLights width={rightW - 8} gearPos={hud.panel.gearPos} />
+  const left = (
+    <View style={{ width: leftW, height: ctrlH }}>
+      <EcamStrip width={leftW} height={stripH} data={hud.panel} memos={isLandscape} />
+      <View style={styles.row}>
+        <SpeedbrakeLever key={`sb${controlsKey}`} width={sbW} height={pedH} onChange={onSpeedbrakeChange} />
+        <ThrustLever
+          key={`thr${controlsKey}`}
+          width={thrW}
+          height={pedH}
+          leverCl={AIRCRAFT.leverCl}
+          leverMct={AIRCRAFT.leverMct}
+          onChange={onThrustChange}
+          initial={thrustRef.current}
+        />
       </View>
-      <Sidestick
-        size={stickSize}
-        zoneWidth={rightW}
-        zoneHeight={stickZoneH}
-        onChange={onStickChange}
-      />
     </View>
   );
-  const strip = <EcamStrip width={leftW} height={stripH} data={hud.panel} />;
+  const right = (
+    <View style={{ width: rightW, height: ctrlH }}>
+      <View style={styles.row}>
+        <FlapsLever key={`fl${controlsKey}`} width={flapsW} height={topH} onChange={onFlapsChange} />
+        <View style={{ width: gearW, height: topH }}>
+          <GearLever
+            width={gearW}
+            height={topH - LIGHTS_H}
+            down={gearDown}
+            warning={hud.panel.gearNotDown}
+            onChange={onGearChange}
+          />
+          <View style={styles.lights}>
+            <GearLights width={gearW - 2 * PAD} gearPos={hud.panel.gearPos} />
+          </View>
+        </View>
+      </View>
+      <Sidestick size={stickSize} zoneWidth={rightW} zoneHeight={stickZoneH} onChange={onStickChange} />
+    </View>
+  );
   // The buttons sit in the FMA's last column (AP/FD/A/THR status, blank in
   // the game), 16.3% of the PFD's design width.
   const btn = clamp((0.163 * Math.min(pfdW, pfdH) - 15) / 2, 20, 28);
@@ -220,7 +204,9 @@ export default function FlightGameScreen() {
     </View>
   );
   const version = <Text style={styles.codeVersion}>code {CODE_VERSION}</Text>;
-  const pfdProps = { data: hud.pfd, leverMct: AIRCRAFT.leverMct };
+  const pfd = (
+    <PFD width={pfdW} height={pfdH} data={hud.pfd} leverMct={AIRCRAFT.leverMct} corner={buttons} />
+  );
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -228,26 +214,18 @@ export default function FlightGameScreen() {
       <View style={styles.root} onLayout={onRootLayout}>
         {W > 0 &&
           (isLandscape ? (
-            <View style={styles.row}>
-              <View style={[PANEL, { width: leftW }]}>
-                {strip}
-                {levers}
-              </View>
-              <PFD width={pfdW} height={pfdH} {...pfdProps} corner={buttons} />
-              <View style={[PANEL, { width: rightW }]}>
-                {rightColumn}
-                {version}
-              </View>
+            <View style={[styles.row, styles.pedestal]}>
+              {left}
+              {pfd}
+              {right}
+              {version}
             </View>
           ) : (
             <View style={styles.column}>
-              <PFD width={W} height={pfdH} {...pfdProps} corner={buttons} />
-              <View style={[styles.controls, PANEL, { height: ctrlH }]}>
-                <View style={{ width: leftW }}>
-                  {strip}
-                  {levers}
-                </View>
-                {rightColumn}
+              {pfd}
+              <View style={[styles.row, styles.pedestal, styles.divider]}>
+                {left}
+                {right}
                 {version}
               </View>
             </View>
@@ -267,27 +245,23 @@ const styles = StyleSheet.create({
     backgroundColor: "#000",
   },
   row: {
-    flex: 1,
     flexDirection: "row",
   },
   column: {
     flex: 1,
     flexDirection: "column",
   },
-  controls: {
-    width: "100%",
-    flexDirection: "row",
+  pedestal: {
+    flex: 1,
+    backgroundColor: POSTER_PLATE,
+  },
+  divider: {
     borderTopWidth: 1,
     borderTopColor: "#2a3138",
   },
-  cluster: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: GAP,
-  },
-  rightCol: {
-    alignItems: "center",
+  lights: {
+    height: LIGHTS_H,
+    justifyContent: "center",
   },
   buttons: {
     flexDirection: "row",
