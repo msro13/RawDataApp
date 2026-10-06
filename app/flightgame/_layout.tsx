@@ -9,6 +9,7 @@ export default function FlightGameLayout() {
       }}
     >
       <Stack.Screen name="index" />
+      <Stack.Screen name="play" />
     </Stack>
   );
 }

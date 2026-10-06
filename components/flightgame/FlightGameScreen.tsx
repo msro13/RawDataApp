@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   BackHandler,
   LayoutChangeEvent,
@@ -12,7 +12,7 @@ import {
   type ViewStyle,
 } from "react-native";
 import Constants from "expo-constants";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 
 import FlapsLever from "@/components/flightgame/controls/FlapsLever";
 import GearLever, {
@@ -33,7 +33,7 @@ import { pfdData } from "@/components/flightgame/pfd/pfdData";
 import { step } from "@/sim/aircraft/integrator";
 import { A320CEO_CFM56 } from "@/sim/aircraft/profiles/a320ceo-cfm56";
 import type { AircraftState } from "@/sim/aircraft/state";
-import { flightGameStart } from "@/sim/headless/scenarios";
+import { flightGameStart, type GameStart } from "@/sim/headless/scenarios";
 
 // The free-flight game flies the A320 of the training session: slats and
 // flaps, gear, speedbrakes, reversers and autobrake.
@@ -63,19 +63,37 @@ const SHADE = {
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
+// The start from the route's parameters (dist, angle, side), if any.
+function parseStart(p: { dist?: string; angle?: string; side?: string }): GameStart | undefined {
+  if (p.dist === undefined) return undefined;
+  const num = (v: string | undefined, lo: number, hi: number, fallback: number) => {
+    const x = Number(v);
+    return Number.isFinite(x) ? clamp(x, lo, hi) : fallback;
+  };
+  return {
+    distNm: num(p.dist, 2, 20, 10),
+    angleDeg: num(p.angle, 0, 90, 0),
+    side: p.side === "L" ? "L" : "R",
+  };
+}
+
 export default function FlightGameScreen() {
   const router = useRouter();
   const [layout, setLayout] = useState({ w: 0, h: 0 });
 
   const stickRef = useRef<SidestickValue>({ x: 0, y: 0 });
-  // Level at 3,000 ft on the localizer, clean with the gear up, ground
-  // spoilers armed and autobrake LO (headless twin: a320-game-approach).
-  const stateRef = useRef<AircraftState>(flightGameStart());
-  const thrustRef = useRef<number>(stateRef.current.thrustCmd);
-  const flapsRef = useRef(0);
+  // The start chosen on the setup screen; without one, level at 3,000 ft on
+  // the localizer, clean (headless twin: a320-game-approach). Ground
+  // spoilers armed and autobrake LO either way.
+  const { dist, angle, side } = useLocalSearchParams<{ dist?: string; angle?: string; side?: string }>();
+  const start = useMemo(() => parseStart({ dist, angle, side }), [dist, angle, side]);
+  const [first] = useState(() => flightGameStart(start));
+  const stateRef = useRef<AircraftState>(first);
+  const thrustRef = useRef<number>(first.thrustCmd);
+  const flapsRef = useRef(first.flapsLever);
   const speedbrakeRef = useRef(0);
-  const gearRef = useRef(false);
-  const [gearDown, setGearDown] = useState(false);
+  const gearRef = useRef(first.gearDown);
+  const [gearDown, setGearDown] = useState(first.gearDown);
   // Remounts the levers on reset so their graphics match the new state.
   const [controlsKey, setControlsKey] = useState(0);
   const frameCountRef = useRef(0);
@@ -127,15 +145,16 @@ export default function FlightGameScreen() {
   }, []);
 
   const onReset = useCallback(() => {
-    stateRef.current = flightGameStart();
-    thrustRef.current = stateRef.current.thrustCmd;
-    flapsRef.current = 0;
+    const s = flightGameStart(start);
+    stateRef.current = s;
+    thrustRef.current = s.thrustCmd;
+    flapsRef.current = s.flapsLever;
     speedbrakeRef.current = 0;
-    gearRef.current = false;
-    setGearDown(false);
+    gearRef.current = s.gearDown;
+    setGearDown(s.gearDown);
     setControlsKey((k) => k + 1);
-    setHud(hudOf(stateRef.current));
-  }, []);
+    setHud(hudOf(s));
+  }, [start]);
 
   const onRootLayout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
@@ -190,7 +209,13 @@ export default function FlightGameScreen() {
   const right = (
     <View style={{ width: rightW, height: ctrlH }}>
       <View style={styles.row}>
-        <FlapsLever key={`fl${controlsKey}`} width={flapsW} height={topH} onChange={onFlapsChange} />
+        <FlapsLever
+          key={`fl${controlsKey}`}
+          width={flapsW}
+          height={topH}
+          onChange={onFlapsChange}
+          initial={flapsRef.current}
+        />
         <View style={{ width: gearW, height: topH }}>
           <GearLever
             width={gearW}

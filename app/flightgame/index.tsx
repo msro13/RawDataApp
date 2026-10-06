@@ -1,5 +1,5 @@
-import FlightGameScreen from "@/components/flightgame/FlightGameScreen";
+import FlightSetupScreen from "@/components/flightgame/setup/FlightSetupScreen";
 
-export default function FlightGameRoute() {
-  return <FlightGameScreen />;
+export default function FlightSetupRoute() {
+  return <FlightSetupScreen />;
 }
