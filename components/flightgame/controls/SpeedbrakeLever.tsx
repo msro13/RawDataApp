@@ -68,4 +68,10 @@ function SpeedbrakeLever({ width, height, onChange, initial = 0 }: Props) {
 }
 
 // Memoised: the game screen redraws ten times a second for the displays.
+// The panel's height at a width, when the width limits it.
+export function speedbrakeLeverHeight(width: number): number {
+  const [x0, y0, x1, y1] = ART.frame;
+  return (width * (y1 - y0)) / (x1 - x0);
+}
+
 export default React.memo(SpeedbrakeLever);

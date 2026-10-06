@@ -1,5 +1,6 @@
 // A phase's crew duties on iOS: the same content as BrowseScreen.tsx, each
-// section a Liquid Glass card with the two roles' columns.
+// section a Liquid Glass card with the two roles' columns. Embedded: beside
+// the iPad's phase sidebar, on its backdrop.
 import React from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 
@@ -8,6 +9,7 @@ import { flightPhases } from "@/data/tasksharing";
 
 interface Props {
   phaseId: string;
+  embedded?: boolean;
 }
 
 function Role({ label, color }: { label: string; color: string }) {
@@ -21,7 +23,7 @@ function Role({ label, color }: { label: string; color: string }) {
 const dot = (p: Palette, show: boolean, both: boolean, color: string) =>
   show ? <View style={[styles.dot, { backgroundColor: both ? p.green : color }]} /> : null;
 
-export default function BrowseScreen({ phaseId }: Props) {
+export default function BrowseScreen({ phaseId, embedded = false }: Props) {
   const p = usePalette();
   const phase = flightPhases.find((f) => f.id === phaseId);
 
@@ -35,7 +37,7 @@ export default function BrowseScreen({ phaseId }: Props) {
 
   return (
     <ScrollView
-      style={backdrop(p)}
+      style={embedded ? null : backdrop(p)}
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={styles.content}
     >
@@ -95,6 +97,9 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
+    width: "100%",
+    maxWidth: 860,
+    alignSelf: "center",
     paddingHorizontal: 12,
     paddingBottom: 40,
   },

@@ -24,8 +24,8 @@ import { POSTER_PLATE } from "@/components/flightgame/controls/PosterPart";
 import Sidestick, {
   type SidestickValue,
 } from "@/components/flightgame/controls/Sidestick";
-import SpeedbrakeLever from "@/components/flightgame/controls/SpeedbrakeLever";
-import ThrustLever from "@/components/flightgame/controls/ThrustLever";
+import SpeedbrakeLever, { speedbrakeLeverHeight } from "@/components/flightgame/controls/SpeedbrakeLever";
+import ThrustLever, { thrustLeverHeight } from "@/components/flightgame/controls/ThrustLever";
 import { EcamStrip, panelData, type PanelData } from "@/components/flightgame/Ecam";
 import PFD, { type PFDData } from "@/components/flightgame/pfd/PFD";
 import { useGameLoop } from "@/components/flightgame/useGameLoop";
@@ -53,6 +53,11 @@ const hudOf = (s: AircraftState): Hud => ({
 
 // Portrait: the PFD's share of the screen height.
 const PFD_SHARE = 0.59;
+// iPad: the PFD's share of the height in portrait (at most a square) and
+// of the width in landscape, from the smaller window side upwards.
+const TABLET_MIN = 600;
+const TABLET_PFD_SHARE = 0.52;
+const TABLET_PFD_SHARE_W = 0.48;
 const PAD = 4;
 const LIGHTS_GAP = 3; // between the L/G placard and the LDG GEAR lights
 const BEZEL = 5; // margin round the ECAM strip
@@ -178,15 +183,25 @@ export default function FlightGameScreen() {
   const W = layout.w;
   const H = layout.h;
   const isLandscape = W > H;
-  const pfdW = isLandscape ? Math.min(H, W * 0.6) : W;
-  const pfdH = isLandscape ? H : Math.round(H * PFD_SHARE);
+  // iPad (an iOS window at least 600 pt both ways): the same arrangement
+  // with a smaller share for the PFD, a taller ECAM strip with its memos
+  // and a larger sidestick. Narrow windows (Split View) and other
+  // platforms keep the phone layout.
+  const tablet = Platform.OS === "ios" && Math.min(W, H) >= TABLET_MIN;
+  const pfdW = isLandscape ? Math.min(H, W * (tablet ? TABLET_PFD_SHARE_W : 0.6)) : W;
+  const pfdH = isLandscape ? H : Math.round(tablet ? Math.min(W, H * TABLET_PFD_SHARE) : H * PFD_SHARE);
   const ctrlH = isLandscape ? H : H - pfdH;
   const leftW = Math.round(isLandscape ? (W - pfdW) * 0.6 : W * 0.53);
   const rightW = (isLandscape ? W - pfdW : W) - leftW;
-  const stripH = Math.round(clamp(ctrlH * (isLandscape ? 0.24 : 0.2), 56, 88));
-  const pedH = ctrlH - stripH;
+  const stripH = Math.round(clamp(ctrlH * (isLandscape ? 0.24 : 0.2), 56, tablet ? 150 : 88));
   const sbW = Math.round(leftW * 0.37);
   const thrW = leftW - sbW;
+  // iPad landscape: the levers as tall as their width allows, the column
+  // centred in the height.
+  const pedH =
+    tablet && isLandscape
+      ? Math.min(ctrlH - stripH, Math.round(Math.max(thrustLeverHeight(thrW), speedbrakeLeverHeight(sbW))))
+      : ctrlH - stripH;
   // The top row is as tall as the gear column (the L/G placard with the
   // LDG GEAR lights tucked under it); the rest is the sidestick's.
   const flapsW = Math.round(rightW * 0.57);
@@ -198,9 +213,9 @@ export default function FlightGameScreen() {
   const stickSize = Math.max(80, Math.min(rightW - 2 * PAD, stickZoneH - 2 * PAD));
 
   const left = (
-    <View style={{ width: leftW, height: ctrlH }}>
+    <View style={{ width: leftW, height: ctrlH, justifyContent: tablet ? "center" : "flex-start" }}>
       <View style={styles.bezel}>
-        <EcamStrip width={leftW - 2 * BEZEL} height={stripH - 2 * BEZEL} data={hud.panel} memos={isLandscape} />
+        <EcamStrip width={leftW - 2 * BEZEL} height={stripH - 2 * BEZEL} data={hud.panel} memos={isLandscape || tablet} />
       </View>
       <View style={styles.row}>
         <SpeedbrakeLever key={`sb${controlsKey}`} width={sbW} height={pedH} onChange={onSpeedbrakeChange} />
@@ -239,12 +254,18 @@ export default function FlightGameScreen() {
           </View>
         </View>
       </View>
-      <Sidestick size={stickSize} zoneWidth={rightW} zoneHeight={stickZoneH} onChange={onStickChange} />
+      <Sidestick
+        size={stickSize}
+        zoneWidth={rightW}
+        zoneHeight={stickZoneH}
+        onChange={onStickChange}
+        knobMax={tablet ? 140 : undefined}
+      />
     </View>
   );
   // The buttons sit in the FMA's last column (AP/FD/A/THR status, blank in
   // the game), 16.3% of the PFD's design width: reset and close, sound below.
-  const btn = clamp((0.163 * Math.min(pfdW, pfdH) - 15) / 2, 20, 28);
+  const btn = clamp((0.163 * Math.min(pfdW, pfdH) - 15) / 2, 20, tablet ? 36 : 28);
   const buttons = (
     <GameButtons
       size={btn}

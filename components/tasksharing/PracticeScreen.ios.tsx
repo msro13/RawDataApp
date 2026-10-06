@@ -2,13 +2,13 @@
 // each item, grade yourself, phase by phase), with a glass progress card,
 // glass section cards and a floating glass toolbar for the phases.
 import React, { useCallback, useMemo, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { GlassContainer } from "expo-glass-effect";
 import * as Haptics from "expo-haptics";
 import { SymbolView } from "expo-symbols";
 
-import { Glass, GlassButton, backdrop, usePalette } from "@/components/ios/Glass";
+import { Glass, GlassButton, HoverPressable, backdrop, usePalette } from "@/components/ios/Glass";
 import { flightPhases } from "@/data/tasksharing";
 
 type Grade = "correct" | "incorrect";
@@ -59,7 +59,7 @@ export default function PracticeScreen() {
     <View style={[styles.fill, backdrop(p)]}>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={{ paddingBottom: insets.bottom + 96 }}
+        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 96 }]}
       >
         <View style={styles.top}>
           <Glass radius={22} style={styles.progress}>
@@ -103,13 +103,17 @@ export default function PracticeScreen() {
                 const roleColor =
                   item.role === "BOTH" ? p.green : item.role === "CM1" || item.role === "PF" ? p.blue : p.orange;
                 return (
-                  <Pressable
+                  <HoverPressable
                     key={item.id}
                     onPress={() => handleReveal(item.id)}
                     disabled={revealed}
-                    style={({ pressed }) => [
+                    style={({ pressed, hovered }) => [
                       styles.item,
-                      grade ? { backgroundColor: graded[grade] } : pressed ? { backgroundColor: p.fill } : null,
+                      grade
+                        ? { backgroundColor: graded[grade] }
+                        : pressed || (hovered && !revealed)
+                          ? { backgroundColor: p.fill }
+                          : null,
                     ]}
                   >
                     {item.condition && (
@@ -162,7 +166,7 @@ export default function PracticeScreen() {
                     {idx < section.items.length - 1 && (
                       <View style={[styles.separator, { backgroundColor: p.separator }]} />
                     )}
-                  </Pressable>
+                  </HoverPressable>
                 );
               })}
             </Glass>
@@ -202,6 +206,11 @@ export default function PracticeScreen() {
 const styles = StyleSheet.create({
   fill: {
     flex: 1,
+  },
+  content: {
+    width: "100%",
+    maxWidth: 760, // a readable width on the iPad
+    alignSelf: "center",
   },
   top: {
     paddingHorizontal: 12,

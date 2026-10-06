@@ -1,11 +1,14 @@
 // The iOS look, used only by the iOS screens (*.ios.tsx): Liquid Glass
 // panels and buttons (iOS 26 and later; a material blur before), the system
 // palette, and a backdrop of soft colour for the glass to refract.
-import React from "react";
+import React, { useEffect, useState } from "react";
 import {
+  Animated,
   Pressable,
+  View,
   useColorScheme,
   type ColorValue,
+  type PressableProps,
   type StyleProp,
   type ViewStyle,
 } from "react-native";
@@ -64,7 +67,7 @@ export function backdrop(p: Palette): ViewStyle {
 
 type GlassProps = {
   style?: StyleProp<ViewStyle>;
-  tint?: ColorValue; // a translucent colour for tinted glass
+  tint?: ColorValue; // tinted glass (a filled shape before iOS 26)
   interactive?: boolean; // the glass reacts to touch
   clear?: boolean; // the more transparent variant
   scheme?: "light" | "dark"; // force the glass's appearance (default: the system's)
@@ -89,11 +92,15 @@ export function Glass({ style, tint, interactive, clear, scheme, radius = 22, ch
       </GlassView>
     );
   }
+  // Before iOS 26: tinted glass becomes a filled shape, the rest a blur.
+  if (tint) {
+    return <View style={[shape, { backgroundColor: tint }, style]}>{children}</View>;
+  }
   return (
     <BlurView
       intensity={70}
       tint={dark ? "systemThinMaterialDark" : "systemThinMaterialLight"}
-      style={[shape, { overflow: "hidden" }, tint ? { backgroundColor: tint } : null, style]}
+      style={[shape, { overflow: "hidden" }, style]}
     >
       {children}
     </BlurView>
@@ -108,25 +115,51 @@ type ButtonProps = GlassProps & {
   hitSlop?: number;
 };
 
+// Pointer hover (iPad trackpad, mouse or Pencil): whether the pointer is
+// over the view, with the handlers to spread on it.
+export function useHover() {
+  const [hovered, setHovered] = useState(false);
+  return [hovered, { onPointerEnter: () => setHovered(true), onPointerLeave: () => setHovered(false) }] as const;
+}
+
 export function GlassButton({ onPress, disabled, containerStyle, accessibilityLabel, hitSlop, ...glass }: ButtonProps) {
+  // Under the pointer the button lifts, as iPadOS buttons do.
+  const [hovered, hover] = useHover();
+  const [lift] = useState(() => new Animated.Value(1));
+  useEffect(() => {
+    Animated.spring(lift, { toValue: hovered && !disabled ? 1.05 : 1, speed: 40, bounciness: 6, useNativeDriver: true }).start();
+  }, [hovered, disabled, lift]);
   return (
-    <Pressable
-      onPress={() => {
-        Haptics.selectionAsync().catch(() => {});
-        onPress();
-      }}
-      disabled={disabled}
-      hitSlop={hitSlop}
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ disabled }}
-      style={({ pressed }) => [
-        containerStyle,
-        // Liquid Glass answers the touch itself; the blur gets a press scale.
-        { opacity: disabled ? 0.4 : 1, transform: [{ scale: pressed && !LIQUID ? 0.97 : 1 }] },
-      ]}
-    >
-      <Glass interactive {...glass} />
-    </Pressable>
+    <Animated.View style={[containerStyle, { transform: [{ scale: lift }] }]}>
+      <Pressable
+        onPress={() => {
+          Haptics.selectionAsync().catch(() => {});
+          onPress();
+        }}
+        disabled={disabled}
+        hitSlop={hitSlop}
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel}
+        accessibilityState={{ disabled }}
+        {...hover}
+        style={({ pressed }) => ({
+          // Liquid Glass answers the touch itself; the blur gets a press scale.
+          opacity: disabled ? 0.4 : 1,
+          transform: [{ scale: pressed && !LIQUID ? 0.97 : 1 }],
+        })}
+      >
+        <Glass interactive {...glass} />
+      </Pressable>
+    </Animated.View>
   );
+}
+
+// A pressable row that also knows when the pointer is over it.
+type RowProps = Omit<PressableProps, "style"> & {
+  style: (state: { pressed: boolean; hovered: boolean }) => StyleProp<ViewStyle>;
+};
+
+export function HoverPressable({ style, ...rest }: RowProps) {
+  const [hovered, hover] = useHover();
+  return <Pressable {...rest} {...hover} style={({ pressed }) => style({ pressed, hovered })} />;
 }

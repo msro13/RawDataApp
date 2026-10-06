@@ -179,12 +179,18 @@ export default function QuizScreen() {
 
 const styles = StyleSheet.create({
   content: {
+    width: "100%",
+    maxWidth: 680, // a readable width on the iPad
+    alignSelf: "center",
     padding: 12,
     paddingBottom: 40,
     gap: 14,
   },
   centered: {
     flexGrow: 1,
+    width: "100%",
+    maxWidth: 560,
+    alignSelf: "center",
     justifyContent: "center",
     padding: 16,
   },

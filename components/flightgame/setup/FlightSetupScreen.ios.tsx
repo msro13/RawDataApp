@@ -1,9 +1,10 @@
 // The approach setup on iOS: the same choices as FlightSetupScreen.tsx, with
 // SwiftUI wheel pickers for the distance and the intercept angle, a
 // segmented control for the side, and Liquid Glass panels over a dark
-// backdrop. The chart is the shared ApproachChart.
+// backdrop. The chart is the shared ApproachChart. On the iPad (a window
+// 900 pt wide or more) the chart and the controls sit side by side.
 import React, { useMemo, useState } from "react";
-import { LayoutChangeEvent, StatusBar, StyleSheet, Text, View } from "react-native";
+import { LayoutChangeEvent, StatusBar, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { SymbolView } from "expo-symbols";
@@ -36,10 +37,13 @@ const C = {
     "linear-gradient(180deg, #0b1626 0%, #06090e 60%, #030405 100%)",
 };
 const WHEEL_H = 128;
+const WIDE_MIN = 900;
+const PANEL_W = 400;
 
 export default function FlightSetupScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const wide = useWindowDimensions().width >= WIDE_MIN;
   const [dist, setDist] = useState(10);
   const [angle, setAngle] = useState(0);
   const [side, setSide] = useState<GameStart["side"]>("R");
@@ -75,77 +79,80 @@ export default function FlightSetupScreen() {
         </View>
       </View>
 
-      <Glass scheme="dark" radius={28} style={styles.chartGlass}>
-        <View style={styles.chart} onLayout={onChartLayout}>
-          {chart.w > 0 && (
-            <ApproachChart
-              width={chart.w}
-              height={chart.h}
-              start={start}
-              headingDeg={plan.headingDeg}
-              runwayId={RUNWAY_ID}
-              gsInterceptNm={GS_INTERCEPT_NM}
-            />
-          )}
-        </View>
-      </Glass>
+      <View style={wide ? styles.sideBySide : styles.stacked}>
+        <Glass scheme="dark" radius={28} style={styles.chartGlass}>
+          <View style={styles.chart} onLayout={onChartLayout}>
+            {chart.w > 0 && (
+              <ApproachChart
+                width={chart.w}
+                height={chart.h}
+                start={start}
+                headingDeg={plan.headingDeg}
+                runwayId={RUNWAY_ID}
+                gsInterceptNm={GS_INTERCEPT_NM}
+              />
+            )}
+          </View>
+        </Glass>
 
-      <Glass scheme="dark" radius={28} style={styles.panel}>
-        <View style={styles.wheels}>
-          <View style={styles.wheel}>
-            <Text style={styles.label}>DISTANCE ON FINAL</Text>
-            <Host colorScheme="dark" style={{ height: WHEEL_H }}>
+        <Glass scheme="dark" radius={28} style={[styles.panel, wide && styles.panelWide]}>
+          <View style={styles.wheels}>
+            <View style={styles.wheel}>
+              <Text style={styles.label}>DISTANCE ON FINAL</Text>
+              <Host colorScheme="dark" style={{ height: WHEEL_H }}>
+                <Picker
+                  selection={dist}
+                  onSelectionChange={(v) => setDist(Number(v))}
+                  modifiers={[pickerStyle("wheel"), labelsHidden(), frame({ height: WHEEL_H }), clipped()]}
+                >
+                  {DISTANCES.map((d) => (
+                    <SwiftText key={d} modifiers={[tag(d)]}>{`${d} NM`}</SwiftText>
+                  ))}
+                </Picker>
+              </Host>
+            </View>
+            <View style={styles.wheel}>
+              <Text style={styles.label}>INTERCEPT ANGLE</Text>
+              <Host colorScheme="dark" style={{ height: WHEEL_H }}>
+                <Picker
+                  selection={angle}
+                  onSelectionChange={(v) => setAngle(Number(v))}
+                  modifiers={[pickerStyle("wheel"), labelsHidden(), frame({ height: WHEEL_H }), clipped()]}
+                >
+                  {ANGLES.map((a) => (
+                    <SwiftText key={a} modifiers={[tag(a)]}>{a === 0 ? "0° · on LOC" : `${a}°`}</SwiftText>
+                  ))}
+                </Picker>
+              </Host>
+            </View>
+          </View>
+
+          <View style={[styles.sideRow, angle === 0 && styles.dim]}>
+            <Text style={styles.label}>JOIN FROM</Text>
+            <Host colorScheme="dark" matchContents={{ vertical: true }} style={styles.segment}>
               <Picker
-                selection={dist}
-                onSelectionChange={(v) => setDist(Number(v))}
-                modifiers={[pickerStyle("wheel"), labelsHidden(), frame({ height: WHEEL_H }), clipped()]}
+                selection={side}
+                onSelectionChange={(v) => setSide(v === "L" ? "L" : "R")}
+                modifiers={[pickerStyle("segmented"), disabled(angle === 0)]}
               >
-                {DISTANCES.map((d) => (
-                  <SwiftText key={d} modifiers={[tag(d)]}>{`${d} NM`}</SwiftText>
-                ))}
+                <SwiftText modifiers={[tag("L")]}>Left</SwiftText>
+                <SwiftText modifiers={[tag("R")]}>Right</SwiftText>
               </Picker>
             </Host>
           </View>
-          <View style={styles.wheel}>
-            <Text style={styles.label}>INTERCEPT ANGLE</Text>
-            <Host colorScheme="dark" style={{ height: WHEEL_H }}>
-              <Picker
-                selection={angle}
-                onSelectionChange={(v) => setAngle(Number(v))}
-                modifiers={[pickerStyle("wheel"), labelsHidden(), frame({ height: WHEEL_H }), clipped()]}
-              >
-                {ANGLES.map((a) => (
-                  <SwiftText key={a} modifiers={[tag(a)]}>{a === 0 ? "0° · on LOC" : `${a}°`}</SwiftText>
-                ))}
-              </Picker>
-            </Host>
+
+          <View>
+            <Text style={styles.where}>{where}</Text>
+            <Text style={styles.how}>{how}</Text>
           </View>
-        </View>
 
-        <View style={[styles.sideRow, angle === 0 && styles.dim]}>
-          <Text style={styles.label}>JOIN FROM</Text>
-          <Host colorScheme="dark" matchContents={{ vertical: true }} style={styles.segment}>
-            <Picker
-              selection={side}
-              onSelectionChange={(v) => setSide(v === "L" ? "L" : "R")}
-              modifiers={[pickerStyle("segmented"), disabled(angle === 0)]}
-            >
-              <SwiftText modifiers={[tag("L")]}>Left</SwiftText>
-              <SwiftText modifiers={[tag("R")]}>Right</SwiftText>
-            </Picker>
-          </Host>
-        </View>
-
-        <View>
-          <Text style={styles.where}>{where}</Text>
-          <Text style={styles.how}>{how}</Text>
-        </View>
-
-        <GlassButton scheme="dark" onPress={play} tint={C.accent} radius={26} style={styles.start} accessibilityLabel="Start approach">
-          <SymbolView name="airplane" size={18} tintColor="#fff" weight="semibold" />
-          <Text style={styles.startText}>Start approach</Text>
-        </GlassButton>
-      </Glass>
+          {wide && <View style={styles.spacer} />}
+          <GlassButton scheme="dark" onPress={play} tint={C.accent} radius={26} style={styles.start} accessibilityLabel="Start approach">
+            <SymbolView name="airplane" size={18} tintColor="#fff" weight="semibold" />
+            <Text style={styles.startText}>Start approach</Text>
+          </GlassButton>
+        </Glass>
+      </View>
     </View>
   );
 }
@@ -180,9 +187,24 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "600",
   },
+  stacked: {
+    flex: 1,
+    gap: 12,
+  },
+  sideBySide: {
+    flex: 1,
+    flexDirection: "row",
+    gap: 12,
+  },
   chartGlass: {
     flex: 1,
     padding: 6,
+  },
+  panelWide: {
+    width: PANEL_W,
+  },
+  spacer: {
+    flex: 1,
   },
   chart: {
     flex: 1,

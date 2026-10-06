@@ -1,17 +1,36 @@
 // The Task Sharing phases on iOS: the same content as PhaseListScreen.tsx,
 // with Practice and Quiz as tinted Liquid Glass tiles and the phases as a
-// glass list.
-import React from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+// glass list. On the iPad (a window 760 pt wide or more) the list is a
+// sidebar and the chosen phase's duties sit beside it.
+import React, { useState } from "react";
+import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { useRouter } from "expo-router";
+import * as Haptics from "expo-haptics";
 import { SymbolView, type SFSymbol } from "expo-symbols";
 
-import { Glass, GlassButton, backdrop, usePalette } from "@/components/ios/Glass";
+// The iOS screen itself (the import without .ios types as the shared one).
+import BrowseScreen from "@/components/tasksharing/BrowseScreen.ios";
+import { Glass, GlassButton, HoverPressable, backdrop, usePalette } from "@/components/ios/Glass";
 import { flightPhases, getPhaseStats } from "@/data/tasksharing";
+
+const SPLIT_MIN = 760;
+const SIDEBAR_W = 360;
 
 export default function PhaseListScreen() {
   const router = useRouter();
   const p = usePalette();
+  const { width } = useWindowDimensions();
+  const split = width >= SPLIT_MIN;
+  const [selected, setSelected] = useState(flightPhases[0].id);
+
+  const openPhase = (phaseId: string) => {
+    if (split) {
+      Haptics.selectionAsync().catch(() => {});
+      setSelected(phaseId);
+    } else {
+      router.push({ pathname: "/tasksharing/browse", params: { phaseId } });
+    }
+  };
 
   const tile = (symbol: SFSymbol, color: string, title: string, sub: string, pathname: "/tasksharing/practice" | "/tasksharing/quiz") => (
     <GlassButton
@@ -28,9 +47,9 @@ export default function PhaseListScreen() {
     </GlassButton>
   );
 
-  return (
+  const list = (
     <ScrollView
-      style={backdrop(p)}
+      style={split ? [styles.sidebar, { borderRightColor: p.separator }] : backdrop(p)}
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={styles.content}
     >
@@ -45,34 +64,62 @@ export default function PhaseListScreen() {
         {flightPhases.map((phase, index) => {
           const stats = getPhaseStats(phase);
           const roleLabel = phase.sections[0]?.roleLabeling === "CM1_CM2" ? "CM1 / CM2" : "PF / PM";
+          const on = split && phase.id === selected;
           return (
-            <Pressable
+            <HoverPressable
               key={phase.id}
-              onPress={() => router.push({ pathname: "/tasksharing/browse", params: { phaseId: phase.id } })}
-              style={({ pressed }) => [styles.row, pressed && { backgroundColor: p.fill }]}
+              onPress={() => openPhase(phase.id)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: on }}
+              style={({ pressed, hovered }) => [
+                styles.row,
+                on ? { backgroundColor: p.blue } : pressed || hovered ? { backgroundColor: p.fill } : null,
+              ]}
             >
-              <View style={[styles.number, { backgroundColor: p.fill }]}>
+              <View style={[styles.number, { backgroundColor: on ? "#fff" : p.fill }]}>
                 <Text style={[styles.numberText, { color: p.blue }]}>{index + 1}</Text>
               </View>
               <View style={styles.info}>
-                <Text style={[styles.name, { color: p.text }]}>{phase.name}</Text>
-                <Text style={[styles.meta, { color: p.secondary }]}>
+                <Text style={[styles.name, { color: on ? "#fff" : p.text }]}>{phase.name}</Text>
+                <Text style={[styles.meta, { color: on ? "rgba(255,255,255,0.8)" : p.secondary }]}>
                   {stats.total} items · {roleLabel}
                 </Text>
               </View>
-              <SymbolView name="chevron.right" size={14} tintColor={p.secondary} weight="semibold" />
-              {index < flightPhases.length - 1 && (
+              {!split && <SymbolView name="chevron.right" size={14} tintColor={p.secondary} weight="semibold" />}
+              {index < flightPhases.length - 1 && !on && (
                 <View style={[styles.separator, { backgroundColor: p.separator }]} />
               )}
-            </Pressable>
+            </HoverPressable>
           );
         })}
       </Glass>
     </ScrollView>
   );
+
+  if (!split) return list;
+  return (
+    <View style={[styles.split, backdrop(p)]}>
+      {list}
+      <View style={styles.detail}>
+        <BrowseScreen phaseId={selected} embedded />
+      </View>
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
+  split: {
+    flex: 1,
+    flexDirection: "row",
+  },
+  sidebar: {
+    width: SIDEBAR_W,
+    flexGrow: 0,
+    borderRightWidth: StyleSheet.hairlineWidth,
+  },
+  detail: {
+    flex: 1,
+  },
   content: {
     paddingHorizontal: 16,
     paddingTop: 8,
@@ -111,6 +158,7 @@ const styles = StyleSheet.create({
   },
   list: {
     paddingVertical: 4,
+    overflow: "hidden",
   },
   row: {
     flexDirection: "row",
