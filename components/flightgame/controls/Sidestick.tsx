@@ -14,6 +14,7 @@ type Props = {
   zoneWidth?: number;
   zoneHeight?: number;
   onChange: (v: SidestickValue) => void;
+  knobMax?: number; // largest knob, px (larger on the iPad)
 };
 
 const CENTERING_RETURN = true;
@@ -23,7 +24,7 @@ const CENTERING_RETURN = true;
 const TRAVEL_PER_SIZE = 1.0;
 const MIN_TRAVEL = 170;
 
-function Sidestick({ size, zoneWidth, zoneHeight, onChange }: Props) {
+function Sidestick({ size, zoneWidth, zoneHeight, onChange, knobMax = 88 }: Props) {
   const [value, setValue] = useState<SidestickValue>({ x: 0, y: 0 });
 
   const travelRef = useRef(Math.max(size * TRAVEL_PER_SIZE, MIN_TRAVEL));
@@ -60,7 +61,7 @@ function Sidestick({ size, zoneWidth, zoneHeight, onChange }: Props) {
   );
 
   const knobOffset = size * 0.4;
-  const knobSize = Math.max(56, Math.min(88, size * 0.46));
+  const knobSize = Math.max(56, Math.min(knobMax, size * 0.46));
   const knobX = value.x * knobOffset;
   const knobY = value.y * knobOffset;
 
