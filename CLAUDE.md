@@ -7,5 +7,5 @@
   - never read a whole PDF; follow `docs/intake/README.md` (split with `npm run intake:*`, then delegate to the `doc-intake` agent);
   - once extracts exist, work from `docs/extracts/`;
   - commit document-derived content only while `msro13/Flight-Train` is private, and never commit `.intake/` or raw files.
-- EAS (Expo's build service): never start a build, an update publish or a workflow unless the user asks for it. The `Publish update` workflow is manual-only. Check changes with the tests and the Expo web preview instead.
+- EAS (Expo's build service): never start a build, an update publish or a workflow unless the user asks for it. The `Publish update` workflow is manual-only. The `preview` build (JS embedded, `preview` channel) is the one that runs without Metro; the dev client (`development` profile, `npm run android`/`ios`) is `APP_VARIANT=development`, which `app.config.js` turns into its own app ID (`….dev`) so both can be installed. Check changes with the tests and the Expo web preview instead.
 - Tests: `npm run test:sim` (every simulation test; `test:physics` is just the flight models, A350 and A320; needs `npm install`), `npm run test:intake` (plain Node, needs poppler and ImageMagick). Headless runs: `npm run sim:run -- <scenario>` writes `.sim-out/`.
