@@ -53,6 +53,15 @@ const hudOf = (s: AircraftState): Hud => ({
 
 // Portrait: the PFD's share of the screen height.
 const PFD_SHARE = 0.59;
+// Phone portrait (the Figma redesign): the PFD gives the ECAM strip the
+// bottom of its share, so the pedestal below it is all controls: the
+// thrust quadrant full height on the left; on the right the speedbrake,
+// flaps and gear levers in a row over a wide sidestick panel.
+const PHONE_PFD_SHARE = 0.515;
+const PHONE_THRUST_W = 0.31; // of the width
+const PHONE_THRUST_H = 0.92; // of the pedestal height, stretched to it
+const PHONE_LEVERS_H = 0.45; // the lever row, of the pedestal height
+const STICK_MARGIN = 12;
 // iPad: the PFD's share of the height in portrait (at most a square) and
 // of the width in landscape, from the smaller window side upwards.
 const TABLET_MIN = 600;
@@ -176,10 +185,11 @@ export default function FlightGameScreen() {
     setLayout({ w: width, h: height });
   };
 
-  // Portrait: the PFD on the top 59% of the screen. Below it, on the left,
-  // the ECAM strip over the speedbrake and the thrust quadrant; on the
-  // right, the flaps and gear levers over the sidestick. Landscape: a square
-  // PFD in the middle, the same two groups either side.
+  // Phone portrait: see PHONE_PFD_SHARE. iPad portrait: the PFD on the top
+  // of the screen; below it, on the left, the ECAM strip over the speedbrake
+  // and the thrust quadrant; on the right, the flaps and gear levers over
+  // the sidestick. Landscape: a square PFD in the middle, the same two
+  // groups either side.
   const W = layout.w;
   const H = layout.h;
   const isLandscape = W > H;
@@ -189,7 +199,10 @@ export default function FlightGameScreen() {
   // platforms keep the phone layout.
   const tablet = Platform.OS === "ios" && Math.min(W, H) >= TABLET_MIN;
   const pfdW = isLandscape ? Math.min(H, W * (tablet ? TABLET_PFD_SHARE_W : 0.6)) : W;
-  const pfdH = isLandscape ? H : Math.round(tablet ? Math.min(W, H * TABLET_PFD_SHARE) : H * PFD_SHARE);
+  const phone = !isLandscape && !tablet;
+  const pfdH = isLandscape
+    ? H
+    : Math.round(tablet ? Math.min(W, H * TABLET_PFD_SHARE) : H * (phone ? PHONE_PFD_SHARE : PFD_SHARE));
   const ctrlH = isLandscape ? H : H - pfdH;
   const leftW = Math.round(isLandscape ? (W - pfdW) * 0.6 : W * 0.53);
   const rightW = (isLandscape ? W - pfdW : W) - leftW;
@@ -211,6 +224,15 @@ export default function FlightGameScreen() {
   const topH = Math.round(placardH + LIGHTS_GAP + lightsH);
   const stickZoneH = ctrlH - topH;
   const stickSize = Math.max(80, Math.min(rightW - 2 * PAD, stickZoneH - 2 * PAD));
+
+  const bandH = Math.round(H * PFD_SHARE) - pfdH;
+  const phoneCtrlH = H - pfdH - bandH;
+  const phoneThrW = Math.round(W * PHONE_THRUST_W);
+  const phoneRightW = W - phoneThrW;
+  const colW = Math.floor(phoneRightW / 3);
+  const leversH = Math.round(phoneCtrlH * PHONE_LEVERS_H);
+  const panelW = phoneRightW - 2 * STICK_MARGIN;
+  const panelH = phoneCtrlH - leversH - 2 * STICK_MARGIN;
 
   const left = (
     <View style={{ width: leftW, height: ctrlH, justifyContent: tablet ? "center" : "flex-start" }}>
@@ -276,6 +298,57 @@ export default function FlightGameScreen() {
     />
   );
   const version = <Text style={styles.codeVersion}>code {CODE_VERSION}</Text>;
+  const phonePedestal = (
+    <>
+      <View style={[styles.band, { height: bandH }]}>
+        <EcamStrip width={W - 2 * BEZEL} height={bandH - 2 * BEZEL} data={hud.panel} gearLights />
+      </View>
+      <View style={[styles.row, styles.pedestal, styles.divider]}>
+        <View style={{ width: phoneThrW, padding: PAD }}>
+          <ThrustLever
+            key={`thr${controlsKey}`}
+            width={phoneThrW - 2 * PAD}
+            height={Math.round(phoneCtrlH * PHONE_THRUST_H)}
+            leverCl={AIRCRAFT.leverCl}
+            leverMct={AIRCRAFT.leverMct}
+            onChange={onThrustChange}
+            initial={thrustRef.current}
+            stretch
+          />
+        </View>
+        <View style={{ width: phoneRightW }}>
+          <View style={[styles.row, { height: leversH, paddingTop: PAD }]}>
+            <SpeedbrakeLever key={`sb${controlsKey}`} width={colW} height={leversH - PAD} onChange={onSpeedbrakeChange} />
+            <FlapsLever
+              key={`fl${controlsKey}`}
+              width={colW}
+              height={leversH - PAD}
+              onChange={onFlapsChange}
+              initial={flapsRef.current}
+            />
+            <GearLever
+              width={colW}
+              height={Math.min(leversH - PAD, gearPlacardHeight(colW))}
+              down={gearDown}
+              warning={hud.panel.gearNotDown}
+              onChange={onGearChange}
+            />
+          </View>
+          <View style={{ margin: STICK_MARGIN }}>
+            <Sidestick
+              size={Math.max(80, Math.min(panelW, panelH))}
+              zoneWidth={panelW}
+              zoneHeight={panelH}
+              onChange={onStickChange}
+              panel
+            />
+          </View>
+        </View>
+        <View pointerEvents="none" style={[styles.shade, SHADE]} />
+        {version}
+      </View>
+    </>
+  );
   const pfd = (
     <PFD width={pfdW} height={pfdH} data={hud.pfd} leverMct={AIRCRAFT.leverMct} corner={buttons} />
   );
@@ -291,6 +364,11 @@ export default function FlightGameScreen() {
               {pfd}
               {right}
               {version}
+            </View>
+          ) : phone ? (
+            <View style={styles.column}>
+              {pfd}
+              {phonePedestal}
             </View>
           ) : (
             <View style={styles.column}>
@@ -334,6 +412,10 @@ const styles = StyleSheet.create({
   },
   bezel: {
     padding: BEZEL,
+  },
+  band: {
+    padding: BEZEL,
+    backgroundColor: "#000",
   },
   shade: {
     position: "absolute",
