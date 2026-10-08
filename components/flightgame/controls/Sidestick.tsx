@@ -21,17 +21,20 @@ type Props = {
 };
 
 const CENTERING_RETURN = true;
-// Thumb travel (dp) for full deflection: twice the stick's radius, so small
-// thumb movements give small commands. A small stick (narrow phones) keeps
-// the travel of a 170 dp one, so it is no more sensitive.
-const TRAVEL_PER_SIZE = 1.0;
-const MIN_TRAVEL = 170;
+// Knob travel from centre to the stop, as a share of the stick's size. The
+// knob follows the thumb one to one, so full deflection is where the knob
+// stops; a small stick (narrow phones) keeps at least MIN_TRAVEL dp so it is
+// not twitchy. Fine control near neutral comes from the flight law's
+// non-linear stick gearing.
+const KNOB_TRAVEL_PER_SIZE = 0.4;
+const MIN_TRAVEL = 60;
 
 function Sidestick({ size, zoneWidth, zoneHeight, onChange, knobMax = 88, panel = false }: Props) {
   const [value, setValue] = useState<SidestickValue>({ x: 0, y: 0 });
 
-  const travelRef = useRef(Math.max(size * TRAVEL_PER_SIZE, MIN_TRAVEL));
-  travelRef.current = Math.max(size * TRAVEL_PER_SIZE, MIN_TRAVEL);
+  const travel = Math.max(size * KNOB_TRAVEL_PER_SIZE, MIN_TRAVEL);
+  const travelRef = useRef(travel);
+  travelRef.current = travel;
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
 
@@ -63,10 +66,9 @@ function Sidestick({ size, zoneWidth, zoneHeight, onChange, knobMax = 88, panel 
     []
   );
 
-  const knobOffset = size * 0.4;
   const knobSize = Math.max(56, Math.min(knobMax, size * 0.46));
-  const knobX = value.x * knobOffset;
-  const knobY = value.y * knobOffset;
+  const knobX = value.x * travel;
+  const knobY = value.y * travel;
 
   return (
     <GestureDetector gesture={pan}>
