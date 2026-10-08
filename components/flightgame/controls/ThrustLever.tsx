@@ -21,6 +21,8 @@ type Props = {
 // draws the levers at FLX MCT). The poster has no reverse marks; the reverse
 // range runs below 0 to MAX REV.
 const ART: Art = { w: 510, h: 816, frame: [30, 40, 480, 800] };
+// Stretched, the plate's own edges fill the box (the phone's tall column).
+const ART_TALL: Art = { ...ART, frame: [38, 120, 474, 786] };
 const TOGA_Y = 314.4;
 const IDLE_Y = 659.1;
 const DRAWN_Y = 394.8;
@@ -69,7 +71,8 @@ function ThrustLever({ width, height, leverCl, leverMct, onChange, initial = 0, 
   const startRef = useRef(pos);
   const sideRef = useRef(0);
   const scaleRef = useRef(1);
-  scaleRef.current = artFit(ART, width, height, stretch).sy;
+  const art = stretch ? ART_TALL : ART;
+  scaleRef.current = artFit(art, width, height, stretch).sy;
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
 
@@ -116,7 +119,7 @@ function ThrustLever({ width, height, leverCl, leverMct, onChange, initial = 0, 
       <PosterPart
         width={width}
         height={height}
-        art={ART}
+        art={art}
         plate={plate}
         parts={[{ source: levers, shift: gripAt(pos) - DRAWN_Y }]}
         stretch={stretch}

@@ -350,7 +350,14 @@ export default function FlightGameScreen() {
     </>
   );
   const pfd = (
-    <PFD width={pfdW} height={pfdH} data={hud.pfd} leverMct={AIRCRAFT.leverMct} corner={buttons} />
+    <PFD
+      width={pfdW}
+      height={pfdH}
+      layoutHeight={phone ? pfdH + bandH : undefined}
+      data={hud.pfd}
+      leverMct={AIRCRAFT.leverMct}
+      corner={buttons}
+    />
   );
 
   return (
