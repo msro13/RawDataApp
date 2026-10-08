@@ -101,7 +101,9 @@ export const A320CEO_CFM56: AircraftProfile = {
   n1UpRateHigh: 0.18,
   n1DownRate: 0.2, // estimate
 
-  // Sidestick (A320-derived, as the A350 game)
+  // Sidestick (A320-derived, as the A350 game). The dead band is about 3 dp
+  // of thumb on a phone; stickExpo shapes roll only, pitch has its own
+  // gearing in pitchRateLaw. FBW also rate-limits the stick at 4 /s.
   stickDeadband: 0.05,
   stickExpo: 0.7,
   stickRate: 4,
@@ -125,9 +127,23 @@ export const A320CEO_CFM56: AircraftProfile = {
   thetaProtGPerDeg: 0.1, // estimate
   nzMin: -1,
   nzMax: 2.5,
+  // The load-factor law's (unused: the A320 flies pitchRateLaw)
   tauPitch: 0.5,
   pathHoldGain: 0.3,
   pathCaptureDelay: 1,
+  // C* law (FBW A32NX PitchNormalLaw; Niedermeier & Lambregts, ICAS 2012):
+  // crossover at the classic 240 kt (FBW uses 100 m/s). Response, gains
+  // and gearing calibrated on the handling targets (estimate): pitch-rate
+  // overshoot ≈1.5 clean and ≈1.3 in CONF 3 (Gibson: 1–3), the attitude
+  // kept after a release with no reversal, about 1.2 °/s steady for 30 dp
+  // of thumb (of 67 dp) and 2 °/s for 40 dp, full aft still 2.5 g clean
+  pitchRateLaw: {
+    crossoverMs: 123,
+    tauQ: 0.25,
+    holdGain: 1,
+    alphaGain: 2, // as tauPitch's 0.5 s
+    stickExpo: 0.75,
+  },
 
   // High-AoA protection, clean (FBW FAC tables relative to α0: α-prot at
   // 0.79 and α-floor at 0.90 of the α-max lift; VLS 1.28·VS1g)
@@ -137,6 +153,8 @@ export const A320CEO_CFM56: AircraftProfile = {
   vlsFactor: 1.28,
   alphaProtSpeedDampDegPerKts: 0.8,
   alphaProtPitchWashoutDeg: 22.5,
+  // α-prot ends on a push beyond half the stick's travel, or any push held
+  // 0.5 s below α-max (FCOM: more than 8° forward, or 0.5° for 0.5 s)
   protExitStick: -0.5,
   protExitDelay: 0.5,
   floorMaxMach: 0.6,
