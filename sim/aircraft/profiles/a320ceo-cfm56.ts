@@ -135,14 +135,16 @@ export const A320CEO_CFM56: AircraftProfile = {
   // crossover at the classic 240 kt (FBW uses 100 m/s). Response, gains
   // and gearing calibrated on the handling targets (estimate): pitch-rate
   // overshoot ≈1.5 clean and ≈1.3 in CONF 3 (Gibson: 1–3), the attitude
-  // kept after a release with no reversal, about 1.2 °/s steady for 30 dp
-  // of thumb (of 67 dp) and 2 °/s for 40 dp, full aft still 2.5 g clean
+  // kept after a release with no reversal, full aft still 2.5 g clean. The
+  // gearing is softer near neutral than the real stick's linear demand
+  // (a thumb has about 1 cm of travel and no force cue): about 2.5° of
+  // attitude in 2 s for 30 dp of thumb (of 67 dp)
   pitchRateLaw: {
     crossoverMs: 123,
     tauQ: 0.25,
     holdGain: 1,
     alphaGain: 2, // as tauPitch's 0.5 s
-    stickExpo: 0.75,
+    stickExpo: 0.8,
   },
 
   // High-AoA protection, clean (FBW FAC tables relative to α0: α-prot at
@@ -232,13 +234,15 @@ export const A320CEO_CFM56: AircraftProfile = {
   },
   // FBW A32NX: attitude memorised at 50 ft RA, then from 30 ft ramped to −2°
   // at (θ + 2)/8 °/s, ≈0.7 °/s for a 3.5° approach attitude. Stick
-  // authority and gain are estimates.
+  // authority and gain are estimates; the authority goes through the pitch
+  // gearing, so it rises with pitchRateLaw.stickExpo (38° keeps the manual
+  // flare's sink rate of the load-factor law).
   flare: {
     memAltFt: 50,
     rampAltFt: 30,
     targetDeg: -2,
     rampRateDegS: 0.7,
-    stickDeg: 30,
+    stickDeg: 38,
     gainGPerDeg: 0.1,
   },
 
