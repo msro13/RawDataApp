@@ -2,6 +2,8 @@ import React, { useMemo, useRef, useState } from "react";
 import { Image, Platform, StyleSheet, View, type ViewStyle } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 
+import { pitchCurve } from "@/components/flightgame/controls/stickCurve";
+
 export type SidestickValue = {
   x: number;
   y: number;
@@ -28,13 +30,6 @@ const CENTERING_RETURN = true;
 // non-linear stick gearing.
 const KNOB_TRAVEL_PER_SIZE = 0.4;
 const MIN_TRAVEL = 60;
-// Pitch only: a touch curve on top of the flight law's gearing. On a phone
-// the knob's travel is about 67 dp, so a linear pitch axis gave about four
-// times the nz per dp of the old 170 dp travel. Near neutral the curve's
-// slope (PITCH_LINEAR) brings back the old feel; full deflection is still
-// at the stop. Roll stays linear for its rate.
-const PITCH_LINEAR = 0.35;
-const pitchCurve = (y: number) => PITCH_LINEAR * y + (1 - PITCH_LINEAR) * y * y * y;
 
 function Sidestick({ size, zoneWidth, zoneHeight, onChange, knobMax = 88, panel = false }: Props) {
   const [value, setValue] = useState<SidestickValue>({ x: 0, y: 0 });
