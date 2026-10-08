@@ -1,12 +1,11 @@
-// A320 speedbrake lever, left of the thrust levers on the pedestal: forward
-// (top) is RET, aft is FULL. It moves continuously with clicks at RET, 1/2
-// and FULL.
+// Speedbrake lever, left of the thrust levers on the pedestal (from the A350
+// cockpit poster): forward (top) is RET, aft is FULL. It moves continuously
+// with clicks at RET, 1/2 and FULL.
 import React, { useMemo, useRef, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
 import * as Haptics from "expo-haptics";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 
-import { PEDESTAL, markingFont } from "./pedestal";
+import PosterPart, { artFit, type Art } from "./PosterPart";
 
 type Props = {
   width: number;
@@ -15,24 +14,29 @@ type Props = {
   initial?: number;
 };
 
-// Travel and slot as fractions of the plate; the markings are on the outer
-// (left) side.
-const TOP = 0.1;
-const BOTTOM = 0.72;
-const SLOT_X = 0.72;
-const DETENTS = [
-  { v: 0, label: "RET" },
-  { v: 0.5, label: "1/2" },
-  { v: 1, label: "FULL" },
-];
+// Poster pixels on the canvas: the knob's stem at RET, 1/2 and FULL (the
+// poster draws it at RET). The frame keeps the whole panel: the placard and
+// the marks on both sides.
+const ART: Art = { w: 222, h: 468, frame: [12, 30, 208, 446] };
+const RET_Y = 230.4;
+const HALF_Y = 321.6;
+const FULL_Y = 423.6;
+const plate = require("@/assets/pedestal/speedbrake_plate.png");
+const knob = require("@/assets/pedestal/speedbrake_knob.png");
+
+const DETENTS = [0, 0.5, 1];
 const CAPTURE = 0.06;
+
+const yAt = (v: number) => (v <= 0.5 ? RET_Y + (v / 0.5) * (HALF_Y - RET_Y) : HALF_Y + ((v - 0.5) / 0.5) * (FULL_Y - HALF_Y));
+const vAt = (y: number) =>
+  Math.max(0, Math.min(1, y <= HALF_Y ? (0.5 * (y - RET_Y)) / (HALF_Y - RET_Y) : 0.5 + (0.5 * (y - HALF_Y)) / (FULL_Y - HALF_Y)));
 
 function SpeedbrakeLever({ width, height, onChange, initial = 0 }: Props) {
   const [value, setValue] = useState(initial);
   const valueRef = useRef(initial);
   const startRef = useRef(initial);
-  const heightRef = useRef(height);
-  heightRef.current = height;
+  const scaleRef = useRef(1);
+  scaleRef.current = artFit(ART, width, height).s;
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
 
@@ -45,11 +49,10 @@ function SpeedbrakeLever({ width, height, onChange, initial = 0 }: Props) {
           startRef.current = valueRef.current;
         })
         .onUpdate((e) => {
-          const travel = (BOTTOM - TOP) * Math.max(heightRef.current, 1);
-          const raw = Math.max(0, Math.min(1, startRef.current + e.translationY / travel));
-          const detent = DETENTS.find((d) => Math.abs(raw - d.v) < CAPTURE);
-          const next = detent ? detent.v : raw;
-          if (detent && next !== valueRef.current) Haptics.selectionAsync().catch(() => {});
+          const raw = vAt(yAt(startRef.current) + e.translationY / Math.max(scaleRef.current, 1e-3));
+          const detent = DETENTS.find((d) => Math.abs(raw - d) < CAPTURE);
+          const next = detent ?? raw;
+          if (detent !== undefined && next !== valueRef.current) Haptics.selectionAsync().catch(() => {});
           valueRef.current = next;
           setValue(next);
           onChangeRef.current(next);
@@ -57,127 +60,18 @@ function SpeedbrakeLever({ width, height, onChange, initial = 0 }: Props) {
     []
   );
 
-  const W = width;
-  const H = height;
-  const font = markingFont(W * 2.4);
-  const yOf = (v: number) => (TOP + v * (BOTTOM - TOP)) * H;
-  const slotW = Math.max(6, W * 0.16);
-  const slotX = SLOT_X * W;
-  const headW = W * 0.46;
-  const headH = Math.max(12, H * 0.065);
-
   return (
     <GestureDetector gesture={pan}>
-      <View style={[styles.plate, { width: W, height: H }]}>
-        <View
-          style={[
-            styles.slot,
-            {
-              left: slotX - slotW / 2,
-              width: slotW,
-              top: (TOP - 0.04) * H,
-              height: (BOTTOM - TOP + 0.08) * H,
-            },
-          ]}
-        />
-        {DETENTS.map((d) => (
-          <React.Fragment key={d.label}>
-            <View style={[styles.notch, { left: slotX - slotW / 2 - 5, top: yOf(d.v) - 1.5 }]} />
-            <Text
-              style={[
-                styles.label,
-                {
-                  fontSize: font,
-                  lineHeight: font * 1.1,
-                  top: yOf(d.v) - font * 0.55,
-                  right: W - (slotX - slotW / 2 - 5),
-                },
-              ]}
-            >
-              {d.label}
-            </Text>
-          </React.Fragment>
-        ))}
-        <View
-          style={[
-            styles.head,
-            {
-              left: slotX - headW / 2,
-              width: headW,
-              top: yOf(value) - headH / 2,
-              height: headH,
-              borderRadius: headH * 0.3,
-            },
-          ]}
-        >
-          <View style={[styles.shine, { height: headH * 0.35 }]} />
-        </View>
-        <View style={[styles.title, { top: (BOTTOM + 0.08) * H }]}>
-          {["SPEED", "BRAKE"].map((l) => (
-            <Text key={l} style={[styles.titleText, { fontSize: font * 0.85, lineHeight: font }]}>
-              {l}
-            </Text>
-          ))}
-        </View>
-      </View>
+      <PosterPart width={width} height={height} art={ART} plate={plate} parts={[{ source: knob, shift: yAt(value) - RET_Y }]} />
     </GestureDetector>
   );
 }
 
-const styles = StyleSheet.create({
-  plate: {
-    backgroundColor: PEDESTAL.plate,
-    borderRadius: 8,
-    borderWidth: 2,
-    borderColor: PEDESTAL.plateEdge,
-    overflow: "hidden",
-  },
-  slot: {
-    position: "absolute",
-    backgroundColor: PEDESTAL.slot,
-    borderRadius: 3,
-    borderWidth: 2,
-    borderColor: PEDESTAL.slotFrame,
-  },
-  notch: {
-    position: "absolute",
-    width: 5,
-    height: 3,
-    backgroundColor: PEDESTAL.notch,
-  },
-  label: {
-    position: "absolute",
-    color: PEDESTAL.label,
-    fontWeight: "800",
-    includeFontPadding: false,
-  },
-  head: {
-    position: "absolute",
-    backgroundColor: PEDESTAL.lever,
-    borderWidth: 1,
-    borderColor: PEDESTAL.leverEdge,
-    overflow: "hidden",
-    elevation: 4,
-  },
-  shine: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    backgroundColor: "rgba(255,255,255,0.14)",
-  },
-  title: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    alignItems: "center",
-  },
-  titleText: {
-    color: PEDESTAL.label,
-    fontWeight: "800",
-    includeFontPadding: false,
-  },
-});
-
 // Memoised: the game screen redraws ten times a second for the displays.
+// The panel's height at a width, when the width limits it.
+export function speedbrakeLeverHeight(width: number): number {
+  const [x0, y0, x1, y1] = ART.frame;
+  return (width * (y1 - y0)) / (x1 - x0);
+}
+
 export default React.memo(SpeedbrakeLever);

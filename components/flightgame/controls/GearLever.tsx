@@ -1,28 +1,45 @@
-// A320 landing gear lever and LDG GEAR indicator. The lever has a
-// wheel-shaped knob, UP or DOWN, and a red arrow that lights with the
-// L/G GEAR NOT DOWN warning. Each gear has a light: green ▼ down and
-// locked, red UNLK in transit. Tap the lever to move it, or drag it.
-import * as Haptics from "expo-haptics";
+// Landing gear lever, from the A350 cockpit poster: the L/G placard with
+// the wheel-shaped knob, up or down. The DOWN arrow holds the red arrow light
+// (L/G GEAR NOT DOWN). Tap the placard to move the lever, or drag it up or
+// down. GearLights is the LDG GEAR indicator: green ▼ down and locked, red
+// UNLK in transit.
 import React, { useMemo, useRef } from "react";
 import { StyleSheet, Text, View } from "react-native";
+import * as Haptics from "expo-haptics";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 
-import { PEDESTAL } from "./pedestal";
+import PosterPart, { type Art } from "./PosterPart";
 
 type Props = {
+  width: number;
   height: number;
   down: boolean; // lever position
-  gearPos: number; // 0 up and locked … 1 down and locked
   warning: boolean; // L/G GEAR NOT DOWN
   onChange: (down: boolean) => void;
 };
 
 const DRAG_PX = 8;
-const GREEN = "#3fe05c";
+const CAPTION_GAP = 2;
 const RED_LIT = "#ff3b30";
-const RED_OFF = "#4a1714";
+// Poster pixels on the canvas (the poster draws the lever down): the knob
+// moves up by KNOB_UP; the shaft shows only with the lever down. ARROW is the
+// black inside of the DOWN arrow: shaft x0, x1, y0, y1, then the head.
+// The frame is the placard itself, plus room for the knob's tyres below
+// it with the lever down.
+const ART: Art = { w: 264, h: 462, frame: [8, 14, 242, 418] };
+const KNOB_UP = -180;
+const ARROW = { shaft: [165, 177, 289, 336], head: [159, 183, 334, 355] };
+const plate = require("@/assets/pedestal/gear_plate.png");
+const knob = require("@/assets/pedestal/gear_knob.png");
+const shaft = require("@/assets/pedestal/gear_shaft.png");
 
-export default function GearLever({ height, down, gearPos, warning, onChange }: Props) {
+// Height of the placard drawn across a column this wide.
+export function gearPlacardHeight(width: number): number {
+  const [x0, y0, x1, y1] = ART.frame;
+  return (width * (y1 - y0)) / (x1 - x0);
+}
+
+function GearLever({ width, height, down, warning, onChange }: Props) {
   const downRef = useRef(down);
   downRef.current = down;
   const onChangeRef = useRef(onChange);
@@ -44,153 +61,117 @@ export default function GearLever({ height, down, gearPos, warning, onChange }: 
     []
   );
 
-  const H = height;
-  const lw = Math.round(H * 0.78);
-  const slotX = lw * 0.34;
-  const knob = lw * 0.5;
-  const knobY = down ? H * 0.78 : H * 0.36;
-  const font = Math.max(7, Math.min(10, H * 0.13));
-  const unitW = Math.round(H * 0.34);
-  const unitH = Math.round(H * 0.56);
-  const locked = gearPos >= 1;
-  const unlocked = gearPos > 0 && gearPos < 1;
+  const parts = down
+    ? [{ source: shaft, shift: 0 }, { source: knob, shift: 0 }]
+    : [{ source: knob, shift: KNOB_UP }];
 
   return (
-    <View style={styles.row}>
-      <GestureDetector gesture={pan}>
-        <View style={[styles.plate, { width: lw, height: H }]}>
-          {/* Red arrow: gear not down for landing. */}
-          <View
-            style={[
-              styles.arrow,
-              {
-                left: slotX - H * 0.09,
-                top: H * 0.04,
-                borderLeftWidth: H * 0.09,
-                borderRightWidth: H * 0.09,
-                borderTopWidth: H * 0.11,
-                borderTopColor: warning ? RED_LIT : RED_OFF,
-              },
-            ]}
-          />
-          <View
-            style={[
-              styles.slot,
-              { left: slotX - 3, top: H * 0.3, height: H * 0.56 },
-            ]}
-          />
-          <Text style={[styles.mark, { fontSize: font, top: H * 0.3, left: lw * 0.63 }]}>UP</Text>
-          <Text style={[styles.mark, { fontSize: font, top: H * 0.72, left: lw * 0.63 }]}>DN</Text>
-          {/* Wheel-shaped knob. */}
-          <View
-            style={[
-              styles.knob,
-              {
-                left: slotX - knob / 2,
-                top: knobY - knob / 2,
-                width: knob,
-                height: knob,
-                borderRadius: knob / 2,
-                borderWidth: knob * 0.16,
-              },
-            ]}
-          >
-            <View style={[styles.hub, { width: knob * 0.3, height: knob * 0.3, borderRadius: knob * 0.15 }]} />
-          </View>
-        </View>
-      </GestureDetector>
-
-      <View style={styles.indicator}>
-        <Text style={[styles.caption, { fontSize: font }]}>LDG GEAR</Text>
-        <View style={styles.units}>
-          {["L", "N", "R"].map((g) => (
-            <View key={g} style={[styles.unit, { width: unitW, height: unitH }]}>
-              <Text
-                style={[
-                  styles.unlk,
-                  { fontSize: font * 0.8, color: unlocked ? RED_LIT : "transparent" },
-                ]}
-              >
-                UNLK
-              </Text>
+    <GestureDetector gesture={pan}>
+      <PosterPart width={width} height={height} art={ART} plate={plate} parts={parts}>
+        {({ s, left, top }) => {
+          if (!warning) return null;
+          const [sx0, sx1, sy0, sy1] = ARROW.shaft;
+          const [hx0, hx1, hy0, hy1] = ARROW.head;
+          return (
+            <>
               <View
                 style={[
-                  styles.tri,
+                  styles.light,
+                  { left: left + sx0 * s, top: top + sy0 * s, width: (sx1 - sx0) * s, height: (sy1 - sy0) * s },
+                ]}
+              />
+              <View
+                style={[
+                  styles.head,
                   {
-                    borderLeftWidth: unitW * 0.28,
-                    borderRightWidth: unitW * 0.28,
-                    borderTopWidth: unitH * 0.32,
-                    borderTopColor: locked ? GREEN : "transparent",
+                    left: left + hx0 * s,
+                    top: top + hy0 * s,
+                    borderLeftWidth: ((hx1 - hx0) / 2) * s,
+                    borderRightWidth: ((hx1 - hx0) / 2) * s,
+                    borderTopWidth: (hy1 - hy0) * s,
                   },
                 ]}
               />
-            </View>
-          ))}
-        </View>
+            </>
+          );
+        }}
+      </PosterPart>
+    </GestureDetector>
+  );
+}
+
+// The LDG GEAR indicator's sizes for a given width: the caption, then the
+// three units.
+function lightsLayout(width: number) {
+  const unitW = Math.min(20, (width - 6) / 3);
+  const unitH = unitW * 1.2;
+  const font = Math.max(6, unitW * 0.3);
+  const caption = Math.max(7, font * 1.05);
+  return { unitW, unitH, font, caption, height: caption * 1.15 + CAPTION_GAP + unitH };
+}
+
+export const gearLightsHeight = (width: number) => lightsLayout(width).height;
+
+export function GearLights({ width, gearPos }: { width: number; gearPos: number }) {
+  const locked = gearPos >= 1;
+  const unlocked = gearPos > 0 && gearPos < 1;
+  const { unitW, unitH, font, caption } = lightsLayout(width);
+  return (
+    <View style={styles.lights}>
+      <Text style={[styles.caption, { fontSize: caption, lineHeight: caption * 1.15 }]}>LDG GEAR</Text>
+      <View style={styles.units}>
+        {["L", "N", "R"].map((g) => (
+          <View key={g} style={[styles.unit, { width: unitW, height: unitH }]}>
+            <Text style={[styles.unlk, { fontSize: font, color: unlocked ? RED_LIT : "rgba(255,59,48,0.08)" }]}>UNLK</Text>
+            <View
+              style={[
+                styles.tri,
+                {
+                  borderLeftWidth: unitW * 0.28,
+                  borderRightWidth: unitW * 0.28,
+                  borderTopWidth: unitH * 0.34,
+                  borderTopColor: locked ? "#3fe05c" : "rgba(63,224,92,0.08)",
+                },
+              ]}
+            />
+          </View>
+        ))}
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
+  light: {
+    position: "absolute",
+    backgroundColor: RED_LIT,
+    boxShadow: "0px 0px 6px rgba(255, 59, 48, 0.95)",
   },
-  plate: {
-    backgroundColor: PEDESTAL.plate,
-    borderRadius: 6,
-    borderWidth: 2,
-    borderColor: PEDESTAL.plateEdge,
-    overflow: "hidden",
-  },
-  arrow: {
+  head: {
     position: "absolute",
     width: 0,
     height: 0,
     borderLeftColor: "transparent",
     borderRightColor: "transparent",
+    borderTopColor: RED_LIT,
   },
-  slot: {
-    position: "absolute",
-    width: 6,
-    backgroundColor: PEDESTAL.slot,
-    borderRadius: 3,
-  },
-  mark: {
-    position: "absolute",
-    color: PEDESTAL.label,
-    fontWeight: "800",
-    includeFontPadding: false,
-  },
-  knob: {
-    position: "absolute",
-    backgroundColor: "#eef0f2",
-    borderColor: "#9aa1a9",
-    alignItems: "center",
-    justifyContent: "center",
-    elevation: 4,
-  },
-  hub: {
-    backgroundColor: "#5c636b",
-  },
-  indicator: {
+  lights: {
     alignItems: "center",
   },
   caption: {
-    color: "#ffffff",
-    fontWeight: "700",
-    marginBottom: 2,
+    color: "#f2f4f6",
+    fontWeight: "800",
+    marginBottom: CAPTION_GAP,
+    includeFontPadding: false,
   },
   units: {
     flexDirection: "row",
     gap: 3,
   },
   unit: {
-    backgroundColor: "#0b0c0e",
+    backgroundColor: "#0a0b0d",
     borderWidth: 1,
-    borderColor: "#4a5058",
+    borderColor: "#394049",
     borderRadius: 2,
     alignItems: "center",
     justifyContent: "space-evenly",
@@ -206,3 +187,6 @@ const styles = StyleSheet.create({
     borderRightColor: "transparent",
   },
 });
+
+// Memoised: the game screen redraws ten times a second for the displays.
+export default React.memo(GearLever);

@@ -1,0 +1,36 @@
+// Task Sharing on iOS: the same screens as _layout.tsx, with transparent
+// headers so the glass content runs under them. iOS 26 draws its own scroll
+// edge effect there; earlier versions get a blur.
+import { Stack } from "expo-router";
+import { useColorScheme } from "react-native";
+
+import { liquidGlass } from "@/components/ios/Glass";
+
+export default function TaskSharingLayout() {
+  const dark = useColorScheme() === "dark";
+  const blur = liquidGlass ? undefined : dark ? "systemChromeMaterialDark" : "systemChromeMaterialLight";
+
+  return (
+    <Stack
+      screenOptions={{
+        headerTintColor: dark ? "white" : "black",
+        headerTransparent: true,
+        headerShadowVisible: false,
+        headerBlurEffect: blur,
+      }}
+    >
+      <Stack.Screen
+        name="index"
+        options={{
+          title: "A350 procedures",
+          headerLargeTitle: true,
+          headerLargeTitleShadowVisible: false,
+          headerLargeStyle: { backgroundColor: "transparent" },
+        }}
+      />
+      <Stack.Screen name="browse" options={{ title: "Browse", headerBackTitle: "Phases" }} />
+      <Stack.Screen name="practice" options={{ title: "Practice", headerBackTitle: "Phases" }} />
+      <Stack.Screen name="quiz" options={{ title: "Quiz", headerBackTitle: "Phases" }} />
+    </Stack>
+  );
+}

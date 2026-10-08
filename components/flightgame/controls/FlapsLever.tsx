@@ -1,12 +1,11 @@
-// A320 flaps lever, right of the thrust levers on the pedestal: 0 forward
-// (top) to FULL aft, one gate per position. Drag the handle, or tap above or
-// below it to move one position.
-import * as Haptics from "expo-haptics";
+// Flaps lever, right of the thrust levers on the pedestal (from the A350
+// cockpit poster): 0 forward (top) to FULL aft, one gate per position. Drag
+// the knob, or tap above or below it to move one position.
 import React, { useMemo, useRef, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import * as Haptics from "expo-haptics";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 
-import { PEDESTAL, markingFont } from "./pedestal";
+import PosterPart, { artFit, type Art } from "./PosterPart";
 
 type Props = {
   width: number;
@@ -15,26 +14,32 @@ type Props = {
   initial?: number;
 };
 
-const POSITIONS = ["0", "", "2", "3", "FULL"];
-const LAST = POSITIONS.length - 1;
-// Travel and slot as fractions of the plate; the gates are marked on the
-// outer (right) side.
-const TOP = 0.1;
-const BOTTOM = 0.72;
-const SLOT_X = 0.27;
+// Poster pixels on the canvas: the gate's 0 and FULL marks (the poster draws
+// the lever at 0). The big knob hangs below its gate mark, so the plate runs
+// on under the gate to give it room at FULL.
+const ART: Art = { w: 240, h: 855, frame: [20, 0, 230, 560] };
+const ZERO_Y = 60;
+const FULL_Y = 306.6;
+const KNOB_TOP = 103; // knob at 0, top and bottom
+const KNOB_BOTTOM = 293;
+const LAST = 4;
 const TAP_PX = 6; // a touch that moves less than this is a tap
+const plate = require("@/assets/pedestal/flaps_plate.png");
+const knob = require("@/assets/pedestal/flaps_knob.png");
+
+const gateY = (n: number) => ZERO_Y + (n / LAST) * (FULL_Y - ZERO_Y);
 
 function FlapsLever({ width, height, onChange, initial = 0 }: Props) {
   const [position, setPosition] = useState(initial);
   const positionRef = useRef(initial);
   const startRef = useRef(initial);
-  const heightRef = useRef(height);
-  heightRef.current = height;
+  const fitRef = useRef(artFit(ART, width, height));
+  fitRef.current = artFit(ART, width, height);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
 
   const pan = useMemo(() => {
-    const step = () => ((BOTTOM - TOP) * Math.max(heightRef.current, 1)) / LAST;
+    const step = () => ((FULL_Y - ZERO_Y) / LAST) * Math.max(fitRef.current.s, 1e-3);
     const set = (next: number) => {
       if (next === positionRef.current) return;
       Haptics.selectionAsync().catch(() => {});
@@ -55,133 +60,27 @@ function FlapsLever({ width, height, onChange, initial = 0 }: Props) {
       })
       .onEnd((e) => {
         if (Math.abs(e.translationY) >= TAP_PX) return;
-        const handleY = (TOP + (positionRef.current / LAST) * (BOTTOM - TOP)) * heightRef.current;
-        const dir = e.y < handleY - step() / 3 ? -1 : e.y > handleY + step() / 3 ? 1 : 0;
+        // A tap above the knob moves the lever up a gate, one below it moves
+        // it down a gate.
+        const { s, top } = fitRef.current;
+        const shift = gateY(positionRef.current) - ZERO_Y;
+        const dir = e.y < top + (KNOB_TOP + shift) * s ? -1 : e.y > top + (KNOB_BOTTOM + shift) * s ? 1 : 0;
         set(Math.max(0, Math.min(LAST, positionRef.current + dir)));
       });
   }, []);
 
-  const W = width;
-  const H = height;
-  const font = markingFont(W * 2.2);
-  const yOf = (n: number) => (TOP + (n / LAST) * (BOTTOM - TOP)) * H;
-  const slotW = Math.max(6, W * 0.14);
-  const slotX = SLOT_X * W;
-  const handleW = W * 0.42;
-  const handleH = Math.max(13, H * 0.07);
-
   return (
     <GestureDetector gesture={pan}>
-      <View style={[styles.plate, { width: W, height: H }]}>
-        <View
-          style={[
-            styles.slot,
-            {
-              left: slotX - slotW / 2,
-              width: slotW,
-              top: (TOP - 0.04) * H,
-              height: (BOTTOM - TOP + 0.08) * H,
-            },
-          ]}
-        />
-        {POSITIONS.map((label, n) => (
-          <React.Fragment key={label}>
-            <View style={[styles.gate, { left: slotX + slotW / 2, top: yOf(n) - 1.5 }]} />
-            <Text
-              style={[
-                styles.label,
-                {
-                  fontSize: font,
-                  lineHeight: font * 1.1,
-                  top: yOf(n) - font * 0.55,
-                  left: slotX + handleW / 2 + 6,
-                },
-              ]}
-            >
-              {label}
-            </Text>
-          </React.Fragment>
-        ))}
-        {/* The handle: a light-grey flap section with a darker trailing edge. */}
-        <View
-          style={[
-            styles.handle,
-            {
-              left: slotX - handleW / 2,
-              width: handleW,
-              top: yOf(position) - handleH / 2,
-              height: handleH,
-              borderTopLeftRadius: handleH * 0.5,
-              borderTopRightRadius: handleH * 0.5,
-              borderBottomLeftRadius: handleH * 0.2,
-              borderBottomRightRadius: handleH * 0.2,
-            },
-          ]}
-        >
-          <View style={[styles.trailingEdge, { height: handleH * 0.32 }]} />
-        </View>
-        <View style={[styles.title, { top: (BOTTOM + 0.09) * H }]}>
-          <Text style={[styles.titleText, { fontSize: font * 0.9, lineHeight: font }]}>FLAPS</Text>
-        </View>
-      </View>
+      <PosterPart
+        width={width}
+        height={height}
+        art={ART}
+        plate={plate}
+        parts={[{ source: knob, shift: gateY(position) - ZERO_Y }]}
+      />
     </GestureDetector>
   );
 }
-
-const styles = StyleSheet.create({
-  plate: {
-    backgroundColor: PEDESTAL.plate,
-    borderRadius: 8,
-    borderWidth: 2,
-    borderColor: PEDESTAL.plateEdge,
-    overflow: "hidden",
-  },
-  slot: {
-    position: "absolute",
-    backgroundColor: PEDESTAL.slot,
-    borderRadius: 3,
-    borderWidth: 2,
-    borderColor: PEDESTAL.slotFrame,
-  },
-  gate: {
-    position: "absolute",
-    width: 6,
-    height: 3,
-    backgroundColor: PEDESTAL.notch,
-  },
-  label: {
-    position: "absolute",
-    color: PEDESTAL.label,
-    fontWeight: "800",
-    includeFontPadding: false,
-  },
-  handle: {
-    position: "absolute",
-    backgroundColor: "#2e3032",
-    borderWidth: 1,
-    borderColor: "#5b6168",
-    overflow: "hidden",
-    elevation: 4,
-  },
-  trailingEdge: {
-    position: "absolute",
-    bottom: 0,
-    left: 0,
-    right: 0,
-    backgroundColor: "#2f3134",
-  },
-  title: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    alignItems: "center",
-  },
-  titleText: {
-    color: PEDESTAL.label,
-    fontWeight: "800",
-    includeFontPadding: false,
-  },
-});
 
 // Memoised: the game screen redraws ten times a second for the displays.
 export default React.memo(FlapsLever);

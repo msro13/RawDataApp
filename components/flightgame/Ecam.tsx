@@ -1,19 +1,26 @@
-// Engine and system readouts beside the levers, in place of the E/WD: a real
-// PFD shows none of them. Engine N1 with the reverser, the slats/flaps
-// position, memos and the L/G GEAR NOT DOWN warning.
+// The ECAM strip under the PFD, in place of the E/WD (a real PFD shows none
+// of this): the slats/flaps display, the two N1 dials and the memos, with
+// the L/G GEAR NOT DOWN warning.
 import React from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Platform, StyleSheet, Text, View, type ViewStyle } from "react-native";
 
-import { tightenDots } from "@/components/flightgame/pfd/prims";
+import { Poly, Seg, tightenDots } from "@/components/flightgame/pfd/prims";
 import { confId } from "@/sim/aircraft/aero";
+import { idleFor, leverThrust, n1ForFraction, thrustRatings } from "@/sim/aircraft/engines";
 import type { AircraftProfile, AutobrakeMode } from "@/sim/aircraft/profile";
 import type { AircraftState } from "@/sim/aircraft/state";
 import { gearNotDown } from "@/sim/aircraft/warnings";
 import { M_TO_FT } from "@/sim/units";
+import { isa } from "@/sim/world/atmosphere";
 
 export type PanelData = {
   n1Pct: number;
+  tlaN1Pct?: number; // N1 the thrust levers command (white circle); none in reverse
   reverser: number; // 0 stowed … 1 deployed
+  slatIdx: number; // surface positions on the E/WD tracks: slats 0–3, flaps 0–4
+  flapIdx: number;
+  slatTarget: number;
+  flapTarget: number;
   conf: string; // slats/flaps configuration selected
   confMoving: boolean;
   speedBrake: boolean;
@@ -25,11 +32,49 @@ export type PanelData = {
   gearNotDown: boolean;
 };
 
+// E/WD index positions: slats 18/22/27°, flaps 10/15/20/40°.
+const SLAT_STOPS = [0, 18, 22, 27];
+const FLAP_STOPS = [0, 10, 15, 20, 40];
+
+function indexOf(deg: number, stops: number[]): number {
+  if (deg <= 0) return 0;
+  for (let i = 1; i < stops.length; i++) {
+    if (deg <= stops[i]) return i - 1 + (deg - stops[i - 1]) / (stops[i] - stops[i - 1]);
+  }
+  return stops.length - 1;
+}
+
+// Slat and flap angles at a (fractional) position on the configuration ladder.
+function surfaces(p: AircraftProfile, pos: number) {
+  const rows = [{ slatsDeg: 0, flapsDeg: 0 }, ...(p.highLift?.configs ?? [])];
+  const last = rows.length - 1;
+  const i = Math.max(0, Math.min(last, Math.floor(pos)));
+  const j = Math.min(last, i + 1);
+  const f = Math.max(0, Math.min(1, pos - i));
+  return {
+    slats: rows[i].slatsDeg + f * (rows[j].slatsDeg - rows[i].slatsDeg),
+    flaps: rows[i].flapsDeg + f * (rows[j].flapsDeg - rows[i].flapsDeg),
+  };
+}
+
 // The game's runway is at sea level, so altitude is height.
 export function panelData(p: AircraftProfile, s: AircraftState): PanelData {
+  const now = surfaces(p, s.confPos);
+  const target = surfaces(p, s.confTarget);
+  let tlaN1Pct: number | undefined;
+  if (s.thrustCmd >= 0) {
+    const r = thrustRatings(p, Math.max(s.vTAS, 0), isa(-s.z).rho);
+    const T = leverThrust(p, s.thrustCmd, r);
+    tlaN1Pct = n1ForFraction(p, T / r.toga, idleFor(p, !s.onGround, s.confPos)) * 100;
+  }
   return {
     n1Pct: s.n1 * 100,
+    tlaN1Pct,
     reverser: s.reverser,
+    slatIdx: indexOf(now.slats, SLAT_STOPS),
+    flapIdx: indexOf(now.flaps, FLAP_STOPS),
+    slatTarget: indexOf(target.slats, SLAT_STOPS),
+    flapTarget: indexOf(target.flaps, FLAP_STOPS),
     conf: confId(p, s.confTarget),
     confMoving: s.confPos !== s.confTarget,
     speedBrake: s.speedbrakePos > 0.01,
@@ -44,99 +89,348 @@ export function panelData(p: AircraftProfile, s: AircraftState): PanelData {
 
 const C = {
   white: "#ffffff",
+  grey: "#9aa3ad",
   green: "#3fe05c",
   cyan: "#45d3f7",
   amber: "#ffa424",
   red: "#ff3b30",
+  line: "#2c343d",
 };
+// Dark display glass: a CSS gradient (React Native draws it with
+// experimental_backgroundImage, the web with background-image) over a solid
+// colour for anything that cannot.
+const DISPLAY = {
+  backgroundColor: "#12161b",
+  [Platform.OS === "web" ? "backgroundImage" : "experimental_backgroundImage"]:
+    "linear-gradient(180deg, #1b2027 0%, #12161b 55%, #0d1014 100%)",
+} as ViewStyle;
 const FONT = "B612Mono";
+const FONT_BOLD = "B612Mono-Bold";
+const DIVIDER = 7; // a divider line and its margins
 
-export function EngineReadout({ data }: { data: PanelData }) {
-  const rev = data.reverser > 0;
-  return (
-    <View style={styles.engine}>
-      <View style={styles.engineHead}>
-        <Text style={styles.engineLabel}>N1</Text>
-        {rev && (
-          <Text
-            style={[
-              styles.rev,
-              {
-                color: data.reverser >= 1 ? C.green : C.amber,
-                borderColor: data.reverser >= 1 ? C.green : C.amber,
-              },
-            ]}
-          >
-            REV
-          </Text>
-        )}
-      </View>
-      <Text style={styles.engineValue}>
-        {tightenDots(data.n1Pct.toFixed(1), -2.5)}
-        <Text style={styles.engineUnit}> %</Text>
-      </Text>
-    </View>
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+
+// --- Slats and flaps ---------------------------------------------------------
+
+// The E/WD slats/flaps display: the wing section, the slat track down and to
+// the left of its leading edge and the flap track down and to the right of
+// its trailing edge, a white index per lever position, the surfaces in green
+// (the target in cyan while they move) and the configuration below.
+function FlapsDisplay({ w, h, data }: { w: number; h: number; data: PanelData }) {
+  const font = Math.max(8.5, Math.min(12, h * 0.16));
+  const wingW = Math.min(w * 0.3, 34);
+  const wingL = (w - wingW) / 2;
+  const wingR = wingL + wingW;
+  const wingY = h * 0.3;
+  const lead: [number, number] = [wingL, wingY];
+  const trail: [number, number] = [wingR, wingY + 1.5];
+  const slatDx = (wingL - 8) / 3;
+  const flapDx = (w - 6 - wingR - 2) / 4;
+  const slat = (i: number): [number, number] => [wingL - 2 - i * slatDx, wingY + 2 + i * h * 0.075];
+  const flap = (i: number): [number, number] => [wingR + 2 + i * flapDx, wingY + 3 + i * h * 0.085];
+  const along = (f: (i: number) => [number, number], x: number): [number, number] => {
+    const i = Math.min(Math.floor(x), 3);
+    const [x0, y0] = f(i);
+    const [x1, y1] = f(i + 1);
+    const t = x - i;
+    return [x0 + t * (x1 - x0), y0 + t * (y1 - y0)];
+  };
+  const dot = (key: string, [x, y]: [number, number], color: string, size: number) => (
+    <View
+      key={key}
+      style={{ position: "absolute", left: x - size / 2, top: y - size / 2, width: size, height: size, backgroundColor: color }}
+    />
   );
-}
-
-export function Memos({ data }: { data: PanelData }) {
+  const surface = (key: string, from: [number, number], to: [number, number]) => (
+    <React.Fragment key={key}>
+      <Seg k={1} x1={from[0]} y1={from[1]} x2={to[0]} y2={to[1]} w={2.4} color={C.green} />
+      {dot(`${key}end`, to, C.green, 4.6)}
+    </React.Fragment>
+  );
+  const slatNow = along(slat, data.slatIdx);
+  const flapNow = along(flap, data.flapIdx);
+  const textColor = data.confMoving ? C.cyan : C.green;
+  const letter = (t: string, x: number) => (
+    <Text style={[styles.dispText, { left: x - font * 0.33, top: wingY - font * 1.45, fontSize: font * 0.9, color: C.white }]}>
+      {t}
+    </Text>
+  );
   return (
-    <View style={styles.memos}>
-      <Text style={styles.line}>
-        <Text style={{ color: C.white }}>FLAP </Text>
-        <Text style={{ color: data.confMoving ? C.cyan : C.green }}>{data.conf}</Text>
-      </Text>
-      {data.gearNotDown && <Text style={[styles.line, { color: C.red }]}>L/G GEAR NOT DOWN</Text>}
-      {data.speedBrake && <Text style={[styles.line, { color: C.green }]}>SPEED BRK</Text>}
-      {data.spoilersArmed && !data.groundSpoilers && (
-        <Text style={[styles.line, { color: C.green }]}>GND SPLRS ARMED</Text>
-      )}
-      {data.autobrake !== "OFF" && (
-        <Text style={styles.line}>
-          <Text style={{ color: C.white }}>A/BRK {data.autobrake} </Text>
-          <Text style={{ color: data.decel ? C.green : C.cyan }}>{data.decel ? "DECEL" : "ON"}</Text>
+    <View style={{ width: w, height: h }}>
+      {letter("S", slat(1.5)[0])}
+      {letter("F", flap(2.5)[0])}
+      {[1, 2, 3].map((i) => dot(`s${i}`, slat(i), C.white, 3))}
+      {[1, 2, 3, 4].map((i) => dot(`f${i}`, flap(i), C.white, 3))}
+      {data.confMoving && data.slatTarget !== data.slatIdx && dot("st", along(slat, data.slatTarget), C.cyan, 4.6)}
+      {data.confMoving && data.flapTarget !== data.flapIdx && dot("ft", along(flap, data.flapTarget), C.cyan, 4.6)}
+      {data.slatIdx > 0.02 && surface("slat", lead, slatNow)}
+      {data.flapIdx > 0.02 && surface("flap", trail, flapNow)}
+      <Poly
+        k={1}
+        w={1.4}
+        color={C.white}
+        pts={[
+          [wingL + 3, wingY - 3.2],
+          [wingR - 6, wingY - 3.2],
+          trail,
+          [wingR - 4, wingY + 3.2],
+          [wingL + 4, wingY + 3.2],
+          lead,
+        ]}
+      />
+      {data.conf !== "0" && (
+        <Text style={[styles.dispText, styles.confText, { top: wingY + h * 0.24, width: w, fontSize: font, color: textColor }]}>
+          {data.conf}
         </Text>
       )}
     </View>
   );
 }
 
+// --- N1 dials --------------------------------------------------------------
+
+// Pointer angle (degrees clockwise from straight up) for an N1 in percent:
+// 20% at lower left, over the top to 100% at upper right, then the red zone.
+const angleFor = (n1: number) => -135 + (Math.max(20, Math.min(110, n1)) - 20) * 2.25;
+const deg2rad = (d: number) => (d * Math.PI) / 180;
+
+function Dial({ w, n1, tla, reverser }: { w: number; n1: number; tla?: number; reverser: number }) {
+  const r = w * 0.38;
+  const cx = w * 0.42;
+  const cy = r + 4;
+  const line = 1.5;
+  const at = (n: number, rad: number): [number, number] => [
+    cx + rad * Math.sin(deg2rad(angleFor(n))),
+    cy - rad * Math.cos(deg2rad(angleFor(n))),
+  ];
+  const seg = (key: string, a: [number, number], b: [number, number], width: number, color: string) => (
+    <Seg key={key} k={1} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} w={width} color={color} />
+  );
+  const font = Math.max(8, Math.min(11, r * 0.5));
+  const text = n1.toFixed(1);
+  const boxH = font * 1.32;
+  const rev = reverser > 0;
+  return (
+    <View style={{ width: w, height: cy + r * 0.12 + boxH + 2 }}>
+      {/* 20 to 100%: the left and top quarters of a circle's border, which
+          run from −135° to 45°, so the scale is drawn smooth. */}
+      <View
+        style={[
+          styles.arc,
+          {
+            left: cx - r - line / 2,
+            top: cy - r - line / 2,
+            width: 2 * r + line,
+            height: 2 * r + line,
+            borderRadius: r + line / 2,
+            borderWidth: line,
+          },
+        ]}
+      />
+      {seg("a100", at(100, r), at(104, r), line, C.white)}
+      {seg("r1", at(104, r), at(107, r), 2.6, C.red)}
+      {seg("r2", at(107, r), at(110, r), 2.6, C.red)}
+      {[50, 100].map((n) => (
+        <React.Fragment key={n}>
+          {seg(`t${n}`, at(n, r), at(n, r * 0.78), line, C.white)}
+          <Text
+            style={[
+              styles.dispText,
+              {
+                left: at(n, r * 0.55)[0] - 8,
+                top: at(n, r * 0.55)[1] - font * 0.42,
+                width: 16,
+                fontSize: font * 0.72,
+                color: C.white,
+                textAlign: "center",
+              },
+            ]}
+          >
+            {n / 10}
+          </Text>
+        </React.Fragment>
+      ))}
+      {tla !== undefined && (
+        <View style={[styles.tla, { left: at(tla, r)[0] - 3, top: at(tla, r)[1] - 3 }]} />
+      )}
+      {rev && (
+        <Text
+          style={[
+            styles.dispText,
+            styles.rev,
+            {
+              left: cx - r * 0.5,
+              top: cy - r * 0.62,
+              width: r,
+              fontSize: font * 0.72,
+              color: reverser >= 1 ? C.green : C.amber,
+              borderColor: reverser >= 1 ? C.green : C.amber,
+            },
+          ]}
+        >
+          REV
+        </Text>
+      )}
+      {seg("needle", at(n1, r * 0.12), at(n1, r * 1.08), 2.2, C.green)}
+      <View
+        style={[
+          styles.readout,
+          { left: cx - r * 0.25, top: cy + r * 0.12, width: text.length * 0.65 * font + 5, height: boxH },
+        ]}
+      >
+        <Text style={[styles.dispText, { position: "relative", fontSize: font, lineHeight: boxH, color: C.green, fontFamily: FONT_BOLD }]}>
+          {tightenDots(text, -font * 0.12)}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+// --- Memos -------------------------------------------------------------------
+
+// Width of a line of B612 Mono text, allowing for glyph widths rounded up to
+// whole device pixels at small sizes.
+const textWidth = (chars: number, font: number) => chars * (0.65 * font + 0.5);
+
+function Memos({ data, font, width }: { data: PanelData; font: number; width: number }) {
+  const line = { fontSize: font, lineHeight: font * 1.32 };
+  // The warning on one line if it fits, otherwise split evenly in two.
+  const warning = textWidth(17, font) <= width ? "L/G GEAR NOT DOWN" : "L/G GEAR\nNOT DOWN";
+  return (
+    <View>
+      {data.gearNotDown && <Text style={[styles.memo, line, { color: C.red }]}>{warning}</Text>}
+      {data.speedBrake && <Text style={[styles.memo, line, { color: C.green }]}>SPEED BRK</Text>}
+      {data.spoilersArmed && !data.groundSpoilers && (
+        <Text style={[styles.memo, line, { color: C.green }]}>GND SPLRS ARMED</Text>
+      )}
+      {data.groundSpoilers && <Text style={[styles.memo, line, { color: C.green }]}>GND SPLRS</Text>}
+      {data.autobrake !== "OFF" && (
+        <Text style={[styles.memo, line]}>
+          <Text style={{ color: C.green }}>AUTO BRK {data.autobrake} </Text>
+          {data.decel && <Text style={{ color: C.green }}>DECEL</Text>}
+        </Text>
+      )}
+    </View>
+  );
+}
+
+// --- The strip ---------------------------------------------------------------
+
+export function EcamStrip({
+  width,
+  height,
+  data,
+  memos = true,
+}: {
+  width: number;
+  height: number;
+  data: PanelData;
+  memos?: boolean; // the memo column, where there is room for it
+}) {
+  const pad = 4;
+  const innerH = height - 2 * pad;
+  const flapsW = memos ? clamp(width * 0.27, 72, 104) : clamp(width * 0.42, 72, 120);
+  const dialW = memos
+    ? clamp((width * 0.35 - 14) / 2, 38, 64)
+    : Math.min(64, (width - flapsW - 2 * pad - DIVIDER - 14) / 2);
+  const n1W = dialW * 2 + 14;
+  const memoW = width - flapsW - n1W - 2 * pad - 2 * DIVIDER;
+  // The longest memo, "GND SPLRS ARMED" (15 characters), fits on one line.
+  const memoText = memoW - 3;
+  const memoFont = clamp((memoText / 15 - 0.5) / 0.65, 7, 10);
+  return (
+    <View style={[styles.strip, DISPLAY, { width, height, padding: pad }]}>
+      <FlapsDisplay w={flapsW} h={innerH} data={data} />
+      <View style={styles.divider} />
+      <View style={[styles.n1, { width: n1W }]}>
+        <Dial w={dialW} n1={data.n1Pct} tla={data.tlaN1Pct} reverser={data.reverser} />
+        <View style={styles.n1Label}>
+          <Text style={[styles.dispText, { position: "relative", fontSize: 9, color: C.white }]}>N1</Text>
+          <Text style={[styles.dispText, { position: "relative", fontSize: 9, color: C.cyan }]}>%</Text>
+        </View>
+        <Dial w={dialW} n1={data.n1Pct} tla={data.tlaN1Pct} reverser={data.reverser} />
+      </View>
+      {memos && (
+        <>
+          <View style={styles.divider} />
+          <View style={[styles.memos, { width: memoW }]}>
+            <Memos data={data} font={memoFont} width={memoText} />
+          </View>
+        </>
+      )}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  engine: {
-    minWidth: 80,
-  },
-  engineHead: {
+  strip: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
-  },
-  engineLabel: {
-    color: C.white,
-    fontFamily: FONT,
-    fontSize: 14,
-  },
-  rev: {
-    fontFamily: FONT,
-    fontSize: 11,
+    borderRadius: 8,
     borderWidth: 1,
-    paddingHorizontal: 3,
-    lineHeight: 14,
+    borderColor: "#0b0f14",
+    boxShadow: "0px 1px 0px rgba(255, 255, 255, 0.16), 0px 2px 5px rgba(0, 0, 0, 0.35)",
+    overflow: "hidden",
   },
-  engineValue: {
-    color: C.green,
-    fontFamily: FONT,
-    fontSize: 24,
+  divider: {
+    width: 1,
+    alignSelf: "stretch",
+    marginHorizontal: (DIVIDER - 1) / 2,
+    backgroundColor: C.line,
   },
-  engineUnit: {
-    color: C.cyan,
-    fontSize: 14,
+  n1: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  n1Label: {
+    alignItems: "center",
+    marginTop: -6,
   },
   memos: {
-    flexShrink: 1,
+    paddingLeft: 2,
+    justifyContent: "center",
   },
-  line: {
+  dispText: {
+    position: "absolute",
     fontFamily: FONT,
-    fontSize: 11,
-    lineHeight: 14,
+    includeFontPadding: false,
+  },
+  confText: {
+    left: 0,
+    textAlign: "center",
+    fontFamily: FONT_BOLD,
+  },
+  rev: {
+    textAlign: "center",
+    borderWidth: 1,
+  },
+  arc: {
+    position: "absolute",
+    borderLeftColor: C.white,
+    borderTopColor: C.white,
+    borderRightColor: "transparent",
+    borderBottomColor: "transparent",
+  },
+  tla: {
+    position: "absolute",
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    borderWidth: 1.3,
+    borderColor: C.white,
+  },
+  readout: {
+    position: "absolute",
+    borderWidth: 1,
+    borderColor: "#59626d",
+    borderRadius: 2,
+    backgroundColor: "#0a0c0f",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  memo: {
+    fontFamily: FONT,
+    includeFontPadding: false,
   },
 });

@@ -1,38 +1,47 @@
-import Constants from "expo-constants";
-import { useRouter } from "expo-router";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   BackHandler,
   LayoutChangeEvent,
+  Platform,
   SafeAreaView,
   StatusBar,
   StyleSheet,
   Text,
-  TouchableOpacity,
   View,
+  type ViewStyle,
 } from "react-native";
+import Constants from "expo-constants";
+import { useLocalSearchParams, useRouter } from "expo-router";
 
 import FlapsLever from "@/components/flightgame/controls/FlapsLever";
-import GearLever from "@/components/flightgame/controls/GearLever";
+import GameButtons from "@/components/flightgame/GameButtons";
+import GearLever, {
+  GearLights,
+  gearLightsHeight,
+  gearPlacardHeight,
+} from "@/components/flightgame/controls/GearLever";
+import { POSTER_PLATE } from "@/components/flightgame/controls/PosterPart";
 import Sidestick, {
   type SidestickValue,
 } from "@/components/flightgame/controls/Sidestick";
-import SpeedbrakeLever from "@/components/flightgame/controls/SpeedbrakeLever";
-import ThrustLever from "@/components/flightgame/controls/ThrustLever";
-import { EngineReadout, Memos, panelData, type PanelData } from "@/components/flightgame/Ecam";
+import SpeedbrakeLever, { speedbrakeLeverHeight } from "@/components/flightgame/controls/SpeedbrakeLever";
+import ThrustLever, { thrustLeverHeight } from "@/components/flightgame/controls/ThrustLever";
+import { EcamStrip, panelData, type PanelData } from "@/components/flightgame/Ecam";
 import PFD, { type PFDData } from "@/components/flightgame/pfd/PFD";
-import { pfdData } from "@/components/flightgame/pfd/pfdData";
 import { useGameLoop } from "@/components/flightgame/useGameLoop";
+import { pfdData } from "@/components/flightgame/pfd/pfdData";
+import { useGameSound } from "@/components/flightgame/sound/useGameSound";
 import { step } from "@/sim/aircraft/integrator";
 import { A320CEO_CFM56 } from "@/sim/aircraft/profiles/a320ceo-cfm56";
 import type { AircraftState } from "@/sim/aircraft/state";
-import { flightGameStart } from "@/sim/headless/scenarios";
+import { flightGameStart, type GameStart } from "@/sim/headless/scenarios";
 
 // The free-flight game flies the A320 of the training session: slats and
 // flaps, gear, speedbrakes, reversers and autobrake.
 const AIRCRAFT = A320CEO_CFM56;
 
 const HUD_EVERY_N_FRAMES = 6; // ~10 Hz UI refresh on a 60 Hz physics loop
+const SOUND_EVERY_N_FRAMES = 3; // 20 Hz sound updates
 const CODE_VERSION =
   (Constants.expoConfig?.extra?.gitCommit as string | undefined) ?? "dev";
 
@@ -42,32 +51,62 @@ const hudOf = (s: AircraftState): Hud => ({
   panel: panelData(AIRCRAFT, s),
 });
 
-// Width of the speedbrake and flaps levers beside the thrust quadrant
-// (narrower on small phones).
-const SPEEDBRAKE_W = [46, 50];
-const FLAPS_W = [52, 58];
-const GAP = 5;
-const PAD = 8;
-const STRIP_H = 74; // gear lever, N1 and memos under the levers (portrait)
+// Portrait: the PFD's share of the screen height.
+const PFD_SHARE = 0.59;
+// iPad: the PFD's share of the height in portrait (at most a square) and
+// of the width in landscape, from the smaller window side upwards.
+const TABLET_MIN = 600;
+const TABLET_PFD_SHARE = 0.52;
+const TABLET_PFD_SHARE_W = 0.48;
+const PAD = 4;
+const LIGHTS_GAP = 3; // between the L/G placard and the LDG GEAR lights
+const BEZEL = 5; // margin round the ECAM strip
+
+// The pedestal's top edge, in the shadow of the instrument panel.
+const SHADE = {
+  [Platform.OS === "web" ? "backgroundImage" : "experimental_backgroundImage"]:
+    "linear-gradient(180deg, rgba(0, 0, 0, 0.32) 0%, rgba(0, 0, 0, 0) 100%)",
+} as ViewStyle;
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+
+// The start from the route's parameters (dist, angle, side), if any.
+function parseStart(p: { dist?: string; angle?: string; side?: string }): GameStart | undefined {
+  if (p.dist === undefined) return undefined;
+  const num = (v: string | undefined, lo: number, hi: number, fallback: number) => {
+    const x = Number(v);
+    return Number.isFinite(x) ? clamp(x, lo, hi) : fallback;
+  };
+  return {
+    distNm: num(p.dist, 2, 20, 10),
+    angleDeg: num(p.angle, 0, 90, 0),
+    side: p.side === "L" ? "L" : "R",
+  };
+}
 
 export default function FlightGameScreen() {
   const router = useRouter();
   const [layout, setLayout] = useState({ w: 0, h: 0 });
 
   const stickRef = useRef<SidestickValue>({ x: 0, y: 0 });
-  // Level at 3,000 ft on the localizer, clean with the gear up, ground
-  // spoilers armed and autobrake LO (headless twin: a320-game-approach).
-  const stateRef = useRef<AircraftState>(flightGameStart());
-  const thrustRef = useRef<number>(stateRef.current.thrustCmd);
-  const flapsRef = useRef(0);
+  // The start chosen on the setup screen; without one, level at 3,000 ft on
+  // the localizer, clean (headless twin: a320-game-approach). Ground
+  // spoilers armed and autobrake LO either way.
+  const { dist, angle, side } = useLocalSearchParams<{ dist?: string; angle?: string; side?: string }>();
+  const start = useMemo(() => parseStart({ dist, angle, side }), [dist, angle, side]);
+  const [first] = useState(() => flightGameStart(start));
+  const stateRef = useRef<AircraftState>(first);
+  const thrustRef = useRef<number>(first.thrustCmd);
+  const flapsRef = useRef(first.flapsLever);
   const speedbrakeRef = useRef(0);
-  const gearRef = useRef(false);
-  const [gearDown, setGearDown] = useState(false);
+  const gearRef = useRef(first.gearDown);
+  const [gearDown, setGearDown] = useState(first.gearDown);
   // Remounts the levers on reset so their graphics match the new state.
   const [controlsKey, setControlsKey] = useState(0);
   const frameCountRef = useRef(0);
+  const soundCountRef = useRef(0);
+  const [muted, setMuted] = useState(false);
+  const { update: updateSound, reset: resetSound } = useGameSound(AIRCRAFT, muted);
 
   const [hud, setHud] = useState<Hud>(() => hudOf(stateRef.current));
 
@@ -107,7 +146,11 @@ export default function FlightGameScreen() {
       if (frameCountRef.current === 0) {
         setHud(hudOf(stateRef.current));
       }
-    }, [])
+      soundCountRef.current = (soundCountRef.current + 1) % SOUND_EVERY_N_FRAMES;
+      if (soundCountRef.current === 0) {
+        updateSound(stateRef.current, SOUND_EVERY_N_FRAMES * dt);
+      }
+    }, [updateSound])
   );
 
   useEffect(() => {
@@ -116,145 +159,146 @@ export default function FlightGameScreen() {
   }, []);
 
   const onReset = useCallback(() => {
-    stateRef.current = flightGameStart();
-    thrustRef.current = stateRef.current.thrustCmd;
-    flapsRef.current = 0;
+    const s = flightGameStart(start);
+    stateRef.current = s;
+    thrustRef.current = s.thrustCmd;
+    flapsRef.current = s.flapsLever;
     speedbrakeRef.current = 0;
-    gearRef.current = false;
-    setGearDown(false);
+    gearRef.current = s.gearDown;
+    setGearDown(s.gearDown);
     setControlsKey((k) => k + 1);
-    setHud(hudOf(stateRef.current));
-  }, []);
+    setHud(hudOf(s));
+    resetSound();
+  }, [start, resetSound]);
 
   const onRootLayout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
     setLayout({ w: width, h: height });
   };
 
-  // The PFD is square, as in the cockpit. Portrait: PFD on top, the pedestal
-  // levers and the sidestick below, then the gear lever and readouts.
-  // Landscape: levers and readouts left of the PFD, sidestick and gear right.
-  const isLandscape = layout.w > layout.h;
-  const pfdSide = isLandscape
-    ? Math.min(layout.h, layout.w * 0.6)
-    : Math.min(layout.w, layout.h * 0.6);
-  // Landscape: the three levers get more room than the stick.
-  const leftW = isLandscape ? (layout.w - pfdSide) * 0.57 : layout.w;
-  const rightW = isLandscape ? layout.w - pfdSide - leftW : layout.w;
-  const leverRowH = layout.h - pfdSide - STRIP_H;
-  const narrow = (isLandscape ? leftW : layout.w) < 380 ? 0 : 1;
-  const sbW = SPEEDBRAKE_W[narrow];
-  const flapsW = FLAPS_W[narrow];
+  // Portrait: the PFD on the top 59% of the screen. Below it, on the left,
+  // the ECAM strip over the speedbrake and the thrust quadrant; on the
+  // right, the flaps and gear levers over the sidestick. Landscape: a square
+  // PFD in the middle, the same two groups either side.
+  const W = layout.w;
+  const H = layout.h;
+  const isLandscape = W > H;
+  // iPad (an iOS window at least 600 pt both ways): the same arrangement
+  // with a smaller share for the PFD, a taller ECAM strip with its memos
+  // and a larger sidestick. Narrow windows (Split View) and other
+  // platforms keep the phone layout.
+  const tablet = Platform.OS === "ios" && Math.min(W, H) >= TABLET_MIN;
+  const pfdW = isLandscape ? Math.min(H, W * (tablet ? TABLET_PFD_SHARE_W : 0.6)) : W;
+  const pfdH = isLandscape ? H : Math.round(tablet ? Math.min(W, H * TABLET_PFD_SHARE) : H * PFD_SHARE);
+  const ctrlH = isLandscape ? H : H - pfdH;
+  const leftW = Math.round(isLandscape ? (W - pfdW) * 0.6 : W * 0.53);
+  const rightW = (isLandscape ? W - pfdW : W) - leftW;
+  const stripH = Math.round(clamp(ctrlH * (isLandscape ? 0.24 : 0.2), 56, tablet ? 150 : 88));
+  const sbW = Math.round(leftW * 0.37);
+  const thrW = leftW - sbW;
+  // iPad landscape: the levers as tall as their width allows, the column
+  // centred in the height.
+  const pedH =
+    tablet && isLandscape
+      ? Math.min(ctrlH - stripH, Math.round(Math.max(thrustLeverHeight(thrW), speedbrakeLeverHeight(sbW))))
+      : ctrlH - stripH;
+  // The top row is as tall as the gear column (the L/G placard with the
+  // LDG GEAR lights tucked under it); the rest is the sidestick's.
+  const flapsW = Math.round(rightW * 0.57);
+  const gearW = rightW - flapsW;
+  const placardH = gearPlacardHeight(gearW);
+  const lightsH = gearLightsHeight(gearW - 2 * PAD);
+  const topH = Math.round(placardH + LIGHTS_GAP + lightsH);
+  const stickZoneH = ctrlH - topH;
+  const stickSize = Math.max(80, Math.min(rightW - 2 * PAD, stickZoneH - 2 * PAD));
 
-  const leverW = isLandscape
-    ? clamp(leftW - sbW - flapsW - 2 * GAP - 2 * PAD, 110, 150)
-    : clamp(layout.w * 0.33, 126, 150);
-  const leverH = isLandscape ? layout.h * 0.64 : Math.min(leverRowH - 16, 330);
-  const clusterW = PAD + sbW + leverW + flapsW + 2 * GAP;
-  // Portrait: the stick's touch area is the whole column right of the
-  // levers, however small the drawn stick.
-  const stickZoneW = isLandscape ? rightW : layout.w - clusterW - PAD;
-  const stickZoneH = isLandscape ? layout.h * 0.6 : leverRowH;
-  const stickSize = isLandscape
-    ? Math.min(rightW * 0.85, layout.h * 0.55)
-    : Math.min(stickZoneW - 12, layout.w * 0.5, leverRowH * 0.85);
-  const gearH = isLandscape ? Math.min(64, layout.h * 0.18) : STRIP_H - 12;
-
-  const levers = (
-    <View style={styles.cluster}>
-      <SpeedbrakeLever
-        key={`sb${controlsKey}`}
-        width={sbW}
-        height={Math.max(leverH, 120)}
-        onChange={onSpeedbrakeChange}
-      />
-      <ThrustLever
-        key={`thr${controlsKey}`}
-        width={leverW}
-        height={Math.max(leverH, 120)}
-        leverCl={AIRCRAFT.leverCl}
-        leverMct={AIRCRAFT.leverMct}
-        onChange={onThrustChange}
-        initial={thrustRef.current}
-      />
-      <FlapsLever
-        key={`fl${controlsKey}`}
-        width={flapsW}
-        height={Math.max(leverH, 120)}
-        onChange={onFlapsChange}
+  const left = (
+    <View style={{ width: leftW, height: ctrlH, justifyContent: tablet ? "center" : "flex-start" }}>
+      <View style={styles.bezel}>
+        <EcamStrip width={leftW - 2 * BEZEL} height={stripH - 2 * BEZEL} data={hud.panel} memos={isLandscape || tablet} />
+      </View>
+      <View style={styles.row}>
+        <SpeedbrakeLever key={`sb${controlsKey}`} width={sbW} height={pedH} onChange={onSpeedbrakeChange} />
+        <ThrustLever
+          key={`thr${controlsKey}`}
+          width={thrW}
+          height={pedH}
+          leverCl={AIRCRAFT.leverCl}
+          leverMct={AIRCRAFT.leverMct}
+          onChange={onThrustChange}
+          initial={thrustRef.current}
+        />
+      </View>
+    </View>
+  );
+  const right = (
+    <View style={{ width: rightW, height: ctrlH }}>
+      <View style={styles.row}>
+        <FlapsLever
+          key={`fl${controlsKey}`}
+          width={flapsW}
+          height={topH}
+          onChange={onFlapsChange}
+          initial={flapsRef.current}
+        />
+        <View style={{ width: gearW, height: topH }}>
+          <GearLever
+            width={gearW}
+            height={placardH}
+            down={gearDown}
+            warning={hud.panel.gearNotDown}
+            onChange={onGearChange}
+          />
+          <View style={styles.lights}>
+            <GearLights width={gearW - 2 * PAD} gearPos={hud.panel.gearPos} />
+          </View>
+        </View>
+      </View>
+      <Sidestick
+        size={stickSize}
+        zoneWidth={rightW}
+        zoneHeight={stickZoneH}
+        onChange={onStickChange}
+        knobMax={tablet ? 140 : undefined}
       />
     </View>
   );
-  const gear = (
-    <GearLever
-      height={gearH}
-      down={gearDown}
-      gearPos={hud.panel.gearPos}
-      warning={hud.panel.gearNotDown}
-      onChange={onGearChange}
+  // The buttons sit in the FMA's last column (AP/FD/A/THR status, blank in
+  // the game), 16.3% of the PFD's design width: reset and close, sound below.
+  const btn = clamp((0.163 * Math.min(pfdW, pfdH) - 15) / 2, 20, tablet ? 36 : 28);
+  const buttons = (
+    <GameButtons
+      size={btn}
+      muted={muted}
+      onReset={onReset}
+      onClose={() => router.back()}
+      onToggleSound={() => setMuted((m) => !m)}
     />
   );
-  const engine = <EngineReadout data={hud.panel} />;
-  const memos = <Memos data={hud.panel} />;
-  const buttons = (
-    <View style={styles.buttons}>
-      <TouchableOpacity style={styles.iconBtn} onPress={onReset} hitSlop={12}>
-        <Text style={styles.iconText}>⟲</Text>
-      </TouchableOpacity>
-      <TouchableOpacity style={styles.iconBtn} onPress={() => router.back()} hitSlop={12}>
-        <Text style={styles.iconText}>✕</Text>
-      </TouchableOpacity>
-    </View>
-  );
   const version = <Text style={styles.codeVersion}>code {CODE_VERSION}</Text>;
-  const pfdProps = { data: hud.pfd, leverMct: AIRCRAFT.leverMct };
+  const pfd = (
+    <PFD width={pfdW} height={pfdH} data={hud.pfd} leverMct={AIRCRAFT.leverMct} corner={buttons} />
+  );
 
   return (
     <SafeAreaView style={styles.safe}>
       <StatusBar hidden />
       <View style={styles.root} onLayout={onRootLayout}>
-        {layout.w > 0 &&
+        {W > 0 &&
           (isLandscape ? (
-            <View style={styles.row}>
-              <View style={[styles.side, { width: leftW }]}>
-                {levers}
-                <View style={styles.readoutsBelow}>
-                  {engine}
-                  {memos}
-                </View>
-              </View>
-              <PFD width={pfdSide} height={layout.h} {...pfdProps} />
-              <View style={[styles.side, { width: rightW }]}>
-                {buttons}
-                <Sidestick
-                  size={stickSize}
-                  zoneWidth={stickZoneW}
-                  zoneHeight={stickZoneH}
-                  onChange={onStickChange}
-                />
-                <View style={styles.gearBelow}>{gear}</View>
-                {version}
-              </View>
+            <View style={[styles.row, styles.pedestal]}>
+              {left}
+              {pfd}
+              {right}
+              {version}
             </View>
           ) : (
             <View style={styles.column}>
-              <PFD width={layout.w} height={pfdSide} {...pfdProps} />
-              <View style={styles.controls}>
-                <View style={[styles.leverRow, { height: leverRowH }]}>
-                  <View style={styles.clusterCol}>{levers}</View>
-                  <Sidestick
-                    size={stickSize}
-                    zoneWidth={stickZoneW}
-                    zoneHeight={stickZoneH}
-                    onChange={onStickChange}
-                  />
-                </View>
-                <View style={[styles.strip, { height: STRIP_H }]}>
-                  {gear}
-                  {engine}
-                  {memos}
-                </View>
-                {buttons}
+              {pfd}
+              <View style={[styles.row, styles.pedestal, styles.divider]}>
+                {left}
+                {right}
+                <View pointerEvents="none" style={[styles.shade, SHADE]} />
                 {version}
               </View>
             </View>
@@ -274,82 +318,40 @@ const styles = StyleSheet.create({
     backgroundColor: "#000",
   },
   row: {
-    flex: 1,
     flexDirection: "row",
   },
   column: {
     flex: 1,
     flexDirection: "column",
   },
-  side: {
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#111",
-  },
-  controls: {
+  pedestal: {
     flex: 1,
-    width: "100%",
-    backgroundColor: "#111",
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: "rgba(255,255,255,0.2)",
+    backgroundColor: POSTER_PLATE,
   },
-  leverRow: {
-    flexDirection: "row",
-    alignItems: "center",
+  divider: {
+    borderTopWidth: 1,
+    borderTopColor: "#2a3138",
   },
-  cluster: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: GAP,
+  bezel: {
+    padding: BEZEL,
   },
-  clusterCol: {
-    paddingLeft: PAD,
-    paddingRight: PAD,
-  },
-  strip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    paddingHorizontal: 10,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: "rgba(255,255,255,0.12)",
-  },
-  readoutsBelow: {
-    marginTop: 10,
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 10,
-    paddingHorizontal: 8,
-  },
-  gearBelow: {
-    marginTop: 12,
-  },
-  buttons: {
+  shade: {
     position: "absolute",
-    top: 10,
-    right: 12,
-    flexDirection: "row",
-    gap: 8,
+    left: 0,
+    right: 0,
+    top: 0,
+    height: 10,
   },
-  iconBtn: {
-    width: 32,
-    height: 32,
+  lights: {
+    marginTop: LIGHTS_GAP,
     alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "rgba(255,255,255,0.08)",
-    borderRadius: 16,
-  },
-  iconText: {
-    color: "#fff",
-    fontSize: 18,
-    fontWeight: "bold",
   },
   codeVersion: {
     position: "absolute",
-    right: 14,
-    top: 46,
-    color: "rgba(255,255,255,0.4)",
-    fontSize: 9,
+    right: 4,
+    bottom: 2,
+    color: "rgba(255,255,255,0.28)",
+    fontSize: 7,
     fontFamily: "Courier",
   },
 });
