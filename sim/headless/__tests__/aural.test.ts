@@ -11,6 +11,7 @@ import { step } from "../../aircraft/integrator";
 import { A320CEO_CFM56 as P } from "../../aircraft/profiles/a320ceo-cfm56";
 import type { AircraftState } from "../../aircraft/state";
 import { D2R, FT_TO_M, KT_TO_MS, MS_TO_FPM } from "../../units";
+import { casToTas } from "../../world/atmosphere";
 import { defaultILS } from "../../world/ils";
 import { SCENARIOS, gameStartPlan } from "../scenarios";
 
@@ -46,6 +47,7 @@ function hear(...legs: [AircraftState, number][]) {
   let a: AuralState = AURAL_INIT;
   const said: (Say & { t: number })[] = [];
   let crc = false;
+  const overspeed: boolean[] = []; // at the end of each leg
   let t = 0;
   for (const [s, seconds] of legs) {
     for (let i = 0; i < Math.round(seconds / DT); i++, t += DT) {
@@ -54,9 +56,13 @@ function hear(...legs: [AircraftState, number][]) {
       said.push(...out.say.map((x) => ({ ...x, t })));
       crc ||= out.crc;
     }
+    overspeed.push(a.overspeed);
   }
-  return { said, phrases: said.map((x) => x.phrase), crc };
+  return { said, phrases: said.map((x) => x.phrase), crc, overspeed };
 }
+
+// Level at a height, flying at a calibrated airspeed.
+const cruise = (ft: number, casKt: number) => at(ft, { vsFpm: 0, vTAS: casToTas(casKt * KT_TO_MS, ft * FT_TO_M) });
 
 // A descent at a steady rate, one state per step.
 function descent(fromFt: number, toFt: number, vsFpm: number, o: Partial<AircraftState> = {}) {
@@ -148,11 +154,25 @@ describe("flight game aural alerts", () => {
     ]);
   });
 
+  it("OVERSPEED above VMO + 5 kt; it stops below VMO + 4 kt", () => {
+    const vmo = P.vmoKt;
+    assert.deepEqual(hear([cruise(3000, vmo + 4.5), 1]).overspeed, [false]);
+    assert.deepEqual(
+      hear([cruise(3000, vmo + 5.5), 1], [cruise(3000, vmo + 4.5), 1], [cruise(3000, vmo + 3.5), 1], [cruise(3000, vmo + 4.5), 1]).overspeed,
+      [true, true, false, false]
+    );
+    // CAS, not TAS: the same true airspeed is below VMO + 5 kt higher up.
+    const tas = casToTas((vmo + 6) * KT_TO_MS, 1000 * FT_TO_M);
+    assert.deepEqual(hear([at(1000, { vsFpm: 0, vTAS: tas }), 1]).overspeed, [true]);
+    assert.deepEqual(hear([at(4000, { vsFpm: 0, vTAS: tas }), 1]).overspeed, [false]);
+  });
+
   it("silent after a crash", () => {
     const crashed = { crashed: true, gearDown: false, gearPos: 0, vsFpm: -3000 };
     const out = hear([at(300, { vsFpm: -700 }), DT], [at(0, crashed), 2]);
     assert.deepEqual(out.phrases, []);
     assert.equal(out.crc, false);
+    assert.deepEqual(hear([cruise(3000, P.vmoKt + 10), 1], [{ ...cruise(3000, P.vmoKt + 10), crashed: true }, 1]).overspeed, [true, false]);
   });
 
   it("established on the glideslope 2 NM out, nothing sounds", () => {
