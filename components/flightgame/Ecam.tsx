@@ -1,9 +1,11 @@
 // The ECAM strip under the PFD, in place of the E/WD (a real PFD shows none
 // of this): the slats/flaps display, the two N1 dials and the memos, with
-// the L/G GEAR NOT DOWN warning.
+// the L/G GEAR NOT DOWN warning; across the phone's width, the LDG GEAR
+// lights too.
 import React from "react";
 import { Platform, StyleSheet, Text, View, type ViewStyle } from "react-native";
 
+import { GearLights } from "@/components/flightgame/controls/GearLever";
 import { Poly, Seg, tightenDots } from "@/components/flightgame/pfd/prims";
 import { confId } from "@/sim/aircraft/aero";
 import { idleFor, leverThrust, n1ForFraction, thrustRatings } from "@/sim/aircraft/engines";
@@ -321,14 +323,47 @@ export function EcamStrip({
   height,
   data,
   memos = true,
+  gearLights = false,
 }: {
   width: number;
   height: number;
   data: PanelData;
   memos?: boolean; // the memo column, where there is room for it
+  // The full-width strip: flaps, the LDG GEAR lights, the memos, then N1 at
+  // the right.
+  gearLights?: boolean;
 }) {
   const pad = 4;
   const innerH = height - 2 * pad;
+  if (gearLights) {
+    const flapsW = clamp(width * 0.22, 72, 104);
+    const lightsW = clamp(width * 0.17, 60, 76);
+    const dialW = clamp((width * 0.26 - 14) / 2, 38, 56);
+    const n1W = dialW * 2 + 14;
+    const memoW = width - 2 * pad - flapsW - lightsW - n1W - DIVIDER - 4;
+    const memoText = memoW - 3;
+    const memoFont = clamp((memoText / 15 - 0.5) / 0.65, 7, 10);
+    return (
+      <View style={[styles.strip, DISPLAY, { width, height, padding: pad }]}>
+        <FlapsDisplay w={flapsW} h={innerH} data={data} />
+        <View style={[styles.lights, { width: lightsW }]}>
+          <GearLights width={lightsW - 4} gearPos={data.gearPos} />
+        </View>
+        <View style={styles.divider} />
+        <View style={[styles.memos, { width: memoW }]}>
+          <Memos data={data} font={memoFont} width={memoText} />
+        </View>
+        <View style={[styles.n1, { width: n1W, marginLeft: 4 }]}>
+          <Dial w={dialW} n1={data.n1Pct} tla={data.tlaN1Pct} reverser={data.reverser} />
+          <View style={styles.n1Label}>
+            <Text style={[styles.dispText, { position: "relative", fontSize: 9, color: C.white }]}>N1</Text>
+            <Text style={[styles.dispText, { position: "relative", fontSize: 9, color: C.cyan }]}>%</Text>
+          </View>
+          <Dial w={dialW} n1={data.n1Pct} tla={data.tlaN1Pct} reverser={data.reverser} />
+        </View>
+      </View>
+    );
+  }
   const flapsW = memos ? clamp(width * 0.27, 72, 104) : clamp(width * 0.42, 72, 120);
   const dialW = memos
     ? clamp((width * 0.35 - 14) / 2, 38, 64)
@@ -389,6 +424,10 @@ const styles = StyleSheet.create({
   },
   memos: {
     paddingLeft: 2,
+    justifyContent: "center",
+  },
+  lights: {
+    alignItems: "center",
     justifyContent: "center",
   },
   dispText: {

@@ -13,6 +13,7 @@ type Props = {
   // The model's lever value: 0 IDLE … 1 TOGA; negative = reverse, −1 MAX REV.
   onChange: (t: number) => void;
   initial?: number;
+  stretch?: boolean; // fill the height: a longer travel than the poster's
 };
 
 // The thrust quadrant from the A350 cockpit poster. Heights are poster
@@ -20,6 +21,8 @@ type Props = {
 // draws the levers at FLX MCT). The poster has no reverse marks; the reverse
 // range runs below 0 to MAX REV.
 const ART: Art = { w: 510, h: 816, frame: [30, 40, 480, 800] };
+// Stretched, the plate's own edges fill the box (the phone's tall column).
+const ART_TALL: Art = { ...ART, frame: [38, 120, 474, 786] };
 const TOGA_Y = 314.4;
 const IDLE_Y = 659.1;
 const DRAWN_Y = 394.8;
@@ -61,14 +64,15 @@ const gripAt = (pos: number) => (pos >= 0 ? IDLE_Y - pos * (IDLE_Y - TOGA_Y) : I
 const posAt = (y: number) =>
   y <= IDLE_Y ? Math.min(1, (IDLE_Y - y) / (IDLE_Y - TOGA_Y)) : -Math.min(1, (y - IDLE_Y) / REV_Y);
 
-function ThrustLever({ width, height, leverCl, leverMct, onChange, initial = 0 }: Props) {
+function ThrustLever({ width, height, leverCl, leverMct, onChange, initial = 0, stretch = false }: Props) {
   const [pos, setPos] = useState<number>(() => fromModel(initial));
 
   const posRef = useRef(pos);
   const startRef = useRef(pos);
   const sideRef = useRef(0);
   const scaleRef = useRef(1);
-  scaleRef.current = artFit(ART, width, height).s;
+  const art = stretch ? ART_TALL : ART;
+  scaleRef.current = artFit(art, width, height, stretch).sy;
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
 
@@ -115,11 +119,12 @@ function ThrustLever({ width, height, leverCl, leverMct, onChange, initial = 0 }
       <PosterPart
         width={width}
         height={height}
-        art={ART}
+        art={art}
         plate={plate}
         parts={[{ source: levers, shift: gripAt(pos) - DRAWN_Y }]}
+        stretch={stretch}
       >
-        {({ s, left, top }) =>
+        {({ s, sy, left, top }) =>
           // Reverse marks in the poster's style, under the 0 marks.
           [
             { y: gripAt(-REV_IDLE), label: "REV" },
@@ -132,7 +137,7 @@ function ThrustLever({ width, height, leverCl, leverMct, onChange, initial = 0 }
                   styles.mark,
                   {
                     left: left + (x - 40) * s,
-                    top: top + (y - LABEL_SIZE * 0.6) * s,
+                    top: top + y * sy - LABEL_SIZE * 0.6 * s,
                     width: 80 * s,
                     fontSize: LABEL_SIZE * s,
                     lineHeight: LABEL_SIZE * 1.2 * s,

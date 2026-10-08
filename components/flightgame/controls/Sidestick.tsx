@@ -15,6 +15,9 @@ type Props = {
   zoneHeight?: number;
   onChange: (v: SidestickValue) => void;
   knobMax?: number; // largest knob, px (larger on the iPad)
+  // A recessed panel filling the touch area instead of the round well, so
+  // the whole area reads as the stick's.
+  panel?: boolean;
 };
 
 const CENTERING_RETURN = true;
@@ -24,7 +27,7 @@ const CENTERING_RETURN = true;
 const TRAVEL_PER_SIZE = 1.0;
 const MIN_TRAVEL = 170;
 
-function Sidestick({ size, zoneWidth, zoneHeight, onChange, knobMax = 88 }: Props) {
+function Sidestick({ size, zoneWidth, zoneHeight, onChange, knobMax = 88, panel = false }: Props) {
   const [value, setValue] = useState<SidestickValue>({ x: 0, y: 0 });
 
   const travelRef = useRef(Math.max(size * TRAVEL_PER_SIZE, MIN_TRAVEL));
@@ -68,7 +71,11 @@ function Sidestick({ size, zoneWidth, zoneHeight, onChange, knobMax = 88 }: Prop
   return (
     <GestureDetector gesture={pan}>
       <View style={[styles.zone, { width: zoneWidth ?? size, height: zoneHeight ?? size }]}>
-        <View style={[styles.well, WELL, { width: size * 0.84, height: size * 0.84 }]} />
+        {panel ? (
+          <View style={styles.panel} />
+        ) : (
+          <View style={[styles.well, WELL, { width: size * 0.84, height: size * 0.84 }]} />
+        )}
         <View
           style={[
             styles.knob,
@@ -104,6 +111,15 @@ const styles = StyleSheet.create({
     borderRadius: 9999,
     borderWidth: 1,
     borderColor: "rgba(0, 0, 0, 0.35)",
+  },
+  panel: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    borderRadius: 6,
+    backgroundColor: "#4c5964",
   },
   knob: {
     alignItems: "center",

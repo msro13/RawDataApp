@@ -56,6 +56,11 @@ type Props = {
   data: PFDData;
   leverMct?: number;
   corner?: React.ReactNode; // drawn in the FMA's right-hand column
+  // Lay out as for this taller box and show its top `height`: the scales
+  // keep their length and the heading scale and DME distance move up into
+  // view (the phone, where the ECAM strip takes the bottom of the PFD's
+  // space).
+  layoutHeight?: number;
 };
 
 // A game banner (not on the real PFD): text in a box, centred on x.
@@ -104,20 +109,26 @@ function Shift({ k, dy, children }: { k: number; dy: number; children: React.Rea
   );
 }
 
-export default function PFD({ width, height, data, leverMct = A350_900.leverMct, corner }: Props) {
+export default function PFD({ width, height, data, leverMct = A350_900.leverMct, corner, layoutHeight }: Props) {
   // The canvas is 1000 units wide. When the box is taller than wide (phone
   // portrait), the PFD fills it: the canvas grows downwards, the sphere and
   // its scales move down by dy, the speed, altitude and vertical speed
   // scales get longer, and the heading scale stays at the bottom.
-  const side = Math.max(0, Math.min(width, height));
+  const layoutH = Math.max(height, layoutHeight ?? height);
+  const side = Math.max(0, Math.min(width, layoutH));
   const k = side / 1000;
-  const canvasH = height > width ? height / Math.max(k, 1e-6) : 1000;
+  const canvasH = layoutH > width ? layoutH / Math.max(k, 1e-6) : 1000;
   const dy = (canvasH - 1000) / 2;
   const cy = CY + dy;
+  // Cut off: the heading scale moves up by all but the empty margin under
+  // it (40 design units), and the DME distance drops below the speed scale,
+  // level with QNH.
+  const lift = Math.max(0, (layoutH - height) / Math.max(k, 1e-6) - 40);
+  const dmeDrop = lift > 0 ? 30 : 0;
 
   return (
     <View style={{ width, height, backgroundColor: COLORS.black, alignItems: "center", justifyContent: "center" }}>
-      <View style={{ width: side, height: canvasH * k, overflow: "hidden", backgroundColor: COLORS.black }}>
+      <View style={{ width: side, height: Math.min(canvasH * k, height), overflow: "hidden", backgroundColor: COLORS.black }}>
         <Shift k={k} dy={dy}>
           <AttitudeIndicator
             k={k}
@@ -134,7 +145,7 @@ export default function PFD({ width, height, data, leverMct = A350_900.leverMct,
             locValid={data.locValid}
             gsValid={data.gsValid}
             ilsDmeNm={data.ilsDmeNm}
-            dmeShift={dy}
+            dmeShift={dy - lift + dmeDrop}
           />
         </Shift>
         <SpeedTape
@@ -155,7 +166,7 @@ export default function PFD({ width, height, data, leverMct = A350_900.leverMct,
         />
         <AltitudeTape k={k} altFt={data.altFt} cy={cy} y0={238} y1={732 + 2 * dy} />
         <VSI k={k} vsFpm={data.vsFpm} altFt={data.altFt} cy={cy} y0={185} y1={815 + 2 * dy} />
-        <Shift k={k} dy={2 * dy}>
+        <Shift k={k} dy={2 * dy - lift}>
           <HeadingTape k={k} headingDeg={data.headingDeg} ilsCourseDeg={data.ilsCourseDeg} />
         </Shift>
         <FMA k={k} thrustLock={data.thrustLock} thrustLever={data.thrustLever} leverMct={leverMct} />

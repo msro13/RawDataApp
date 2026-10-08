@@ -50,7 +50,7 @@ export function useGameSound(p: AircraftProfile, muted: boolean) {
       auralRef.current = out.state;
       const events = prevRef.current ? soundEvents(prevRef.current, s) : {};
       prevRef.current = s;
-      sound.update(mixFor(p, s), out.say, out.crc, events);
+      sound.update(mixFor(p, s), out.say, out.crc, out.overspeed, events);
     },
     [p]
   );

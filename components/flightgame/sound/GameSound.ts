@@ -2,7 +2,8 @@
 // on the phone, the browser's own on the web. Each continuous sound is a
 // loop whose gain and rate follow the mix; the touchdown and gear locks are
 // one-shots; the callouts and alerts take turns on one voice channel, the
-// most urgent first; the repetitive chime loops while its warning lasts.
+// most urgent first; the repetitive chime loops while its warning lasts, the
+// recorded one for OVERSPEED (it covers L/G GEAR NOT DOWN's).
 import { Platform } from "react-native";
 import { Asset } from "expo-asset";
 import {
@@ -46,6 +47,7 @@ const VOICES: Record<Phrase, number> = {
 const TOUCHDOWN = require("@/assets/sound/touchdown.wav");
 const GEAR_LOCK = require("@/assets/sound/gear_lock.wav");
 const CRC = require("@/assets/sound/crc.wav");
+const OVERSPEED = require("@/assets/sound/overspeed.wav");
 
 // The most urgent first: the EGPWS, low energy, then the FWC's callouts.
 const PRIORITY: Record<Phrase, number> = {
@@ -84,7 +86,7 @@ export class GameSound {
   private loops: { name: LoopName; src: AudioBufferSourceNode; gain: GainNode }[] = [];
   private queue: (Say & { at: number })[] = [];
   private voiceFreeAt = 0;
-  private crc: AudioBufferSourceNode | null = null;
+  private chimes: Partial<Record<number, AudioBufferSourceNode>> = {}; // sounding, by sound
   private closed = false;
 
   constructor() {
@@ -108,7 +110,7 @@ export class GameSound {
 
   // Decodes every sound, then starts the loops silent.
   async load(): Promise<void> {
-    const all = [...Object.values(LOOPS), ...Object.values(VOICES), TOUCHDOWN, GEAR_LOCK, CRC];
+    const all = [...Object.values(LOOPS), ...Object.values(VOICES), TOUCHDOWN, GEAR_LOCK, CRC, OVERSPEED];
     await Promise.all(
       all.map(async (mod) => {
         // The phone's decoder reads the bundled asset; the browser fetches its URL.
@@ -129,7 +131,7 @@ export class GameSound {
     });
   }
 
-  update(mix: Mix, say: Say[], crc: boolean, events: SoundEvents): void {
+  update(mix: Mix, say: Say[], crc: boolean, overspeed: boolean, events: SoundEvents): void {
     if (this.closed || this.loops.length === 0) return;
     const now = this.ctx.currentTime;
     for (const { name, src, gain } of this.loops) {
@@ -141,17 +143,19 @@ export class GameSound {
       this.play(TOUCHDOWN, this.touchdownBus, now);
     }
     if (events.gearLock) this.play(GEAR_LOCK, this.gearBus, now);
-    this.setChime(crc, now);
+    this.setChime(OVERSPEED, overspeed, now);
+    this.setChime(CRC, crc && !overspeed, now);
     for (const s of say) {
       if (!this.queue.some((q) => q.phrase === s.phrase)) this.queue.push({ ...s, at: now });
     }
     this.speak(now);
   }
 
-  // After the game's reset: nothing left to say, the chime off.
+  // After the game's reset: nothing left to say, the chimes off.
   reset(): void {
     this.queue = [];
-    this.setChime(false, this.ctx.currentTime);
+    this.setChime(OVERSPEED, false, this.ctx.currentTime);
+    this.setChime(CRC, false, this.ctx.currentTime);
   }
 
   setMuted(muted: boolean): void {
@@ -192,19 +196,20 @@ export class GameSound {
     this.voiceFreeAt = at + this.play(VOICES[next.phrase], next.soft ? this.voiceSoft : this.voice, at) + GAP_S;
   }
 
-  private setChime(on: boolean, now: number): void {
-    if (on && !this.crc) {
-      const buffer = this.buffers.get(CRC);
+  private setChime(mod: number, on: boolean, now: number): void {
+    const sounding = this.chimes[mod];
+    if (on && !sounding) {
+      const buffer = this.buffers.get(mod);
       if (!buffer) return;
       const src = this.ctx.createBufferSource();
       src.buffer = buffer;
       src.loop = true;
       src.connect(this.chime);
       src.start(now);
-      this.crc = src;
-    } else if (!on && this.crc) {
-      this.crc.stop(now);
-      this.crc = null;
+      this.chimes[mod] = src;
+    } else if (!on && sounding) {
+      sounding.stop(now);
+      delete this.chimes[mod];
     }
   }
 }
