@@ -37,6 +37,9 @@ export type AircraftState = {
   thrustLockLever: number; // lever position when α-floor engaged
   lowEnergy: boolean; // SPEED SPEED SPEED
   flareTheta: number | null; // rad, flare-law attitude reference; null above it
+  // rad/s, pitch rate of the pitch-rate law (profiles with pitchRateLaw;
+  // absent = 0, and absent from the others' states)
+  pitchRate?: number;
 
   // Systems. Profiles without a system keep its fields at their defaults
   // (clean, gear down, everything stowed).

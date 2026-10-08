@@ -55,7 +55,7 @@ export interface AircraftProfile {
   n1UpRateHigh: number;
   n1DownRate: number;
 
-  // Sidestick shaping
+  // Sidestick shaping (pitchRateLaw has its own pitch gearing)
   stickDeadband: number;
   stickExpo: number;
   stickRate: number; // position rate limit, 1/s
@@ -82,6 +82,9 @@ export interface AircraftProfile {
   tauPitch: number; // s
   pathHoldGain: number; // 1/s
   pathCaptureDelay: number; // s
+  // C*-like pitch law with the attitude as a state (A320). Absent: the
+  // load-factor law above, α lagging its target (the A350 game's).
+  pitchRateLaw?: PitchRateLawSpec;
 
   // High angle-of-attack protection, as fractions of CL (clean values)
   clAlphaMaxFrac: number;
@@ -214,6 +217,31 @@ export interface BrakeSpec {
   autobrakeDecel: { LO: number; MED: number };
   autobrakeDelayS: { LO: number; MED: number };
   pedalDisarm: number; // pedal deflection (0..1) that disarms the autobrake
+}
+
+// Pitch normal law as the A320 flies it (C*): the sidestick demands a
+// load-factor increment, linear with deflection, flown as the steady pitch
+// rate g·Δn/V of a pull-up plus a load-factor term that weighs more as the
+// speed rises: pitch rate at low speed, load factor at high speed. With the
+// stick at neutral the attitude stays where the pilot left it while the
+// flight path catches up with it, and the integrator then holds it. Pitch
+// rate and attitude are states and α is the attitude minus the flight
+// path, so letting go cannot drop the nose. The load-factor limits and the
+// protections are the profile's usual fields.
+export interface PitchRateLawSpec {
+  // C* crossover speed (TAS, m/s). While the load factor builds, its error
+  // adds g/crossoverMs of pitch rate per g (never beyond full deflection's
+  // steady pitch rate): V/crossoverMs times the pitch-rate term, so the
+  // response is mostly pitch rate below it and load factor above it.
+  crossoverMs: number;
+  tauQ: number; // s, pitch-rate response (stands in for the short period)
+  holdGain: number; // 1/s, attitude closing on the one that holds the path
+  // 1/s, how fast α follows an α or load-factor order (autopilot, flare
+  // law, α-prot) and is kept within α-max and the load-factor limits
+  alphaGain: number;
+  // Pitch gearing after the dead band, as stickExpo (0 = linear); the
+  // touch sidestick maps the thumb linearly, so this is its only curve.
+  stickExpo: number;
 }
 
 // Flare law: below memAltFt the pitch attitude is memorised and becomes the

@@ -2,8 +2,6 @@ import React, { useMemo, useRef, useState } from "react";
 import { Image, Platform, StyleSheet, View, type ViewStyle } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 
-import { pitchCurve } from "@/components/flightgame/controls/stickCurve";
-
 export type SidestickValue = {
   x: number;
   y: number;
@@ -27,7 +25,8 @@ const CENTERING_RETURN = true;
 // knob follows the thumb one to one, so full deflection is where the knob
 // stops; a small stick (narrow phones) keeps at least MIN_TRAVEL dp so it is
 // not twitchy. Fine control near neutral comes from the flight law's
-// non-linear stick gearing.
+// non-linear stick gearing (the A320's pitchRateLaw.stickExpo), the only
+// curve on either axis, so the headless tools fly what the game flies.
 const KNOB_TRAVEL_PER_SIZE = 0.4;
 const MIN_TRAVEL = 60;
 
@@ -50,9 +49,9 @@ function Sidestick({ size, zoneWidth, zoneHeight, onChange, knobMax = 88, panel 
     const travel = Math.max(travelRef.current, 1);
     const x = Math.max(-1, Math.min(1, dx / travel));
     const y = Math.max(-1, Math.min(1, dy / travel));
-    // The knob shows where the thumb is; the command goes through the curve.
-    setValue({ x, y });
-    onChangeRef.current({ x, y: pitchCurve(y) });
+    const next = { x, y };
+    setValue(next);
+    onChangeRef.current(next);
   };
 
   // Gesture handler (not PanResponder) so the stick and thrust lever can be

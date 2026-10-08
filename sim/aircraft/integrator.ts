@@ -17,7 +17,14 @@ import {
   thrustFraction,
   thrustRatings,
 } from "./engines";
-import type { AircraftProfile, AutobrakeMode, ConfId } from "./profile";
+import type { Aero } from "./aero";
+import type {
+  AircraftProfile,
+  AutobrakeMode,
+  ConfId,
+  FlareSpec,
+  PitchRateLawSpec,
+} from "./profile";
 import type { AircraftState } from "./state";
 import { SYSTEMS_DEFAULT, systemsStep, type Systems } from "./systems";
 
@@ -67,11 +74,173 @@ const GAMMA_LIMIT = 60 * D2R;
 
 // Dead band (output rescaled to start from zero at its edge), then the
 // non-linear gearing: fine control near neutral, full authority at the stop.
-function shapeStick(p: AircraftProfile, v: number): number {
+function shapeStick(p: AircraftProfile, v: number, expo = p.stickExpo): number {
   const a = Math.abs(clamp(v, -1, 1));
   if (a < p.stickDeadband) return 0;
   const x = (Math.sign(v) * (a - p.stickDeadband)) / (1 - p.stickDeadband);
-  return (1 - p.stickExpo) * x + p.stickExpo * x * x * x;
+  return (1 - expo) * x + expo * x * x * x;
+}
+
+type AoaLimits = ReturnType<typeof aoaLimitsFor>;
+
+// Flare-law attitude reference: memorised at memAltFt in a descent, then
+// below rampAltFt moved toward targetDeg; none above memAltFt.
+function flareReference(
+  fl: FlareSpec,
+  s: AircraftState,
+  heightFt: number,
+  takeoffConf: boolean,
+  dt: number
+): number | null {
+  if (heightFt > fl.memAltFt) return null;
+  if (s.flareTheta === null) {
+    return s.gamma < 0 && !takeoffConf ? s.gamma + s.alpha : null;
+  }
+  if (heightFt <= fl.rampAltFt) {
+    return moveToward(s.flareTheta, fl.targetDeg * D2R, fl.rampRateDegS * D2R * dt);
+  }
+  return s.flareTheta;
+}
+
+// α-prot: the stick commands α between α_prot (neutral) and α_max (full
+// aft). A speed-trend term lowers α while decelerating (damps the phugoid
+// and anticipates), and a washout lowers it at high pitch attitudes.
+function alphaProtOrder(
+  p: AircraftProfile,
+  ae: Aero,
+  lim: AoaLimits,
+  stickY: number,
+  vDotKt: number,
+  thetaDeg: number
+): number {
+  return Math.min(
+    lim.alphaMax,
+    lim.alphaProt +
+      (stickY >= 0
+        ? stickY * (lim.alphaMax - lim.alphaProt)
+        : stickY * (lim.alphaProt - ae.alpha0)) +
+      p.alphaProtSpeedDampDegPerKts * vDotKt * D2R -
+      Math.max(0, thetaDeg - p.alphaProtPitchWashoutDeg) * D2R
+  );
+}
+
+type PitchRateInputs = {
+  s: AircraftState;
+  ae: Aero;
+  lim: AoaLimits;
+  qS: number;
+  W: number;
+  v: number;
+  phi: number;
+  stickY: number; // shaped
+  nRef: number; // load factor that holds the path
+  nRefBefore: number; // the same at the previous step's bank
+  fwdAuthority: number; // share of the push left by the HSP
+  hspG: number | null; // nose-up load factor the HSP adds; null when off
+  alphaOrder: number | null; // α-prot's α order
+  nzOrder: number | null; // the autopilot's or the flare law's load factor
+  holdPath: boolean; // neutral stick holds the path (bank within 33°)
+  thetaMaxDeg: number;
+  dt: number;
+};
+
+// One step of the C*-like law (see PitchRateLawSpec). The pitch rate lags
+// its command by tauQ and integrates into the attitude; α is the attitude
+// minus the flight path, so the lift (and the path) follows the attitude
+// over the aircraft's own path lag (≈1.3 s clean at 230 kt, ≈2.2 s in
+// CONF 3 at 150 kt), as on the aircraft. Every loop closes on where the
+// attitude and α settle once the pitch rate dies away (θ + q·tauQ), which
+// makes each of them first order: no overshoot after a release.
+function pitchRateLaw(
+  p: AircraftProfile,
+  law: PitchRateLawSpec,
+  c: PitchRateInputs
+): { pitchRate: number; theta: number; gammaRef: number } {
+  const { s, ae, lim, qS, W, v } = c;
+  const g = PHYS.g;
+  const theta = s.gamma + s.alpha;
+  const q0 = s.pitchRate ?? 0;
+  const nz = ((s.alpha - ae.alpha0) * ae.cla * qS) / W;
+  const gammaDot = (g * (nz * Math.cos(c.phi) - Math.cos(s.gamma))) / v;
+  // α for a load factor, never beyond α-max. At a constant load factor it
+  // moves against the dynamic pressure, whose relative rate is qsTrend.
+  const alphaFor = (n: number) =>
+    ae.alpha0 + Math.min((n * W) / Math.max(qS, 1), lim.clMax) / ae.cla;
+  const qsTrend = (2 * s.vDot) / v;
+  const alphaRef = alphaFor(c.nRef);
+  // How fast the 1 g α moves, with the speed and with the bank (the turn
+  // compensation): the attitude that holds the path moves with it, so the
+  // pitch rate is fed it directly.
+  const alphaRefTrend =
+    (alphaRef - ae.alpha0) * ((c.nRef / c.nRefBefore - 1) / c.dt - qsTrend);
+  const thetaP = theta + q0 * law.tauQ;
+  const alphaP = s.alpha + (q0 - gammaDot) * law.tauQ;
+  // Pitch rate that takes α to a target: the path's rate plus the closure.
+  const toAlpha = (target: number) => gammaDot + law.alphaGain * (target - alphaP);
+  const toTheta = (target: number) => law.holdGain * (target - thetaP);
+
+  // The flight path the attitude leads to once α is back to the 1 g value.
+  let gammaRef = thetaP - alphaRef;
+  let qCmd: number;
+  if (c.alphaOrder !== null) {
+    qCmd = toAlpha(c.alphaOrder);
+  } else if (c.nzOrder !== null) {
+    const n = c.hspG === null ? c.nzOrder : Math.max(c.nzOrder, c.nRef + c.hspG);
+    const target = alphaFor(n);
+    qCmd = toAlpha(target) - (target - ae.alpha0) * qsTrend;
+  } else {
+    // C*: the stick's load-factor increment (linear, as the load-factor
+    // law) asks for the steady pitch rate g·Δn/V of a pull-up, plus the
+    // load-factor error weighted g/V_co, which brings the load factor in
+    // faster as speed rises. That term only ever adds to the demand (on a
+    // release it would pitch the nose back: the C* dropback), and never
+    // beyond the steady pitch rate of full deflection.
+    const dnMax = ae.nzMax - c.nRef;
+    const dnMin = (ae.nzMin - c.nRef) * c.fwdAuthority;
+    let dn = c.stickY >= 0 ? c.stickY * dnMax : -c.stickY * dnMin;
+    if (c.hspG !== null) dn = Math.max(dn, c.hspG);
+    const err = dn - (nz - c.nRef);
+    const lead =
+      (g / law.crossoverMs) *
+      (dn > 0 ? Math.max(0, err) : dn < 0 ? Math.min(0, err) : 0);
+    qCmd = clamp((g * dn) / v + lead, (g * dnMin) / v, (g * dnMax) / v) + alphaRefTrend;
+    if (dn === 0 && c.holdPath) {
+      // Neutral: hold the path the attitude led to, through the attitude
+      // that flies it at 1 g (corrected for pitch and for bank up to 33°).
+      // Just released, that is the attitude itself; as the speed decays the
+      // nose rises to hold the path (no speed stability), as on the aircraft.
+      gammaRef = s.gammaRef;
+      qCmd += toTheta(gammaRef + alphaRef);
+    } else if (dn === 0) {
+      // Beyond 33° of bank the compensation stops at its 33° value: α goes
+      // to it and the path drops unless the pilot pulls. Back within 33°,
+      // the path it has then is held.
+      qCmd = toAlpha(alphaRef) - (alphaRef - ae.alpha0) * qsTrend;
+    }
+  }
+
+  // Pitch-attitude protection: thetaProtGPerDeg of load factor per degree
+  // left to θ_max (θ_min), as a pitch rate, so it fades to zero at the
+  // limit and reverses beyond. Then α between the α of the load-factor
+  // limits (α-max at most). A limit owns the path while it acts.
+  const qPerDeg = (g * p.thetaProtGPerDeg) / v;
+  const thetaPDeg = thetaP * R2D;
+  const qLimited = clamp(
+    clamp(
+      qCmd,
+      qPerDeg * (p.thetaMin * R2D - thetaPDeg),
+      qPerDeg * (c.thetaMaxDeg - thetaPDeg)
+    ),
+    toAlpha(alphaFor(ae.nzMin)),
+    toAlpha(alphaFor(ae.nzMax))
+  );
+  if (qLimited !== qCmd) gammaRef = thetaP - alphaRef;
+  // α never beyond α-max in normal law, whatever the lag left over.
+  const q = Math.min(
+    lag(q0, qLimited, law.tauQ, c.dt),
+    (s.gamma + lim.alphaMax - theta) / c.dt
+  );
+  return { pitchRate: q, theta: theta + q * c.dt, gammaRef };
 }
 
 // The stick position moves at a limited rate, so grabbing or releasing it
@@ -129,9 +298,10 @@ function airStep(
   const cla = ae.cla;
   const lim = aoaLimitsFor(ae);
 
+  const law = p.pitchRateLaw;
   const stickPos = rateLimitStick(p, s, i, dt);
   const stickX = shapeStick(p, stickPos.stickX);
-  const stickY = shapeStick(p, stickPos.stickY);
+  const stickY = shapeStick(p, stickPos.stickY, law?.stickExpo);
   const thetaDeg = (s.gamma + s.alpha) * R2D;
 
   // --- High-speed protection (VMO/MMO, anticipating on acceleration) ---
@@ -143,11 +313,14 @@ function airStep(
   const hsp = s.hsp ? predictedKt > 0 : predictedKt > p.hspTriggerKt;
 
   // --- High-AoA protection: latch at α_prot, exit on a deliberate push ---
+  // The pitch-rate law measures the push on the stick itself, not on its
+  // geared command: the FCOM's "more than 8° forward" is half its travel.
+  const exitStick = law ? stickPos.stickY : stickY;
   let alphaProt = s.alphaProt || s.alpha > lim.alphaProt;
   let protExitTimer = alphaProt && stickY < 0 ? s.protExitTimer + dt : 0;
   if (
     alphaProt &&
-    (stickY < p.protExitStick ||
+    (exitStick < p.protExitStick ||
       (protExitTimer >= p.protExitDelay && s.alpha < lim.alphaMax))
   ) {
     alphaProt = false;
@@ -225,74 +398,16 @@ function airStep(
   const rollRate = lag(s.rollRate, rollRateCmd, p.rollTau, dt);
   const phi = clamp(s.phi + rollRate * dt, -p.phiMaxClean, p.phiMaxClean);
 
-  // --- Pitch law: load-factor demand around a path-holding reference ---
+  // --- Pitch law ---
   // Neutral stick holds the flight path: 1 g corrected for pitch attitude
   // and for bank up to 33° (beyond that the pilot must pull).
-  const nRef =
-    Math.cos(s.gamma) / Math.cos(Math.min(Math.abs(phi), p.phiHold));
+  const pathNz = (bank: number) =>
+    Math.cos(s.gamma) / Math.cos(Math.min(Math.abs(bank), p.phiHold));
+  const nRef = pathNz(phi);
   const fwdAuthority = hsp
     ? clamp(1 - predictedKt / p.hspFwdFadeKt, 0, 1)
     : 1;
-  let nzCmd =
-    nRef +
-    (stickY >= 0
-      ? stickY * (ae.nzMax - nRef)
-      : stickY * (nRef - ae.nzMin) * fwdAuthority);
-  // Flight-path memory: captured once the pitch stick has been neutral for
-  // a moment, restored while bank is within 33° (stands in for the C*
-  // integrator).
   const pitchNeutralTime = stickY === 0 ? s.pitchNeutralTime + dt : 0;
-  const pathMemory =
-    pitchNeutralTime > p.pathCaptureDelay && !alphaProt && !hsp;
-  let gammaRef = pathMemory ? s.gammaRef : s.gamma;
-  if (pathMemory && Math.abs(phi) <= p.phiHold + 0.5 * D2R) {
-    nzCmd += (p.pathHoldGain * (gammaRef - s.gamma) * v) / PHYS.g;
-  }
-  // Flare law: below memAltFt in a descent the attitude is memorised and
-  // the stick moves the attitude around it; below rampAltFt the reference
-  // sinks toward targetDeg, so a neutral stick lowers the nose.
-  let flareTheta = s.flareTheta;
-  const fl = p.flare;
-  if (i.ap) {
-    // The autopilot flies the path; the flare law stays out.
-    nzCmd = i.ap.nz;
-    gammaRef = s.gamma;
-    flareTheta = null;
-  } else if (fl) {
-    if (heightFt > fl.memAltFt) flareTheta = null;
-    else if (flareTheta === null) {
-      if (s.gamma < 0 && !sys.takeoffConf) flareTheta = s.gamma + s.alpha;
-    } else if (heightFt <= fl.rampAltFt) {
-      flareTheta = moveToward(flareTheta, fl.targetDeg * D2R, fl.rampRateDegS * D2R * dt);
-    }
-    if (flareTheta !== null) {
-      const thetaCmdDeg = (flareTheta + stickY * fl.stickDeg * D2R) * R2D;
-      nzCmd = nRef + fl.gainGPerDeg * (thetaCmdDeg - thetaDeg);
-      gammaRef = s.gamma;
-    }
-  }
-  if (hsp) {
-    nzCmd = Math.max(
-      nzCmd,
-      nRef + Math.min(p.hspMaxG, p.hspGainGPerKt * predictedKt)
-    );
-  }
-  if (alphaProt) {
-    // The stick commands α between α_prot (neutral) and α_max (full aft).
-    // A speed-trend term lowers α while decelerating (damps the phugoid and
-    // anticipates), and a washout lowers it at high pitch attitudes.
-    const alphaCmd = Math.min(
-      lim.alphaMax,
-      lim.alphaProt +
-        (stickY >= 0
-          ? stickY * (lim.alphaMax - lim.alphaProt)
-          : stickY * (lim.alphaProt - ae.alpha0)) +
-        p.alphaProtSpeedDampDegPerKts * vDotKt * D2R -
-        Math.max(0, thetaDeg - p.alphaProtPitchWashoutDeg) * D2R
-    );
-    nzCmd = ((alphaCmd - ae.alpha0) * cla * qS) / W;
-  }
-
   // Pitch-attitude protection: nose-up authority fades over the last 5° to
   // θ_max (reduced near VLS) and reverses beyond it; same for nose-down.
   const vlsKt =
@@ -304,22 +419,112 @@ function airStep(
       0,
       p.thetaLowSpeedReductionDeg
     );
-  const nzAttitude = clamp(
-    nzCmd,
-    nRef - p.thetaProtGPerDeg * (thetaDeg - p.thetaMin * R2D),
-    nRef + p.thetaProtGPerDeg * (thetaMaxDeg - thetaDeg)
-  );
-  if (nzAttitude !== nzCmd) gammaRef = s.gamma; // the limit owns the path
-  nzCmd = nzAttitude;
-  const nz = clamp(nzCmd, ae.nzMin, ae.nzMax);
+  // Flare law: below memAltFt in a descent the attitude is memorised and
+  // the stick moves the attitude around it; below rampAltFt the reference
+  // sinks toward targetDeg, so a neutral stick lowers the nose.
+  let flareTheta = s.flareTheta;
+  const fl = p.flare;
+  let gammaRef: number;
+  let alpha: number;
+  let pitchRate = 0;
+  if (law) {
+    // The autopilot's load factor, or the flare law's (the autopilot flies
+    // the path; the flare law stays out), replaces the stick's C* demand.
+    let nzOrder: number | null = null;
+    if (i.ap) {
+      nzOrder = i.ap.nz;
+      flareTheta = null;
+    } else if (fl) {
+      flareTheta = flareReference(fl, s, heightFt, sys.takeoffConf, dt);
+      if (flareTheta !== null) {
+        const thetaCmdDeg = (flareTheta + stickY * fl.stickDeg * D2R) * R2D;
+        nzOrder = nRef + fl.gainGPerDeg * (thetaCmdDeg - thetaDeg);
+      }
+    }
+    const pitch = pitchRateLaw(p, law, {
+      s,
+      ae,
+      lim,
+      qS,
+      W,
+      v,
+      phi,
+      stickY,
+      nRef,
+      nRefBefore: pathNz(s.phi),
+      fwdAuthority,
+      hspG: hsp ? Math.min(p.hspMaxG, p.hspGainGPerKt * predictedKt) : null,
+      alphaOrder: alphaProt
+        ? alphaProtOrder(p, ae, lim, stickY, vDotKt, thetaDeg)
+        : null,
+      nzOrder,
+      holdPath: Math.abs(phi) <= p.phiHold + 0.5 * D2R,
+      thetaMaxDeg,
+      dt,
+    });
+    pitchRate = pitch.pitchRate;
+    gammaRef = pitch.gammaRef;
+    alpha = pitch.theta - s.gamma;
+  } else {
+    // Load-factor demand around a path-holding reference.
+    let nzCmd =
+      nRef +
+      (stickY >= 0
+        ? stickY * (ae.nzMax - nRef)
+        : stickY * (nRef - ae.nzMin) * fwdAuthority);
+    // Flight-path memory: captured once the pitch stick has been neutral for
+    // a moment, restored while bank is within 33° (stands in for the C*
+    // integrator).
+    const pathMemory =
+      pitchNeutralTime > p.pathCaptureDelay && !alphaProt && !hsp;
+    gammaRef = pathMemory ? s.gammaRef : s.gamma;
+    if (pathMemory && Math.abs(phi) <= p.phiHold + 0.5 * D2R) {
+      nzCmd += (p.pathHoldGain * (gammaRef - s.gamma) * v) / PHYS.g;
+    }
+    if (i.ap) {
+      // The autopilot flies the path; the flare law stays out.
+      nzCmd = i.ap.nz;
+      gammaRef = s.gamma;
+      flareTheta = null;
+    } else if (fl) {
+      flareTheta = flareReference(fl, s, heightFt, sys.takeoffConf, dt);
+      if (flareTheta !== null) {
+        const thetaCmdDeg = (flareTheta + stickY * fl.stickDeg * D2R) * R2D;
+        nzCmd = nRef + fl.gainGPerDeg * (thetaCmdDeg - thetaDeg);
+        gammaRef = s.gamma;
+      }
+    }
+    if (hsp) {
+      nzCmd = Math.max(
+        nzCmd,
+        nRef + Math.min(p.hspMaxG, p.hspGainGPerKt * predictedKt)
+      );
+    }
+    if (alphaProt) {
+      nzCmd =
+        ((alphaProtOrder(p, ae, lim, stickY, vDotKt, thetaDeg) - ae.alpha0) *
+          cla *
+          qS) /
+        W;
+    }
 
-  // α that delivers nz, never beyond α_max. A feed-forward on the speed
-  // trend cancels the response lag so the flight path really is held.
-  let targetAlpha =
-    ae.alpha0 + Math.min((nz * W) / Math.max(qS, 1), lim.clMax) / cla;
-  targetAlpha -= p.tauPitch * 2 * (targetAlpha - ae.alpha0) * (s.vDot / v);
-  targetAlpha = Math.min(targetAlpha, lim.alphaMax);
-  const alpha = lag(s.alpha, targetAlpha, p.tauPitch, dt);
+    const nzAttitude = clamp(
+      nzCmd,
+      nRef - p.thetaProtGPerDeg * (thetaDeg - p.thetaMin * R2D),
+      nRef + p.thetaProtGPerDeg * (thetaMaxDeg - thetaDeg)
+    );
+    if (nzAttitude !== nzCmd) gammaRef = s.gamma; // the limit owns the path
+    nzCmd = nzAttitude;
+    const nz = clamp(nzCmd, ae.nzMin, ae.nzMax);
+
+    // α that delivers nz, never beyond α_max. A feed-forward on the speed
+    // trend cancels the response lag so the flight path really is held.
+    let targetAlpha =
+      ae.alpha0 + Math.min((nz * W) / Math.max(qS, 1), lim.clMax) / cla;
+    targetAlpha -= p.tauPitch * 2 * (targetAlpha - ae.alpha0) * (s.vDot / v);
+    targetAlpha = Math.min(targetAlpha, lim.alphaMax);
+    alpha = lag(s.alpha, targetAlpha, p.tauPitch, dt);
+  }
 
   // --- Forces ---
   const speedBrakes =
@@ -340,7 +545,10 @@ function airStep(
   const vTAS = Math.max(0, s.vTAS + vDot * dt);
   let gamma = clamp(s.gamma + gammaDot * dt, -GAMMA_LIMIT, GAMMA_LIMIT);
   const psi = wrap2pi(s.psi + psiDot * dt);
-  const theta = gamma + alpha;
+  // The pitch-rate law integrates the attitude, and α is what the path
+  // leaves of it; the load-factor law integrates α.
+  const theta = law ? s.gamma + alpha : gamma + alpha;
+  const alphaOut = law ? theta - gamma : alpha;
 
   // Low-energy alert: slow, decelerating and without thrust coming.
   const le = p.lowEnergy;
@@ -382,7 +590,7 @@ function airStep(
     psi,
     phi,
     theta,
-    alpha,
+    alpha: alphaOut,
     mass: s.mass,
     thrustCmd: lever,
     n1,
@@ -404,6 +612,7 @@ function airStep(
     flareTheta: onGround ? null : flareTheta,
     ...sys,
     landed: onGround,
+    ...(law ? { pitchRate } : {}),
   };
 }
 
@@ -527,6 +736,8 @@ function groundStep(
     flareTheta: null,
     ...sys,
     landed: onGround && s.landed,
+    // The rotation's pitch rate carries into the pitch-rate law at lift-off.
+    ...(p.pitchRateLaw ? { pitchRate: (theta - s.theta) / dt } : {}),
   };
 }
 
@@ -620,6 +831,7 @@ export function trimState(p: AircraftProfile, r: TrimRequest): {
       flareTheta: null,
       ...sys,
       landed: false,
+      ...(p.pitchRateLaw ? { pitchRate: 0 } : {}),
     },
     lever,
   };
@@ -676,5 +888,6 @@ export function groundState(p: AircraftProfile, r: GroundRequest = {}): Aircraft
     autobrakeSel: autobrake,
     flexFrac: r.flexFrac ?? 0,
     landed: false,
+    ...(p.pitchRateLaw ? { pitchRate: 0 } : {}),
   };
 }
