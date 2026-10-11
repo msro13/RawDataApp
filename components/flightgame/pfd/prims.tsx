@@ -148,12 +148,17 @@ export function FillTri({
 
 // Monospaced fonts give the decimal point a full character cell. Pull the
 // characters on either side of each point closer, as on the real display.
-export function tightenDots(text: string, letterSpacing: number): React.ReactNode {
-  if (!text.includes(".")) return text;
+// `marks` can add other narrow marks, such as the colon of a time.
+export function tightenDots(text: string, letterSpacing: number, marks = "."): React.ReactNode {
+  const next = (from: number) => {
+    for (let j = from; j < text.length; j++) if (marks.includes(text[j])) return j;
+    return -1;
+  };
+  if (next(0) < 0) return text;
   const out: React.ReactNode[] = [];
   let i = 0;
   while (i < text.length) {
-    const j = text.indexOf(".", i);
+    const j = next(i);
     if (j < 0) {
       out.push(text.slice(i));
       break;
