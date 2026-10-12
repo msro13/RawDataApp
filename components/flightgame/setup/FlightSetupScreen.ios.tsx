@@ -1,8 +1,8 @@
 // The approach setup on iOS: the same choices as FlightSetupScreen.tsx, with
 // SwiftUI wheel pickers for the distance and the intercept angle, a
 // segmented control for the side, and Liquid Glass panels over a dark
-// backdrop. The chart is the shared ApproachChart. On the iPad (a window
-// 900 pt wide or more) the chart and the controls sit side by side.
+// backdrop. The map is the shared NavDisplay. On the iPad (a window 900 pt
+// wide or more) the map and the controls sit side by side.
 import React, { useMemo, useState } from "react";
 import { LayoutChangeEvent, StatusBar, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -12,7 +12,7 @@ import { Host, Picker, Text as SwiftText } from "@expo/ui/swift-ui";
 import { clipped, disabled, frame, labelsHidden, pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
 
 import { Glass, GlassButton } from "@/components/ios/Glass";
-import ApproachChart from "@/components/flightgame/setup/ApproachChart";
+import NavDisplay from "@/components/flightgame/setup/NavDisplay";
 import { A320CEO_CFM56 } from "@/sim/aircraft/profiles/a320ceo-cfm56";
 import { gameStartPlan, type GameStart } from "@/sim/headless/scenarios";
 import { M_TO_FT, NM_TO_M } from "@/sim/units";
@@ -83,11 +83,11 @@ export default function FlightSetupScreen() {
         <Glass scheme="dark" radius={28} style={styles.chartGlass}>
           <View style={styles.chart} onLayout={onChartLayout}>
             {chart.w > 0 && (
-              <ApproachChart
+              <NavDisplay
                 width={chart.w}
                 height={chart.h}
                 start={start}
-                headingDeg={plan.headingDeg}
+                plan={plan}
                 runwayId={RUNWAY_ID}
                 gsInterceptNm={GS_INTERCEPT_NM}
               />
@@ -211,7 +211,7 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     borderCurve: "continuous",
     overflow: "hidden",
-    backgroundColor: "#0a1019",
+    backgroundColor: "#000",
   },
   panel: {
     padding: 16,

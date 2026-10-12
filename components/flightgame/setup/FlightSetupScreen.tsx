@@ -1,7 +1,7 @@
 // Before the flight game: where to start the approach. The pilot picks the
 // distance on final where the aircraft joins the localizer (2–20 NM) and the
 // intercept angle (0°, established, to 90°) with the platform's own pickers,
-// and the side to join from; the chart shows the result.
+// and the side to join from; the navigation display shows the result.
 import React, { useMemo, useState } from "react";
 import {
   LayoutChangeEvent,
@@ -16,7 +16,7 @@ import {
 import { Picker } from "@react-native-picker/picker";
 import { useRouter } from "expo-router";
 
-import ApproachChart from "@/components/flightgame/setup/ApproachChart";
+import NavDisplay from "@/components/flightgame/setup/NavDisplay";
 import { A320CEO_CFM56 } from "@/sim/aircraft/profiles/a320ceo-cfm56";
 import { gameStartPlan, type GameStart } from "@/sim/headless/scenarios";
 import { M_TO_FT, NM_TO_M } from "@/sim/units";
@@ -87,11 +87,11 @@ export default function FlightSetupScreen() {
 
       <View style={styles.chartCard} onLayout={onChartLayout}>
         {chart.w > 0 && (
-          <ApproachChart
+          <NavDisplay
             width={chart.w}
             height={chart.h}
             start={start}
-            headingDeg={plan.headingDeg}
+            plan={plan}
             runwayId={RUNWAY_ID}
             gsInterceptNm={GS_INTERCEPT_NM}
           />
@@ -197,7 +197,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: C.edge,
     overflow: "hidden",
-    backgroundColor: "#0a1019",
+    backgroundColor: "#000",
   },
   panel: {
     margin: 12,
