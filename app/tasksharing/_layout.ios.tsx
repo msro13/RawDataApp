@@ -22,7 +22,7 @@ export default function TaskSharingLayout() {
       <Stack.Screen
         name="index"
         options={{
-          title: "A350 procedures",
+          title: "Task Sharing",
           headerLargeTitle: true,
           headerLargeTitleShadowVisible: false,
           headerLargeStyle: { backgroundColor: "transparent" },

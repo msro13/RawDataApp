@@ -983,7 +983,7 @@ export const flightPhases: FlightPhase[] = [
   {
     id: "after-start",
     name: "After Start",
-    icon: "checkmark.engine.combustion",
+    icon: "checkmark.circle",
     sections: [
       {
         id: "as-main",
@@ -1229,7 +1229,7 @@ export const flightPhases: FlightPhase[] = [
   {
     id: "before-takeoff",
     name: "Before Takeoff",
-    icon: "arrow.up.right",
+    icon: "list.bullet.clipboard",
     sections: [
       {
         id: "bto-main",
@@ -1647,7 +1647,7 @@ export const flightPhases: FlightPhase[] = [
   {
     id: "descent-prep",
     name: "Descent Preparation",
-    icon: "arrow.down.forward",
+    icon: "map",
     sections: [
       {
         id: "dp-main",
