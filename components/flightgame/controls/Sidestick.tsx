@@ -1,6 +1,8 @@
-import React, { useMemo, useRef, useState } from "react";
+import React, { useCallback, useMemo } from "react";
 import { Image, Platform, StyleSheet, View, type ViewStyle } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import Animated, { useAnimatedStyle, useSharedValue } from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
 
 export type SidestickValue = {
   x: number;
@@ -20,55 +22,72 @@ type Props = {
   panel?: boolean;
 };
 
-const CENTERING_RETURN = true;
-// Thumb travel (dp) for full deflection on each axis: from the middle of the
-// touch area to just inside its edge, so a thumb that starts in the middle
-// reaches the stop before it runs off the panel. Fine control near neutral
-// comes from the flight model's stick shaping (stickExpo). A tiny area keeps
-// some travel, so the stick is not twitchy.
-const REACH = 0.85;
-const MIN_TRAVEL = 40;
+// Thumb travel (dp) from neutral to the stop on each axis, measured from
+// where the thumb lands. It is fixed, not a share of the touch area: with a
+// travel of half the panel, a thumb landing off-centre ran out of panel (or
+// screen) before the stop. Fine control near neutral comes from the flight
+// model's stick shaping (stickExpo). A small area shortens it to fit.
+const TRAVEL = 64;
+const MIN_TRAVEL = 32;
+const REACH = 0.85; // largest share of the half area
+
+// Where neutral is on one axis, for the thumb at `at`: past the stop it
+// follows the thumb, so moving back comes off the stop at once, with no dead
+// travel.
+function follow(origin: number, at: number, travel: number): number {
+  "worklet";
+  return Math.max(at - travel, Math.min(at + travel, origin));
+}
 
 function Sidestick({ size, zoneWidth, zoneHeight, onChange, knobMax = 88, panel = false }: Props) {
-  const [value, setValue] = useState<SidestickValue>({ x: 0, y: 0 });
-
-  const travel = (zone: number | undefined) => Math.max(((zone ?? size) / 2) * REACH, MIN_TRAVEL);
-  const travelRef = useRef({ x: travel(zoneWidth), y: travel(zoneHeight) });
-  travelRef.current = { x: travel(zoneWidth), y: travel(zoneHeight) };
-  const onChangeRef = useRef(onChange);
-  onChangeRef.current = onChange;
-
-  const update = (dx: number, dy: number, released: boolean) => {
-    if (released && CENTERING_RETURN) {
-      const next = { x: 0, y: 0 };
-      setValue(next);
-      onChangeRef.current(next);
-      return;
-    }
-    const x = Math.max(-1, Math.min(1, dx / travelRef.current.x));
-    const y = Math.max(-1, Math.min(1, dy / travelRef.current.y));
-    const next = { x, y };
-    setValue(next);
-    onChangeRef.current(next);
-  };
+  // The stick moves on the UI thread, so the knob follows the thumb even
+  // while the JS thread runs the simulation and draws the displays; the
+  // model gets each new deflection. Released, it springs back to neutral.
+  const x = useSharedValue(0);
+  const y = useSharedValue(0);
+  const ox = useSharedValue(0);
+  const oy = useSharedValue(0);
+  const travel = (zone: number | undefined) => Math.max(Math.min(TRAVEL, ((zone ?? size) / 2) * REACH), MIN_TRAVEL);
+  const tx = travel(zoneWidth);
+  const ty = travel(zoneHeight);
+  const emit = useCallback((sx: number, sy: number) => onChange({ x: sx, y: sy }), [onChange]);
 
   // Gesture handler (not PanResponder) so the stick and thrust lever can be
   // held at the same time: PanResponder allows only one responder app-wide.
   const pan = useMemo(
     () =>
       Gesture.Pan()
-        .runOnJS(true)
         .minDistance(0)
-        .onBegin(() => update(0, 0, false))
-        .onUpdate((e) => update(e.translationX, e.translationY, false))
-        .onFinalize(() => update(0, 0, true)),
-    []
+        .onBegin(() => {
+          "worklet";
+          ox.set(0);
+          oy.set(0);
+        })
+        .onUpdate((e) => {
+          "worklet";
+          ox.set(follow(ox.get(), e.translationX, tx));
+          oy.set(follow(oy.get(), e.translationY, ty));
+          const nx = (e.translationX - ox.get()) / tx;
+          const ny = (e.translationY - oy.get()) / ty;
+          if (nx === x.get() && ny === y.get()) return;
+          x.set(nx);
+          y.set(ny);
+          scheduleOnRN(emit, nx, ny);
+        })
+        .onFinalize(() => {
+          "worklet";
+          x.set(0);
+          y.set(0);
+          scheduleOnRN(emit, 0, 0);
+        }),
+    [tx, ty, emit, x, y, ox, oy]
   );
 
   const knobOffset = size * 0.4;
   const knobSize = Math.max(56, Math.min(knobMax, size * 0.46));
-  const knobX = value.x * knobOffset;
-  const knobY = value.y * knobOffset;
+  const knobStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: x.get() * knobOffset }, { translateY: y.get() * knobOffset }],
+  }));
 
   return (
     <GestureDetector gesture={pan}>
@@ -78,17 +97,12 @@ function Sidestick({ size, zoneWidth, zoneHeight, onChange, knobMax = 88, panel 
         ) : (
           <View style={[styles.well, WELL, { width: size * 0.84, height: size * 0.84 }]} />
         )}
-        <View
-          style={[
-            styles.knob,
-            { width: knobSize, height: knobSize, transform: [{ translateX: knobX }, { translateY: knobY }] },
-          ]}
-        >
+        <Animated.View style={[styles.knob, { width: knobSize, height: knobSize }, knobStyle]}>
           <Image
             source={require("@/components/flightgame/controls/sidestick.png")}
             style={{ width: "100%", height: "100%", resizeMode: "contain" }}
           />
-        </View>
+        </Animated.View>
       </View>
     </GestureDetector>
   );
