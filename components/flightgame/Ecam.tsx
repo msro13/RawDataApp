@@ -1,7 +1,7 @@
 // The ECAM strip under the PFD, in place of the E/WD (a real PFD shows none
 // of this): the slats/flaps display, the two N1 dials and the memos, with
-// the L/G GEAR NOT DOWN warning; across the phone's width, the LDG GEAR
-// lights too.
+// the L/G GEAR NOT DOWN and OVER SPEED warnings; across the phone's width,
+// the LDG GEAR lights too.
 import React from "react";
 import { Platform, StyleSheet, Text, View, type ViewStyle } from "react-native";
 
@@ -11,7 +11,7 @@ import { confId } from "@/sim/aircraft/aero";
 import { idleFor, leverThrust, n1ForFraction, thrustRatings } from "@/sim/aircraft/engines";
 import type { AircraftProfile, AutobrakeMode } from "@/sim/aircraft/profile";
 import type { AircraftState } from "@/sim/aircraft/state";
-import { gearNotDown } from "@/sim/aircraft/warnings";
+import { gearNotDown, type OverspeedLimit } from "@/sim/aircraft/warnings";
 import { M_TO_FT } from "@/sim/units";
 import { isa } from "@/sim/world/atmosphere";
 
@@ -32,6 +32,7 @@ export type PanelData = {
   decel: boolean; // autobrake braking
   gearPos: number;
   gearNotDown: boolean;
+  overspeed: OverspeedLimit | null; // the OVER SPEED warning and its limit
 };
 
 // E/WD index positions: slats 18/22/27°, flaps 10/15/20/40°.
@@ -59,8 +60,9 @@ function surfaces(p: AircraftProfile, pos: number) {
   };
 }
 
-// The game's runway is at sea level, so altitude is height.
-export function panelData(p: AircraftProfile, s: AircraftState): PanelData {
+// The game's runway is at sea level, so altitude is height. overspeed: the
+// OVER SPEED warning, which keeps its own memory (sim/aircraft/warnings.ts).
+export function panelData(p: AircraftProfile, s: AircraftState, overspeed: OverspeedLimit | null = null): PanelData {
   const now = surfaces(p, s.confPos);
   const target = surfaces(p, s.confTarget);
   let tlaN1Pct: number | undefined;
@@ -86,6 +88,7 @@ export function panelData(p: AircraftProfile, s: AircraftState): PanelData {
     decel: s.autobrakeActive,
     gearPos: s.gearPos,
     gearNotDown: gearNotDown(p, s, -s.z * M_TO_FT),
+    overspeed,
   };
 }
 
@@ -294,12 +297,27 @@ function Dial({ w, n1, tla, reverser }: { w: number; n1: number; tla?: number; r
 // whole device pixels at small sizes.
 const textWidth = (chars: number, font: number) => chars * (0.65 * font + 0.5);
 
+// An ECAM line: the label, dots, the value, at least 15 characters wide (the
+// memo column's width); on two lines if it does not fit.
+function dotted(label: string, value: string, font: number, width: number): string {
+  const n = Math.max(15, label.length + value.length + 1);
+  const one = label + ".".repeat(n - label.length - value.length) + value;
+  return textWidth(one.length, font) <= width ? one : `${label}\n${value.padStart(n - 1, ".")}`;
+}
+
 function Memos({ data, font, width }: { data: PanelData; font: number; width: number }) {
   const line = { fontSize: font, lineHeight: font * 1.32 };
   // The warning on one line if it fits, otherwise split evenly in two.
   const warning = textWidth(17, font) <= width ? "L/G GEAR NOT DOWN" : "L/G GEAR\nNOT DOWN";
+  const os = data.overspeed;
   return (
     <View>
+      {os && (
+        <>
+          <Text style={[styles.memo, line, { color: C.red }]}>OVER SPEED</Text>
+          <Text style={[styles.memo, line, { color: C.cyan }]}>{dotted(`-${os.limit}`, os.value, font, width)}</Text>
+        </>
+      )}
       {data.gearNotDown && <Text style={[styles.memo, line, { color: C.red }]}>{warning}</Text>}
       {data.speedBrake && <Text style={[styles.memo, line, { color: C.green }]}>SPEED BRK</Text>}
       {data.spoilersArmed && !data.groundSpoilers && (

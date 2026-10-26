@@ -21,17 +21,20 @@ type Props = {
 };
 
 const CENTERING_RETURN = true;
-// Thumb travel (dp) for full deflection: twice the stick's radius, so small
-// thumb movements give small commands. A small stick (narrow phones) keeps
-// the travel of a 170 dp one, so it is no more sensitive.
-const TRAVEL_PER_SIZE = 1.0;
-const MIN_TRAVEL = 170;
+// Thumb travel (dp) for full deflection on each axis: from the middle of the
+// touch area to just inside its edge, so a thumb that starts in the middle
+// reaches the stop before it runs off the panel. Fine control near neutral
+// comes from the flight model's stick shaping (stickExpo). A tiny area keeps
+// some travel, so the stick is not twitchy.
+const REACH = 0.85;
+const MIN_TRAVEL = 40;
 
 function Sidestick({ size, zoneWidth, zoneHeight, onChange, knobMax = 88, panel = false }: Props) {
   const [value, setValue] = useState<SidestickValue>({ x: 0, y: 0 });
 
-  const travelRef = useRef(Math.max(size * TRAVEL_PER_SIZE, MIN_TRAVEL));
-  travelRef.current = Math.max(size * TRAVEL_PER_SIZE, MIN_TRAVEL);
+  const travel = (zone: number | undefined) => Math.max(((zone ?? size) / 2) * REACH, MIN_TRAVEL);
+  const travelRef = useRef({ x: travel(zoneWidth), y: travel(zoneHeight) });
+  travelRef.current = { x: travel(zoneWidth), y: travel(zoneHeight) };
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
 
@@ -42,9 +45,8 @@ function Sidestick({ size, zoneWidth, zoneHeight, onChange, knobMax = 88, panel 
       onChangeRef.current(next);
       return;
     }
-    const travel = Math.max(travelRef.current, 1);
-    const x = Math.max(-1, Math.min(1, dx / travel));
-    const y = Math.max(-1, Math.min(1, dy / travel));
+    const x = Math.max(-1, Math.min(1, dx / travelRef.current.x));
+    const y = Math.max(-1, Math.min(1, dy / travelRef.current.y));
     const next = { x, y };
     setValue(next);
     onChangeRef.current(next);

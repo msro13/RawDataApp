@@ -388,11 +388,13 @@ export function autoflightStep(
     af.holdTrackDeg = d.headingDeg;
   }
 
-  // --- Go-around: TOGA in flight with the slats or flaps out ---
+  // --- Go-around: TOGA in flight with the slats or flaps out. The FDs come
+  // on with their bars (HDG-V/S: the FPV gives way to them) ---
   if (!s.onGround && toga && s.confPos > 0 && af.phase !== "TAKEOFF" && af.phase !== "GO AROUND") {
     af.phase = "GO AROUND";
     af.fd1 = true;
     af.fd2 = true;
+    af.fcu.trkFpa = false;
     af.vertical = "SRS";
     af.lateral = "GA TRK";
     af.holdTrackDeg = d.headingDeg;

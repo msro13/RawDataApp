@@ -8,6 +8,8 @@ import { A320CEO_CFM56 } from "../aircraft/profiles/a320ceo-cfm56";
 import { characteristicSpeeds } from "../aircraft/speeds";
 import { A350_900 } from "../aircraft/profiles/a350-900";
 import type { AircraftState } from "../aircraft/state";
+import { activateApproach, initialAutoflight, type AutoflightContext } from "../autoflight/autoflight";
+import type { AutoflightState, PerfData } from "../autoflight/types";
 import { D2R, FT_TO_M, M_TO_FT, MS_TO_FPM, MS_TO_KT, NM_TO_M, PHYS, R2D } from "../units";
 import { casToTas, tasToCas } from "../world/atmosphere";
 import { computeILSAndBird, defaultILS, runwayFrame } from "../world/ils";
@@ -35,12 +37,14 @@ export function apprCorKt(headwindKt: number): number {
 // point, along its track (about a minute).
 export const INTERCEPT_LEAD_NM = 3;
 
-// Configuration by distance on a decelerated approach: clean far out,
+// Configuration by distance on a decelerated approach (FCOM PRO-NOR-SOP-18-B
+// p.536-538): clean far out, FLAPS 1 at green dot, FLAPS 2 by 2,000 ft,
+// the gear down once the flaps are at 2, FLAPS 3 and FULL once it is down,
 // landing configuration inside 4 NM.
 function configFor(distNm: number): { conf: ConfId; gearDown: boolean } {
   if (distNm >= 11) return { conf: "0", gearDown: false };
   if (distNm >= 8) return { conf: "1", gearDown: false };
-  if (distNm >= 6) return { conf: "2", gearDown: false };
+  if (distNm >= 6) return { conf: "2", gearDown: true };
   if (distNm >= 4) return { conf: "3", gearDown: true };
   return { conf: "FULL", gearDown: true };
 }
@@ -140,7 +144,9 @@ export function gameStartPlan(start: GameStart): GameStartPlan {
     ...trimmed,
     x: ix - Math.cos(track) * lead,
     y: iy - Math.sin(track) * lead,
-    spoilersArmed: true,
+    // Ground spoilers armed with the gear down (SOP p.538); autobrake set
+    // in the approach preparation.
+    spoilersArmed: gearDown,
     autobrake: "LO",
     autobrakeSel: "LO",
     ...(flown ? { windN: w.n, windE: w.e, gammaRef: groundGammaDeg * D2R } : {}),
@@ -165,15 +171,59 @@ export function gameStartPlan(start: GameStart): GameStartPlan {
 }
 
 // The flight game's start. With no choice made: the A320 level at 3,000 ft
-// on the localizer, 12 NM out, clean with the gear up, ground spoilers armed
-// and autobrake LO (as after the approach checklist).
+// on the localizer, 12 NM out, clean with the gear up and autobrake LO (as
+// after the approach checklist); the ground spoilers are armed with the
+// gear.
 export function flightGameStart(start?: GameStart): AircraftState {
   if (start) return gameStartPlan(start).state;
   return {
     ...initialState(A320CEO_CFM56),
-    spoilersArmed: true,
     autobrake: "LO",
     autobrakeSel: "LO",
+  };
+}
+
+// VAPP for the game's weight and the tower's wind: VLS in CONF FULL with
+// the gear down plus the wind correction.
+export function gameVappKt(wind?: WindSetting): number {
+  const headwindKt = wind ? windComponents(wind.fromDeg, wind.speedKt, defaultILS.runwayCourseRad * R2D).headKt : 0;
+  return targetSpeedKt("FULL", true, 1000, headwindKt);
+}
+
+// The flight game's autoflight: a raw-data approach flown by hand (FCTM
+// NO-120): AP, FDs and A/THR off, the FPV on (TRK-FPA) with the runway track
+// selected on the FCU, and the go-around altitude set. Thrust levers to TOGA
+// with the flaps out start the go-around: the FDs come on in SRS / GA TRK
+// and the A/THR arms (MAN TOGA).
+export const GAME_GA_ALT_FT = 3000;
+export function gameAutoflight(start?: GameStart): { af: AutoflightState; ctx: AutoflightContext } {
+  const vappKt = gameVappKt(start?.wind);
+  const perf: PerfData = {
+    v2Kt: vappKt + 10,
+    vappKt,
+    thrRedAglFt: 1500,
+    accAglFt: 1500,
+    gaThrRedAglFt: 1500,
+    gaAccAglFt: 1500,
+    speedLimitKt: 250,
+    speedLimitAltFt: 10_000,
+    climbKt: 250,
+    climbMach: 0.78,
+    cruiseAltFt: 30_000,
+    cruiseMach: 0.78,
+    descentKt: 250,
+    descentMach: 0.78,
+  };
+  const af = activateApproach(
+    initialAutoflight({
+      trkFpa: true,
+      headingDeg: Math.round(defaultILS.runwayCourseRad * R2D),
+      altitudeFt: GAME_GA_ALT_FT,
+    })
+  );
+  return {
+    af: { ...af, fd1: false, fd2: false },
+    ctx: { perf, env: { groundElevM: defaultILS.thresholdElevation_m }, ils: defaultILS },
   };
 }
 
@@ -320,6 +370,8 @@ function gameApproach(o: { id: string; title: string; wind?: WindSetting; seed?:
         thrust: h < 20 ? 0 : lever,
         flapsLever: flaps,
         gearDown: gear,
+        // Ground spoilers armed with the gear down (SOP p.538).
+        spoilersArmed: gear,
         speedbrakeLever,
         ap: { nz, rollRate: wind ? tracking(s) : -0.5 * s.phi },
       };
