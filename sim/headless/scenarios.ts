@@ -194,7 +194,9 @@ export function gameVappKt(wind?: WindSetting): number {
 // NO-120): AP, FDs and A/THR off, the FPV on (TRK-FPA) with the runway track
 // selected on the FCU, and the go-around altitude set. Thrust levers to TOGA
 // with the flaps out start the go-around: the FDs come on in SRS / GA TRK
-// and the A/THR arms (MAN TOGA).
+// and the A/THR arms (MAN TOGA). There is no go-around acceleration
+// altitude: SRS holds until the go-around altitude is captured, whatever
+// the height of the go-around.
 export const GAME_GA_ALT_FT = 3000;
 export function gameAutoflight(start?: GameStart): { af: AutoflightState; ctx: AutoflightContext } {
   const vappKt = gameVappKt(start?.wind);
@@ -204,7 +206,7 @@ export function gameAutoflight(start?: GameStart): { af: AutoflightState; ctx: A
     thrRedAglFt: 1500,
     accAglFt: 1500,
     gaThrRedAglFt: 1500,
-    gaAccAglFt: 1500,
+    gaAccAglFt: Number.POSITIVE_INFINITY,
     speedLimitKt: 250,
     speedLimitAltFt: 10_000,
     climbKt: 250,
