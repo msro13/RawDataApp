@@ -9,12 +9,13 @@ import { FLAPS_LEVER_CONF, type AircraftProfile } from "@/sim/aircraft/profile";
 import type { AircraftState } from "@/sim/aircraft/state";
 import { D2R, M_TO_FT, MS_TO_FPM, MS_TO_KT, R2D } from "@/sim/units";
 import { tasToCas } from "@/sim/world/atmosphere";
-import { computeILSAndBird, defaultILS, type RunwayILS } from "@/sim/world/ils";
+import { computeILSAndBird, defaultILS, flightPathAngleDeg, type RunwayILS } from "@/sim/world/ils";
 import type { AutoflightOutput } from "@/sim/autoflight/autoflight";
 import { fma } from "@/sim/autoflight/fma";
 import type { PerfData } from "@/sim/autoflight/types";
 
 import type { FmaBoxes } from "./FMA";
+import type { PfdLive } from "./live";
 import type { PFDData } from "./PFD";
 
 // accelMs2: the airspeed's rate for the speed trend, smoothed by the caller
@@ -57,6 +58,30 @@ export function pfdData(
     trackDeg: groundTrack(s) * R2D,
     driftDeg: driftAngle(s) * R2D,
   };
+}
+
+// The PFD's moving parts (see live.ts), as pfdData and autoflightData give
+// them, cheap enough for every frame; headingDeg is the state's heading
+// unwrapped by the caller.
+export function pfdLive(s: AircraftState, headingDeg: number, out?: AutoflightOutput): PfdLive {
+  const bars = out && fdBars(out);
+  return {
+    pitchDeg: s.theta * R2D,
+    bankDeg: s.phi * R2D,
+    headingDeg,
+    iasKt: tasToCas(s.vTAS, -s.z) * MS_TO_KT,
+    altFt: -s.z * M_TO_FT,
+    vsFpm: verticalSpeed(s) * MS_TO_FPM,
+    fpaDeg: flightPathAngleDeg(s),
+    driftDeg: driftAngle(s) * R2D,
+    fdPitchDeg: bars?.pitchDeg ?? 0,
+    fdBankDeg: bars?.bankDeg ?? 0,
+  };
+}
+
+// The flight director's bars show in HDG-V/S; in TRK-FPA the FPV shows.
+function fdBars(out: AutoflightOutput) {
+  return out.fd && !out.af.fcu.trkFpa ? out.fd : undefined;
 }
 
 // A320 speed scale: VMAX includes VFE and VLE; green dot clean, S with the
@@ -113,7 +138,7 @@ export function autoflightData(
     fmaBoxes[c] = texts[c] !== "" && t - next[c].since < FMA_BOX_S;
   }
   const trkFpa = out.af.fcu.trkFpa;
-  const bars = out.fd && !trkFpa ? out.fd : undefined;
+  const bars = fdBars(out);
   return {
     data: {
       fma: f,

@@ -8,7 +8,7 @@ import React from "react";
 
 import type { Fma } from "@/sim/autoflight/fma";
 
-import { Box, Seg, Txt } from "./prims";
+import { Box, sameProps, Seg, Txt } from "./prims";
 import { COLORS } from "./theme";
 
 // Which columns show a new mode (boxed for 10 s).
@@ -81,7 +81,7 @@ function ThrustColumn({ k, thrust, lock, boxed, message }: { k: number; thrust: 
   );
 }
 
-export default function FMA({ k, thrustLock, thrustLever, leverMct, fma, boxed, flashOn = true }: Props) {
+function FMA({ k, thrustLock, thrustLever, leverMct, fma, boxed, flashOn = true }: Props) {
   let content: React.ReactNode;
   if (fma) {
     content = (
@@ -118,3 +118,6 @@ export default function FMA({ k, thrustLock, thrustLever, leverMct, fma, boxed, 
     </>
   );
 }
+
+// Redrawn only when a mode or message changes.
+export default React.memo(FMA, sameProps);

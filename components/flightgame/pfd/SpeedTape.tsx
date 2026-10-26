@@ -3,13 +3,16 @@
 // characteristic speed bands are drawn on the right edge of the tape.
 import React from "react";
 import { View } from "react-native";
+import Animated, { useAnimatedStyle } from "react-native-reanimated";
 
+import { snap, type PfdLiveValue } from "./live";
 import { FillTri, Seg, Txt } from "./prims";
 import { COLORS, CY } from "./theme";
 
 type Props = {
   k: number;
-  iasKt: number;
+  live: PfdLiveValue; // the tape moves with its airspeed
+  iasKt: number; // what is drawn around
   vlsKt?: number;
   vAlphaProtKt?: number;
   vAlphaMaxKt?: number;
@@ -35,28 +38,30 @@ const STRIPE = 11;
 
 const W = X1 - X0;
 
+// A speed band on the strip (see live.ts), cut to the part drawn, lo to hi
+// (strip y).
 function Band({
   k,
   from,
   to,
-  ias,
   color,
   stripe,
   C,
-  H,
+  lo,
+  hi,
 }: {
   k: number;
   from: number;
   to: number;
-  ias: number;
   color: string;
   stripe?: string;
-  C: number; // reference line in tape coordinates
-  H: number; // tape height
+  C: number; // 0 kt in strip coordinates
+  lo: number;
+  hi: number;
 }) {
-  const yOf = (v: number) => C - (v - ias) * PX_PER_KT;
-  const top = Math.max(0, Math.min(yOf(from), yOf(to)));
-  const bottom = Math.min(H, Math.max(yOf(from), yOf(to)));
+  const yOf = (v: number) => C - v * PX_PER_KT;
+  const top = Math.max(lo, Math.min(yOf(from), yOf(to)));
+  const bottom = Math.min(hi, Math.max(yOf(from), yOf(to)));
   if (bottom <= top) return null;
   // Stripes stay attached to the speeds as the tape moves.
   const stripes: React.ReactNode[] = [];
@@ -100,39 +105,12 @@ function Band({
   );
 }
 
-// Speed trend shown from 2 kt in 10 s, as on the aircraft.
-const TREND_MIN_KT = 2;
-
-export default function SpeedTape({
-  k,
-  iasKt,
-  vlsKt,
-  vAlphaProtKt,
-  vAlphaMaxKt,
-  vmaxKt,
-  greenDotKt,
-  sKt,
-  fKt,
-  vfeNextKt,
-  speedTrendKt = 0,
-  cy = CY,
-  y0: Y0 = 253,
-  y1: Y1 = 765,
-}: Props) {
-  const H = Y1 - Y0;
-  const C = cy - Y0; // reference line in tape coordinates
-  const ias = Math.max(0, iasKt);
-  // Screen y of a speed, and whether it is on the visible part of the tape.
-  const yAt = (v: number) => cy - (v - ias) * PX_PER_KT;
-  const inView = (v: number | undefined): v is number =>
-    v !== undefined && yAt(v) > Y0 + 8 && yAt(v) < Y1 - 8;
-  // Speed trend arrow from the reference line to the speed in 10 s.
-  const trendTip = Math.max(Y0 + 4, Math.min(Y1 - 4, cy - speedTrendKt * PX_PER_KT));
-  const trendUp = speedTrendKt > 0;
-  const span = H / 2 / PX_PER_KT + 10;
+// The strip's graduations, drawn around `base` (a multiple of 10 kt) for
+// `span` kt either side. C: 0 kt in strip coordinates.
+const Strip = React.memo(function Strip({ k, base, span, C }: { k: number; base: number; span: number; C: number }) {
   const marks: React.ReactNode[] = [];
-  for (let v = Math.max(MIN_KT, Math.ceil((ias - span) / 10) * 10); v <= ias + span; v += 10) {
-    const y = C - (v - ias) * PX_PER_KT;
+  for (let v = Math.max(MIN_KT, Math.ceil((base - span) / 10) * 10); v <= base + span; v += 10) {
+    const y = C - v * PX_PER_KT;
     marks.push(<Seg key={`t${v}`} k={k} x1={101} y1={y} x2={119} y2={y} w={4} color={COLORS.white} />);
     if (v % 20 === 0) {
       marks.push(
@@ -142,6 +120,110 @@ export default function SpeedTape({
       );
     }
   }
+  return <>{marks}</>;
+});
+
+// The speed bands on the strip, as much of them as the graduations.
+const Bands = React.memo(function Bands({
+  k,
+  base,
+  span,
+  C,
+  vlsKt,
+  vAlphaProtKt,
+  vAlphaMaxKt,
+  vmaxKt,
+}: {
+  k: number;
+  base: number;
+  span: number;
+  C: number;
+  vlsKt?: number;
+  vAlphaProtKt?: number;
+  vAlphaMaxKt?: number;
+  vmaxKt?: number;
+}) {
+  const band = { k, C, lo: C - (base + span) * PX_PER_KT, hi: C - (base - span) * PX_PER_KT };
+  return (
+    <>
+      {vmaxKt !== undefined && <Band {...band} from={vmaxKt} to={vmaxKt + 400} color={COLORS.red} stripe={COLORS.black} />}
+      {vlsKt !== undefined && vAlphaProtKt !== undefined && (
+        <Band {...band} from={vAlphaProtKt} to={vlsKt} color={COLORS.amber} />
+      )}
+      {vAlphaProtKt !== undefined && vAlphaMaxKt !== undefined && (
+        <Band {...band} from={vAlphaMaxKt} to={vAlphaProtKt} color={COLORS.amber} stripe={COLORS.black} />
+      )}
+      {vAlphaMaxKt !== undefined && <Band {...band} from={0} to={vAlphaMaxKt} color={COLORS.red} />}
+    </>
+  );
+});
+
+// A band's end to a quarter knot (under a pixel), so the bands are not
+// redrawn for every flicker of VLS in turbulence.
+const fine = (kt: number | undefined) => (kt === undefined ? undefined : snap(kt, 0.25));
+
+// Speed trend shown from 2 kt in 10 s, as on the aircraft.
+const TREND_MIN_KT = 2;
+
+// The tape, redrawn only when what it shows changes (the strip around
+// another speed, a characteristic speed); the speed trend apart.
+export default function SpeedTape({ iasKt, speedTrendKt = 0, ...rest }: Props) {
+  const { k, cy = CY, y0: Y0 = 253, y1: Y1 = 765 } = rest;
+  // Speed trend arrow from the reference line to the speed in 10 s.
+  const trendTip = Math.max(Y0 + 4, Math.min(Y1 - 4, cy - speedTrendKt * PX_PER_KT));
+  const trendUp = speedTrendKt > 0;
+  return (
+    <>
+      <Tape {...rest} base={snap(Math.max(0, iasKt), 10)} />
+      {Math.abs(speedTrendKt) >= TREND_MIN_KT && (
+        <>
+          <Seg k={k} x1={122} y1={cy} x2={122} y2={trendTip + (trendUp ? 10 : -10)} w={5} color={COLORS.yellow} />
+          <FillTri
+            k={k}
+            x={122 - 10}
+            y={trendUp ? trendTip : trendTip - 16}
+            w={20}
+            h={16}
+            dir={trendUp ? "up" : "down"}
+            color={COLORS.yellow}
+          />
+        </>
+      )}
+      {/* Fixed speed reference: yellow line stubs and index. */}
+      <Seg k={k} x1={X0} y1={cy} x2={44} y2={cy} w={6} color={COLORS.yellow} />
+      <Seg k={k} x1={110} y1={cy} x2={X1} y2={cy} w={6} color={COLORS.yellow} />
+      <FillTri k={k} x={X1} y={cy - 13} w={25} h={26} dir="left" color={COLORS.yellow} />
+    </>
+  );
+}
+
+const Tape = React.memo(function Tape({
+  k,
+  live,
+  base,
+  vlsKt,
+  vAlphaProtKt,
+  vAlphaMaxKt,
+  vmaxKt,
+  greenDotKt,
+  sKt,
+  fKt,
+  vfeNextKt,
+  cy = CY,
+  y0: Y0 = 253,
+  y1: Y1 = 765,
+}: Omit<Props, "iasKt" | "speedTrendKt"> & { base: number }) {
+  const H = Y1 - Y0;
+  const C = cy - Y0; // reference line in tape coordinates
+  // The strip slides with the airspeed: at 0 kt in place.
+  const slide = useAnimatedStyle(() => ({
+    transform: [{ translateY: Math.max(0, live.get().iasKt) * PX_PER_KT * k }],
+  }));
+  // Screen y of a speed at 0 kt; the speeds beside the scale show on the
+  // visible part of the tape only.
+  const yAt = (v: number) => cy - v * PX_PER_KT;
+  const MARGIN = 8;
+  const span = H / 2 / PX_PER_KT + 20;
 
   return (
     <>
@@ -157,78 +239,77 @@ export default function SpeedTape({
           overflow: "hidden",
         }}
       >
-        {marks}
-        {vmaxKt !== undefined && (
-          <Band k={k} C={C} H={H} from={vmaxKt} to={vmaxKt + 400} ias={ias} color={COLORS.red} stripe={COLORS.black} />
-        )}
-        {vlsKt !== undefined && vAlphaProtKt !== undefined && (
-          <Band k={k} C={C} H={H} from={vAlphaProtKt} to={vlsKt} ias={ias} color={COLORS.amber} />
-        )}
-        {vAlphaProtKt !== undefined && vAlphaMaxKt !== undefined && (
-          <Band k={k} C={C} H={H} from={vAlphaMaxKt} to={vAlphaProtKt} ias={ias} color={COLORS.amber} stripe={COLORS.black} />
-        )}
-        {vAlphaMaxKt !== undefined && <Band k={k} C={C} H={H} from={0} to={vAlphaMaxKt} ias={ias} color={COLORS.red} />}
+        <Animated.View style={[{ position: "absolute", left: 0, top: 0, width: W * k, height: H * k }, slide]}>
+          <Strip k={k} base={base} span={span} C={C} />
+          <Bands
+            k={k}
+            base={base}
+            span={span}
+            C={C}
+            vlsKt={fine(vlsKt)}
+            vAlphaProtKt={fine(vAlphaProtKt)}
+            vAlphaMaxKt={fine(vAlphaMaxKt)}
+            vmaxKt={fine(vmaxKt)}
+          />
+        </Animated.View>
       </View>
 
       <Seg k={k} x1={12} y1={Y0} x2={172} y2={Y0} w={5} color={COLORS.tapeEdge} />
       <Seg k={k} x1={12} y1={Y1} x2={172} y2={Y1} w={5} color={COLORS.tapeEdge} />
 
       {/* Characteristic speeds beside the scale: VFE of the next flaps
-          position (amber =), green dot, S and F. */}
-      {inView(vfeNextKt) && (
-        <>
-          <Seg k={k} x1={X1 - 4} y1={yAt(vfeNextKt) - 6} x2={X1 + 18} y2={yAt(vfeNextKt) - 6} w={4} color={COLORS.amber} />
-          <Seg k={k} x1={X1 - 4} y1={yAt(vfeNextKt) + 6} x2={X1 + 18} y2={yAt(vfeNextKt) + 6} w={4} color={COLORS.amber} />
-        </>
-      )}
-      {inView(greenDotKt) && (
-        <View
-          pointerEvents="none"
-          style={{
-            position: "absolute",
-            left: (X1 + 4) * k,
-            top: (yAt(greenDotKt) - 11) * k,
-            width: 22 * k,
-            height: 22 * k,
-            borderRadius: 11 * k,
-            borderWidth: 5 * k,
-            borderColor: COLORS.green,
-          }}
-        />
-      )}
-      {[
-        { v: sKt, label: "S" },
-        { v: fKt, label: "F" },
-      ].map(({ v, label }) =>
-        inView(v) ? (
-          <React.Fragment key={label}>
-            <Seg k={k} x1={X1 - 2} y1={yAt(v)} x2={X1 + 10} y2={yAt(v)} w={4} color={COLORS.green} />
-            <Txt k={k} x={X1 + 12} y={yAt(v)} size={30} color={COLORS.green}>
-              {label}
-            </Txt>
-          </React.Fragment>
-        ) : null
-      )}
-
-      {Math.abs(speedTrendKt) >= TREND_MIN_KT && (
-        <>
-          <Seg k={k} x1={122} y1={cy} x2={122} y2={trendTip + (trendUp ? 10 : -10)} w={5} color={COLORS.yellow} />
-          <FillTri
-            k={k}
-            x={122 - 10}
-            y={trendUp ? trendTip : trendTip - 16}
-            w={20}
-            h={16}
-            dir={trendUp ? "up" : "down"}
-            color={COLORS.yellow}
-          />
-        </>
-      )}
-
-      {/* Fixed speed reference: yellow line stubs and index. */}
-      <Seg k={k} x1={X0} y1={cy} x2={44} y2={cy} w={6} color={COLORS.yellow} />
-      <Seg k={k} x1={110} y1={cy} x2={X1} y2={cy} w={6} color={COLORS.yellow} />
-      <FillTri k={k} x={X1} y={cy - 13} w={25} h={26} dir="left" color={COLORS.yellow} />
+          position (amber =), green dot, S and F. They slide with the tape,
+          seen along the tape only. */}
+      <View
+        pointerEvents="none"
+        style={{
+          position: "absolute",
+          left: 0,
+          top: (Y0 + MARGIN) * k,
+          width: (X1 + 60) * k,
+          height: (H - 2 * MARGIN) * k,
+          overflow: "hidden",
+        }}
+      >
+        <Animated.View
+          style={[{ position: "absolute", left: 0, top: -(Y0 + MARGIN) * k, width: (X1 + 60) * k, height: 1000 * k }, slide]}
+        >
+          {vfeNextKt !== undefined && (
+            <>
+              <Seg k={k} x1={X1 - 4} y1={yAt(vfeNextKt) - 6} x2={X1 + 18} y2={yAt(vfeNextKt) - 6} w={4} color={COLORS.amber} />
+              <Seg k={k} x1={X1 - 4} y1={yAt(vfeNextKt) + 6} x2={X1 + 18} y2={yAt(vfeNextKt) + 6} w={4} color={COLORS.amber} />
+            </>
+          )}
+          {greenDotKt !== undefined && (
+            <View
+              pointerEvents="none"
+              style={{
+                position: "absolute",
+                left: (X1 + 4) * k,
+                top: (yAt(greenDotKt) - 11) * k,
+                width: 22 * k,
+                height: 22 * k,
+                borderRadius: 11 * k,
+                borderWidth: 5 * k,
+                borderColor: COLORS.green,
+              }}
+            />
+          )}
+          {[
+            { v: sKt, label: "S" },
+            { v: fKt, label: "F" },
+          ].map(({ v, label }) =>
+            v !== undefined ? (
+              <React.Fragment key={label}>
+                <Seg k={k} x1={X1 - 2} y1={yAt(v)} x2={X1 + 10} y2={yAt(v)} w={4} color={COLORS.green} />
+                <Txt k={k} x={X1 + 12} y={yAt(v)} size={30} color={COLORS.green}>
+                  {label}
+                </Txt>
+              </React.Fragment>
+            ) : null
+          )}
+        </Animated.View>
+      </View>
     </>
   );
-}
+});

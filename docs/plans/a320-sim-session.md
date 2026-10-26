@@ -136,6 +136,7 @@ content/a320/   procedures · atc · nav · scenario · panels (poster hotspot m
 5. **No whole-tree re-renders.**
    - Each display subscribes to the store at its own rate: PFD/ND/3D view 60 Hz, ECAM 10 Hz, MCDU on change.
    - Static and moving layers are memoised.
+   - Flight game (decided 26 Oct 2026): the PFD's moving parts (attitude, scales, FPV, FD bars, V/S needle) move every frame on the UI thread from a Reanimated shared value, shown between the last two 60 Hz simulation steps so they move evenly at any refresh rate; each scale is a strip drawn around its last value and slid to the live one. The rest of the PFD and the ECAM strip refresh at 10 Hz and redraw only what changed (`components/flightgame/pfd/live.ts`).
 
 **Rendering.**
 - Instruments and overlays: `react-native-svg`, which renders as DOM SVG on web. If profiling shows SVG can't hold 60 fps, the PFD/ND fall back to Skia.

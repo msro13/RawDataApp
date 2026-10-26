@@ -6,7 +6,7 @@ import React from "react";
 import { Platform, StyleSheet, Text, View, type ViewStyle } from "react-native";
 
 import { GearLights } from "@/components/flightgame/controls/GearLever";
-import { Poly, Seg, tightenDots } from "@/components/flightgame/pfd/prims";
+import { Poly, sameProps, Seg, tightenDots } from "@/components/flightgame/pfd/prims";
 import { confId } from "@/sim/aircraft/aero";
 import { idleFor, leverThrust, n1ForFraction, thrustRatings } from "@/sim/aircraft/engines";
 import type { AircraftProfile, AutobrakeMode } from "@/sim/aircraft/profile";
@@ -336,7 +336,7 @@ function Memos({ data, font, width }: { data: PanelData; font: number; width: nu
 
 // --- The strip ---------------------------------------------------------------
 
-export function EcamStrip({
+function Strip({
   width,
   height,
   data,
@@ -414,6 +414,9 @@ export function EcamStrip({
     </View>
   );
 }
+
+// Redrawn only when what it shows changes.
+export const EcamStrip = React.memo(Strip, sameProps);
 
 const styles = StyleSheet.create({
   strip: {
