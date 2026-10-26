@@ -110,6 +110,14 @@ describe("flight game start", () => {
     );
     assert.equal(ga.af.fcu.trkFpa, false, "HDG-V/S: FD bars, no FPV");
     assert.ok(ga.fd && ga.fd.pitchDeg > s.theta * R2D + 3, `FD pitch ${ga.fd?.pitchDeg}° (nose up)`);
+    // SRS whatever the height: on the glideslope at 2,600 ft and level at
+    // 3,000 ft (CONF 1), and it holds.
+    for (const d of [8, 10]) {
+      const high = plan(d).state;
+      let o = autoflightStep(P, af, high, crew(1), ctx, 1 / 60);
+      for (let k = 0; k < 60; k++) o = autoflightStep(P, o.af, high, crew(1), ctx, 1 / 60);
+      assert.equal(o.af.vertical, "SRS", `${d} NM`);
+    }
     // Clean, TOGA is no go-around.
     const clean = plan(15).state;
     assert.equal(autoflightStep(P, af, clean, crew(1), ctx, 1 / 60).fd, undefined);
