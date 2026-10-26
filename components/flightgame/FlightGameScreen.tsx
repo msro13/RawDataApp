@@ -3,13 +3,13 @@ import {
   BackHandler,
   LayoutChangeEvent,
   Platform,
-  SafeAreaView,
   StatusBar,
   StyleSheet,
   Text,
   View,
   type ViewStyle,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import Constants from "expo-constants";
 import { useLocalSearchParams, useRouter } from "expo-router";
 

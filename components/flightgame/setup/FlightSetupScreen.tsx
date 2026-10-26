@@ -8,13 +8,13 @@ import React, { useMemo, useState } from "react";
 import {
   LayoutChangeEvent,
   Platform,
-  SafeAreaView,
   StatusBar,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { Picker } from "@react-native-picker/picker";
 import { useRouter } from "expo-router";
 
