@@ -134,8 +134,8 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     left: 0,
-    borderRadius: 6,
-    backgroundColor: "#4c5964",
+    borderRadius: 18,
+    backgroundColor: "rgba(84, 98, 110, 0.6)",
   },
   knob: {
     alignItems: "center",
