@@ -6,6 +6,9 @@
   [LibriTTS](https://www.openslr.org/60/) (Zen et al., 2019), licensed
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The clips are trimmed,
   filtered and level-matched by `scripts/sound/voices.py`.
-- **Everything else** (engine, airflow, buffet, runway, reverse and hydraulic
+- **Engine** (`engine.wav`): the app owner's own A320 cabin recording at approach
+  thrust (`scripts/sound/recordings/a320_engine.m4a`), woven into a seamless loop
+  by `scripts/sound/engine.py`.
+- **Everything else** (airflow, buffet, runway, reverse and hydraulic
   loops; touchdown, gear lock; the repetitive chime) is synthesised by
   `scripts/sound/synth.py`.
