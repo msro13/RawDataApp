@@ -9,6 +9,7 @@ import { tasToCas } from "../world/atmosphere";
 import { computeILSAndBird, defaultILS, type RunwayILS } from "../world/ils";
 import type { AircraftProfile } from "./profile";
 import type { AircraftState } from "./state";
+import { verticalSpeed } from "./kinematics";
 import { gearNotDown } from "./warnings";
 
 // Radio height callouts, ft. Operators choose them (pin programming); these
@@ -102,7 +103,7 @@ export function auralStep(
   };
 
   const airborne = !s.onGround;
-  const vsFpm = s.vTAS * Math.sin(s.gamma) * MS_TO_FPM;
+  const vsFpm = verticalSpeed(s) * MS_TO_FPM;
   const casKt = tasToCas(s.vTAS, -s.z) * MS_TO_KT;
 
   // EGPWS, one alert at a time by priority. Mode 1: sinking too fast for

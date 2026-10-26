@@ -1,7 +1,8 @@
 // Before the flight game: where to start the approach. The pilot picks the
 // distance on final where the aircraft joins the localizer (2–20 NM) and the
 // intercept angle (0°, established, to 90°) with the platform's own pickers,
-// and the side to join from; the navigation display shows the result.
+// the side to join from, the tower's wind and the turbulence; the navigation
+// display shows the result.
 import React, { useMemo, useState } from "react";
 import {
   LayoutChangeEvent,
@@ -17,10 +18,19 @@ import { Picker } from "@react-native-picker/picker";
 import { useRouter } from "expo-router";
 
 import NavDisplay from "@/components/flightgame/setup/NavDisplay";
+import {
+  DEFAULT_TURBULENCE,
+  DEFAULT_WIND,
+  TURBULENCE,
+  WIND_PRESETS,
+  windLabel,
+  windSummary,
+} from "@/components/flightgame/setup/weather";
 import { A320CEO_CFM56 } from "@/sim/aircraft/profiles/a320ceo-cfm56";
 import { gameStartPlan, type GameStart } from "@/sim/headless/scenarios";
 import { M_TO_FT, NM_TO_M } from "@/sim/units";
 import { defaultILS } from "@/sim/world/ils";
+import { windText, type Turbulence } from "@/sim/world/wind";
 
 const DISTANCES = Array.from({ length: 19 }, (_, i) => i + 2); // 2–20 NM
 const ANGLES = Array.from({ length: 19 }, (_, i) => i * 5); // 0–90°
@@ -55,10 +65,13 @@ export default function FlightSetupScreen() {
   const [dist, setDist] = useState(10);
   const [angle, setAngle] = useState(0);
   const [side, setSide] = useState<GameStart["side"]>("R");
+  const [windIndex, setWindIndex] = useState(DEFAULT_WIND);
+  const [turbulence, setTurbulence] = useState<Turbulence>(DEFAULT_TURBULENCE);
   const [chart, setChart] = useState({ w: 0, h: 0 });
 
-  const start: GameStart = { distNm: dist, angleDeg: angle, side };
-  const plan = useMemo(() => gameStartPlan({ distNm: dist, angleDeg: angle, side }), [dist, angle, side]);
+  const wind = useMemo(() => ({ ...WIND_PRESETS[windIndex], turbulence }), [windIndex, turbulence]);
+  const start: GameStart = { distNm: dist, angleDeg: angle, side, wind };
+  const plan = useMemo(() => gameStartPlan({ distNm: dist, angleDeg: angle, side, wind }), [dist, angle, side, wind]);
 
   const onChartLayout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
@@ -70,9 +83,14 @@ export default function FlightSetupScreen() {
       ? `Established on the localizer at ${dist} NM${plan.onGlideslope ? ", on the glideslope" : ""}`
       : `Joining the localizer at ${dist} NM from the ${side === "R" ? "right" : "left"}, ${angle}° intercept`;
   const how = `HDG ${String(plan.headingDeg).padStart(3, "0")}° · ${plan.altFt.toLocaleString("en-GB")} ft · ${confName(plan.conf, plan.gearDown)} · ${plan.casKt} kt`;
+  const turbulenceName = TURBULENCE.find((t) => t.value === turbulence)?.label.toLowerCase() ?? "no";
+  const weather = `${windSummary(wind, defaultILS.runwayCourseRad * (180 / Math.PI))} · ${turbulenceName} turbulence`;
 
   const play = () =>
-    router.push({ pathname: "/flightgame/play", params: { dist: String(dist), angle: String(angle), side } });
+    router.push({
+      pathname: "/flightgame/play",
+      params: { dist: String(dist), angle: String(angle), side, wind: windText(wind), turb: turbulence },
+    });
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -130,6 +148,37 @@ export default function FlightSetupScreen() {
           </Field>
         </View>
 
+        <View style={styles.pickers}>
+          <Field label="WIND (TOWER)">
+            <Picker
+              selectedValue={windIndex}
+              onValueChange={(v) => setWindIndex(Number(v))}
+              mode="dropdown"
+              dropdownIconColor={C.text}
+              style={styles.picker}
+              itemStyle={styles.pickerItem}
+            >
+              {WIND_PRESETS.map((w, i) => (
+                <Picker.Item key={i} label={windLabel(w)} value={i} />
+              ))}
+            </Picker>
+          </Field>
+          <Field label="TURBULENCE">
+            <Picker
+              selectedValue={turbulence}
+              onValueChange={(v) => setTurbulence(v as Turbulence)}
+              mode="dropdown"
+              dropdownIconColor={C.text}
+              style={styles.picker}
+              itemStyle={styles.pickerItem}
+            >
+              {TURBULENCE.map((t) => (
+                <Picker.Item key={t.value} label={t.label} value={t.value} />
+              ))}
+            </Picker>
+          </Field>
+        </View>
+
         <View style={[styles.sideRow, angle === 0 && styles.disabled]} pointerEvents={angle === 0 ? "none" : "auto"}>
           <Text style={styles.fieldLabel}>JOIN FROM</Text>
           <View style={styles.segment}>
@@ -149,6 +198,7 @@ export default function FlightSetupScreen() {
 
         <Text style={styles.where}>{where}</Text>
         <Text style={styles.how}>{how}</Text>
+        <Text style={styles.how}>{weather}</Text>
 
         <TouchableOpacity style={styles.start} onPress={play} activeOpacity={0.85}>
           <Text style={styles.startText}>Start approach</Text>

@@ -4,11 +4,14 @@
 // approach, TO waypoint) and the vertical display (VD) under the map.
 //
 // The route is the path the aircraft will fly, in green: ahead on its
-// heading to the localizer (INTCPT, rounded off by the turn onto it), then
+// track to the localizer (INTCPT, rounded off by the turn onto it), then
 // down the final approach course past the final approach fix (FF, where the
 // glideslope meets 3,000 ft) to the threshold (RW). The localizer course
 // outside the joining point is magenta. The range is the smallest of 10, 20
-// and 40 NM that shows the runway on the map and in the VD.
+// and 40 NM that shows the runway on the map and in the VD. In a wind the
+// map stays heading up, so the route and the track diamond lie off the
+// lubber line by the drift; the top left shows the ground speed and the
+// wind with its arrow.
 //
 // Plain views only, like the PFD (see pfd/prims.tsx). Design units: the
 // display is at least 1000 wide, sized after the photo; k converts them to
@@ -19,7 +22,7 @@ import { Text, View } from "react-native";
 import { Box, Poly, Seg, tightenDots } from "@/components/flightgame/pfd/prims";
 import { COLORS, LINE_EM, PFD_FONT } from "@/components/flightgame/pfd/theme";
 import { INTERCEPT_LEAD_NM, type GameStart, type GameStartPlan } from "@/sim/headless/scenarios";
-import { D2R, M_TO_FT, MS_TO_KT, NM_TO_M, PHYS, R2D } from "@/sim/units";
+import { D2R, KT_TO_MS, M_TO_FT, MS_TO_KT, NM_TO_M, PHYS, R2D } from "@/sim/units";
 import { defaultILS } from "@/sim/world/ils";
 
 type Props = {
@@ -108,7 +111,7 @@ type Route = {
 
 // The route in the aircraft's frame, from the start's geometry (as in
 // gameStartPlan): u is the distance out from the threshold along the final
-// approach course.
+// approach course. Built along the track, then turned heading up.
 function planRoute(start: GameStart, plan: GameStartPlan, runwayId: string, gsInterceptNm: number): Route {
   const ils = defaultILS;
   const theta = start.angleDeg * D2R;
@@ -131,8 +134,8 @@ function planRoute(start: GameStart, plan: GameStartPlan, runwayId: string, gsIn
   const path: Pt[] = [{ x: 0, y: 0 }];
   if (lead > 0) {
     // A fly-by turn, as the FMS draws it, at 25° of bank, kept inside the legs.
-    const tas = plan.state.vTAS;
-    const radius = (tas * tas) / (PHYS.g * Math.tan(TURN_BANK_DEG * D2R)) / NM_TO_M;
+    const gs = plan.groundSpeedKt * KT_TO_MS;
+    const radius = (gs * gs) / (PHYS.g * Math.tan(TURN_BANK_DEG * D2R)) / NM_TO_M;
     const t = Math.tan(theta / 2);
     const tangent = Math.min(radius * t, 0.8 * Math.min(lead, start.distNm));
     const r = tangent / t;
@@ -167,7 +170,20 @@ function planRoute(start: GameStart, plan: GameStartPlan, runwayId: string, gsIn
     { along: gsAlong, altFt: plan.altFt },
     { along: thresholdAlong, altFt: gsFt(0) },
   ];
-  return { path, join, course, threshold, runwayEnd: at(-RUNWAY_NM), waypoints, profile, thresholdAlong };
+  // Heading up: a point straight ahead on the track lies the drift to the right.
+  const cd = Math.cos(plan.driftDeg * D2R);
+  const sd = Math.sin(plan.driftDeg * D2R);
+  const turn = (p: Pt): Pt => ({ x: p.x * cd + p.y * sd, y: -p.x * sd + p.y * cd });
+  return {
+    path: path.map(turn),
+    join: turn(join),
+    course: turn(course),
+    threshold: turn(threshold),
+    runwayEnd: turn(at(-RUNWAY_NM)),
+    waypoints: waypoints.map((wp) => ({ ...wp, p: turn(wp.p) })),
+    profile,
+    thresholdAlong,
+  };
 }
 
 // ---- Layout ----
@@ -432,6 +448,29 @@ function Circle({ k, x, y, r, w, color }: { k: number; x: number; y: number; r: 
 
 // The own-aircraft symbol, yellow, its reference where the wings cross the
 // fuselage.
+// The wind arrow, pointing where the wind blows, `a` degrees clockwise from
+// straight up (the heading).
+function WindArrow({ k, x, y, a }: { k: number; x: number; y: number; a: number }) {
+  const L = 30; // half length
+  return (
+    <View
+      pointerEvents="none"
+      style={{
+        position: "absolute",
+        left: (x - L) * k,
+        top: (y - L) * k,
+        width: 2 * L * k,
+        height: 2 * L * k,
+        transform: [{ rotate: `${a}deg` }],
+      }}
+    >
+      <Seg k={k} x1={L} y1={2 * L - 2} x2={L} y2={4} w={4} color={C.green} />
+      <Seg k={k} x1={L} y1={2} x2={L - 11} y2={17} w={4} color={C.green} />
+      <Seg k={k} x1={L} y1={2} x2={L + 11} y2={17} w={4} color={C.green} />
+    </View>
+  );
+}
+
 function Aircraft({ k, x, y }: { k: number; x: number; y: number }) {
   return (
     <>
@@ -726,18 +765,21 @@ export default function NavDisplay({ width, height, start, plan, runwayId, gsInt
       );
     }
   }
-  // Track (no wind is simulated, so it equals the heading), then the
-  // yellow heading reference over it.
-  const trk = polar(cx, cy, R - 15, 0);
+  // Track, off the heading by the drift, then the yellow heading reference
+  // over it.
+  const trk = polar(cx, cy, R - 15, plan.driftDeg);
   compass.push(
     <Diamond key="trk" k={k} x={trk.x} y={trk.y} r={12} w={3.5} color={C.green} />,
     <Seg key="lubber" k={k} x1={cx} y1={cy - R - 32} x2={cx} y2={cy - R + 28} w={6} color={C.yellow} />
   );
 
   // ---- The top lines ----
-  // No wind is simulated: GS = TAS, the wind reads 000/0, and its arrow
-  // (shown from 2 kt) stays off.
+  // The wind at the aircraft (from, true, and speed), its arrow shown from
+  // 2 kt; the times on the ground speed.
   const tas = Math.round(plan.state.vTAS * MS_TO_KT);
+  const gs = Math.max(1, Math.round(plan.groundSpeedKt));
+  const windKt = Math.round(plan.windKt);
+  const windDir = windKt > 0 ? String(Math.round(plan.windFromDeg) % 360).padStart(3, "0") : "000";
   const to = route.waypoints[0];
   const toNm = Math.hypot(to.p.x, to.p.y);
   const toBrg = wrap360(Math.round(hdg + Math.atan2(to.p.x, to.p.y) * R2D));
@@ -765,9 +807,10 @@ export default function NavDisplay({ width, height, start, plan, runwayId, gsInt
           k={k}
           x={EDGE_L}
           y={LINE_Y[0]}
-          spans={[["GS", C.white, 28], sp, [String(tas), C.green, 39], sp, ["TAS", C.white, 28], sp, [String(tas), C.green, 39]]}
+          spans={[["GS", C.white, 28], sp, [String(gs), C.green, 39], sp, ["TAS", C.white, 28], sp, [String(tas), C.green, 39]]}
         />
-        <Label k={k} x={EDGE_L} y={LINE_Y[1]} spans={[["000/0", C.green, 39]]} />
+        <Label k={k} x={EDGE_L} y={LINE_Y[1]} spans={[[`${windDir}/${windKt}`, C.green, 39]]} />
+        {plan.windKt >= 2 && <WindArrow k={k} x={EDGE_L + 30} y={LINE_Y[2] + 22} a={plan.windFromDeg + 180 - hdg} />}
         <Label k={k} x={0.41 * w} y={LINE_Y[0]} align="center" spans={[[`ILS${runwayId}`, C.green, 43]]} />
         <Label
           k={k}
@@ -791,7 +834,7 @@ export default function NavDisplay({ width, height, start, plan, runwayId, gsInt
           align="right"
           spans={[[toNm < 20 ? toNm.toFixed(1) : String(Math.round(toNm)), C.green, 39], [" ", C.white, 10], ["NM", C.cyan, 28]]}
         />
-        <Label k={k} x={w - EDGE_R} y={LINE_Y[2]} align="right" spans={[[hhmm(now + (toNm / tas) * 3_600_000), C.green, 39]]} />
+        <Label k={k} x={w - EDGE_R} y={LINE_Y[2]} align="right" spans={[[hhmm(now + (toNm / gs) * 3_600_000), C.green, 39]]} />
 
         {L.vd && <VerticalDisplay k={k} vd={L.vd} range={range} route={route} altFt={plan.altFt} />}
       </View>

@@ -1,3 +1,4 @@
+import { flightPathAngle, groundTrack } from "../aircraft/kinematics";
 import type { AircraftState } from "../aircraft/state";
 
 // Same NED frame as the integrator: x = North, y = East (metres).
@@ -61,13 +62,9 @@ export function normGs(gsDeg: number): number {
   return Math.max(-1.1, Math.min(1.1, gsDeg / 0.7));
 }
 
+// The flight path angle over the ground, where the FPV sits.
 export function flightPathAngleDeg(ac: AircraftState): number {
-  // Ground speed is roughly identical to TAS v for a windless basic game
-  // vertical speed is strictly vTAS * sin(gamma)... Wait, we can just use gamma!
-  // v * cos(gamma) is horizontal ground speed.
-  const gs = Math.max(ac.vTAS * Math.cos(ac.gamma), 0.1);
-  const vs = ac.vTAS * Math.sin(ac.gamma);
-  return (Math.atan2(vs, gs) * 180) / Math.PI;
+  return (flightPathAngle(ac) * 180) / Math.PI;
 }
 
 export function normalize180(deg: number): number {
@@ -86,8 +83,7 @@ export function computeILSAndBird(
   const gsNorm = normGs(gsDeg);
   const fpaDeg = flightPathAngleDeg(ac);
 
-  // Note: aircraft 'track' in a game without wind is just heading 'psi'
-  const trackDeg = (ac.psi * 180) / Math.PI;
+  const trackDeg = (groundTrack(ac) * 180) / Math.PI;
   const birdTrackDeg = normalize180(trackDeg - selectedTrackDeg);
 
   // Compute direct slant distance to runway threshold for DME

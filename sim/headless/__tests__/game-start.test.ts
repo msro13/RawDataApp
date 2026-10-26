@@ -7,13 +7,18 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { confIndex } from "../../aircraft/aero";
+import { step } from "../../aircraft/integrator";
+import { flightPathAngle, groundSpeed, groundTrack } from "../../aircraft/kinematics";
 import { A320CEO_CFM56 as P } from "../../aircraft/profiles/a320ceo-cfm56";
-import { NM_TO_M, R2D } from "../../units";
+import { MS_TO_KT, NM_TO_M, R2D } from "../../units";
 import { computeILSAndBird, defaultILS, runwayFrame } from "../../world/ils";
-import { INTERCEPT_LEAD_NM, gameStartPlan, type GameStart } from "../scenarios";
+import { windAt, windInit, type WindSetting } from "../../world/wind";
+import { INTERCEPT_LEAD_NM, apprCorKt, gameStartPlan, type GameStart } from "../scenarios";
 
-const plan = (distNm: number, angleDeg = 0, side: GameStart["side"] = "R") =>
-  gameStartPlan({ distNm, angleDeg, side });
+const plan = (distNm: number, angleDeg = 0, side: GameStart["side"] = "R", wind?: WindSetting) =>
+  gameStartPlan({ distNm, angleDeg, side, wind });
+const near = (actual: number, expected: number, tol: number, what = "") =>
+  assert.ok(Math.abs(actual - expected) <= tol, `${what} ${actual} vs ${expected} (±${tol})`);
 const ilsOf = (s: ReturnType<typeof plan>["state"]) =>
   computeILSAndBird(s, defaultILS, defaultILS.runwayCourseRad * R2D);
 
@@ -76,5 +81,48 @@ describe("flight game start", () => {
     }
     const vapp = plan(3).casKt;
     assert.ok(vapp > 125 && vapp < 150, `VAPP ${vapp} kt`);
+  });
+
+  it("VAPP's wind correction: a third of the headwind, from 5 to 15 kt", () => {
+    assert.equal(apprCorKt(0), 5);
+    assert.equal(apprCorKt(-10), 5, "tailwind");
+    assert.equal(apprCorKt(21), 7);
+    assert.equal(apprCorKt(60), 15);
+    const calm = plan(3).casKt;
+    assert.equal(plan(3, 0, "R", { fromDeg: 90, speedKt: 30 }).casKt, calm + 5, "30 kt on the nose: +10 instead of +5");
+    assert.equal(plan(3, 0, "R", { fromDeg: 180, speedKt: 30 }).casKt, calm, "a pure crosswind: +5");
+  });
+
+  it("in a wind: heading into it, the track and the glideslope over the ground as planned", () => {
+    const wind: WindSetting = { fromDeg: 130, speedKt: 15, gustKt: 25 };
+    for (const [d, angle] of [[3, 0], [10, 0], [10, 30]] as const) {
+      const p = plan(d, angle, "R", wind);
+      const s = p.state;
+      near(groundTrack(s) * R2D, 90 - angle, 1e-6, `${d} NM track`);
+      assert.equal(p.trackDeg, 90 - angle);
+      // From the right of the course: the nose to the right of the track.
+      assert.ok(p.driftDeg < -2 && p.driftDeg > -12, `${d} NM drift ${p.driftDeg}°`);
+      near(groundSpeed(s) * MS_TO_KT, p.groundSpeedKt, 1e-9);
+      if (angle === 0) assert.ok(p.groundSpeedKt < s.vTAS * MS_TO_KT - 5, "a headwind component on the course");
+      near(flightPathAngle(s) * R2D, p.onGlideslope ? -3 : 0, 1e-6, `${d} NM path`);
+      near(s.gammaRef * R2D, p.onGlideslope ? -3 : 0, 1e-9, "the law holds that path");
+      assert.ok(p.windKt > 15, "stronger than the tower's at the start's height");
+    }
+    near(plan(3, 0, "R", wind).headwindKt, 15 * Math.cos((40 * Math.PI) / 180), 1e-9);
+    near(plan(3, 0, "R", wind).crosswindKt, 15 * Math.sin((40 * Math.PI) / 180), 1e-9);
+  });
+
+  it("in a steady wind the start flies on as planned for its first seconds", () => {
+    const wind: WindSetting = { fromDeg: 130, speedKt: 15 };
+    const p = plan(8, 0, "R", wind);
+    let s = p.state;
+    let ws = windInit(1);
+    for (let k = 0; k < 10 * 60; k++) {
+      const w = windAt(wind, ws, s, 1 / 60);
+      ws = w.state;
+      s = step(P, s, { stickX: 0, stickY: 0, thrust: p.state.thrustCmd }, 1 / 60, { groundElevM: 0, wind: w.air });
+    }
+    assert.ok(Math.abs(ilsOf(s).locNorm) < 0.01, `LOC ${ilsOf(s).locNorm}`);
+    assert.ok(Math.abs(ilsOf(s).gsNorm) < 0.05, `G/S ${ilsOf(s).gsNorm}`);
   });
 });

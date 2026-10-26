@@ -22,8 +22,8 @@ type Props = {
   pitchDeg: number;
   bankDeg: number;
   headingDeg: number;
-  fpaDeg?: number;
-  birdTrackDeg?: number;
+  fpaDeg?: number; // over the ground
+  driftDeg?: number; // the track's angle from the heading, positive right
 };
 
 const R = SPHERE_R;
@@ -78,7 +78,7 @@ function HorizonHeadingMarks({ k, headingDeg }: { k: number; headingDeg: number 
   return <>{marks}</>;
 }
 
-export default function AttitudeIndicator({ k, pitchDeg, bankDeg, headingDeg, fpaDeg, birdTrackDeg }: Props) {
+export default function AttitudeIndicator({ k, pitchDeg, bankDeg, headingDeg, fpaDeg, driftDeg }: Props) {
   const pitch = Math.max(-90, Math.min(90, pitchDeg));
   const shift = pitch * PITCH_PX_PER_DEG;
   const horizonTransform = [{ rotate: `${-bankDeg}deg` }, { translateY: shift * k }];
@@ -147,10 +147,13 @@ export default function AttitudeIndicator({ k, pitchDeg, bankDeg, headingDeg, fp
   ];
   const rightWing = leftWing.map(([x, y]) => [2 * CX - x, y] as [number, number]);
 
-  // Flight path vector, placed from the flight path angle relative to the
-  // horizon. No wind is simulated, so it stays on the centre line.
-  const showBird = fpaDeg !== undefined && birdTrackDeg !== undefined;
-  const birdY = CY + (pitch - (fpaDeg ?? 0)) * PITCH_PX_PER_DEG;
+  // Flight path vector, in the horizon's frame: its flight path angle above
+  // or below the horizon, and across, the drift on the horizon's heading
+  // marks (so on the localizer its tail sits over the ILS course on the
+  // heading scale, FCTM NO-120 p.173); it turns with the bank.
+  const showBird = fpaDeg !== undefined && driftDeg !== undefined;
+  const birdX = CX + Math.max(-HW + 40, Math.min(HW - 40, (driftDeg ?? 0) * HDG_PX_PER_DEG)) - ox;
+  const birdY = CY + (pitch - (fpaDeg ?? 0)) * PITCH_PX_PER_DEG - oy;
 
   return (
     <>
@@ -259,12 +262,22 @@ export default function AttitudeIndicator({ k, pitchDeg, bankDeg, headingDeg, fp
       <Box k={k} x={CX - 9} y={CY - 9} w={18} h={18} fill={COLORS.black} stroke={COLORS.yellow} sw={4} />
 
       {showBird && (
-        <>
+        <View
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            left: ox * k,
+            top: oy * k,
+            width: 2 * RI * k,
+            height: 2 * RI * k,
+            transform: [{ rotate: `${-bankDeg}deg` }],
+          }}
+        >
           <View
             pointerEvents="none"
             style={{
               position: "absolute",
-              left: (CX - 12) * k,
+              left: (birdX - 12) * k,
               top: (birdY - 12) * k,
               width: 24 * k,
               height: 24 * k,
@@ -273,10 +286,10 @@ export default function AttitudeIndicator({ k, pitchDeg, bankDeg, headingDeg, fp
               borderColor: COLORS.green,
             }}
           />
-          <Seg k={k} x1={CX - 36} y1={birdY} x2={CX - 12} y2={birdY} w={4} color={COLORS.green} />
-          <Seg k={k} x1={CX + 12} y1={birdY} x2={CX + 36} y2={birdY} w={4} color={COLORS.green} />
-          <Seg k={k} x1={CX} y1={birdY - 12} x2={CX} y2={birdY - 27} w={4} color={COLORS.green} />
-        </>
+          <Seg k={k} x1={birdX - 36} y1={birdY} x2={birdX - 12} y2={birdY} w={4} color={COLORS.green} />
+          <Seg k={k} x1={birdX + 12} y1={birdY} x2={birdX + 36} y2={birdY} w={4} color={COLORS.green} />
+          <Seg k={k} x1={birdX} y1={birdY - 12} x2={birdX} y2={birdY - 27} w={4} color={COLORS.green} />
+        </View>
       )}
     </>
   );

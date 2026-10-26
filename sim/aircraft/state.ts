@@ -6,10 +6,11 @@ export type AircraftState = {
   x: number;
   y: number;
   z: number;
-  // Kinematics
+  // Kinematics, relative to the air (sim/aircraft/kinematics.ts gives the
+  // motion over the ground)
   vTAS: number; // true airspeed, m/s
-  gamma: number; // flight-path angle, rad
-  psi: number; // heading, rad (0 = north, π/2 = east)
+  gamma: number; // flight-path angle through the air, rad
+  psi: number; // heading, rad (0 = north, π/2 = east); the air velocity's direction
   phi: number; // bank, rad
   theta: number; // pitch, rad
   alpha: number; // angle of attack, rad
@@ -37,6 +38,11 @@ export type AircraftState = {
   thrustLockLever: number; // lever position when α-floor engaged
   lowEnergy: boolean; // SPEED SPEED SPEED
   flareTheta: number | null; // rad, flare-law attitude reference; null above it
+  // The wind at the aircraft at this step, m/s towards north, east and up
+  // (sim/world/wind.ts); zero in still air.
+  windN: number;
+  windE: number;
+  windU: number;
 
   // Systems. Profiles without a system keep its fields at their defaults
   // (clean, gear down, everything stowed).

@@ -35,6 +35,7 @@ import { step } from "@/sim/aircraft/integrator";
 import { A320CEO_CFM56 } from "@/sim/aircraft/profiles/a320ceo-cfm56";
 import type { AircraftState } from "@/sim/aircraft/state";
 import { flightGameStart, type GameStart } from "@/sim/headless/scenarios";
+import { CALM, parseWindText, windAt, windInit, type Turbulence, type WindState } from "@/sim/world/wind";
 
 // The free-flight game flies the A320 of the training session: slats and
 // flaps, gear, speedbrakes, reversers and autobrake.
@@ -42,12 +43,15 @@ const AIRCRAFT = A320CEO_CFM56;
 
 const HUD_EVERY_N_FRAMES = 6; // ~10 Hz UI refresh on a 60 Hz physics loop
 const SOUND_EVERY_N_FRAMES = 3; // 20 Hz sound updates
+// The speed trend arrow shows the airspeed's rate smoothed over about this
+// long, so it does not flick with every gust (estimate).
+const TREND_TAU_S = 1.5;
 const CODE_VERSION =
   (Constants.expoConfig?.extra?.gitCommit as string | undefined) ?? "dev";
 
 type Hud = { pfd: PFDData; panel: PanelData };
-const hudOf = (s: AircraftState): Hud => ({
-  pfd: pfdData(AIRCRAFT, s),
+const hudOf = (s: AircraftState, accelMs2: number): Hud => ({
+  pfd: pfdData(AIRCRAFT, s, undefined, accelMs2),
   panel: panelData(AIRCRAFT, s),
 });
 
@@ -79,19 +83,28 @@ const SHADE = {
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
-// The start from the route's parameters (dist, angle, side), if any.
-function parseStart(p: { dist?: string; angle?: string; side?: string }): GameStart | undefined {
+type StartParams = { dist?: string; angle?: string; side?: string; wind?: string; turb?: string };
+const TURBULENCE: Turbulence[] = ["NONE", "LIGHT", "MODERATE"];
+
+// The start from the route's parameters (dist, angle, side, and the tower's
+// wind as "130/15G25" with the turbulence), if any.
+function parseStart(p: StartParams): GameStart | undefined {
   if (p.dist === undefined) return undefined;
   const num = (v: string | undefined, lo: number, hi: number, fallback: number) => {
     const x = Number(v);
     return Number.isFinite(x) ? clamp(x, lo, hi) : fallback;
   };
+  const turbulence = TURBULENCE.find((t) => t === p.turb) ?? "NONE";
   return {
     distNm: num(p.dist, 2, 20, 10),
     angleDeg: num(p.angle, 0, 90, 0),
     side: p.side === "L" ? "L" : "R",
+    wind: parseWindText(p.wind, turbulence) ?? { ...CALM, turbulence },
   };
 }
+
+// Each approach its own gusts and turbulence.
+const newWeather = (): WindState => windInit(Math.floor(Math.random() * 2 ** 32));
 
 export default function FlightGameScreen() {
   const router = useRouter();
@@ -101,10 +114,13 @@ export default function FlightGameScreen() {
   // The start chosen on the setup screen; without one, level at 3,000 ft on
   // the localizer, clean (headless twin: a320-game-approach). Ground
   // spoilers armed and autobrake LO either way.
-  const { dist, angle, side } = useLocalSearchParams<{ dist?: string; angle?: string; side?: string }>();
-  const start = useMemo(() => parseStart({ dist, angle, side }), [dist, angle, side]);
+  const { dist, angle, side, wind, turb } = useLocalSearchParams<StartParams>();
+  const start = useMemo(() => parseStart({ dist, angle, side, wind, turb }), [dist, angle, side, wind, turb]);
   const [first] = useState(() => flightGameStart(start));
   const stateRef = useRef<AircraftState>(first);
+  const [firstWeather] = useState(newWeather);
+  const weatherRef = useRef<WindState>(firstWeather);
+  const trendRef = useRef(0); // the speed trend's smoothed rate, m/s²
   const thrustRef = useRef<number>(first.thrustCmd);
   const flapsRef = useRef(first.flapsLever);
   const speedbrakeRef = useRef(0);
@@ -117,7 +133,7 @@ export default function FlightGameScreen() {
   const [muted, setMuted] = useState(false);
   const { update: updateSound, reset: resetSound } = useGameSound(AIRCRAFT, muted);
 
-  const [hud, setHud] = useState<Hud>(() => hudOf(stateRef.current));
+  const [hud, setHud] = useState<Hud>(() => hudOf(first, 0));
 
   const onStickChange = useCallback((v: SidestickValue) => {
     stickRef.current = v;
@@ -138,6 +154,8 @@ export default function FlightGameScreen() {
 
   useGameLoop(
     useCallback((dt: number) => {
+      const air = windAt(start?.wind ?? CALM, weatherRef.current, stateRef.current, dt);
+      weatherRef.current = air.state;
       stateRef.current = step(
         AIRCRAFT,
         stateRef.current,
@@ -149,17 +167,19 @@ export default function FlightGameScreen() {
           gearDown: gearRef.current,
           speedbrakeLever: speedbrakeRef.current,
         },
-        dt
+        dt,
+        { groundElevM: 0, wind: air.air }
       );
+      trendRef.current += (stateRef.current.vDot - trendRef.current) * (1 - Math.exp(-dt / TREND_TAU_S));
       frameCountRef.current = (frameCountRef.current + 1) % HUD_EVERY_N_FRAMES;
       if (frameCountRef.current === 0) {
-        setHud(hudOf(stateRef.current));
+        setHud(hudOf(stateRef.current, trendRef.current));
       }
       soundCountRef.current = (soundCountRef.current + 1) % SOUND_EVERY_N_FRAMES;
       if (soundCountRef.current === 0) {
         updateSound(stateRef.current, SOUND_EVERY_N_FRAMES * dt);
       }
-    }, [updateSound])
+    }, [start, updateSound])
   );
 
   useEffect(() => {
@@ -170,13 +190,15 @@ export default function FlightGameScreen() {
   const onReset = useCallback(() => {
     const s = flightGameStart(start);
     stateRef.current = s;
+    weatherRef.current = newWeather();
+    trendRef.current = 0;
     thrustRef.current = s.thrustCmd;
     flapsRef.current = s.flapsLever;
     speedbrakeRef.current = 0;
     gearRef.current = s.gearDown;
     setGearDown(s.gearDown);
     setControlsKey((k) => k + 1);
-    setHud(hudOf(s));
+    setHud(hudOf(s, 0));
     resetSound();
   }, [start, resetSound]);
 

@@ -1,6 +1,6 @@
 // Airbus heading scale under the attitude sphere: tens of degrees, a yellow
-// fixed reference above it, the green track diamond and the magenta ILS
-// course when it is in view.
+// fixed reference above it, the green track diamond (off the reference by
+// the drift) and the magenta ILS course when it is in view.
 import React from "react";
 import { View } from "react-native";
 
@@ -10,6 +10,7 @@ import { COLORS, CX, HDG_PX_PER_DEG } from "./theme";
 type Props = {
   k: number;
   headingDeg: number;
+  trackDeg?: number; // over the ground; the heading if absent
   ilsCourseDeg?: number;
 };
 
@@ -24,7 +25,7 @@ const C = CX - X0;
 const wrap360 = (d: number) => ((d % 360) + 360) % 360;
 const delta = (a: number, b: number) => ((((a - b) % 360) + 540) % 360) - 180;
 
-export default function HeadingTape({ k, headingDeg, ilsCourseDeg }: Props) {
+export default function HeadingTape({ k, headingDeg, trackDeg, ilsCourseDeg }: Props) {
   const hdg = wrap360(headingDeg);
   const span = W / 2 / HDG_PX_PER_DEG + 5;
   const marks: React.ReactNode[] = [];
@@ -43,6 +44,9 @@ export default function HeadingTape({ k, headingDeg, ilsCourseDeg }: Props) {
 
   const courseOff = ilsCourseDeg !== undefined ? delta(ilsCourseDeg, hdg) : undefined;
   const courseX = courseOff !== undefined ? C + courseOff * HDG_PX_PER_DEG : undefined;
+  // The track diamond, kept on the scale.
+  const trackX =
+    CX + Math.max(-(C - 12), Math.min(W - C - 12, (trackDeg !== undefined ? delta(trackDeg, hdg) : 0) * HDG_PX_PER_DEG));
 
   return (
     <>
@@ -66,14 +70,14 @@ export default function HeadingTape({ k, headingDeg, ilsCourseDeg }: Props) {
         )}
       </View>
 
-      {/* Track (no wind is simulated, so it equals the heading). */}
+      {/* Track over the ground. */}
       <Poly
         k={k}
         pts={[
-          [CX, Y0 + 3],
-          [CX + 8, Y0 + 13],
-          [CX, Y0 + 23],
-          [CX - 8, Y0 + 13],
+          [trackX, Y0 + 3],
+          [trackX + 8, Y0 + 13],
+          [trackX, Y0 + 23],
+          [trackX - 8, Y0 + 13],
         ]}
         w={3.5}
         color={COLORS.green}

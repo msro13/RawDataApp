@@ -24,14 +24,16 @@ describe("headless runner", () => {
     for (let k = 1; k < events.length; k++) assert.ok(events[k].t >= events[k - 1].t);
   });
 
-  it("is deterministic: two runs end in the same state", () => {
+  it("is deterministic: two runs end in the same state, gusts and turbulence included", () => {
     assert.deepEqual(runScenario(scenario).final, runScenario(scenario).final);
+    const windy = SCENARIOS["a320-game-crosswind"];
+    assert.deepEqual(runScenario(windy).final, runScenario(windy).final);
   });
 
   it("writes a CSV with one header and one line per sample", () => {
     const { trace } = runScenario(scenario, { sampleEveryS: 10 });
     const lines = traceToCsv(trace).trim().split("\n");
-    assert.equal(lines[0], "t,northM,eastM,altFt,casKt,vsFpm,pitchDeg,bankDeg,headingDeg,n1Pct,lever,onGround");
+    assert.equal(lines[0], "t,northM,eastM,altFt,casKt,vsFpm,pitchDeg,bankDeg,headingDeg,trackDeg,gsKt,n1Pct,lever,onGround");
     assert.equal(lines.length, trace.length + 1);
   });
 });

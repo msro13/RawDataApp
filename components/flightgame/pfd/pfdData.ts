@@ -4,6 +4,7 @@ import {
   isStalled,
   speedTapeSpeeds,
 } from "@/sim/aircraft/integrator";
+import { driftAngle, groundTrack, verticalSpeed } from "@/sim/aircraft/kinematics";
 import { FLAPS_LEVER_CONF, type AircraftProfile } from "@/sim/aircraft/profile";
 import type { AircraftState } from "@/sim/aircraft/state";
 import { D2R, M_TO_FT, MS_TO_FPM, MS_TO_KT, R2D } from "@/sim/units";
@@ -12,14 +13,17 @@ import { computeILSAndBird, defaultILS, type RunwayILS } from "@/sim/world/ils";
 
 import type { PFDData } from "./PFD";
 
+// accelMs2: the airspeed's rate for the speed trend, smoothed by the caller
+// (in turbulence the instantaneous rate jumps); by default the state's.
 export function pfdData(
   p: AircraftProfile,
   s: AircraftState,
-  ils: RunwayILS = defaultILS
+  ils: RunwayILS = defaultILS,
+  accelMs2: number = s.vDot
 ): PFDData {
   const altM = -s.z;
   const vCAS = tasToCas(s.vTAS, altM);
-  const vsMs = s.vTAS * Math.sin(s.gamma);
+  const vsMs = verticalSpeed(s);
 
   const ilsData = computeILSAndBird(s, ils, ils.runwayCourseRad * R2D);
   const altFt = altM * M_TO_FT;
@@ -42,10 +46,12 @@ export function pfdData(
     lowEnergy: s.lowEnergy,
     ...(s.onGround ? {} : p.highLift ? a320TapeSpeeds(p, s, altFt) : speedTapeSpeeds(p, s)),
     // Speed in 10 s at the current acceleration, as the trend arrow shows.
-    speedTrendKt: s.onGround ? 0 : s.vDot * 10 * (vCAS / Math.max(s.vTAS, 1)) * MS_TO_KT,
+    speedTrendKt: s.onGround ? 0 : accelMs2 * 10 * (vCAS / Math.max(s.vTAS, 1)) * MS_TO_KT,
     crashReason: s.crashed ? crashReason(p, s) : undefined,
     ...ilsData,
     ilsCourseDeg: ils.runwayCourseRad * R2D,
+    trackDeg: groundTrack(s) * R2D,
+    driftDeg: driftAngle(s) * R2D,
   };
 }
 
