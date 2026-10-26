@@ -1,6 +1,7 @@
 // The approach setup on iOS: the same choices as FlightSetupScreen.tsx, with
 // SwiftUI wheel pickers for the distance and the intercept angle, a
-// segmented control for the side, and Liquid Glass panels over a dark
+// segmented control for the side, menus for the wind and the turbulence
+// (wheels would crowd an iPhone), and Liquid Glass panels over a dark
 // backdrop. The map is the shared NavDisplay. On the iPad (a window 900 pt
 // wide or more) the map and the controls sit side by side.
 import React, { useMemo, useState } from "react";
@@ -13,10 +14,19 @@ import { clipped, disabled, frame, labelsHidden, pickerStyle, tag } from "@expo/
 
 import { Glass, GlassButton } from "@/components/ios/Glass";
 import NavDisplay from "@/components/flightgame/setup/NavDisplay";
+import {
+  DEFAULT_TURBULENCE,
+  DEFAULT_WIND,
+  TURBULENCE,
+  WIND_PRESETS,
+  windLabel,
+  windSummary,
+} from "@/components/flightgame/setup/weather";
 import { A320CEO_CFM56 } from "@/sim/aircraft/profiles/a320ceo-cfm56";
 import { gameStartPlan, type GameStart } from "@/sim/headless/scenarios";
 import { M_TO_FT, NM_TO_M } from "@/sim/units";
 import { defaultILS } from "@/sim/world/ils";
+import { windText, type Turbulence } from "@/sim/world/wind";
 
 // As in FlightSetupScreen.tsx.
 const DISTANCES = Array.from({ length: 19 }, (_, i) => i + 2); // 2–20 NM
@@ -47,10 +57,13 @@ export default function FlightSetupScreen() {
   const [dist, setDist] = useState(10);
   const [angle, setAngle] = useState(0);
   const [side, setSide] = useState<GameStart["side"]>("R");
+  const [windIndex, setWindIndex] = useState(DEFAULT_WIND);
+  const [turbulence, setTurbulence] = useState<Turbulence>(DEFAULT_TURBULENCE);
   const [chart, setChart] = useState({ w: 0, h: 0 });
 
-  const start: GameStart = { distNm: dist, angleDeg: angle, side };
-  const plan = useMemo(() => gameStartPlan({ distNm: dist, angleDeg: angle, side }), [dist, angle, side]);
+  const wind = useMemo(() => ({ ...WIND_PRESETS[windIndex], turbulence }), [windIndex, turbulence]);
+  const start: GameStart = { distNm: dist, angleDeg: angle, side, wind };
+  const plan = useMemo(() => gameStartPlan({ distNm: dist, angleDeg: angle, side, wind }), [dist, angle, side, wind]);
 
   const onChartLayout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
@@ -62,9 +75,14 @@ export default function FlightSetupScreen() {
       ? `Established on the localizer at ${dist} NM${plan.onGlideslope ? ", on the glideslope" : ""}`
       : `Joining the localizer at ${dist} NM from the ${side === "R" ? "right" : "left"}, ${angle}° intercept`;
   const how = `HDG ${String(plan.headingDeg).padStart(3, "0")}° · ${plan.altFt.toLocaleString("en-GB")} ft · ${confName(plan.conf, plan.gearDown)} · ${plan.casKt} kt`;
+  const turbulenceName = TURBULENCE.find((t) => t.value === turbulence)?.label.toLowerCase() ?? "no";
+  const weather = `${windSummary(wind, defaultILS.runwayCourseRad * (180 / Math.PI))} · ${turbulenceName} turbulence`;
 
   const play = () =>
-    router.push({ pathname: "/flightgame/play", params: { dist: String(dist), angle: String(angle), side } });
+    router.push({
+      pathname: "/flightgame/play",
+      params: { dist: String(dist), angle: String(angle), side, wind: windText(wind), turb: turbulence },
+    });
 
   return (
     <View style={[styles.root, { paddingTop: insets.top + 4, paddingBottom: insets.bottom + 8 }]}>
@@ -127,6 +145,37 @@ export default function FlightSetupScreen() {
             </View>
           </View>
 
+          <View style={styles.menus}>
+            <View style={styles.menu}>
+              <Text style={styles.label}>WIND (TOWER)</Text>
+              <Host colorScheme="dark" matchContents={{ vertical: true }}>
+                <Picker
+                  selection={windIndex}
+                  onSelectionChange={(v) => setWindIndex(Number(v))}
+                  modifiers={[pickerStyle("menu"), labelsHidden()]}
+                >
+                  {WIND_PRESETS.map((w, i) => (
+                    <SwiftText key={i} modifiers={[tag(i)]}>{windLabel(w)}</SwiftText>
+                  ))}
+                </Picker>
+              </Host>
+            </View>
+            <View style={styles.menu}>
+              <Text style={styles.label}>TURBULENCE</Text>
+              <Host colorScheme="dark" matchContents={{ vertical: true }}>
+                <Picker
+                  selection={turbulence}
+                  onSelectionChange={(v) => setTurbulence(TURBULENCE.find((t) => t.value === v)?.value ?? "NONE")}
+                  modifiers={[pickerStyle("menu"), labelsHidden()]}
+                >
+                  {TURBULENCE.map((t) => (
+                    <SwiftText key={t.value} modifiers={[tag(t.value)]}>{t.label}</SwiftText>
+                  ))}
+                </Picker>
+              </Host>
+            </View>
+          </View>
+
           <View style={[styles.sideRow, angle === 0 && styles.dim]}>
             <Text style={styles.label}>JOIN FROM</Text>
             <Host colorScheme="dark" matchContents={{ vertical: true }} style={styles.segment}>
@@ -144,6 +193,7 @@ export default function FlightSetupScreen() {
           <View>
             <Text style={styles.where}>{where}</Text>
             <Text style={styles.how}>{how}</Text>
+            <Text style={styles.how}>{weather}</Text>
           </View>
 
           {wide && <View style={styles.spacer} />}
@@ -224,6 +274,15 @@ const styles = StyleSheet.create({
   wheel: {
     flex: 1,
     gap: 2,
+  },
+  menus: {
+    flexDirection: "row",
+    gap: 10,
+  },
+  menu: {
+    flex: 1,
+    gap: 4,
+    alignItems: "flex-start",
   },
   label: {
     color: C.secondary,

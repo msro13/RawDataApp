@@ -2,6 +2,7 @@
 // for the flight state, and the moments that sound once (touchdown, gear
 // locks). A loop's rate scales its pitch: the engine whine is made at N1
 // 50 %, so it plays at N1 / 50 % and its tones follow the fan.
+import { groundSpeed, verticalSpeed } from "@/sim/aircraft/kinematics";
 import type { AircraftProfile } from "@/sim/aircraft/profile";
 import type { AircraftState } from "@/sim/aircraft/state";
 import { MS_TO_FPM, MS_TO_KT } from "@/sim/units";
@@ -25,7 +26,7 @@ export function mixFor(p: AircraftProfile, s: AircraftState): Mix {
   const q2 = q * q; // ~ dynamic pressure
   const drag = 0.5 * s.gearPos + 0.8 * s.speedbrakePos + 0.6 * s.groundSpoilerPos;
   const moving = Math.abs(s.confPos - s.confTarget) > 1e-3 || (s.gearPos > 0 && s.gearPos < 1);
-  const roll = s.onGround ? s.vTAS : 0;
+  const roll = s.onGround ? groundSpeed(s) : 0;
   return {
     engWhine: { gain: 0.3 + 0.4 * power, rate: clamp(s.n1 / ENGINE_REF_N1, 0.3, 2.2) },
     engRoar: { gain: 1.2 * (0.05 + 0.8 * power ** 1.5), rate: 0.75 + 0.5 * power },
@@ -45,7 +46,7 @@ export type SoundEvents = {
 export function soundEvents(prev: AircraftState, s: AircraftState): SoundEvents {
   const e: SoundEvents = {};
   if (!prev.onGround && !prev.crashed && (s.onGround || s.crashed)) {
-    const sinkFpm = -prev.vTAS * Math.sin(prev.gamma) * MS_TO_FPM;
+    const sinkFpm = -verticalSpeed(prev) * MS_TO_FPM;
     e.touchdown = s.crashed ? 1 : clamp(0.3 + sinkFpm / 500, 0.3, 1);
   }
   if ((prev.gearPos < 1 && s.gearPos >= 1) || (prev.gearPos > 0 && s.gearPos <= 0)) e.gearLock = true;

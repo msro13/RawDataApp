@@ -1,5 +1,6 @@
 import { D2R, FT_TO_M, M_TO_FT, MS_TO_FPM, MS_TO_KT, PHYS, R2D } from "../units";
 import { casToTas, isa, tasToCas } from "../world/atmosphere";
+import type { AirMotion } from "../world/wind";
 import {
   aeroAt,
   aoaLimitsFor,
@@ -17,6 +18,7 @@ import {
   thrustFraction,
   thrustRatings,
 } from "./engines";
+import { flightPathAngle } from "./kinematics";
 import type { AircraftProfile, AutobrakeMode, ConfId } from "./profile";
 import type { AircraftState } from "./state";
 import { SYSTEMS_DEFAULT, systemsStep, type Systems } from "./systems";
@@ -46,8 +48,11 @@ export type Inputs = {
 };
 
 // Where the aircraft is flying: the ground elevation under it (runway or
-// terrain), so the model knows its height and where the ground is.
-export type Env = { groundElevM: number };
+// terrain), so the model knows its height and where the ground is, and the
+// air's motion at this step (sim/world/wind.ts); no wind is still air. The
+// state carries the last step's wind, so a start state in a wind must carry
+// it too, or the first step meets it as a gust.
+export type Env = { groundElevM: number; wind?: AirMotion };
 export const SEA_LEVEL: Env = { groundElevM: 0 };
 
 const clamp = (v: number, lo: number, hi: number) =>
@@ -64,6 +69,10 @@ const wrap2pi = (x: number) => ((x % TWO_PI) + TWO_PI) % TWO_PI;
 
 // Numeric guard only; the pitch-attitude protection keeps γ far inside it.
 const GAMMA_LIMIT = 60 * D2R;
+
+// What the lateral law's roll-rate feedback leaves of a rolling gust
+// (estimate).
+const ROLL_GUST_LEFT = 0.5;
 
 // Dead band (output rescaled to start from zero at its edge), then the
 // non-linear gearing: fine control near neutral, full authority at the stop.
@@ -223,7 +232,11 @@ function airStep(
     p.rollRateCmdMax
   );
   const rollRate = lag(s.rollRate, rollRateCmd, p.rollTau, dt);
-  const phi = clamp(s.phi + rollRate * dt, -p.phiMaxClean, p.phiMaxClean);
+  // Turbulence rolls the aircraft on top of the law, which takes out part of
+  // it; with the stick neutral the law then holds the new bank, so the pilot
+  // levels the wings.
+  const rollGust = env.wind ? ROLL_GUST_LEFT * env.wind.p : 0;
+  const phi = clamp(s.phi + (rollRate + rollGust) * dt, -p.phiMaxClean, p.phiMaxClean);
 
   // --- Pitch law: load-factor demand around a path-holding reference ---
   // Neutral stick holds the flight path: 1 g corrected for pitch attitude
@@ -240,13 +253,15 @@ function airStep(
       : stickY * (nRef - ae.nzMin) * fwdAuthority);
   // Flight-path memory: captured once the pitch stick has been neutral for
   // a moment, restored while bank is within 33° (stands in for the C*
-  // integrator).
+  // integrator). The law works on load factor, so the path it holds is the
+  // path over the ground; in still air, the path through the air.
+  const pathNow = flightPathAngle(s);
   const pitchNeutralTime = stickY === 0 ? s.pitchNeutralTime + dt : 0;
   const pathMemory =
     pitchNeutralTime > p.pathCaptureDelay && !alphaProt && !hsp;
-  let gammaRef = pathMemory ? s.gammaRef : s.gamma;
+  let gammaRef = pathMemory ? s.gammaRef : pathNow;
   if (pathMemory && Math.abs(phi) <= p.phiHold + 0.5 * D2R) {
-    nzCmd += (p.pathHoldGain * (gammaRef - s.gamma) * v) / PHYS.g;
+    nzCmd += (p.pathHoldGain * (gammaRef - pathNow) * v) / PHYS.g;
   }
   // Flare law: below memAltFt in a descent the attitude is memorised and
   // the stick moves the attitude around it; below rampAltFt the reference
@@ -256,7 +271,7 @@ function airStep(
   if (i.ap) {
     // The autopilot flies the path; the flare law stays out.
     nzCmd = i.ap.nz;
-    gammaRef = s.gamma;
+    gammaRef = pathNow;
     flareTheta = null;
   } else if (fl) {
     if (heightFt > fl.memAltFt) flareTheta = null;
@@ -268,7 +283,7 @@ function airStep(
     if (flareTheta !== null) {
       const thetaCmdDeg = (flareTheta + stickY * fl.stickDeg * D2R) * R2D;
       nzCmd = nRef + fl.gainGPerDeg * (thetaCmdDeg - thetaDeg);
-      gammaRef = s.gamma;
+      gammaRef = pathNow;
     }
   }
   if (hsp) {
@@ -309,7 +324,7 @@ function airStep(
     nRef - p.thetaProtGPerDeg * (thetaDeg - p.thetaMin * R2D),
     nRef + p.thetaProtGPerDeg * (thetaMaxDeg - thetaDeg)
   );
-  if (nzAttitude !== nzCmd) gammaRef = s.gamma; // the limit owns the path
+  if (nzAttitude !== nzCmd) gammaRef = pathNow; // the limit owns the path
   nzCmd = nzAttitude;
   const nz = clamp(nzCmd, ae.nzMin, ae.nzMax);
 
@@ -332,15 +347,39 @@ function airStep(
   const CD = ae.CD0 + ae.k * CL * CL + (speedBrakes ? p.speedBrakeCD ?? 0 : 0);
   const D = CD * qS;
 
-  const vDot = (T * Math.cos(alpha) - D - W * Math.sin(s.gamma)) / s.mass;
+  // A change of wind: the aircraft's inertia keeps its velocity over the
+  // ground, so the change comes off its velocity through the air (a gust
+  // on the nose adds airspeed, a headwind dying away near the ground takes
+  // it), along the path, across it and sideways. The attitude does not jump,
+  // so what the air path turns by goes into α: an updraft raises α and lifts
+  // the aircraft until the law takes it back.
+  const wind = env.wind;
+  let dV = 0;
+  let dGamma = 0;
+  let dPsi = 0;
+  if (wind) {
+    const dn = wind.n - s.windN;
+    const de = wind.e - s.windE;
+    const du = wind.u - s.windU;
+    const cg = Math.cos(s.gamma);
+    const sg = Math.sin(s.gamma);
+    const cp = Math.cos(s.psi);
+    const sp = Math.sin(s.psi);
+    dV = -(dn * cg * cp + de * cg * sp + du * sg);
+    dGamma = (dn * sg * cp + de * sg * sp - du * cg) / v;
+    dPsi = (dn * sp - de * cp) / (v * cg);
+  }
+
+  const vDot = (T * Math.cos(alpha) - D - W * Math.sin(s.gamma)) / s.mass + dV / dt;
   const gammaDot = (L * Math.cos(phi) - W * Math.cos(s.gamma)) / (s.mass * v);
   // Coordinated turn from the horizontal component of the actual lift.
   const psiDot = (L * Math.sin(phi)) / (s.mass * v * Math.cos(s.gamma));
 
-  const vTAS = Math.max(0, s.vTAS + vDot * dt);
-  let gamma = clamp(s.gamma + gammaDot * dt, -GAMMA_LIMIT, GAMMA_LIMIT);
-  const psi = wrap2pi(s.psi + psiDot * dt);
-  const theta = gamma + alpha;
+  let vTAS = Math.max(0, s.vTAS + vDot * dt);
+  let gamma = clamp(s.gamma + gammaDot * dt + dGamma, -GAMMA_LIMIT, GAMMA_LIMIT);
+  let psi = wrap2pi(s.psi + psiDot * dt + dPsi);
+  const alphaAir = alpha - dGamma;
+  const theta = gamma + alphaAir;
 
   // Low-energy alert: slow, decelerating and without thrust coming.
   const le = p.lowEnergy;
@@ -352,25 +391,34 @@ function airStep(
     (!le ||
       (sys.confPos >= le.minConf && heightFt >= le.raFt[0] && heightFt <= le.raFt[1]));
 
-  // NED position integration.
+  // NED position integration: the air velocity carried by the wind.
+  const wn = wind ? wind.n : 0;
+  const we = wind ? wind.e : 0;
+  const wu = wind ? wind.u : 0;
   const vN = vTAS * Math.cos(gamma) * Math.cos(psi);
   const vE = vTAS * Math.cos(gamma) * Math.sin(psi);
-  const x = s.x + vN * dt;
-  const y = s.y + vE * dt;
-  let z = s.z - vTAS * Math.sin(gamma) * dt;
+  const x = s.x + (vN + wn) * dt;
+  const y = s.y + (vE + we) * dt;
+  let z = s.z - (vTAS * Math.sin(gamma) + wu) * dt;
 
   // Touchdown: classify the contact, then hand over to the ground model.
   let onGround = false;
   let crashed = false;
   if (z >= -env.groundElevM) {
     z = -env.groundElevM;
-    const sinkFpm = -vTAS * Math.sin(gamma) * MS_TO_FPM;
+    const sinkFpm = -(vTAS * Math.sin(gamma) + wu) * MS_TO_FPM;
     crashed =
       sinkFpm > p.crashSinkFpm ||
       Math.abs(phi) > p.crashBankDeg * D2R ||
       sys.gearPos < 1;
     onGround = !crashed;
     gamma = 0;
+    if (onGround && (wn !== 0 || we !== 0)) {
+      // No rudder is modelled: the aircraft touches down lined up with its
+      // track, as after the decrab in the flare, and keeps its ground speed.
+      psi = wrap2pi(Math.atan2(vE + we, vN + wn));
+      vTAS = Math.hypot(vN + wn, vE + we) - (wn * Math.cos(psi) + we * Math.sin(psi));
+    }
   }
 
   return {
@@ -382,7 +430,7 @@ function airStep(
     psi,
     phi,
     theta,
-    alpha,
+    alpha: alphaAir,
     mass: s.mass,
     thrustCmd: lever,
     n1,
@@ -402,6 +450,9 @@ function airStep(
     thrustLockLever,
     lowEnergy,
     flareTheta: onGround ? null : flareTheta,
+    windN: wn,
+    windE: we,
+    windU: wu,
     ...sys,
     landed: onGround,
   };
@@ -409,7 +460,9 @@ function airStep(
 
 // Runway roll: wings level, pitch set by the stick (rotation / de-rotation),
 // rolling friction, ground spoilers, reversers and brakes. Lifts off once
-// lift exceeds weight.
+// lift exceeds weight. The wheels roll along the heading at the ground
+// speed; the aerodynamics see the airspeed, the ground speed less the
+// tailwind (the crosswind only side-slips, and is not modelled here).
 function groundStep(
   p: AircraftProfile,
   s: AircraftState,
@@ -420,10 +473,14 @@ function groundStep(
   const elev = env.groundElevM;
   const { rho, a } = isa(elev);
   const v = s.vTAS;
+  const cp = Math.cos(s.psi);
+  const sp = Math.sin(s.psi);
+  const vGround = v + (s.windN * cp + s.windE * sp);
+  const vAir = Math.max(0, v); // a tailwind stronger than the ground speed blows from behind
   const lever = leverOf(p, i);
   const sys = systemsStep(p, s, i, dt, {
     onGround: true,
-    casKt: tasToCas(v, elev) * MS_TO_KT,
+    casKt: tasToCas(vAir, elev) * MS_TO_KT,
     lever,
     speedbrakeInhibit: true,
   });
@@ -437,7 +494,7 @@ function groundStep(
       reverser: sys.reverser,
       athr: i.athr,
     },
-    v,
+    vAir,
     rho,
     dt
   );
@@ -452,7 +509,7 @@ function groundStep(
   );
   const alpha = theta; // flight path is along the runway
 
-  const ae = aeroAt(p, sys, v / a);
+  const ae = aeroAt(p, sys, vAir / a);
   const qS = 0.5 * rho * v * v * p.S;
   const CL = (alpha - ae.alpha0) * ae.cla;
   const W = s.mass * PHYS.g;
@@ -467,7 +524,7 @@ function groundStep(
     L = atIdle ? 0 : CL * qS;
     CD = ae.CD0 + ae.k * CL * CL + (atIdle ? p.spoilerCD ?? 0 : 0);
   }
-  const D = CD * qS;
+  const D = Math.sign(v) * CD * qS; // against the air's motion past the aircraft
   const N = Math.max(0, W - L);
   const rolling = p.muRoll * N;
   const Tx = T * Math.cos(alpha);
@@ -490,13 +547,16 @@ function groundStep(
       brake = Math.max(brake, clamp(needed, 0, maxBrake));
     }
   } else {
-    brake = atIdle && v > 0.5 ? (p.brakeDecel ?? 0) * s.mass : 0;
+    brake = atIdle && vGround > 0.5 ? (p.brakeDecel ?? 0) * s.mass : 0;
   }
   const vDot = (Tx - D - rolling - brake) / s.mass;
-  const vTAS = Math.max(0, v + vDot * dt);
+  const vGroundNext = Math.max(0, vGround + vDot * dt);
+  const wn = env.wind ? env.wind.n : 0;
+  const we = env.wind ? env.wind.e : 0;
+  const vTAS = vGroundNext - (wn * cp + we * sp);
 
-  const x = s.x + vTAS * Math.cos(s.psi) * dt;
-  const y = s.y + vTAS * Math.sin(s.psi) * dt;
+  const x = s.x + vGroundNext * Math.cos(s.psi) * dt;
+  const y = s.y + vGroundNext * Math.sin(s.psi) * dt;
   const onGround = L <= W;
 
   return {
@@ -525,6 +585,9 @@ function groundStep(
     thrustLock: "NONE",
     lowEnergy: false,
     flareTheta: null,
+    windN: wn,
+    windE: we,
+    windU: env.wind ? env.wind.u : 0,
     ...sys,
     landed: onGround && s.landed,
   };
@@ -618,6 +681,9 @@ export function trimState(p: AircraftProfile, r: TrimRequest): {
       thrustLockLever: lever,
       lowEnergy: false,
       flareTheta: null,
+      windN: 0,
+      windE: 0,
+      windU: 0,
       ...sys,
       landed: false,
     },
@@ -669,6 +735,9 @@ export function groundState(p: AircraftProfile, r: GroundRequest = {}): Aircraft
     thrustLockLever: 0,
     lowEnergy: false,
     flareTheta: null,
+    windN: 0,
+    windE: 0,
+    windU: 0,
     ...sys,
     takeoffConf: !!p.highLift,
     spoilersArmed: !!p.groundSpoilers && (r.spoilersArmed ?? false),

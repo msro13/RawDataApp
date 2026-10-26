@@ -45,9 +45,10 @@ export type PFDData = {
   locValid?: boolean;
   gsValid?: boolean;
   fpaDeg?: number;
-  birdTrackDeg?: number;
   ilsDmeNm?: number;
   ilsCourseDeg?: number;
+  trackDeg?: number; // over the ground
+  driftDeg?: number; // the track's angle from the heading, positive right
 };
 
 type Props = {
@@ -136,7 +137,7 @@ export default function PFD({ width, height, data, leverMct = A350_900.leverMct,
             bankDeg={data.bankDeg}
             headingDeg={data.headingDeg}
             fpaDeg={data.fpaDeg}
-            birdTrackDeg={data.birdTrackDeg}
+            driftDeg={data.driftDeg}
           />
           <LsScales
             k={k}
@@ -167,7 +168,7 @@ export default function PFD({ width, height, data, leverMct = A350_900.leverMct,
         <AltitudeTape k={k} altFt={data.altFt} cy={cy} y0={238} y1={732 + 2 * dy} />
         <VSI k={k} vsFpm={data.vsFpm} altFt={data.altFt} cy={cy} y0={185} y1={815 + 2 * dy} />
         <Shift k={k} dy={2 * dy - lift}>
-          <HeadingTape k={k} headingDeg={data.headingDeg} ilsCourseDeg={data.ilsCourseDeg} />
+          <HeadingTape k={k} headingDeg={data.headingDeg} trackDeg={data.trackDeg} ilsCourseDeg={data.ilsCourseDeg} />
         </Shift>
         <FMA k={k} thrustLock={data.thrustLock} thrustLever={data.thrustLever} leverMct={leverMct} />
 
