@@ -1,9 +1,11 @@
-import React, { useMemo, useRef, useState } from "react";
-import { StyleSheet, Text } from "react-native";
+import React, { useCallback, useMemo } from "react";
+import { Image, StyleSheet, Text } from "react-native";
 import * as Haptics from "expo-haptics";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import Animated, { useAnimatedStyle, useSharedValue } from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
 
-import PosterPart, { artFit, type Art } from "./PosterPart";
+import PosterPart, { artFit, type Art, type Warp } from "./PosterPart";
 
 type Props = {
   width: number;
@@ -40,10 +42,39 @@ const REV_IDLE_CAPTURE = 0.06;
 // A gesture that starts at IDLE goes forward or into reverse once it has
 // moved this far.
 const SIDE_PICK = 0.015;
+// Up to TLA 18° (approach thrust is about 9–14°) the lever travels 30 %
+// further than the TLA scale draws it, so it is set more precisely there;
+// above, the travel to CL, FLX/MCT and TOGA is shorter in proportion. The
+// plate is stretched to match (its detent marks stay with the grips).
+const FINE = 0.4; // lever position the longer travel runs to
+const FINE_TRAVEL = 0.52; // its share of the forward travel
+
+// Forward travel (0 IDLE … 1 TOGA, as drawn) for a lever position, and back.
+function travelOf(pos: number): number {
+  "worklet";
+  return pos <= FINE
+    ? (pos * FINE_TRAVEL) / FINE
+    : FINE_TRAVEL + ((pos - FINE) * (1 - FINE_TRAVEL)) / (1 - FINE);
+}
+function posOfTravel(t: number): number {
+  "worklet";
+  return t <= FINE_TRAVEL
+    ? (t * FINE) / FINE_TRAVEL
+    : FINE + ((t - FINE_TRAVEL) * (1 - FINE)) / (1 - FINE_TRAVEL);
+}
+
+// The poster's height for a lever position on the TLA scale, and where the
+// warp draws it.
+const WARP: Warp = [
+  [TOGA_Y, TOGA_Y],
+  [IDLE_Y - FINE * (IDLE_Y - TOGA_Y), IDLE_Y - FINE_TRAVEL * (IDLE_Y - TOGA_Y)],
+  [IDLE_Y, IDLE_Y],
+];
 
 // The lever's position: 0..1 forward (the model's value), −1..0 the reverse
 // travel. Behind REV IDLE the model's reverse value rises linearly to MAX REV.
 function toModel(pos: number): number {
+  "worklet";
   if (pos >= 0) return pos;
   const r = -pos;
   return r <= REV_IDLE
@@ -60,95 +91,106 @@ function fromModel(t: number): number {
 }
 
 // Grip height on the canvas for a position, and back.
-const gripAt = (pos: number) => (pos >= 0 ? IDLE_Y - pos * (IDLE_Y - TOGA_Y) : IDLE_Y - pos * REV_Y);
-const posAt = (y: number) =>
-  y <= IDLE_Y ? Math.min(1, (IDLE_Y - y) / (IDLE_Y - TOGA_Y)) : -Math.min(1, (y - IDLE_Y) / REV_Y);
+function gripAt(pos: number): number {
+  "worklet";
+  return pos >= 0 ? IDLE_Y - travelOf(pos) * (IDLE_Y - TOGA_Y) : IDLE_Y - pos * REV_Y;
+}
+function posAt(y: number): number {
+  "worklet";
+  return y <= IDLE_Y
+    ? Math.min(1, posOfTravel((IDLE_Y - y) / (IDLE_Y - TOGA_Y)))
+    : -Math.min(1, (y - IDLE_Y) / REV_Y);
+}
+
+const click = () => {
+  Haptics.selectionAsync().catch(() => {});
+};
 
 function ThrustLever({ width, height, leverCl, leverMct, onChange, initial = 0, stretch = false }: Props) {
-  const [pos, setPos] = useState<number>(() => fromModel(initial));
-
-  const posRef = useRef(pos);
-  const startRef = useRef(pos);
-  const sideRef = useRef(0);
-  const scaleRef = useRef(1);
+  // The lever moves on the UI thread, so it follows the finger even while
+  // the JS thread draws the displays; the model gets each new position.
+  const pos = useSharedValue(fromModel(initial));
+  const startPos = useSharedValue(0);
+  const side = useSharedValue(0);
   const art = stretch ? ART_TALL : ART;
-  scaleRef.current = artFit(art, width, height, stretch).sy;
-  const onChangeRef = useRef(onChange);
-  onChangeRef.current = onChange;
+  const fit = artFit(art, width, height, stretch);
+  const sy = fit.sy;
+  const emit = useCallback((t: number) => onChange(t), [onChange]);
 
   // Gesture handler (not PanResponder) so the levers and sidestick can be
   // held at the same time: PanResponder allows only one responder app-wide.
   const pan = useMemo(() => {
     const detents = [0, leverCl, leverMct, 1, -REV_IDLE];
-    const snap = (p: number) => {
-      for (const d of detents) {
-        const capture = d < 0 ? REV_IDLE_CAPTURE : DETENT_CAPTURE;
-        if (Math.abs(p - d) < capture) return d;
-      }
-      return p;
-    };
+    const scale = Math.max(sy, 1e-3);
     return Gesture.Pan()
-      .runOnJS(true)
       .minDistance(0)
       .onBegin(() => {
-        startRef.current = posRef.current;
-        sideRef.current = Math.sign(posRef.current);
+        "worklet";
+        startPos.set(pos.get());
+        side.set(Math.sign(pos.get()));
       })
       .onUpdate((e) => {
-        let raw = posAt(gripAt(startRef.current) + e.translationY / Math.max(scaleRef.current, 1e-3));
+        "worklet";
+        let raw = posAt(gripAt(startPos.get()) + e.translationY / scale);
         // IDLE is a stop: forward thrust and reverse need separate pulls, as
         // the reverse latches only lift with the levers at IDLE.
-        if (sideRef.current === 0 && Math.abs(raw) > SIDE_PICK) {
-          sideRef.current = Math.sign(raw);
-        }
-        if (sideRef.current > 0) raw = Math.max(0, raw);
-        else if (sideRef.current < 0) raw = Math.min(0, raw);
+        if (side.get() === 0 && Math.abs(raw) > SIDE_PICK) side.set(Math.sign(raw));
+        if (side.get() > 0) raw = Math.max(0, raw);
+        else if (side.get() < 0) raw = Math.min(0, raw);
         else raw = 0;
-        const next = snap(raw);
-        if (next !== posRef.current && detents.includes(next)) {
-          Haptics.selectionAsync().catch(() => {});
+        let next = raw;
+        for (const d of detents) {
+          if (Math.abs(raw - d) < (d < 0 ? REV_IDLE_CAPTURE : DETENT_CAPTURE)) {
+            next = d;
+            break;
+          }
         }
-        posRef.current = next;
-        setPos(next);
-        onChangeRef.current(toModel(next));
+        if (next === pos.get()) return;
+        if (detents.includes(next)) scheduleOnRN(click);
+        pos.set(next);
+        scheduleOnRN(emit, toModel(next));
       });
-  }, [leverCl, leverMct]);
+  }, [leverCl, leverMct, sy, emit, pos, startPos, side]);
+
+  const leverStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: (gripAt(pos.get()) - DRAWN_Y) * sy }],
+  }));
 
   return (
     <GestureDetector gesture={pan}>
-      <PosterPart
-        width={width}
-        height={height}
-        art={art}
-        plate={plate}
-        parts={[{ source: levers, shift: gripAt(pos) - DRAWN_Y }]}
-        stretch={stretch}
-      >
-        {({ s, sy, left, top }) =>
-          // Reverse marks in the poster's style, under the 0 marks.
-          [
-            { y: gripAt(-REV_IDLE), label: "REV" },
-            { y: gripAt(-1), label: "MAX" },
-          ].flatMap(({ y, label }) =>
-            LABEL_X.map((x) => (
-              <Text
-                key={`${label}${x}`}
-                style={[
-                  styles.mark,
-                  {
-                    left: left + (x - 40) * s,
-                    top: top + y * sy - LABEL_SIZE * 0.6 * s,
-                    width: 80 * s,
-                    fontSize: LABEL_SIZE * s,
-                    lineHeight: LABEL_SIZE * 1.2 * s,
-                  },
-                ]}
-              >
-                {label}
-              </Text>
-            ))
-          )
-        }
+      <PosterPart width={width} height={height} art={art} plate={plate} parts={[]} stretch={stretch} warp={WARP}>
+        {({ s, left, top }) => (
+          <>
+            <Animated.View
+              style={[{ position: "absolute", left, top, width: art.w * s, height: art.h * sy }, leverStyle]}
+            >
+              <Image source={levers} resizeMode="stretch" style={{ width: "100%", height: "100%" }} />
+            </Animated.View>
+            {/* Reverse marks in the poster's style, under the 0 marks. */}
+            {[
+              { y: gripAt(-REV_IDLE), label: "REV" },
+              { y: gripAt(-1), label: "MAX" },
+            ].flatMap(({ y, label }) =>
+              LABEL_X.map((x) => (
+                <Text
+                  key={`${label}${x}`}
+                  style={[
+                    styles.mark,
+                    {
+                      left: left + (x - 40) * s,
+                      top: top + y * sy - LABEL_SIZE * 0.6 * s,
+                      width: 80 * s,
+                      fontSize: LABEL_SIZE * s,
+                      lineHeight: LABEL_SIZE * 1.2 * s,
+                    },
+                  ]}
+                >
+                  {label}
+                </Text>
+              ))
+            )}
+          </>
+        )}
       </PosterPart>
     </GestureDetector>
   );

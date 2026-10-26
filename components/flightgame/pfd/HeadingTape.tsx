@@ -1,6 +1,8 @@
 // Airbus heading scale under the attitude sphere: tens of degrees, a yellow
 // fixed reference above it, the green track diamond (off the reference by
-// the drift) and the magenta ILS course when it is in view.
+// the drift), the magenta ILS course when it is in view, and the blue
+// selected heading or track index (its value at the scale's end when it is
+// out of view).
 import React from "react";
 import { View } from "react-native";
 
@@ -12,6 +14,7 @@ type Props = {
   headingDeg: number;
   trackDeg?: number; // over the ground; the heading if absent
   ilsCourseDeg?: number;
+  selTrackDeg?: number; // FCU selected heading or track
 };
 
 const X0 = 232;
@@ -25,7 +28,7 @@ const C = CX - X0;
 const wrap360 = (d: number) => ((d % 360) + 360) % 360;
 const delta = (a: number, b: number) => ((((a - b) % 360) + 540) % 360) - 180;
 
-export default function HeadingTape({ k, headingDeg, trackDeg, ilsCourseDeg }: Props) {
+export default function HeadingTape({ k, headingDeg, trackDeg, ilsCourseDeg, selTrackDeg }: Props) {
   const hdg = wrap360(headingDeg);
   const span = W / 2 / HDG_PX_PER_DEG + 5;
   const marks: React.ReactNode[] = [];
@@ -47,6 +50,35 @@ export default function HeadingTape({ k, headingDeg, trackDeg, ilsCourseDeg }: P
   // The track diamond, kept on the scale.
   const trackX =
     CX + Math.max(-(C - 12), Math.min(W - C - 12, (trackDeg !== undefined ? delta(trackDeg, hdg) : 0) * HDG_PX_PER_DEG));
+
+  // The selected heading or track: a blue triangle on the scale's top edge,
+  // or its value at the end it is off.
+  let selected: React.ReactNode = null;
+  if (selTrackDeg !== undefined) {
+    const off = delta(selTrackDeg, hdg) * HDG_PX_PER_DEG;
+    const x = CX + off;
+    if (x > X0 + 12 && x < X1 - 12) {
+      selected = (
+        <Poly
+          k={k}
+          pts={[
+            [x - 11, Y0 - 16],
+            [x + 11, Y0 - 16],
+            [x, Y0 + 2],
+          ]}
+          w={4}
+          color={COLORS.cyan}
+        />
+      );
+    } else {
+      const label = String(Math.round(wrap360(selTrackDeg)) % 360).padStart(3, "0");
+      selected = (
+        <Txt k={k} x={off < 0 ? X0 + 40 : X1 - 40} y={Y0 - 20} size={30} color={COLORS.cyan} align="center">
+          {label}
+        </Txt>
+      );
+    }
+  }
 
   return (
     <>
@@ -83,6 +115,7 @@ export default function HeadingTape({ k, headingDeg, trackDeg, ilsCourseDeg }: P
         color={COLORS.green}
       />
       <Seg k={k} x1={CX} y1={846} x2={CX} y2={Y0 + 9} w={7} color={COLORS.yellow} />
+      {selected}
     </>
   );
 }

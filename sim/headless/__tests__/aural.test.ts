@@ -10,6 +10,7 @@ import { AURAL_INIT, auralStep, type AuralState, type Say } from "../../aircraft
 import { SEA_LEVEL, step, type Env } from "../../aircraft/integrator";
 import { A320CEO_CFM56 as P } from "../../aircraft/profiles/a320ceo-cfm56";
 import type { AircraftState } from "../../aircraft/state";
+import { overspeedWarning } from "../../aircraft/warnings";
 import { D2R, FT_TO_M, KT_TO_MS, MS_TO_FPM } from "../../units";
 import { casToTas } from "../../world/atmosphere";
 import { defaultILS } from "../../world/ils";
@@ -87,8 +88,11 @@ function fly(id: string) {
   return { final: s, said, phrases: said.map((x) => x.phrase), crc };
 }
 
-// Level at a height, flying at a calibrated airspeed.
-const cruise = (ft: number, casKt: number) => at(ft, { vsFpm: 0, vTAS: casToTas(casKt * KT_TO_MS, ft * FT_TO_M) });
+// Level at a height, flying at a calibrated airspeed; clean with the gear
+// up unless o says otherwise.
+const CLEAN = { flapsLever: 0, confTarget: 0, confPos: 0, gearDown: false, gearPos: 0 };
+const cruise = (ft: number, casKt: number, o: Partial<AircraftState> = {}) =>
+  at(ft, { vsFpm: 0, vTAS: casToTas(casKt * KT_TO_MS, ft * FT_TO_M), ...CLEAN, ...o });
 
 // A descent at a steady rate, one state per step.
 function descent(fromFt: number, toFt: number, vsFpm: number, o: Partial<AircraftState> = {}) {
@@ -207,17 +211,39 @@ describe("flight game aural alerts", () => {
     assert.deepEqual(times(5), [0, 6]);
   });
 
-  it("OVERSPEED above VMO + 5 kt; it stops below VMO + 4 kt", () => {
+  it("OVER SPEED above VMO + 4 kt; it stops below VMO + 3 kt", () => {
     const vmo = P.vmoKt;
-    assert.deepEqual(hear([cruise(3000, vmo + 4.5), 1]).overspeed, [false]);
+    assert.deepEqual(hear([cruise(3000, vmo + 3.5), 1]).overspeed, [false]);
     assert.deepEqual(
-      hear([cruise(3000, vmo + 5.5), 1], [cruise(3000, vmo + 4.5), 1], [cruise(3000, vmo + 3.5), 1], [cruise(3000, vmo + 4.5), 1]).overspeed,
+      hear([cruise(3000, vmo + 4.5), 1], [cruise(3000, vmo + 3.5), 1], [cruise(3000, vmo + 2.5), 1], [cruise(3000, vmo + 3.5), 1]).overspeed,
       [true, true, false, false]
     );
-    // CAS, not TAS: the same true airspeed is below VMO + 5 kt higher up.
+    // CAS, not TAS: the same true airspeed is below VMO + 4 kt higher up.
     const tas = casToTas((vmo + 6) * KT_TO_MS, 1000 * FT_TO_M);
-    assert.deepEqual(hear([at(1000, { vsFpm: 0, vTAS: tas }), 1]).overspeed, [true]);
-    assert.deepEqual(hear([at(4000, { vsFpm: 0, vTAS: tas }), 1]).overspeed, [false]);
+    assert.deepEqual(hear([at(1000, { vsFpm: 0, vTAS: tas, ...CLEAN }), 1]).overspeed, [true]);
+    assert.deepEqual(hear([at(4000, { vsFpm: 0, vTAS: tas, ...CLEAN }), 1]).overspeed, [false]);
+  });
+
+  it("OVER SPEED above VFE + 4 kt with the slats or flaps out, VLE + 4 kt with the gear not up", () => {
+    const full = { flapsLever: 4, confTarget: 5, confPos: 5, gearDown: true, gearPos: 1 };
+    assert.deepEqual(hear([cruise(1500, 177 + 3.5, full), 1]).overspeed, [false]);
+    assert.deepEqual(hear([cruise(1500, 177 + 4.5, full), 1]).overspeed, [true]);
+    const conf1 = { flapsLever: 1, confTarget: 1, confPos: 1 };
+    assert.deepEqual(hear([cruise(3000, 230 + 3.5, conf1), 1]).overspeed, [false]);
+    assert.deepEqual(hear([cruise(3000, 230 + 4.5, conf1), 1]).overspeed, [true]);
+    // The gear: down, or in transit.
+    for (const gearPos of [1, 0.5]) {
+      assert.deepEqual(hear([cruise(3000, 280 + 4.5, { gearDown: true, gearPos }), 1]).overspeed, [true]);
+    }
+    assert.deepEqual(hear([cruise(3000, 280 + 4.5), 1]).overspeed, [false]);
+    // The ECAM names the lowest limit exceeded.
+    assert.deepEqual(overspeedWarning(P, cruise(1500, 290, full), false), { limit: "VFE", value: "177", kt: 177 });
+    assert.deepEqual(overspeedWarning(P, cruise(3000, 290, { gearDown: true, gearPos: 1 }), false), {
+      limit: "VLE",
+      value: "280/.67",
+      kt: 280,
+    });
+    assert.equal(overspeedWarning(P, cruise(3000, 355), false)?.value, "350/.82");
   });
 
   it("silent after a crash", () => {

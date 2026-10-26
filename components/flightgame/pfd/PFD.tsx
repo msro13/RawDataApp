@@ -5,7 +5,7 @@ import { View } from "react-native";
 
 import AltitudeTape from "./AltitudeTape";
 import AttitudeIndicator from "./AttitudeIndicator";
-import FMA, { FMA_DIVIDERS } from "./FMA";
+import FMA, { FMA_DIVIDERS, type FmaBoxes } from "./FMA";
 import HeadingTape from "./HeadingTape";
 import LsScales from "./LsScales";
 import { Box, Txt } from "./prims";
@@ -13,6 +13,7 @@ import SpeedTape from "./SpeedTape";
 import { COLORS, CX, CY } from "./theme";
 import VSI from "./VSI";
 import { A350_900 } from "@/sim/aircraft/profiles/a350-900";
+import type { Fma } from "@/sim/autoflight/fma";
 
 export type PFDData = {
   iasKt: number;
@@ -49,6 +50,16 @@ export type PFDData = {
   ilsCourseDeg?: number;
   trackDeg?: number; // over the ground
   driftDeg?: number; // the track's angle from the heading, positive right
+  // Autoflight (the flight game): the FMA, the flight director's pitch and
+  // bank targets (its bars), the FCU's selected heading or track, and
+  // whether the FPV shows (TRK-FPA; HDG-V/S gives the FD bars instead).
+  fma?: Fma;
+  fmaBoxes?: FmaBoxes;
+  flashOn?: boolean;
+  fdPitchDeg?: number;
+  fdBankDeg?: number;
+  selTrackDeg?: number;
+  birdOn?: boolean; // default on
 };
 
 type Props = {
@@ -136,8 +147,11 @@ export default function PFD({ width, height, data, leverMct = A350_900.leverMct,
             pitchDeg={data.pitchDeg}
             bankDeg={data.bankDeg}
             headingDeg={data.headingDeg}
-            fpaDeg={data.fpaDeg}
+            fpaDeg={data.birdOn === false ? undefined : data.fpaDeg}
             driftDeg={data.driftDeg}
+            fdPitchDeg={data.fdPitchDeg}
+            fdBankDeg={data.fdBankDeg}
+            selTrackDeg={data.selTrackDeg}
           />
           <LsScales
             k={k}
@@ -168,9 +182,23 @@ export default function PFD({ width, height, data, leverMct = A350_900.leverMct,
         <AltitudeTape k={k} altFt={data.altFt} cy={cy} y0={238} y1={732 + 2 * dy} />
         <VSI k={k} vsFpm={data.vsFpm} altFt={data.altFt} cy={cy} y0={185} y1={815 + 2 * dy} />
         <Shift k={k} dy={2 * dy - lift}>
-          <HeadingTape k={k} headingDeg={data.headingDeg} trackDeg={data.trackDeg} ilsCourseDeg={data.ilsCourseDeg} />
+          <HeadingTape
+            k={k}
+            headingDeg={data.headingDeg}
+            trackDeg={data.trackDeg}
+            ilsCourseDeg={data.ilsCourseDeg}
+            selTrackDeg={data.selTrackDeg}
+          />
         </Shift>
-        <FMA k={k} thrustLock={data.thrustLock} thrustLever={data.thrustLever} leverMct={leverMct} />
+        <FMA
+          k={k}
+          thrustLock={data.thrustLock}
+          thrustLever={data.thrustLever}
+          leverMct={leverMct}
+          fma={data.fma}
+          boxed={data.fmaBoxes}
+          flashOn={data.flashOn}
+        />
 
         <Shift k={k} dy={dy}>
           {data.stalled && <Banner k={k} y={345} text="STALL" color={COLORS.red} size={40} />}
@@ -187,9 +215,19 @@ export default function PFD({ width, height, data, leverMct = A350_900.leverMct,
             />
           )}
         </Shift>
-        {/* Game controls (reset, close) in the FMA's right-hand column. */}
+        {/* Game controls (reset, close, sound) in the FMA's approach
+            capability column, blank in the game; the last column shows the
+            FDs and the A/THR. */}
         {corner && (
-          <View style={{ position: "absolute", top: 0, right: 0, width: (1000 - FMA_DIVIDERS[3]) * k, height: 170 * k }}>
+          <View
+            style={{
+              position: "absolute",
+              top: 0,
+              left: FMA_DIVIDERS[2] * k,
+              width: (FMA_DIVIDERS[3] - FMA_DIVIDERS[2]) * k,
+              height: 170 * k,
+            }}
+          >
             {corner}
           </View>
         )}

@@ -10,7 +10,11 @@ import type { AircraftState } from "@/sim/aircraft/state";
 import { D2R, M_TO_FT, MS_TO_FPM, MS_TO_KT, R2D } from "@/sim/units";
 import { tasToCas } from "@/sim/world/atmosphere";
 import { computeILSAndBird, defaultILS, type RunwayILS } from "@/sim/world/ils";
+import type { AutoflightOutput } from "@/sim/autoflight/autoflight";
+import { fma } from "@/sim/autoflight/fma";
+import type { PerfData } from "@/sim/autoflight/types";
 
+import type { FmaBoxes } from "./FMA";
 import type { PFDData } from "./PFD";
 
 // accelMs2: the airspeed's rate for the speed trend, smoothed by the caller
@@ -79,4 +83,47 @@ function crashReason(p: AircraftProfile, s: AircraftState): string {
   if (s.gearPos < 1) return "GEAR NOT DOWN";
   if (Math.abs(s.phi) > p.crashBankDeg * D2R) return "WING STRIKE";
   return "HARD LANDING";
+}
+
+// A newly engaged mode is boxed white on the FMA for 10 s.
+const FMA_BOX_S = 10;
+type Column = keyof FmaBoxes;
+const COLUMNS: Column[] = ["thrust", "vertical", "lateral"];
+// Each column's mode and since when it shows (s).
+export type FmaMemory = Record<Column, { text: string; since: number }>;
+
+// What the PFD shows of the autoflight at time t (s): the FMA with its new
+// modes boxed, the flight director bars (HDG-V/S; in TRK-FPA the FPV
+// shows), and the FCU's selected heading or track.
+export function autoflightData(
+  out: AutoflightOutput,
+  s: AircraftState,
+  perf: PerfData,
+  memory: FmaMemory | null,
+  t: number
+): { data: Partial<PFDData>; memory: FmaMemory } {
+  const f = fma(out.af, s, perf);
+  const texts: Record<Column, string> = { thrust: f.thrust.join(" "), vertical: f.vertical, lateral: f.lateral };
+  const next = {} as FmaMemory;
+  const fmaBoxes = {} as FmaBoxes;
+  for (const c of COLUMNS) {
+    const was = memory?.[c];
+    // Modes showing at the start are not new.
+    next[c] = was && was.text === texts[c] ? was : { text: texts[c], since: memory ? t : -Infinity };
+    fmaBoxes[c] = texts[c] !== "" && t - next[c].since < FMA_BOX_S;
+  }
+  const trkFpa = out.af.fcu.trkFpa;
+  const bars = out.fd && !trkFpa ? out.fd : undefined;
+  return {
+    data: {
+      fma: f,
+      fmaBoxes,
+      flashOn: Math.floor(t * 2) % 2 === 0,
+      fdPitchDeg: bars?.pitchDeg,
+      fdBankDeg: bars?.bankDeg,
+      selTrackDeg: out.af.fcu.headingDeg,
+      birdOn: trkFpa,
+    },
+    memory: next,
+  };
 }

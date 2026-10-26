@@ -1,6 +1,6 @@
 // What the flight game's A320 says and chimes, as its warning computers do:
 // the FWC's automatic callouts (radio height, RETARD), the L/G GEAR NOT
-// DOWN repetitive chime and the OVERSPEED warning, the EGPWS voice alerts of
+// DOWN and OVER SPEED repetitive chime, the EGPWS voice alerts of
 // modes 1 (SINK RATE, PULL UP), 4 (TOO LOW GEAR) and 5 (GLIDESLOPE), and the
 // low-energy SPEED SPEED SPEED. Stepped with the flight model; the game
 // plays what it returns and the headless tests check the sequence.
@@ -10,7 +10,7 @@ import { computeILSAndBird, defaultILS, type RunwayILS } from "../world/ils";
 import type { AircraftProfile } from "./profile";
 import type { AircraftState } from "./state";
 import { verticalSpeed } from "./kinematics";
-import { gearNotDown } from "./warnings";
+import { gearNotDown, overspeedWarning } from "./warnings";
 
 // Radio height callouts, ft. Operators choose them (pin programming); these
 // are the game's.
@@ -36,13 +36,8 @@ export type AuralOut = {
   state: AuralState;
   say: Say[]; // phrases to start now
   crc: boolean; // continuous repetitive chime (L/G GEAR NOT DOWN)
-  overspeed: boolean; // the OVERSPEED warning's repetitive chime
+  overspeed: boolean; // the OVER SPEED warning's repetitive chime (VMO/MMO, VLE, VFE)
 };
-
-// OVERSPEED: above VMO + 5 kt (the game's threshold); it stops 1 kt lower,
-// so the chime does not stutter at the threshold.
-export const OVERSPEED_ON_KT = 5;
-const OVERSPEED_OFF_KT = 4;
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const lerp = (x: number, x0: number, x1: number, y0: number, y1: number) =>
@@ -133,7 +128,7 @@ export function auralStep(
   repeat("SPEED SPEED SPEED", airborne && s.lowEnergy, 5);
   repeat("RETARD", retard === "ON", 1);
 
-  const overspeed = casKt > p.vmoKt + (a.overspeed ? OVERSPEED_OFF_KT : OVERSPEED_ON_KT);
+  const overspeed = overspeedWarning(p, s, a.overspeed) !== null;
 
   return { state: { raFt, called, retard, next, overspeed }, say, crc: gearNotDown(p, s, raFt), overspeed };
 }

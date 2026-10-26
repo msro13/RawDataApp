@@ -13,7 +13,9 @@ import { A320CEO_CFM56 as P } from "../../aircraft/profiles/a320ceo-cfm56";
 import { MS_TO_KT, NM_TO_M, R2D } from "../../units";
 import { computeILSAndBird, defaultILS, runwayFrame } from "../../world/ils";
 import { windAt, windInit, type WindSetting } from "../../world/wind";
-import { INTERCEPT_LEAD_NM, apprCorKt, gameStartPlan, type GameStart } from "../scenarios";
+import { autoflightStep } from "../../autoflight/autoflight";
+import { fma } from "../../autoflight/fma";
+import { INTERCEPT_LEAD_NM, apprCorKt, gameAutoflight, gameStartPlan, type GameStart } from "../scenarios";
 
 const plan = (distNm: number, angleDeg = 0, side: GameStart["side"] = "R", wind?: WindSetting) =>
   gameStartPlan({ distNm, angleDeg, side, wind });
@@ -64,7 +66,7 @@ describe("flight game start", () => {
     const expected: [number, string, boolean][] = [
       [15, "0", false],
       [9, "1", false],
-      [7, "2", false],
+      [7, "2", true],
       [5, "3", true],
       [3, "FULL", true],
     ];
@@ -81,6 +83,36 @@ describe("flight game start", () => {
     }
     const vapp = plan(3).casKt;
     assert.ok(vapp > 125 && vapp < 150, `VAPP ${vapp} kt`);
+  });
+
+  it("ground spoilers armed with the gear down (SOP: when the flaps are at 2), autobrake LO", () => {
+    for (const d of [15, 9, 7, 5, 3]) {
+      const s = plan(d).state;
+      assert.equal(s.spoilersArmed, s.gearDown, `${d} NM`);
+      assert.equal(s.autobrake, "LO");
+    }
+  });
+
+  it("autoflight: a raw-data approach with the runway track selected; TOGA with the flaps out goes around", () => {
+    const { af, ctx } = gameAutoflight();
+    assert.deepEqual([af.ap1, af.ap2, af.fd1, af.fd2, af.athr], [false, false, false, false, "OFF"]);
+    assert.deepEqual([af.fcu.trkFpa, af.fcu.headingDeg, af.fcu.altitudeFt], [true, 90, 3000]);
+    const crew = (lever: number) => ({ lever, stickX: 0, stickY: 0 });
+    const s = plan(3).state;
+    const flying = autoflightStep(P, af, s, crew(s.thrustCmd), ctx, 1 / 60);
+    assert.equal(flying.fd, undefined, "no flight director bars");
+    assert.deepEqual(fma(flying.af, s, ctx.perf).thrust, []);
+    const ga = autoflightStep(P, flying.af, s, crew(1), ctx, 1 / 60);
+    const f = fma(ga.af, s, ctx.perf);
+    assert.deepEqual(
+      [f.thrust.join(" "), f.vertical, f.lateral, f.fd, f.athr, f.athrActive],
+      ["MAN TOGA", "SRS", "GA TRK", "1 FD 2", "A/THR", false]
+    );
+    assert.equal(ga.af.fcu.trkFpa, false, "HDG-V/S: FD bars, no FPV");
+    assert.ok(ga.fd && ga.fd.pitchDeg > s.theta * R2D + 3, `FD pitch ${ga.fd?.pitchDeg}° (nose up)`);
+    // Clean, TOGA is no go-around.
+    const clean = plan(15).state;
+    assert.equal(autoflightStep(P, af, clean, crew(1), ctx, 1 / 60).fd, undefined);
   });
 
   it("VAPP's wind correction: a third of the headwind, from 5 to 15 kt", () => {

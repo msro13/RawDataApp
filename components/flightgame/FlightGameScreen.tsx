@@ -29,12 +29,14 @@ import ThrustLever, { thrustLeverHeight } from "@/components/flightgame/controls
 import { EcamStrip, panelData, type PanelData } from "@/components/flightgame/Ecam";
 import PFD, { type PFDData } from "@/components/flightgame/pfd/PFD";
 import { useGameLoop } from "@/components/flightgame/useGameLoop";
-import { pfdData } from "@/components/flightgame/pfd/pfdData";
+import { autoflightData, pfdData, type FmaMemory } from "@/components/flightgame/pfd/pfdData";
 import { useGameSound } from "@/components/flightgame/sound/useGameSound";
 import { step } from "@/sim/aircraft/integrator";
 import { A320CEO_CFM56 } from "@/sim/aircraft/profiles/a320ceo-cfm56";
 import type { AircraftState } from "@/sim/aircraft/state";
-import { flightGameStart, type GameStart } from "@/sim/headless/scenarios";
+import { overspeedWarning, type OverspeedLimit } from "@/sim/aircraft/warnings";
+import { autoflightStep, type AutoflightContext, type AutoflightOutput } from "@/sim/autoflight/autoflight";
+import { flightGameStart, gameAutoflight, type GameStart } from "@/sim/headless/scenarios";
 import { CALM, parseWindText, windAt, windInit, type Turbulence, type WindState } from "@/sim/world/wind";
 
 // The free-flight game flies the A320 of the training session: slats and
@@ -50,10 +52,23 @@ const CODE_VERSION =
   (Constants.expoConfig?.extra?.gitCommit as string | undefined) ?? "dev";
 
 type Hud = { pfd: PFDData; panel: PanelData };
-const hudOf = (s: AircraftState, accelMs2: number): Hud => ({
-  pfd: pfdData(AIRCRAFT, s, undefined, accelMs2),
-  panel: panelData(AIRCRAFT, s),
-});
+// What the displays show at time t (s); returns the FMA's memory of its
+// modes too (a new one is boxed for 10 s).
+function hudOf(
+  s: AircraftState,
+  accelMs2: number,
+  af: AutoflightOutput,
+  ctx: AutoflightContext,
+  overspeed: OverspeedLimit | null,
+  memory: FmaMemory | null,
+  t: number
+): { hud: Hud; memory: FmaMemory } {
+  const a = autoflightData(af, s, ctx.perf, memory, t);
+  return {
+    hud: { pfd: { ...pfdData(AIRCRAFT, s, undefined, accelMs2), ...a.data }, panel: panelData(AIRCRAFT, s, overspeed) },
+    memory: a.memory,
+  };
+}
 
 // Portrait: the PFD's share of the screen height.
 const PFD_SHARE = 0.59;
@@ -118,12 +133,19 @@ export default function FlightGameScreen() {
   const start = useMemo(() => parseStart({ dist, angle, side, wind, turb }), [dist, angle, side, wind, turb]);
   const [first] = useState(() => flightGameStart(start));
   const stateRef = useRef<AircraftState>(first);
+  // The autoflight: a raw-data approach until TOGA starts a go-around.
+  const autoflight = useMemo(() => gameAutoflight(start), [start]);
+  const afRef = useRef<AutoflightOutput>({ af: autoflight.af });
+  const fmaRef = useRef<FmaMemory | null>(null);
+  const overspeedRef = useRef<OverspeedLimit | null>(null);
+  const timeRef = useRef(0);
   const [firstWeather] = useState(newWeather);
   const weatherRef = useRef<WindState>(firstWeather);
   const trendRef = useRef(0); // the speed trend's smoothed rate, m/s²
   const thrustRef = useRef<number>(first.thrustCmd);
   const flapsRef = useRef(first.flapsLever);
   const speedbrakeRef = useRef(0);
+  const armedRef = useRef(first.spoilersArmed);
   const gearRef = useRef(first.gearDown);
   const [gearDown, setGearDown] = useState(first.gearDown);
   // Remounts the levers on reset so their graphics match the new state.
@@ -133,7 +155,7 @@ export default function FlightGameScreen() {
   const [muted, setMuted] = useState(false);
   const { update: updateSound, reset: resetSound } = useGameSound(AIRCRAFT, muted);
 
-  const [hud, setHud] = useState<Hud>(() => hudOf(first, 0));
+  const [hud, setHud] = useState<Hud>(() => hudOf(first, 0, { af: autoflight.af }, autoflight.ctx, null, null, 0).hud);
 
   const onStickChange = useCallback((v: SidestickValue) => {
     stickRef.current = v;
@@ -147,6 +169,9 @@ export default function FlightGameScreen() {
   const onSpeedbrakeChange = useCallback((v: number) => {
     speedbrakeRef.current = v;
   }, []);
+  const onSpoilersArm = useCallback((armed: boolean) => {
+    armedRef.current = armed;
+  }, []);
   const onGearChange = useCallback((down: boolean) => {
     gearRef.current = down;
     setGearDown(down);
@@ -156,30 +181,55 @@ export default function FlightGameScreen() {
     useCallback((dt: number) => {
       const air = windAt(start?.wind ?? CALM, weatherRef.current, stateRef.current, dt);
       weatherRef.current = air.state;
+      const stick = stickRef.current;
+      const af = autoflightStep(
+        AIRCRAFT,
+        afRef.current.af,
+        stateRef.current,
+        { lever: thrustRef.current, stickX: stick.x, stickY: stick.y },
+        autoflight.ctx,
+        dt
+      );
+      afRef.current = af;
       stateRef.current = step(
         AIRCRAFT,
         stateRef.current,
         {
-          stickX: stickRef.current.x,
-          stickY: stickRef.current.y,
+          stickX: stick.x,
+          stickY: stick.y,
           thrust: thrustRef.current,
           flapsLever: flapsRef.current,
           gearDown: gearRef.current,
           speedbrakeLever: speedbrakeRef.current,
+          spoilersArmed: armedRef.current,
+          ap: af.ap,
+          athr: af.athr,
         },
         dt,
         { groundElevM: 0, wind: air.air }
       );
+      timeRef.current += dt;
+      overspeedRef.current = overspeedWarning(AIRCRAFT, stateRef.current, overspeedRef.current !== null);
       trendRef.current += (stateRef.current.vDot - trendRef.current) * (1 - Math.exp(-dt / TREND_TAU_S));
       frameCountRef.current = (frameCountRef.current + 1) % HUD_EVERY_N_FRAMES;
       if (frameCountRef.current === 0) {
-        setHud(hudOf(stateRef.current, trendRef.current));
+        const h = hudOf(
+          stateRef.current,
+          trendRef.current,
+          afRef.current,
+          autoflight.ctx,
+          overspeedRef.current,
+          fmaRef.current,
+          timeRef.current
+        );
+        fmaRef.current = h.memory;
+        setHud(h.hud);
       }
       soundCountRef.current = (soundCountRef.current + 1) % SOUND_EVERY_N_FRAMES;
       if (soundCountRef.current === 0) {
         updateSound(stateRef.current, SOUND_EVERY_N_FRAMES * dt);
       }
-    }, [start, updateSound])
+    }, [start, autoflight, updateSound])
   );
 
   useEffect(() => {
@@ -190,17 +240,22 @@ export default function FlightGameScreen() {
   const onReset = useCallback(() => {
     const s = flightGameStart(start);
     stateRef.current = s;
+    afRef.current = { af: autoflight.af };
+    fmaRef.current = null;
+    overspeedRef.current = null;
+    timeRef.current = 0;
     weatherRef.current = newWeather();
     trendRef.current = 0;
     thrustRef.current = s.thrustCmd;
     flapsRef.current = s.flapsLever;
     speedbrakeRef.current = 0;
+    armedRef.current = s.spoilersArmed;
     gearRef.current = s.gearDown;
     setGearDown(s.gearDown);
     setControlsKey((k) => k + 1);
-    setHud(hudOf(s, 0));
+    setHud(hudOf(s, 0, afRef.current, autoflight.ctx, null, null, 0).hud);
     resetSound();
-  }, [start, resetSound]);
+  }, [start, autoflight, resetSound]);
 
   const onRootLayout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
@@ -262,7 +317,14 @@ export default function FlightGameScreen() {
         <EcamStrip width={leftW - 2 * BEZEL} height={stripH - 2 * BEZEL} data={hud.panel} memos={isLandscape || tablet} />
       </View>
       <View style={styles.row}>
-        <SpeedbrakeLever key={`sb${controlsKey}`} width={sbW} height={pedH} onChange={onSpeedbrakeChange} />
+        <SpeedbrakeLever
+          key={`sb${controlsKey}`}
+          width={sbW}
+          height={pedH}
+          onChange={onSpeedbrakeChange}
+          onArm={onSpoilersArm}
+          armed={first.spoilersArmed}
+        />
         <ThrustLever
           key={`thr${controlsKey}`}
           width={thrW}
@@ -307,8 +369,10 @@ export default function FlightGameScreen() {
       />
     </View>
   );
-  // The buttons sit in the FMA's last column (AP/FD/A/THR status, blank in
-  // the game), 16.3% of the PFD's design width: reset and close, sound below.
+  // The buttons sit in the FMA's approach capability column (blank in the
+  // game; the last one shows the FDs and the A/THR), sized as for the
+  // narrower last column, 16.3% of the PFD's design width: reset and close,
+  // sound below.
   const btn = clamp((0.163 * Math.min(pfdW, pfdH) - 15) / 2, 20, tablet ? 36 : 28);
   const buttons = (
     <GameButtons
@@ -340,7 +404,14 @@ export default function FlightGameScreen() {
         </View>
         <View style={{ width: phoneRightW }}>
           <View style={[styles.row, { height: leversH, paddingTop: PAD }]}>
-            <SpeedbrakeLever key={`sb${controlsKey}`} width={colW} height={leversH - PAD} onChange={onSpeedbrakeChange} />
+            <SpeedbrakeLever
+              key={`sb${controlsKey}`}
+              width={colW}
+              height={leversH - PAD}
+              onChange={onSpeedbrakeChange}
+              onArm={onSpoilersArm}
+              armed={first.spoilersArmed}
+            />
             <FlapsLever
               key={`fl${controlsKey}`}
               width={colW}

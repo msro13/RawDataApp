@@ -1,7 +1,8 @@
 // Airbus attitude sphere: sky and ground inside a circle cut by straight
 // sides, a pitch scale shown only between two chords, a fixed bank scale
-// with a roll index that turns with the horizon, the fixed aircraft symbol
-// and, as a game aid, the flight path vector ("bird").
+// with a roll index that turns with the horizon, heading marks and the
+// selected heading or track (blue) on the horizon line, the fixed aircraft
+// symbol, the flight director bars, and the flight path vector ("bird").
 import React from "react";
 import { View } from "react-native";
 
@@ -24,6 +25,9 @@ type Props = {
   headingDeg: number;
   fpaDeg?: number; // over the ground
   driftDeg?: number; // the track's angle from the heading, positive right
+  fdPitchDeg?: number; // flight director targets: its bars show
+  fdBankDeg?: number;
+  selTrackDeg?: number; // FCU selected heading or track
 };
 
 const R = SPHERE_R;
@@ -35,6 +39,16 @@ const G = 2800;
 const LADDER_SPAN_DEG = 24; // pitch-scale lines drawn either side of the pitch
 
 const deg2rad = (d: number) => (d * Math.PI) / 180;
+const delta = (a: number, b: number) => ((((a - b) % 360) + 540) % 360) - 180;
+
+// Flight director bars: half length, and how far they move (design units).
+// The pitch bar moves with the pitch order on the pitch scale's scale, the
+// roll bar this many units per degree of bank order (estimate).
+const FD_HALF = 110;
+const FD_MAX = 130;
+const FD_ROLL_PX_PER_DEG = 3.5;
+// The selected heading or track on the horizon: a blue line up from it.
+const SEL_TRACK_H = 60;
 
 // Point at radius r from the sphere centre, `a` degrees right of vertical.
 function polar(r: number, a: number): [number, number] {
@@ -67,7 +81,7 @@ function PitchLadder({ k, pitchDeg }: { k: number; pitchDeg: number }) {
   return <>{lines}</>;
 }
 
-function HorizonHeadingMarks({ k, headingDeg }: { k: number; headingDeg: number }) {
+function HorizonHeadingMarks({ k, headingDeg, selTrackDeg }: { k: number; headingDeg: number; selTrackDeg?: number }) {
   const c = G / 2;
   const marks: React.ReactNode[] = [];
   const first = Math.ceil((headingDeg - 40) / 10) * 10;
@@ -75,10 +89,29 @@ function HorizonHeadingMarks({ k, headingDeg }: { k: number; headingDeg: number 
     const x = c + (h - headingDeg) * HDG_PX_PER_DEG;
     marks.push(<Seg key={h} k={k} x1={x} y1={c} x2={x} y2={c + 14} w={3} color={COLORS.white} />);
   }
+  // The selected heading or track, on the heading marks: with the bird's
+  // tail on it the aircraft flies that track.
+  if (selTrackDeg !== undefined) {
+    const off = delta(selTrackDeg, headingDeg);
+    if (Math.abs(off) * HDG_PX_PER_DEG < HW) {
+      const x = c + off * HDG_PX_PER_DEG;
+      marks.push(<Seg key="sel" k={k} x1={x} y1={c - SEL_TRACK_H} x2={x} y2={c} w={5} color={COLORS.cyan} />);
+    }
+  }
   return <>{marks}</>;
 }
 
-export default function AttitudeIndicator({ k, pitchDeg, bankDeg, headingDeg, fpaDeg, driftDeg }: Props) {
+export default function AttitudeIndicator({
+  k,
+  pitchDeg,
+  bankDeg,
+  headingDeg,
+  fpaDeg,
+  driftDeg,
+  fdPitchDeg,
+  fdBankDeg,
+  selTrackDeg,
+}: Props) {
   const pitch = Math.max(-90, Math.min(90, pitchDeg));
   const shift = pitch * PITCH_PX_PER_DEG;
   const horizonTransform = [{ rotate: `${-bankDeg}deg` }, { translateY: shift * k }];
@@ -193,7 +226,7 @@ export default function AttitudeIndicator({ k, pitchDeg, bankDeg, headingDeg, fp
           >
             <View style={{ position: "absolute", left: 0, top: 0, width: G * k, height: (G / 2) * k, backgroundColor: COLORS.sky }} />
             <Seg k={k} x1={0} y1={G / 2} x2={G} y2={G / 2} w={4} color={COLORS.white} />
-            <HorizonHeadingMarks k={k} headingDeg={headingDeg} />
+            <HorizonHeadingMarks k={k} headingDeg={headingDeg} selTrackDeg={selTrackDeg} />
           </View>
 
           {/* Pitch scale, visible only between the chords. */}
@@ -252,6 +285,32 @@ export default function AttitudeIndicator({ k, pitchDeg, bankDeg, headingDeg, fp
         <Poly k={k} pts={local(rollIndex)} color={COLORS.yellow} />
         <Poly k={k} pts={local(slip)} color={COLORS.yellow} />
       </View>
+
+      {/* Flight director bars, in the aircraft's frame: the pitch bar above
+          the symbol asks for more pitch, the roll bar to the right for more
+          right bank. */}
+      {fdPitchDeg !== undefined && (
+        <Seg
+          k={k}
+          x1={CX - FD_HALF}
+          y1={CY - Math.max(-FD_MAX, Math.min(FD_MAX, (fdPitchDeg - pitch) * PITCH_PX_PER_DEG))}
+          x2={CX + FD_HALF}
+          y2={CY - Math.max(-FD_MAX, Math.min(FD_MAX, (fdPitchDeg - pitch) * PITCH_PX_PER_DEG))}
+          w={6}
+          color={COLORS.green}
+        />
+      )}
+      {fdBankDeg !== undefined && (
+        <Seg
+          k={k}
+          x1={CX + Math.max(-FD_MAX, Math.min(FD_MAX, (fdBankDeg - bankDeg) * FD_ROLL_PX_PER_DEG))}
+          y1={CY - FD_HALF}
+          x2={CX + Math.max(-FD_MAX, Math.min(FD_MAX, (fdBankDeg - bankDeg) * FD_ROLL_PX_PER_DEG))}
+          y2={CY + FD_HALF}
+          w={6}
+          color={COLORS.green}
+        />
+      )}
 
       <Box k={k} x={217} y={491} w={101} h={18} fill={COLORS.black} />
       <Box k={k} x={300} y={491} w={18} h={46} fill={COLORS.black} />
