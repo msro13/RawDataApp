@@ -18,9 +18,11 @@ type Props = {
 // Poster pixels on the canvas: the gate's 0 and FULL marks and the middle
 // of its slot. The poster prints only 0 and FULL; the marks for 1, 2 and 3
 // are drawn here. The handle (the poster's knob without its stem and
-// shadow, scripts/poster/flaps_handle.py) sits on the slot at the lever's
-// mark, small enough to leave the marks beside the slot readable.
-const ART: Art = { w: 240, h: 855, frame: [20, 0, 230, 560] };
+// shadow, scripts/poster/flaps_extra.py) sits on the slot at the lever's
+// mark, small enough to leave the marks beside the slot readable. The frame
+// keeps the gate and the handle at FULL, nothing more, so the lever is as
+// large as its box allows.
+const ART: Art = { w: 240, h: 855, frame: [20, 8, 230, 340] };
 const ZERO_Y = 63;
 const FULL_Y = 302;
 const SLOT_X = 116;

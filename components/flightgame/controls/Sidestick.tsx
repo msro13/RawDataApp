@@ -31,6 +31,12 @@ const TRAVEL = 64;
 const MIN_TRAVEL = 32;
 const REACH = 0.85; // largest share of the half area
 
+// The stick art's half width and half height, of the knob's box (the image,
+// 600 × 780 with the stick in 105–504 × 22–749, drawn contained in a square).
+const KNOB_HALF_W = (504 - 105) / 2 / 780;
+const KNOB_HALF_H = (749 - 22) / 2 / 780;
+const EDGE = 6; // dp left between the knob at the stop and the panel's edge
+
 // Where neutral is on one axis, for the thumb at `at`: past the stop it
 // follows the thumb, so moving back comes off the stop at once, with no dead
 // travel.
@@ -83,10 +89,16 @@ function Sidestick({ size, zoneWidth, zoneHeight, onChange, knobMax = 88, panel 
     [tx, ty, emit, x, y, ox, oy]
   );
 
-  const knobOffset = size * 0.4;
   const knobSize = Math.max(56, Math.min(knobMax, size * 0.46));
+  // How far the knob is drawn from the centre at the stop: in the well, a
+  // share of the well; on a panel, to its edges on each axis, so full
+  // deflection reads as full (the stick art fills KNOB_HALF of its box).
+  const reach = (zone: number | undefined, half: number) =>
+    panel ? Math.max(0, (zone ?? size) / 2 - knobSize * half - EDGE) : size * 0.4;
+  const offX = reach(zoneWidth, KNOB_HALF_W);
+  const offY = reach(zoneHeight, KNOB_HALF_H);
   const knobStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: x.get() * knobOffset }, { translateY: y.get() * knobOffset }],
+    transform: [{ translateX: x.get() * offX }, { translateY: y.get() * offY }],
   }));
 
   return (
