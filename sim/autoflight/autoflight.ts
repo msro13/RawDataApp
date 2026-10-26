@@ -440,8 +440,9 @@ export function autoflightStep(
   const g = d.ils;
   if (g && ctx.ils) {
     const toCourse = wrap180(d.headingDeg - g.courseDeg);
-    if (af.locArmed && g.alongM > 0 && Math.abs(g.locDeg) < 2.5) {
-      // Capture once the LOC law asks for no more than the present intercept.
+    if (af.locArmed && g.alongM > 0 && Math.abs(g.locDots) <= 2) {
+      // Within two dots (PRO-NOR-SRP-01-70 p.682), capture once the LOC law
+      // asks for no more than the present intercept.
       const asked = wrap180(locTrackDeg(g) - g.courseDeg);
       const closing = Math.sign(g.crossM) === Math.sign(toCourse) || Math.abs(g.crossM) < 30;
       if (closing && Math.abs(asked) <= Math.abs(toCourse) + 1) {

@@ -14,7 +14,7 @@ import type { AircraftState } from "../../aircraft/state";
 import { CONTROL_ID, type Command } from "../../content/schema";
 import { D2R, FT_TO_M, M_TO_FT, MS_TO_FPM, MS_TO_KT, R2D } from "../../units";
 import { tasToCas } from "../../world/atmosphere";
-import type { RunwayILS } from "../../world/ils";
+import { LOC_BEYOND_STOP_END_M, type RunwayILS } from "../../world/ils";
 import {
   AF_CONTROLS,
   activateApproach,
@@ -299,6 +299,8 @@ describe("autoflight: ILS approach and go-around", () => {
     thresholdElevation_m: elevFt * FT_TO_M,
     glidePathDeg: 3,
     tch_m: 15,
+    runwayLength_m: 3049, // chart 30-9 p.12
+    locAntenna_m: 3049 + LOC_BEYOND_STOP_END_M,
   };
   const ctx: AutoflightContext = { perf: PERF, env: { groundElevM: elevFt * FT_TO_M }, ils };
 

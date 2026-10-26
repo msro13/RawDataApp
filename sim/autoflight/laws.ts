@@ -8,7 +8,7 @@ import type { AircraftProfile } from "../aircraft/profile";
 import type { AircraftState } from "../aircraft/state";
 import { D2R, FT_TO_M, MS_TO_KT, PHYS, R2D } from "../units";
 import { isa } from "../world/atmosphere";
-import { runwayFrame, type RunwayILS } from "../world/ils";
+import { gsErrorDeg, locErrorDeg, locHalfSectorDeg, runwayFrame, type RunwayILS } from "../world/ils";
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 export const wrap180 = (deg: number) => ((((deg + 180) % 360) + 360) % 360) - 180;
@@ -89,29 +89,32 @@ export function bankForTrack(s: AircraftState, trackDeg: number, tau = TAU_HDG):
 export const rollRateForBank = (s: AircraftState, bankT: number) =>
   clamp(K_ROLL * (bankT - s.phi), -MAX_ROLL_RATE, MAX_ROLL_RATE);
 
-// Localizer and glideslope geometry.
+// Localizer and glideslope geometry. The deviations are the receivers'
+// (sim/world/ils.ts), seen from the antennas, as the PFD shows them.
 export type IlsGeometry = {
   crossM: number; // centreline to the right of the aircraft: positive
   alongM: number; // distance to the threshold along the course
-  locDeg: number;
+  locDeg: number; // course to the right: positive
+  locDots: number;
   courseDeg: number;
   heightErrM: number; // glide path above the aircraft: positive
-  gsDeg: number;
+  gsDeg: number; // glide path above the aircraft: positive
 };
 
 export function ilsGeometry(s: AircraftState, ils: RunwayILS): IlsGeometry {
   const { along_m, cross_m } = runwayFrame(s, ils);
-  const along = Math.max(along_m, 1);
   const desiredM =
     ils.thresholdElevation_m + Math.tan(ils.glidePathDeg * D2R) * Math.max(along_m, 0) + ils.tch_m;
   const heightErrM = desiredM - -s.z;
+  const locDeg = locErrorDeg(ils, along_m, cross_m);
   return {
     crossM: cross_m,
     alongM: along_m,
-    locDeg: Math.atan2(cross_m, along) * R2D,
+    locDeg,
+    locDots: (2 * locDeg) / locHalfSectorDeg(ils),
     courseDeg: ils.runwayCourseRad * R2D,
     heightErrM,
-    gsDeg: Math.atan2(heightErrM, along) * R2D,
+    gsDeg: gsErrorDeg(s, ils, along_m),
   };
 }
 

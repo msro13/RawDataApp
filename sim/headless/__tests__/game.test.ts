@@ -13,7 +13,7 @@ import { step } from "../../aircraft/integrator";
 import { FLAPS_LEVER_CONF } from "../../aircraft/profile";
 import { A320CEO_CFM56 as P } from "../../aircraft/profiles/a320ceo-cfm56";
 import { M_TO_FT } from "../../units";
-import { computeILSAndBird, defaultILS, runwayFrame } from "../../world/ils";
+import { computeILSAndBird, defaultILS, locErrorDeg, normLoc, runwayFrame } from "../../world/ils";
 import { windAt, windInit, type WindSetting } from "../../world/wind";
 import { runScenario, type ScenarioEvent } from "../runner";
 import { SCENARIOS, gameStartPlan } from "../scenarios";
@@ -74,17 +74,21 @@ describe("flight game: A320 approach in a gusty crosswind with light turbulence"
     assert.ok(Math.abs(num(gate.casKt) - 136) <= 5, `${gate.casKt} kt`);
   });
 
-  it("tracks the localizer crabbed into the wind: within half a dot to 200 ft, a few metres below", () => {
-    // The game's localizer is measured from the threshold (1 dot = 1.25°),
-    // so close in its dots are metres: 5 m at 200 ft.
+  it("tracks the localizer crabbed into the wind: within half a dot to touchdown, a few metres below 200 ft", () => {
+    // Half a dot is the PM's "LOC" call (FCTM NO-110 p.165). The localizer
+    // is measured from its antenna beyond the stop end, full scale ±105 m
+    // at the threshold, so close in its dots stay tens of metres (half a
+    // dot is 26 m at the threshold) and the check runs to touchdown; from
+    // the threshold, as the game first measured it, they shrank to a
+    // fraction of a metre.
     let maxLoc = 0;
     let maxOffM = 0;
     let maxCrab = 0;
     for (const r of run.trace) {
       if (r.onGround || r.altFt > 1_000) continue;
       const along = defaultILS.thresholdY_m - r.eastM;
-      if (r.altFt >= 200) maxLoc = Math.max(maxLoc, Math.abs(Math.atan2(r.northM, along) * (180 / Math.PI)) / 1.25);
-      else maxOffM = Math.max(maxOffM, Math.abs(r.northM));
+      maxLoc = Math.max(maxLoc, Math.abs(normLoc(locErrorDeg(defaultILS, along, r.northM), defaultILS)) * 2);
+      if (r.altFt < 200) maxOffM = Math.max(maxOffM, Math.abs(r.northM));
       maxCrab = Math.max(maxCrab, Math.abs(r.headingDeg - r.trackDeg));
     }
     assert.ok(maxLoc < 0.5, `LOC ${maxLoc.toFixed(2)} dot`);

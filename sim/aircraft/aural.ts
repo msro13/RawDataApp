@@ -108,9 +108,9 @@ export function auralStep(
 
   // EGPWS, one alert at a time by priority. Mode 1: sinking too fast for
   // the height. Mode 4A: gear not down and locked below 500 ft, slow and
-  // not climbing. Mode 5: gear down, 1,000 to 30 ft, more than 1.3 dots
-  // below the glideslope (soft, faster as it grows); below 300 ft past
-  // 2 dots it is a hard alert at full volume.
+  // not climbing. Mode 5: gear down, 1,000 to 30 ft, within 2 dots of the
+  // localizer, more than 1.3 dots below the glideslope (soft, faster as it
+  // grows); below 300 ft past 2 dots it is a hard alert at full volume.
   const mode1 = airborne && raFt >= 10 && raFt <= 2450;
   const pullUp = mode1 && -vsFpm > pullUpLimit(raFt);
   const sinkRate = mode1 && !pullUp && -vsFpm > sinkRateLimit(raFt);
@@ -118,7 +118,7 @@ export function auralStep(
   const loc = computeILSAndBird(s, ils, ils.runwayCourseRad * R2D);
   const gsDots = loc.gsDeg / GS_DOT_DEG; // positive below the glideslope
   const mode5 =
-    airborne && s.gearDown && loc.gsValid && Math.abs(loc.locDeg) < 2.5 && raFt >= 30 && raFt <= 1000;
+    airborne && s.gearDown && loc.gsValid && Math.abs(loc.locNorm) < 1 && raFt >= 30 && raFt <= 1000;
   const hard = mode5 && raFt < 300 && gsDots > 2;
   const egpws = pullUp ? "PULL UP" : sinkRate ? "SINK RATE" : tooLowGear ? "TOO LOW GEAR" : mode5 && gsDots > 1.3 ? "GLIDESLOPE" : null;
 

@@ -44,7 +44,7 @@ const C = {
 };
 
 const RANGES = [10, 20, 40]; // NM
-const RUNWAY_NM = 1.6; // about 3 km
+const RUNWAY_NM = defaultILS.runwayLength_m / NM_TO_M;
 const TURN_BANK_DEG = 25; // the turn onto the localizer
 
 // Layout, in design units.

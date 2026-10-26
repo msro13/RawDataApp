@@ -12,7 +12,7 @@ import { A320CEO_CFM56 as P } from "../../aircraft/profiles/a320ceo-cfm56";
 import type { AircraftState } from "../../aircraft/state";
 import { D2R, FT_TO_M, KT_TO_MS, MS_TO_FPM } from "../../units";
 import { casToTas } from "../../world/atmosphere";
-import { defaultILS } from "../../world/ils";
+import { defaultILS, gsAntennaM } from "../../world/ils";
 import { SCENARIOS, gameStartPlan } from "../scenarios";
 
 const DT = 1 / 60;
@@ -27,9 +27,10 @@ function at(
 ): AircraftState {
   const { vsFpm = -700, dotsLow = 0, casKt, ...rest } = o;
   const h = ft * FT_TO_M;
-  const gp = defaultILS.glidePathDeg * D2R;
-  // From the glideslope error formula: atan((desired - h) / along) = dots × 0.35°.
-  const along = Math.max(1, (h - defaultILS.tch_m) / (Math.tan(gp) - Math.tan(dotsLow * 0.35 * D2R)));
+  // Seen from the glideslope antenna, the elevation is dots × 0.35° below
+  // the glide path; below the threshold crossing height, past the threshold.
+  const elevation = (defaultILS.glidePathDeg - dotsLow * 0.35) * D2R;
+  const along = h / Math.tan(elevation) - gsAntennaM(defaultILS);
   const vTAS = casKt === undefined ? BASE.vTAS : casKt * KT_TO_MS;
   return {
     ...BASE,
