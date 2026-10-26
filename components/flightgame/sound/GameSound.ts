@@ -19,8 +19,7 @@ import type { Phrase, Say } from "@/sim/aircraft/aural";
 import { LOOP_NAMES, type LoopName, type Mix, type SoundEvents } from "./mix";
 
 const LOOPS: Record<LoopName, number> = {
-  engWhine: require("@/assets/sound/eng_whine.wav"),
-  engRoar: require("@/assets/sound/eng_roar.wav"),
+  engine: require("@/assets/sound/engine.wav"),
   wind: require("@/assets/sound/wind.wav"),
   buffet: require("@/assets/sound/buffet.wav"),
   runway: require("@/assets/sound/runway.wav"),

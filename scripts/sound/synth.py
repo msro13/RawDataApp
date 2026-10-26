@@ -1,6 +1,6 @@
 # Synthesises the flight game's generated sounds: the loops the game mixes
-# from the flight state (engine whine and roar, airflow, buffet, runway,
-# reverse, hydraulics), the touchdown and gear-lock one-shots and the
+# from the flight state (airflow, buffet, runway, reverse, hydraulics; the
+# engine is the user's recording, scripts/sound/engine.py), the touchdown and gear-lock one-shots and the
 # continuous repetitive chime. Loops are seamless: their noise is periodic
 # (random-phase spectra) and their tones make whole cycles.
 #
@@ -150,9 +150,11 @@ def crc(period=0.3, strikes=3):
 
 def main():
     out = sys.argv[2]
+    # The synthesised engine is no longer played, but it is still made first
+    # so the random stream, and every sound after it, stays as committed.
+    engine_whine()
+    engine_roar()
     sounds = {
-        "eng_whine": engine_whine(),
-        "eng_roar": engine_roar(),
         "wind": wind(),
         "buffet": buffet(),
         "runway": runway(),
