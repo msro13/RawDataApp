@@ -7,12 +7,13 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { AURAL_INIT, auralStep, type AuralState, type Say } from "../../aircraft/aural";
-import { step } from "../../aircraft/integrator";
+import { SEA_LEVEL, step, type Env } from "../../aircraft/integrator";
 import { A320CEO_CFM56 as P } from "../../aircraft/profiles/a320ceo-cfm56";
 import type { AircraftState } from "../../aircraft/state";
 import { D2R, FT_TO_M, KT_TO_MS, MS_TO_FPM } from "../../units";
 import { casToTas } from "../../world/atmosphere";
 import { defaultILS } from "../../world/ils";
+import { windAt, windInit } from "../../world/wind";
 import { SCENARIOS, gameStartPlan } from "../scenarios";
 
 const DT = 1 / 60;
@@ -61,6 +62,31 @@ function hear(...legs: [AircraftState, number][]) {
   return { said, phrases: said.map((x) => x.phrase), crc, overspeed };
 }
 
+// Flies a scenario, in its wind if it has one (as the runner does), with
+// the alerts stepped alongside.
+function fly(id: string) {
+  const sc = SCENARIOS[id];
+  let s = sc.initial();
+  let a: AuralState = AURAL_INIT;
+  let weather = windInit(sc.seed ?? 1);
+  const said: (Say & { t: number })[] = [];
+  let crc = false;
+  for (let i = 0; i * DT < sc.durationS; i++) {
+    let env: Env = SEA_LEVEL;
+    if (sc.wind) {
+      const w = windAt(sc.wind, weather, s, DT);
+      weather = w.state;
+      env = { groundElevM: 0, wind: w.air };
+    }
+    s = step(sc.profile, s, sc.pilot(i * DT, s), DT, env);
+    const out = auralStep(sc.profile, s, a, DT);
+    a = out.state;
+    said.push(...out.say.map((x) => ({ ...x, t: (i + 1) * DT })));
+    crc ||= out.crc;
+  }
+  return { final: s, said, phrases: said.map((x) => x.phrase), crc };
+}
+
 // Level at a height, flying at a calibrated airspeed.
 const cruise = (ft: number, casKt: number) => at(ft, { vsFpm: 0, vTAS: casToTas(casKt * KT_TO_MS, ft * FT_TO_M) });
 
@@ -73,21 +99,23 @@ function descent(fromFt: number, toFt: number, vsFpm: number, o: Partial<Aircraf
 
 describe("flight game aural alerts", () => {
   it("a normal approach and manual landing: the height callouts, RETARD in place of TWENTY, nothing else", () => {
-    const sc = SCENARIOS["a320-game-approach"];
-    let s = sc.initial();
-    let a: AuralState = AURAL_INIT;
-    const said: string[] = [];
-    let crc = false;
-    for (let i = 0; i * DT < sc.durationS; i++) {
-      s = step(sc.profile, s, sc.pilot(i * DT, s), DT);
-      const out = auralStep(sc.profile, s, a, DT);
-      a = out.state;
-      said.push(...out.say.map((x) => x.phrase));
-      crc ||= out.crc;
-    }
-    assert.ok(s.landed && !s.crashed);
-    assert.deepEqual(said, ["2500", "1000", "500", "100", "50", "40", "30", "RETARD", "10"]);
+    const { final, phrases, crc } = fly("a320-game-approach");
+    assert.ok(final.landed && !final.crashed);
+    assert.deepEqual(phrases, ["2500", "1000", "500", "100", "50", "40", "30", "RETARD", "10"]);
     assert.equal(crc, false);
+  });
+
+  it("in the gusty crosswind: the same callouts, and SPEED SPEED SPEED no more often than every 5 s", () => {
+    // The low-energy condition flickers in the gusts around 850 ft.
+    const { final, said, phrases } = fly("a320-game-crosswind");
+    assert.ok(final.landed && !final.crashed);
+    assert.deepEqual(
+      phrases.filter((p) => p !== "SPEED SPEED SPEED"),
+      ["2500", "1000", "500", "100", "50", "40", "30", "RETARD", "10"]
+    );
+    const speed = said.filter((x) => x.phrase === "SPEED SPEED SPEED").map((x) => x.t);
+    assert.ok(speed.length >= 1);
+    for (let i = 1; i < speed.length; i++) assert.ok(speed[i] - speed[i - 1] > 5 - DT / 2, speed.join(" "));
   });
 
   it("RETARD repeats until the thrust levers reach IDLE; none with them at IDLE or TOGA", () => {
@@ -152,6 +180,31 @@ describe("flight game aural alerts", () => {
       ["SPEED SPEED SPEED", 5],
       ["SPEED SPEED SPEED", 10],
     ]);
+  });
+
+  it("a condition that flickers repeats at its interval; one that comes back after it sounds at once", () => {
+    // Low energy for 0.3 s, then not for one step, over 11 s.
+    const flicker: [AircraftState, number][] = [];
+    const low = at(800, { lowEnergy: true, vsFpm: 0 });
+    const notLow = at(800, { vsFpm: 0 });
+    for (let t = 0; t < 11; t += 0.3 + DT) flicker.push([low, 0.3], [notLow, DT]);
+    assert.deepEqual(hear(...flicker).said.map((x) => [x.phrase, Math.round(x.t)]), [
+      ["SPEED SPEED SPEED", 0],
+      ["SPEED SPEED SPEED", 5],
+      ["SPEED SPEED SPEED", 10],
+    ]);
+    // The same for the EGPWS: a sink rate around its limit, every 2 s.
+    const sinking: [AircraftState, number][] = [];
+    for (let t = 0; t < 5; t += 0.3 + DT) sinking.push([at(1000, { vsFpm: -3000 }), 0.3], [at(1000, { vsFpm: -1500 }), DT]);
+    assert.deepEqual(hear(...sinking).said.map((x) => [x.phrase, Math.round(x.t)]), [
+      ["SINK RATE", 0],
+      ["SINK RATE", 2],
+      ["SINK RATE", 4],
+    ]);
+    // Back within its interval: at the end of it; after it: at once.
+    const times = (gapS: number) => hear([low, 1], [notLow, gapS], [low, 6 - gapS]).said.map((x) => Math.round(x.t));
+    assert.deepEqual(times(2), [0, 5]);
+    assert.deepEqual(times(5), [0, 6]);
   });
 
   it("OVERSPEED above VMO + 5 kt; it stops below VMO + 4 kt", () => {

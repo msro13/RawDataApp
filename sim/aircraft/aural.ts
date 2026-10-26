@@ -26,7 +26,7 @@ export type AuralState = {
   raFt: number | null; // at the last step; null before the first
   called: readonly HeightCallout[]; // said on this descent; climbing above re-arms them
   retard: "OFF" | "ON" | "DONE";
-  next: Partial<Record<Alert, number>>; // s to the next repeat of each sounding alert
+  next: Partial<Record<Alert, number>>; // s until each alert said lately may be said again
   overspeed: boolean;
 };
 
@@ -90,11 +90,15 @@ export function auralStep(
   }
 
   // Alerts that repeat while their condition holds, the first time at once.
+  // The countdown to the next repeat runs on after the condition clears,
+  // until it ends: a condition that flickers (low energy in gusts) repeats
+  // at its interval instead of starting again each time it comes back.
   const next: AuralState["next"] = {};
   const repeat = (phrase: Alert, active: boolean, everyS: number, soft = false) => {
-    if (!active) return;
     const left = (a.next[phrase] ?? 0) - dt;
-    if (a.next[phrase] === undefined || left <= 0) {
+    if (!active) {
+      if (left > 0) next[phrase] = left;
+    } else if (left <= 0) {
       say.push(soft ? { phrase, soft } : { phrase });
       next[phrase] = everyS;
     } else {
