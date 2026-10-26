@@ -3,7 +3,8 @@
 // segmented control for the side, menus for the wind and the turbulence
 // (wheels would crowd an iPhone), and Liquid Glass panels over a dark
 // backdrop. The map is the shared NavDisplay. On the iPad (a window 900 pt
-// wide or more) the map and the controls sit side by side.
+// wide or more) the map and the controls sit side by side. The app opens
+// here; the header's menu button leads to the other modules.
 import React, { useMemo, useState } from "react";
 import { LayoutChangeEvent, StatusBar, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -88,8 +89,8 @@ export default function FlightSetupScreen() {
     <View style={[styles.root, { paddingTop: insets.top + 4, paddingBottom: insets.bottom + 8 }]}>
       <StatusBar barStyle="light-content" />
       <View style={styles.header}>
-        <GlassButton scheme="dark" onPress={() => router.back()} accessibilityLabel="Back" radius={22} style={styles.back}>
-          <SymbolView name="chevron.left" size={18} tintColor={C.text} weight="semibold" />
+        <GlassButton scheme="dark" onPress={() => router.push("/menu")} accessibilityLabel="Menu" radius={22} style={styles.back}>
+          <SymbolView name="line.3.horizontal" size={18} tintColor={C.text} weight="semibold" />
         </GlassButton>
         <View>
           <Text style={styles.title}>Approach setup</Text>

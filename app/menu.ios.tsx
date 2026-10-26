@@ -1,4 +1,4 @@
-// Home on iOS: the same modules as app/index.tsx, under a native large
+// The modules menu on iOS: the same modules as app/menu.tsx, under a native large
 // title, as Liquid Glass cards with SF Symbols; two columns on the iPad.
 import React from "react";
 import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
@@ -35,6 +35,8 @@ const CARDS: Card[] = [
 export default function HomeScreen() {
   const router = useRouter();
   const p = usePalette();
+  // The menu is opened from the approach setup, so the game is back there.
+  const openGame = () => (router.canGoBack() ? router.back() : router.replace("/flightgame"));
   const { width } = useWindowDimensions();
   const wide = width >= WIDE_MIN;
   const cardW = (Math.min(width, MAX_W) - 2 * PAD - GAP) / 2;
@@ -64,7 +66,7 @@ export default function HomeScreen() {
           {CARDS.map((c) => (
             <GlassButton
               key={c.href}
-              onPress={() => router.push(c.href)}
+              onPress={() => (c.href === "/flightgame" ? openGame() : router.push(c.href))}
               accessibilityLabel={c.title}
               radius={26}
               containerStyle={wide ? { width: cardW } : undefined}

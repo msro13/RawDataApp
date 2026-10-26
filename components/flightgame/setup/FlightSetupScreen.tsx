@@ -2,7 +2,8 @@
 // distance on final where the aircraft joins the localizer (2–20 NM) and the
 // intercept angle (0°, established, to 90°) with the platform's own pickers,
 // the side to join from, the tower's wind and the turbulence; the navigation
-// display shows the result.
+// display shows the result. The app opens here; the header's menu button
+// leads to the other modules.
 import React, { useMemo, useState } from "react";
 import {
   LayoutChangeEvent,
@@ -96,8 +97,13 @@ export default function FlightSetupScreen() {
     <SafeAreaView style={styles.safe}>
       <StatusBar barStyle="light-content" />
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} hitSlop={12} style={styles.back}>
-          <Text style={styles.backText}>‹</Text>
+        <TouchableOpacity
+          onPress={() => router.push("/menu")}
+          hitSlop={12}
+          style={styles.back}
+          accessibilityLabel="Menu"
+        >
+          <Text style={styles.backText}>☰</Text>
         </TouchableOpacity>
         <Text style={styles.title}>Approach setup</Text>
         <Text style={styles.subtitle}>ILS RWY {RUNWAY_ID}</Text>
@@ -226,9 +232,8 @@ const styles = StyleSheet.create({
   },
   backText: {
     color: C.text,
-    fontSize: 30,
-    lineHeight: 32,
-    fontWeight: "300",
+    fontSize: 22,
+    lineHeight: 26,
   },
   title: {
     color: C.text,
