@@ -1,11 +1,12 @@
 // Flaps lever, right of the thrust levers on the pedestal (from the A350
 // cockpit poster): 0 forward (top) to FULL aft, one gate per position. Drag
 // the knob, or tap above or below it to move one position.
-import React, { useMemo, useRef, useState } from "react";
+import React, { useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
 import { Image, Text, View } from "react-native";
 import * as Haptics from "expo-haptics";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 
+import type { LeverHandle } from "./LeverHandle";
 import PosterPart, { artFit, type Art, type ArtFit } from "./PosterPart";
 
 type Props = {
@@ -13,6 +14,7 @@ type Props = {
   height: number;
   onChange: (position: number) => void; // 0, 1, 2, 3, 4 = FULL
   initial?: number;
+  ref?: Ref<LeverHandle>; // set(position)
 };
 
 // Poster pixels on the canvas: the gate's 0 and FULL marks and the middle
@@ -38,7 +40,7 @@ const handle = require("@/assets/pedestal/flaps_handle.png");
 
 const gateY = (n: number) => ZERO_Y + (n / LAST) * (FULL_Y - ZERO_Y);
 
-function FlapsLever({ width, height, onChange, initial = 0 }: Props) {
+function FlapsLever({ width, height, onChange, initial = 0, ref }: Props) {
   const [position, setPosition] = useState(initial);
   const positionRef = useRef(initial);
   const startRef = useRef(initial);
@@ -46,6 +48,16 @@ function FlapsLever({ width, height, onChange, initial = 0 }: Props) {
   fitRef.current = artFit(ART, width, height);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+  useImperativeHandle(
+    ref,
+    () => ({
+      set: (n: number) => {
+        positionRef.current = n;
+        setPosition(n);
+      },
+    }),
+    []
+  );
 
   const pan = useMemo(() => {
     const step = () => ((FULL_Y - ZERO_Y) / LAST) * Math.max(fitRef.current.s, 1e-3);

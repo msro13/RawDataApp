@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo } from "react";
+import React, { useCallback, useImperativeHandle, useMemo, type Ref } from "react";
 import { Image, StyleSheet, Text } from "react-native";
 import * as Haptics from "expo-haptics";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
@@ -6,6 +6,8 @@ import Animated, { useAnimatedStyle, useSharedValue } from "react-native-reanima
 import { scheduleOnRN } from "react-native-worklets";
 
 import PosterPart, { artFit, type Art, type Warp } from "./PosterPart";
+import type { LeverHandle } from "./LeverHandle";
+import { fromModel, REV_IDLE, toModel } from "./thrustScale";
 
 type Props = {
   width: number;
@@ -16,6 +18,7 @@ type Props = {
   onChange: (t: number) => void;
   initial?: number;
   stretch?: boolean; // fill the height: a longer travel than the poster's
+  ref?: Ref<LeverHandle>; // set(the model's lever value)
 };
 
 // The thrust quadrant from the A350 cockpit poster. Heights are poster
@@ -34,9 +37,6 @@ const LABEL_SIZE = 17;
 const plate = require("@/assets/pedestal/thrust_plate.png");
 const levers = require("@/assets/pedestal/thrust_levers.png");
 
-const REV_IDLE = 0.3; // fraction of the reverse travel
-// The model's lever value at REV IDLE: reverse selected, idle reverse thrust.
-const MODEL_REV_IDLE = 0.02;
 const DETENT_CAPTURE = 0.03;
 const REV_IDLE_CAPTURE = 0.06;
 // A gesture that starts at IDLE goes forward or into reverse once it has
@@ -71,25 +71,6 @@ const WARP: Warp = [
   [IDLE_Y, IDLE_Y],
 ];
 
-// The lever's position: 0..1 forward (the model's value), −1..0 the reverse
-// travel. Behind REV IDLE the model's reverse value rises linearly to MAX REV.
-function toModel(pos: number): number {
-  "worklet";
-  if (pos >= 0) return pos;
-  const r = -pos;
-  return r <= REV_IDLE
-    ? -MODEL_REV_IDLE * (r / REV_IDLE)
-    : -(MODEL_REV_IDLE + ((1 - MODEL_REV_IDLE) * (r - REV_IDLE)) / (1 - REV_IDLE));
-}
-
-function fromModel(t: number): number {
-  if (t >= 0) return Math.min(1, t);
-  const m = Math.min(1, -t);
-  return m <= MODEL_REV_IDLE
-    ? -(m / MODEL_REV_IDLE) * REV_IDLE
-    : -(REV_IDLE + ((m - MODEL_REV_IDLE) / (1 - MODEL_REV_IDLE)) * (1 - REV_IDLE));
-}
-
 // Grip height on the canvas for a position, and back.
 function gripAt(pos: number): number {
   "worklet";
@@ -106,7 +87,7 @@ const click = () => {
   Haptics.selectionAsync().catch(() => {});
 };
 
-function ThrustLever({ width, height, leverCl, leverMct, onChange, initial = 0, stretch = false }: Props) {
+function ThrustLever({ width, height, leverCl, leverMct, onChange, initial = 0, stretch = false, ref }: Props) {
   // The lever moves on the UI thread, so it follows the finger even while
   // the JS thread draws the displays; the model gets each new position.
   const pos = useSharedValue(fromModel(initial));
@@ -116,6 +97,7 @@ function ThrustLever({ width, height, leverCl, leverMct, onChange, initial = 0, 
   const fit = artFit(art, width, height, stretch);
   const sy = fit.sy;
   const emit = useCallback((t: number) => onChange(t), [onChange]);
+  useImperativeHandle(ref, () => ({ set: (t: number) => pos.set(fromModel(t)) }), [pos]);
 
   // Gesture handler (not PanResponder) so the levers and sidestick can be
   // held at the same time: PanResponder allows only one responder app-wide.

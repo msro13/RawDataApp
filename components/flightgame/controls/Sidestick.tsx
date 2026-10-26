@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo } from "react";
+import React, { useCallback, useImperativeHandle, useMemo, type Ref } from "react";
 import { Image, Platform, StyleSheet, View, type ViewStyle } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, { useAnimatedStyle, useSharedValue } from "react-native-reanimated";
@@ -8,6 +8,9 @@ export type SidestickValue = {
   x: number;
   y: number;
 };
+
+// Moves the drawn stick from outside its gesture (the game controller).
+export type SidestickHandle = { set: (v: SidestickValue) => void };
 
 type Props = {
   size: number; // the drawn stick
@@ -20,6 +23,7 @@ type Props = {
   // A recessed panel filling the touch area instead of the round well, so
   // the whole area reads as the stick's.
   panel?: boolean;
+  ref?: Ref<SidestickHandle>;
 };
 
 // Thumb travel (dp) from neutral to the stop on each axis, measured from
@@ -45,7 +49,7 @@ function follow(origin: number, at: number, travel: number): number {
   return Math.max(at - travel, Math.min(at + travel, origin));
 }
 
-function Sidestick({ size, zoneWidth, zoneHeight, onChange, knobMax = 88, panel = false }: Props) {
+function Sidestick({ size, zoneWidth, zoneHeight, onChange, knobMax = 88, panel = false, ref }: Props) {
   // The stick moves on the UI thread, so the knob follows the thumb even
   // while the JS thread runs the simulation and draws the displays; the
   // model gets each new deflection. Released, it springs back to neutral.
@@ -57,6 +61,16 @@ function Sidestick({ size, zoneWidth, zoneHeight, onChange, knobMax = 88, panel 
   const tx = travel(zoneWidth);
   const ty = travel(zoneHeight);
   const emit = useCallback((sx: number, sy: number) => onChange({ x: sx, y: sy }), [onChange]);
+  useImperativeHandle(
+    ref,
+    () => ({
+      set: (v: SidestickValue) => {
+        x.set(v.x);
+        y.set(v.y);
+      },
+    }),
+    [x, y]
+  );
 
   // Gesture handler (not PanResponder) so the stick and thrust lever can be
   // held at the same time: PanResponder allows only one responder app-wide.

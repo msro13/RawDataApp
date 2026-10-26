@@ -3,10 +3,11 @@
 // with clicks at RET, 1/2 and FULL. From RET, pulled up past the RET detent
 // it steps into ARM, towards the GND SPLRS ARMED placard: the ground
 // spoilers are armed. Pushed back down it steps out of ARM, disarming them.
-import React, { useMemo, useRef, useState } from "react";
+import React, { useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
 import * as Haptics from "expo-haptics";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 
+import type { LeverHandle } from "./LeverHandle";
 import PosterPart, { artFit, type Art } from "./PosterPart";
 
 type Props = {
@@ -16,6 +17,7 @@ type Props = {
   onArm: (armed: boolean) => void; // ground spoilers
   initial?: number;
   armed?: boolean; // at the start
+  ref?: Ref<LeverHandle>; // set(ARM = −1, or 0 RET … 1 FULL)
 };
 
 // Poster pixels on the canvas: the knob's stem at RET, 1/2 and FULL (the
@@ -55,7 +57,7 @@ function feel(from: number, to: number) {
   else Haptics.selectionAsync().catch(() => {});
 }
 
-function SpeedbrakeLever({ width, height, onChange, onArm, initial = 0, armed = false }: Props) {
+function SpeedbrakeLever({ width, height, onChange, onArm, initial = 0, armed = false, ref }: Props) {
   const start = armed ? ARM : initial;
   const [value, setValue] = useState(start);
   const valueRef = useRef(start);
@@ -66,6 +68,16 @@ function SpeedbrakeLever({ width, height, onChange, onArm, initial = 0, armed = 
   onChangeRef.current = onChange;
   const onArmRef = useRef(onArm);
   onArmRef.current = onArm;
+  useImperativeHandle(
+    ref,
+    () => ({
+      set: (v: number) => {
+        valueRef.current = v;
+        setValue(v);
+      },
+    }),
+    []
+  );
 
   const pan = useMemo(
     () =>

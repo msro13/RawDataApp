@@ -14,6 +14,7 @@ import Constants from "expo-constants";
 import { useLocalSearchParams, useRouter } from "expo-router";
 
 import FlapsLever from "@/components/flightgame/controls/FlapsLever";
+import type { LeverHandle } from "@/components/flightgame/controls/LeverHandle";
 import GameButtons from "@/components/flightgame/GameButtons";
 import GearLever, {
   GearLights,
@@ -22,15 +23,25 @@ import GearLever, {
 } from "@/components/flightgame/controls/GearLever";
 import { POSTER_PLATE } from "@/components/flightgame/controls/PosterPart";
 import Sidestick, {
+  type SidestickHandle,
   type SidestickValue,
 } from "@/components/flightgame/controls/Sidestick";
 import SpeedbrakeLever, { speedbrakeLeverHeight } from "@/components/flightgame/controls/SpeedbrakeLever";
 import ThrustLever, { thrustLeverHeight } from "@/components/flightgame/controls/ThrustLever";
+import { fromModel, toModel } from "@/components/flightgame/controls/thrustScale";
 import { EcamStrip, panelData, type PanelData } from "@/components/flightgame/Ecam";
+import {
+  PAD_MEMORY,
+  padStep,
+  SPEEDBRAKE_ARM,
+  type PadControls,
+  type PadMemory,
+} from "@/components/flightgame/gamepad/padControls";
 import PFD, { type PFDData } from "@/components/flightgame/pfd/PFD";
 import { useGameLoop } from "@/components/flightgame/useGameLoop";
 import { autoflightData, pfdData, type FmaMemory } from "@/components/flightgame/pfd/pfdData";
 import { useGameSound } from "@/components/flightgame/sound/useGameSound";
+import { gamepadName, readGamepad, setGamepadActive } from "@/modules/gamepad";
 import { step } from "@/sim/aircraft/integrator";
 import { A320CEO_CFM56 } from "@/sim/aircraft/profiles/a320ceo-cfm56";
 import type { AircraftState } from "@/sim/aircraft/state";
@@ -126,6 +137,17 @@ export default function FlightGameScreen() {
   const [layout, setLayout] = useState({ w: 0, h: 0 });
 
   const stickRef = useRef<SidestickValue>({ x: 0, y: 0 });
+  // A game controller's stick, while out of its dead zone: it flies instead
+  // of the touch stick.
+  const padStickRef = useRef<SidestickValue | null>(null);
+  const padMemoryRef = useRef<PadMemory>(PAD_MEMORY);
+  const [padName, setPadName] = useState<string | null>(null);
+  // The drawn controls, moved by the game controller.
+  const stickHandle = useRef<SidestickHandle>(null);
+  const thrustHandle = useRef<LeverHandle>(null);
+  const flapsHandle = useRef<LeverHandle>(null);
+  const speedbrakeHandle = useRef<LeverHandle>(null);
+  const resetRef = useRef(() => {});
   // The start chosen on the setup screen; without one, level at 3,000 ft on
   // the localizer, clean (headless twin: a320-game-approach). Ground
   // spoilers armed and autobrake LO either way.
@@ -177,11 +199,73 @@ export default function FlightGameScreen() {
     setGearDown(down);
   }, []);
 
+  // The game controller, once a frame step: it moves the same controls as
+  // the touch levers, and the drawn levers follow it.
+  const pollGamepad = useCallback(
+    (dt: number) => {
+      const pad = readGamepad();
+      if (!pad) {
+        if (padStickRef.current) {
+          padStickRef.current = null;
+          stickHandle.current?.set(stickRef.current);
+        }
+        return;
+      }
+      const prev: PadControls = {
+        stickX: 0,
+        stickY: 0,
+        thrustPos: fromModel(thrustRef.current),
+        flaps: flapsRef.current,
+        speedbrake: armedRef.current ? SPEEDBRAKE_ARM : speedbrakeRef.current,
+        gearDown: gearRef.current,
+      };
+      const r = padStep(pad, prev, padMemoryRef.current, dt, AIRCRAFT.leverCl, AIRCRAFT.leverMct);
+      padMemoryRef.current = r.memory;
+      const c = r.controls;
+      if (r.stick) {
+        padStickRef.current = { x: c.stickX, y: c.stickY };
+        stickHandle.current?.set(padStickRef.current);
+      } else if (padStickRef.current) {
+        padStickRef.current = null;
+        stickHandle.current?.set(stickRef.current);
+      }
+      if (c.thrustPos !== prev.thrustPos) {
+        thrustRef.current = toModel(c.thrustPos);
+        thrustHandle.current?.set(thrustRef.current);
+      }
+      if (c.flaps !== prev.flaps) {
+        flapsRef.current = c.flaps;
+        flapsHandle.current?.set(c.flaps);
+      }
+      if (c.speedbrake !== prev.speedbrake) {
+        armedRef.current = c.speedbrake === SPEEDBRAKE_ARM;
+        speedbrakeRef.current = Math.max(0, c.speedbrake);
+        speedbrakeHandle.current?.set(c.speedbrake);
+      }
+      if (c.gearDown !== prev.gearDown) onGearChange(c.gearDown);
+      if (r.toggleSound) setMuted((m) => !m);
+      if (r.reset) resetRef.current();
+    },
+    [onGearChange]
+  );
+
+  useEffect(() => {
+    setGamepadActive(true);
+    // The controller's name beside the code version, so it shows when it is
+    // connected.
+    const poll = setInterval(() => setPadName(gamepadName()), 1000);
+    return () => {
+      clearInterval(poll);
+      setGamepadActive(false);
+    };
+  }, []);
+
   useGameLoop(
     useCallback((dt: number) => {
+      pollGamepad(dt);
       const air = windAt(start?.wind ?? CALM, weatherRef.current, stateRef.current, dt);
       weatherRef.current = air.state;
-      const stick = stickRef.current;
+      const stick = padStickRef.current ?? stickRef.current;
       const af = autoflightStep(
         AIRCRAFT,
         afRef.current.af,
@@ -229,7 +313,7 @@ export default function FlightGameScreen() {
       if (soundCountRef.current === 0) {
         updateSound(stateRef.current, SOUND_EVERY_N_FRAMES * dt);
       }
-    }, [start, autoflight, updateSound])
+    }, [start, autoflight, updateSound, pollGamepad])
   );
 
   useEffect(() => {
@@ -246,6 +330,7 @@ export default function FlightGameScreen() {
     timeRef.current = 0;
     weatherRef.current = newWeather();
     trendRef.current = 0;
+    padMemoryRef.current = PAD_MEMORY;
     thrustRef.current = s.thrustCmd;
     flapsRef.current = s.flapsLever;
     speedbrakeRef.current = 0;
@@ -256,6 +341,9 @@ export default function FlightGameScreen() {
     setHud(hudOf(s, 0, afRef.current, autoflight.ctx, null, null, 0).hud);
     resetSound();
   }, [start, autoflight, resetSound]);
+  useEffect(() => {
+    resetRef.current = onReset;
+  }, [onReset]);
 
   const onRootLayout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
@@ -318,6 +406,7 @@ export default function FlightGameScreen() {
       </View>
       <View style={styles.row}>
         <SpeedbrakeLever
+          ref={speedbrakeHandle}
           key={`sb${controlsKey}`}
           width={sbW}
           height={pedH}
@@ -326,6 +415,7 @@ export default function FlightGameScreen() {
           armed={first.spoilersArmed}
         />
         <ThrustLever
+          ref={thrustHandle}
           key={`thr${controlsKey}`}
           width={thrW}
           height={pedH}
@@ -341,6 +431,7 @@ export default function FlightGameScreen() {
     <View style={{ width: rightW, height: ctrlH }}>
       <View style={styles.row}>
         <FlapsLever
+          ref={flapsHandle}
           key={`fl${controlsKey}`}
           width={flapsW}
           height={topH}
@@ -361,6 +452,7 @@ export default function FlightGameScreen() {
         </View>
       </View>
       <Sidestick
+        ref={stickHandle}
         size={stickSize}
         zoneWidth={rightW}
         zoneHeight={stickZoneH}
@@ -383,7 +475,11 @@ export default function FlightGameScreen() {
       onToggleSound={() => setMuted((m) => !m)}
     />
   );
-  const version = <Text style={styles.codeVersion}>code {CODE_VERSION}</Text>;
+  const version = (
+    <Text style={styles.codeVersion}>
+      {padName ? `pad ${padName} · ` : ""}code {CODE_VERSION}
+    </Text>
+  );
   const phonePedestal = (
     <>
       <View style={[styles.band, { height: bandH }]}>
@@ -392,6 +488,7 @@ export default function FlightGameScreen() {
       <View style={[styles.row, styles.pedestal, styles.divider]}>
         <View style={{ width: phoneThrW, padding: PAD }}>
           <ThrustLever
+            ref={thrustHandle}
             key={`thr${controlsKey}`}
             width={phoneThrW - 2 * PAD}
             height={Math.round(phoneCtrlH * PHONE_THRUST_H)}
@@ -405,6 +502,7 @@ export default function FlightGameScreen() {
         <View style={{ width: phoneRightW }}>
           <View style={[styles.row, { height: leversH, paddingTop: PAD }]}>
             <SpeedbrakeLever
+              ref={speedbrakeHandle}
               key={`sb${controlsKey}`}
               width={colW}
               height={leversH - PAD}
@@ -413,6 +511,7 @@ export default function FlightGameScreen() {
               armed={first.spoilersArmed}
             />
             <FlapsLever
+              ref={flapsHandle}
               key={`fl${controlsKey}`}
               width={colW}
               height={leversH - PAD}
@@ -429,6 +528,7 @@ export default function FlightGameScreen() {
           </View>
           <View style={{ margin: STICK_MARGIN }}>
             <Sidestick
+              ref={stickHandle}
               size={Math.max(80, Math.min(panelW, panelH))}
               zoneWidth={panelW}
               zoneHeight={panelH}
