@@ -1,8 +1,8 @@
 {
   "expo": {
     "name": "Flight Train",
-    "slug": "flight-train",
-    "owner": "my-team-mgl",
+    "slug": "raw-data",
+    "owner": "msro13",
     "version": "1.5.0",
     "runtimeVersion": {
       "policy": "appVersion"
@@ -61,11 +61,11 @@
     "extra": {
       "router": {},
       "eas": {
-        "projectId": "51b5132e-ec05-4ecc-9bfa-8117d3aa25f1"
+        "projectId": "ad2393c8-d98d-4f1e-8fa6-16920b19557e"
       }
     },
     "updates": {
-      "url": "https://u.expo.dev/51b5132e-ec05-4ecc-9bfa-8117d3aa25f1",
+      "url": "https://u.expo.dev/ad2393c8-d98d-4f1e-8fa6-16920b19557e",
       "fallbackToCacheTimeout": 3000
     }
   }
