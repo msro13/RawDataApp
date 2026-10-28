@@ -1,169 +1,229 @@
-# Flight-Train
+# Flight Train
 
-# 🧪 Expo UI Playground
+**Airbus A320 / A350 procedures trainer and hand-flying simulator for iOS, Android and the web.**
 
-An **experimental playground** for exploring and showcasing [Expo UI](https://docs.expo.dev/ui/overview/) components with comprehensive examples and real-world implementations.
+![Expo SDK 58](https://img.shields.io/badge/Expo-SDK%2058-000020?logo=expo&logoColor=white)
+![React Native 0.88](https://img.shields.io/badge/React%20Native-0.88-61DAFB?logo=react&logoColor=black)
+![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white)
+![Platforms](https://img.shields.io/badge/platforms-iOS%20%7C%20Android%20%7C%20Web-lightgrey)
+![License: MIT](https://img.shields.io/badge/license-MIT-green)
 
-## 🎥 Video Tutorial
+Flight Train is an Expo app built around a deterministic, headless flight-simulation core. It lets pilots practise raw-data ILS approaches by hand in an A320 with Airbus-style displays and pedestal controls, and drill A350 crew task sharing by flight phase. A full A320 simulator training session (London Gatwick → London Stansted, flown by a virtual crew) is under active development.
 
-[![Expo UI Tutorial](https://img.youtube.com/vi/2wXYLWz3YEQ/0.jpg)](https://www.youtube.com/watch?v=2wXYLWz3YEQ)
+> **Training aid only.** Flight Train is not certified, approved or endorsed by Airbus or any authority. Never use it in place of approved documentation, training devices or instruction.
 
-**[Building iOS-like UIs with Expo UI](https://www.youtube.com/watch?v=2wXYLWz3YEQ)** - A comprehensive tutorial covering Expo UI components and implementation patterns.
+---
 
-## 🎯 What's Inside
+## Contents
 
-This playground demonstrates a complete **productivity app interface** built entirely with Expo UI Swift components, featuring:
+- [Features](#features)
+- [Project status](#project-status)
+- [Architecture](#architecture)
+- [Getting started](#getting-started)
+- [Builds and releases](#builds-and-releases)
+- [Testing and headless runs](#testing-and-headless-runs)
+- [Project structure](#project-structure)
+- [Source documents](#source-documents)
+- [Credits](#credits)
+- [License](#license)
 
-### 📱 Core Components Showcase
+---
 
-- **Profile Management** with dynamic avatar and theme customization
-- **Button Variants** - All 7 button styles (default, bordered, plain, glass, etc.)
-- **Dashboard Metrics** with interactive gauges and sliders
-- **Task Management** with filtering, completion tracking, and priority systems
-- **Context Menus** with nested submenus, switches, and destructive actions
-- **Date & Time Pickers** with multiple display styles and configurations
-- **Settings Management** with disclosure groups and advanced controls
+## Features
 
-### 🏗️ Architecture Features
+### ✈️ Flight Game: hand-fly the A320 ILS
 
-- **React Context State Management** using the new `use()` hook
-- **TypeScript Integration** with comprehensive type definitions
-- **Real-time Interactivity** - all components update dynamically
-- **Realistic Data Flow** - meaningful interactions between components
-- **Modular Component Structure** - well-organized and reusable sections
+The app opens on the flight game's approach setup.
 
-### 🎨 UI Components Demonstrated
+- **Approach setup.** Choose where to join the localizer (2–20 NM), the intercept angle (0–90°), the side to join from, the tower wind and the turbulence. A navigation display in ARC mode, modelled on the A350 ND, previews the route, the localizer and the vertical profile.
+- **Flight model.** A320ceo (CFM56-5B) profile with the Airbus normal law and its protections, engine spool, slats and flaps, gear, speedbrakes, ground spoilers, reversers and autobrake. The start configuration follows the SOP decelerated approach.
+- **Wind and turbulence.** Surface wind with a height gradient and veer, gusts and Dryden turbulence. The FPV, track diamond and ground speed follow the motion over the ground.
+- **Cockpit displays.** PFD with speed, altitude and heading tapes, VSI, LS scales and an FMA driven by the autoflight; an ECAM strip with slats/flaps, LDG GEAR lights, memos and N1.
+- **Pedestal controls.** Thrust levers with detents and reverse, speedbrake lever with ground-spoiler ARM, flaps and gear levers, and a sidestick, all cut from cockpit poster artwork. Levers and stick run on the UI thread for smooth tracking.
+- **Go-around.** Thrust levers to TOGA with the flaps out: the flight directors come on in SRS / GA TRK and the A/THR arms.
+- **Sound.** Engine loop from a real A320 cabin recording, airflow, buffet, runway and reverse loops, radio-height callouts, RETARD, EGPWS alerts, OVER SPEED and gear warnings.
+- **Layouts.** Phone portrait and landscape; dedicated iPad layouts on iOS.
 
-- `Button` (7 variants)
-- `Gauge` (6 types: circular, capacity, linear, etc.)
-- `Slider` with real-time value updates
-- `Switch` with various configurations
-- `Picker` (segmented and menu variants)
-- `ColorPicker` with opacity support
-- `DateTimePicker` with multiple display modes
-- `DisclosureGroup` for expandable content
-- `ContextMenu` with nested submenus
-- `ContentUnavailableView` for empty states
-- `Section` and layout components (`VStack`, `HStack`)
+### 👥 Task Sharing (A350)
 
-## 🚀 Getting Started
+FCOM crew duties by flight phase, with three modes:
 
-1. **Install dependencies**
+- **Browse** the duties of each phase by CM1/CM2 or PF/PM.
+- **Practice** the flows step by step.
+- **Quiz** yourself on who does what.
 
-   ```bash
-   npm install
-   ```
+### 🎓 A320 simulator session (in development)
 
-2. **Start the development server**
+A self-running re-creation of a full-flight-simulator session from cold & dark at EGKK to securing at EGSS, including an RNP APCH, a go-around at the minimum and an ILS with a manual landing. The full plan and every design decision are in [`docs/plans/a320-sim-session.md`](docs/plans/a320-sim-session.md).
 
-   ```bash
-   npx expo start
-   ```
+---
 
-3. **Open on your preferred platform**
-   - iOS Simulator (recommended for full Expo UI support)
-   - Android Emulator
-   - Physical device with Expo Go
+## Project status
 
-> **Note**: Some Expo UI components require iOS 16+ and work best on iOS simulators or physical iOS devices.
+| Area | Status |
+|---|---|
+| A350 Task Sharing (Browse, Practice, Quiz) | ✅ Shipped |
+| A320 flight model (`sim/aircraft/profiles/a320ceo-cfm56.ts`) | ✅ Done, calibrated in tests |
+| Autoflight core: AP/FD, A/THR, FMA (`sim/autoflight`) | ✅ Done; FMS modes (NAV, DES, FINAL APP) to come |
+| Flight game: setup, PFD, ECAM, pedestal, wind, sound | ✅ Shipped |
+| iOS-native look (Liquid Glass, SwiftUI controls) and iPad layouts | ✅ Shipped |
+| Document intake and extracts (`docs/extracts/`) | 🟡 In progress |
+| A320 session: FMS, crew and ATC agents, systems, 3D view, cockpit panels | 🔜 Planned (milestones M1–M4 in the plan) |
 
-## 📂 Project Structure
+---
+
+## Architecture
 
 ```
-app/
-├── _layout.tsx              # Root native tabs layout (Home, Basic, Settings)
-├── index.tsx               # Root redirect
-├── home/
-│   ├── _layout.tsx         # Home tab layout
-│   └── index.tsx           # Main playground (liquid-glass-example)
-├── basic/
-│   ├── _layout.tsx         # Basic examples layout
-│   ├── index.tsx           # Basic usage examples
-│   └── modifiers.tsx       # Modifiers examples
-└── settings.tsx            # Settings tab
+┌─────────────── App (Expo Router, React Native, react-native-web) ───────────────┐
+│  app/flightgame   app/tasksharing   app/session   app/menu                       │
+│  components/      PFD · ECAM · ND · pedestal controls · sound · iOS glass UI     │
+└───────────────────────── subscribes to the sim store ───────────────────────────┘
+┌─────────────── sim/: pure TypeScript, no React, runs headless in Node ───────────┐
+│  core/        fixed-step clock, store, event log, history                        │
+│  aircraft/    profiles (A320ceo, A350-900), aero, engines, systems, integrator,  │
+│               kinematics, speeds, warnings, aural alerts                         │
+│  autoflight/  AP/FD, A/THR, flight-control laws, FMA                             │
+│  world/       ISA atmosphere, WGS-84 geometry, ILS, wind and turbulence          │
+│  content/     session content schemas and validation                             │
+│  headless/    scenario runner and CLI                                            │
+└──────────────────────────────────────────────────────────────────────────────────┘
+```
 
+**Design principles**
+
+- **Deterministic and headless.** The same simulation code runs in the app, in tests and in the CLI. Seeded turbulence makes every run reproducible.
+- **One command API.** Autoflight and crew act only through commands (levers, FCU, pushbuttons), so the user can take over later at little cost.
+- **Orders through the normal law.** The autopilot sends load-factor and roll-rate orders into the fly-by-wire law, so the protections stay active.
+- **Stable A350 output.** The A350 profile must stay bit-for-bit unchanged as the A320 work progresses.
+
+---
+
+## Getting started
+
+### Prerequisites
+
+- Node.js LTS and npm
+- For native runs: Xcode (iOS) or Android Studio (Android)
+- An [Expo](https://expo.dev) account for EAS builds
+
+### Install and run
+
+```bash
+npm install
+```
+
+```bash
+npm run web
+```
+
+```bash
+npm run ios
+```
+
+```bash
+npm run android
+```
+
+`npm run ios` and `npm run android` build the **development client** (`APP_VARIANT=development`). It installs as *Flight Train (Dev)* with its own bundle ID (`com.msro13.flighttrain.dev`), so it sits next to the preview build. Expo Go is not supported because the app uses native modules (audio, glass effects, SwiftUI controls).
+
+### Platform files
+
+iOS-only screens are `*.ios.tsx` twins that only the iOS build loads, with Liquid Glass (`components/ios/Glass.tsx`) and SwiftUI controls (`@expo/ui`). Android and the web keep the plain `*.tsx` versions. When a screen with a twin changes, update both. The iPad layouts depend on the window size and apply on iOS only.
+
+---
+
+## Builds and releases
+
+Builds run on [EAS](https://docs.expo.dev/build/introduction/). Profiles are defined in [`eas.json`](eas.json).
+
+| Profile | What it is | Needs Metro |
+|---|---|---|
+| `development` | Dev client for day-to-day work; internal distribution | Yes |
+| `preview` | Standalone build with JS embedded, `preview` update channel | No |
+| `simulator` | iOS Simulator build, no Apple account required | No |
+| `production` | Store build, auto-incremented, `production` channel | No |
+
+```bash
+eas build --profile development --platform ios
+```
+
+Installing an internal-distribution build on an iPhone requires a paid Apple Developer account and the device registered with `eas device:create`. Over-the-air updates use [EAS Update](https://docs.expo.dev/eas-update/introduction/); the **Publish update** workflow is manual-only. The app version follows the `appVersion` runtime policy, so bump `version` in `app.json` whenever native code changes.
+
+---
+
+## Testing and headless runs
+
+| Command | What it runs |
+|---|---|
+| `npm run test:sim` | Every simulation test (aircraft, autoflight, world, core, content, headless) |
+| `npm run test:physics` | Flight models only (A350 and A320) |
+| `npm run test:intake` | Document intake scripts (requires poppler and ImageMagick) |
+| `npm run lint` | ESLint (Expo config) |
+
+Fly a scenario headless and write a trace to `.sim-out/<scenario>/` (`trace.csv` and `events.jsonl`):
+
+```bash
+npm run sim:run -- a320-game-approach
+```
+
+| Scenario | Description |
+|---|---|
+| `a350-ils-hands-off` | A350 hands-off ILS demo |
+| `a320-game-approach` | Headless twin of the flight game's approach |
+| `a320-game-crosswind` | Same approach in 130/15G25 with light turbulence (seed 7) |
+
+---
+
+## Project structure
+
+```
+app/                     Expo Router screens
+├── flightgame/          approach setup and game
+├── tasksharing/         Browse, Practice, Quiz
+├── session/             A320 session player (work in progress)
+└── menu.tsx             modules menu
 components/
-├── liquid-glass/           # Main playground components
-│   ├── AppContext.tsx      # React Context with use() hook
-│   ├── types.ts            # TypeScript definitions
-│   ├── ProfileSection.tsx  # Profile management
-│   ├── DashboardSection.tsx # Interactive gauges & metrics
-│   ├── TaskManagementSection.tsx # Task filtering & completion
-│   ├── ContextMenuSection.tsx # Context menus & submenus
-│   ├── DateTimeSection.tsx # Date/time pickers
-│   ├── ButtonsSection.tsx  # Button variants showcase
-│   └── SettingsSection.tsx # App settings
-└── screens/
-    ├── liquid-glass-example.tsx # Main playground screen
-    ├── basic-usage-video.tsx    # Basic usage examples
-    ├── basic-usage.tsx         # Alternative basic examples
-    └── habit-tracker.tsx       # Additional demo screen
+├── flightgame/          game screen, PFD, ECAM, ND, pedestal controls, sound
+├── tasksharing/         Task Sharing screens (with *.ios.tsx twins)
+├── session/             session screen and sim hooks
+└── ios/                 Liquid Glass toolkit
+data/tasksharing.ts      A350 crew duties by phase
+sim/                     simulation core (see Architecture)
+assets/                  fonts (B612 Mono), pedestal artwork, sounds, images
+scripts/
+├── intake/              PDF split, render and tile tools for source documents
+├── poster/              rebuilds pedestal artwork from the cockpit poster
+└── sound/               voice, engine-loop and synthesised sound generators
+docs/
+├── plans/               A320 session plan and decision log
+├── extracts/            referenced extracts from the source documents
+├── guide/               printable session guides (FO session, LPC)
+└── intake/              document intake workflow
 ```
 
-## 🎮 Interactive Features
+---
 
-### Profile Section
+## Source documents
 
-- **Dynamic Avatar** with theme color customization
-- **Profile Settings** with expandable disclosure groups
-- **Size Controls** for profile image scaling
+Procedures, limits and callouts come from FCOM, FCTM, QRH, OM-A/C, charts and cockpit posters. These documents are proprietary:
 
-### Dashboard Metrics
+- Raw files are never committed. They live in a separate private repository and are processed in `.intake/`, which is ignored.
+- Large PDFs are split with the `npm run intake:*` scripts, then read section by section into compact, referenced extracts under `docs/extracts/`. See [`docs/intake/README.md`](docs/intake/README.md).
+- Document-derived content is committed only while this repository is private.
 
-- **6 Gauge Types** showcasing different visualization styles
-- **Interactive Sliders** with real-time value updates
-- **Action Buttons** for testing different states
-- **Performance Tracking** with meaningful metrics
+---
 
-### Task Management
+## Credits
 
-- **Real Task Data** with priorities, due dates, and descriptions
-- **Interactive Filtering** (all, pending, completed)
-- **Task Completion** with immediate UI updates
-- **Priority Visualization** with color-coded indicators
+- **[B612 Mono](https://github.com/polarsys/b612)**, the open cockpit display font designed for Airbus, under the SIL Open Font License.
+- **Voices** generated with [Piper](https://github.com/OHF-Voice/piper1-gpl) and a LibriTTS voice, licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Full sound credits in [`assets/sound/CREDITS.md`](assets/sound/CREDITS.md).
+- A320 fly-by-wire and CFM56 reference data informed by the open-source [FlyByWire A32NX](https://github.com/flybywiresim/aircraft) project.
 
-### Context Menu System
+Airbus, A320 and A350 are trademarks of Airbus. This project is not affiliated with Airbus.
 
-- **Nested Submenus** up to 3 levels deep
-- **Mixed Content** - buttons, switches, destructive actions
-- **Real Actions** that affect app state
-- **State Persistence** across interactions
+---
 
-### Date & Time Controls
+## License
 
-- **Multiple Picker Styles** (compact, graphical, wheel)
-- **Different Modes** (date, time, date+time)
-- **Live Updates** showing current selections
-
-## 🔧 Technical Implementation
-
-- **State Management**: React Context with `use()` hook (React 19 feature)
-- **TypeScript**: Full type safety with interface definitions
-- **Modular Architecture**: Separated concerns with dedicated sections
-- **Real Data Flow**: Components interact with shared state
-- **Performance Optimized**: Efficient re-renders and state updates
-
-## 📚 Learning Resources
-
-This playground serves as a comprehensive reference for:
-
-- **Expo UI Component Usage** - practical examples of every component
-- **Modern React Patterns** - Context with `use()` hook
-- **TypeScript Integration** - proper typing for Expo UI components
-- **State Management** - complex state interactions
-- **iOS Design Patterns** - native iOS UI paradigms
-
-## 🤝 Contributing
-
-This is an experimental playground! Feel free to:
-
-- Add new component examples
-- Improve existing implementations
-- Suggest new interactive features
-- Report issues or bugs
-
-## 📖 Learn More
-
-- [Expo UI Documentation](https://docs.expo.dev/ui/overview/)
-- [Expo Documentation](https://docs.expo.dev/)
-- [React 19 `use()` Hook](https://react.dev/reference/react/use)
+[MIT](LICENSE) © 2026 msro13
