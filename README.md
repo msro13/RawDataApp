@@ -42,7 +42,7 @@ The app opens on the flight game's approach setup.
 - **Pedestal controls.** Thrust levers with detents and reverse, speedbrake lever with ground-spoiler ARM, flaps and gear levers, and a sidestick, all cut from cockpit poster artwork. Levers and stick run on the UI thread for smooth tracking.
 - **Go-around.** Thrust levers to TOGA with the flaps out: the flight directors come on in SRS / GA TRK and the A/THR arms.
 - **Sound.** Engine loop from a real A320 cabin recording, airflow, buffet, runway and reverse loops, radio-height callouts, RETARD, EGPWS alerts, OVER SPEED and gear warnings.
-- **Layouts.** Phone portrait and landscape; iPad layouts on the `ios` branch.
+- **Layouts.** Phone portrait and landscape; dedicated iPad layouts on iOS.
 
 ### 👥 Task Sharing (A350)
 
@@ -66,7 +66,7 @@ A self-running re-creation of a full-flight-simulator session from cold & dark a
 | A320 flight model (`sim/aircraft/profiles/a320ceo-cfm56.ts`) | ✅ Done, calibrated in tests |
 | Autoflight core: AP/FD, A/THR, FMA (`sim/autoflight`) | ✅ Done; FMS modes (NAV, DES, FINAL APP) to come |
 | Flight game: setup, PFD, ECAM, pedestal, wind, sound | ✅ Shipped |
-| iOS-native look (Liquid Glass, SwiftUI controls) and iPad layouts | ✅ On the `ios` branch |
+| iOS-native look (Liquid Glass, SwiftUI controls) and iPad layouts | ✅ Shipped |
 | Document intake and extracts (`docs/extracts/`) | 🟡 In progress |
 | A320 session: FMS, crew and ATC agents, systems, 3D view, cockpit panels | 🔜 Planned (milestones M1–M4 in the plan) |
 
@@ -127,12 +127,9 @@ npm run android
 
 `npm run ios` and `npm run android` build the **development client** (`APP_VARIANT=development`). It installs as *Flight Train (Dev)* with its own bundle ID (`com.msro13.flighttrain.dev`), so it sits next to the preview build. Expo Go is not supported because the app uses native modules (audio, glass effects, SwiftUI controls).
 
-### Branches
+### Platform files
 
-| Branch | Purpose |
-|---|---|
-| `main` | Shared code for Android, iOS and the web |
-| `ios` | iOS-native look: `*.ios.tsx` twins with Liquid Glass (`components/ios/Glass.tsx`) and SwiftUI controls (`@expo/ui`), plus iPad layouts. When a screen with a twin changes, update both. |
+iOS-only screens are `*.ios.tsx` twins that only the iOS build loads, with Liquid Glass (`components/ios/Glass.tsx`) and SwiftUI controls (`@expo/ui`). Android and the web keep the plain `*.tsx` versions. When a screen with a twin changes, update both. The iPad layouts depend on the window size and apply on iOS only.
 
 ---
 
