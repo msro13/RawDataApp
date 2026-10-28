@@ -23,7 +23,7 @@ import {
   windLabel,
   windSummary,
 } from "@/components/flightgame/setup/weather";
-import { COLORS, TYPE } from "@/components/flightgame/theme";
+import { COLORS, PFD_FONT, TYPE } from "@/components/flightgame/theme";
 import { A320CEO_CFM56 } from "@/sim/aircraft/profiles/a320ceo-cfm56";
 import { gameStartPlan, type GameStart } from "@/sim/headless/scenarios";
 import { M_TO_FT, NM_TO_M } from "@/sim/units";
@@ -194,7 +194,7 @@ export default function FlightSetupScreen() {
 
           <View>
             <Text style={styles.where}>{where}</Text>
-            <Text style={styles.how}>{how}</Text>
+            <Text style={styles.plan}>{how}</Text>
             <Text style={styles.how}>{weather}</Text>
           </View>
 
@@ -306,6 +306,15 @@ const styles = StyleSheet.create({
   how: {
     ...TYPE.detail,
     color: C.secondary,
+    marginTop: 2,
+  },
+  // The planned heading, altitude, configuration and speed: selected values
+  // in cyan, as on the FCU.
+  plan: {
+    ...TYPE.detail,
+    color: COLORS.cyan,
+    fontFamily: PFD_FONT,
+    fontSize: 12,
     marginTop: 2,
   },
   start: {
