@@ -7,6 +7,7 @@ import { Platform, StyleSheet, Text, View, type ViewStyle } from "react-native";
 
 import { GearLights } from "@/components/flightgame/controls/GearLever";
 import { Poly, Seg, tightenDots } from "@/components/flightgame/pfd/prims";
+import { COLORS as C, PFD_FONT as FONT, PFD_FONT_BOLD as FONT_BOLD } from "@/components/flightgame/theme";
 import { confId } from "@/sim/aircraft/aero";
 import { idleFor, leverThrust, n1ForFraction, thrustRatings } from "@/sim/aircraft/engines";
 import type { AircraftProfile, AutobrakeMode } from "@/sim/aircraft/profile";
@@ -92,15 +93,6 @@ export function panelData(p: AircraftProfile, s: AircraftState, overspeed: Overs
   };
 }
 
-const C = {
-  white: "#ffffff",
-  grey: "#9aa3ad",
-  green: "#3fe05c",
-  cyan: "#45d3f7",
-  amber: "#ffa424",
-  red: "#ff3b30",
-  line: "#2c343d",
-};
 // Dark display glass: a CSS gradient (React Native draws it with
 // experimental_backgroundImage, the web with background-image) over a solid
 // colour for anything that cannot.
@@ -109,8 +101,6 @@ const DISPLAY = {
   [Platform.OS === "web" ? "backgroundImage" : "experimental_backgroundImage"]:
     "linear-gradient(180deg, #1b2027 0%, #12161b 55%, #0d1014 100%)",
 } as ViewStyle;
-const FONT = "B612Mono";
-const FONT_BOLD = "B612Mono-Bold";
 const DIVIDER = 7; // a divider line and its margins
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));

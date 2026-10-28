@@ -1,30 +1,41 @@
 // The game's buttons in the PFD's corner: reset and close, sound below.
-// (iOS: GameButtons.ios.tsx.)
+// Glass circles with Material icons, brighter while pressed. (iOS:
+// GameButtons.ios.tsx.)
 import React from "react";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
+
+import { UI } from "@/components/flightgame/theme";
 
 import type { GameButtonsProps } from "./GameButtons.types";
 
+type Icon = React.ComponentProps<typeof MaterialIcons>["name"];
+
 export default function GameButtons({ size, muted, onReset, onClose, onToggleSound }: GameButtonsProps) {
-  const btnStyle = [styles.iconBtn, { width: size, height: size, borderRadius: size / 2 }];
-  const iconStyle = [styles.iconText, { fontSize: size * 0.54 }];
+  const button = (icon: Icon, label: string, onPress: () => void) => (
+    <Pressable
+      onPress={onPress}
+      hitSlop={10}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={({ pressed }) => [
+        styles.button,
+        {
+          width: size,
+          height: size,
+          borderRadius: size / 2,
+          backgroundColor: pressed ? UI.glassPressed : UI.glass,
+        },
+      ]}
+    >
+      <MaterialIcons name={icon} size={size * 0.62} color={UI.text} />
+    </Pressable>
+  );
   return (
     <View style={styles.buttons}>
-      <TouchableOpacity style={btnStyle} onPress={onReset} hitSlop={10}>
-        <Text style={iconStyle}>⟲</Text>
-      </TouchableOpacity>
-      <TouchableOpacity style={btnStyle} onPress={onClose} hitSlop={10}>
-        <Text style={iconStyle}>✕</Text>
-      </TouchableOpacity>
-      <TouchableOpacity
-        style={btnStyle}
-        onPress={onToggleSound}
-        hitSlop={10}
-        accessibilityLabel={muted ? "Sound on" : "Sound off"}
-      >
-        <MaterialIcons name={muted ? "volume-off" : "volume-up"} size={size * 0.62} color="#fff" />
-      </TouchableOpacity>
+      {button("replay", "Reset", onReset)}
+      {button("close", "Close", onClose)}
+      {button(muted ? "volume-off" : "volume-up", muted ? "Sound on" : "Sound off", onToggleSound)}
     </View>
   );
 }
@@ -34,18 +45,13 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     flexWrap: "wrap",
     justifyContent: "center",
-    gap: 5,
+    gap: 5, // as on iOS: three buttons in the FMA's column
     padding: 5,
   },
-  iconBtn: {
+  button: {
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "rgba(255,255,255,0.1)",
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.18)",
-  },
-  iconText: {
-    color: "#fff",
-    fontWeight: "bold",
+    borderColor: UI.glassEdge,
   },
 });

@@ -23,6 +23,7 @@ import {
   windLabel,
   windSummary,
 } from "@/components/flightgame/setup/weather";
+import { COLORS, TYPE } from "@/components/flightgame/theme";
 import { A320CEO_CFM56 } from "@/sim/aircraft/profiles/a320ceo-cfm56";
 import { gameStartPlan, type GameStart } from "@/sim/headless/scenarios";
 import { M_TO_FT, NM_TO_M } from "@/sim/units";
@@ -199,7 +200,7 @@ export default function FlightSetupScreen() {
 
           {wide && <View style={styles.spacer} />}
           <GlassButton scheme="dark" onPress={play} tint={C.accent} radius={26} style={styles.start} accessibilityLabel="Start approach">
-            <SymbolView name="airplane" size={18} tintColor="#fff" weight="semibold" />
+            <SymbolView name="airplane" size={18} tintColor={C.text} weight="semibold" />
             <Text style={styles.startText}>Start approach</Text>
           </GlassButton>
         </Glass>
@@ -229,14 +230,12 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   title: {
+    ...TYPE.title,
     color: C.text,
-    fontSize: 22,
-    fontWeight: "700",
   },
   subtitle: {
+    ...TYPE.subtitle,
     color: C.secondary,
-    fontSize: 13,
-    fontWeight: "600",
   },
   stacked: {
     flex: 1,
@@ -262,7 +261,7 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     borderCurve: "continuous",
     overflow: "hidden",
-    backgroundColor: "#000",
+    backgroundColor: COLORS.black,
   },
   panel: {
     padding: 16,
@@ -286,10 +285,8 @@ const styles = StyleSheet.create({
     alignItems: "flex-start",
   },
   label: {
+    ...TYPE.label,
     color: C.secondary,
-    fontSize: 11,
-    fontWeight: "700",
-    letterSpacing: 0.8,
   },
   sideRow: {
     flexDirection: "row",
@@ -303,13 +300,12 @@ const styles = StyleSheet.create({
     width: 190,
   },
   where: {
+    ...TYPE.body,
     color: C.text,
-    fontSize: 15,
-    fontWeight: "600",
   },
   how: {
+    ...TYPE.detail,
     color: C.secondary,
-    fontSize: 13,
     marginTop: 2,
   },
   start: {
@@ -320,8 +316,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   startText: {
-    color: "#fff",
-    fontSize: 17,
-    fontWeight: "700",
+    ...TYPE.button,
+    color: C.text,
   },
 });
