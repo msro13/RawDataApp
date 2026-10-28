@@ -1,8 +1,8 @@
 // Flaps lever, right of the thrust levers on the pedestal (from the A350
 // cockpit poster): 0 forward (top) to FULL aft, one gate per position. Drag
 // the knob, or tap above or below it to move one position.
-import React, { useMemo, useRef, useState } from "react";
 import * as Haptics from "expo-haptics";
+import React, { useMemo, useRef, useState } from "react";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 
 import PosterPart, { artFit, type Art } from "./PosterPart";
