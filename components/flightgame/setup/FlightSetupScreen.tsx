@@ -8,15 +8,16 @@ import React, { useMemo, useState } from "react";
 import {
   LayoutChangeEvent,
   Platform,
+  Pressable,
   StatusBar,
   StyleSheet,
   Text,
-  TouchableOpacity,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Picker } from "@react-native-picker/picker";
 import { useRouter } from "expo-router";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 
 import NavDisplay from "@/components/flightgame/setup/NavDisplay";
 import {
@@ -27,6 +28,7 @@ import {
   windLabel,
   windSummary,
 } from "@/components/flightgame/setup/weather";
+import { COLORS, PFD_FONT, RADIUS, SPACING, TYPE, UI } from "@/components/flightgame/theme";
 import { A320CEO_CFM56 } from "@/sim/aircraft/profiles/a320ceo-cfm56";
 import { gameStartPlan, type GameStart } from "@/sim/headless/scenarios";
 import { M_TO_FT, NM_TO_M } from "@/sim/units";
@@ -39,15 +41,6 @@ const RUNWAY_ID = String(Math.round((defaultILS.runwayCourseRad * 180) / Math.PI
 // Where the glideslope meets the game's 3,000 ft.
 const GS_INTERCEPT_NM =
   ((A320CEO_CFM56.initAltFt / M_TO_FT - defaultILS.tch_m) / Math.tan((defaultILS.glidePathDeg * Math.PI) / 180)) / NM_TO_M;
-
-const C = {
-  bg: "#0b0f14",
-  card: "#121821",
-  edge: "#1f2833",
-  label: "#8b98a8",
-  text: "#e8edf2",
-  accent: "#22b8f0",
-};
 
 const confName = (conf: string, gearDown: boolean) =>
   `${conf === "0" ? "Clean" : `CONF ${conf}`}${gearDown ? ", gear down" : ""}`;
@@ -97,16 +90,19 @@ export default function FlightSetupScreen() {
     <SafeAreaView style={styles.safe}>
       <StatusBar barStyle="light-content" />
       <View style={styles.header}>
-        <TouchableOpacity
+        <Pressable
           onPress={() => router.push("/menu")}
-          hitSlop={12}
-          style={styles.back}
+          hitSlop={8}
+          style={({ pressed }) => [styles.menu, pressed && styles.menuPressed]}
+          accessibilityRole="button"
           accessibilityLabel="Menu"
         >
-          <Text style={styles.backText}>☰</Text>
-        </TouchableOpacity>
+          <MaterialIcons name="menu" size={24} color={UI.text} />
+        </Pressable>
         <Text style={styles.title}>Approach setup</Text>
-        <Text style={styles.subtitle}>ILS RWY {RUNWAY_ID}</Text>
+        <View style={styles.badge}>
+          <Text style={styles.badgeText}>ILS RWY {RUNWAY_ID}</Text>
+        </View>
       </View>
 
       <View style={styles.chartCard} onLayout={onChartLayout}>
@@ -129,7 +125,7 @@ export default function FlightSetupScreen() {
               selectedValue={dist}
               onValueChange={(v) => setDist(Number(v))}
               mode="dropdown"
-              dropdownIconColor={C.text}
+              dropdownIconColor={UI.text}
               style={styles.picker}
               itemStyle={styles.pickerItem}
             >
@@ -143,7 +139,7 @@ export default function FlightSetupScreen() {
               selectedValue={angle}
               onValueChange={(v) => setAngle(Number(v))}
               mode="dropdown"
-              dropdownIconColor={C.text}
+              dropdownIconColor={UI.text}
               style={styles.picker}
               itemStyle={styles.pickerItem}
             >
@@ -160,7 +156,7 @@ export default function FlightSetupScreen() {
               selectedValue={windIndex}
               onValueChange={(v) => setWindIndex(Number(v))}
               mode="dropdown"
-              dropdownIconColor={C.text}
+              dropdownIconColor={UI.text}
               style={styles.picker}
               itemStyle={styles.pickerItem}
             >
@@ -174,7 +170,7 @@ export default function FlightSetupScreen() {
               selectedValue={turbulence}
               onValueChange={(v) => setTurbulence(v as Turbulence)}
               mode="dropdown"
-              dropdownIconColor={C.text}
+              dropdownIconColor={UI.text}
               style={styles.picker}
               itemStyle={styles.pickerItem}
             >
@@ -189,26 +185,38 @@ export default function FlightSetupScreen() {
           <Text style={styles.fieldLabel}>JOIN FROM</Text>
           <View style={styles.segment}>
             {(["L", "R"] as const).map((s) => (
-              <TouchableOpacity
+              <Pressable
                 key={s}
-                style={[styles.segmentItem, side === s && styles.segmentOn]}
+                style={({ pressed }) => [
+                  styles.segmentItem,
+                  side === s ? styles.segmentOn : pressed && styles.segmentPressed,
+                ]}
                 onPress={() => setSide(s)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: side === s }}
               >
                 <Text style={[styles.segmentText, side === s && styles.segmentTextOn]}>
                   {s === "L" ? "Left" : "Right"}
                 </Text>
-              </TouchableOpacity>
+              </Pressable>
             ))}
           </View>
         </View>
 
-        <Text style={styles.where}>{where}</Text>
-        <Text style={styles.how}>{how}</Text>
-        <Text style={styles.how}>{weather}</Text>
+        <View style={styles.summary}>
+          <Text style={styles.where}>{where}</Text>
+          <Text style={styles.how}>{how}</Text>
+          <Text style={styles.weather}>{weather}</Text>
+        </View>
 
-        <TouchableOpacity style={styles.start} onPress={play} activeOpacity={0.85}>
+        <Pressable
+          style={({ pressed }) => [styles.start, pressed && styles.startPressed]}
+          onPress={play}
+          accessibilityRole="button"
+        >
+          <MaterialIcons name="flight-land" size={22} color={UI.onAccent} />
           <Text style={styles.startText}>Start approach</Text>
-        </TouchableOpacity>
+        </Pressable>
       </View>
     </SafeAreaView>
   );
@@ -217,75 +225,84 @@ export default function FlightSetupScreen() {
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: C.bg,
+    backgroundColor: UI.bg,
   },
   header: {
     flexDirection: "row",
-    alignItems: "baseline",
-    paddingHorizontal: 16,
-    paddingTop: 10,
-    paddingBottom: 8,
-    gap: 10,
+    alignItems: "center",
+    paddingHorizontal: SPACING.xs,
+    paddingVertical: SPACING.xs,
+    gap: SPACING.xs,
   },
-  back: {
-    width: 28,
+  menu: {
+    width: 44,
+    height: 44,
+    borderRadius: RADIUS.full,
+    alignItems: "center",
+    justifyContent: "center",
   },
-  backText: {
-    color: C.text,
-    fontSize: 22,
-    lineHeight: 26,
+  menuPressed: {
+    backgroundColor: UI.glass,
   },
   title: {
-    color: C.text,
-    fontSize: 20,
-    fontWeight: "700",
+    ...TYPE.title,
+    color: UI.text,
+    flexShrink: 1,
   },
-  subtitle: {
-    color: C.label,
-    fontSize: 13,
-    fontWeight: "600",
+  badge: {
+    marginLeft: SPACING.xs,
+    paddingHorizontal: SPACING.sm,
+    paddingVertical: 2,
+    borderRadius: RADIUS.full,
+    borderWidth: 1,
+    borderColor: UI.edge,
+    backgroundColor: UI.field,
+  },
+  badgeText: {
+    ...TYPE.subtitle,
+    color: COLORS.cyan,
+    fontFamily: PFD_FONT,
+    fontWeight: undefined, // the font file carries the weight
   },
   chartCard: {
     flex: 1,
-    marginHorizontal: 12,
-    borderRadius: 14,
+    marginHorizontal: SPACING.md,
+    borderRadius: RADIUS.lg,
     borderWidth: 1,
-    borderColor: C.edge,
+    borderColor: UI.edge,
     overflow: "hidden",
-    backgroundColor: "#000",
+    backgroundColor: COLORS.black,
   },
   panel: {
-    margin: 12,
-    padding: 14,
-    borderRadius: 14,
+    margin: SPACING.md,
+    padding: SPACING.lg,
+    borderRadius: RADIUS.lg,
     borderWidth: 1,
-    borderColor: C.edge,
-    backgroundColor: C.card,
-    gap: 10,
+    borderColor: UI.edge,
+    backgroundColor: UI.card,
+    gap: SPACING.md,
   },
   pickers: {
     flexDirection: "row",
-    gap: 10,
+    gap: SPACING.md,
   },
   field: {
     flex: 1,
-    gap: 6,
+    gap: SPACING.xs,
   },
   fieldLabel: {
-    color: C.label,
-    fontSize: 11,
-    fontWeight: "700",
-    letterSpacing: 0.8,
+    ...TYPE.label,
+    color: UI.label,
   },
   pickerBox: {
-    borderRadius: 10,
+    borderRadius: RADIUS.md,
     borderWidth: 1,
-    borderColor: C.edge,
-    backgroundColor: "#0d131b",
+    borderColor: UI.edge,
+    backgroundColor: UI.field,
     overflow: "hidden",
   },
   picker: {
-    color: C.text,
+    color: UI.text,
     backgroundColor: "transparent",
     ...Platform.select({
       ios: { height: 132 },
@@ -294,7 +311,7 @@ const styles = StyleSheet.create({
     }),
   },
   pickerItem: {
-    color: C.text,
+    color: UI.text,
     fontSize: 20,
     height: 132,
   },
@@ -308,50 +325,70 @@ const styles = StyleSheet.create({
   },
   segment: {
     flexDirection: "row",
-    borderRadius: 9,
+    borderRadius: RADIUS.sm + 2, // the items' radius plus the padding
     borderWidth: 1,
-    borderColor: C.edge,
-    backgroundColor: "#0d131b",
+    borderColor: UI.edge,
+    backgroundColor: UI.field,
     padding: 2,
   },
   segmentItem: {
-    paddingHorizontal: 18,
-    paddingVertical: 7,
-    borderRadius: 7,
+    paddingHorizontal: SPACING.lg + 2,
+    paddingVertical: SPACING.sm,
+    borderRadius: RADIUS.sm,
   },
   segmentOn: {
-    backgroundColor: C.accent,
+    backgroundColor: UI.accent,
+  },
+  segmentPressed: {
+    backgroundColor: UI.edge,
   },
   segmentText: {
-    color: C.label,
+    color: UI.label,
     fontSize: 14,
     fontWeight: "700",
   },
   segmentTextOn: {
-    color: "#06121a",
+    color: UI.onAccent,
+  },
+  summary: {
+    gap: 2,
+    paddingTop: SPACING.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: UI.edge,
   },
   where: {
-    color: C.text,
-    fontSize: 14,
-    fontWeight: "600",
+    ...TYPE.body,
+    color: UI.text,
   },
+  // The planned heading, altitude, configuration and speed: selected values
+  // in cyan, as on the FCU.
   how: {
-    color: C.label,
-    fontSize: 13,
-    marginTop: -6,
+    ...TYPE.detail,
+    color: COLORS.cyan,
+    fontFamily: PFD_FONT,
+    fontSize: 12,
+    marginTop: 2,
+  },
+  weather: {
+    ...TYPE.detail,
+    color: UI.label,
   },
   start: {
     height: 52,
-    borderRadius: 13,
-    backgroundColor: C.accent,
+    flexDirection: "row",
+    gap: SPACING.sm,
+    borderRadius: RADIUS.md,
+    backgroundColor: UI.accent,
     alignItems: "center",
     justifyContent: "center",
-    marginTop: 2,
+  },
+  startPressed: {
+    opacity: 0.8,
+    transform: [{ scale: 0.98 }],
   },
   startText: {
-    color: "#06121a",
-    fontSize: 17,
-    fontWeight: "800",
+    ...TYPE.button,
+    color: UI.onAccent,
     letterSpacing: 0.3,
   },
 });

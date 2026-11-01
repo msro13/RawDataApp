@@ -27,6 +27,7 @@ import Sidestick, {
 import SpeedbrakeLever, { speedbrakeLeverHeight } from "@/components/flightgame/controls/SpeedbrakeLever";
 import ThrustLever, { thrustLeverHeight } from "@/components/flightgame/controls/ThrustLever";
 import { EcamStrip, panelData, type PanelData } from "@/components/flightgame/Ecam";
+import { COLORS } from "@/components/flightgame/theme";
 import PFD, { type PFDData } from "@/components/flightgame/pfd/PFD";
 import { useGameLoop } from "@/components/flightgame/useGameLoop";
 import { autoflightData, pfdData, type FmaMemory } from "@/components/flightgame/pfd/pfdData";
@@ -489,11 +490,11 @@ export default function FlightGameScreen() {
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: "#000",
+    backgroundColor: COLORS.black,
   },
   root: {
     flex: 1,
-    backgroundColor: "#000",
+    backgroundColor: COLORS.black,
   },
   row: {
     flexDirection: "row",
@@ -515,7 +516,7 @@ const styles = StyleSheet.create({
   },
   band: {
     padding: BEZEL,
-    backgroundColor: "#000",
+    backgroundColor: COLORS.black,
   },
   shade: {
     position: "absolute",

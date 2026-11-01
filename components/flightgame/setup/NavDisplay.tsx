@@ -20,7 +20,7 @@ import React, { useEffect, useState } from "react";
 import { Text, View } from "react-native";
 
 import { Box, Poly, Seg, tightenDots } from "@/components/flightgame/pfd/prims";
-import { COLORS, LINE_EM, PFD_FONT } from "@/components/flightgame/pfd/theme";
+import { COLORS, LINE_EM, PFD_FONT } from "@/components/flightgame/theme";
 import { INTERCEPT_LEAD_NM, type GameStart, type GameStartPlan } from "@/sim/headless/scenarios";
 import { D2R, KT_TO_MS, M_TO_FT, MS_TO_KT, NM_TO_M, PHYS, R2D } from "@/sim/units";
 import { defaultILS } from "@/sim/world/ils";

@@ -8,6 +8,8 @@ import { StyleSheet, Text, View } from "react-native";
 import * as Haptics from "expo-haptics";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 
+import { alpha, COLORS } from "@/components/flightgame/theme";
+
 import PosterPart, { type Art } from "./PosterPart";
 
 type Props = {
@@ -20,7 +22,9 @@ type Props = {
 
 const DRAG_PX = 8;
 const CAPTION_GAP = 2;
-const RED_LIT = "#ff3b30";
+const RED_LIT = COLORS.red;
+// The lights unlit: a trace of their colour behind the glass.
+const UNLIT = 0.08;
 // Poster pixels on the canvas (the poster draws the lever down): the knob
 // moves up by KNOB_UP; the shaft shows only with the lever down. ARROW is the
 // black inside of the DOWN arrow: shaft x0, x1, y0, y1, then the head.
@@ -122,7 +126,7 @@ export function GearLights({ width, gearPos }: { width: number; gearPos: number 
       <View style={styles.units}>
         {["L", "N", "R"].map((g) => (
           <View key={g} style={[styles.unit, { width: unitW, height: unitH }]}>
-            <Text style={[styles.unlk, { fontSize: font, color: unlocked ? RED_LIT : "rgba(255,59,48,0.08)" }]}>UNLK</Text>
+            <Text style={[styles.unlk, { fontSize: font, color: unlocked ? RED_LIT : alpha(RED_LIT, UNLIT) }]}>UNLK</Text>
             <View
               style={[
                 styles.tri,
@@ -130,7 +134,7 @@ export function GearLights({ width, gearPos }: { width: number; gearPos: number 
                   borderLeftWidth: unitW * 0.28,
                   borderRightWidth: unitW * 0.28,
                   borderTopWidth: unitH * 0.34,
-                  borderTopColor: locked ? "#3fe05c" : "rgba(63,224,92,0.08)",
+                  borderTopColor: locked ? COLORS.green : alpha(COLORS.green, UNLIT),
                 },
               ]}
             />
@@ -145,7 +149,7 @@ const styles = StyleSheet.create({
   light: {
     position: "absolute",
     backgroundColor: RED_LIT,
-    boxShadow: "0px 0px 6px rgba(255, 59, 48, 0.95)",
+    boxShadow: `0px 0px 6px ${alpha(RED_LIT, 0.95)}`,
   },
   head: {
     position: "absolute",
