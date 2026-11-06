@@ -23,6 +23,9 @@ export type PfdLive = {
   driftDeg: number;
   fdPitchDeg: number; // flight director orders, 0 when the bars are off
   fdBankDeg: number;
+  // Where the aircraft is, m north and east: the ND's map moves with it.
+  northM: number;
+  eastM: number;
 };
 
 export type PfdLiveValue = SharedValue<PfdLive>;
@@ -39,6 +42,8 @@ export function liveOf(d: PFDData): PfdLive {
     driftDeg: d.driftDeg ?? 0,
     fdPitchDeg: d.fdPitchDeg ?? 0,
     fdBankDeg: d.fdBankDeg ?? 0,
+    northM: 0,
+    eastM: 0,
   };
 }
 

@@ -41,6 +41,8 @@ export const UI = {
   stickGuide: "rgba(255, 255, 255, 0.14)", // the sidestick panel's crosshair
   bar: "#000000", // the game's top bar
   barText: "#8b98a8",
+  knob: "#1b2026", // the EFIS knobs under the ND
+  knobEdge: "#56616c",
 };
 
 // A colour (#rrggbb) at the given opacity: unlit lights, glows.

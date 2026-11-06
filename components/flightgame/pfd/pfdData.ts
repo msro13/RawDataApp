@@ -76,6 +76,8 @@ export function pfdLive(s: AircraftState, headingDeg: number, out?: AutoflightOu
     driftDeg: driftAngle(s) * R2D,
     fdPitchDeg: bars?.pitchDeg ?? 0,
     fdBankDeg: bars?.bankDeg ?? 0,
+    northM: s.x,
+    eastM: s.y,
   };
 }
 

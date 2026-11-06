@@ -29,6 +29,9 @@ import Sidestick, {
 import SpeedbrakeLever, { speedbrakeLeverHeight } from "@/components/flightgame/controls/SpeedbrakeLever";
 import ThrustLever, { thrustLeverHeight } from "@/components/flightgame/controls/ThrustLever";
 import { EcamStrip, panelData, type PanelData } from "@/components/flightgame/Ecam";
+import EfisPanel from "@/components/flightgame/nd/EfisPanel";
+import GameNavDisplay, { ND_MODES, ND_RANGES, type NdData, type NdMode } from "@/components/flightgame/nd/GameNavDisplay";
+import { defaultRangeNm, ndRoute, toWaypoint, type NdRoute } from "@/components/flightgame/nd/route";
 import { lerpLive, unwrapDeg, type PfdLive } from "@/components/flightgame/pfd/live";
 import PFD, { type PFDData } from "@/components/flightgame/pfd/PFD";
 import { useGameLoop } from "@/components/flightgame/useGameLoop";
@@ -36,14 +39,15 @@ import { autoflightData, pfdData, pfdLive, type FmaMemory } from "@/components/f
 import { useGameSound } from "@/components/flightgame/sound/useGameSound";
 import { COLORS, PFD_FONT, UI } from "@/components/flightgame/theme";
 import { step } from "@/sim/aircraft/integrator";
+import { groundSpeed } from "@/sim/aircraft/kinematics";
 import { A320CEO_CFM56 } from "@/sim/aircraft/profiles/a320ceo-cfm56";
 import type { AircraftState } from "@/sim/aircraft/state";
 import { overspeedWarning, type OverspeedLimit } from "@/sim/aircraft/warnings";
 import { autoflightStep, type AutoflightContext, type AutoflightOutput } from "@/sim/autoflight/autoflight";
-import { flightGameStart, gameAutoflight, type GameStart } from "@/sim/headless/scenarios";
-import { R2D } from "@/sim/units";
+import { flightGameStart, gameAutoflight, gameStartPlan, type GameStart } from "@/sim/headless/scenarios";
+import { MS_TO_KT, R2D } from "@/sim/units";
 import { defaultILS } from "@/sim/world/ils";
-import { CALM, parseWindText, windAt, windInit, windText, type Turbulence, type WindState } from "@/sim/world/wind";
+import { CALM, parseWindText, windAt, windFrom, windInit, windText, type Turbulence, type WindState } from "@/sim/world/wind";
 
 // The free-flight game flies the A320 of the training session: slats and
 // flaps, gear, speedbrakes, reversers and autobrake.
@@ -58,8 +62,12 @@ const SOUND_EVERY_N_FRAMES = 3; // 20 Hz sound updates
 const TREND_TAU_S = 1.5;
 // The runway, as on the setup screen.
 const RUNWAY_ID = String(Math.round((defaultILS.runwayCourseRad * R2D) / 10)).padStart(2, "0");
+// The ND's wind, smoothed as the ADIRS's over about this long (estimate),
+// so the gusts and turbulence do not flick its figures.
+const ND_WIND_TAU_S = 3;
+const ND_MODE_NAME: Record<NdMode, string> = { LS: "LS", NAV: "NAV", ARC: "ARC" };
 
-type Hud = { pfd: PFDData; panel: PanelData };
+type Hud = { pfd: PFDData; panel: PanelData; nd: NdData };
 // What the displays show at time t (s), with the heading unwrapped (see
 // pfd/live.ts); returns the FMA's memory of its modes too (a new one is
 // boxed for 10 s).
@@ -67,6 +75,8 @@ function hudOf(
   s: AircraftState,
   headingDeg: number,
   accelMs2: number,
+  wind: { n: number; e: number },
+  route: NdRoute,
   af: AutoflightOutput,
   ctx: AutoflightContext,
   overspeed: OverspeedLimit | null,
@@ -74,10 +84,25 @@ function hudOf(
   t: number
 ): { hud: Hud; memory: FmaMemory } {
   const a = autoflightData(af, s, ctx.perf, memory, t);
+  const pfd: PFDData = { ...pfdData(AIRCRAFT, s, undefined, accelMs2), ...a.data, headingDeg };
+  const w = windFrom(wind.n, wind.e);
   return {
     hud: {
-      pfd: { ...pfdData(AIRCRAFT, s, undefined, accelMs2), ...a.data, headingDeg },
+      pfd,
       panel: panelData(AIRCRAFT, s, overspeed),
+      nd: {
+        gsKt: groundSpeed(s) * MS_TO_KT,
+        tasKt: s.vTAS * MS_TO_KT,
+        windFromDeg: w.fromDeg,
+        windKt: w.speedKt,
+        to: toWaypoint(route, s),
+        locNorm: pfd.locNorm ?? 0,
+        gsNorm: pfd.gsNorm ?? 0,
+        locValid: pfd.locValid ?? false,
+        gsValid: pfd.gsValid ?? false,
+        dmeNm: pfd.ilsDmeNm ?? 0,
+        selTrackDeg: pfd.selTrackDeg,
+      },
     },
     memory: a.memory,
   };
@@ -110,6 +135,11 @@ const BAR_H = 40;
 const BAR_H_TABLET = 48;
 const BAR_BUTTON = 30;
 const BAR_BUTTON_TABLET = 36;
+// The ND (with its EFIS knobs under it) takes the PFD's place at a tap of
+// the swap button; in a landscape window wide enough for both at this size
+// or more beside the controls, the two show side by side.
+const SIDE_BY_SIDE_MIN = 360;
+const SIDE_GROUPS_MIN = 0.34; // of the width, for the two groups of controls
 // The web page under the cockpit: no browser gestures (scroll, pinch zoom)
 // or text selection while the thumbs are on the controls.
 const NO_BROWSER_GESTURES = (Platform.OS === "web" ? { touchAction: "none", userSelect: "none" } : {}) as ViewStyle;
@@ -170,6 +200,15 @@ export default function FlightGameScreen() {
   const [firstWeather] = useState(newWeather);
   const weatherRef = useRef<WindState>(firstWeather);
   const trendRef = useRef(0); // the speed trend's smoothed rate, m/s²
+  const windRef = useRef({ n: first.windN, e: first.windE }); // the ND's, smoothed
+  // The ND's map: the route from the start, the ground speed of its turn.
+  const route = useMemo(
+    () => ndRoute(first, start?.distNm, start ? gameStartPlan(start).groundSpeedKt : groundSpeed(first) * MS_TO_KT, RUNWAY_ID),
+    [first, start]
+  );
+  const [display, setDisplay] = useState<"PFD" | "ND">("PFD");
+  const [ndMode, setNdMode] = useState<NdMode>("ARC");
+  const [ndRange, setNdRange] = useState(() => defaultRangeNm(route, ND_RANGES));
   const thrustRef = useRef<number>(first.thrustCmd);
   const flapsRef = useRef(first.flapsLever);
   const speedbrakeRef = useRef(0);
@@ -184,7 +223,7 @@ export default function FlightGameScreen() {
   const { update: updateSound, reset: resetSound } = useGameSound(AIRCRAFT, muted);
 
   const [hud, setHud] = useState<Hud>(
-    () => hudOf(first, first.psi * R2D, 0, { af: autoflight.af }, autoflight.ctx, null, null, 0).hud
+    () => hudOf(first, first.psi * R2D, 0, { n: first.windN, e: first.windE }, route, { af: autoflight.af }, autoflight.ctx, null, null, 0).hud
   );
   // The PFD's moving parts: the last two steps' values, and what the
   // display shows between them (see useGameLoop).
@@ -250,12 +289,19 @@ export default function FlightGameScreen() {
       l.cur = pfdLive(stateRef.current, headingRef.current, af);
       overspeedRef.current = overspeedWarning(AIRCRAFT, stateRef.current, overspeedRef.current !== null);
       trendRef.current += (stateRef.current.vDot - trendRef.current) * (1 - Math.exp(-dt / TREND_TAU_S));
+      const wk = 1 - Math.exp(-dt / ND_WIND_TAU_S);
+      windRef.current = {
+        n: windRef.current.n + (stateRef.current.windN - windRef.current.n) * wk,
+        e: windRef.current.e + (stateRef.current.windE - windRef.current.e) * wk,
+      };
       frameCountRef.current = (frameCountRef.current + 1) % HUD_EVERY_N_FRAMES;
       if (frameCountRef.current === 0) {
         const h = hudOf(
           stateRef.current,
           headingRef.current,
           trendRef.current,
+          windRef.current,
+          route,
           afRef.current,
           autoflight.ctx,
           overspeedRef.current,
@@ -269,7 +315,7 @@ export default function FlightGameScreen() {
       if (soundCountRef.current === 0) {
         updateSound(stateRef.current, SOUND_EVERY_N_FRAMES * dt);
       }
-    }, [start, autoflight, updateSound]),
+    }, [start, autoflight, route, updateSound]),
     useCallback(
       (alpha: number) => {
         const l = liveRef.current;
@@ -297,6 +343,7 @@ export default function FlightGameScreen() {
     timeRef.current = 0;
     weatherRef.current = newWeather();
     trendRef.current = 0;
+    windRef.current = { n: s.windN, e: s.windE };
     thrustRef.current = s.thrustCmd;
     flapsRef.current = s.flapsLever;
     speedbrakeRef.current = 0;
@@ -304,12 +351,13 @@ export default function FlightGameScreen() {
     gearRef.current = s.gearDown;
     setGearDown(s.gearDown);
     setControlsKey((k) => k + 1);
-    setHud(hudOf(s, headingRef.current, 0, afRef.current, autoflight.ctx, null, null, 0).hud);
+    setHud(hudOf(s, headingRef.current, 0, windRef.current, route, afRef.current, autoflight.ctx, null, null, 0).hud);
     resetSound();
-  }, [start, autoflight, resetSound]);
+  }, [start, autoflight, route, resetSound]);
 
   const onClose = useCallback(() => router.back(), [router]);
   const onToggleSound = useCallback(() => setMuted((m) => !m), []);
+  const onToggleDisplay = useCallback(() => setDisplay((d) => (d === "PFD" ? "ND" : "PFD")), []);
 
   const onRootLayout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
@@ -330,14 +378,21 @@ export default function FlightGameScreen() {
   const tablet = Platform.OS === "ios" && Math.min(W, layout.h) >= TABLET_MIN;
   const barH = isLandscape ? 0 : tablet ? BAR_H_TABLET : BAR_H;
   const H = layout.h - barH;
-  const pfdW = isLandscape ? Math.min(H, W * (tablet ? TABLET_PFD_SHARE_W : 0.6)) : W;
+  // Landscape and wide enough: the PFD and the ND side by side, each a
+  // square of `sideD` between the two groups of controls.
+  const sideD = Math.floor(Math.min(H, (W * (1 - SIDE_GROUPS_MIN)) / 2));
+  const sideBySide = isLandscape && sideD >= SIDE_BY_SIDE_MIN;
+  const pfdW = isLandscape ? (sideBySide ? sideD : Math.min(H, W * (tablet ? TABLET_PFD_SHARE_W : 0.6))) : W;
+  const centreW = sideBySide ? 2 * sideD : pfdW;
   const phone = !isLandscape && !tablet;
   const pfdH = isLandscape
-    ? H
+    ? sideBySide
+      ? sideD
+      : H
     : Math.round(tablet ? Math.min(W, H * TABLET_PFD_SHARE) : H * (phone ? PHONE_PFD_SHARE : PFD_SHARE));
   const ctrlH = isLandscape ? H : H - pfdH;
-  const leftW = Math.round(isLandscape ? (W - pfdW) * 0.6 : W * 0.53);
-  const rightW = (isLandscape ? W - pfdW : W) - leftW;
+  const leftW = Math.round(isLandscape ? (W - centreW) * 0.6 : W * 0.53);
+  const rightW = (isLandscape ? W - centreW : W) - leftW;
   const stripH = Math.round(clamp(ctrlH * (isLandscape ? 0.24 : 0.2), 56, tablet ? 150 : 88));
   const sbW = Math.round(leftW * 0.37);
   const thrW = leftW - sbW;
@@ -434,8 +489,18 @@ export default function FlightGameScreen() {
   // design width.
   const btn = barH > 0 ? (tablet ? BAR_BUTTON_TABLET : BAR_BUTTON) : clamp((0.163 * Math.min(pfdW, pfdH) - 15) / 2, 20, 28);
   const buttons = useMemo(
-    () => <GameButtons size={btn} muted={muted} onReset={onReset} onClose={onClose} onToggleSound={onToggleSound} />,
-    [btn, muted, onReset, onClose, onToggleSound]
+    () => (
+      <GameButtons
+        size={btn}
+        muted={muted}
+        onReset={onReset}
+        onClose={onClose}
+        onToggleSound={onToggleSound}
+        display={display}
+        onToggleDisplay={sideBySide ? undefined : onToggleDisplay}
+      />
+    ),
+    [btn, muted, onReset, onClose, onToggleSound, display, sideBySide, onToggleDisplay]
   );
   const bar = (
     <View style={[styles.bar, { height: barH }]}>
@@ -508,7 +573,7 @@ export default function FlightGameScreen() {
       </View>
     </>
   );
-  const pfd = (
+  const pfdView = (
     <PFD
       width={pfdW}
       height={pfdH}
@@ -518,6 +583,45 @@ export default function FlightGameScreen() {
       leverMct={AIRCRAFT.leverMct}
       corner={barH > 0 ? undefined : buttons}
     />
+  );
+  // The ND in the PFD's box, its EFIS knobs under it; in landscape with no
+  // room for both, the buttons between the knobs.
+  const efisH = Math.round(clamp(pfdH * 0.17, 60, 80));
+  const ndView = (
+    <View style={{ width: pfdW, height: pfdH }}>
+      <GameNavDisplay
+        width={pfdW}
+        height={pfdH - efisH}
+        mode={ndMode}
+        rangeNm={ndRange}
+        live={live}
+        data={hud.nd}
+        route={route}
+      />
+      <EfisPanel
+        height={efisH}
+        modes={ND_MODES}
+        mode={ndMode}
+        modeLabel={(m) => ND_MODE_NAME[m]}
+        onMode={setNdMode}
+        ranges={ND_RANGES}
+        rangeNm={ndRange}
+        onRange={setNdRange}
+      >
+        {barH === 0 && !sideBySide ? buttons : null}
+      </EfisPanel>
+    </View>
+  );
+  // Side by side: two squares in the middle of the height.
+  const pfd = sideBySide ? (
+    <View style={[styles.sideBySide, { width: centreW, height: H }]}>
+      {pfdView}
+      {ndView}
+    </View>
+  ) : display === "ND" ? (
+    ndView
+  ) : (
+    pfdView
   );
 
   return (
@@ -568,6 +672,11 @@ const styles = StyleSheet.create({
   column: {
     flex: 1,
     flexDirection: "column",
+  },
+  sideBySide: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: COLORS.black,
   },
   pedestal: {
     flex: 1,
