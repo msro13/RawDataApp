@@ -7,7 +7,7 @@ import React from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
 
-import { snap, unwrapDeg, type PfdLiveValue } from "./live";
+import { MOVING, type PfdLiveValue, snap, unwrapDeg } from "./live";
 import { Box, Poly, Seg, Txt } from "./prims";
 import {
   CHORD_DY,
@@ -250,7 +250,7 @@ const Sphere = React.memo(function Sphere({
           }}
         >
           <Animated.View
-            style={[
+            style={[MOVING, 
               {
                 position: "absolute",
                 left: (R - G / 2) * k,
@@ -263,7 +263,7 @@ const Sphere = React.memo(function Sphere({
           >
             <View style={{ position: "absolute", left: 0, top: 0, width: G * k, height: (G / 2) * k, backgroundColor: COLORS.sky }} />
             <Seg k={k} x1={0} y1={G / 2} x2={G} y2={G / 2} w={4} color={COLORS.white} />
-            <Animated.View style={[{ position: "absolute", left: 0, top: 0, width: G * k, height: G * k }, marksStyle]}>
+            <Animated.View style={[MOVING, { position: "absolute", left: 0, top: 0, width: G * k, height: G * k }, marksStyle]}>
               <HorizonHeadingMarks k={k} headingDeg={headingWin} selTrackDeg={selTrackDeg} />
             </Animated.View>
           </Animated.View>
@@ -280,7 +280,7 @@ const Sphere = React.memo(function Sphere({
             }}
           >
             <Animated.View
-              style={[
+              style={[MOVING, 
                 {
                   position: "absolute",
                   left: (R - G / 2) * k,
@@ -314,7 +314,7 @@ const Sphere = React.memo(function Sphere({
 
       <Animated.View
         pointerEvents="none"
-        style={[
+        style={[MOVING, 
           {
             position: "absolute",
             left: ox * k,
@@ -334,10 +334,10 @@ const Sphere = React.memo(function Sphere({
           right bank. */}
       {fd && (
         <>
-          <Animated.View pointerEvents="none" style={[styles.layer, { width: 1000 * k, height: 1000 * k }, fdPitchStyle]}>
+          <Animated.View pointerEvents="none" style={[MOVING, styles.layer, { width: 1000 * k, height: 1000 * k }, fdPitchStyle]}>
             <Seg k={k} x1={CX - FD_HALF} y1={CY} x2={CX + FD_HALF} y2={CY} w={6} color={COLORS.green} />
           </Animated.View>
-          <Animated.View pointerEvents="none" style={[styles.layer, { width: 1000 * k, height: 1000 * k }, fdBankStyle]}>
+          <Animated.View pointerEvents="none" style={[MOVING, styles.layer, { width: 1000 * k, height: 1000 * k }, fdBankStyle]}>
             <Seg k={k} x1={CX} y1={CY - FD_HALF} x2={CX} y2={CY + FD_HALF} w={6} color={COLORS.green} />
           </Animated.View>
         </>
@@ -354,7 +354,7 @@ const Sphere = React.memo(function Sphere({
       {bird && (
         <Animated.View
           pointerEvents="none"
-          style={[
+          style={[MOVING, 
             {
               position: "absolute",
               left: ox * k,
@@ -365,7 +365,7 @@ const Sphere = React.memo(function Sphere({
             bankStyle,
           ]}
         >
-          <Animated.View pointerEvents="none" style={[styles.layer, { width: 2 * RI * k, height: 2 * RI * k }, birdStyle]}>
+          <Animated.View pointerEvents="none" style={[MOVING, styles.layer, { width: 2 * RI * k, height: 2 * RI * k }, birdStyle]}>
             <View
               pointerEvents="none"
               style={{

@@ -4,6 +4,9 @@ import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, { useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 
+import { MOVING } from "@/components/flightgame/pfd/live";
+import { UI } from "@/components/flightgame/theme";
+
 export type SidestickValue = {
   x: number;
   y: number;
@@ -20,6 +23,9 @@ type Props = {
   // A recessed panel filling the touch area instead of the round well, so
   // the whole area reads as the stick's.
   panel?: boolean;
+  // The sensitivity setting: the thumb travel to the stop, as a multiple
+  // of the normal one (controls/sensitivity.ts).
+  travelScale?: number;
 };
 
 // Thumb travel (dp) from neutral to the stop on each axis, measured from
@@ -36,6 +42,7 @@ const REACH = 0.85; // largest share of the half area
 const KNOB_HALF_W = (504 - 105) / 2 / 780;
 const KNOB_HALF_H = (749 - 22) / 2 / 780;
 const EDGE = 6; // dp left between the knob at the stop and the panel's edge
+const GUIDE_INSET = 14; // the crosshair's ends from the panel's edges
 
 // Where neutral is on one axis, for the thumb at `at`: past the stop it
 // follows the thumb, so moving back comes off the stop at once, with no dead
@@ -45,7 +52,7 @@ function follow(origin: number, at: number, travel: number): number {
   return Math.max(at - travel, Math.min(at + travel, origin));
 }
 
-function Sidestick({ size, zoneWidth, zoneHeight, onChange, knobMax = 88, panel = false }: Props) {
+function Sidestick({ size, zoneWidth, zoneHeight, onChange, knobMax = 88, panel = false, travelScale = 1 }: Props) {
   // The stick moves on the UI thread, so the knob follows the thumb even
   // while the JS thread runs the simulation and draws the displays; the
   // model gets each new deflection. Released, it springs back to neutral.
@@ -53,7 +60,8 @@ function Sidestick({ size, zoneWidth, zoneHeight, onChange, knobMax = 88, panel 
   const y = useSharedValue(0);
   const ox = useSharedValue(0);
   const oy = useSharedValue(0);
-  const travel = (zone: number | undefined) => Math.max(Math.min(TRAVEL, ((zone ?? size) / 2) * REACH), MIN_TRAVEL);
+  const travel = (zone: number | undefined) =>
+    Math.max(Math.min(TRAVEL, ((zone ?? size) / 2) * REACH), MIN_TRAVEL) * travelScale;
   const tx = travel(zoneWidth);
   const ty = travel(zoneHeight);
   const emit = useCallback((sx: number, sy: number) => onChange({ x: sx, y: sy }), [onChange]);
@@ -105,11 +113,16 @@ function Sidestick({ size, zoneWidth, zoneHeight, onChange, knobMax = 88, panel 
     <GestureDetector gesture={pan}>
       <View style={[styles.zone, { width: zoneWidth ?? size, height: zoneHeight ?? size }]}>
         {panel ? (
-          <View style={styles.panel} />
+          // Neutral marked by a crosshair and a ring, the knob's rest.
+          <View style={styles.panel}>
+            <View style={[styles.guide, { width: (zoneWidth ?? size) - 2 * GUIDE_INSET, height: StyleSheet.hairlineWidth * 2 }]} />
+            <View style={[styles.guide, { height: (zoneHeight ?? size) - 2 * GUIDE_INSET, width: StyleSheet.hairlineWidth * 2 }]} />
+            <View style={[styles.ring, { width: knobSize * 1.25, height: knobSize * 1.25 }]} />
+          </View>
         ) : (
           <View style={[styles.well, WELL, { width: size * 0.84, height: size * 0.84 }]} />
         )}
-        <Animated.View style={[styles.knob, { width: knobSize, height: knobSize }, knobStyle]}>
+        <Animated.View style={[MOVING, styles.knob, { width: knobSize, height: knobSize }, knobStyle]}>
           <Image
             source={require("@/components/flightgame/controls/sidestick.png")}
             style={{ width: "100%", height: "100%", resizeMode: "contain" }}
@@ -146,8 +159,20 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     left: 0,
+    alignItems: "center",
+    justifyContent: "center",
     borderRadius: 18,
     backgroundColor: "rgba(84, 98, 110, 0.6)",
+  },
+  guide: {
+    position: "absolute",
+    backgroundColor: UI.stickGuide,
+  },
+  ring: {
+    position: "absolute",
+    borderRadius: 9999,
+    borderWidth: 1.5,
+    borderColor: UI.stickGuide,
   },
   knob: {
     alignItems: "center",

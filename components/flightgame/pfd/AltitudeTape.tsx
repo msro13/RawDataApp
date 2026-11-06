@@ -5,7 +5,7 @@ import React from "react";
 import { View } from "react-native";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
 
-import { snap, type PfdLiveValue } from "./live";
+import { MOVING, type PfdLiveValue, snap } from "./live";
 import { Box, Poly, Seg, Txt } from "./prims";
 import { COLORS, CY } from "./theme";
 
@@ -147,7 +147,7 @@ const Tape = React.memo(function Tape({
         overflow: "hidden",
       }}
     >
-      <Animated.View style={[{ position: "absolute", left: 0, top: (Y0 - top) * k, width: X0 * k, height: H * k }, slide]}>
+      <Animated.View style={[MOVING, { position: "absolute", left: 0, top: (Y0 - top) * k, width: X0 * k, height: H * k }, slide]}>
         <Strip k={k} base={base} span={span} C={C} chevrons />
       </Animated.View>
     </View>
@@ -168,7 +168,7 @@ const Tape = React.memo(function Tape({
           overflow: "hidden",
         }}
       >
-        <Animated.View style={[{ position: "absolute", left: 0, top: 0, width: W * k, height: H * k }, slide]}>
+        <Animated.View style={[MOVING, { position: "absolute", left: 0, top: 0, width: W * k, height: H * k }, slide]}>
           <Strip k={k} base={base} span={span} C={C} />
         </Animated.View>
       </View>
@@ -198,7 +198,7 @@ const Tape = React.memo(function Tape({
         }}
       >
         <Animated.View
-          style={[{ position: "absolute", left: 0, top: 0, width: (DRUM_X1 - X1) * k, height: (DRUM_BOTTOM - DRUM_TOP) * k }, roll]}
+          style={[MOVING, { position: "absolute", left: 0, top: 0, width: (DRUM_X1 - X1) * k, height: (DRUM_BOTTOM - DRUM_TOP) * k }, roll]}
         >
           <Drum k={k} base={drumBase} C={cy - DRUM_TOP} />
         </Animated.View>

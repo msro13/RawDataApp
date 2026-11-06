@@ -1,4 +1,5 @@
-// The game's buttons in the PFD's corner: reset and close, sound below.
+// The game's buttons: sound, reset and close, in the top bar (in landscape,
+// in the PFD's corner).
 export type GameButtonsProps = {
   size: number; // diameter
   muted: boolean;

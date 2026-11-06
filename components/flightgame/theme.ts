@@ -37,6 +37,10 @@ export const UI = {
   glass: "rgba(255, 255, 255, 0.1)", // buttons over the displays
   glassPressed: "rgba(255, 255, 255, 0.24)",
   glassEdge: "rgba(255, 255, 255, 0.18)",
+  caption: "rgba(0, 0, 0, 0.45)", // behind a lever's caption on the pedestal
+  stickGuide: "rgba(255, 255, 255, 0.14)", // the sidestick panel's crosshair
+  bar: "#000000", // the game's top bar
+  barText: "#8b98a8",
 };
 
 // A colour (#rrggbb) at the given opacity: unlit lights, glows.

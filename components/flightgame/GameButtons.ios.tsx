@@ -24,9 +24,9 @@ export default function GameButtons({ size, muted, onReset, onClose, onToggleSou
   );
   return (
     <GlassContainer spacing={6} style={styles.buttons}>
+      {button(muted ? "speaker.slash.fill" : "speaker.wave.2.fill", muted ? "Sound on" : "Sound off", onToggleSound)}
       {button("arrow.counterclockwise", "Reset", onReset)}
       {button("xmark", "Close", onClose)}
-      {button(muted ? "speaker.slash.fill" : "speaker.wave.2.fill", muted ? "Sound on" : "Sound off", onToggleSound)}
     </GlassContainer>
   );
 }

@@ -5,7 +5,7 @@ import React from "react";
 import { View } from "react-native";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
 
-import type { PfdLiveValue } from "./live";
+import { MOVING, type PfdLiveValue } from "./live";
 import { Box, Seg, Txt } from "./prims";
 import { COLORS, CY } from "./theme";
 
@@ -171,7 +171,7 @@ const Needle = React.memo(function Needle({
         }}
       >
         <Animated.View
-          style={[
+          style={[MOVING, 
             {
               position: "absolute",
               left: (TIP_X - X0) * k,
@@ -189,7 +189,7 @@ const Needle = React.memo(function Needle({
       {readoutText !== undefined && (
         <Animated.View
           pointerEvents="none"
-          style={[{ position: "absolute", left: 0, top: 0, width: 1000 * k, height: 1000 * k }, readout]}
+          style={[MOVING, { position: "absolute", left: 0, top: 0, width: 1000 * k, height: 1000 * k }, readout]}
         >
           <Box k={k} x={TIP_X} y={up ? cy - 40 : cy + 6} w={38} h={34} fill={COLORS.black} />
           <Txt k={k} x={TIP_X + 19} y={up ? cy - 23 : cy + 23} size={26} color={color} align="center">

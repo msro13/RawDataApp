@@ -6,6 +6,9 @@ import { Image, Text, View } from "react-native";
 import * as Haptics from "expo-haptics";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 
+import { COLORS } from "@/components/flightgame/theme";
+
+import Caption, { CAPTION_H } from "./Caption";
 import PosterPart, { artFit, type Art, type ArtFit } from "./PosterPart";
 
 type Props = {
@@ -13,6 +16,7 @@ type Props = {
   height: number;
   onChange: (position: number) => void; // 0, 1, 2, 3, 4 = FULL
   initial?: number;
+  caption?: boolean; // the position in words under the lever (Caption.tsx)
 };
 
 // Poster pixels on the canvas: the gate's 0 and FULL marks and the middle
@@ -38,12 +42,13 @@ const handle = require("@/assets/pedestal/flaps_handle.png");
 
 const gateY = (n: number) => ZERO_Y + (n / LAST) * (FULL_Y - ZERO_Y);
 
-function FlapsLever({ width, height, onChange, initial = 0 }: Props) {
+function FlapsLever({ width, height, onChange, initial = 0, caption = false }: Props) {
+  const artH = caption ? height - CAPTION_H : height;
   const [position, setPosition] = useState(initial);
   const positionRef = useRef(initial);
   const startRef = useRef(initial);
-  const fitRef = useRef(artFit(ART, width, height));
-  fitRef.current = artFit(ART, width, height);
+  const fitRef = useRef(artFit(ART, width, artH));
+  fitRef.current = artFit(ART, width, artH);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
 
@@ -80,24 +85,27 @@ function FlapsLever({ width, height, onChange, initial = 0 }: Props) {
 
   return (
     <GestureDetector gesture={pan}>
-      <PosterPart width={width} height={height} art={ART} plate={plate} parts={[]}>
-        {(fit) => (
-          <>
-            <Gate fit={fit} />
-            <Image
-              source={handle}
-              resizeMode="stretch"
-              style={{
-                position: "absolute",
-                left: fit.left + (SLOT_X - HANDLE_W / 2) * fit.s,
-                top: fit.top + (gateY(position) - HANDLE_H / 2) * fit.s,
-                width: HANDLE_W * fit.s,
-                height: HANDLE_H * fit.s,
-              }}
-            />
-          </>
-        )}
-      </PosterPart>
+      <View style={{ width, height }}>
+        <PosterPart width={width} height={artH} art={ART} plate={plate} parts={[]}>
+          {(fit) => (
+            <>
+              <Gate fit={fit} />
+              <Image
+                source={handle}
+                resizeMode="stretch"
+                style={{
+                  position: "absolute",
+                  left: fit.left + (SLOT_X - HANDLE_W / 2) * fit.s,
+                  top: fit.top + (gateY(position) - HANDLE_H / 2) * fit.s,
+                  width: HANDLE_W * fit.s,
+                  height: HANDLE_H * fit.s,
+                }}
+              />
+            </>
+          )}
+        </PosterPart>
+        {caption && <Caption text={`FLAPS ${LABELS[position]}`} color={COLORS.white} />}
+      </View>
     </GestureDetector>
   );
 }

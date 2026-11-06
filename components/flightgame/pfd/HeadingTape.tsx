@@ -7,7 +7,7 @@ import React from "react";
 import { View } from "react-native";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
 
-import { snap, unwrapDeg, type PfdLiveValue } from "./live";
+import { MOVING, type PfdLiveValue, snap, unwrapDeg } from "./live";
 import { Poly, Seg, Txt } from "./prims";
 import { COLORS, CX, HDG_PX_PER_DEG } from "./theme";
 
@@ -101,7 +101,7 @@ const Tape = React.memo(function Tape({
           pointerEvents="none"
           style={{ position: "absolute", left: X0 * k, top: (Y0 - 20) * k, width: W * k, height: 26 * k, overflow: "hidden" }}
         >
-          <Animated.View style={[{ position: "absolute", left: 0, top: -(Y0 - 20) * k, width: W * k, height: Y0 * k }, slide]}>
+          <Animated.View style={[MOVING, { position: "absolute", left: 0, top: -(Y0 - 20) * k, width: W * k, height: Y0 * k }, slide]}>
             <Poly
               k={k}
               pts={[
@@ -141,13 +141,13 @@ const Tape = React.memo(function Tape({
           overflow: "hidden",
         }}
       >
-        <Animated.View style={[{ position: "absolute", left: 0, top: 0, width: W * k, height: H * k }, slide]}>
+        <Animated.View style={[MOVING, { position: "absolute", left: 0, top: 0, width: W * k, height: H * k }, slide]}>
           <Strip k={k} base={base} ilsCourseDeg={ilsCourseDeg} />
         </Animated.View>
       </View>
 
       {/* Track over the ground. */}
-      <Animated.View pointerEvents="none" style={[{ position: "absolute", left: 0, top: 0, width: 1000 * k, height: Y1 * k }, track]}>
+      <Animated.View pointerEvents="none" style={[MOVING, { position: "absolute", left: 0, top: 0, width: 1000 * k, height: Y1 * k }, track]}>
         <Poly
           k={k}
           pts={[

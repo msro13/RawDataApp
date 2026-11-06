@@ -5,7 +5,7 @@ import React from "react";
 import { View } from "react-native";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
 
-import { snap, type PfdLiveValue } from "./live";
+import { MOVING, type PfdLiveValue, snap } from "./live";
 import { FillTri, Seg, Txt } from "./prims";
 import { COLORS, CY } from "./theme";
 
@@ -239,7 +239,7 @@ const Tape = React.memo(function Tape({
           overflow: "hidden",
         }}
       >
-        <Animated.View style={[{ position: "absolute", left: 0, top: 0, width: W * k, height: H * k }, slide]}>
+        <Animated.View style={[MOVING, { position: "absolute", left: 0, top: 0, width: W * k, height: H * k }, slide]}>
           <Strip k={k} base={base} span={span} C={C} />
           <Bands
             k={k}
@@ -272,7 +272,7 @@ const Tape = React.memo(function Tape({
         }}
       >
         <Animated.View
-          style={[{ position: "absolute", left: 0, top: -(Y0 + MARGIN) * k, width: (X1 + 60) * k, height: 1000 * k }, slide]}
+          style={[MOVING, { position: "absolute", left: 0, top: -(Y0 + MARGIN) * k, width: (X1 + 60) * k, height: 1000 * k }, slide]}
         >
           {vfeNextKt !== undefined && (
             <>
