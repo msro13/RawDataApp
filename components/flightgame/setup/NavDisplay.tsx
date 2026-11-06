@@ -321,7 +321,11 @@ function Label({
         lineHeight: lh * k,
         textAlign: align,
         includeFontPadding: false,
-        transform: rotate ? [{ rotate: `${rotate}deg` }] : undefined,
+        // Always a transform, never undefined: a compass number that comes
+        // level (the heading on a ten) would otherwise go from a rotation to
+        // undefined, which React Native's dev build passes to processTransform
+        // as null and throws "Cannot read property 'forEach' of null".
+        transform: [{ rotate: `${rotate ?? 0}deg` }],
       }}
     >
       {spans.map(([t, color, s], i) => (
