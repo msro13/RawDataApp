@@ -294,9 +294,8 @@ const Sphere = React.memo(function Sphere({
               <PitchLadder k={k} pitchDeg={pitchWin} />
             </Animated.View>
           </View>
-
-          <Seg k={k} x1={0} y1={R - CHORD_DY} x2={D} y2={R - CHORD_DY} w={4} color={COLORS.white} />
-          <Seg k={k} x1={0} y1={R + CHORD_DY} x2={D} y2={R + CHORD_DY} w={4} color={COLORS.white} />
+          {/* The chords themselves are not drawn: on the aircraft the pitch
+              scale just ends there. */}
         </View>
       </View>
 

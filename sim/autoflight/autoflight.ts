@@ -68,6 +68,8 @@ export type AutoflightOutput = {
   fd?: { pitchDeg: number; bankDeg: number }; // flight director targets
 };
 
+// The speed trend's smoothing, s (the PFD's trend arrow uses the same).
+const SPEED_TREND_TAU_S = 1.5;
 // A stick deflection beyond this disconnects the autopilot.
 const STICK_OVERRIDE = 0.5;
 // The autopilot engages from this long after lift-off and above this height.
@@ -362,11 +364,16 @@ export function autoflightStep(
   const { perf } = ctx;
   const d = derive(p, s, ctx);
   af.t += dt;
-  // Speed trend: CAS rate (the first step estimates it from the TAS rate).
-  af.casRateKtS =
-    af.prevCasKt === null
-      ? s.vDot * MS_TO_KT * (d.casKt / Math.max(s.vTAS * MS_TO_KT, 1))
-      : (d.casKt - af.prevCasKt) / dt;
+  // Speed trend: the CAS rate, smoothed over SPEED_TREND_TAU_S as the
+  // PFD's trend arrow (the first step estimates it from the TAS rate). Raw,
+  // a gust's step in airspeed made the SRS and speed laws, and so the
+  // flight director's pitch bar, jump from one frame to the next.
+  if (af.prevCasKt === null) {
+    af.casRateKtS = s.vDot * MS_TO_KT * (d.casKt / Math.max(s.vTAS * MS_TO_KT, 1));
+  } else {
+    const raw = (d.casKt - af.prevCasKt) / dt;
+    af.casRateKtS += (raw - af.casRateKtS) * (1 - Math.exp(-dt / SPEED_TREND_TAU_S));
+  }
   af.prevCasKt = d.casKt;
   const lever = crew.lever;
   const toga = lever >= 1 - DETENT;
