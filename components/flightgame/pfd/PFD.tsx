@@ -1,12 +1,14 @@
 // Airbus-style primary flight display, drawn on a square 1000 × 1000 design
 // canvas (see theme.ts) and scaled to fit the space it is given.
-import React from "react";
+import React, { useEffect } from "react";
 import { View } from "react-native";
+import { useSharedValue } from "react-native-reanimated";
 
 import AltitudeTape from "./AltitudeTape";
 import AttitudeIndicator from "./AttitudeIndicator";
 import FMA, { FMA_DIVIDERS, type FmaBoxes } from "./FMA";
 import HeadingTape from "./HeadingTape";
+import { liveOf, type PfdLiveValue } from "./live";
 import LsScales from "./LsScales";
 import { Box, Txt } from "./prims";
 import SpeedTape from "./SpeedTape";
@@ -66,6 +68,9 @@ type Props = {
   width: number;
   height: number;
   data: PFDData;
+  // The moving parts, set every frame (see live.ts); without it they move
+  // with `data`.
+  live?: PfdLiveValue;
   leverMct?: number;
   corner?: React.ReactNode; // drawn in the FMA's right-hand column
   // Lay out as for this taller box and show its top `height`: the scales
@@ -121,7 +126,12 @@ function Shift({ k, dy, children }: { k: number; dy: number; children: React.Rea
   );
 }
 
-export default function PFD({ width, height, data, leverMct = A350_900.leverMct, corner, layoutHeight }: Props) {
+export default function PFD({ width, height, data, live, leverMct = A350_900.leverMct, corner, layoutHeight }: Props) {
+  const own = useSharedValue(liveOf(data));
+  useEffect(() => {
+    if (!live) own.set(liveOf(data));
+  }, [live, own, data]);
+  const lv = live ?? own;
   // The canvas is 1000 units wide. When the box is taller than wide (phone
   // portrait), the PFD fills it: the canvas grows downwards, the sphere and
   // its scales move down by dy, the speed, altitude and vertical speed
@@ -144,13 +154,11 @@ export default function PFD({ width, height, data, leverMct = A350_900.leverMct,
         <Shift k={k} dy={dy}>
           <AttitudeIndicator
             k={k}
+            live={lv}
             pitchDeg={data.pitchDeg}
-            bankDeg={data.bankDeg}
             headingDeg={data.headingDeg}
-            fpaDeg={data.birdOn === false ? undefined : data.fpaDeg}
-            driftDeg={data.driftDeg}
-            fdPitchDeg={data.fdPitchDeg}
-            fdBankDeg={data.fdBankDeg}
+            bird={data.birdOn !== false && data.fpaDeg !== undefined && data.driftDeg !== undefined}
+            fd={data.fdPitchDeg !== undefined}
             selTrackDeg={data.selTrackDeg}
           />
           <LsScales
@@ -165,6 +173,7 @@ export default function PFD({ width, height, data, leverMct = A350_900.leverMct,
         </Shift>
         <SpeedTape
           k={k}
+          live={lv}
           iasKt={data.iasKt}
           vlsKt={data.vlsKt}
           vAlphaProtKt={data.vAlphaProtKt}
@@ -179,13 +188,13 @@ export default function PFD({ width, height, data, leverMct = A350_900.leverMct,
           y0={253}
           y1={765 + 2 * dy}
         />
-        <AltitudeTape k={k} altFt={data.altFt} cy={cy} y0={238} y1={732 + 2 * dy} />
-        <VSI k={k} vsFpm={data.vsFpm} altFt={data.altFt} cy={cy} y0={185} y1={815 + 2 * dy} />
+        <AltitudeTape k={k} live={lv} altFt={data.altFt} cy={cy} y0={238} y1={732 + 2 * dy} />
+        <VSI k={k} live={lv} vsFpm={data.vsFpm} altFt={data.altFt} cy={cy} y0={185} y1={815 + 2 * dy} />
         <Shift k={k} dy={2 * dy - lift}>
           <HeadingTape
             k={k}
+            live={lv}
             headingDeg={data.headingDeg}
-            trackDeg={data.trackDeg}
             ilsCourseDeg={data.ilsCourseDeg}
             selTrackDeg={data.selTrackDeg}
           />

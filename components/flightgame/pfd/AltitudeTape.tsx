@@ -3,13 +3,16 @@
 // and a rolling drum for the tens.
 import React from "react";
 import { View } from "react-native";
+import Animated, { useAnimatedStyle } from "react-native-reanimated";
 
+import { snap, type PfdLiveValue } from "./live";
 import { Box, Poly, Seg, Txt } from "./prims";
 import { COLORS, CY } from "./theme";
 
 type Props = {
   k: number;
-  altFt: number;
+  live: PfdLiveValue; // the tape and the drum move with its altitude
+  altFt: number; // what is drawn around
   // Reference line and tape ends; a taller PFD lengthens the tape.
   cy?: number;
   y0?: number;
@@ -33,18 +36,35 @@ const hundreds = (ft: number) => {
   return (h < 0 ? "-" : "") + String(Math.abs(h)).padStart(3, "0");
 };
 
-export default function AltitudeTape({ k, altFt, cy = CY, y0: Y0 = 238, y1: Y1 = 732 }: Props) {
-  const H = Y1 - Y0;
-  const C = cy - Y0;
-  const WIN_TOP = cy - WIN_HALF;
-  const WIN_BOTTOM = cy + WIN_HALF;
-  const DRUM_TOP = cy - DRUM_HALF;
-  const DRUM_BOTTOM = cy + DRUM_HALF;
-  const span = Math.max(C, H - C) / PX_PER_FT + 100;
+// The tape's graduations on the strip (see live.ts), drawn around `base`
+// (a multiple of 100 ft) for `span` ft either side; C: 0 ft in strip
+// coordinates. With `chevrons`, only the chevrons beside the 500 ft labels.
+const Strip = React.memo(function Strip({
+  k,
+  base,
+  span,
+  C,
+  chevrons = false,
+}: {
+  k: number;
+  base: number;
+  span: number;
+  C: number;
+  chevrons?: boolean;
+}) {
   const marks: React.ReactNode[] = [];
-  const chevrons: React.ReactNode[] = [];
-  for (let v = Math.ceil((altFt - span) / 100) * 100; v <= altFt + span; v += 100) {
-    const y = C - (v - altFt) * PX_PER_FT;
+  for (let v = Math.ceil((base - span) / 100) * 100; v <= base + span; v += 100) {
+    const y = C - v * PX_PER_FT;
+    if (chevrons) {
+      if (v % 500 === 0) {
+        marks.push(
+          <Txt key={`c${v}`} k={k} x={743} y={y} size={24} color={COLORS.white} align="right">
+            {">"}
+          </Txt>
+        );
+      }
+      continue;
+    }
     marks.push(<Seg key={`t${v}`} k={k} x1={W - 15} y1={y} x2={W} y2={y} w={4} color={COLORS.white} />);
     if (v % 500 === 0) {
       marks.push(
@@ -52,33 +72,24 @@ export default function AltitudeTape({ k, altFt, cy = CY, y0: Y0 = 238, y1: Y1 =
           {hundreds(v)}
         </Txt>
       );
-      const ly = y + Y0;
-      if (ly > Y0 + 10 && ly < Y1 - 10 && Math.abs(ly - cy) > 40) {
-        chevrons.push(
-          <Txt key={`c${v}`} k={k} x={743} y={ly} size={24} color={COLORS.white} align="right">
-            {">"}
-          </Txt>
-        );
-      }
     }
   }
+  return <>{marks}</>;
+});
 
-  // Large digits: thousands and hundreds. Drum: tens in 20 ft steps.
-  const big = Math.trunc(altFt / 100);
-  const bigText = (altFt < 0 && big === 0 ? "-" : "") + String(big);
-  const base = Math.floor(altFt / 20) * 20;
-  const frac = (altFt - base) / 20;
-  const drumC = cy - DRUM_TOP;
+// The drum's tens in 20 ft steps, drawn around `base` (a multiple of 20 ft);
+// C: 0 ft in drum coordinates.
+const Drum = React.memo(function Drum({ k, base, C }: { k: number; base: number; C: number }) {
   const drum: React.ReactNode[] = [];
-  for (let n = -2; n <= 2; n++) {
+  for (let n = -3; n <= 3; n++) {
     const value = base + n * 20;
     const tens = ((value % 100) + 100) % 100;
     drum.push(
       <Txt
-        key={n}
+        key={value}
         k={k}
         x={(DRUM_X1 - X1) / 2}
-        y={drumC + (frac - n) * DRUM_STEP}
+        y={C - (value / 20) * DRUM_STEP}
         size={26}
         color={COLORS.green}
         align="center"
@@ -87,6 +98,61 @@ export default function AltitudeTape({ k, altFt, cy = CY, y0: Y0 = 238, y1: Y1 =
       </Txt>
     );
   }
+  return <>{drum}</>;
+});
+
+// Redrawn only when the strip, the drum or the large digits need drawing
+// for another altitude.
+export default function AltitudeTape({ altFt, ...rest }: Props) {
+  const big = Math.trunc(altFt / 100);
+  const bigText = (altFt < 0 && big === 0 ? "-" : "") + String(big);
+  return <Tape {...rest} base={snap(altFt, 100)} drumBase={snap(altFt, 20)} bigText={bigText} />;
+}
+
+const Tape = React.memo(function Tape({
+  k,
+  live,
+  base,
+  drumBase,
+  bigText,
+  cy = CY,
+  y0: Y0 = 238,
+  y1: Y1 = 732,
+}: Omit<Props, "altFt"> & { base: number; drumBase: number; bigText: string }) {
+  const H = Y1 - Y0;
+  const C = cy - Y0;
+  const WIN_TOP = cy - WIN_HALF;
+  const WIN_BOTTOM = cy + WIN_HALF;
+  const DRUM_TOP = cy - DRUM_HALF;
+  const DRUM_BOTTOM = cy + DRUM_HALF;
+  const span = Math.max(C, H - C) / PX_PER_FT + 200;
+  // The strip and the chevrons slide with the altitude, the drum with it
+  // in 20 ft steps.
+  const slide = useAnimatedStyle(() => ({ transform: [{ translateY: live.get().altFt * PX_PER_FT * k }] }));
+  const roll = useAnimatedStyle(() => ({ transform: [{ translateY: (live.get().altFt / 20) * DRUM_STEP * k }] }));
+  // Chevrons along the tape, away from the window.
+  const chevronClips = [
+    [Y0 + 10, cy - 40],
+    [cy + 40, Y1 - 10],
+  ].map(([top, bottom]) => (
+    <View
+      key={top}
+      pointerEvents="none"
+      style={{
+        position: "absolute",
+        left: 0,
+        top: top * k,
+        width: X0 * k,
+        height: Math.max(0, bottom - top) * k,
+        overflow: "hidden",
+      }}
+    >
+      <Animated.View style={[{ position: "absolute", left: 0, top: (Y0 - top) * k, width: X0 * k, height: H * k }, slide]}>
+        <Strip k={k} base={base} span={span} C={C} chevrons />
+      </Animated.View>
+    </View>
+  ));
+
 
   return (
     <>
@@ -102,9 +168,11 @@ export default function AltitudeTape({ k, altFt, cy = CY, y0: Y0 = 238, y1: Y1 =
           overflow: "hidden",
         }}
       >
-        {marks}
+        <Animated.View style={[{ position: "absolute", left: 0, top: 0, width: W * k, height: H * k }, slide]}>
+          <Strip k={k} base={base} span={span} C={C} />
+        </Animated.View>
       </View>
-      {chevrons}
+      {chevronClips}
 
       <Seg k={k} x1={741} y1={Y0} x2={870} y2={Y0} w={5} color={COLORS.tapeEdge} />
       <Seg k={k} x1={741} y1={Y1} x2={870} y2={Y1} w={5} color={COLORS.tapeEdge} />
@@ -114,6 +182,7 @@ export default function AltitudeTape({ k, altFt, cy = CY, y0: Y0 = 238, y1: Y1 =
 
       <Box k={k} x={X0} y={WIN_TOP} w={W} h={WIN_BOTTOM - WIN_TOP} fill={COLORS.black} />
       <Box k={k} x={X1} y={DRUM_TOP} w={DRUM_X1 - X1} h={DRUM_BOTTOM - DRUM_TOP} fill={COLORS.black} />
+      {/* Large digits: thousands and hundreds. */}
       <Txt k={k} x={X1 - 1} y={cy} size={42} color={COLORS.green} align="right">
         {bigText}
       </Txt>
@@ -128,7 +197,11 @@ export default function AltitudeTape({ k, altFt, cy = CY, y0: Y0 = 238, y1: Y1 =
           overflow: "hidden",
         }}
       >
-        {drum}
+        <Animated.View
+          style={[{ position: "absolute", left: 0, top: 0, width: (DRUM_X1 - X1) * k, height: (DRUM_BOTTOM - DRUM_TOP) * k }, roll]}
+        >
+          <Drum k={k} base={drumBase} C={cy - DRUM_TOP} />
+        </Animated.View>
       </View>
       <Poly
         k={k}
@@ -154,4 +227,4 @@ export default function AltitudeTape({ k, altFt, cy = CY, y0: Y0 = 238, y1: Y1 =
       </Txt>
     </>
   );
-}
+});

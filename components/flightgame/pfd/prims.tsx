@@ -16,6 +16,19 @@ type SegProps = {
   color: string;
 };
 
+// Whether a memoised display can skip a redraw: the same props, objects
+// compared by their contents (the game builds new ones on every refresh).
+// For props of plain values and plain objects only.
+export function sameProps<T extends object>(a: T, b: T): boolean {
+  const keys = Object.keys(a) as (keyof T)[];
+  if (keys.length !== Object.keys(b).length) return false;
+  return keys.every((key) => {
+    const x = a[key];
+    const y = b[key];
+    return x === y || (typeof x === "object" && typeof y === "object" && JSON.stringify(x) === JSON.stringify(y));
+  });
+}
+
 // A straight line of thickness w between two points.
 export function Seg({ k, x1, y1, x2, y2, w = 4, color }: SegProps) {
   const len = Math.hypot(x2 - x1, y2 - y1);

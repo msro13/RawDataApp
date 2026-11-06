@@ -59,7 +59,8 @@ function Diamond({ k, x, y }: { k: number; x: number; y: number }) {
 
 const clamp = (v: number) => Math.max(-1.08, Math.min(1.08, v));
 
-export default function LsScales({ k, locNorm, gsNorm, locValid, gsValid, ilsDmeNm, dmeShift = 0 }: Props) {
+// The scales' dots and the localizer's centre line.
+const Scales = React.memo(function Scales({ k }: { k: number }) {
   return (
     <>
       {[-2, -1, 1, 2].map((n) => (
@@ -69,6 +70,14 @@ export default function LsScales({ k, locNorm, gsNorm, locValid, gsValid, ilsDme
       {[-2, -1, 1, 2].map((n) => (
         <Dot key={`g${n}`} k={k} x={GS_X} y={CY + n * GS_DOT} />
       ))}
+    </>
+  );
+});
+
+export default function LsScales({ k, locNorm, gsNorm, locValid, gsValid, ilsDmeNm, dmeShift = 0 }: Props) {
+  return (
+    <>
+      <Scales k={k} />
       {locNorm !== undefined && locValid !== false && (
         <Diamond k={k} x={CX + clamp(locNorm) * 2 * LOC_DOT} y={LOC_Y} />
       )}
