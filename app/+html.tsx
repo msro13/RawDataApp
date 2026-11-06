@@ -1,8 +1,9 @@
 // The web page around the app (web only; used when the site is exported).
 // Black behind everything, so the iPhone's status bar area is black in
-// Safari and as a Home Screen app (black-translucent: the app draws under
-// it, and the screens keep clear of it with their safe-area insets). As a
-// Home Screen app it opens full screen, without Safari's bars.
+// Safari and as a Home Screen app, where it opens full screen without
+// Safari's bars, under an opaque black status bar. Opaque, not translucent:
+// the page then starts below the status bar, as Expo Router's web safe-area
+// insets are always zero and the screens could not keep clear of it.
 import type { PropsWithChildren } from "react";
 import { ScrollViewStyleReset, useServerDocumentContext } from "expo-router/html";
 
@@ -26,12 +27,12 @@ export default function Root({ children }: PropsWithChildren) {
       <head>
         <meta charSet="utf-8" />
         <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
-        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="theme-color" content="#000000" />
         <meta name="color-scheme" content="dark" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="mobile-web-app-capable" content="yes" />
-        <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+        <meta name="apple-mobile-web-app-status-bar-style" content="black" />
         <meta name="apple-mobile-web-app-title" content="Flight Train" />
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
         <link rel="manifest" href="/manifest.webmanifest" />
