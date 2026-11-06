@@ -1,10 +1,13 @@
-// Before the flight game: where to start the approach. The pilot picks the
-// distance on final where the aircraft joins the localizer (2–20 NM) and the
-// intercept angle (0°, established, to 90°) with the platform's own pickers,
-// the side to join from, the tower's wind and the turbulence, and the
-// sidestick's sensitivity; the navigation display shows the result. The app
+// Before the flight game: where to start the approach. The first time (no
+// saved choices, see choices.ts) it asks a few quick questions
+// (QuickSetup.tsx); after that it opens here with the last choices. The
+// pilot picks the distance on final where the aircraft joins the localizer
+// (2–20 NM) and the intercept angle (0°, established, to 90°) with the
+// platform's own pickers, the side to join from, the tower's wind and the
+// turbulence, and the sidestick's sensitivity; the navigation display,
+// drawn a quarter larger than its legible size, shows the result. The app
 // opens here; the header's menu button leads to the other modules.
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   LayoutChangeEvent,
   Platform,
@@ -17,41 +20,29 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Picker } from "@react-native-picker/picker";
 import Constants from "expo-constants";
-import { useRouter } from "expo-router";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 
-import {
-  DEFAULT_SENSITIVITY,
-  STICK_SENSITIVITIES,
-  type StickSensitivity,
-} from "@/components/flightgame/controls/sensitivity";
+import { STICK_SENSITIVITIES, type StickSensitivity } from "@/components/flightgame/controls/sensitivity";
+import { saveChoices, type SetupChoices } from "@/components/flightgame/setup/choices";
+import { planText, RUNWAY_ID, weatherText } from "@/components/flightgame/setup/describe";
 import NavDisplay from "@/components/flightgame/setup/NavDisplay";
-import {
-  DEFAULT_TURBULENCE,
-  DEFAULT_WIND,
-  TURBULENCE,
-  WIND_PRESETS,
-  windLabel,
-  windSummary,
-} from "@/components/flightgame/setup/weather";
+import SetupFlow, { type SetupFormProps } from "@/components/flightgame/setup/SetupFlow";
+import { TURBULENCE, WIND_PRESETS, windLabel } from "@/components/flightgame/setup/weather";
 import { COLORS, PFD_FONT, RADIUS, SPACING, TYPE, UI } from "@/components/flightgame/theme";
 import { A320CEO_CFM56 } from "@/sim/aircraft/profiles/a320ceo-cfm56";
 import { gameStartPlan, type GameStart } from "@/sim/headless/scenarios";
 import { M_TO_FT, NM_TO_M } from "@/sim/units";
 import { defaultILS } from "@/sim/world/ils";
-import { windText, type Turbulence } from "@/sim/world/wind";
+import type { Turbulence } from "@/sim/world/wind";
 
 // The code the app was built from (app.config.js), to tell versions apart.
 const CODE_VERSION = (Constants.expoConfig?.extra?.gitCommit as string | undefined) ?? "dev";
 const DISTANCES = Array.from({ length: 19 }, (_, i) => i + 2); // 2–20 NM
 const ANGLES = Array.from({ length: 19 }, (_, i) => i * 5); // 0–90°
-const RUNWAY_ID = String(Math.round((defaultILS.runwayCourseRad * 180) / Math.PI / 10)).padStart(2, "0");
+const ND_ZOOM = 1.25;
 // Where the glideslope meets the game's 3,000 ft.
 const GS_INTERCEPT_NM =
   ((A320CEO_CFM56.initAltFt / M_TO_FT - defaultILS.tch_m) / Math.tan((defaultILS.glidePathDeg * Math.PI) / 180)) / NM_TO_M;
-
-const confName = (conf: string, gearDown: boolean) =>
-  `${conf === "0" ? "Clean" : `CONF ${conf}`}${gearDown ? ", gear down" : ""}`;
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -95,14 +86,24 @@ const SIDES: { value: GameStart["side"]; label: string }[] = [
 ];
 
 export default function FlightSetupScreen() {
-  const router = useRouter();
-  const [dist, setDist] = useState(10);
-  const [angle, setAngle] = useState(0);
-  const [side, setSide] = useState<GameStart["side"]>("R");
-  const [windIndex, setWindIndex] = useState(DEFAULT_WIND);
-  const [turbulence, setTurbulence] = useState<Turbulence>(DEFAULT_TURBULENCE);
-  const [sens, setSens] = useState<StickSensitivity>(DEFAULT_SENSITIVITY);
+  return <SetupFlow Form={SetupForm} gsInterceptNm={GS_INTERCEPT_NM} blank={styles.safe} />;
+}
+
+// The setup screen itself, from the saved or quick-setup choices.
+function SetupForm({ initial, onStart, onQuickSetup, onMenu }: SetupFormProps) {
+  const [dist, setDist] = useState(initial.dist);
+  const [angle, setAngle] = useState(initial.angle);
+  const [side, setSide] = useState<GameStart["side"]>(initial.side);
+  const [windIndex, setWindIndex] = useState(initial.windIndex);
+  const [turbulence, setTurbulence] = useState<Turbulence>(initial.turbulence);
+  const [sens, setSens] = useState<StickSensitivity>(initial.sens);
   const [chart, setChart] = useState({ w: 0, h: 0 });
+  const choices: SetupChoices = { dist, angle, side, windIndex, turbulence, sens };
+
+  // Every change on this screen is kept for next time.
+  useEffect(() => {
+    saveChoices({ dist, angle, side, windIndex, turbulence, sens });
+  }, [dist, angle, side, windIndex, turbulence, sens]);
 
   const wind = useMemo(() => ({ ...WIND_PRESETS[windIndex], turbulence }), [windIndex, turbulence]);
   const start: GameStart = { distNm: dist, angleDeg: angle, side, wind };
@@ -113,26 +114,12 @@ export default function FlightSetupScreen() {
     setChart({ w: Math.round(width), h: Math.round(height) });
   };
 
-  const where =
-    angle === 0
-      ? `Established on the localizer at ${dist} NM${plan.onGlideslope ? ", on the glideslope" : ""}`
-      : `Joining the localizer at ${dist} NM from the ${side === "R" ? "right" : "left"}, ${angle}° intercept`;
-  const how = `HDG ${String(plan.headingDeg).padStart(3, "0")}° · ${plan.altFt.toLocaleString("en-GB")} ft · ${confName(plan.conf, plan.gearDown)} · ${plan.casKt} kt`;
-  const turbulenceName = TURBULENCE.find((t) => t.value === turbulence)?.label.toLowerCase() ?? "no";
-  const weather = `${windSummary(wind, defaultILS.runwayCourseRad * (180 / Math.PI))} · ${turbulenceName} turbulence`;
-
-  const play = () =>
-    router.push({
-      pathname: "/flightgame/play",
-      params: { dist: String(dist), angle: String(angle), side, wind: windText(wind), turb: turbulence, sens },
-    });
-
   return (
     <SafeAreaView style={styles.safe}>
       <StatusBar barStyle="light-content" />
       <View style={styles.header}>
         <Pressable
-          onPress={() => router.push("/menu")}
+          onPress={onMenu}
           hitSlop={8}
           style={({ pressed }) => [styles.menu, pressed && styles.menuPressed]}
           accessibilityRole="button"
@@ -155,6 +142,7 @@ export default function FlightSetupScreen() {
             plan={plan}
             runwayId={RUNWAY_ID}
             gsInterceptNm={GS_INTERCEPT_NM}
+            zoom={ND_ZOOM}
           />
         )}
       </View>
@@ -232,21 +220,28 @@ export default function FlightSetupScreen() {
           <Segment options={STICK_SENSITIVITIES} value={sens} onChange={setSens} />
         </View>
 
+        {/* Where and how it starts is the pickers' and the map's; this adds
+            the plan and what the wind does on the runway. */}
         <View style={styles.summary}>
-          <Text style={styles.where}>{where}</Text>
-          <Text style={styles.how}>{how}</Text>
-          <Text style={styles.weather}>{weather}</Text>
+          <Text style={styles.how}>{planText(plan)}</Text>
+          <Text style={styles.weather}>{weatherText(wind, turbulence, false)}</Text>
         </View>
 
         <Pressable
           style={({ pressed }) => [styles.start, pressed && styles.startPressed]}
-          onPress={play}
+          onPress={() => onStart(choices)}
           accessibilityRole="button"
         >
           <MaterialIcons name="flight-land" size={22} color={UI.onAccent} />
           <Text style={styles.startText}>Start approach</Text>
         </Pressable>
-        <Text style={styles.code}>code {CODE_VERSION}</Text>
+        <View style={styles.footer}>
+          <Pressable onPress={() => onQuickSetup(choices)} hitSlop={8} accessibilityRole="button" style={styles.quickLink}>
+            <MaterialIcons name="bolt" size={16} color={COLORS.cyan} />
+            <Text style={styles.quickText}>Quick setup</Text>
+          </Pressable>
+          <Text style={styles.code}>code {CODE_VERSION}</Text>
+        </View>
       </View>
     </SafeAreaView>
   );
@@ -261,7 +256,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: SPACING.xs,
-    paddingVertical: SPACING.xs,
+    paddingVertical: 2,
     gap: SPACING.xs,
   },
   menu: {
@@ -303,14 +298,15 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     backgroundColor: COLORS.black,
   },
+  // Tight, so the map has the height.
   panel: {
     margin: SPACING.md,
-    padding: SPACING.lg,
+    padding: SPACING.md,
     borderRadius: RADIUS.lg,
     borderWidth: 1,
     borderColor: UI.edge,
     backgroundColor: UI.card,
-    gap: SPACING.md,
+    gap: SPACING.sm,
   },
   pickers: {
     flexDirection: "row",
@@ -337,7 +333,7 @@ const styles = StyleSheet.create({
     ...Platform.select({
       ios: { height: 132 },
       android: { height: 50 },
-      default: { height: 44, borderWidth: 0, paddingHorizontal: 10, fontSize: 16 },
+      default: { height: 40, borderWidth: 0, paddingHorizontal: 10, fontSize: 16 },
     }),
   },
   pickerItem: {
@@ -363,7 +359,7 @@ const styles = StyleSheet.create({
   },
   segmentItem: {
     paddingHorizontal: SPACING.md + 2,
-    paddingVertical: SPACING.sm,
+    paddingVertical: SPACING.xs + 2,
     borderRadius: RADIUS.sm,
   },
   segmentOn: {
@@ -382,13 +378,9 @@ const styles = StyleSheet.create({
   },
   summary: {
     gap: 2,
-    paddingTop: SPACING.md,
+    paddingTop: SPACING.sm,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: UI.edge,
-  },
-  where: {
-    ...TYPE.body,
-    color: UI.text,
   },
   // The planned heading, altitude, configuration and speed: selected values
   // in cyan, as on the FCU.
@@ -396,15 +388,15 @@ const styles = StyleSheet.create({
     ...TYPE.detail,
     color: COLORS.cyan,
     fontFamily: PFD_FONT,
-    fontSize: 12,
-    marginTop: 2,
+    fontSize: 11,
+    letterSpacing: -0.2, // one line on a 390 pt wide phone
   },
   weather: {
     ...TYPE.detail,
     color: UI.label,
   },
   start: {
-    height: 52,
+    height: 48,
     flexDirection: "row",
     gap: SPACING.sm,
     borderRadius: RADIUS.md,
@@ -421,9 +413,21 @@ const styles = StyleSheet.create({
     color: UI.onAccent,
     letterSpacing: 0.3,
   },
+  footer: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  quickLink: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 2,
+  },
+  quickText: {
+    ...TYPE.subtitle,
+    color: COLORS.cyan,
+  },
   code: {
-    marginTop: -SPACING.xs,
-    textAlign: "center",
     color: UI.label,
     opacity: 0.6,
     fontFamily: PFD_FONT,

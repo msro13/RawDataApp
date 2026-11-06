@@ -32,7 +32,17 @@ type Props = {
   plan: GameStartPlan;
   runwayId: string; // e.g. "09"
   gsInterceptNm: number; // where the glideslope meets 3,000 ft
+  // Draw this much larger than the legible size where the width allows
+  // (the setup screens: 1.25), keeping at least ZOOM_MIN_W units across.
+  zoom?: number;
 };
+
+// The narrowest canvas a zoom may leave, in design units: the top lines
+// (GS and TAS, ILS09, the TO waypoint) still clear each other, ILS09 kept
+// right of the GS and TAS group (which ends about 300 units in) by
+// ILS_MIN_X for its centre.
+const ZOOM_MIN_W = 860;
+const ILS_MIN_X = 385;
 
 const C = {
   white: COLORS.white,
@@ -200,11 +210,12 @@ type Layout = {
   vd?: { x0: number; x1: number; top: number; bottom: number };
 };
 
-function layoutFor(width: number, height: number): Layout {
+function layoutFor(width: number, height: number, zoom = 1): Layout {
   // The photo's proportions (1150 units tall for the map and the VD) where
   // the text stays legible at that scale (0.36 px a unit); else a shorter
-  // canvas, at least 900 tall. At least 1000 wide.
-  const k = Math.min(width / 1000, Math.max(height / 1150, Math.min(height / 900, 0.36)));
+  // canvas, at least 900 tall. At least 1000 wide, or ZOOM_MIN_W zoomed.
+  const legible = Math.min(width / 1000, Math.max(height / 1150, Math.min(height / 900, 0.36)));
+  const k = zoom > 1 ? Math.min(width / ZOOM_MIN_W, legible * zoom) : legible;
   const cw = width / k;
   const h = height / k;
   const sinArc = Math.sin(ARC_HALF * D2R);
@@ -668,11 +679,11 @@ function VerticalDisplay({
   return <>{parts}</>;
 }
 
-export default function NavDisplay({ width, height, start, plan, runwayId, gsInterceptNm }: Props) {
+export default function NavDisplay({ width, height, start, plan, runwayId, gsInterceptNm, zoom = 1 }: Props) {
   const now = useNow(15_000);
   if (width <= 0 || height <= 0) return null;
 
-  const L = layoutFor(width, height);
+  const L = layoutFor(width, height, zoom);
   const { k, w, R, cx, cy } = L;
   const route = planRoute(start, plan, runwayId, gsInterceptNm);
   const range = rangeFor(route, L);
@@ -815,7 +826,7 @@ export default function NavDisplay({ width, height, start, plan, runwayId, gsInt
         />
         <Label k={k} x={EDGE_L} y={LINE_Y[1]} spans={[[`${windDir}/${windKt}`, C.green, 39]]} />
         {plan.windKt >= 2 && <WindArrow k={k} x={EDGE_L + 30} y={LINE_Y[2] + 22} a={plan.windFromDeg + 180 - hdg} />}
-        <Label k={k} x={0.41 * w} y={LINE_Y[0]} align="center" spans={[[`ILS${runwayId}`, C.green, 43]]} />
+        <Label k={k} x={Math.max(0.41 * w, ILS_MIN_X)} y={LINE_Y[0]} align="center" spans={[[`ILS${runwayId}`, C.green, 43]]} />
         <Label
           k={k}
           x={0.5 * w}

@@ -2,50 +2,44 @@
 // SwiftUI wheel pickers for the distance and the intercept angle, segmented
 // controls for the side and the stick, menus for the wind and the turbulence
 // (wheels would crowd an iPhone), and Liquid Glass panels over a dark
-// backdrop. The map is the shared NavDisplay. On the iPad (a window 900 pt
-// wide or more) the map and the controls sit side by side. The app opens
-// here; the header's menu button leads to the other modules.
-import React, { useMemo, useState } from "react";
-import { LayoutChangeEvent, StatusBar, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+// backdrop. The map is the shared NavDisplay, drawn a quarter larger than
+// its legible size. On the iPad (a window 900 pt wide or more) the map and
+// the controls sit side by side. As there, the first time (no saved
+// choices) the shared QuickSetup asks a few quick questions instead. The
+// app opens here; the header's menu button leads to the other modules.
+import React, { useEffect, useMemo, useState } from "react";
+import { LayoutChangeEvent, Pressable, StatusBar, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Constants from "expo-constants";
-import { useRouter } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { Host, Picker, Text as SwiftText } from "@expo/ui/swift-ui";
 import { clipped, disabled, frame, labelsHidden, pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
 
 import { Glass, GlassButton } from "@/components/ios/Glass";
 import {
-  DEFAULT_SENSITIVITY,
   parseSensitivity,
   STICK_SENSITIVITIES,
   type StickSensitivity,
 } from "@/components/flightgame/controls/sensitivity";
+import { saveChoices, type SetupChoices } from "@/components/flightgame/setup/choices";
+import { planText, RUNWAY_ID, weatherText } from "@/components/flightgame/setup/describe";
 import NavDisplay from "@/components/flightgame/setup/NavDisplay";
-import {
-  DEFAULT_TURBULENCE,
-  DEFAULT_WIND,
-  TURBULENCE,
-  WIND_PRESETS,
-  windLabel,
-  windSummary,
-} from "@/components/flightgame/setup/weather";
+import SetupFlow, { type SetupFormProps } from "@/components/flightgame/setup/SetupFlow";
+import { TURBULENCE, WIND_PRESETS, windLabel } from "@/components/flightgame/setup/weather";
 import { COLORS, PFD_FONT, TYPE } from "@/components/flightgame/theme";
 import { A320CEO_CFM56 } from "@/sim/aircraft/profiles/a320ceo-cfm56";
 import { gameStartPlan, type GameStart } from "@/sim/headless/scenarios";
 import { M_TO_FT, NM_TO_M } from "@/sim/units";
 import { defaultILS } from "@/sim/world/ils";
-import { windText, type Turbulence } from "@/sim/world/wind";
+import type { Turbulence } from "@/sim/world/wind";
 
 // As in FlightSetupScreen.tsx.
 const CODE_VERSION = (Constants.expoConfig?.extra?.gitCommit as string | undefined) ?? "dev";
 const DISTANCES = Array.from({ length: 19 }, (_, i) => i + 2); // 2–20 NM
 const ANGLES = Array.from({ length: 19 }, (_, i) => i * 5); // 0–90°
-const RUNWAY_ID = String(Math.round((defaultILS.runwayCourseRad * 180) / Math.PI / 10)).padStart(2, "0");
+const ND_ZOOM = 1.25;
 const GS_INTERCEPT_NM =
   ((A320CEO_CFM56.initAltFt / M_TO_FT - defaultILS.tch_m) / Math.tan((defaultILS.glidePathDeg * Math.PI) / 180)) / NM_TO_M;
-const confName = (conf: string, gearDown: boolean) =>
-  `${conf === "0" ? "Clean" : `CONF ${conf}`}${gearDown ? ", gear down" : ""}`;
 
 const C = {
   text: "#ffffff",
@@ -56,21 +50,31 @@ const C = {
     "radial-gradient(circle at 100% 70%, rgba(48, 209, 88, 0.12) 0%, rgba(48, 209, 88, 0) 45%), " +
     "linear-gradient(180deg, #0b1626 0%, #06090e 60%, #030405 100%)",
 };
-const WHEEL_H = 128;
+const WHEEL_H = 112;
 const WIDE_MIN = 900;
 const PANEL_W = 400;
 
 export default function FlightSetupScreen() {
-  const router = useRouter();
+  return <SetupFlow Form={SetupForm} gsInterceptNm={GS_INTERCEPT_NM} blank={styles.root} />;
+}
+
+// As in FlightSetupScreen.tsx: the screen itself, from the saved or
+// quick-setup choices.
+function SetupForm({ initial, onStart, onQuickSetup, onMenu }: SetupFormProps) {
   const insets = useSafeAreaInsets();
   const wide = useWindowDimensions().width >= WIDE_MIN;
-  const [dist, setDist] = useState(10);
-  const [angle, setAngle] = useState(0);
-  const [side, setSide] = useState<GameStart["side"]>("R");
-  const [windIndex, setWindIndex] = useState(DEFAULT_WIND);
-  const [turbulence, setTurbulence] = useState<Turbulence>(DEFAULT_TURBULENCE);
-  const [sens, setSens] = useState<StickSensitivity>(DEFAULT_SENSITIVITY);
+  const [dist, setDist] = useState(initial.dist);
+  const [angle, setAngle] = useState(initial.angle);
+  const [side, setSide] = useState<GameStart["side"]>(initial.side);
+  const [windIndex, setWindIndex] = useState(initial.windIndex);
+  const [turbulence, setTurbulence] = useState<Turbulence>(initial.turbulence);
+  const [sens, setSens] = useState<StickSensitivity>(initial.sens);
   const [chart, setChart] = useState({ w: 0, h: 0 });
+  const choices: SetupChoices = { dist, angle, side, windIndex, turbulence, sens };
+
+  useEffect(() => {
+    saveChoices({ dist, angle, side, windIndex, turbulence, sens });
+  }, [dist, angle, side, windIndex, turbulence, sens]);
 
   const wind = useMemo(() => ({ ...WIND_PRESETS[windIndex], turbulence }), [windIndex, turbulence]);
   const start: GameStart = { distNm: dist, angleDeg: angle, side, wind };
@@ -81,25 +85,11 @@ export default function FlightSetupScreen() {
     setChart({ w: Math.round(width), h: Math.round(height) });
   };
 
-  const where =
-    angle === 0
-      ? `Established on the localizer at ${dist} NM${plan.onGlideslope ? ", on the glideslope" : ""}`
-      : `Joining the localizer at ${dist} NM from the ${side === "R" ? "right" : "left"}, ${angle}° intercept`;
-  const how = `HDG ${String(plan.headingDeg).padStart(3, "0")}° · ${plan.altFt.toLocaleString("en-GB")} ft · ${confName(plan.conf, plan.gearDown)} · ${plan.casKt} kt`;
-  const turbulenceName = TURBULENCE.find((t) => t.value === turbulence)?.label.toLowerCase() ?? "no";
-  const weather = `${windSummary(wind, defaultILS.runwayCourseRad * (180 / Math.PI))} · ${turbulenceName} turbulence`;
-
-  const play = () =>
-    router.push({
-      pathname: "/flightgame/play",
-      params: { dist: String(dist), angle: String(angle), side, wind: windText(wind), turb: turbulence, sens },
-    });
-
   return (
     <View style={[styles.root, { paddingTop: insets.top + 4, paddingBottom: insets.bottom + 8 }]}>
       <StatusBar barStyle="light-content" />
       <View style={styles.header}>
-        <GlassButton scheme="dark" onPress={() => router.push("/menu")} accessibilityLabel="Menu" radius={22} style={styles.back}>
+        <GlassButton scheme="dark" onPress={onMenu} accessibilityLabel="Menu" radius={22} style={styles.back}>
           <SymbolView name="line.3.horizontal" size={18} tintColor={C.text} weight="semibold" />
         </GlassButton>
         <View>
@@ -119,6 +109,7 @@ export default function FlightSetupScreen() {
                 plan={plan}
                 runwayId={RUNWAY_ID}
                 gsInterceptNm={GS_INTERCEPT_NM}
+                zoom={ND_ZOOM}
               />
             )}
           </View>
@@ -219,17 +210,29 @@ export default function FlightSetupScreen() {
           </View>
 
           <View>
-            <Text style={styles.where}>{where}</Text>
-            <Text style={styles.plan}>{how}</Text>
-            <Text style={styles.how}>{weather}</Text>
+            <Text style={styles.plan}>{planText(plan)}</Text>
+            <Text style={styles.how}>{weatherText(wind, turbulence, false)}</Text>
           </View>
 
           {wide && <View style={styles.spacer} />}
-          <GlassButton scheme="dark" onPress={play} tint={C.accent} radius={26} style={styles.start} accessibilityLabel="Start approach">
+          <GlassButton
+            scheme="dark"
+            onPress={() => onStart(choices)}
+            tint={C.accent}
+            radius={26}
+            style={styles.start}
+            accessibilityLabel="Start approach"
+          >
             <SymbolView name="airplane" size={18} tintColor={C.text} weight="semibold" />
             <Text style={styles.startText}>Start approach</Text>
           </GlassButton>
-          <Text style={styles.code}>code {CODE_VERSION}</Text>
+          <View style={styles.footer}>
+            <Pressable onPress={() => onQuickSetup(choices)} hitSlop={8} accessibilityRole="button" style={styles.quickLink}>
+              <SymbolView name="bolt.fill" size={14} tintColor={C.accent} />
+              <Text style={styles.quickText}>Quick setup</Text>
+            </Pressable>
+            <Text style={styles.code}>code {CODE_VERSION}</Text>
+          </View>
         </Glass>
       </View>
     </View>
@@ -290,9 +293,10 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     backgroundColor: COLORS.black,
   },
+  // Tight, so the map has the height.
   panel: {
-    padding: 16,
-    gap: 12,
+    padding: 14,
+    gap: 8,
   },
   wheels: {
     flexDirection: "row",
@@ -329,10 +333,6 @@ const styles = StyleSheet.create({
   segmentWide: {
     width: 220,
   },
-  where: {
-    ...TYPE.body,
-    color: C.text,
-  },
   how: {
     ...TYPE.detail,
     color: C.secondary,
@@ -344,11 +344,11 @@ const styles = StyleSheet.create({
     ...TYPE.detail,
     color: COLORS.cyan,
     fontFamily: PFD_FONT,
-    fontSize: 12,
-    marginTop: 2,
+    fontSize: 11,
+    letterSpacing: -0.2, // one line on an iPhone
   },
   start: {
-    height: 54,
+    height: 50,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
@@ -358,9 +358,21 @@ const styles = StyleSheet.create({
     ...TYPE.button,
     color: C.text,
   },
+  footer: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  quickLink: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  quickText: {
+    ...TYPE.subtitle,
+    color: C.accent,
+  },
   code: {
-    marginTop: -6,
-    textAlign: "center",
     color: C.secondary,
     opacity: 0.6,
     fontFamily: PFD_FONT,
