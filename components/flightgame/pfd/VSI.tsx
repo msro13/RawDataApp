@@ -3,13 +3,16 @@
 // and a readout in hundreds of fpm.
 import React from "react";
 import { View } from "react-native";
+import Animated, { useAnimatedStyle } from "react-native-reanimated";
 
+import { MOVING, type PfdLiveValue } from "./live";
 import { Box, Seg, Txt } from "./prims";
 import { COLORS, CY } from "./theme";
 
 type Props = {
   k: number;
-  vsFpm: number;
+  live: PfdLiveValue; // the needle and the readout move with its vertical speed
+  vsFpm: number; // the readout's value and the colour
   altFt: number; // height above the runway, for the amber thresholds
   // Zero line and scale ends; a taller PFD lengthens the scale.
   cy?: number;
@@ -28,6 +31,7 @@ const SCALE: [number, number][] = [
 ];
 
 export function fpmToUnit(fpm: number): number {
+  "worklet";
   const a = Math.min(Math.abs(fpm), MAX_FPM);
   for (let k = 1; k < SCALE.length; k++) {
     const [v1, u1] = SCALE[k];
@@ -58,13 +62,13 @@ const TAPER_H = 80;
 const TIP_X = 930;
 const PIVOT_X = 1060;
 
-export default function VSI({ k, vsFpm, altFt, cy = CY, y0: Y0 = 185, y1: Y1 = 815 }: Props) {
-  const HALF = Math.min(cy - Y0, Y1 - cy) - END_MARGIN; // ±6,000 fpm
-  const yOf = (fpm: number) => cy - fpmToUnit(fpm) * HALF;
-  const tipY = yOf(vsFpm);
-  const color = isAmber(vsFpm, altFt) ? COLORS.amber : COLORS.green;
-  const showReadout = Math.abs(vsFpm) >= 200;
+// The needle: drawn level, NEEDLE long from the pivot, then turned about
+// the pivot and stretched to the tip.
+const NEEDLE = PIVOT_X - TIP_X;
+const NEEDLE_W = 5;
 
+const Scale = React.memo(function Scale({ k, cy, Y0, Y1, HALF }: { k: number; cy: number; Y0: number; Y1: number; HALF: number }) {
+  const yOf = (fpm: number) => cy - fpmToUnit(fpm) * HALF;
   const scale: React.ReactNode[] = [];
   for (const t of [1, 2, 6]) {
     for (const s of [1, -1]) {
@@ -118,6 +122,41 @@ export default function VSI({ k, vsFpm, altFt, cy = CY, y0: Y0 = 185, y1: Y1 = 8
       />
       {scale}
       <Seg k={k} x1={908} y1={cy} x2={950} y2={cy} w={8} color={COLORS.yellow} />
+    </>
+  );
+});
+
+// Redrawn only when the readout or the colour changes.
+export default function VSI({ vsFpm, altFt, ...rest }: Props) {
+  const readout = Math.abs(vsFpm) >= 200 ? String(Math.min(99, Math.round(Math.abs(vsFpm) / 100))).padStart(2, "0") : undefined;
+  return <Needle {...rest} readoutText={readout} up={vsFpm > 0} color={isAmber(vsFpm, altFt) ? COLORS.amber : COLORS.green} />;
+}
+
+const Needle = React.memo(function Needle({
+  k,
+  live,
+  readoutText,
+  up,
+  color,
+  cy = CY,
+  y0: Y0 = 185,
+  y1: Y1 = 815,
+}: Omit<Props, "vsFpm" | "altFt"> & { readoutText?: string; up: boolean; color: string }) {
+  const HALF = Math.min(cy - Y0, Y1 - cy) - END_MARGIN; // ±6,000 fpm
+  const needle = useAnimatedStyle(() => {
+    const rise = fpmToUnit(live.get().vsFpm) * HALF; // tip above the zero line
+    return {
+      transform: [{ rotate: `${Math.atan2(rise, NEEDLE)}rad` }, { scaleX: Math.hypot(rise, NEEDLE) / NEEDLE }],
+    };
+  });
+  // The readout beside the tip.
+  const readout = useAnimatedStyle(() => ({
+    transform: [{ translateY: -fpmToUnit(live.get().vsFpm) * HALF * k }],
+  }));
+
+  return (
+    <>
+      <Scale k={k} cy={cy} Y0={Y0} Y1={Y1} HALF={HALF} />
 
       {/* Needle, visible only over the scale. */}
       <View
@@ -131,24 +170,33 @@ export default function VSI({ k, vsFpm, altFt, cy = CY, y0: Y0 = 185, y1: Y1 = 8
           overflow: "hidden",
         }}
       >
-        <Seg k={k} x1={TIP_X - X0} y1={tipY - Y0} x2={PIVOT_X - X0} y2={cy - Y0} w={5} color={color} />
+        <Animated.View
+          style={[MOVING, 
+            {
+              position: "absolute",
+              left: (TIP_X - X0) * k,
+              top: (cy - Y0 - NEEDLE_W / 2) * k,
+              width: NEEDLE * k,
+              height: NEEDLE_W * k,
+              backgroundColor: color,
+              transformOrigin: "100% 50%",
+            },
+            needle,
+          ]}
+        />
       </View>
 
-      {showReadout && (
-        <>
-          <Box
-            k={k}
-            x={TIP_X}
-            y={vsFpm > 0 ? tipY - 40 : tipY + 6}
-            w={38}
-            h={34}
-            fill={COLORS.black}
-          />
-          <Txt k={k} x={TIP_X + 19} y={vsFpm > 0 ? tipY - 23 : tipY + 23} size={26} color={color} align="center">
-            {String(Math.min(99, Math.round(Math.abs(vsFpm) / 100))).padStart(2, "0")}
+      {readoutText !== undefined && (
+        <Animated.View
+          pointerEvents="none"
+          style={[MOVING, { position: "absolute", left: 0, top: 0, width: 1000 * k, height: 1000 * k }, readout]}
+        >
+          <Box k={k} x={TIP_X} y={up ? cy - 40 : cy + 6} w={38} h={34} fill={COLORS.black} />
+          <Txt k={k} x={TIP_X + 19} y={up ? cy - 23 : cy + 23} size={26} color={color} align="center">
+            {readoutText}
           </Txt>
-        </>
+        </Animated.View>
       )}
     </>
   );
-}
+});

@@ -10,6 +10,7 @@ import { Gesture, GestureDetector } from "react-native-gesture-handler";
 
 import { alpha, COLORS } from "@/components/flightgame/theme";
 
+import Caption, { CAPTION_H } from "./Caption";
 import PosterPart, { type Art } from "./PosterPart";
 
 type Props = {
@@ -18,6 +19,7 @@ type Props = {
   down: boolean; // lever position
   warning: boolean; // L/G GEAR NOT DOWN
   onChange: (down: boolean) => void;
+  caption?: boolean; // the position in words under the lever (Caption.tsx)
 };
 
 const DRAG_PX = 8;
@@ -43,7 +45,8 @@ export function gearPlacardHeight(width: number): number {
   return (width * (y1 - y0)) / (x1 - x0);
 }
 
-function GearLever({ width, height, down, warning, onChange }: Props) {
+function GearLever({ width, height, down, warning, onChange, caption = false }: Props) {
+  const artH = caption ? height - CAPTION_H : height;
   const downRef = useRef(down);
   downRef.current = down;
   const onChangeRef = useRef(onChange);
@@ -71,35 +74,40 @@ function GearLever({ width, height, down, warning, onChange }: Props) {
 
   return (
     <GestureDetector gesture={pan}>
-      <PosterPart width={width} height={height} art={ART} plate={plate} parts={parts}>
-        {({ s, left, top }) => {
-          if (!warning) return null;
-          const [sx0, sx1, sy0, sy1] = ARROW.shaft;
-          const [hx0, hx1, hy0, hy1] = ARROW.head;
-          return (
-            <>
-              <View
-                style={[
-                  styles.light,
-                  { left: left + sx0 * s, top: top + sy0 * s, width: (sx1 - sx0) * s, height: (sy1 - sy0) * s },
-                ]}
-              />
-              <View
-                style={[
-                  styles.head,
-                  {
-                    left: left + hx0 * s,
-                    top: top + hy0 * s,
-                    borderLeftWidth: ((hx1 - hx0) / 2) * s,
-                    borderRightWidth: ((hx1 - hx0) / 2) * s,
-                    borderTopWidth: (hy1 - hy0) * s,
-                  },
-                ]}
-              />
-            </>
-          );
-        }}
-      </PosterPart>
+      <View style={{ width, height }}>
+        <PosterPart width={width} height={artH} art={ART} plate={plate} parts={parts}>
+          {({ s, left, top }) => {
+            if (!warning) return null;
+            const [sx0, sx1, sy0, sy1] = ARROW.shaft;
+            const [hx0, hx1, hy0, hy1] = ARROW.head;
+            return (
+              <>
+                <View
+                  style={[
+                    styles.light,
+                    { left: left + sx0 * s, top: top + sy0 * s, width: (sx1 - sx0) * s, height: (sy1 - sy0) * s },
+                  ]}
+                />
+                <View
+                  style={[
+                    styles.head,
+                    {
+                      left: left + hx0 * s,
+                      top: top + hy0 * s,
+                      borderLeftWidth: ((hx1 - hx0) / 2) * s,
+                      borderRightWidth: ((hx1 - hx0) / 2) * s,
+                      borderTopWidth: (hy1 - hy0) * s,
+                    },
+                  ]}
+                />
+              </>
+            );
+          }}
+        </PosterPart>
+        {caption && (
+          <Caption text={down ? "GEAR DN" : "GEAR UP"} color={warning ? COLORS.red : down ? COLORS.green : COLORS.white} />
+        )}
+      </View>
     </GestureDetector>
   );
 }

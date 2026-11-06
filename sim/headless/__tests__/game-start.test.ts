@@ -15,7 +15,8 @@ import { computeILSAndBird, defaultILS, runwayFrame } from "../../world/ils";
 import { windAt, windInit, type WindSetting } from "../../world/wind";
 import { autoflightStep } from "../../autoflight/autoflight";
 import { fma } from "../../autoflight/fma";
-import { INTERCEPT_LEAD_NM, apprCorKt, gameAutoflight, gameStartPlan, type GameStart } from "../scenarios";
+import { INTERCEPT_LEAD_NM, apprCorKt, flightGameStart, gameAutoflight, gameStartPlan, type GameStart } from "../scenarios";
+import { WIND_PRESETS } from "../../../components/flightgame/setup/weather";
 
 const plan = (distNm: number, angleDeg = 0, side: GameStart["side"] = "R", wind?: WindSetting) =>
   gameStartPlan({ distNm, angleDeg, side, wind });
@@ -164,5 +165,57 @@ describe("flight game start", () => {
     }
     assert.ok(Math.abs(ilsOf(s).locNorm) < 0.01, `LOC ${ilsOf(s).locNorm}`);
     assert.ok(Math.abs(ilsOf(s).gsNorm) < 0.05, `G/S ${ilsOf(s).gsNorm}`);
+  });
+  // Every choice the setup screen offers gives a start the game can fly:
+  // no NaN or infinite value in the plan, the state or the autoflight, and
+  // none after the first seconds hands off in that wind and turbulence.
+  it("every setup choice gives a valid start", () => {
+    const bad = (o: unknown, path = ""): string | undefined => {
+      if (typeof o === "number") return Number.isFinite(o) ? undefined : `${path}=${o}`;
+      if (o && typeof o === "object") {
+        for (const [k, v] of Object.entries(o)) {
+          const b = bad(v, `${path}.${k}`);
+          if (b) return b;
+        }
+      }
+      return undefined;
+    };
+    for (const preset of WIND_PRESETS) {
+      for (const turbulence of ["NONE", "LIGHT", "MODERATE"] as const) {
+        const wind = { ...preset, turbulence };
+        for (let distNm = 2; distNm <= 20; distNm++) {
+          for (let angleDeg = 0; angleDeg <= 90; angleDeg += 5) {
+            for (const side of ["L", "R"] as const) {
+              const start = { distNm, angleDeg, side, wind };
+              const what = `${JSON.stringify(wind)} ${distNm} NM ${angleDeg}° ${side}`;
+              assert.equal(bad(gameStartPlan(start)), undefined, what);
+              assert.equal(bad(gameAutoflight(start).af), undefined, what);
+            }
+          }
+        }
+        for (const [distNm, angleDeg, side] of [[2, 0, "R"], [10, 30, "L"], [20, 90, "R"]] as const) {
+          const start = { distNm, angleDeg, side, wind };
+          const af = gameAutoflight(start);
+          let s = flightGameStart(start);
+          let out = { af: af.af } as ReturnType<typeof autoflightStep>;
+          let ws = windInit(7);
+          for (let k = 0; k < 20 * 60; k++) {
+            const w = windAt(wind, ws, s, 1 / 60);
+            ws = w.state;
+            out = autoflightStep(P, out.af, s, { lever: s.thrustCmd, stickX: 0, stickY: 0 }, af.ctx, 1 / 60);
+            s = step(
+              P,
+              s,
+              { stickX: 0, stickY: 0, thrust: s.thrustCmd, flapsLever: s.flapsLever, gearDown: s.gearDown, ap: out.ap, athr: out.athr },
+              1 / 60,
+              { groundElevM: 0, wind: w.air }
+            );
+          }
+          const what = `${JSON.stringify(wind)} ${distNm} NM ${angleDeg}° ${side}`;
+          assert.equal(bad(s), undefined, what);
+          assert.ok(!s.crashed && !s.onGround, what);
+        }
+      }
+    }
   });
 });

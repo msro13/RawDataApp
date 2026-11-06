@@ -1,6 +1,6 @@
 // The approach setup on iOS: the same choices as FlightSetupScreen.tsx, with
-// SwiftUI wheel pickers for the distance and the intercept angle, a
-// segmented control for the side, menus for the wind and the turbulence
+// SwiftUI wheel pickers for the distance and the intercept angle, segmented
+// controls for the side and the stick, menus for the wind and the turbulence
 // (wheels would crowd an iPhone), and Liquid Glass panels over a dark
 // backdrop. The map is the shared NavDisplay. On the iPad (a window 900 pt
 // wide or more) the map and the controls sit side by side. The app opens
@@ -8,12 +8,19 @@
 import React, { useMemo, useState } from "react";
 import { LayoutChangeEvent, StatusBar, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Constants from "expo-constants";
 import { useRouter } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { Host, Picker, Text as SwiftText } from "@expo/ui/swift-ui";
 import { clipped, disabled, frame, labelsHidden, pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
 
 import { Glass, GlassButton } from "@/components/ios/Glass";
+import {
+  DEFAULT_SENSITIVITY,
+  parseSensitivity,
+  STICK_SENSITIVITIES,
+  type StickSensitivity,
+} from "@/components/flightgame/controls/sensitivity";
 import NavDisplay from "@/components/flightgame/setup/NavDisplay";
 import {
   DEFAULT_TURBULENCE,
@@ -31,6 +38,7 @@ import { defaultILS } from "@/sim/world/ils";
 import { windText, type Turbulence } from "@/sim/world/wind";
 
 // As in FlightSetupScreen.tsx.
+const CODE_VERSION = (Constants.expoConfig?.extra?.gitCommit as string | undefined) ?? "dev";
 const DISTANCES = Array.from({ length: 19 }, (_, i) => i + 2); // 2–20 NM
 const ANGLES = Array.from({ length: 19 }, (_, i) => i * 5); // 0–90°
 const RUNWAY_ID = String(Math.round((defaultILS.runwayCourseRad * 180) / Math.PI / 10)).padStart(2, "0");
@@ -61,6 +69,7 @@ export default function FlightSetupScreen() {
   const [side, setSide] = useState<GameStart["side"]>("R");
   const [windIndex, setWindIndex] = useState(DEFAULT_WIND);
   const [turbulence, setTurbulence] = useState<Turbulence>(DEFAULT_TURBULENCE);
+  const [sens, setSens] = useState<StickSensitivity>(DEFAULT_SENSITIVITY);
   const [chart, setChart] = useState({ w: 0, h: 0 });
 
   const wind = useMemo(() => ({ ...WIND_PRESETS[windIndex], turbulence }), [windIndex, turbulence]);
@@ -83,7 +92,7 @@ export default function FlightSetupScreen() {
   const play = () =>
     router.push({
       pathname: "/flightgame/play",
-      params: { dist: String(dist), angle: String(angle), side, wind: windText(wind), turb: turbulence },
+      params: { dist: String(dist), angle: String(angle), side, wind: windText(wind), turb: turbulence, sens },
     });
 
   return (
@@ -192,6 +201,23 @@ export default function FlightSetupScreen() {
             </Host>
           </View>
 
+          <View style={styles.sideRow}>
+            <Text style={styles.label}>STICK SENSITIVITY</Text>
+            <Host colorScheme="dark" matchContents={{ vertical: true }} style={styles.segmentWide}>
+              <Picker
+                selection={sens}
+                onSelectionChange={(v) => setSens(parseSensitivity(String(v)))}
+                modifiers={[pickerStyle("segmented")]}
+              >
+                {STICK_SENSITIVITIES.map((o) => (
+                  <SwiftText key={o.value} modifiers={[tag(o.value)]}>
+                    {o.label}
+                  </SwiftText>
+                ))}
+              </Picker>
+            </Host>
+          </View>
+
           <View>
             <Text style={styles.where}>{where}</Text>
             <Text style={styles.plan}>{how}</Text>
@@ -203,6 +229,7 @@ export default function FlightSetupScreen() {
             <SymbolView name="airplane" size={18} tintColor={C.text} weight="semibold" />
             <Text style={styles.startText}>Start approach</Text>
           </GlassButton>
+          <Text style={styles.code}>code {CODE_VERSION}</Text>
         </Glass>
       </View>
     </View>
@@ -299,6 +326,9 @@ const styles = StyleSheet.create({
   segment: {
     width: 190,
   },
+  segmentWide: {
+    width: 220,
+  },
   where: {
     ...TYPE.body,
     color: C.text,
@@ -327,5 +357,13 @@ const styles = StyleSheet.create({
   startText: {
     ...TYPE.button,
     color: C.text,
+  },
+  code: {
+    marginTop: -6,
+    textAlign: "center",
+    color: C.secondary,
+    opacity: 0.6,
+    fontFamily: PFD_FONT,
+    fontSize: 10,
   },
 });

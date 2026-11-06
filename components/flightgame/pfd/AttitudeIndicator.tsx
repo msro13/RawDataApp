@@ -4,8 +4,10 @@
 // selected heading or track (blue) on the horizon line, the fixed aircraft
 // symbol, the flight director bars, and the flight path vector ("bird").
 import React from "react";
-import { View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import Animated, { useAnimatedStyle } from "react-native-reanimated";
 
+import { MOVING, type PfdLiveValue, snap, unwrapDeg } from "./live";
 import { Box, Poly, Seg, Txt } from "./prims";
 import {
   CHORD_DY,
@@ -18,15 +20,15 @@ import {
   SPHERE_R,
 } from "./theme";
 
+// The attitude, flight path and flight director orders move with `live`;
+// the values here only choose what is drawn.
 type Props = {
   k: number;
+  live: PfdLiveValue;
   pitchDeg: number;
-  bankDeg: number;
   headingDeg: number;
-  fpaDeg?: number; // over the ground
-  driftDeg?: number; // the track's angle from the heading, positive right
-  fdPitchDeg?: number; // flight director targets: its bars show
-  fdBankDeg?: number;
+  bird: boolean; // the flight path vector shows
+  fd: boolean; // the flight director bars show
   selTrackDeg?: number; // FCU selected heading or track
 };
 
@@ -39,7 +41,6 @@ const G = 2800;
 const LADDER_SPAN_DEG = 24; // pitch-scale lines drawn either side of the pitch
 
 const deg2rad = (d: number) => (d * Math.PI) / 180;
-const delta = (a: number, b: number) => ((((a - b) % 360) + 540) % 360) - 180;
 
 // Flight director bars: half length, and how far they move (design units).
 // The pitch bar moves with the pitch order on the pitch scale's scale, the
@@ -55,7 +56,9 @@ function polar(r: number, a: number): [number, number] {
   return [CX + r * Math.sin(deg2rad(a)), CY - r * Math.cos(deg2rad(a))];
 }
 
-function PitchLadder({ k, pitchDeg }: { k: number; pitchDeg: number }) {
+// Drawn around pitchDeg (snapped to the 2.5° graduations), in the
+// horizon's frame.
+const PitchLadder = React.memo(function PitchLadder({ k, pitchDeg }: { k: number; pitchDeg: number }) {
   const c = G / 2;
   const lines: React.ReactNode[] = [];
   const lo = Math.ceil((pitchDeg - LADDER_SPAN_DEG) / 2.5) * 2.5;
@@ -79,42 +82,78 @@ function PitchLadder({ k, pitchDeg }: { k: number; pitchDeg: number }) {
     }
   }
   return <>{lines}</>;
-}
+});
 
-function HorizonHeadingMarks({ k, headingDeg, selTrackDeg }: { k: number; headingDeg: number; selTrackDeg?: number }) {
+// Drawn around headingDeg (snapped to 10°) at fixed places, x growing with
+// the heading; the caller slides them to the live heading.
+const HorizonHeadingMarks = React.memo(function HorizonHeadingMarks({ k, headingDeg, selTrackDeg }: { k: number; headingDeg: number; selTrackDeg?: number }) {
   const c = G / 2;
   const marks: React.ReactNode[] = [];
-  const first = Math.ceil((headingDeg - 40) / 10) * 10;
-  for (let h = first; h <= headingDeg + 40; h += 10) {
-    const x = c + (h - headingDeg) * HDG_PX_PER_DEG;
+  const first = Math.ceil((headingDeg - 45) / 10) * 10;
+  for (let h = first; h <= headingDeg + 45; h += 10) {
+    const x = c + h * HDG_PX_PER_DEG;
     marks.push(<Seg key={h} k={k} x1={x} y1={c} x2={x} y2={c + 14} w={3} color={COLORS.white} />);
   }
   // The selected heading or track, on the heading marks: with the bird's
   // tail on it the aircraft flies that track.
+  // (Out of the sphere's sides, it is cut off.)
   if (selTrackDeg !== undefined) {
-    const off = delta(selTrackDeg, headingDeg);
-    if (Math.abs(off) * HDG_PX_PER_DEG < HW) {
-      const x = c + off * HDG_PX_PER_DEG;
-      marks.push(<Seg key="sel" k={k} x1={x} y1={c - SEL_TRACK_H} x2={x} y2={c} w={5} color={COLORS.cyan} />);
-    }
+    const x = c + unwrapDeg(selTrackDeg, headingDeg) * HDG_PX_PER_DEG;
+    marks.push(<Seg key="sel" k={k} x1={x} y1={c - SEL_TRACK_H} x2={x} y2={c} w={5} color={COLORS.cyan} />);
   }
   return <>{marks}</>;
+});
+
+// Redrawn only when the pitch scale or the heading marks need drawing
+// around another value (see live.ts).
+export default function AttitudeIndicator({ pitchDeg, headingDeg, ...rest }: Props) {
+  return (
+    <Sphere {...rest} pitchWin={snap(Math.max(-90, Math.min(90, pitchDeg)), 2.5)} headingWin={snap(headingDeg, 10)} />
+  );
 }
 
-export default function AttitudeIndicator({
+const Sphere = React.memo(function Sphere({
   k,
-  pitchDeg,
-  bankDeg,
-  headingDeg,
-  fpaDeg,
-  driftDeg,
-  fdPitchDeg,
-  fdBankDeg,
+  live,
+  pitchWin,
+  headingWin,
+  bird,
+  fd,
   selTrackDeg,
-}: Props) {
-  const pitch = Math.max(-90, Math.min(90, pitchDeg));
-  const shift = pitch * PITCH_PX_PER_DEG;
-  const horizonTransform = [{ rotate: `${-bankDeg}deg` }, { translateY: shift * k }];
+}: Omit<Props, "pitchDeg" | "headingDeg"> & { pitchWin: number; headingWin: number }) {
+  const horizonStyle = useAnimatedStyle(() => {
+    const v = live.get();
+    const pitch = Math.max(-90, Math.min(90, v.pitchDeg));
+    return { transform: [{ rotate: `${-v.bankDeg}deg` }, { translateY: pitch * PITCH_PX_PER_DEG * k }] };
+  });
+  // The heading marks drawn for headingWin, slid to the live heading.
+  const marksStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: -unwrapDeg(live.get().headingDeg, headingWin) * HDG_PX_PER_DEG * k }],
+  }));
+  const bankStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${-live.get().bankDeg}deg` }] }));
+  const fdPitchStyle = useAnimatedStyle(() => {
+    const v = live.get();
+    const pitch = Math.max(-90, Math.min(90, v.pitchDeg));
+    return { transform: [{ translateY: -Math.max(-FD_MAX, Math.min(FD_MAX, (v.fdPitchDeg - pitch) * PITCH_PX_PER_DEG)) * k }] };
+  });
+  const fdBankStyle = useAnimatedStyle(() => {
+    const v = live.get();
+    return { transform: [{ translateX: Math.max(-FD_MAX, Math.min(FD_MAX, (v.fdBankDeg - v.bankDeg) * FD_ROLL_PX_PER_DEG)) * k }] };
+  });
+  // Flight path vector, in the horizon's frame: its flight path angle above
+  // or below the horizon, and across, the drift on the horizon's heading
+  // marks (so on the localizer its tail sits over the ILS course on the
+  // heading scale, FCTM NO-120 p.173); it turns with the bank.
+  const birdStyle = useAnimatedStyle(() => {
+    const v = live.get();
+    const pitch = Math.max(-90, Math.min(90, v.pitchDeg));
+    return {
+      transform: [
+        { translateX: Math.max(-HW + 40, Math.min(HW - 40, v.driftDeg * HDG_PX_PER_DEG)) * k },
+        { translateY: (pitch - v.fpaDeg) * PITCH_PX_PER_DEG * k },
+      ],
+    };
+  });
 
   // Bank scale: open boxes at 10, 20 and 30 degrees, lines at 45, green
   // double marks at 67 (bank angle protection).
@@ -180,13 +219,9 @@ export default function AttitudeIndicator({
   ];
   const rightWing = leftWing.map(([x, y]) => [2 * CX - x, y] as [number, number]);
 
-  // Flight path vector, in the horizon's frame: its flight path angle above
-  // or below the horizon, and across, the drift on the horizon's heading
-  // marks (so on the localizer its tail sits over the ILS course on the
-  // heading scale, FCTM NO-120 p.173); it turns with the bank.
-  const showBird = fpaDeg !== undefined && driftDeg !== undefined;
-  const birdX = CX + Math.max(-HW + 40, Math.min(HW - 40, (driftDeg ?? 0) * HDG_PX_PER_DEG)) - ox;
-  const birdY = CY + (pitch - (fpaDeg ?? 0)) * PITCH_PX_PER_DEG - oy;
+  // The bird drawn at the aircraft symbol, in the roll square's frame.
+  const birdX = CX - ox;
+  const birdY = CY - oy;
 
   return (
     <>
@@ -214,20 +249,24 @@ export default function AttitudeIndicator({
             backgroundColor: COLORS.ground,
           }}
         >
-          <View
-            style={{
-              position: "absolute",
-              left: (R - G / 2) * k,
-              top: (R - G / 2) * k,
-              width: G * k,
-              height: G * k,
-              transform: horizonTransform,
-            }}
+          <Animated.View
+            style={[MOVING, 
+              {
+                position: "absolute",
+                left: (R - G / 2) * k,
+                top: (R - G / 2) * k,
+                width: G * k,
+                height: G * k,
+              },
+              horizonStyle,
+            ]}
           >
             <View style={{ position: "absolute", left: 0, top: 0, width: G * k, height: (G / 2) * k, backgroundColor: COLORS.sky }} />
             <Seg k={k} x1={0} y1={G / 2} x2={G} y2={G / 2} w={4} color={COLORS.white} />
-            <HorizonHeadingMarks k={k} headingDeg={headingDeg} selTrackDeg={selTrackDeg} />
-          </View>
+            <Animated.View style={[MOVING, { position: "absolute", left: 0, top: 0, width: G * k, height: G * k }, marksStyle]}>
+              <HorizonHeadingMarks k={k} headingDeg={headingWin} selTrackDeg={selTrackDeg} />
+            </Animated.View>
+          </Animated.View>
 
           {/* Pitch scale, visible only between the chords. */}
           <View
@@ -240,18 +279,20 @@ export default function AttitudeIndicator({
               overflow: "hidden",
             }}
           >
-            <View
-              style={{
-                position: "absolute",
-                left: (R - G / 2) * k,
-                top: (CHORD_DY - G / 2) * k,
-                width: G * k,
-                height: G * k,
-                transform: horizonTransform,
-              }}
+            <Animated.View
+              style={[MOVING, 
+                {
+                  position: "absolute",
+                  left: (R - G / 2) * k,
+                  top: (CHORD_DY - G / 2) * k,
+                  width: G * k,
+                  height: G * k,
+                },
+                horizonStyle,
+              ]}
             >
-              <PitchLadder k={k} pitchDeg={pitch} />
-            </View>
+              <PitchLadder k={k} pitchDeg={pitchWin} />
+            </Animated.View>
           </View>
 
           <Seg k={k} x1={0} y1={R - CHORD_DY} x2={D} y2={R - CHORD_DY} w={4} color={COLORS.white} />
@@ -271,45 +312,35 @@ export default function AttitudeIndicator({
         color={COLORS.yellow}
       />
 
-      <View
+      <Animated.View
         pointerEvents="none"
-        style={{
-          position: "absolute",
-          left: ox * k,
-          top: oy * k,
-          width: 2 * RI * k,
-          height: 2 * RI * k,
-          transform: [{ rotate: `${-bankDeg}deg` }],
-        }}
+        style={[MOVING, 
+          {
+            position: "absolute",
+            left: ox * k,
+            top: oy * k,
+            width: 2 * RI * k,
+            height: 2 * RI * k,
+          },
+          bankStyle,
+        ]}
       >
         <Poly k={k} pts={local(rollIndex)} color={COLORS.yellow} />
         <Poly k={k} pts={local(slip)} color={COLORS.yellow} />
-      </View>
+      </Animated.View>
 
       {/* Flight director bars, in the aircraft's frame: the pitch bar above
           the symbol asks for more pitch, the roll bar to the right for more
           right bank. */}
-      {fdPitchDeg !== undefined && (
-        <Seg
-          k={k}
-          x1={CX - FD_HALF}
-          y1={CY - Math.max(-FD_MAX, Math.min(FD_MAX, (fdPitchDeg - pitch) * PITCH_PX_PER_DEG))}
-          x2={CX + FD_HALF}
-          y2={CY - Math.max(-FD_MAX, Math.min(FD_MAX, (fdPitchDeg - pitch) * PITCH_PX_PER_DEG))}
-          w={6}
-          color={COLORS.green}
-        />
-      )}
-      {fdBankDeg !== undefined && (
-        <Seg
-          k={k}
-          x1={CX + Math.max(-FD_MAX, Math.min(FD_MAX, (fdBankDeg - bankDeg) * FD_ROLL_PX_PER_DEG))}
-          y1={CY - FD_HALF}
-          x2={CX + Math.max(-FD_MAX, Math.min(FD_MAX, (fdBankDeg - bankDeg) * FD_ROLL_PX_PER_DEG))}
-          y2={CY + FD_HALF}
-          w={6}
-          color={COLORS.green}
-        />
+      {fd && (
+        <>
+          <Animated.View pointerEvents="none" style={[MOVING, styles.layer, { width: 1000 * k, height: 1000 * k }, fdPitchStyle]}>
+            <Seg k={k} x1={CX - FD_HALF} y1={CY} x2={CX + FD_HALF} y2={CY} w={6} color={COLORS.green} />
+          </Animated.View>
+          <Animated.View pointerEvents="none" style={[MOVING, styles.layer, { width: 1000 * k, height: 1000 * k }, fdBankStyle]}>
+            <Seg k={k} x1={CX} y1={CY - FD_HALF} x2={CX} y2={CY + FD_HALF} w={6} color={COLORS.green} />
+          </Animated.View>
+        </>
       )}
 
       <Box k={k} x={217} y={491} w={101} h={18} fill={COLORS.black} />
@@ -320,36 +351,44 @@ export default function AttitudeIndicator({
       <Poly k={k} pts={rightWing} color={COLORS.yellow} />
       <Box k={k} x={CX - 9} y={CY - 9} w={18} h={18} fill={COLORS.black} stroke={COLORS.yellow} sw={4} />
 
-      {showBird && (
-        <View
+      {bird && (
+        <Animated.View
           pointerEvents="none"
-          style={{
-            position: "absolute",
-            left: ox * k,
-            top: oy * k,
-            width: 2 * RI * k,
-            height: 2 * RI * k,
-            transform: [{ rotate: `${-bankDeg}deg` }],
-          }}
-        >
-          <View
-            pointerEvents="none"
-            style={{
+          style={[MOVING, 
+            {
               position: "absolute",
-              left: (birdX - 12) * k,
-              top: (birdY - 12) * k,
-              width: 24 * k,
-              height: 24 * k,
-              borderRadius: 12 * k,
-              borderWidth: 4 * k,
-              borderColor: COLORS.green,
-            }}
-          />
-          <Seg k={k} x1={birdX - 36} y1={birdY} x2={birdX - 12} y2={birdY} w={4} color={COLORS.green} />
-          <Seg k={k} x1={birdX + 12} y1={birdY} x2={birdX + 36} y2={birdY} w={4} color={COLORS.green} />
-          <Seg k={k} x1={birdX} y1={birdY - 12} x2={birdX} y2={birdY - 27} w={4} color={COLORS.green} />
-        </View>
+              left: ox * k,
+              top: oy * k,
+              width: 2 * RI * k,
+              height: 2 * RI * k,
+            },
+            bankStyle,
+          ]}
+        >
+          <Animated.View pointerEvents="none" style={[MOVING, styles.layer, { width: 2 * RI * k, height: 2 * RI * k }, birdStyle]}>
+            <View
+              pointerEvents="none"
+              style={{
+                position: "absolute",
+                left: (birdX - 12) * k,
+                top: (birdY - 12) * k,
+                width: 24 * k,
+                height: 24 * k,
+                borderRadius: 12 * k,
+                borderWidth: 4 * k,
+                borderColor: COLORS.green,
+              }}
+            />
+            <Seg k={k} x1={birdX - 36} y1={birdY} x2={birdX - 12} y2={birdY} w={4} color={COLORS.green} />
+            <Seg k={k} x1={birdX + 12} y1={birdY} x2={birdX + 36} y2={birdY} w={4} color={COLORS.green} />
+            <Seg k={k} x1={birdX} y1={birdY - 12} x2={birdX} y2={birdY - 27} w={4} color={COLORS.green} />
+          </Animated.View>
+        </Animated.View>
       )}
     </>
   );
-}
+});
+
+const styles = StyleSheet.create({
+  layer: { position: "absolute", left: 0, top: 0 },
+});

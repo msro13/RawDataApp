@@ -1,6 +1,6 @@
-// The game's buttons in the PFD's corner: reset and close, sound below.
-// Glass circles with Material icons, brighter while pressed. (iOS:
-// GameButtons.ios.tsx.)
+// The game's buttons: sound, reset and close, in the top bar (in landscape,
+// in the PFD's corner). Glass circles with Material icons, brighter while
+// pressed. (iOS: GameButtons.ios.tsx.)
 import React from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
@@ -33,9 +33,9 @@ export default function GameButtons({ size, muted, onReset, onClose, onToggleSou
   );
   return (
     <View style={styles.buttons}>
+      {button(muted ? "volume-off" : "volume-up", muted ? "Sound on" : "Sound off", onToggleSound)}
       {button("replay", "Reset", onReset)}
       {button("close", "Close", onClose)}
-      {button(muted ? "volume-off" : "volume-up", muted ? "Sound on" : "Sound off", onToggleSound)}
     </View>
   );
 }

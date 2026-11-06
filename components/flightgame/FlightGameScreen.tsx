@@ -10,9 +10,10 @@ import {
   type ViewStyle,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import Constants from "expo-constants";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { useSharedValue } from "react-native-reanimated";
 
+import { CAPTION_H } from "@/components/flightgame/controls/Caption";
 import FlapsLever from "@/components/flightgame/controls/FlapsLever";
 import GameButtons from "@/components/flightgame/GameButtons";
 import GearLever, {
@@ -21,42 +22,50 @@ import GearLever, {
   gearPlacardHeight,
 } from "@/components/flightgame/controls/GearLever";
 import { POSTER_PLATE } from "@/components/flightgame/controls/PosterPart";
+import { parseSensitivity, TRAVEL_SCALE } from "@/components/flightgame/controls/sensitivity";
 import Sidestick, {
   type SidestickValue,
 } from "@/components/flightgame/controls/Sidestick";
 import SpeedbrakeLever, { speedbrakeLeverHeight } from "@/components/flightgame/controls/SpeedbrakeLever";
 import ThrustLever, { thrustLeverHeight } from "@/components/flightgame/controls/ThrustLever";
 import { EcamStrip, panelData, type PanelData } from "@/components/flightgame/Ecam";
-import { COLORS } from "@/components/flightgame/theme";
+import { lerpLive, unwrapDeg, type PfdLive } from "@/components/flightgame/pfd/live";
 import PFD, { type PFDData } from "@/components/flightgame/pfd/PFD";
 import { useGameLoop } from "@/components/flightgame/useGameLoop";
-import { autoflightData, pfdData, type FmaMemory } from "@/components/flightgame/pfd/pfdData";
+import { autoflightData, pfdData, pfdLive, type FmaMemory } from "@/components/flightgame/pfd/pfdData";
 import { useGameSound } from "@/components/flightgame/sound/useGameSound";
+import { COLORS, PFD_FONT, UI } from "@/components/flightgame/theme";
 import { step } from "@/sim/aircraft/integrator";
 import { A320CEO_CFM56 } from "@/sim/aircraft/profiles/a320ceo-cfm56";
 import type { AircraftState } from "@/sim/aircraft/state";
 import { overspeedWarning, type OverspeedLimit } from "@/sim/aircraft/warnings";
 import { autoflightStep, type AutoflightContext, type AutoflightOutput } from "@/sim/autoflight/autoflight";
 import { flightGameStart, gameAutoflight, type GameStart } from "@/sim/headless/scenarios";
-import { CALM, parseWindText, windAt, windInit, type Turbulence, type WindState } from "@/sim/world/wind";
+import { R2D } from "@/sim/units";
+import { defaultILS } from "@/sim/world/ils";
+import { CALM, parseWindText, windAt, windInit, windText, type Turbulence, type WindState } from "@/sim/world/wind";
 
 // The free-flight game flies the A320 of the training session: slats and
 // flaps, gear, speedbrakes, reversers and autobrake.
 const AIRCRAFT = A320CEO_CFM56;
 
-const HUD_EVERY_N_FRAMES = 6; // ~10 Hz UI refresh on a 60 Hz physics loop
+// ~10 Hz redraw of the displays on a 60 Hz physics loop; the PFD's moving
+// parts move every frame (pfd/live.ts).
+const HUD_EVERY_N_FRAMES = 6;
 const SOUND_EVERY_N_FRAMES = 3; // 20 Hz sound updates
 // The speed trend arrow shows the airspeed's rate smoothed over about this
 // long, so it does not flick with every gust (estimate).
 const TREND_TAU_S = 1.5;
-const CODE_VERSION =
-  (Constants.expoConfig?.extra?.gitCommit as string | undefined) ?? "dev";
+// The runway, as on the setup screen.
+const RUNWAY_ID = String(Math.round((defaultILS.runwayCourseRad * R2D) / 10)).padStart(2, "0");
 
 type Hud = { pfd: PFDData; panel: PanelData };
-// What the displays show at time t (s); returns the FMA's memory of its
-// modes too (a new one is boxed for 10 s).
+// What the displays show at time t (s), with the heading unwrapped (see
+// pfd/live.ts); returns the FMA's memory of its modes too (a new one is
+// boxed for 10 s).
 function hudOf(
   s: AircraftState,
+  headingDeg: number,
   accelMs2: number,
   af: AutoflightOutput,
   ctx: AutoflightContext,
@@ -66,7 +75,10 @@ function hudOf(
 ): { hud: Hud; memory: FmaMemory } {
   const a = autoflightData(af, s, ctx.perf, memory, t);
   return {
-    hud: { pfd: { ...pfdData(AIRCRAFT, s, undefined, accelMs2), ...a.data }, panel: panelData(AIRCRAFT, s, overspeed) },
+    hud: {
+      pfd: { ...pfdData(AIRCRAFT, s, undefined, accelMs2), ...a.data, headingDeg },
+      panel: panelData(AIRCRAFT, s, overspeed),
+    },
     memory: a.memory,
   };
 }
@@ -90,6 +102,17 @@ const TABLET_PFD_SHARE_W = 0.48;
 const PAD = 4;
 const LIGHTS_GAP = 3; // between the L/G placard and the LDG GEAR lights
 const BEZEL = 5; // margin round the ECAM strip
+// Portrait: a slim bar over the PFD holds the runway, the wind and the game
+// buttons (sound, reset, close), so the instruments show only the
+// aircraft. In landscape, where height is short, the buttons stay in the
+// FMA's blank approach capability column.
+const BAR_H = 40;
+const BAR_H_TABLET = 48;
+const BAR_BUTTON = 30;
+const BAR_BUTTON_TABLET = 36;
+// The web page under the cockpit: no browser gestures (scroll, pinch zoom)
+// or text selection while the thumbs are on the controls.
+const NO_BROWSER_GESTURES = (Platform.OS === "web" ? { touchAction: "none", userSelect: "none" } : {}) as ViewStyle;
 
 // The pedestal's top edge, in the shadow of the instrument panel.
 const SHADE = {
@@ -99,7 +122,7 @@ const SHADE = {
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
-type StartParams = { dist?: string; angle?: string; side?: string; wind?: string; turb?: string };
+type StartParams = { dist?: string; angle?: string; side?: string; wind?: string; turb?: string; sens?: string };
 const TURBULENCE: Turbulence[] = ["NONE", "LIGHT", "MODERATE"];
 
 // The start from the route's parameters (dist, angle, side, and the tower's
@@ -130,10 +153,14 @@ export default function FlightGameScreen() {
   // The start chosen on the setup screen; without one, level at 3,000 ft on
   // the localizer, clean (headless twin: a320-game-approach). Ground
   // spoilers armed and autobrake LO either way.
-  const { dist, angle, side, wind, turb } = useLocalSearchParams<StartParams>();
+  const { dist, angle, side, wind, turb, sens } = useLocalSearchParams<StartParams>();
   const start = useMemo(() => parseStart({ dist, angle, side, wind, turb }), [dist, angle, side, wind, turb]);
+  const travelScale = TRAVEL_SCALE[parseSensitivity(sens)];
   const [first] = useState(() => flightGameStart(start));
+  // The state the levers were set up for, at the start and on reset.
+  const [lastStart, setLastStart] = useState(first);
   const stateRef = useRef<AircraftState>(first);
+  const headingRef = useRef(first.psi * R2D); // unwrapped
   // The autoflight: a raw-data approach until TOGA starts a go-around.
   const autoflight = useMemo(() => gameAutoflight(start), [start]);
   const afRef = useRef<AutoflightOutput>({ af: autoflight.af });
@@ -156,7 +183,14 @@ export default function FlightGameScreen() {
   const [muted, setMuted] = useState(false);
   const { update: updateSound, reset: resetSound } = useGameSound(AIRCRAFT, muted);
 
-  const [hud, setHud] = useState<Hud>(() => hudOf(first, 0, { af: autoflight.af }, autoflight.ctx, null, null, 0).hud);
+  const [hud, setHud] = useState<Hud>(
+    () => hudOf(first, first.psi * R2D, 0, { af: autoflight.af }, autoflight.ctx, null, null, 0).hud
+  );
+  // The PFD's moving parts: the last two steps' values, and what the
+  // display shows between them (see useGameLoop).
+  const [firstLive] = useState(() => pfdLive(first, first.psi * R2D, { af: autoflight.af }));
+  const liveRef = useRef({ prev: firstLive, cur: firstLive });
+  const live = useSharedValue<PfdLive>(firstLive);
 
   const onStickChange = useCallback((v: SidestickValue) => {
     stickRef.current = v;
@@ -210,12 +244,17 @@ export default function FlightGameScreen() {
         { groundElevM: 0, wind: air.air }
       );
       timeRef.current += dt;
+      headingRef.current = unwrapDeg(stateRef.current.psi * R2D, headingRef.current);
+      const l = liveRef.current;
+      l.prev = l.cur;
+      l.cur = pfdLive(stateRef.current, headingRef.current, af);
       overspeedRef.current = overspeedWarning(AIRCRAFT, stateRef.current, overspeedRef.current !== null);
       trendRef.current += (stateRef.current.vDot - trendRef.current) * (1 - Math.exp(-dt / TREND_TAU_S));
       frameCountRef.current = (frameCountRef.current + 1) % HUD_EVERY_N_FRAMES;
       if (frameCountRef.current === 0) {
         const h = hudOf(
           stateRef.current,
+          headingRef.current,
           trendRef.current,
           afRef.current,
           autoflight.ctx,
@@ -230,7 +269,14 @@ export default function FlightGameScreen() {
       if (soundCountRef.current === 0) {
         updateSound(stateRef.current, SOUND_EVERY_N_FRAMES * dt);
       }
-    }, [start, autoflight, updateSound])
+    }, [start, autoflight, updateSound]),
+    useCallback(
+      (alpha: number) => {
+        const l = liveRef.current;
+        live.set(lerpLive(l.prev, l.cur, alpha));
+      },
+      [live]
+    )
   );
 
   useEffect(() => {
@@ -241,6 +287,10 @@ export default function FlightGameScreen() {
   const onReset = useCallback(() => {
     const s = flightGameStart(start);
     stateRef.current = s;
+    headingRef.current = s.psi * R2D;
+    const l = pfdLive(s, headingRef.current, { af: autoflight.af });
+    liveRef.current = { prev: l, cur: l };
+    setLastStart(s);
     afRef.current = { af: autoflight.af };
     fmaRef.current = null;
     overspeedRef.current = null;
@@ -254,9 +304,12 @@ export default function FlightGameScreen() {
     gearRef.current = s.gearDown;
     setGearDown(s.gearDown);
     setControlsKey((k) => k + 1);
-    setHud(hudOf(s, 0, afRef.current, autoflight.ctx, null, null, 0).hud);
+    setHud(hudOf(s, headingRef.current, 0, afRef.current, autoflight.ctx, null, null, 0).hud);
     resetSound();
   }, [start, autoflight, resetSound]);
+
+  const onClose = useCallback(() => router.back(), [router]);
+  const onToggleSound = useCallback(() => setMuted((m) => !m), []);
 
   const onRootLayout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
@@ -269,13 +322,14 @@ export default function FlightGameScreen() {
   // the sidestick. Landscape: a square PFD in the middle, the same two
   // groups either side.
   const W = layout.w;
-  const H = layout.h;
-  const isLandscape = W > H;
+  const isLandscape = W > layout.h;
   // iPad (an iOS window at least 600 pt both ways): the same arrangement
   // with a smaller share for the PFD, a taller ECAM strip with its memos
   // and a larger sidestick. Narrow windows (Split View) and other
   // platforms keep the phone layout.
-  const tablet = Platform.OS === "ios" && Math.min(W, H) >= TABLET_MIN;
+  const tablet = Platform.OS === "ios" && Math.min(W, layout.h) >= TABLET_MIN;
+  const barH = isLandscape ? 0 : tablet ? BAR_H_TABLET : BAR_H;
+  const H = layout.h - barH;
   const pfdW = isLandscape ? Math.min(H, W * (tablet ? TABLET_PFD_SHARE_W : 0.6)) : W;
   const phone = !isLandscape && !tablet;
   const pfdH = isLandscape
@@ -297,7 +351,7 @@ export default function FlightGameScreen() {
   // LDG GEAR lights tucked under it); the rest is the sidestick's.
   const flapsW = Math.round(rightW * 0.57);
   const gearW = rightW - flapsW;
-  const placardH = gearPlacardHeight(gearW);
+  const placardH = gearPlacardHeight(gearW) + CAPTION_H;
   const lightsH = gearLightsHeight(gearW - 2 * PAD);
   const topH = Math.round(placardH + LIGHTS_GAP + lightsH);
   const stickZoneH = ctrlH - topH;
@@ -324,7 +378,8 @@ export default function FlightGameScreen() {
           height={pedH}
           onChange={onSpeedbrakeChange}
           onArm={onSpoilersArm}
-          armed={first.spoilersArmed}
+          armed={lastStart.spoilersArmed}
+          caption
         />
         <ThrustLever
           key={`thr${controlsKey}`}
@@ -333,7 +388,7 @@ export default function FlightGameScreen() {
           leverCl={AIRCRAFT.leverCl}
           leverMct={AIRCRAFT.leverMct}
           onChange={onThrustChange}
-          initial={thrustRef.current}
+          initial={lastStart.thrustCmd}
         />
       </View>
     </View>
@@ -346,7 +401,8 @@ export default function FlightGameScreen() {
           width={flapsW}
           height={topH}
           onChange={onFlapsChange}
-          initial={flapsRef.current}
+          initial={lastStart.flapsLever}
+          caption
         />
         <View style={{ width: gearW, height: topH }}>
           <GearLever
@@ -355,6 +411,7 @@ export default function FlightGameScreen() {
             down={gearDown}
             warning={hud.panel.gearNotDown}
             onChange={onGearChange}
+            caption
           />
           <View style={styles.lights}>
             <GearLights width={gearW - 2 * PAD} gearPos={hud.panel.gearPos} />
@@ -363,6 +420,7 @@ export default function FlightGameScreen() {
       </View>
       <Sidestick
         size={stickSize}
+        travelScale={travelScale}
         zoneWidth={rightW}
         zoneHeight={stickZoneH}
         onChange={onStickChange}
@@ -370,21 +428,25 @@ export default function FlightGameScreen() {
       />
     </View>
   );
-  // The buttons sit in the FMA's approach capability column (blank in the
-  // game; the last one shows the FDs and the A/THR), sized as for the
-  // narrower last column, 16.3% of the PFD's design width: reset and close,
-  // sound below.
-  const btn = clamp((0.163 * Math.min(pfdW, pfdH) - 15) / 2, 20, tablet ? 36 : 28);
-  const buttons = (
-    <GameButtons
-      size={btn}
-      muted={muted}
-      onReset={onReset}
-      onClose={() => router.back()}
-      onToggleSound={() => setMuted((m) => !m)}
-    />
+  // Portrait: the buttons in the top bar. Landscape: in the FMA's approach
+  // capability column (blank in the game; the last one shows the FDs and
+  // the A/THR), sized as for the narrower last column, 16.3% of the PFD's
+  // design width.
+  const btn = barH > 0 ? (tablet ? BAR_BUTTON_TABLET : BAR_BUTTON) : clamp((0.163 * Math.min(pfdW, pfdH) - 15) / 2, 20, 28);
+  const buttons = useMemo(
+    () => <GameButtons size={btn} muted={muted} onReset={onReset} onClose={onClose} onToggleSound={onToggleSound} />,
+    [btn, muted, onReset, onClose, onToggleSound]
   );
-  const version = <Text style={styles.codeVersion}>code {CODE_VERSION}</Text>;
+  const bar = (
+    <View style={[styles.bar, { height: barH }]}>
+      <Text style={styles.barTitle} numberOfLines={1}>
+        <Text style={styles.barRunway}>ILS {RUNWAY_ID}</Text>
+        {"   "}
+        {windText(start?.wind ?? CALM)}
+      </Text>
+      {buttons}
+    </View>
+  );
   const phonePedestal = (
     <>
       <View style={[styles.band, { height: bandH }]}>
@@ -399,7 +461,7 @@ export default function FlightGameScreen() {
             leverCl={AIRCRAFT.leverCl}
             leverMct={AIRCRAFT.leverMct}
             onChange={onThrustChange}
-            initial={thrustRef.current}
+            initial={lastStart.thrustCmd}
             stretch
           />
         </View>
@@ -411,26 +473,30 @@ export default function FlightGameScreen() {
               height={leversH - PAD}
               onChange={onSpeedbrakeChange}
               onArm={onSpoilersArm}
-              armed={first.spoilersArmed}
+              armed={lastStart.spoilersArmed}
+              caption
             />
             <FlapsLever
               key={`fl${controlsKey}`}
               width={colW}
               height={leversH - PAD}
               onChange={onFlapsChange}
-              initial={flapsRef.current}
+              initial={lastStart.flapsLever}
+              caption
             />
             <GearLever
               width={colW}
-              height={Math.min(leversH - PAD, gearPlacardHeight(colW))}
+              height={Math.min(leversH - PAD, gearPlacardHeight(colW) + CAPTION_H)}
               down={gearDown}
               warning={hud.panel.gearNotDown}
               onChange={onGearChange}
+              caption
             />
           </View>
           <View style={{ margin: STICK_MARGIN }}>
             <Sidestick
               size={Math.max(80, Math.min(panelW, panelH))}
+              travelScale={travelScale}
               zoneWidth={panelW}
               zoneHeight={panelH}
               onChange={onStickChange}
@@ -439,7 +505,6 @@ export default function FlightGameScreen() {
           </View>
         </View>
         <View pointerEvents="none" style={[styles.shade, SHADE]} />
-        {version}
       </View>
     </>
   );
@@ -449,36 +514,37 @@ export default function FlightGameScreen() {
       height={pfdH}
       layoutHeight={phone ? pfdH + bandH : undefined}
       data={hud.pfd}
+      live={live}
       leverMct={AIRCRAFT.leverMct}
-      corner={buttons}
+      corner={barH > 0 ? undefined : buttons}
     />
   );
 
   return (
     <SafeAreaView style={styles.safe}>
       <StatusBar hidden />
-      <View style={styles.root} onLayout={onRootLayout}>
+      <View style={[styles.root, NO_BROWSER_GESTURES]} onLayout={onRootLayout}>
         {W > 0 &&
           (isLandscape ? (
             <View style={[styles.row, styles.pedestal]}>
               {left}
               {pfd}
               {right}
-              {version}
             </View>
           ) : phone ? (
             <View style={styles.column}>
+              {bar}
               {pfd}
               {phonePedestal}
             </View>
           ) : (
             <View style={styles.column}>
+              {bar}
               {pfd}
               <View style={[styles.row, styles.pedestal, styles.divider]}>
                 {left}
                 {right}
                 <View pointerEvents="none" style={[styles.shade, SHADE]} />
-                {version}
               </View>
             </View>
           ))}
@@ -529,12 +595,21 @@ const styles = StyleSheet.create({
     marginTop: LIGHTS_GAP,
     alignItems: "center",
   },
-  codeVersion: {
-    position: "absolute",
-    right: 4,
-    bottom: 2,
-    color: "rgba(255,255,255,0.28)",
-    fontSize: 7,
-    fontFamily: "Courier",
+  bar: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingLeft: 12,
+    paddingRight: 4,
+    backgroundColor: UI.bar,
+  },
+  barTitle: {
+    flexShrink: 1,
+    color: UI.barText,
+    fontFamily: PFD_FONT,
+    fontSize: 13,
+  },
+  barRunway: {
+    color: COLORS.cyan,
   },
 });

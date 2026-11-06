@@ -5,6 +5,8 @@ import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, { useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 
+import { MOVING } from "@/components/flightgame/pfd/live";
+
 import PosterPart, { artFit, type Art, type Warp } from "./PosterPart";
 
 type Props = {
@@ -162,7 +164,7 @@ function ThrustLever({ width, height, leverCl, leverMct, onChange, initial = 0, 
         {({ s, left, top }) => (
           <>
             <Animated.View
-              style={[{ position: "absolute", left, top, width: art.w * s, height: art.h * sy }, leverStyle]}
+              style={[MOVING, { position: "absolute", left, top, width: art.w * s, height: art.h * sy }, leverStyle]}
             >
               <Image source={levers} resizeMode="stretch" style={{ width: "100%", height: "100%" }} />
             </Animated.View>

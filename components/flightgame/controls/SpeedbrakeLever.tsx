@@ -4,9 +4,13 @@
 // it steps into ARM, towards the GND SPLRS ARMED placard: the ground
 // spoilers are armed. Pushed back down it steps out of ARM, disarming them.
 import React, { useMemo, useRef, useState } from "react";
+import { View } from "react-native";
 import * as Haptics from "expo-haptics";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 
+import { COLORS } from "@/components/flightgame/theme";
+
+import Caption, { CAPTION_H } from "./Caption";
 import PosterPart, { artFit, type Art } from "./PosterPart";
 
 type Props = {
@@ -16,6 +20,7 @@ type Props = {
   onArm: (armed: boolean) => void; // ground spoilers
   initial?: number;
   armed?: boolean; // at the start
+  caption?: boolean; // the position in words under the lever (Caption.tsx)
 };
 
 // Poster pixels on the canvas: the knob's stem at RET, 1/2 and FULL (the
@@ -55,13 +60,22 @@ function feel(from: number, to: number) {
   else Haptics.selectionAsync().catch(() => {});
 }
 
-function SpeedbrakeLever({ width, height, onChange, onArm, initial = 0, armed = false }: Props) {
+// The caption: ARMED in green as the ECAM memo; extended (any amount, the
+// lever shows how far) in amber.
+function captionOf(v: number): { text: string; color: string } {
+  if (v === ARM) return { text: "ARMED", color: COLORS.green };
+  if (v <= 0) return { text: "RET", color: COLORS.white };
+  return { text: "SPD BRK", color: COLORS.amber };
+}
+
+function SpeedbrakeLever({ width, height, onChange, onArm, initial = 0, armed = false, caption = false }: Props) {
+  const artH = caption ? height - CAPTION_H : height;
   const start = armed ? ARM : initial;
   const [value, setValue] = useState(start);
   const valueRef = useRef(start);
   const startRef = useRef(start);
   const scaleRef = useRef(1);
-  scaleRef.current = artFit(ART, width, height).s;
+  scaleRef.current = artFit(ART, width, artH).s;
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
   const onArmRef = useRef(onArm);
@@ -90,9 +104,13 @@ function SpeedbrakeLever({ width, height, onChange, onArm, initial = 0, armed = 
     []
   );
 
+  const words = captionOf(value);
   return (
     <GestureDetector gesture={pan}>
-      <PosterPart width={width} height={height} art={ART} plate={plate} parts={[{ source: knob, shift: yAt(value) - RET_Y }]} />
+      <View style={{ width, height }}>
+        <PosterPart width={width} height={artH} art={ART} plate={plate} parts={[{ source: knob, shift: yAt(value) - RET_Y }]} />
+        {caption && <Caption text={words.text} color={words.color} />}
+      </View>
     </GestureDetector>
   );
 }

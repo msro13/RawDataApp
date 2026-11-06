@@ -1,0 +1,18 @@
+# Deploys the web version of the app (the flight game and the other
+# modules, as in a browser) to EAS Hosting, at the project's production URL
+# on expo.app. Needs no Apple account: open the URL in Safari on an iPhone
+# or iPad. Web uses the default screens, not the *.ios.tsx twins.
+# Manual only: start it with `eas workflow:run .eas/workflows/deploy-web.yml`
+# or from the Expo dashboard. The job exports the web bundle itself.
+name: Deploy web
+
+on:
+  workflow_dispatch: {}
+
+jobs:
+  deploy_web:
+    name: Deploy the web version
+    type: deploy
+    environment: production
+    params:
+      prod: true

@@ -1,9 +1,9 @@
 // Before the flight game: where to start the approach. The pilot picks the
 // distance on final where the aircraft joins the localizer (2–20 NM) and the
 // intercept angle (0°, established, to 90°) with the platform's own pickers,
-// the side to join from, the tower's wind and the turbulence; the navigation
-// display shows the result. The app opens here; the header's menu button
-// leads to the other modules.
+// the side to join from, the tower's wind and the turbulence, and the
+// sidestick's sensitivity; the navigation display shows the result. The app
+// opens here; the header's menu button leads to the other modules.
 import React, { useMemo, useState } from "react";
 import {
   LayoutChangeEvent,
@@ -16,9 +16,15 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Picker } from "@react-native-picker/picker";
+import Constants from "expo-constants";
 import { useRouter } from "expo-router";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 
+import {
+  DEFAULT_SENSITIVITY,
+  STICK_SENSITIVITIES,
+  type StickSensitivity,
+} from "@/components/flightgame/controls/sensitivity";
 import NavDisplay from "@/components/flightgame/setup/NavDisplay";
 import {
   DEFAULT_TURBULENCE,
@@ -35,6 +41,8 @@ import { M_TO_FT, NM_TO_M } from "@/sim/units";
 import { defaultILS } from "@/sim/world/ils";
 import { windText, type Turbulence } from "@/sim/world/wind";
 
+// The code the app was built from (app.config.js), to tell versions apart.
+const CODE_VERSION = (Constants.expoConfig?.extra?.gitCommit as string | undefined) ?? "dev";
 const DISTANCES = Array.from({ length: 19 }, (_, i) => i + 2); // 2–20 NM
 const ANGLES = Array.from({ length: 19 }, (_, i) => i * 5); // 0–90°
 const RUNWAY_ID = String(Math.round((defaultILS.runwayCourseRad * 180) / Math.PI / 10)).padStart(2, "0");
@@ -54,6 +62,38 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
+// A row of choices, one of them on.
+function Segment<T extends string>({
+  options,
+  value,
+  onChange,
+}: {
+  options: { value: T; label: string }[];
+  value: T;
+  onChange: (v: T) => void;
+}) {
+  return (
+    <View style={styles.segment}>
+      {options.map((o) => (
+        <Pressable
+          key={o.value}
+          style={({ pressed }) => [styles.segmentItem, value === o.value ? styles.segmentOn : pressed && styles.segmentPressed]}
+          onPress={() => onChange(o.value)}
+          accessibilityRole="button"
+          accessibilityState={{ selected: value === o.value }}
+        >
+          <Text style={[styles.segmentText, value === o.value && styles.segmentTextOn]}>{o.label}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+const SIDES: { value: GameStart["side"]; label: string }[] = [
+  { value: "L", label: "Left" },
+  { value: "R", label: "Right" },
+];
+
 export default function FlightSetupScreen() {
   const router = useRouter();
   const [dist, setDist] = useState(10);
@@ -61,6 +101,7 @@ export default function FlightSetupScreen() {
   const [side, setSide] = useState<GameStart["side"]>("R");
   const [windIndex, setWindIndex] = useState(DEFAULT_WIND);
   const [turbulence, setTurbulence] = useState<Turbulence>(DEFAULT_TURBULENCE);
+  const [sens, setSens] = useState<StickSensitivity>(DEFAULT_SENSITIVITY);
   const [chart, setChart] = useState({ w: 0, h: 0 });
 
   const wind = useMemo(() => ({ ...WIND_PRESETS[windIndex], turbulence }), [windIndex, turbulence]);
@@ -83,7 +124,7 @@ export default function FlightSetupScreen() {
   const play = () =>
     router.push({
       pathname: "/flightgame/play",
-      params: { dist: String(dist), angle: String(angle), side, wind: windText(wind), turb: turbulence },
+      params: { dist: String(dist), angle: String(angle), side, wind: windText(wind), turb: turbulence, sens },
     });
 
   return (
@@ -183,24 +224,12 @@ export default function FlightSetupScreen() {
 
         <View style={[styles.sideRow, angle === 0 && styles.disabled]} pointerEvents={angle === 0 ? "none" : "auto"}>
           <Text style={styles.fieldLabel}>JOIN FROM</Text>
-          <View style={styles.segment}>
-            {(["L", "R"] as const).map((s) => (
-              <Pressable
-                key={s}
-                style={({ pressed }) => [
-                  styles.segmentItem,
-                  side === s ? styles.segmentOn : pressed && styles.segmentPressed,
-                ]}
-                onPress={() => setSide(s)}
-                accessibilityRole="button"
-                accessibilityState={{ selected: side === s }}
-              >
-                <Text style={[styles.segmentText, side === s && styles.segmentTextOn]}>
-                  {s === "L" ? "Left" : "Right"}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
+          <Segment options={SIDES} value={side} onChange={setSide} />
+        </View>
+
+        <View style={styles.sideRow}>
+          <Text style={styles.fieldLabel}>STICK SENSITIVITY</Text>
+          <Segment options={STICK_SENSITIVITIES} value={sens} onChange={setSens} />
         </View>
 
         <View style={styles.summary}>
@@ -217,6 +246,7 @@ export default function FlightSetupScreen() {
           <MaterialIcons name="flight-land" size={22} color={UI.onAccent} />
           <Text style={styles.startText}>Start approach</Text>
         </Pressable>
+        <Text style={styles.code}>code {CODE_VERSION}</Text>
       </View>
     </SafeAreaView>
   );
@@ -332,7 +362,7 @@ const styles = StyleSheet.create({
     padding: 2,
   },
   segmentItem: {
-    paddingHorizontal: SPACING.lg + 2,
+    paddingHorizontal: SPACING.md + 2,
     paddingVertical: SPACING.sm,
     borderRadius: RADIUS.sm,
   },
@@ -390,5 +420,13 @@ const styles = StyleSheet.create({
     ...TYPE.button,
     color: UI.onAccent,
     letterSpacing: 0.3,
+  },
+  code: {
+    marginTop: -SPACING.xs,
+    textAlign: "center",
+    color: UI.label,
+    opacity: 0.6,
+    fontFamily: PFD_FONT,
+    fontSize: 10,
   },
 });
