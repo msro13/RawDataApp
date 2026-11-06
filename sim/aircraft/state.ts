@@ -43,6 +43,9 @@ export type AircraftState = {
   windN: number;
   windE: number;
   windU: number;
+  // rad/s, pitch rate of the pitch-rate law (profiles with pitchRateLaw;
+  // absent = 0, and absent from the others' states)
+  pitchRate?: number;
 
   // Systems. Profiles without a system keep its fields at their defaults
   // (clean, gear down, everything stowed).

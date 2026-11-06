@@ -9,8 +9,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { FT_TO_M, MS_TO_KT } from "../../units";
+import { FT_TO_M, MS_TO_KT, PHYS } from "../../units";
 import { casToTas, isa, tasToCas } from "../../world/atmosphere";
+import { aeroAt, aoaLimitsFor } from "../aero";
 import { leverForThrust, leverThrust } from "../engines";
 import * as fm from "../integrator";
 import { A350_900 } from "../profiles/a350-900";
@@ -25,6 +26,7 @@ import {
   fly as flyProfile,
   maxOf,
   meanOf,
+  minOf,
   pitchDeg,
   speedOnElevator,
   vsFpm,
@@ -369,6 +371,123 @@ describe("A320 performance", () => {
     const fl100 = climb(10_000);
     assert.ok(low > 2_300 && low < 3_300, `near SL ${low.toFixed(0)} fpm`);
     assert.ok(fl100 > 1_700 && fl100 < 2_600, `FL100 ${fl100.toFixed(0)} fpm`);
+  });
+});
+
+describe("A320 pitch law (C*)", () => {
+  // Level at 3,000 ft and 220 kt, clean: the flight game's start. Stick
+  // deflections are shares of the travel: 0.15 is about 10 dp of thumb on
+  // a phone (67 dp to the stop), 0.45 about 30 dp.
+  const start = () => trim({ altFt: 3_000, casKt: 220, mass: MLW_TYPICAL });
+  const pitchRate = (trace: Sample[], k: number) =>
+    (pitchDeg(trace[k].s) - pitchDeg(trace[k - 1].s)) / DT;
+  const aero = (s: AircraftState) => aeroAt(P, s, s.vTAS / isa(-s.z).a);
+  const qS = (s: AircraftState) => 0.5 * isa(-s.z).rho * s.vTAS ** 2 * P.S;
+  const nz = (s: AircraftState) =>
+    ((s.alpha - aero(s).alpha0) * aero(s).cla * qS(s)) / (s.mass * PHYS.g);
+  // α that flies the current path at 1 g at the current speed, °.
+  const alpha1g = (s: AircraftState) =>
+    deg(aero(s).alpha0 + (Math.cos(s.gamma) * s.mass * PHYS.g) / (qS(s) * aero(s).cla));
+
+  it("released after a pull, the attitude stays where the pilot left it", () => {
+    const { state, lever } = start();
+    const th0 = pitchDeg(state);
+    let rel: number | null = null;
+    const trace = fly(
+      state,
+      (t, s) => {
+        if (rel === null && pitchDeg(s) >= th0 + 10) rel = t;
+        return { stickX: 0, stickY: rel === null ? 0.6 : 0, thrust: lever };
+      },
+      12
+    );
+    assert.ok(rel !== null, "never reached +10°");
+    const thRel = pitchDeg(at(trace, rel!).s);
+    // No dip: the nose only goes on a little while the pitch rate dies away…
+    const low = minOf(window(trace, rel!, rel! + 6), (p) => pitchDeg(p.s));
+    assert.ok(low > thRel - 0.05, `dipped to ${low.toFixed(2)}° from ${thRel.toFixed(2)}°`);
+    const on = pitchDeg(at(trace, rel! + 1).s) - thRel;
+    assert.ok(on < 1, `${on.toFixed(2)}° on after the release`);
+    // …then rises only as much as the path, held while the speed decays,
+    // needs (no speed stability).
+    const a = at(trace, rel! + 1).s;
+    const b = at(trace, rel! + 6).s;
+    const rise = pitchDeg(b) - pitchDeg(a);
+    const needed = alpha1g(b) - alpha1g(a);
+    assert.ok(Math.abs(rise - needed) < 0.3, `nose up ${rise.toFixed(2)}° for ${needed.toFixed(2)}° of 1 g α`);
+    assert.ok(trace.every((p) => !p.s.alphaProt), "an ordinary pull stays out of α-prot");
+  });
+
+  it("a short blip keeps its attitude", () => {
+    const { state, lever } = start();
+    const trace = fly(state, (t) => ({ stickX: 0, stickY: t < 0.4 ? 0.45 : 0, thrust: lever }), 4);
+    const th0 = pitchDeg(state);
+    const peak = maxOf(window(trace, 0, 1.5), (p) => pitchDeg(p.s)) - th0;
+    const kept = pitchDeg(at(trace, 4).s) - th0;
+    assert.ok(peak > 0.5, `blip pitched ${peak.toFixed(2)}°`);
+    assert.ok(kept > 0.95 * peak, `kept ${kept.toFixed(2)}° of ${peak.toFixed(2)}°`);
+  });
+
+  it("near neutral the stick asks for gentle pitch rates, without a jump", () => {
+    const { state, lever } = start();
+    const held = (stickY: number) => {
+      const trace = fly(state, () => ({ stickX: 0, stickY, thrust: lever }), 2);
+      let peak = 0;
+      for (let k = 1; k < trace.length; k++) peak = Math.max(peak, pitchRate(trace, k));
+      return { now: pitchRate(trace, trace.length - 1), peak };
+    };
+    const [r10, r20, r30] = [0.15, 0.3, 0.45].map(held);
+    assert.ok(r10.now > 0.1 && r10.now < 0.4, `10 dp: ${r10.now.toFixed(2)} °/s`);
+    assert.ok(r20.now > 0.4 && r20.now < 1, `20 dp: ${r20.now.toFixed(2)} °/s`);
+    assert.ok(r30.now > 1 && r30.now < 1.8, `30 dp: ${r30.now.toFixed(2)} °/s`);
+    // The load-factor term quickens the onset; the old law jumped to 3–4
+    // times the steady rate.
+    assert.ok(r30.peak < 1.6 * r30.now, `30 dp: peak ${r30.peak.toFixed(2)} °/s`);
+  });
+
+  it("full aft still gives the 2.5 g of the clean limits where the wing has the lift", () => {
+    const { state, lever } = trim({ altFt: 10_000, casKt: 320, mass: MLW_TYPICAL });
+    const trace = fly(state, () => ({ stickX: 0, stickY: 1, thrust: lever }), 4);
+    const peak = maxOf(trace, (p) => nz(p.s));
+    assert.ok(peak > 2.35 && peak < 2.55, `${peak.toFixed(2)} g`);
+  });
+
+  it("α-prot is entered beyond α-prot, held stick-free and left with a push", () => {
+    const { state, lever } = start();
+    const lim = (s: AircraftState) => aoaLimitsFor(aero(s));
+    const run = (push: number) =>
+      fly(state, (t) => ({ stickX: 0, stickY: t < 4 ? 1 : t < 9 ? 0 : push, thrust: lever }), 11);
+    const firm = run(-0.6);
+    const k = firm.findIndex((p) => p.s.alphaProt);
+    assert.ok(k > 0, "full aft enters α-prot");
+    // The state at k comes from the step that started at k − 1.
+    assert.ok(firm[k - 1].s.alpha > lim(firm[k - 1].s).alphaProt, "only beyond α-prot");
+    const over = maxOf(firm, (p) => deg(p.s.alpha - lim(p.s).alphaMax));
+    assert.ok(over <= 0.01, `α ${over.toFixed(3)}° beyond α-max`);
+    assert.ok(window(firm, 4, 9).every((p) => p.s.alphaProt), "held with the stick free");
+    // FCOM: more than half travel forward exits at once, a light push after
+    // 0.5 s.
+    const exitAfter = (trace: Sample[]) => trace.find((p) => p.t > 9 && !p.s.alphaProt)!.t - 9;
+    assert.ok(exitAfter(firm) < 0.2, `half push: out after ${exitAfter(firm).toFixed(2)} s`);
+    const light = exitAfter(run(-0.1));
+    assert.ok(light >= 0.5 && light < 0.7, `light push: out after ${light.toFixed(2)} s`);
+  });
+
+  it("a 30° turn with the stick released holds altitude", () => {
+    const { state, lever } = start();
+    let rolled = false;
+    const trace = fly(
+      state,
+      (_t, s) => {
+        if (Math.abs(deg(s.phi)) >= 30) rolled = true;
+        return { stickX: rolled ? 0 : 0.6, stickY: 0, thrust: lever };
+      },
+      60
+    );
+    const loss = altFt(state) - minOf(trace, (p) => altFt(p.s));
+    const vs = vsFpm(at(trace, 60).s);
+    assert.ok(loss < 30, `altitude loss ${loss.toFixed(0)} ft`);
+    assert.ok(Math.abs(vs) < 50, `VS ${vs.toFixed(0)} fpm after 60 s`);
   });
 });
 
