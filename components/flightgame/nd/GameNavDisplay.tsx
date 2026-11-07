@@ -48,7 +48,10 @@ import type { GroundPt, NdRoute, ToWaypoint } from "./route";
 
 export type NdMode = "LS" | "NAV" | "ARC";
 export const ND_MODES: readonly NdMode[] = ["LS", "NAV", "ARC"];
-export const ND_RANGES: readonly number[] = [10, 20, 40];
+// The A320's 10, 20 and 40 NM, and 5 and 2.5 below them to zoom in on the
+// final approach (the user's choice; the aircraft's knob starts at 10).
+export const ND_RANGES: readonly number[] = [2.5, 5, 10, 20, 40];
+export const ND_DEFAULT_RANGE = 10;
 
 // What the text and the needles show, refreshed with the other displays.
 export type NdData = {
@@ -328,7 +331,8 @@ const Rings = React.memo(function Rings({ k, cx, cy, R, rangeNm, rose }: { k: nu
   const parts: React.ReactNode[] = [];
   if (rose) {
     parts.push(<Arc key="r" k={k} cx={cx} cy={cy} r={R / 2} half={180} dash={18} gap={11} w={4} color={C.white} />);
-    for (const a of [-45, 45]) {
+    // Labelled where it reads cleanly: 1.25, not 0.625.
+    for (const a of Number.isInteger((rangeNm / 4) * 100) ? [-45, 45] : []) {
       const p = polar(cx, cy, R / 2 - 38, a);
       parts.push(<Label key={`l${a}`} k={k} x={p.x} y={p.y} align="center" spans={[[fmtNm(rangeNm / 4), C.cyan, 30]]} />);
     }
@@ -337,7 +341,9 @@ const Rings = React.memo(function Rings({ k, cx, cy, R, rangeNm, rose }: { k: nu
   for (let i = 1; i <= 3; i++) {
     const r = (R * i) / 4;
     parts.push(<Arc key={`ring${i}`} k={k} cx={cx} cy={cy} r={r} half={RING_HALF} dash={18} gap={11} w={4} color={C.white} />);
-    if (i > 1) {
+    // The half and three-quarter rings labelled (the latter only where it
+    // reads cleanly: 7.5, not 1.875).
+    if (i === 2 || (i === 3 && Number.isInteger(((rangeNm * i) / 4) * 2))) {
       for (const a of [-60, 60]) {
         const p = polar(cx, cy, r - 38, a);
         parts.push(<Label key={`l${i}${a}`} k={k} x={p.x} y={p.y} align="center" spans={[[fmtNm((rangeNm * i) / 4), C.cyan, 30]]} />);
@@ -476,9 +482,15 @@ export default function GameNavDisplay({ width, height, mode, rangeNm, live, dat
           <View style={{ position: "absolute", left: 0, top: MAP_TOP * k, width: w * k, height: (h - MAP_TOP) * k, overflow: "hidden" }}>
             <View style={{ position: "absolute", left: 0, top: -MAP_TOP * k, width: w * k, height: h * k }}>
               <Rings k={k} cx={cx} cy={cy} R={R} rangeNm={rangeNm} rose={rose} />
-              <MapSlide k={k} cx={cx} cy={cy} s={s} origin={route.threshold} live={live}>
-                <MapLayer k={k} route={route} s={s} toId={data.to?.id} live={live} />
-              </MapSlide>
+              {/* Inside the compass circle only: at a short range the route
+                  beyond it would cross the compass's numbers. */}
+              <View
+                style={{ position: "absolute", left: (cx - R) * k, top: (cy - R) * k, width: 2 * R * k, height: 2 * R * k, borderRadius: R * k, overflow: "hidden" }}
+              >
+                <MapSlide k={k} cx={R} cy={R} s={s} origin={route.threshold} live={live}>
+                  <MapLayer k={k} route={route} s={s} toId={data.to?.id} live={live} />
+                </MapSlide>
+              </View>
             </View>
           </View>
         )}

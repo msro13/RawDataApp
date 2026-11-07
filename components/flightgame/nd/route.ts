@@ -121,13 +121,3 @@ export function toWaypoint(route: NdRoute, s: AircraftState, ils: RunwayILS = de
   const de = wp.at.e - s.y;
   return { id: wp.id, brgDeg: ((Math.atan2(de, dn) * R2D) % 360 + 360) % 360, distNm: Math.hypot(dn, de) / NM_TO_M };
 }
-
-// The smallest range that shows the runway from the start.
-export function defaultRangeNm(route: NdRoute, ranges: readonly number[]): number {
-  const far = Math.max(
-    ...[route.threshold, route.runwayEnd, ...route.waypoints.map((w) => w.at)].map(
-      (p) => Math.hypot(p.n - route.path[0].n, p.e - route.path[0].e) / NM_TO_M
-    )
-  );
-  return ranges.find((r) => r >= far) ?? ranges[ranges.length - 1];
-}

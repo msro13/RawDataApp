@@ -10,7 +10,10 @@ import * as Haptics from "expo-haptics";
 import { PFD_FONT_BOLD, UI } from "@/components/flightgame/theme";
 import { POSTER_PLATE } from "@/components/flightgame/controls/PosterPart";
 
-const SPREAD_DEG = 50; // between two positions of a knob
+// Between two positions of a knob, the positions spread over at most
+// SWEEP_DEG.
+const SPREAD_DEG = 50;
+const SWEEP_DEG = 170;
 const REACH = 1.25; // from the knob's centre to its legends, in diameters
 
 type KnobProps<T> = {
@@ -24,9 +27,11 @@ type KnobProps<T> = {
 
 function Knob<T>({ size, title, positions, value, label, onChange }: KnobProps<T>) {
   const at = Math.max(0, positions.indexOf(value));
-  const angle = (i: number) => (i - (positions.length - 1) / 2) * SPREAD_DEG;
+  const spread = Math.min(SPREAD_DEG, SWEEP_DEG / Math.max(1, positions.length - 1));
+  const angle = (i: number) => (i - (positions.length - 1) / 2) * spread;
   const reach = size * REACH;
-  const legendW = size * 0.9; // no wider than the gap between two legends
+  // No wider than the gap between two legends.
+  const legendW = Math.min(0.9 * size, 1.9 * reach * Math.sin(((spread / 2) * Math.PI) / 180));
   const box = 2 * reach + 2 * size; // wide enough for the outer legends
   const set = (v: T) => {
     if (v === value) return;

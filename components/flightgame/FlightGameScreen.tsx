@@ -11,11 +11,13 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useSharedValue } from "react-native-reanimated";
+import Animated, { SlideInLeft, SlideInRight, SlideOutLeft, SlideOutRight, useSharedValue } from "react-native-reanimated";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
 
 import { CAPTION_H } from "@/components/flightgame/controls/Caption";
 import FlapsLever from "@/components/flightgame/controls/FlapsLever";
 import GameButtons from "@/components/flightgame/GameButtons";
+import PageDots, { type DisplayPage } from "@/components/flightgame/PageDots";
 import GearLever, {
   GearLights,
   gearLightsHeight,
@@ -30,8 +32,14 @@ import SpeedbrakeLever, { speedbrakeLeverHeight } from "@/components/flightgame/
 import ThrustLever, { thrustLeverHeight } from "@/components/flightgame/controls/ThrustLever";
 import { EcamStrip, panelData, type PanelData } from "@/components/flightgame/Ecam";
 import EfisPanel from "@/components/flightgame/nd/EfisPanel";
-import GameNavDisplay, { ND_MODES, ND_RANGES, type NdData, type NdMode } from "@/components/flightgame/nd/GameNavDisplay";
-import { defaultRangeNm, ndRoute, toWaypoint, type NdRoute } from "@/components/flightgame/nd/route";
+import GameNavDisplay, {
+  ND_DEFAULT_RANGE,
+  ND_MODES,
+  ND_RANGES,
+  type NdData,
+  type NdMode,
+} from "@/components/flightgame/nd/GameNavDisplay";
+import { ndRoute, toWaypoint, type NdRoute } from "@/components/flightgame/nd/route";
 import { lerpLive, unwrapDeg, type PfdLive } from "@/components/flightgame/pfd/live";
 import PFD, { type PFDData } from "@/components/flightgame/pfd/PFD";
 import { useGameLoop } from "@/components/flightgame/useGameLoop";
@@ -135,9 +143,14 @@ const BAR_H = 40;
 const BAR_H_TABLET = 48;
 const BAR_BUTTON = 30;
 const BAR_BUTTON_TABLET = 36;
-// The ND (with its EFIS knobs under it) takes the PFD's place at a tap of
-// the swap button; in a landscape window wide enough for both at this size
+// The ND (with its EFIS knobs under it) takes the PFD's place, and back, at
+// a swipe across the display (decided 7 Nov 2026, the user: a swipe either
+// way, no button), sliding in from the side the finger left; page dots
+// show which is up. In a landscape window wide enough for both at this size
 // or more beside the controls, the two show side by side.
+const SWIPE_PX = 50; // a swipe this far, or
+const SWIPE_SPEED = 500; // this fast (px/s), turns the page
+const SLIDE_MS = 220;
 const SIDE_BY_SIDE_MIN = 360;
 const SIDE_GROUPS_MIN = 0.34; // of the width, for the two groups of controls
 // The web page under the cockpit: no browser gestures (scroll, pinch zoom)
@@ -206,9 +219,12 @@ export default function FlightGameScreen() {
     () => ndRoute(first, start?.distNm, start ? gameStartPlan(start).groundSpeedKt : groundSpeed(first) * MS_TO_KT, RUNWAY_ID),
     [first, start]
   );
-  const [display, setDisplay] = useState<"PFD" | "ND">("PFD");
+  const [display, setDisplay] = useState<DisplayPage>("PFD");
+  // Where the next page comes from: "left" a swipe to the left (it comes in
+  // from the right).
+  const [slide, setSlide] = useState<"left" | "right">("left");
   const [ndMode, setNdMode] = useState<NdMode>("ARC");
-  const [ndRange, setNdRange] = useState(() => defaultRangeNm(route, ND_RANGES));
+  const [ndRange, setNdRange] = useState(ND_DEFAULT_RANGE);
   const thrustRef = useRef<number>(first.thrustCmd);
   const flapsRef = useRef(first.flapsLever);
   const speedbrakeRef = useRef(0);
@@ -357,7 +373,30 @@ export default function FlightGameScreen() {
 
   const onClose = useCallback(() => router.back(), [router]);
   const onToggleSound = useCallback(() => setMuted((m) => !m), []);
-  const onToggleDisplay = useCallback(() => setDisplay((d) => (d === "PFD" ? "ND" : "PFD")), []);
+  // The way the pages slide is set a frame before the page turns, so the
+  // page leaving has it too.
+  const turnPage = useCallback((to: DisplayPage, dir: "left" | "right") => {
+    setSlide(dir);
+    requestAnimationFrame(() => setDisplay(to));
+  }, []);
+  const onPickPage = useCallback(
+    (p: DisplayPage) => {
+      if (p !== display) turnPage(p, p === "ND" ? "left" : "right");
+    },
+    [display, turnPage]
+  );
+  const swipe = useMemo(
+    () =>
+      Gesture.Pan()
+        .runOnJS(true)
+        .activeOffsetX([-20, 20])
+        .failOffsetY([-25, 25])
+        .onEnd((e) => {
+          if (Math.abs(e.translationX) < SWIPE_PX && Math.abs(e.velocityX) < SWIPE_SPEED) return;
+          turnPage(display === "PFD" ? "ND" : "PFD", e.translationX < 0 ? "left" : "right");
+        }),
+    [display, turnPage]
+  );
 
   const onRootLayout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
@@ -489,18 +528,16 @@ export default function FlightGameScreen() {
   // design width.
   const btn = barH > 0 ? (tablet ? BAR_BUTTON_TABLET : BAR_BUTTON) : clamp((0.163 * Math.min(pfdW, pfdH) - 15) / 2, 20, 28);
   const buttons = useMemo(
-    () => (
-      <GameButtons
-        size={btn}
-        muted={muted}
-        onReset={onReset}
-        onClose={onClose}
-        onToggleSound={onToggleSound}
-        display={display}
-        onToggleDisplay={sideBySide ? undefined : onToggleDisplay}
-      />
-    ),
-    [btn, muted, onReset, onClose, onToggleSound, display, sideBySide, onToggleDisplay]
+    () => <GameButtons size={btn} muted={muted} onReset={onReset} onClose={onClose} onToggleSound={onToggleSound} />,
+    [btn, muted, onReset, onClose, onToggleSound]
+  );
+  const dots = sideBySide ? null : <PageDots page={display} onPick={onPickPage} />;
+  // Landscape: the buttons and the dots in the PFD's corner, or under the ND.
+  const corner = (
+    <View style={styles.corner}>
+      {buttons}
+      {dots}
+    </View>
   );
   const bar = (
     <View style={[styles.bar, { height: barH }]}>
@@ -509,6 +546,9 @@ export default function FlightGameScreen() {
         {"   "}
         {windText(start?.wind ?? CALM)}
       </Text>
+      <View pointerEvents="box-none" style={styles.barDots}>
+        {dots}
+      </View>
       {buttons}
     </View>
   );
@@ -581,7 +621,7 @@ export default function FlightGameScreen() {
       data={hud.pfd}
       live={live}
       leverMct={AIRCRAFT.leverMct}
-      corner={barH > 0 ? undefined : buttons}
+      corner={barH > 0 ? undefined : sideBySide ? buttons : corner}
     />
   );
   // The ND in the PFD's box, its EFIS knobs under it; in landscape with no
@@ -608,7 +648,7 @@ export default function FlightGameScreen() {
         rangeNm={ndRange}
         onRange={setNdRange}
       >
-        {barH === 0 && !sideBySide ? buttons : null}
+        {barH === 0 && !sideBySide ? corner : null}
       </EfisPanel>
     </View>
   );
@@ -618,10 +658,19 @@ export default function FlightGameScreen() {
       {pfdView}
       {ndView}
     </View>
-  ) : display === "ND" ? (
-    ndView
   ) : (
-    pfdView
+    <GestureDetector gesture={swipe}>
+      <View style={{ width: pfdW, height: pfdH, overflow: "hidden", backgroundColor: COLORS.black }}>
+        <Animated.View
+          key={display}
+          entering={(slide === "left" ? SlideInRight : SlideInLeft).duration(SLIDE_MS)}
+          exiting={(slide === "left" ? SlideOutLeft : SlideOutRight).duration(SLIDE_MS)}
+          style={styles.page}
+        >
+          {display === "ND" ? ndView : pfdView}
+        </Animated.View>
+      </View>
+    </GestureDetector>
   );
 
   return (
@@ -677,6 +726,24 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     backgroundColor: COLORS.black,
+  },
+  page: {
+    position: "absolute",
+    left: 0,
+    top: 0,
+  },
+  corner: {
+    alignItems: "center",
+    gap: 2,
+  },
+  barDots: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    top: 0,
+    bottom: 0,
+    alignItems: "center",
+    justifyContent: "center",
   },
   pedestal: {
     flex: 1,

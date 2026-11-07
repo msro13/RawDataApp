@@ -24,7 +24,8 @@ export type Span = [text: string, color: string, size: number];
 
 export const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 export const wrap360 = (d: number) => ((d % 360) + 360) % 360;
-export const fmtNm = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
+// 10, 2.5, 1.25: up to two decimals, no trailing zeros.
+export const fmtNm = (v: number) => String(Number(v.toFixed(2)));
 export const hhmm = (t: number) => {
   const d = new Date(t);
   return `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
