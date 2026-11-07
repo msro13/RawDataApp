@@ -16,11 +16,29 @@
 // Plain views only, like the PFD (see pfd/prims.tsx). Design units: the
 // display is at least 1000 wide, sized after the photo; k converts them to
 // pixels.
-import React, { useEffect, useState } from "react";
-import { Text, View } from "react-native";
+import React from "react";
+import { View } from "react-native";
 
-import { Box, Poly, Seg, tightenDots } from "@/components/flightgame/pfd/prims";
-import { COLORS, LINE_EM, PFD_FONT } from "@/components/flightgame/theme";
+import {
+  Aircraft,
+  Arc,
+  Circle,
+  clamp,
+  clipLine,
+  DashedLine,
+  Diamond,
+  fmtNm,
+  hhmm,
+  Label,
+  ND_COLORS as C,
+  polar,
+  useNow,
+  WindArrow,
+  wrap360,
+  type Pt,
+  type Span,
+} from "@/components/flightgame/nd/draw";
+import { Box, Poly, Seg } from "@/components/flightgame/pfd/prims";
 import { INTERCEPT_LEAD_NM, type GameStart, type GameStartPlan } from "@/sim/headless/scenarios";
 import { D2R, KT_TO_MS, M_TO_FT, MS_TO_KT, NM_TO_M, PHYS, R2D } from "@/sim/units";
 import { defaultILS } from "@/sim/world/ils";
@@ -44,15 +62,6 @@ type Props = {
 const ZOOM_MIN_W = 860;
 const ILS_MIN_X = 385;
 
-const C = {
-  white: COLORS.white,
-  green: COLORS.green,
-  cyan: COLORS.cyan,
-  magenta: COLORS.magenta,
-  yellow: COLORS.yellow,
-  vd: "#38424c", // the vertical display's background
-};
-
 const RANGES = [10, 20, 40]; // NM
 const RUNWAY_NM = 1.6; // about 3 km
 const TURN_BANK_DEG = 25; // the turn onto the localizer
@@ -72,31 +81,6 @@ const EDGE_R = 18;
 // The VD's height scale, feet.
 const VD_FT_MIN = -300;
 const VD_FT_MAX = 4000;
-
-type Pt = { x: number; y: number };
-type Span = [text: string, color: string, size: number];
-
-const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
-const wrap360 = (d: number) => ((d % 360) + 360) % 360;
-const fmtNm = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
-const hhmm = (t: number) => {
-  const d = new Date(t);
-  return `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
-};
-
-// A point r from (cx, cy), a degrees clockwise from straight up.
-function polar(cx: number, cy: number, r: number, a: number): Pt {
-  return { x: cx + r * Math.sin(a * D2R), y: cy - r * Math.cos(a * D2R) };
-}
-
-function useNow(everyMs: number): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), everyMs);
-    return () => clearInterval(id);
-  }, [everyMs]);
-  return now;
-}
 
 // ---- The route ----
 
@@ -265,236 +249,7 @@ function rangeFor(route: Route, L: Layout): number {
   return RANGES.find(fits) ?? RANGES[RANGES.length - 1];
 }
 
-// The part of the line a–b inside the box (Liang–Barsky), if any.
-function clipLine(a: Pt, b: Pt, x0: number, y0: number, x1: number, y1: number): [Pt, Pt] | undefined {
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
-  let t0 = 0;
-  let t1 = 1;
-  for (const [p, q] of [
-    [-dx, a.x - x0],
-    [dx, x1 - a.x],
-    [-dy, a.y - y0],
-    [dy, y1 - a.y],
-  ]) {
-    if (p === 0) {
-      if (q < 0) return undefined;
-      continue;
-    }
-    const t = q / p;
-    if (p < 0) t0 = Math.max(t0, t);
-    else t1 = Math.min(t1, t);
-    if (t0 > t1) return undefined;
-  }
-  return [
-    { x: a.x + t0 * dx, y: a.y + t0 * dy },
-    { x: a.x + t1 * dx, y: a.y + t1 * dy },
-  ];
-}
-
 // ---- Drawing ----
-
-// One line of text in the cockpit font, vertically centred on y, in spans
-// of their own colour and size on a common baseline; turned by `rotate`
-// degrees about its centre.
-function Label({
-  k,
-  x,
-  y,
-  align = "left",
-  rotate,
-  spans,
-}: {
-  k: number;
-  x: number;
-  y: number;
-  align?: "left" | "center" | "right";
-  rotate?: number;
-  spans: Span[];
-}) {
-  const size = Math.max(...spans.map((s) => s[2]));
-  // Generous box: B612 Mono advances 0.635 em per character.
-  const w = spans.reduce((sum, [t, , s]) => sum + t.length * 0.7 * s, 0) + 0.4 * size;
-  const lh = size * LINE_EM;
-  const left = align === "left" ? x : align === "right" ? x - w : x - w / 2;
-  return (
-    <Text
-      numberOfLines={1}
-      allowFontScaling={false}
-      style={{
-        position: "absolute",
-        left: left * k,
-        top: (y - lh / 2) * k,
-        width: w * k,
-        height: lh * k,
-        fontFamily: PFD_FONT,
-        fontSize: size * k,
-        lineHeight: lh * k,
-        textAlign: align,
-        includeFontPadding: false,
-        // Always a transform, never undefined: a compass number that comes
-        // level (the heading on a ten) would otherwise go from a rotation to
-        // undefined, which React Native's dev build passes to processTransform
-        // as null and throws "Cannot read property 'forEach' of null".
-        transform: [{ rotate: `${rotate ?? 0}deg` }],
-      }}
-    >
-      {spans.map(([t, color, s], i) => (
-        <Text key={i} style={{ color, fontSize: s * k }}>
-          {tightenDots(t, -0.17 * s * k, ".:")}
-        </Text>
-      ))}
-    </Text>
-  );
-}
-
-// An arc of radius r round (cx, cy), `half` degrees each side of straight
-// up: solid, or dashed symmetrically about the middle.
-function Arc({
-  k,
-  cx,
-  cy,
-  r,
-  half,
-  w,
-  color,
-  dash,
-  gap = 0,
-}: {
-  k: number;
-  cx: number;
-  cy: number;
-  r: number;
-  half: number;
-  w: number;
-  color: string;
-  dash?: number;
-  gap?: number;
-}) {
-  const span = 2 * half * D2R * r; // length
-  const parts: [number, number][] = []; // from, to: design units along the arc
-  if (dash === undefined) {
-    const n = Math.max(4, Math.ceil(half)); // a chord every 2°
-    for (let i = 0; i < n; i++) parts.push([(span * i) / n, (span * (i + 1)) / n]);
-  } else {
-    const n = Math.floor((span + gap) / (dash + gap));
-    const pad = (span - (n * (dash + gap) - gap)) / 2;
-    for (let i = 0; i < n; i++) parts.push([pad + i * (dash + gap), pad + i * (dash + gap) + dash]);
-  }
-  return (
-    <>
-      {parts.map(([s0, s1], i) => {
-        const a = polar(cx, cy, r, -half + (s0 / r) * R2D);
-        const b = polar(cx, cy, r, -half + (s1 / r) * R2D);
-        return <Seg key={i} k={k} x1={a.x} y1={a.y} x2={b.x} y2={b.y} w={w} color={color} />;
-      })}
-    </>
-  );
-}
-
-function DashedLine({
-  k,
-  a,
-  b,
-  dash,
-  gap,
-  w,
-  color,
-}: {
-  k: number;
-  a: Pt;
-  b: Pt;
-  dash: number;
-  gap: number;
-  w: number;
-  color: string;
-}) {
-  const len = Math.hypot(b.x - a.x, b.y - a.y);
-  if (len < 1) return null;
-  const ux = (b.x - a.x) / len;
-  const uy = (b.y - a.y) / len;
-  const n = Math.ceil(len / (dash + gap));
-  return (
-    <>
-      {Array.from({ length: n }, (_, i) => {
-        const s0 = i * (dash + gap);
-        const s1 = Math.min(len, s0 + dash);
-        return (
-          <Seg key={i} k={k} x1={a.x + ux * s0} y1={a.y + uy * s0} x2={a.x + ux * s1} y2={a.y + uy * s1} w={w} color={color} />
-        );
-      })}
-    </>
-  );
-}
-
-function Diamond({ k, x, y, r, w = 3.5, color }: { k: number; x: number; y: number; r: number; w?: number; color: string }) {
-  return (
-    <Poly
-      k={k}
-      pts={[
-        [x, y - r],
-        [x + r * 0.8, y],
-        [x, y + r],
-        [x - r * 0.8, y],
-      ]}
-      w={w}
-      color={color}
-    />
-  );
-}
-
-function Circle({ k, x, y, r, w, color }: { k: number; x: number; y: number; r: number; w: number; color: string }) {
-  return (
-    <View
-      pointerEvents="none"
-      style={{
-        position: "absolute",
-        left: (x - r) * k,
-        top: (y - r) * k,
-        width: 2 * r * k,
-        height: 2 * r * k,
-        borderRadius: r * k,
-        borderWidth: w * k,
-        borderColor: color,
-      }}
-    />
-  );
-}
-
-// The own-aircraft symbol, yellow, its reference where the wings cross the
-// fuselage.
-// The wind arrow, pointing where the wind blows, `a` degrees clockwise from
-// straight up (the heading).
-function WindArrow({ k, x, y, a }: { k: number; x: number; y: number; a: number }) {
-  const L = 30; // half length
-  return (
-    <View
-      pointerEvents="none"
-      style={{
-        position: "absolute",
-        left: (x - L) * k,
-        top: (y - L) * k,
-        width: 2 * L * k,
-        height: 2 * L * k,
-        transform: [{ rotate: `${a}deg` }],
-      }}
-    >
-      <Seg k={k} x1={L} y1={2 * L - 2} x2={L} y2={4} w={4} color={C.green} />
-      <Seg k={k} x1={L} y1={2} x2={L - 11} y2={17} w={4} color={C.green} />
-      <Seg k={k} x1={L} y1={2} x2={L + 11} y2={17} w={4} color={C.green} />
-    </View>
-  );
-}
-
-function Aircraft({ k, x, y }: { k: number; x: number; y: number }) {
-  return (
-    <>
-      <Box k={k} x={x - 48} y={y - 4} w={96} h={8} fill={C.yellow} />
-      <Box k={k} x={x - 4} y={y - 34} w={8} h={96} fill={C.yellow} />
-      <Box k={k} x={x - 19} y={y + 44} w={38} h={7.5} fill={C.yellow} />
-    </>
-  );
-}
 
 type Rect = { x0: number; x1: number; y0: number; y1: number };
 const overlaps = (a: Rect, b: Rect) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;

@@ -41,6 +41,23 @@ export const UI = {
   stickGuide: "rgba(255, 255, 255, 0.14)", // the sidestick panel's crosshair
   bar: "#000000", // the game's top bar
   barText: "#8b98a8",
+  knob: "#1b2026", // the EFIS knobs under the ND
+  knobEdge: "#56616c",
+};
+
+// The windshield's outside view (outside/scene.ts): a day sky, grass, the
+// runway and its markings, its lights, the fog and the cloud.
+export const OUTSIDE = {
+  skyTop: "#3f78c0",
+  skyHorizon: "#b7cadb",
+  overcast: "#8e969e",
+  fog: "#b3b9bf",
+  ground: "#4f5d45",
+  runway: "#3a3d42",
+  marking: "#e8ebee",
+  lightWhite: "#fff6dc",
+  lightGreen: "#5cff7c",
+  lightRed: "#ff3b2f",
 };
 
 // A colour (#rrggbb) at the given opacity: unlit lights, glows.

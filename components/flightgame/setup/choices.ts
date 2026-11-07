@@ -12,7 +12,15 @@ import type { GameStart } from "@/sim/headless/scenarios";
 import { windText, type Turbulence } from "@/sim/world/wind";
 
 import { readSaved, writeSaved } from "./store";
-import { DEFAULT_TURBULENCE, DEFAULT_WIND, TURBULENCE, WIND_PRESETS } from "./weather";
+import {
+  DEFAULT_TURBULENCE,
+  DEFAULT_VISIBILITY,
+  DEFAULT_WIND,
+  parseVisibility,
+  TURBULENCE,
+  WIND_PRESETS,
+  type Visibility,
+} from "./weather";
 
 export type SetupChoices = {
   dist: number; // NM on final where the aircraft joins the localizer, 2–20
@@ -20,6 +28,7 @@ export type SetupChoices = {
   side: GameStart["side"];
   windIndex: number; // in WIND_PRESETS
   turbulence: Turbulence;
+  visibility: Visibility; // and the cloud base
   sens: StickSensitivity;
 };
 
@@ -29,6 +38,7 @@ export const DEFAULT_CHOICES: SetupChoices = {
   side: "R",
   windIndex: DEFAULT_WIND,
   turbulence: DEFAULT_TURBULENCE,
+  visibility: DEFAULT_VISIBILITY,
   sens: DEFAULT_SENSITIVITY,
 };
 
@@ -59,6 +69,7 @@ function loadChoices(): SetupChoices | null {
       side: o.side === "L" ? "L" : "R",
       windIndex: windIndex >= 0 ? windIndex : DEFAULT_CHOICES.windIndex,
       turbulence: TURBULENCE.find((t) => t.value === o.turbulence)?.value ?? DEFAULT_CHOICES.turbulence,
+      visibility: parseVisibility(o.visibility),
       sens: parseSensitivity(o.sens),
     };
   } catch {
@@ -76,6 +87,7 @@ export function saveChoices(c: SetupChoices): void {
       side: c.side,
       wind: windText(WIND_PRESETS[c.windIndex] ?? WIND_PRESETS[DEFAULT_WIND]),
       turbulence: c.turbulence,
+      visibility: c.visibility,
       sens: c.sens,
     })
   );
@@ -88,5 +100,6 @@ export const startParams = (c: SetupChoices) => ({
   side: c.side,
   wind: windText(WIND_PRESETS[c.windIndex] ?? WIND_PRESETS[DEFAULT_WIND]),
   turb: c.turbulence,
+  vis: c.visibility,
   sens: c.sens,
 });
