@@ -1,7 +1,7 @@
 // The approach setup as a few quick questions, shown until a first approach
 // has been set up (choices.ts saves them): where to join the localizer, at
 // what angle, from which side (not asked when established), the tower's
-// wind and the turbulence. One question at a time, answered with a tap that
+// wind, the turbulence, and the visibility with the cloud base. One question at a time, answered with a tap that
 // moves on to the next; the navigation display above shows the approach as
 // it takes shape. Then a Ready card: start the approach, or fine-tune it on
 // the full setup screen. The stick sensitivity keeps its setting (Low by
@@ -29,7 +29,7 @@ import { windComponents } from "@/sim/world/wind";
 
 import type { SetupChoices } from "./choices";
 import { planText, RUNWAY_COURSE_DEG, RUNWAY_ID, weatherText, whereText } from "./describe";
-import { TURBULENCE, WIND_PRESETS, windLabel } from "./weather";
+import { TURBULENCE, VISIBILITY, visibilityText, WIND_PRESETS, windLabel } from "./weather";
 
 type Props = {
   initial: SetupChoices;
@@ -39,14 +39,19 @@ type Props = {
   onMenu: () => void;
 };
 
-type Step = "dist" | "angle" | "side" | "wind" | "turbulence" | "ready";
-const ORDER: Step[] = ["dist", "angle", "side", "wind", "turbulence", "ready"];
+type Step = "dist" | "angle" | "side" | "wind" | "turbulence" | "visibility" | "ready";
+const ORDER: Step[] = ["dist", "angle", "side", "wind", "turbulence", "visibility", "ready"];
 // Established on the localizer (0°) there is no side to join from.
 const stepsFor = (angle: number) => ORDER.filter((s) => s !== "side" || angle > 0);
 
 const DISTANCES = [3, 5, 7, 10, 12, 15, 20];
 const ANGLES = [0, 20, 30, 45, 60, 90];
 const TURBULENCE_HINT: Record<string, string> = { NONE: "smooth air", LIGHT: "light bumps", MODERATE: "bumpy" };
+// Each visibility in two short lines: the cloud base, then how far.
+const visibilityLines = (p: (typeof VISIBILITY)[number]) => [
+  p.cloudBaseFt === undefined ? "no cloud" : `cloud ${p.cloudBaseFt} ft`,
+  p.visibilityM >= 1500 ? `${p.visibilityM / 1000} km` : `RVR ${p.visibilityM} m`,
+];
 const ADVANCE_MS = 160; // the chosen answer shows before the next question
 const CARD_H = 344; // the question card, so the map keeps its size
 const CARD_W_LANDSCAPE = 400;
@@ -247,6 +252,19 @@ export default function QuickSetup({ initial, gsInterceptNm, onStart, onFineTune
         />
       );
       break;
+    case "visibility":
+      question = "How far can you see?";
+      hint = "The cloud base and visibility at the runway";
+      body = (
+        <Options
+          options={VISIBILITY.map((p) => ({ value: p.value, label: p.label, sub: visibilityLines(p) }))}
+          value={c.visibility}
+          columns={2}
+          compact={compact}
+          onPick={(visibility) => answer({ visibility })}
+        />
+      );
+      break;
     case "ready":
       question = "Ready";
       body = (
@@ -254,6 +272,7 @@ export default function QuickSetup({ initial, gsInterceptNm, onStart, onFineTune
           <Text style={styles.where}>{whereText(c, plan)}</Text>
           <Text style={styles.plan}>{planText(plan)}</Text>
           <Text style={styles.weather}>{weatherText(wind, c.turbulence)}</Text>
+          <Text style={styles.weather}>{visibilityText(c.visibility)}</Text>
           <View style={styles.readyButtons}>
             <Pressable
               style={({ pressed }) => [styles.start, pressed && styles.startPressed]}

@@ -23,6 +23,31 @@ export const TURBULENCE: { value: Turbulence; label: string }[] = [
 ];
 export const DEFAULT_TURBULENCE: Turbulence = "LIGHT";
 
+// The visibility and the cloud base for the windshield's outside view
+// (decided 7 Nov 2026): a clear day, haze under a 1,000 ft base, the CAT I
+// minima (cloud at the 200 ft decision height, RVR 550 m) and thick fog
+// below them, where the approach most likely ends in a go-around. Heights
+// above the runway.
+export type Visibility = "CLEAR" | "HAZE" | "MINIMA" | "FOG";
+export type VisibilityPreset = { value: Visibility; label: string; cloudBaseFt?: number; visibilityM: number };
+export const VISIBILITY: VisibilityPreset[] = [
+  { value: "CLEAR", label: "Clear", visibilityM: 10_000 },
+  { value: "HAZE", label: "Haze", cloudBaseFt: 1000, visibilityM: 3000 },
+  { value: "MINIMA", label: "Minima", cloudBaseFt: 200, visibilityM: 550 },
+  { value: "FOG", label: "Fog", cloudBaseFt: 100, visibilityM: 300 },
+];
+export const DEFAULT_VISIBILITY: Visibility = "CLEAR";
+export const visibilityPreset = (v: Visibility) => VISIBILITY.find((p) => p.value === v) ?? VISIBILITY[0];
+export const parseVisibility = (v: unknown): Visibility =>
+  VISIBILITY.find((p) => p.value === v)?.value ?? DEFAULT_VISIBILITY;
+
+// "Cloud 200 ft, RVR 550 m"; a visibility of 1,500 m or more in km.
+export function visibilityText(v: Visibility): string {
+  const p = visibilityPreset(v);
+  const vis = p.visibilityM >= 1500 ? `visibility ${p.visibilityM / 1000} km` : `RVR ${p.visibilityM} m`;
+  return p.cloudBaseFt === undefined ? `No cloud, ${vis}` : `Cloud ${p.cloudBaseFt.toLocaleString("en-GB")} ft, ${vis}`;
+}
+
 // The picker's name for a wind: "Calm" or the ATIS form.
 export const windLabel = (w: WindSetting) => (w.speedKt > 0 ? windText(w) : "Calm");
 

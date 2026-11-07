@@ -1,0 +1,348 @@
+// The view through the windshield, drawn on a 2D canvas from where the
+// aircraft is and how it sits (decided 7 Nov 2026, the user: a small window
+// to see the fog or the runway on the approach, without great detail).
+// No textures or terrain: the sky and the ground, cut by the horizon as the
+// aircraft pitches and banks; the runway (45 × 3,000 m) in perspective with
+// its threshold, centreline, touchdown zone and aiming point markings; the
+// approach lights (a 900 m centreline with a crossbar at 300 m), the green
+// threshold lights, the white edge lights, and the PAPI left of the aiming
+// point (two white, two red on a 3° path). Fog thins everything out with
+// the distance (to 5 % at the visibility; the lights carry half as far
+// again, as the RVR is read from them); under a cloud base the sky is
+// overcast, and at the base the view goes grey.
+//
+// Pure TypeScript: the web draws it every frame (OutsideView.web.tsx), the
+// app in a web view (OutsideCanvas.tsx).
+import { OUTSIDE as C } from "@/components/flightgame/theme";
+import { defaultILS, type RunwayILS } from "@/sim/world/ils";
+
+export type OutsidePose = {
+  northM: number;
+  eastM: number;
+  heightFt: number; // above the runway
+  headingDeg: number;
+  pitchDeg: number;
+  bankDeg: number;
+};
+export type OutsideWeather = { cloudBaseFt?: number; visibilityM: number };
+
+const D2R = Math.PI / 180;
+const FT = 0.3048;
+const H_FOV_DEG = 50; // across the windshield
+const LOOK_DOWN_DEG = 5; // the view's centre below the nose: the runway on a 3° path at the middle
+const EYE_M = 4; // the pilots' eyes above the runway on the ground (estimate)
+const NEAR_M = 1;
+const RWY_LEN = 3000;
+const RWY_HALF = 22.5;
+const SEGMENT_M = 100; // the runway drawn in pieces, each fogged by its distance
+const PAPI_A = 300; // along the runway, by the aiming point
+const PAPI_DEG = [3.5, 3 + 1 / 6, 2 + 5 / 6, 2.5]; // inner to outer: white above
+const CLOUD_RAGGED_FT = 60; // the base, ragged over this much
+
+const FOG_STEPS = 12; // shades of fog the runway's pieces are drawn in
+const LIGHT_STEPS = 8;
+
+// The runway's pieces, in metres along it from the threshold (a) and right
+// of the centreline (r): the surface in SEGMENT_M lengths, then the
+// markings (threshold stripes, touchdown zone bars, the aiming point, the
+// centreline's 30 m dashes 20 m apart).
+type Kind = "runway" | "marking";
+const RUNWAY_QUADS: [a0: number, a1: number, r0: number, r1: number, kind: Kind][] = (() => {
+  const q: [number, number, number, number, Kind][] = [];
+  for (let a = 0; a < RWY_LEN; a += SEGMENT_M) q.push([a, a + SEGMENT_M + 0.5, -RWY_HALF, RWY_HALF, "runway"]);
+  for (let k = 0; k < 6; k++) {
+    const r = 3 + 3.6 * k;
+    q.push([6, 36, r - 0.9, r + 0.9, "marking"], [6, 36, -r - 0.9, -r + 0.9, "marking"]);
+  }
+  for (const [a, n] of [
+    [150, 3],
+    [300, 3],
+    [550, 2],
+    [700, 2],
+    [850, 1],
+  ]) {
+    for (let k = 0; k < n; k++) {
+      const r = 4 + 3 * k;
+      q.push([a, a + 22.5, r, r + 1.8, "marking"], [a, a + 22.5, -r - 1.8, -r, "marking"]);
+    }
+  }
+  q.push([400, 460, 6, 12, "marking"], [400, 460, -12, -6, "marking"]);
+  for (let a = 120; a < RWY_LEN - 60; a += 50) q.push([a, a + 30, -0.45, 0.45, "marking"]);
+  return q;
+})();
+
+// The lights: the approach lights (a barrette of five every 30 m out to
+// 900 m, a crossbar at 300 m), the green threshold lights, the white edge
+// lights every 60 m. (The PAPI's colours change: drawScene adds it.)
+type LightColour = "white" | "green" | "red";
+type Light = [a: number, r: number, colour: LightColour];
+const LIGHTS: Light[] = (() => {
+  const l: Light[] = [];
+  for (let k = 1; k <= 30; k++) for (let r = -2; r <= 2; r++) l.push([-30 * k, r, "white"]);
+  for (let r = -15; r <= 15; r += 1.5) if (Math.abs(r) > 2.5) l.push([-300, r, "white"]);
+  for (let r = -RWY_HALF; r <= RWY_HALF + 0.1; r += 3) l.push([0, r, "green"]);
+  for (let a = 60; a <= RWY_LEN; a += 60) l.push([a, -RWY_HALF - 1, "white"], [a, RWY_HALF + 1, "white"]);
+  return l;
+})();
+
+type V3 = { x: number; y: number; z: number }; // the camera's: forward, right, down
+type P2 = { x: number; y: number };
+
+const mix = (a: string, b: string, t: number) => {
+  const pa = parseInt(a.slice(1), 16);
+  const pb = parseInt(b.slice(1), 16);
+  const ch = (s: number) => Math.round(((pa >> s) & 255) * (1 - t) + ((pb >> s) & 255) * t);
+  return `rgb(${ch(16)}, ${ch(8)}, ${ch(0)})`;
+};
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+const smoothstep = (a: number, b: number, v: number) => {
+  const t = clamp((v - a) / (b - a), 0, 1);
+  return t * t * (3 - 2 * t);
+};
+
+// Clipped to x ≥ NEAR_M (Sutherland–Hodgman), so a polygon reaching behind
+// the eye still projects.
+function clipNear(pts: V3[]): V3[] {
+  const out: V3[] = [];
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i];
+    const b = pts[(i + 1) % pts.length];
+    const ain = a.x >= NEAR_M;
+    const bin = b.x >= NEAR_M;
+    if (ain) out.push(a);
+    if (ain !== bin) {
+      const t = (NEAR_M - a.x) / (b.x - a.x);
+      out.push({ x: NEAR_M, y: a.y + t * (b.y - a.y), z: a.z + t * (b.z - a.z) });
+    }
+  }
+  return out;
+}
+
+export function drawScene(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  pose: OutsidePose,
+  weather: OutsideWeather,
+  topInset = 0, // the top this tall is under the game's bar: the view centred below it
+  ils: RunwayILS = defaultILS
+) {
+  const vis = Math.max(50, weather.visibilityM);
+  const base = weather.cloudBaseFt;
+  const inCloud = base === undefined ? 0 : smoothstep(base - CLOUD_RAGGED_FT, base, pose.heightFt);
+  const overcast = base !== undefined;
+  if (inCloud >= 1) {
+    ctx.fillStyle = C.overcast;
+    ctx.fillRect(0, 0, w, h);
+    return;
+  }
+
+  // ---- The camera ----
+  const f = w / 2 / Math.tan((H_FOV_DEG / 2) * D2R);
+  const cx = w / 2;
+  const cy = topInset + (h - topInset) / 2;
+  const [sps, cps] = [Math.sin(pose.headingDeg * D2R), Math.cos(pose.headingDeg * D2R)];
+  const [sth, cth] = [Math.sin(pose.pitchDeg * D2R), Math.cos(pose.pitchDeg * D2R)];
+  const [sph, cph] = [Math.sin(pose.bankDeg * D2R), Math.cos(pose.bankDeg * D2R)];
+  const [sdl, cdl] = [Math.sin(LOOK_DOWN_DEG * D2R), Math.cos(LOOK_DOWN_DEG * D2R)];
+  const eyeH = Math.max(0, pose.heightFt * FT) + EYE_M;
+  // A point (m north, east, up) in the camera's axes: heading, pitch and
+  // bank in turn, then the look down.
+  const cam = (n: number, e: number, up: number): V3 => {
+    const dn = n - pose.northM;
+    const de = e - pose.eastM;
+    const dd = eyeH - up;
+    const x1 = cps * dn + sps * de;
+    const y1 = -sps * dn + cps * de;
+    const x2 = cth * x1 - sth * dd;
+    const z2 = sth * x1 + cth * dd;
+    const y3 = cph * y1 + sph * z2;
+    const z3 = -sph * y1 + cph * z2;
+    return { x: cdl * x2 + sdl * z3, y: y3, z: -sdl * x2 + cdl * z3 };
+  };
+  const proj = (v: V3): P2 => ({ x: cx + (f * v.y) / v.x, y: cy + (f * v.z) / v.x });
+  // A screen point's line of sight: how far away it meets the ground, m
+  // (Infinity at or above the horizon).
+  const groundDistance = (sx: number, sy: number): number => {
+    // Camera ray → body → world (the rotations undone in turn).
+    const rx = 1;
+    const ry = (sx - cx) / f;
+    const rz = (sy - cy) / f;
+    const x2 = cdl * rx - sdl * rz;
+    const z3 = sdl * rx + cdl * rz;
+    const y1 = cph * ry - sph * z3;
+    const z2 = sph * ry + cph * z3;
+    const x1 = cth * x2 + sth * z2;
+    const down = -sth * x2 + cth * z2;
+    if (down <= 1e-6) return Infinity;
+    const t = eyeH / down;
+    return t * Math.hypot(x1, y1);
+  };
+  const fogOf = (d: number) => Math.exp((-3 * d) / vis); // what is left of a thing at d
+  const skyHorizon = overcast ? mix(C.overcast, C.fog, 0.5) : C.skyHorizon;
+  const horizonColour = vis < 5000 ? C.fog : skyHorizon;
+
+  // ---- Sky and ground, cut by the horizon ----
+  const far = 1e7;
+  const h1 = proj(cam(pose.northM + far * Math.cos((pose.headingDeg - 40) * D2R), pose.eastM + far * Math.sin((pose.headingDeg - 40) * D2R), 0));
+  const h2 = proj(cam(pose.northM + far * Math.cos((pose.headingDeg + 40) * D2R), pose.eastM + far * Math.sin((pose.headingDeg + 40) * D2R), 0));
+  let nx = -(h2.y - h1.y);
+  let ny = h2.x - h1.x;
+  const nl = Math.hypot(nx, ny) || 1;
+  nx /= nl;
+  ny /= nl;
+  // The ground side: where a point just below the eye, ahead, shows.
+  const below = cam(pose.northM + 50 * cps, pose.eastM + 50 * sps, eyeH - 30);
+  const gp = below.x > 0 ? proj(below) : { x: cx, y: h * 10 };
+  if ((gp.x - h1.x) * nx + (gp.y - h1.y) * ny < 0) {
+    nx = -nx;
+    ny = -ny;
+  }
+  const side = (p: P2) => (p.x - h1.x) * nx + (p.y - h1.y) * ny; // > 0: ground
+  const corners: P2[] = [
+    { x: 0, y: 0 },
+    { x: w, y: 0 },
+    { x: w, y: h },
+    { x: 0, y: h },
+  ];
+  const reach = Math.max(1, ...corners.map((p) => Math.abs(side(p))));
+  // The horizon point nearest the view's centre, and gradients across it.
+  const hc = { x: cx - side({ x: cx, y: cy }) * nx, y: cy - side({ x: cx, y: cy }) * ny };
+
+  const sky = ctx.createLinearGradient(hc.x, hc.y, hc.x - nx * reach, hc.y - ny * reach);
+  sky.addColorStop(0, horizonColour);
+  sky.addColorStop(overcast ? 0.25 : 0.6, overcast ? C.overcast : mix(C.skyHorizon, C.skyTop, 0.6));
+  sky.addColorStop(1, overcast ? C.overcast : C.skyTop);
+  // The screen cut along the horizon: each side painted once.
+  const ground: P2[] = [];
+  const skyPart: P2[] = [];
+  for (let i = 0; i < 4; i++) {
+    const a = corners[i];
+    const b = corners[(i + 1) % 4];
+    const sa = side(a);
+    const sb = side(b);
+    (sa >= 0 ? ground : skyPart).push(a);
+    if (sa >= 0 !== sb >= 0) {
+      const t = sa / (sa - sb);
+      const x = { x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) };
+      ground.push(x);
+      skyPart.push(x);
+    }
+  }
+  if (skyPart.length >= 3) {
+    ctx.fillStyle = sky;
+    ctx.beginPath();
+    skyPart.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+    ctx.closePath();
+    ctx.fill();
+  }
+  if (ground.length >= 3) {
+    const g = ctx.createLinearGradient(hc.x, hc.y, hc.x + nx * reach, hc.y + ny * reach);
+    for (const t of [0, 0.01, 0.03, 0.07, 0.15, 0.3, 0.6, 1]) {
+      const d = groundDistance(hc.x + nx * reach * t + 0.001, hc.y + ny * reach * t + 0.001);
+      g.addColorStop(t, mix(C.ground, horizonColour, 1 - fogOf(Number.isFinite(d) ? d : 1e9)));
+    }
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ground.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // ---- The runway and its markings ----
+  const c = ils.runwayCourseRad;
+  const dn = Math.cos(c);
+  const de = Math.sin(c);
+  // Along the runway from the threshold (a, m) and right of its centreline
+  // (r, m), up u: a point in the camera.
+  const at = (a: number, r: number, u = 0) =>
+    cam(ils.thresholdX_m + a * dn - r * de, ils.thresholdY_m + a * de + r * dn, u);
+  const eye = { n: pose.northM, e: pose.eastM };
+  const distTo = (a: number, r: number) =>
+    Math.hypot(ils.thresholdX_m + a * dn - r * de - eye.n, ils.thresholdY_m + a * de + r * dn - eye.e, eyeH);
+  // Each piece fogged by its distance, in FOG_STEPS shades, and drawn with
+  // the others of its shade in one fill (a few fills a frame, not a hundred).
+  const shades = (colour: string) => Array.from({ length: FOG_STEPS + 1 }, (_, i) => mix(colour, horizonColour, i / FOG_STEPS));
+  const fills: Record<Kind, string[]> = { runway: shades(C.runway), marking: shades(C.marking) };
+  const groups: Record<Kind, P2[][][]> = { runway: [], marking: [] };
+  for (const [a0, a1, r0, r1, kind] of RUNWAY_QUADS) {
+    const left = fogOf(distTo((a0 + a1) / 2, (r0 + r1) / 2));
+    if (left < 0.01) continue;
+    const pts = clipNear([at(a0, r0), at(a1, r0), at(a1, r1), at(a0, r1)]);
+    if (pts.length < 3) continue;
+    const scr = pts.map(proj);
+    let [x0, x1, y0, y1] = [Infinity, -Infinity, Infinity, -Infinity];
+    for (const q of scr) {
+      x0 = Math.min(x0, q.x);
+      x1 = Math.max(x1, q.x);
+      y0 = Math.min(y0, q.y);
+      y1 = Math.max(y1, q.y);
+    }
+    if (x1 < 0 || x0 > w || y1 < 0 || y0 > h || (x1 - x0) * (y1 - y0) < 0.15) continue;
+    const shade = Math.round((1 - left) * FOG_STEPS);
+    (groups[kind][shade] ??= []).push(scr);
+  }
+  for (const kind of ["runway", "marking"] as Kind[]) {
+    groups[kind].forEach((polys, shade) => {
+      if (!polys) return;
+      ctx.fillStyle = fills[kind][shade];
+      ctx.beginPath();
+      for (const scr of polys) {
+        scr.forEach((q, i) => (i === 0 ? ctx.moveTo(q.x, q.y) : ctx.lineTo(q.x, q.y)));
+        ctx.closePath();
+      }
+      ctx.fill();
+    });
+  }
+
+  // ---- Lights ----
+  // The PAPI, left of the runway: each light white seen from above its angle.
+  const papi: Light[] = PAPI_DEG.map((deg, i) => {
+    const r = -(RWY_HALF + 15 + 9 * i);
+    const hd = Math.hypot(ils.thresholdX_m + PAPI_A * dn - r * de - eye.n, ils.thresholdY_m + PAPI_A * de + r * dn - eye.e);
+    const elev = Math.atan2(eyeH - 0.5, hd) / D2R;
+    return [PAPI_A, r, elev > deg ? "white" : "red"];
+  });
+  // By day the lights are small points; they glow in fog and under a low
+  // cloud, where they are what the pilot sees first. Squares a few pixels
+  // across, batched by colour and brightness.
+  const glow = 0.4 * clamp(1 - vis / 3000, 0, 1);
+  const dots: Record<LightColour, number[][]> = { white: [], green: [], red: [] }; // [x, y, rad] by brightness
+  for (const [a, r, colour] of [...LIGHTS, ...papi]) {
+    const v = at(a, r, 0.4);
+    if (v.x < NEAR_M) continue;
+    const p = proj(v);
+    if (p.x < -10 || p.x > w + 10 || p.y < -10 || p.y > h + 10) continue;
+    const d = distTo(a, r);
+    const left = Math.exp((-3 * d) / (1.5 * vis));
+    if (left < 0.03) continue;
+    const level = Math.min(LIGHT_STEPS, Math.round(left * LIGHT_STEPS));
+    (dots[colour][level] ??= []).push(p.x, p.y, clamp((f * 0.22) / d, 0.5, 2.2));
+  }
+  const lightFill: Record<LightColour, string> = { white: C.lightWhite, green: C.lightGreen, red: C.lightRed };
+  for (const colour of ["white", "green", "red"] as LightColour[]) {
+    ctx.fillStyle = lightFill[colour];
+    dots[colour].forEach((xs, level) => {
+      if (!xs) return;
+      const left = level / LIGHT_STEPS;
+      for (const [scale, alpha] of glow > 0 ? [[3, left * glow], [1, left]] : [[1, left * 0.75]]) {
+        ctx.globalAlpha = alpha;
+        ctx.beginPath();
+        for (let i = 0; i < xs.length; i += 3) {
+          const s = xs[i + 2] * scale;
+          ctx.rect(xs[i] - s, xs[i + 1] - s, 2 * s, 2 * s);
+        }
+        ctx.fill();
+      }
+    });
+  }
+  ctx.globalAlpha = 1;
+
+  // ---- The cloud's base, ragged: the view goes grey through it ----
+  if (inCloud > 0) {
+    ctx.globalAlpha = inCloud;
+    ctx.fillStyle = C.overcast;
+    ctx.fillRect(0, 0, w, h);
+    ctx.globalAlpha = 1;
+  }
+}

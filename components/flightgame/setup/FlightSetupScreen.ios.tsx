@@ -25,7 +25,14 @@ import { saveChoices, type SetupChoices } from "@/components/flightgame/setup/ch
 import { planText, RUNWAY_ID, weatherText } from "@/components/flightgame/setup/describe";
 import NavDisplay from "@/components/flightgame/setup/NavDisplay";
 import SetupFlow, { type SetupFormProps } from "@/components/flightgame/setup/SetupFlow";
-import { TURBULENCE, WIND_PRESETS, windLabel } from "@/components/flightgame/setup/weather";
+import {
+  parseVisibility,
+  TURBULENCE,
+  VISIBILITY,
+  WIND_PRESETS,
+  windLabel,
+  type Visibility,
+} from "@/components/flightgame/setup/weather";
 import { COLORS, PFD_FONT, TYPE } from "@/components/flightgame/theme";
 import { A320CEO_CFM56 } from "@/sim/aircraft/profiles/a320ceo-cfm56";
 import { gameStartPlan, type GameStart } from "@/sim/headless/scenarios";
@@ -68,13 +75,14 @@ function SetupForm({ initial, onStart, onQuickSetup, onMenu }: SetupFormProps) {
   const [side, setSide] = useState<GameStart["side"]>(initial.side);
   const [windIndex, setWindIndex] = useState(initial.windIndex);
   const [turbulence, setTurbulence] = useState<Turbulence>(initial.turbulence);
+  const [visibility, setVisibility] = useState<Visibility>(initial.visibility);
   const [sens, setSens] = useState<StickSensitivity>(initial.sens);
   const [chart, setChart] = useState({ w: 0, h: 0 });
-  const choices: SetupChoices = { dist, angle, side, windIndex, turbulence, sens };
+  const choices: SetupChoices = { dist, angle, side, windIndex, turbulence, visibility, sens };
 
   useEffect(() => {
-    saveChoices({ dist, angle, side, windIndex, turbulence, sens });
-  }, [dist, angle, side, windIndex, turbulence, sens]);
+    saveChoices({ dist, angle, side, windIndex, turbulence, visibility, sens });
+  }, [dist, angle, side, windIndex, turbulence, visibility, sens]);
 
   const wind = useMemo(() => ({ ...WIND_PRESETS[windIndex], turbulence }), [windIndex, turbulence]);
   const start: GameStart = { distNm: dist, angleDeg: angle, side, wind };
@@ -188,6 +196,23 @@ function SetupForm({ initial, onStart, onQuickSetup, onMenu }: SetupFormProps) {
               >
                 <SwiftText modifiers={[tag("L")]}>Left</SwiftText>
                 <SwiftText modifiers={[tag("R")]}>Right</SwiftText>
+              </Picker>
+            </Host>
+          </View>
+
+          <View style={styles.sideRow}>
+            <Text style={styles.label}>VISIBILITY</Text>
+            <Host colorScheme="dark" matchContents={{ vertical: true }} style={styles.segmentWider}>
+              <Picker
+                selection={visibility}
+                onSelectionChange={(v) => setVisibility(parseVisibility(v))}
+                modifiers={[pickerStyle("segmented")]}
+              >
+                {VISIBILITY.map((o) => (
+                  <SwiftText key={o.value} modifiers={[tag(o.value)]}>
+                    {o.label}
+                  </SwiftText>
+                ))}
               </Picker>
             </Host>
           </View>
@@ -332,6 +357,9 @@ const styles = StyleSheet.create({
   },
   segmentWide: {
     width: 220,
+  },
+  segmentWider: {
+    width: 250, // four settings
   },
   how: {
     ...TYPE.detail,

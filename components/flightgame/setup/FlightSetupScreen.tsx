@@ -4,7 +4,8 @@
 // pilot picks the distance on final where the aircraft joins the localizer
 // (2–20 NM) and the intercept angle (0°, established, to 90°) with the
 // platform's own pickers, the side to join from, the tower's wind and the
-// turbulence, and the sidestick's sensitivity; the navigation display,
+// turbulence, the visibility (with the cloud base, for the windshield's
+// view) and the sidestick's sensitivity; the navigation display,
 // drawn a quarter larger than its legible size, shows the result. The app
 // opens here; the header's menu button leads to the other modules.
 import React, { useEffect, useMemo, useState } from "react";
@@ -27,7 +28,7 @@ import { saveChoices, type SetupChoices } from "@/components/flightgame/setup/ch
 import { planText, RUNWAY_ID, weatherText } from "@/components/flightgame/setup/describe";
 import NavDisplay from "@/components/flightgame/setup/NavDisplay";
 import SetupFlow, { type SetupFormProps } from "@/components/flightgame/setup/SetupFlow";
-import { TURBULENCE, WIND_PRESETS, windLabel } from "@/components/flightgame/setup/weather";
+import { TURBULENCE, VISIBILITY, WIND_PRESETS, windLabel, type Visibility } from "@/components/flightgame/setup/weather";
 import { COLORS, PFD_FONT, RADIUS, SPACING, TYPE, UI } from "@/components/flightgame/theme";
 import { A320CEO_CFM56 } from "@/sim/aircraft/profiles/a320ceo-cfm56";
 import { gameStartPlan, type GameStart } from "@/sim/headless/scenarios";
@@ -96,14 +97,15 @@ function SetupForm({ initial, onStart, onQuickSetup, onMenu }: SetupFormProps) {
   const [side, setSide] = useState<GameStart["side"]>(initial.side);
   const [windIndex, setWindIndex] = useState(initial.windIndex);
   const [turbulence, setTurbulence] = useState<Turbulence>(initial.turbulence);
+  const [visibility, setVisibility] = useState<Visibility>(initial.visibility);
   const [sens, setSens] = useState<StickSensitivity>(initial.sens);
   const [chart, setChart] = useState({ w: 0, h: 0 });
-  const choices: SetupChoices = { dist, angle, side, windIndex, turbulence, sens };
+  const choices: SetupChoices = { dist, angle, side, windIndex, turbulence, visibility, sens };
 
   // Every change on this screen is kept for next time.
   useEffect(() => {
-    saveChoices({ dist, angle, side, windIndex, turbulence, sens });
-  }, [dist, angle, side, windIndex, turbulence, sens]);
+    saveChoices({ dist, angle, side, windIndex, turbulence, visibility, sens });
+  }, [dist, angle, side, windIndex, turbulence, visibility, sens]);
 
   const wind = useMemo(() => ({ ...WIND_PRESETS[windIndex], turbulence }), [windIndex, turbulence]);
   const start: GameStart = { distNm: dist, angleDeg: angle, side, wind };
@@ -213,6 +215,11 @@ function SetupForm({ initial, onStart, onQuickSetup, onMenu }: SetupFormProps) {
         <View style={[styles.sideRow, angle === 0 && styles.disabled]} pointerEvents={angle === 0 ? "none" : "auto"}>
           <Text style={styles.fieldLabel}>JOIN FROM</Text>
           <Segment options={SIDES} value={side} onChange={setSide} />
+        </View>
+
+        <View style={styles.sideRow}>
+          <Text style={styles.fieldLabel}>VISIBILITY</Text>
+          <Segment options={VISIBILITY} value={visibility} onChange={setVisibility} />
         </View>
 
         <View style={styles.sideRow}>
