@@ -1,12 +1,13 @@
 // Airbus speed scale: a grey tape that moves behind a fixed yellow
 // reference. There is no digital speed readout, as on the aircraft. The
-// characteristic speed bands are drawn on the right edge of the tape.
+// characteristic speed bands are drawn on the right edge of the tape, the
+// speed target beside it.
 import React from "react";
 import { View } from "react-native";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
 
 import { MOVING, type PfdLiveValue, snap } from "./live";
-import { FillTri, Seg, Txt } from "./prims";
+import { FillTri, Poly, Seg, Txt } from "./prims";
 import { COLORS, CY } from "./theme";
 
 type Props = {
@@ -22,6 +23,10 @@ type Props = {
   fKt?: number;
   vfeNextKt?: number;
   speedTrendKt?: number;
+  // The speed target (the A/THR's and the FD's): managed (magenta) or
+  // selected on the FCU (cyan).
+  targetKt?: number;
+  targetManaged?: boolean;
   // Reference line and tape ends; a taller PFD lengthens the tape.
   cy?: number;
   y0?: number;
@@ -35,6 +40,13 @@ const MIN_KT = 30; // the scale starts at 30 kt
 const BAND_X = 134;
 const BAND_W = 11;
 const STRIPE = 11;
+// The speeds beside the scale show this far inside its ends.
+const MARGIN = 8;
+// The speed target triangle: its tip on the scale's edge, over the yellow
+// index when on speed.
+const TARGET_X = X1 + 2;
+const TARGET_W = 26;
+const TARGET_H = 30;
 
 const W = X1 - X0;
 
@@ -167,8 +179,11 @@ const TREND_MIN_KT = 2;
 
 // The tape, redrawn only when what it shows changes (the strip around
 // another speed, a characteristic speed); the speed trend apart.
-export default function SpeedTape({ iasKt, speedTrendKt = 0, ...rest }: Props) {
-  const { k, cy = CY, y0: Y0 = 253, y1: Y1 = 765 } = rest;
+export default function SpeedTape({ iasKt, speedTrendKt = 0, targetKt, targetManaged = true, ...rest }: Props) {
+  const { k, live, cy = CY, y0: Y0 = 253, y1: Y1 = 765 } = rest;
+  // Off the scale, the target's value shows above or below it.
+  const targetY = targetKt === undefined ? 0 : cy - (targetKt - iasKt) * PX_PER_KT;
+  const off = targetY < Y0 + MARGIN ? "above" : targetY > Y1 - MARGIN ? "below" : null;
   // Speed trend arrow from the reference line to the speed in 10 s.
   const trendTip = Math.max(Y0 + 4, Math.min(Y1 - 4, cy - speedTrendKt * PX_PER_KT));
   const trendUp = speedTrendKt > 0;
@@ -193,9 +208,73 @@ export default function SpeedTape({ iasKt, speedTrendKt = 0, ...rest }: Props) {
       <Seg k={k} x1={X0} y1={cy} x2={44} y2={cy} w={6} color={COLORS.yellow} />
       <Seg k={k} x1={110} y1={cy} x2={X1} y2={cy} w={6} color={COLORS.yellow} />
       <FillTri k={k} x={X1} y={cy - 13} w={25} h={26} dir="left" color={COLORS.yellow} />
+      {targetKt !== undefined && (
+        <SpeedTarget k={k} live={live} kt={fine(targetKt)!} managed={targetManaged} off={off} cy={cy} y0={Y0} y1={Y1} />
+      )}
     </>
   );
 }
+
+// The speed target (FCOM DSC-31, PFD speed scale; PRO-SUP-10 p.802): an
+// open triangle on the scale's right edge pointing at the target speed,
+// magenta when managed (in approach the ground speed mini's VAPP TARGET)
+// and cyan when selected; it slides with the tape. Off the scale its value
+// shows above or below it in the same colour.
+const SpeedTarget = React.memo(function SpeedTarget({
+  k,
+  live,
+  kt,
+  managed,
+  off,
+  cy,
+  y0: Y0,
+  y1: Y1,
+}: {
+  k: number;
+  live: PfdLiveValue;
+  kt: number;
+  managed: boolean;
+  off: "above" | "below" | null;
+  cy: number;
+  y0: number;
+  y1: number;
+}) {
+  const color = managed ? COLORS.magenta : COLORS.cyan;
+  const slide = useAnimatedStyle(() => ({
+    transform: [{ translateY: Math.max(0, live.get().iasKt) * PX_PER_KT * k }],
+  }));
+  if (off) {
+    return (
+      // Close to the scale's end: on a phone the DME distance sits just
+      // under it.
+      <Txt k={k} x={(X0 + X1) / 2} y={off === "above" ? Y0 - 18 : Y1 + 17} size={28} color={color} align="center">
+        {String(Math.round(kt))}
+      </Txt>
+    );
+  }
+  const y = cy - kt * PX_PER_KT;
+  const top = Y0 + MARGIN;
+  const width = TARGET_X + TARGET_W + 6;
+  return (
+    <View
+      pointerEvents="none"
+      style={{ position: "absolute", left: 0, top: top * k, width: width * k, height: (Y1 - MARGIN - top) * k, overflow: "hidden" }}
+    >
+      <Animated.View style={[MOVING, { position: "absolute", left: 0, top: -top * k, width: width * k, height: 1000 * k }, slide]}>
+        <Poly
+          k={k}
+          pts={[
+            [TARGET_X, y],
+            [TARGET_X + TARGET_W, y - TARGET_H / 2],
+            [TARGET_X + TARGET_W, y + TARGET_H / 2],
+          ]}
+          w={4}
+          color={color}
+        />
+      </Animated.View>
+    </View>
+  );
+});
 
 const Tape = React.memo(function Tape({
   k,
@@ -222,7 +301,6 @@ const Tape = React.memo(function Tape({
   // Screen y of a speed at 0 kt; the speeds beside the scale show on the
   // visible part of the tape only.
   const yAt = (v: number) => cy - v * PX_PER_KT;
-  const MARGIN = 8;
   const span = H / 2 / PX_PER_KT + 20;
 
   return (

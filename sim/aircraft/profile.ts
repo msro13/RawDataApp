@@ -174,7 +174,10 @@ export interface HighLift {
   // Lever 1 in flight: CONF 1+F becomes CONF 1 above this speed (flap
   // auto-retraction), and CONF 1 is selected instead of 1+F above it.
   autoRetractKt: number;
-  takeoffVlsFactor: number; // VLS / VS1g from lift-off to the first lever move
+  takeoffVlsFactor: number; // VLS / VS1g from take-off until a flap step is retracted
+  // VMCA maximum certified, CAS: until then VLS is at least the lower of
+  // V2/1.05 and 1.05 times it (FCOM PRO-SUP-10 p.799).
+  vmcaMaxKt?: number;
   sFactor: number; // S speed / VS1g clean
   fFactor: number; // F speed / VS1g in CONF 1+F
 }

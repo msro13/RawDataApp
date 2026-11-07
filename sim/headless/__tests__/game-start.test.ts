@@ -12,7 +12,7 @@ import { flightPathAngle, groundSpeed, groundTrack } from "../../aircraft/kinema
 import { A320CEO_CFM56 as P } from "../../aircraft/profiles/a320ceo-cfm56";
 import { MS_TO_KT, NM_TO_M, R2D } from "../../units";
 import { computeILSAndBird, defaultILS, runwayFrame } from "../../world/ils";
-import { windAt, windInit, type WindSetting } from "../../world/wind";
+import { windAt, windComponents, windInit, type WindSetting } from "../../world/wind";
 import { autoflightStep } from "../../autoflight/autoflight";
 import { fma } from "../../autoflight/fma";
 import { INTERCEPT_LEAD_NM, apprCorKt, flightGameStart, gameAutoflight, gameStartPlan, type GameStart } from "../scenarios";
@@ -129,9 +129,16 @@ describe("flight game start", () => {
     assert.equal(apprCorKt(-10), 5, "tailwind");
     assert.equal(apprCorKt(21), 7);
     assert.equal(apprCorKt(60), 15);
-    const calm = plan(3).casKt;
-    assert.equal(plan(3, 0, "R", { fromDeg: 90, speedKt: 30 }).casKt, calm + 5, "30 kt on the nose: +10 instead of +5");
-    assert.equal(plan(3, 0, "R", { fromDeg: 180, speedKt: 30 }).casKt, calm, "a pure crosswind: +5");
+    const calm = plan(3);
+    assert.equal(calm.casKt, calm.vappKt, "still air: at VAPP");
+    const nose = plan(3, 0, "R", { fromDeg: 90, speedKt: 30 });
+    assert.equal(nose.vappKt, calm.vappKt + 5, "30 kt on the nose: +10 instead of +5");
+    assert.equal(plan(3, 0, "R", { fromDeg: 180, speedKt: 30 }).vappKt, calm.vappKt, "a pure crosswind: +5");
+    // Ground speed mini: at 1,000 ft the wind is stronger than the tower's,
+    // and the start is at VAPP plus the difference.
+    const aloft = windComponents(nose.windFromDeg, nose.windKt, 90).headKt;
+    assert.ok(aloft > 40, `${aloft.toFixed(1)} kt aloft`);
+    near(nose.casKt, nose.vappKt + aloft - 30, 1, "VAPP TARGET");
   });
 
   it("in a wind: heading into it, the track and the glideslope over the ground as planned", () => {

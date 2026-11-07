@@ -143,3 +143,23 @@ export function athrForSpeed(
   const wanted = clamp(errMs / TAU_ATHR, -MAX_ATHR_ACCEL, MAX_ATHR_ACCEL);
   return clamp(s.thrustPct + (s.mass * (wanted - s.vDot)) / r.toga, 0, 1);
 }
+
+// Ground speed mini (FCOM PRO-SUP-10 p.802; FCTM NO-110 p.166-167): the
+// managed approach target keeps the energy, the ground speed, from falling
+// below GS mini = VAPP − the tower's headwind along the runway, so in a
+// headwind gust the target rises with it. VAPP TARGET = GS mini + the
+// headwind now, at least VAPP (in a tailwind, or less headwind than the
+// tower's) and at most VFE − 5 (very strong gusts). A tower tailwind counts
+// as none (the FCTM's lower limit, VAPP, for a tailwind).
+export const GS_MINI_VFE_MARGIN_KT = 5;
+export function vappTargetKt(
+  vappKt: number,
+  towerHeadwindKt: number,
+  headwindKt: number,
+  vfeKt?: number
+): number {
+  const gsMiniKt = vappKt - Math.max(towerHeadwindKt, 0);
+  let t = gsMiniKt + headwindKt;
+  if (vfeKt !== undefined) t = Math.min(t, vfeKt - GS_MINI_VFE_MARGIN_KT);
+  return Math.max(t, vappKt);
+}

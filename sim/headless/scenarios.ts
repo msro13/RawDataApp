@@ -9,6 +9,7 @@ import { characteristicSpeeds } from "../aircraft/speeds";
 import { A350_900 } from "../aircraft/profiles/a350-900";
 import type { AircraftState } from "../aircraft/state";
 import { activateApproach, initialAutoflight, type AutoflightContext } from "../autoflight/autoflight";
+import { vappTargetKt } from "../autoflight/laws";
 import type { AutoflightState, PerfData } from "../autoflight/types";
 import { D2R, FT_TO_M, M_TO_FT, MS_TO_FPM, MS_TO_KT, NM_TO_M, PHYS, R2D } from "../units";
 import { casToTas, tasToCas } from "../world/atmosphere";
@@ -27,8 +28,8 @@ export type GameStart = {
   wind?: WindSetting; // the tower's wind; still air if absent
 };
 
-// VAPP's wind correction: a third of the tower's headwind, at least 5 kt
-// (FCTM NO-110 p.167) and at most 15 kt (FCOM limit, not yet extracted).
+// VAPP's wind correction: a third of the tower's headwind (FCTM NO-110
+// p.167), at least 5 kt and at most 15 kt (FCOM PRO-SUP-10 p.801).
 export function apprCorKt(headwindKt: number): number {
   return clamp(headwindKt / 3, 5, 15);
 }
@@ -49,15 +50,18 @@ function configFor(distNm: number): { conf: ConfId; gearDown: boolean } {
   return { conf: "FULL", gearDown: true };
 }
 
-// Target speed for a configuration at the game's weight: S in CONF 1, F in
-// CONF 2 and 3, VAPP (VLS + the wind correction) in CONF FULL.
-function targetSpeedKt(conf: ConfId, gearDown: boolean, altFt: number, headwindKt: number): number {
+// Target speed for a configuration at the game's weight, as managed speed
+// has it: S in CONF 1, F in CONF 2 and 3, and in CONF FULL the ground speed
+// mini's VAPP TARGET: VAPP (VLS + the wind correction for the tower's
+// headwind) plus the headwind at the aircraft above the tower's (headKt;
+// by default the tower's, which gives VAPP).
+function targetSpeedKt(conf: ConfId, gearDown: boolean, altFt: number, towerHeadKt: number, headKt = towerHeadKt): number {
   const p = A320CEO_CFM56;
   if (conf === "0") return p.initCasKt;
   const probe = trimState(p, { altFt, casKt: 160, mass: p.initMass, conf, gearDown }).state;
   const v = characteristicSpeeds(p, probe);
   if (conf === "1") return Math.round(v.sKt ?? 180);
-  if (conf === "FULL") return Math.round(v.vlsKt + apprCorKt(headwindKt));
+  if (conf === "FULL") return Math.round(vappTargetKt(vappForHeadwindKt(towerHeadKt), towerHeadKt, headKt, v.vfeKt));
   return Math.round(v.fKt ?? 160);
 }
 
@@ -86,7 +90,8 @@ export type GameStartPlan = {
   trackDeg: number; // over the ground
   driftDeg: number; // track - heading
   altFt: number;
-  casKt: number;
+  casKt: number; // the managed target (in CONF FULL the ground speed mini's)
+  vappKt: number; // VLS CONF FULL + the wind correction
   groundSpeedKt: number;
   conf: ConfId;
   gearDown: boolean;
@@ -105,7 +110,9 @@ export type GameStartPlan = {
 // point, whichever is lower: established on the glideslope it descends on
 // it, otherwise it flies level to the intercept. In a wind it starts as a
 // pilot would have it: heading into the wind so the track is the planned
-// one, on the glideslope over the ground, at VAPP with the wind correction.
+// one, on the glideslope over the ground, at the managed speed (in CONF FULL
+// VAPP with the wind correction, plus the ground speed mini's increment for
+// the stronger wind aloft).
 export function gameStartPlan(start: GameStart): GameStartPlan {
   const p = A320CEO_CFM56;
   const ils = defaultILS;
@@ -123,9 +130,10 @@ export function gameStartPlan(start: GameStart): GameStartPlan {
   const { conf, gearDown } = configFor(start.distNm);
   const wind = start.wind && start.wind.speedKt > 0 ? start.wind : undefined;
   const tower = wind ? windComponents(wind.fromDeg, wind.speedKt, course * R2D) : { headKt: 0, crossKt: 0 };
-  const casKt = targetSpeedKt(conf, gearDown, altFt, tower.headKt);
-  const groundGammaDeg = onGlideslope ? -ils.glidePathDeg : 0;
   const mean = wind ? meanWind(wind, altFt - ils.thresholdElevation_m * M_TO_FT) : { fromDeg: 0, speedKt: 0 };
+  const headKt = windComponents(mean.fromDeg, mean.speedKt, track * R2D).headKt;
+  const casKt = targetSpeedKt(conf, gearDown, altFt, tower.headKt, headKt);
+  const groundGammaDeg = onGlideslope ? -ils.glidePathDeg : 0;
   const w = windVector(mean.fromDeg, mean.speedKt);
   const flown = wind
     ? flyInWind(casToTas(casKt / MS_TO_KT, altFt * FT_TO_M), track, groundGammaDeg * D2R, w.n, w.e)
@@ -159,6 +167,7 @@ export function gameStartPlan(start: GameStart): GameStartPlan {
     driftDeg: (track - heading) * R2D,
     altFt,
     casKt,
+    vappKt: gameVappKt(wind),
     groundSpeedKt: groundSpeed(state) * MS_TO_KT,
     conf,
     gearDown,
@@ -183,11 +192,25 @@ export function flightGameStart(start?: GameStart): AircraftState {
   };
 }
 
-// VAPP for the game's weight and the tower's wind: VLS in CONF FULL with
-// the gear down plus the wind correction.
+// VLS in CONF FULL with the gear down at the game's weight, CAS (the same
+// at any approach height).
+let vlsFullKt: number | undefined;
+function gameVlsFullKt(): number {
+  if (vlsFullKt === undefined) {
+    const p = A320CEO_CFM56;
+    const probe = trimState(p, { altFt: 1000, casKt: 160, mass: p.initMass, conf: "FULL", gearDown: true }).state;
+    vlsFullKt = characteristicSpeeds(p, probe).vlsKt;
+  }
+  return vlsFullKt;
+}
+
+// VAPP for the game's weight and the tower's headwind: VLS in CONF FULL
+// plus the wind correction, as the FMGC rounds it.
+const vappForHeadwindKt = (towerHeadKt: number) => Math.round(gameVlsFullKt() + apprCorKt(towerHeadKt));
+
+// VAPP for the game's weight and the tower's wind.
 export function gameVappKt(wind?: WindSetting): number {
-  const headwindKt = wind ? windComponents(wind.fromDeg, wind.speedKt, defaultILS.runwayCourseRad * R2D).headKt : 0;
-  return targetSpeedKt("FULL", true, 1000, headwindKt);
+  return vappForHeadwindKt(wind ? windComponents(wind.fromDeg, wind.speedKt, defaultILS.runwayCourseRad * R2D).headKt : 0);
 }
 
 // The flight game's autoflight: a raw-data approach flown by hand (FCTM
@@ -200,6 +223,7 @@ export function gameVappKt(wind?: WindSetting): number {
 export const GAME_GA_ALT_FT = 3000;
 export function gameAutoflight(start?: GameStart): { af: AutoflightState; ctx: AutoflightContext } {
   const vappKt = gameVappKt(start?.wind);
+  const wind = start?.wind;
   const perf: PerfData = {
     v2Kt: vappKt + 10,
     vappKt,
@@ -215,6 +239,8 @@ export function gameAutoflight(start?: GameStart): { af: AutoflightState; ctx: A
     cruiseMach: 0.78,
     descentKt: 250,
     descentMach: 0.78,
+    // PERF APPR: the tower's wind without the gusts, for the ground speed mini.
+    approachWind: wind && wind.speedKt > 0 ? { fromDeg: wind.fromDeg, speedKt: wind.speedKt } : undefined,
   };
   const af = activateApproach(
     initialAutoflight({

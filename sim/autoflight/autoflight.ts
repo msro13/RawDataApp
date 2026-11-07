@@ -14,6 +14,7 @@ import type { Command } from "../content/schema";
 import { M_TO_FT, MS_TO_FPM, MS_TO_KT, R2D } from "../units";
 import { isa, tasToCas } from "../world/atmosphere";
 import type { RunwayILS } from "../world/ils";
+import { windComponents } from "../world/wind";
 import {
   altHoldVsFpm,
   athrForSpeed,
@@ -32,6 +33,7 @@ import {
   MAX_G_SRS,
   nzForPath,
   rollRateForBank,
+  vappTargetKt,
   wrap180,
   type IlsGeometry,
 } from "./laws";
@@ -66,10 +68,23 @@ export type AutoflightOutput = {
   ap?: { nz: number; rollRate: number }; // autopilot orders
   athr?: number; // autothrust demand, fraction of TOGA
   fd?: { pitchDeg: number; bankDeg: number }; // flight director targets
+  // The PFD's speed target: magenta when managed (SRS too), cyan when
+  // selected, where the FMGC and FCU put it (the guidance keeps to VLS–VMAX).
+  speed?: { kt: number; managed: boolean };
 };
 
 // The speed trend's smoothing, s (the PFD's trend arrow uses the same).
 const SPEED_TREND_TAU_S = 1.5;
+// The ADIRS's headwind for the ground speed mini, smoothed over this long
+// so that the target follows the gusts but not each eddy of turbulence
+// (estimate: the FCTM's "instantaneous wind", filtering not stated).
+const GS_MINI_WIND_TAU_S = 1;
+// Approach phase: below this radio height the VAPP and wind entries are
+// memorised (FCOM DSC-22_30, APPROACH, SPEED CONTROL).
+const APPR_MEMO_FT = 700;
+// Go-around SRS: the speed at engagement or VAPP, whichever is higher, at
+// most VLS + 25 kt with both engines (FCOM DSC-22_30, GO AROUND).
+const SRS_GA_MAX_ABOVE_VLS_KT = 25;
 // A stick deflection beyond this disconnects the autopilot.
 const STICK_OVERRIDE = 0.5;
 // The autopilot engages from this long after lift-off and above this height.
@@ -108,6 +123,8 @@ export function initialAutoflight(fcu: Partial<Fcu> = {}): AutoflightState {
     liftoffT: null,
     prevCasKt: null,
     casRateKtS: 0,
+    headwindKt: null,
+    apprMemo: null,
   };
 }
 
@@ -121,6 +138,7 @@ type Derived = {
   headingDeg: number;
   speeds: CharacteristicSpeeds;
   ils?: IlsGeometry;
+  towerHeadwindKt: number; // PERF APPR wind along the runway
 };
 
 function derive(p: AircraftProfile, s: AircraftState, ctx: AutoflightContext): Derived {
@@ -132,10 +150,24 @@ function derive(p: AircraftProfile, s: AircraftState, ctx: AutoflightContext): D
     heightFt: (alt - ctx.env.groundElevM) * M_TO_FT,
     vsFpm: s.vTAS * Math.sin(s.gamma) * MS_TO_FPM,
     headingDeg: ((s.psi * R2D) % 360 + 360) % 360,
-    speeds: characteristicSpeeds(p, s),
+    speeds: characteristicSpeeds(p, s, ctx.perf.v2Kt),
     ils: ctx.ils ? ilsGeometry(s, ctx.ils) : undefined,
+    towerHeadwindKt: towerHeadwindKt(ctx),
   };
 }
+
+// The headwind of the PERF APPR wind along the landing runway (the tuned
+// ILS's); none without a runway.
+function towerHeadwindKt(ctx: AutoflightContext): number {
+  const w = ctx.perf.approachWind;
+  if (!w || !ctx.ils) return 0;
+  return windComponents(w.fromDeg, w.speedKt, ctx.ils.runwayCourseRad * R2D).headKt;
+}
+
+// VAPP and the tower's headwind the FMGC works with: as memorised at
+// 700 ft, or the PERF APPR entries.
+const apprEntries = (af: AutoflightState, d: Derived, perf: PerfData) =>
+  af.apprMemo ?? { vappKt: perf.vappKt, towerHeadwindKt: d.towerHeadwindKt };
 
 const casForMach = (s: AircraftState, mach: number) =>
   tasToCas(mach * isa(-s.z).a, -s.z) * MS_TO_KT;
@@ -147,6 +179,7 @@ const round = (v: number, step: number) => Math.round(v / step) * step;
 const CLIMBING: VerticalMode[] = ["SRS", "CLB", "OP CLB"];
 
 type SpeedTarget = { kt: number; mach: boolean }; // CAS; mach: set as a Mach number
+type Target = SpeedTarget & { managed: boolean };
 
 // CAS or Mach, whichever is lower: below the crossover altitude the CAS.
 function casOrMach(s: AircraftState, kt: number, mach: number): SpeedTarget {
@@ -155,7 +188,9 @@ function casOrMach(s: AircraftState, kt: number, mach: number): SpeedTarget {
 }
 
 // Managed speed by flight phase; in approach the manoeuvring speed of the
-// flaps lever position.
+// flaps lever position, and in the landing configuration the ground speed
+// mini's VAPP TARGET (FCOM PRO-SUP-10 p.802; the FCOM's speed profile ends
+// "VAPP/GS MIN").
 function managedSpeed(af: AutoflightState, s: AircraftState, d: Derived, perf: PerfData): SpeedTarget {
   const sp = d.speeds;
   const kt = (v: number): SpeedTarget => ({ kt: v, mach: false });
@@ -178,27 +213,37 @@ function managedSpeed(af: AutoflightState, s: AircraftState, d: Derived, perf: P
       if (lever === 0) return kt(sp.greenDotKt);
       if (lever === 1) return kt(sp.sKt ?? sp.greenDotKt);
       if (lever < 4) return kt(sp.fKt ?? sp.greenDotKt);
-      return kt(perf.vappKt);
+      const e = apprEntries(af, d, perf);
+      return kt(vappTargetKt(e.vappKt, e.towerHeadwindKt, af.headwindKt ?? 0, sp.vfeKt));
     }
     case "GO AROUND":
       return kt(sp.greenDotKt);
   }
 }
 
-// The speed the FG and the A/THR fly: SRS's, or the managed or selected
-// target, kept between VLS and VMAX.
+// The speed target as the PFD shows it: SRS's (in a go-around at most
+// VLS + 25 kt), or the managed or the selected one.
+function shownTarget(af: AutoflightState, s: AircraftState, d: Derived, perf: PerfData): Target {
+  if (af.vertical === "SRS") {
+    const ga = af.phase === "GO AROUND";
+    const kt = ga ? Math.min(af.srsTargetKt, d.speeds.vlsKt + SRS_GA_MAX_ABOVE_VLS_KT) : af.srsTargetKt;
+    return { kt, mach: false, managed: true };
+  }
+  if (af.fcu.speedManaged) return { ...managedSpeed(af, s, d, perf), managed: true };
+  if (af.fcu.machMode) return { kt: casForMach(s, af.fcu.mach), mach: true, managed: false };
+  return { kt: af.fcu.speedKt, mach: false, managed: false };
+}
+
+// The speed the FG and the A/THR fly: the target, kept between VLS and
+// VMAX (a selected speed may be below VLS; the guidance stops at VLS).
 export function speedTarget(
   af: AutoflightState,
   s: AircraftState,
   d: Derived,
   perf: PerfData
 ): SpeedTarget {
-  let t: SpeedTarget;
-  if (af.vertical === "SRS") t = { kt: af.srsTargetKt, mach: false };
-  else if (af.fcu.speedManaged) t = managedSpeed(af, s, d, perf);
-  else if (af.fcu.machMode) t = { kt: casForMach(s, af.fcu.mach), mach: true };
-  else t = { kt: af.fcu.speedKt, mach: false };
-  return { ...t, kt: Math.min(Math.max(t.kt, d.speeds.vlsKt), d.speeds.vmaxKt) };
+  const t = shownTarget(af, s, d, perf);
+  return { kt: Math.min(Math.max(t.kt, d.speeds.vlsKt), d.speeds.vmaxKt), mach: t.mach };
 }
 
 // ALT is armed whenever the active mode moves toward the FCU altitude.
@@ -375,6 +420,16 @@ export function autoflightStep(
     af.casRateKtS += (raw - af.casRateKtS) * (1 - Math.exp(-dt / SPEED_TREND_TAU_S));
   }
   af.prevCasKt = d.casKt;
+  // The headwind the ADIRS measures, along the heading (ground speed mini).
+  const headwindKt = -(s.windN * Math.cos(s.psi) + s.windE * Math.sin(s.psi)) * MS_TO_KT;
+  af.headwindKt =
+    af.headwindKt === null
+      ? headwindKt
+      : af.headwindKt + (headwindKt - af.headwindKt) * (1 - Math.exp(-dt / GS_MINI_WIND_TAU_S));
+  // Below 700 ft in the approach phase, VAPP and the wind are memorised.
+  if (af.phase === "APPROACH" && d.heightFt < APPR_MEMO_FT) {
+    if (af.apprMemo === null) af.apprMemo = { vappKt: perf.vappKt, towerHeadwindKt: d.towerHeadwindKt };
+  } else af.apprMemo = null;
   const lever = crew.lever;
   const toga = lever >= 1 - DETENT;
   const flxMct = Math.abs(lever - p.leverMct) < DETENT;
@@ -408,7 +463,9 @@ export function autoflightStep(
     af.locArmed = false;
     af.gsArmed = false;
     af.athr = "ARMED";
-    af.srsTargetKt = Math.max(perf.vappKt, Math.min(d.casKt, d.speeds.vlsKt + 15));
+    // The speed at engagement or VAPP, whichever is higher (shownTarget
+    // keeps it within VLS + 25 kt).
+    af.srsTargetKt = Math.max(d.casKt, apprEntries(af, d, perf).vappKt);
   }
 
   // --- Autopilot disconnection ---
@@ -472,13 +529,14 @@ export function autoflightStep(
   }
 
   // --- Autothrust ---
+  const shown = shownTarget(af, s, d, perf);
   const target = speedTarget(af, s, d, perf);
   athrLogic(p, af, s, d, lever, perf, target.mach);
 
   // --- Guidance ---
   const gammaT = verticalLaw(af, s, d, target.kt, ctx);
   const bankT = lateralLaw(af, s, d);
-  const out: AutoflightOutput = { af };
+  const out: AutoflightOutput = { af, speed: { kt: shown.kt, managed: shown.managed } };
   if (apEngaged(af) && gammaT !== null && bankT !== null) {
     const v = af.vertical;
     const maxG = v === "SRS" ? MAX_G_SRS : v === "CLB" || v === "OP CLB" || v === "OP DES" ? MAX_G_SPEED : MAX_G;

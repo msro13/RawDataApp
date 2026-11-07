@@ -71,6 +71,11 @@ export type PerfData = {
   cruiseMach: number;
   descentKt: number;
   descentMach: number;
+  // PERF APPR: the destination's wind, the average ATC or the ATIS gives
+  // without the gusts (FCOM PRO-NOR-SOP-16 p.519; FCTM NO-080 p.145), true like
+  // the runway's course. The ground speed mini takes its headwind along
+  // the runway. None entered: no wind.
+  approachWind?: { fromDeg: number; speedKt: number };
 };
 
 export type AutoflightState = {
@@ -93,4 +98,8 @@ export type AutoflightState = {
   liftoffT: number | null;
   prevCasKt: number | null;
   casRateKtS: number; // speed trend
+  headwindKt: number | null; // ADIRS: the headwind along the heading, kt (ground speed mini)
+  // Approach phase below 700 ft RA: VAPP and the tower's headwind as they
+  // were there; new PERF APPR entries no longer count (FCOM DSC-22_30).
+  apprMemo: { vappKt: number; towerHeadwindKt: number } | null;
 };
