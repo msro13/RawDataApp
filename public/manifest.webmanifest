@@ -1,6 +1,6 @@
 {
-  "name": "Flight Train",
-  "short_name": "Flight Train",
+  "name": "Raw Data Flight",
+  "short_name": "Raw Data Flight",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

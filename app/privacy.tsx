@@ -12,7 +12,7 @@ const SECTIONS: Section[] = [
   {
     paragraphs: [
       [
-        "Flight Train is a flight training game. This policy explains what happens to your data when you use the app on iPhone or iPad, or its web version at raw-data.expo.app.",
+        "Raw Data Flight is a flight training game. This policy explains what happens to your data when you use the app on iPhone or iPad, or its web version at raw-data.expo.app.",
       ],
     ],
   },
@@ -20,7 +20,7 @@ const SECTIONS: Section[] = [
     heading: "What is collected",
     paragraphs: [
       [
-        "Nothing personal. Flight Train has no accounts, no ads, no analytics and no tracking. The developer of Flight Train does not collect, sell or share any personal data.",
+        "Nothing personal. Raw Data Flight has no accounts, no ads, no analytics and no tracking. The developer of Raw Data Flight does not collect, sell or share any personal data.",
       ],
     ],
   },
@@ -54,13 +54,13 @@ const SECTIONS: Section[] = [
     heading: "Permissions",
     paragraphs: [
       [
-        "Flight Train does not use your camera, microphone, location, contacts or photos. It only plays sound.",
+        "Raw Data Flight does not use your camera, microphone, location, contacts or photos. It only plays sound.",
       ],
     ],
   },
   {
     heading: "Children",
-    paragraphs: [["Because Flight Train collects no personal data, it collects none from children either."]],
+    paragraphs: [["Because Raw Data Flight collects no personal data, it collects none from children either."]],
   },
   {
     heading: "Changes",
@@ -70,7 +70,7 @@ const SECTIONS: Section[] = [
     heading: "Contact",
     paragraphs: [
       [
-        "For any question about privacy, email the developer of Flight Train at ",
+        "For any question about privacy, email the developer of Raw Data Flight at ",
         { text: SUPPORT_EMAIL, href: SUPPORT_MAILTO },
         ".",
       ],
@@ -82,7 +82,7 @@ export default function PrivacyScreen() {
   return (
     <InfoPage
       title="Privacy policy"
-      description="Flight Train collects no personal data: no accounts, ads, analytics or tracking."
+      description="Raw Data Flight collects no personal data: no accounts, ads, analytics or tracking."
       updated="Last updated 10 November 2026"
       sections={SECTIONS}
     />
