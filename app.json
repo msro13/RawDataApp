@@ -52,6 +52,7 @@
         "react-native-audio-api",
         {
           "iosBackgroundMode": false,
+          "iosMicrophonePermission": "Raw Data Flight does not use the microphone. Its sound engine includes recording features that the app never turns on.",
           "androidForegroundService": false,
           "androidPermissions": [],
           "disableFFmpeg": true
