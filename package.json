@@ -11,6 +11,7 @@
     "lint": "expo lint",
     "test:physics": "tsx --test sim/aircraft/__tests__/*.test.ts",
     "test:sim": "tsx --test 'sim/**/__tests__/*.test.ts'",
+    "test:app": "tsx --test 'components/**/__tests__/*.test.ts'",
     "test:intake": "node --test scripts/intake/__tests__/*.test.mjs",
     "sim:run": "tsx sim/headless/cli.ts",
     "intake:inventory": "node scripts/intake/inventory.mjs",
