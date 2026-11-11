@@ -13,13 +13,11 @@ export default function TaskSharingLayout() {
     >
       <Stack.Screen
         name="index"
+        // A plain header: iOS, with its large transparent one, has its own
+        // layout (_layout.ios.tsx); on the web a transparent header sat
+        // over the first row.
         options={{
-          title: "A350 procedures",
-          headerLargeTitle: true,
-          headerTransparent: true,
-          headerLargeStyle: { backgroundColor: "transparent" },
-          headerBlurEffect:
-            theme === "dark" ? "systemMaterialDark" : "systemMaterialLight",
+          title: "Task Sharing",
         }}
       />
       <Stack.Screen
@@ -40,6 +38,13 @@ export default function TaskSharingLayout() {
         name="quiz"
         options={{
           title: "Quiz",
+          headerBackTitle: "Phases",
+        }}
+      />
+      <Stack.Screen
+        name="progress"
+        options={{
+          title: "Progress",
           headerBackTitle: "Phases",
         }}
       />

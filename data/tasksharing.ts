@@ -20,6 +20,11 @@ export interface TaskItem {
   value: string;
   role: CrewRole;
   condition?: string;
+  // Set only on the items the user's procedures produce
+  // (components/tasksharing/procedures.ts): how an item differs from this
+  // default, and, in the editor's view, that it was deleted.
+  custom?: "role" | "added";
+  deleted?: boolean;
 }
 
 export interface TaskSection {

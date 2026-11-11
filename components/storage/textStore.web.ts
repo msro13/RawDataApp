@@ -1,0 +1,20 @@
+// Small named texts on the web: the browser's localStorage (per site and
+// browser; a private window, cleared site data or a blocked store read as
+// nothing saved).
+const PREFIX = "flighttrain.";
+
+export function readText(name: string): string | null {
+  try {
+    return typeof localStorage === "undefined" ? null : localStorage.getItem(PREFIX + name);
+  } catch {
+    return null;
+  }
+}
+
+export function writeText(name: string, text: string): void {
+  try {
+    if (typeof localStorage !== "undefined") localStorage.setItem(PREFIX + name, text);
+  } catch {
+    // Not saved.
+  }
+}

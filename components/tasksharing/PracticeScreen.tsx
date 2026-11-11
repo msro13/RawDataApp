@@ -1,4 +1,9 @@
-import React, { useState, useMemo, useCallback } from "react";
+// Practice: phase by phase of the user's procedures (stores.ts), tap an
+// item to reveal who does it, then grade yourself. A session is saved to
+// the history once every item is graded, or with what was graded when the
+// phase is left or reset. Opened from a phase, it starts there. The iOS
+// twin is PracticeScreen.ios.tsx.
+import React, { useCallback, useState, useMemo, useRef } from "react";
 import {
   View,
   Text,
@@ -7,60 +12,61 @@ import {
   StyleSheet,
   useColorScheme,
 } from "react-native";
-import { flightPhases, type FlightPhase, type TaskItem } from "@/data/tasksharing";
 
-export default function PracticeScreen() {
+import { recordPractice, useProcedures } from "./stores";
+
+type Grade = "correct" | "incorrect";
+
+export default function PracticeScreen({ initialPhaseId }: { initialPhaseId?: string }) {
   const theme = useColorScheme() === "dark" ? "dark" : "light";
   const colors = theme === "dark" ? darkColors : lightColors;
+  const { phases } = useProcedures();
 
-  const [currentPhaseIdx, setCurrentPhaseIdx] = useState(0);
+  const [currentPhaseIdx, setCurrentPhaseIdx] = useState(() => Math.max(0, phases.findIndex((p) => p.id === initialPhaseId)));
   const [revealedItems, setRevealedItems] = useState<Set<string>>(new Set());
-  const [selfGrades, setSelfGrades] = useState<
-    Record<string, "correct" | "incorrect">
-  >({});
+  const [selfGrades, setSelfGrades] = useState<Record<string, Grade>>({});
+  const [saved, setSaved] = useState(false);
+  const startedAt = useRef(0); // the first reveal starts the clock
 
-  const phase = flightPhases[currentPhaseIdx];
-  const allItems = useMemo(
-    () => phase.sections.flatMap((s) => s.items),
-    [currentPhaseIdx]
-  );
+  const phase = phases[Math.min(currentPhaseIdx, phases.length - 1)];
+  const allItems = useMemo(() => phase?.sections.flatMap((s) => s.items) ?? [], [phase]);
   const totalRevealed = revealedItems.size;
-  const totalCorrect = Object.values(selfGrades).filter(
-    (g) => g === "correct"
-  ).length;
+  const totalCorrect = Object.values(selfGrades).filter((g) => g === "correct").length;
   const totalGraded = Object.keys(selfGrades).length;
 
-  const handleReveal = useCallback((itemId: string) => {
-    setRevealedItems((prev) => new Set(prev).add(itemId));
-  }, []);
-
-  const handleGrade = useCallback(
-    (itemId: string, grade: "correct" | "incorrect") => {
-      setSelfGrades((prev) => ({ ...prev, [itemId]: grade }));
-    },
-    []
-  );
-
-  const handleNextPhase = useCallback(() => {
-    if (currentPhaseIdx < flightPhases.length - 1) {
-      setCurrentPhaseIdx((i) => i + 1);
-      setRevealedItems(new Set());
-      setSelfGrades({});
-    }
-  }, [currentPhaseIdx]);
-
-  const handlePrevPhase = useCallback(() => {
-    if (currentPhaseIdx > 0) {
-      setCurrentPhaseIdx((i) => i - 1);
-      setRevealedItems(new Set());
-      setSelfGrades({});
-    }
-  }, [currentPhaseIdx]);
-
-  const handleReset = useCallback(() => {
+  // The session so far into the history, once per session.
+  const save = (grades: Record<string, Grade>) => {
+    if (!saved && phase && recordPractice(phase.id, grades, allItems.length, startedAt.current)) setSaved(true);
+  };
+  const startOver = (idx: number) => {
+    save(selfGrades);
+    setCurrentPhaseIdx(idx);
     setRevealedItems(new Set());
     setSelfGrades({});
+    setSaved(false);
+    startedAt.current = 0;
+  };
+
+  const handleReveal = useCallback((itemId: string) => {
+    if (!startedAt.current) startedAt.current = Date.now();
+    setRevealedItems((prev) => new Set(prev).add(itemId));
   }, []);
+  const handleGrade = (itemId: string, grade: Grade) => {
+    const next = { ...selfGrades, [itemId]: grade };
+    setSelfGrades(next);
+    if (Object.keys(next).length >= allItems.length) save(next);
+  };
+  const handleNextPhase = () => currentPhaseIdx < phases.length - 1 && startOver(currentPhaseIdx + 1);
+  const handlePrevPhase = () => currentPhaseIdx > 0 && startOver(currentPhaseIdx - 1);
+  const handleReset = () => startOver(currentPhaseIdx);
+
+  if (!phase) {
+    return (
+      <View style={[styles.container, { backgroundColor: colors.bg }]}>
+        <Text style={{ color: colors.secondaryText, padding: 20 }}>No phases to practise: restore one from the phase list.</Text>
+      </View>
+    );
+  }
 
   return (
     <View style={[styles.container, { backgroundColor: colors.bg }]}>
@@ -74,6 +80,7 @@ export default function PracticeScreen() {
             {totalRevealed}/{allItems.length} revealed
             {totalGraded > 0 &&
               ` · ${totalCorrect}/${totalGraded} correct`}
+            {saved && " · saved"}
           </Text>
         </View>
         <TouchableOpacity onPress={handleReset} style={styles.resetButton}>
@@ -105,11 +112,6 @@ export default function PracticeScreen() {
 
       <ScrollView contentInsetAdjustmentBehavior="automatic">
         {phase.sections.map((section) => {
-          const leftLabel =
-            section.roleLabeling === "CM1_CM2" ? "CM1" : "PF";
-          const rightLabel =
-            section.roleLabeling === "CM1_CM2" ? "CM2" : "PM";
-
           return (
             <View key={section.id} style={styles.section}>
               <Text
@@ -272,11 +274,11 @@ export default function PracticeScreen() {
           </Text>
         </TouchableOpacity>
         <Text style={[styles.phaseCounter, { color: colors.secondaryText }]}>
-          {currentPhaseIdx + 1} / {flightPhases.length}
+          {currentPhaseIdx + 1} / {phases.length}
         </Text>
         <TouchableOpacity
           onPress={handleNextPhase}
-          disabled={currentPhaseIdx === flightPhases.length - 1}
+          disabled={currentPhaseIdx === phases.length - 1}
           style={styles.navButton}
         >
           <Text
@@ -284,7 +286,7 @@ export default function PracticeScreen() {
               styles.navButtonText,
               {
                 color:
-                  currentPhaseIdx === flightPhases.length - 1
+                  currentPhaseIdx === phases.length - 1
                     ? colors.secondaryText
                     : colors.accent,
               },

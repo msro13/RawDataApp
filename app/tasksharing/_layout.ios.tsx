@@ -22,7 +22,7 @@ export default function TaskSharingLayout() {
       <Stack.Screen
         name="index"
         options={{
-          title: "A350 procedures",
+          title: "Task Sharing",
           headerLargeTitle: true,
           headerLargeTitleShadowVisible: false,
           headerLargeStyle: { backgroundColor: "transparent" },
@@ -31,6 +31,7 @@ export default function TaskSharingLayout() {
       <Stack.Screen name="browse" options={{ title: "Browse", headerBackTitle: "Phases" }} />
       <Stack.Screen name="practice" options={{ title: "Practice", headerBackTitle: "Phases" }} />
       <Stack.Screen name="quiz" options={{ title: "Quiz", headerBackTitle: "Phases" }} />
+      <Stack.Screen name="progress" options={{ title: "Progress", headerBackTitle: "Phases" }} />
     </Stack>
   );
 }

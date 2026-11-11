@@ -1,13 +1,21 @@
 // The quiz on iOS: the same questions as QuizScreen.tsx (who performs each
 // item, shuffled), in Liquid Glass cards, with answers as glass buttons that
 // turn green or red, and haptic feedback.
-import React, { useCallback, useMemo, useState } from "react";
+// The questions come from the user's procedures (stores.ts), over every
+// phase or one; a finished quiz is saved to the history, as in QuizScreen.tsx.
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import * as Haptics from "expo-haptics";
 import { SymbolView } from "expo-symbols";
 
 import { Glass, GlassButton, backdrop, usePalette } from "@/components/ios/Glass";
-import { getAllTaskItems, type CrewRole, type RoleLabeling } from "@/data/tasksharing";
+import type { CrewRole, RoleLabeling } from "@/data/tasksharing";
+
+import { summarize } from "./history";
+import { quizItems } from "./procedures";
+import { recordQuiz, useHistory, useProcedures } from "./stores";
+
+type QuizItem = ReturnType<typeof quizItems>[number];
 
 function shuffleArray<T>(arr: T[]): T[] {
   const shuffled = [...arr];
@@ -26,22 +34,38 @@ const ROLE_NAME: Record<string, string> = {
   PM: "Pilot Monitoring",
 };
 
-export default function QuizScreen() {
+export default function QuizScreen({ phaseId }: { phaseId?: string }) {
   const p = usePalette();
+  const { phases } = useProcedures();
+  const history = useHistory();
 
   // As in QuizScreen.tsx.
-  const allItems = useMemo(() => shuffleArray(getAllTaskItems()), []);
+  const pool = useMemo(() => quizItems(phaseId ? phases.filter((f) => f.id === phaseId) : phases), [phases, phaseId]);
+  // Shuffled as the quiz starts (and on Restart); a change to the
+  // procedures meanwhile leaves it be.
+  const [allItems, setAllItems] = useState(() => shuffleArray(pool));
   const [currentIdx, setCurrentIdx] = useState(0);
   const [selectedAnswer, setSelectedAnswer] = useState<CrewRole | null>(null);
   const [score, setScore] = useState({ correct: 0, incorrect: 0 });
   const [showResult, setShowResult] = useState(false);
+  const startedAt = useRef(0); // the first answer starts the clock
+  const savedRef = useRef(false);
 
-  const currentItem = allItems[currentIdx];
-  const isFinished = currentIdx >= allItems.length;
+  const count = allItems.length;
+  const currentItem: QuizItem | undefined = allItems[currentIdx];
+  const isFinished = currentIdx >= count;
+
+  useEffect(() => {
+    if (isFinished && !savedRef.current && count > 0) {
+      savedRef.current = true;
+      recordQuiz(phaseId ?? null, score.correct, count, startedAt.current);
+    }
+  }, [isFinished, count, phaseId, score.correct]);
 
   const handleAnswer = useCallback(
     (answer: CrewRole) => {
-      if (showResult) return;
+      if (showResult || !currentItem) return;
+      if (!startedAt.current) startedAt.current = Date.now();
       const right = answer === currentItem.role;
       Haptics.notificationAsync(
         right ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Error
@@ -60,15 +84,29 @@ export default function QuizScreen() {
   }, []);
 
   const handleRestart = useCallback(() => {
+    setAllItems(shuffleArray(pool));
     setCurrentIdx(0);
     setSelectedAnswer(null);
     setShowResult(false);
     setScore({ correct: 0, incorrect: 0 });
-  }, []);
+    startedAt.current = 0;
+    savedRef.current = false;
+  }, [pool]);
 
-  if (isFinished) {
+  if (allItems.length === 0) {
+    return (
+      <ScrollView style={backdrop(p)} contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.centered}>
+        <Glass radius={30} style={styles.finished}>
+          <Text style={[styles.finishedPct, { color: p.secondary }]}>Nothing to quiz here: this phase has no action done by one pilot.</Text>
+        </Glass>
+      </ScrollView>
+    );
+  }
+
+  if (isFinished || !currentItem) {
     const total = score.correct + score.incorrect;
     const pct = total > 0 ? Math.round((score.correct / total) * 100) : 0;
+    const sofar = summarize(history, "quiz", phaseId ?? null);
     return (
       <ScrollView
         style={backdrop(p)}
@@ -81,7 +119,10 @@ export default function QuizScreen() {
           <Text style={[styles.finishedScore, { color: p.blue }]}>
             {score.correct} / {total}
           </Text>
-          <Text style={[styles.finishedPct, { color: p.secondary }]}>{pct}% correct</Text>
+          <Text style={[styles.finishedPct, { color: p.secondary }]}>
+            {pct}% correct
+            {sofar && sofar.count > 1 ? ` · best ${sofar.bestPct}% over ${sofar.count} quizzes` : " · saved to your progress"}
+          </Text>
           <View style={[styles.track, styles.finishedTrack, { backgroundColor: p.fill }]}>
             <View style={[styles.trackFill, { backgroundColor: p.green, width: `${pct}%` }]} />
           </View>
