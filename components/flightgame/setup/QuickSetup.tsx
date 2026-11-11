@@ -5,7 +5,9 @@
 // moves on to the next; the navigation display above shows the approach as
 // it takes shape. Then a Ready card: start the approach, or fine-tune it on
 // the full setup screen. The stick sensitivity keeps its setting (Low by
-// default) and is changed there. Shared by both setup screens.
+// default) and is changed there. Shared by both setup screens, on paper
+// (theme.ts PAPER) like them: the answers are ivory tiles, the chosen one
+// ink.
 import React, { useMemo, useRef, useState } from "react";
 import {
   LayoutChangeEvent,
@@ -23,7 +25,7 @@ import * as Haptics from "expo-haptics";
 import Animated, { FadeInLeft, FadeInRight } from "react-native-reanimated";
 
 import NavDisplay from "@/components/flightgame/setup/NavDisplay";
-import { alpha, COLORS, PFD_FONT, PFD_FONT_BOLD, RADIUS, SPACING, TYPE, UI } from "@/components/flightgame/theme";
+import { COLORS, PAPER, PFD_FONT, PFD_FONT_BOLD, RADIUS, SPACING, TYPE } from "@/components/flightgame/theme";
 import { gameStartPlan, type GameStart } from "@/sim/headless/scenarios";
 import { windComponents } from "@/sim/world/wind";
 
@@ -57,6 +59,7 @@ const CARD_H = 344; // the question card, so the map keeps its size
 const CARD_W_LANDSCAPE = 400;
 const COMPACT_H = 520; // a phone on its side: a tighter card and answers
 const ND_ZOOM = 1.25;
+const BEZEL = 3; // the dark frame around the navigation display
 
 type Option<T> = { value: T; label: string; sub?: string[]; icon?: React.ComponentProps<typeof MaterialIcons>["name"] };
 
@@ -96,12 +99,12 @@ function Options<T>({
                   pressed && styles.chipPressed,
                 ]}
               >
-                {o.icon && <MaterialIcons name={o.icon} size={22} color={on ? COLORS.cyan : UI.text} />}
+                {o.icon && <MaterialIcons name={o.icon} size={22} color={on ? PAPER.onInk : PAPER.ink} />}
                 <Text style={[styles.chipLabel, o.label.length > 7 && styles.chipLabelLong, on && styles.chipLabelOn]} numberOfLines={1}>
                   {o.label}
                 </Text>
                 {o.sub?.map((line) => (
-                  <Text key={line} style={[styles.chipSub, compact && styles.chipSubCompact]} numberOfLines={1}>
+                  <Text key={line} style={[styles.chipSub, on && styles.chipSubOn, compact && styles.chipSubCompact]} numberOfLines={1}>
                     {line}
                   </Text>
                 ))}
@@ -279,7 +282,7 @@ export default function QuickSetup({ initial, gsInterceptNm, onStart, onFineTune
               onPress={() => onStart(c)}
               accessibilityRole="button"
             >
-              <MaterialIcons name="flight-land" size={22} color={UI.onAccent} />
+              <MaterialIcons name="flight-land" size={22} color={PAPER.onAccent} />
               <Text style={styles.startText}>Start approach</Text>
             </Pressable>
             <Pressable
@@ -287,7 +290,7 @@ export default function QuickSetup({ initial, gsInterceptNm, onStart, onFineTune
               onPress={() => onFineTune(c)}
               accessibilityRole="button"
             >
-              <MaterialIcons name="tune" size={18} color={UI.text} />
+              <MaterialIcons name="tune" size={18} color={PAPER.ink} />
               <Text style={styles.secondaryText}>Fine-tune</Text>
             </Pressable>
           </View>
@@ -314,7 +317,7 @@ export default function QuickSetup({ initial, gsInterceptNm, onStart, onFineTune
       <View style={styles.cardFooter}>
         {at > 0 ? (
           <Pressable onPress={previous} hitSlop={8} accessibilityRole="button" style={styles.backButton}>
-            <MaterialIcons name="chevron-left" size={22} color={UI.label} />
+            <MaterialIcons name="chevron-left" size={22} color={PAPER.ink2} />
             <Text style={styles.backText}>Back</Text>
           </Pressable>
         ) : (
@@ -331,7 +334,7 @@ export default function QuickSetup({ initial, gsInterceptNm, onStart, onFineTune
 
   return (
     <SafeAreaView style={styles.safe}>
-      <StatusBar barStyle="light-content" />
+      <StatusBar barStyle="dark-content" />
       <View style={styles.header}>
         <Pressable
           onPress={onMenu}
@@ -340,7 +343,7 @@ export default function QuickSetup({ initial, gsInterceptNm, onStart, onFineTune
           accessibilityRole="button"
           accessibilityLabel="Menu"
         >
-          <MaterialIcons name="menu" size={24} color={UI.text} />
+          <MaterialIcons name="menu" size={24} color={PAPER.ink} />
         </Pressable>
         <Text style={styles.title}>Quick setup</Text>
         {step !== "ready" && (
@@ -350,18 +353,20 @@ export default function QuickSetup({ initial, gsInterceptNm, onStart, onFineTune
         )}
       </View>
       <View style={[styles.body, landscape && styles.bodyLandscape]}>
-        <View style={styles.chartCard} onLayout={onChartLayout}>
-          {chart.w > 0 && (
-            <NavDisplay
-              width={chart.w}
-              height={chart.h}
-              start={start}
-              plan={plan}
-              runwayId={RUNWAY_ID}
-              gsInterceptNm={gsInterceptNm}
-              zoom={ND_ZOOM}
-            />
-          )}
+        <View style={styles.bezel}>
+          <View style={styles.chart} onLayout={onChartLayout}>
+            {chart.w > 0 && (
+              <NavDisplay
+                width={chart.w}
+                height={chart.h}
+                start={start}
+                plan={plan}
+                runwayId={RUNWAY_ID}
+                gsInterceptNm={gsInterceptNm}
+                zoom={ND_ZOOM}
+              />
+            )}
+          </View>
         </View>
         {card}
       </View>
@@ -372,7 +377,7 @@ export default function QuickSetup({ initial, gsInterceptNm, onStart, onFineTune
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: UI.bg,
+    backgroundColor: PAPER.bg,
   },
   header: {
     flexDirection: "row",
@@ -389,11 +394,11 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   iconPressed: {
-    backgroundColor: UI.glass,
+    backgroundColor: PAPER.pressed,
   },
   title: {
-    ...TYPE.title,
-    color: UI.text,
+    ...TYPE.serifTitle,
+    color: PAPER.ink,
     flex: 1,
   },
   skip: {
@@ -402,7 +407,7 @@ const styles = StyleSheet.create({
   },
   skipText: {
     ...TYPE.subtitle,
-    color: UI.label,
+    color: PAPER.ink2,
   },
   body: {
     flex: 1,
@@ -413,11 +418,18 @@ const styles = StyleSheet.create({
   bodyLandscape: {
     flexDirection: "row",
   },
-  chartCard: {
+  // The navigation display: a black instrument in a dark bezel on the paper.
+  bezel: {
     flex: 1,
+    padding: BEZEL,
     borderRadius: RADIUS.lg,
     borderWidth: 1,
-    borderColor: UI.edge,
+    borderColor: PAPER.bezelEdge,
+    backgroundColor: PAPER.bezel,
+  },
+  chart: {
+    flex: 1,
+    borderRadius: RADIUS.lg - BEZEL - 1,
     overflow: "hidden",
     backgroundColor: COLORS.black,
   },
@@ -425,8 +437,8 @@ const styles = StyleSheet.create({
     padding: SPACING.lg,
     borderRadius: RADIUS.lg,
     borderWidth: 1,
-    borderColor: UI.edge,
-    backgroundColor: UI.card,
+    borderColor: PAPER.edge,
+    backgroundColor: PAPER.card,
     overflow: "hidden",
   },
   cardCompact: {
@@ -443,13 +455,13 @@ const styles = StyleSheet.create({
     flexGrow: 1,
   },
   question: {
-    ...TYPE.title,
-    fontSize: 20,
-    color: UI.text,
+    ...TYPE.serifTitle,
+    fontSize: 22,
+    color: PAPER.ink,
   },
   hint: {
     ...TYPE.detail,
-    color: UI.label,
+    color: PAPER.ink2,
     marginTop: -SPACING.xs,
   },
   grid: {
@@ -467,8 +479,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.xs,
     borderRadius: RADIUS.md,
     borderWidth: 1,
-    borderColor: UI.edge,
-    backgroundColor: UI.field,
+    borderColor: PAPER.edge,
+    backgroundColor: PAPER.field,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -477,18 +489,18 @@ const styles = StyleSheet.create({
     paddingVertical: SPACING.xs,
   },
   chipOn: {
-    borderColor: UI.accent,
-    backgroundColor: alpha(UI.accent, 0.14),
+    borderColor: PAPER.ink,
+    backgroundColor: PAPER.ink,
   },
   chipPressed: {
     transform: [{ scale: 0.96 }],
-    backgroundColor: UI.edge,
+    backgroundColor: PAPER.pressed,
   },
   chipPad: {
     flex: 1,
   },
   chipLabel: {
-    color: UI.text,
+    color: PAPER.ink,
     fontFamily: PFD_FONT_BOLD,
     fontSize: 17,
   },
@@ -496,13 +508,16 @@ const styles = StyleSheet.create({
     fontSize: 15, // a gusty wind (130/15G25) across a third of a phone
   },
   chipLabelOn: {
-    color: COLORS.cyan,
+    color: PAPER.onInk,
   },
   chipSub: {
-    color: UI.label,
+    color: PAPER.ink2,
     fontFamily: PFD_FONT,
     fontSize: 11,
     marginTop: 2,
+  },
+  chipSubOn: {
+    color: PAPER.onInkMuted,
   },
   chipSubCompact: {
     marginTop: 0,
@@ -513,18 +528,18 @@ const styles = StyleSheet.create({
   },
   where: {
     ...TYPE.body,
-    color: UI.text,
+    color: PAPER.ink,
   },
   plan: {
     ...TYPE.detail,
-    color: COLORS.cyan,
+    color: PAPER.ink,
     fontFamily: PFD_FONT,
     fontSize: 11,
     letterSpacing: -0.2, // one line on a 390 pt wide phone
   },
   weather: {
     ...TYPE.detail,
-    color: UI.label,
+    color: PAPER.ink2,
   },
   readyButtons: {
     marginTop: "auto",
@@ -535,18 +550,18 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: SPACING.sm,
     borderRadius: RADIUS.md,
-    backgroundColor: UI.accent,
+    backgroundColor: PAPER.accent,
     alignItems: "center",
     justifyContent: "center",
   },
   startPressed: {
-    opacity: 0.8,
+    opacity: 0.85,
     transform: [{ scale: 0.98 }],
   },
   startText: {
     ...TYPE.button,
-    color: UI.onAccent,
-    letterSpacing: 0.3,
+    fontWeight: "600",
+    color: PAPER.onAccent,
   },
   secondary: {
     height: 44,
@@ -554,17 +569,17 @@ const styles = StyleSheet.create({
     gap: SPACING.sm,
     borderRadius: RADIUS.md,
     borderWidth: 1,
-    borderColor: UI.edge,
+    borderColor: PAPER.edge,
     alignItems: "center",
     justifyContent: "center",
   },
   secondaryPressed: {
-    backgroundColor: UI.edge,
+    backgroundColor: PAPER.pressed,
   },
   secondaryText: {
     ...TYPE.subtitle,
     fontSize: 15,
-    color: UI.text,
+    color: PAPER.ink,
   },
   cardFooter: {
     flexDirection: "row",
@@ -580,7 +595,7 @@ const styles = StyleSheet.create({
   },
   backText: {
     ...TYPE.subtitle,
-    color: UI.label,
+    color: PAPER.ink2,
   },
   dots: {
     flexDirection: "row",
@@ -590,13 +605,13 @@ const styles = StyleSheet.create({
     width: 7,
     height: 7,
     borderRadius: RADIUS.full,
-    backgroundColor: UI.edge,
+    backgroundColor: PAPER.edge,
   },
   dotDone: {
-    backgroundColor: alpha(UI.accent, 0.5),
+    backgroundColor: PAPER.ink2,
   },
   dotNow: {
     width: 18,
-    backgroundColor: UI.accent,
+    backgroundColor: PAPER.accent,
   },
 });

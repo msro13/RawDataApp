@@ -1,8 +1,9 @@
 // The approach setup on iOS: the same choices as FlightSetupScreen.tsx, with
 // SwiftUI wheel pickers for the distance and the intercept angle, segmented
 // controls for the side and the stick, menus for the wind and the turbulence
-// (wheels would crowd an iPhone), and Liquid Glass panels over a dark
-// backdrop. The map is the shared NavDisplay, drawn a quarter larger than
+// (wheels would crowd an iPhone), and Liquid Glass panels over paper
+// (theme.ts PAPER: ivory with a warm glow for the glass to refract, ink
+// text, clay for the Start button). The map is the shared NavDisplay, drawn a quarter larger than
 // its legible size. On the iPad (a window 900 pt wide or more) the map and
 // the controls sit side by side. As there, the first time (no saved
 // choices) the shared QuickSetup asks a few quick questions instead. The
@@ -33,7 +34,7 @@ import {
   windLabel,
   type Visibility,
 } from "@/components/flightgame/setup/weather";
-import { COLORS, PFD_FONT, TYPE } from "@/components/flightgame/theme";
+import { COLORS, PAPER, PFD_FONT, TYPE } from "@/components/flightgame/theme";
 import { A320CEO_CFM56 } from "@/sim/aircraft/profiles/a320ceo-cfm56";
 import { gameStartPlan, type GameStart } from "@/sim/headless/scenarios";
 import { M_TO_FT, NM_TO_M } from "@/sim/units";
@@ -49,13 +50,11 @@ const GS_INTERCEPT_NM =
   ((A320CEO_CFM56.initAltFt / M_TO_FT - defaultILS.tch_m) / Math.tan((defaultILS.glidePathDeg * Math.PI) / 180)) / NM_TO_M;
 
 const C = {
-  text: "#ffffff",
-  secondary: "rgba(235, 235, 245, 0.62)",
-  accent: "#0A84FF",
-  backdrop:
-    "radial-gradient(circle at 15% 0%, rgba(10, 132, 255, 0.32) 0%, rgba(10, 132, 255, 0) 50%), " +
-    "radial-gradient(circle at 100% 70%, rgba(48, 209, 88, 0.12) 0%, rgba(48, 209, 88, 0) 45%), " +
-    "linear-gradient(180deg, #0b1626 0%, #06090e 60%, #030405 100%)",
+  text: PAPER.ink,
+  secondary: PAPER.ink2,
+  accent: PAPER.accent,
+  accentText: PAPER.accentText,
+  onAccent: PAPER.onAccent,
 };
 const WHEEL_H = 112;
 const WIDE_MIN = 900;
@@ -95,19 +94,19 @@ function SetupForm({ initial, onStart, onQuickSetup, onMenu }: SetupFormProps) {
 
   return (
     <View style={[styles.root, { paddingTop: insets.top + 4, paddingBottom: insets.bottom + 8 }]}>
-      <StatusBar barStyle="light-content" />
+      <StatusBar barStyle="dark-content" />
       <View style={styles.header}>
-        <GlassButton scheme="dark" onPress={onMenu} accessibilityLabel="Menu" radius={22} style={styles.back}>
+        <GlassButton scheme="light" onPress={onMenu} accessibilityLabel="Menu" radius={22} style={styles.back}>
           <SymbolView name="line.3.horizontal" size={18} tintColor={C.text} weight="semibold" />
         </GlassButton>
         <View>
           <Text style={styles.title}>Approach setup</Text>
-          <Text style={styles.subtitle}>ILS RWY {RUNWAY_ID}</Text>
+          <Text style={styles.subtitle}>ILS {RUNWAY_ID}</Text>
         </View>
       </View>
 
       <View style={wide ? styles.sideBySide : styles.stacked}>
-        <Glass scheme="dark" radius={28} style={styles.chartGlass}>
+        <Glass scheme="light" radius={28} style={styles.chartGlass}>
           <View style={styles.chart} onLayout={onChartLayout}>
             {chart.w > 0 && (
               <NavDisplay
@@ -123,11 +122,11 @@ function SetupForm({ initial, onStart, onQuickSetup, onMenu }: SetupFormProps) {
           </View>
         </Glass>
 
-        <Glass scheme="dark" radius={28} style={[styles.panel, wide && styles.panelWide]}>
+        <Glass scheme="light" radius={28} style={[styles.panel, wide && styles.panelWide]}>
           <View style={styles.wheels}>
             <View style={styles.wheel}>
               <Text style={styles.label}>DISTANCE ON FINAL</Text>
-              <Host colorScheme="dark" style={{ height: WHEEL_H }}>
+              <Host colorScheme="light" style={{ height: WHEEL_H }}>
                 <Picker
                   selection={dist}
                   onSelectionChange={(v) => setDist(Number(v))}
@@ -141,7 +140,7 @@ function SetupForm({ initial, onStart, onQuickSetup, onMenu }: SetupFormProps) {
             </View>
             <View style={styles.wheel}>
               <Text style={styles.label}>INTERCEPT ANGLE</Text>
-              <Host colorScheme="dark" style={{ height: WHEEL_H }}>
+              <Host colorScheme="light" style={{ height: WHEEL_H }}>
                 <Picker
                   selection={angle}
                   onSelectionChange={(v) => setAngle(Number(v))}
@@ -158,7 +157,7 @@ function SetupForm({ initial, onStart, onQuickSetup, onMenu }: SetupFormProps) {
           <View style={styles.menus}>
             <View style={styles.menu}>
               <Text style={styles.label}>WIND (TOWER)</Text>
-              <Host colorScheme="dark" matchContents={{ vertical: true }}>
+              <Host colorScheme="light" matchContents={{ vertical: true }}>
                 <Picker
                   selection={windIndex}
                   onSelectionChange={(v) => setWindIndex(Number(v))}
@@ -172,7 +171,7 @@ function SetupForm({ initial, onStart, onQuickSetup, onMenu }: SetupFormProps) {
             </View>
             <View style={styles.menu}>
               <Text style={styles.label}>TURBULENCE</Text>
-              <Host colorScheme="dark" matchContents={{ vertical: true }}>
+              <Host colorScheme="light" matchContents={{ vertical: true }}>
                 <Picker
                   selection={turbulence}
                   onSelectionChange={(v) => setTurbulence(TURBULENCE.find((t) => t.value === v)?.value ?? "NONE")}
@@ -188,7 +187,7 @@ function SetupForm({ initial, onStart, onQuickSetup, onMenu }: SetupFormProps) {
 
           <View style={[styles.sideRow, angle === 0 && styles.dim]}>
             <Text style={styles.label}>JOIN FROM</Text>
-            <Host colorScheme="dark" matchContents={{ vertical: true }} style={styles.segment}>
+            <Host colorScheme="light" matchContents={{ vertical: true }} style={styles.segment}>
               <Picker
                 selection={side}
                 onSelectionChange={(v) => setSide(v === "L" ? "L" : "R")}
@@ -202,7 +201,7 @@ function SetupForm({ initial, onStart, onQuickSetup, onMenu }: SetupFormProps) {
 
           <View style={styles.sideRow}>
             <Text style={styles.label}>VISIBILITY</Text>
-            <Host colorScheme="dark" matchContents={{ vertical: true }} style={styles.segmentWider}>
+            <Host colorScheme="light" matchContents={{ vertical: true }} style={styles.segmentWider}>
               <Picker
                 selection={visibility}
                 onSelectionChange={(v) => setVisibility(parseVisibility(v))}
@@ -219,7 +218,7 @@ function SetupForm({ initial, onStart, onQuickSetup, onMenu }: SetupFormProps) {
 
           <View style={styles.sideRow}>
             <Text style={styles.label}>STICK SENSITIVITY</Text>
-            <Host colorScheme="dark" matchContents={{ vertical: true }} style={styles.segmentWide}>
+            <Host colorScheme="light" matchContents={{ vertical: true }} style={styles.segmentWide}>
               <Picker
                 selection={sens}
                 onSelectionChange={(v) => setSens(parseSensitivity(String(v)))}
@@ -241,19 +240,19 @@ function SetupForm({ initial, onStart, onQuickSetup, onMenu }: SetupFormProps) {
 
           {wide && <View style={styles.spacer} />}
           <GlassButton
-            scheme="dark"
+            scheme="light"
             onPress={() => onStart(choices)}
             tint={C.accent}
             radius={26}
             style={styles.start}
             accessibilityLabel="Start approach"
           >
-            <SymbolView name="airplane" size={18} tintColor={C.text} weight="semibold" />
+            <SymbolView name="airplane" size={18} tintColor={C.onAccent} weight="semibold" />
             <Text style={styles.startText}>Start approach</Text>
           </GlassButton>
           <View style={styles.footer}>
             <Pressable onPress={() => onQuickSetup(choices)} hitSlop={8} accessibilityRole="button" style={styles.quickLink}>
-              <SymbolView name="bolt.fill" size={14} tintColor={C.accent} />
+              <SymbolView name="bolt.fill" size={14} tintColor={C.accentText} />
               <Text style={styles.quickText}>Quick setup</Text>
             </Pressable>
             <Text style={styles.code}>code {CODE_VERSION}</Text>
@@ -269,8 +268,8 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingHorizontal: 12,
     gap: 12,
-    backgroundColor: "#05080d",
-    experimental_backgroundImage: C.backdrop,
+    backgroundColor: PAPER.bg,
+    experimental_backgroundImage: PAPER.backdrop,
   },
   header: {
     flexDirection: "row",
@@ -285,12 +284,13 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   title: {
-    ...TYPE.title,
+    ...TYPE.serifTitle,
     color: C.text,
   },
   subtitle: {
-    ...TYPE.subtitle,
     color: C.secondary,
+    fontFamily: PFD_FONT,
+    fontSize: 12,
   },
   stacked: {
     flex: 1,
@@ -366,11 +366,11 @@ const styles = StyleSheet.create({
     color: C.secondary,
     marginTop: 2,
   },
-  // The planned heading, altitude, configuration and speed: selected values
-  // in cyan, as on the FCU.
+  // The planned heading, altitude, configuration and speed, in the
+  // display's font.
   plan: {
     ...TYPE.detail,
-    color: COLORS.cyan,
+    color: C.text,
     fontFamily: PFD_FONT,
     fontSize: 11,
     letterSpacing: -0.2, // one line on an iPhone
@@ -384,7 +384,7 @@ const styles = StyleSheet.create({
   },
   startText: {
     ...TYPE.button,
-    color: C.text,
+    color: C.onAccent, // ivory on the clay glass
   },
   footer: {
     flexDirection: "row",
@@ -398,7 +398,7 @@ const styles = StyleSheet.create({
   },
   quickText: {
     ...TYPE.subtitle,
-    color: C.accent,
+    color: C.accentText,
   },
   code: {
     color: C.secondary,

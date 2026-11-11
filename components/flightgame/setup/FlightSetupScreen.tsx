@@ -7,7 +7,9 @@
 // turbulence, the visibility (with the cloud base, for the windshield's
 // view) and the sidestick's sensitivity; the navigation display,
 // drawn a quarter larger than its legible size, shows the result. The app
-// opens here; the header's menu button leads to the other modules.
+// opens here; the header's menu button leads to the other modules. The
+// screen is paper (theme.ts PAPER): ivory and ink, the navigation display
+// a black instrument in a dark bezel, and clay for the one button.
 import React, { useEffect, useMemo, useState } from "react";
 import {
   LayoutChangeEvent,
@@ -29,7 +31,7 @@ import { planText, RUNWAY_ID, weatherText } from "@/components/flightgame/setup/
 import NavDisplay from "@/components/flightgame/setup/NavDisplay";
 import SetupFlow, { type SetupFormProps } from "@/components/flightgame/setup/SetupFlow";
 import { TURBULENCE, VISIBILITY, WIND_PRESETS, windLabel, type Visibility } from "@/components/flightgame/setup/weather";
-import { COLORS, PFD_FONT, RADIUS, SPACING, TYPE, UI } from "@/components/flightgame/theme";
+import { COLORS, PAPER, PFD_FONT, RADIUS, SPACING, TYPE } from "@/components/flightgame/theme";
 import { A320CEO_CFM56 } from "@/sim/aircraft/profiles/a320ceo-cfm56";
 import { gameStartPlan, type GameStart } from "@/sim/headless/scenarios";
 import { M_TO_FT, NM_TO_M } from "@/sim/units";
@@ -41,6 +43,7 @@ const CODE_VERSION = (Constants.expoConfig?.extra?.gitCommit as string | undefin
 const DISTANCES = Array.from({ length: 19 }, (_, i) => i + 2); // 2–20 NM
 const ANGLES = Array.from({ length: 19 }, (_, i) => i * 5); // 0–90°
 const ND_ZOOM = 1.25;
+const BEZEL = 3; // the dark frame around the navigation display
 // Where the glideslope meets the game's 3,000 ft.
 const GS_INTERCEPT_NM =
   ((A320CEO_CFM56.initAltFt / M_TO_FT - defaultILS.tch_m) / Math.tan((defaultILS.glidePathDeg * Math.PI) / 180)) / NM_TO_M;
@@ -54,7 +57,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-// A row of choices, one of them on.
+// A row of choices, one of them on (in ink).
 function Segment<T extends string>({
   options,
   value,
@@ -118,7 +121,7 @@ function SetupForm({ initial, onStart, onQuickSetup, onMenu }: SetupFormProps) {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <StatusBar barStyle="light-content" />
+      <StatusBar barStyle="dark-content" />
       <View style={styles.header}>
         <Pressable
           onPress={onMenu}
@@ -127,26 +130,28 @@ function SetupForm({ initial, onStart, onQuickSetup, onMenu }: SetupFormProps) {
           accessibilityRole="button"
           accessibilityLabel="Menu"
         >
-          <MaterialIcons name="menu" size={24} color={UI.text} />
+          <MaterialIcons name="menu" size={24} color={PAPER.ink} />
         </Pressable>
         <Text style={styles.title}>Approach setup</Text>
         <View style={styles.badge}>
-          <Text style={styles.badgeText}>ILS RWY {RUNWAY_ID}</Text>
+          <Text style={styles.badgeText}>ILS {RUNWAY_ID}</Text>
         </View>
       </View>
 
-      <View style={styles.chartCard} onLayout={onChartLayout}>
-        {chart.w > 0 && (
-          <NavDisplay
-            width={chart.w}
-            height={chart.h}
-            start={start}
-            plan={plan}
-            runwayId={RUNWAY_ID}
-            gsInterceptNm={GS_INTERCEPT_NM}
-            zoom={ND_ZOOM}
-          />
-        )}
+      <View style={styles.bezel}>
+        <View style={styles.chart} onLayout={onChartLayout}>
+          {chart.w > 0 && (
+            <NavDisplay
+              width={chart.w}
+              height={chart.h}
+              start={start}
+              plan={plan}
+              runwayId={RUNWAY_ID}
+              gsInterceptNm={GS_INTERCEPT_NM}
+              zoom={ND_ZOOM}
+            />
+          )}
+        </View>
       </View>
 
       <View style={styles.panel}>
@@ -156,7 +161,7 @@ function SetupForm({ initial, onStart, onQuickSetup, onMenu }: SetupFormProps) {
               selectedValue={dist}
               onValueChange={(v) => setDist(Number(v))}
               mode="dropdown"
-              dropdownIconColor={UI.text}
+              dropdownIconColor={PAPER.ink2}
               style={styles.picker}
               itemStyle={styles.pickerItem}
             >
@@ -170,7 +175,7 @@ function SetupForm({ initial, onStart, onQuickSetup, onMenu }: SetupFormProps) {
               selectedValue={angle}
               onValueChange={(v) => setAngle(Number(v))}
               mode="dropdown"
-              dropdownIconColor={UI.text}
+              dropdownIconColor={PAPER.ink2}
               style={styles.picker}
               itemStyle={styles.pickerItem}
             >
@@ -187,7 +192,7 @@ function SetupForm({ initial, onStart, onQuickSetup, onMenu }: SetupFormProps) {
               selectedValue={windIndex}
               onValueChange={(v) => setWindIndex(Number(v))}
               mode="dropdown"
-              dropdownIconColor={UI.text}
+              dropdownIconColor={PAPER.ink2}
               style={styles.picker}
               itemStyle={styles.pickerItem}
             >
@@ -201,7 +206,7 @@ function SetupForm({ initial, onStart, onQuickSetup, onMenu }: SetupFormProps) {
               selectedValue={turbulence}
               onValueChange={(v) => setTurbulence(v as Turbulence)}
               mode="dropdown"
-              dropdownIconColor={UI.text}
+              dropdownIconColor={PAPER.ink2}
               style={styles.picker}
               itemStyle={styles.pickerItem}
             >
@@ -239,12 +244,12 @@ function SetupForm({ initial, onStart, onQuickSetup, onMenu }: SetupFormProps) {
           onPress={() => onStart(choices)}
           accessibilityRole="button"
         >
-          <MaterialIcons name="flight-land" size={22} color={UI.onAccent} />
+          <MaterialIcons name="flight-land" size={22} color={PAPER.onAccent} />
           <Text style={styles.startText}>Start approach</Text>
         </Pressable>
         <View style={styles.footer}>
           <Pressable onPress={() => onQuickSetup(choices)} hitSlop={8} accessibilityRole="button" style={styles.quickLink}>
-            <MaterialIcons name="bolt" size={16} color={COLORS.cyan} />
+            <MaterialIcons name="bolt" size={16} color={PAPER.accentText} />
             <Text style={styles.quickText}>Quick setup</Text>
           </Pressable>
           <Text style={styles.code}>code {CODE_VERSION}</Text>
@@ -257,7 +262,7 @@ function SetupForm({ initial, onStart, onQuickSetup, onMenu }: SetupFormProps) {
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: UI.bg,
+    backgroundColor: PAPER.bg,
   },
   header: {
     flexDirection: "row",
@@ -274,34 +279,40 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   menuPressed: {
-    backgroundColor: UI.glass,
+    backgroundColor: PAPER.pressed,
   },
   title: {
-    ...TYPE.title,
-    color: UI.text,
+    ...TYPE.serifTitle,
+    color: PAPER.ink,
     flexShrink: 1,
   },
   badge: {
     marginLeft: SPACING.xs,
     paddingHorizontal: SPACING.sm,
-    paddingVertical: 2,
+    paddingVertical: 3,
     borderRadius: RADIUS.full,
     borderWidth: 1,
-    borderColor: UI.edge,
-    backgroundColor: UI.field,
+    borderColor: PAPER.edge,
+    backgroundColor: PAPER.card,
   },
   badgeText: {
-    ...TYPE.subtitle,
-    color: COLORS.cyan,
+    color: PAPER.ink2,
     fontFamily: PFD_FONT,
-    fontWeight: undefined, // the font file carries the weight
+    fontSize: 12,
   },
-  chartCard: {
+  // The navigation display: a black instrument in a dark bezel on the paper.
+  bezel: {
     flex: 1,
     marginHorizontal: SPACING.md,
+    padding: BEZEL,
     borderRadius: RADIUS.lg,
     borderWidth: 1,
-    borderColor: UI.edge,
+    borderColor: PAPER.bezelEdge,
+    backgroundColor: PAPER.bezel,
+  },
+  chart: {
+    flex: 1,
+    borderRadius: RADIUS.lg - BEZEL - 1,
     overflow: "hidden",
     backgroundColor: COLORS.black,
   },
@@ -311,8 +322,8 @@ const styles = StyleSheet.create({
     padding: SPACING.md,
     borderRadius: RADIUS.lg,
     borderWidth: 1,
-    borderColor: UI.edge,
-    backgroundColor: UI.card,
+    borderColor: PAPER.edge,
+    backgroundColor: PAPER.card,
     gap: SPACING.sm,
   },
   pickers: {
@@ -325,26 +336,27 @@ const styles = StyleSheet.create({
   },
   fieldLabel: {
     ...TYPE.label,
-    color: UI.label,
+    color: PAPER.ink2,
   },
   pickerBox: {
     borderRadius: RADIUS.md,
     borderWidth: 1,
-    borderColor: UI.edge,
-    backgroundColor: UI.field,
+    borderColor: PAPER.edge,
+    backgroundColor: PAPER.field,
     overflow: "hidden",
   },
   picker: {
-    color: UI.text,
+    color: PAPER.ink,
     backgroundColor: "transparent",
     ...Platform.select({
       ios: { height: 132 },
       android: { height: 50 },
-      default: { height: 40, borderWidth: 0, paddingHorizontal: 10, fontSize: 16 },
+      default: { height: 40, borderWidth: 0, paddingHorizontal: 10, fontSize: 15, fontFamily: PFD_FONT },
     }),
   },
   pickerItem: {
-    color: UI.text,
+    color: PAPER.ink,
+    fontFamily: PFD_FONT,
     fontSize: 20,
     height: 132,
   },
@@ -360,8 +372,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     borderRadius: RADIUS.sm + 2, // the items' radius plus the padding
     borderWidth: 1,
-    borderColor: UI.edge,
-    backgroundColor: UI.field,
+    borderColor: PAPER.edge,
+    backgroundColor: PAPER.field,
     padding: 2,
   },
   segmentItem: {
@@ -370,55 +382,55 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.sm,
   },
   segmentOn: {
-    backgroundColor: UI.accent,
+    backgroundColor: PAPER.ink,
   },
   segmentPressed: {
-    backgroundColor: UI.edge,
+    backgroundColor: PAPER.pressed,
   },
   segmentText: {
-    color: UI.label,
+    color: PAPER.ink2,
     fontSize: 14,
-    fontWeight: "700",
+    fontWeight: "600",
   },
   segmentTextOn: {
-    color: UI.onAccent,
+    color: PAPER.onInk,
   },
   summary: {
     gap: 2,
     paddingTop: SPACING.sm,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: UI.edge,
+    borderTopColor: PAPER.edge,
   },
-  // The planned heading, altitude, configuration and speed: selected values
-  // in cyan, as on the FCU.
+  // The planned heading, altitude, configuration and speed, in the
+  // display's font.
   how: {
     ...TYPE.detail,
-    color: COLORS.cyan,
+    color: PAPER.ink,
     fontFamily: PFD_FONT,
     fontSize: 11,
     letterSpacing: -0.2, // one line on a 390 pt wide phone
   },
   weather: {
     ...TYPE.detail,
-    color: UI.label,
+    color: PAPER.ink2,
   },
   start: {
-    height: 48,
+    height: 50,
     flexDirection: "row",
     gap: SPACING.sm,
     borderRadius: RADIUS.md,
-    backgroundColor: UI.accent,
+    backgroundColor: PAPER.accent,
     alignItems: "center",
     justifyContent: "center",
   },
   startPressed: {
-    opacity: 0.8,
+    opacity: 0.85,
     transform: [{ scale: 0.98 }],
   },
   startText: {
     ...TYPE.button,
-    color: UI.onAccent,
-    letterSpacing: 0.3,
+    fontWeight: "600",
+    color: PAPER.onAccent,
   },
   footer: {
     flexDirection: "row",
@@ -432,11 +444,11 @@ const styles = StyleSheet.create({
   },
   quickText: {
     ...TYPE.subtitle,
-    color: COLORS.cyan,
+    color: PAPER.accentText,
   },
   code: {
-    color: UI.label,
-    opacity: 0.6,
+    color: PAPER.ink2,
+    opacity: 0.7,
     fontFamily: PFD_FONT,
     fontSize: 10,
   },
