@@ -6,6 +6,7 @@ import {
   aoaLimitsFor,
   confIndex,
   configAero,
+  takeoffVls,
   thresholdEas,
   vlsFactorFor,
 } from "./aero";
@@ -20,10 +21,18 @@ export function isStalled(p: AircraftProfile, s: AircraftState): boolean {
   return s.alpha >= aoaLimitsFor(ae).alphaStall;
 }
 
-// The speed tape's speeds. VLS is the 1 g value for the weight; the α-prot
-// and α-max speeds come from the current α (V·√(CL_now / CL_threshold),
-// A320-derived), so they move with load factor.
-export function speedTapeSpeeds(p: AircraftProfile, s: AircraftState) {
+// The speed tape's speeds. VLS is the 1 g value for the weight (FCOM
+// PRO-SUP-10 p.799): 1.13 VS1g at take-off and after a touch and go until
+// one step of flaps is retracted, then 1.23 VS1g, 1.28 VS1g clean; higher
+// with the speedbrakes out (they lower CLmax). At take-off it is at least
+// the lower of V2/1.05 and 1.05 VMCA, V2 as the FMGC gives it (without V2,
+// 1.05 VMCA). Not modelled: the Mach correction above 20,000 ft (a 0.2 g
+// buffet margin; the model has no buffet boundary) and the VMCL floor of
+// the other phases (no figure in the FCOM; the A320's VLS stays well above
+// it at the game's weight). The α-prot and α-max speeds come from the
+// current α (V·√(CL_now / CL_threshold), A320-derived), so they move with
+// load factor.
+export function speedTapeSpeeds(p: AircraftProfile, s: AircraftState, v2Kt?: number) {
   const alt = -s.z;
   const { rho, a } = isa(alt);
   const ae = aeroAt(p, s, s.vTAS / a);
@@ -36,8 +45,13 @@ export function speedTapeSpeeds(p: AircraftProfile, s: AircraftState) {
     clNow > 0.05
       ? casKt * Math.sqrt(clNow / cl)
       : toCasKt(thresholdEas(p, s.mass, cl));
+  let vlsKt = toCasKt(thresholdEas(p, s.mass, lim.clStall) * vlsFactorFor(p, s, ae));
+  const vmca = p.highLift?.vmcaMaxKt;
+  if (vmca !== undefined && takeoffVls(p, s)) {
+    vlsKt = Math.max(vlsKt, Math.min(v2Kt !== undefined ? v2Kt / 1.05 : Infinity, 1.05 * vmca));
+  }
   return {
-    vlsKt: toCasKt(thresholdEas(p, s.mass, lim.clStall) * vlsFactorFor(p, s, ae)),
+    vlsKt,
     vAlphaProtKt: at(lim.clProt),
     vAlphaMaxKt: at(lim.clMax),
     vmaxKt: p.vmoKt,
@@ -55,10 +69,11 @@ export type CharacteristicSpeeds = ReturnType<typeof speedTapeSpeeds> & {
 };
 
 // Everything the A320 speed tape and the crew use. VMAX is the lowest of
-// VMO, MMO, VFE and VLE.
+// VMO, MMO, VFE and VLE. v2Kt: the FMGC's V2, for the take-off VLS.
 export function characteristicSpeeds(
   p: AircraftProfile,
-  s: AircraftState
+  s: AircraftState,
+  v2Kt?: number
 ): CharacteristicSpeeds {
   const alt = -s.z;
   const { rho, a } = isa(alt);
@@ -67,7 +82,7 @@ export function characteristicSpeeds(
     tasToCas(easMs / Math.sqrt(rho / PHYS.rho0), alt) * MS_TO_KT;
   const vs1g = (cl: number) => toCasKt(thresholdEas(p, s.mass, cl));
   const ae = aeroAt(p, s, mach);
-  const tape = speedTapeSpeeds(p, s);
+  const tape = speedTapeSpeeds(p, s, v2Kt);
   const clean = configAero(p, 0, mach);
   const hl = p.highLift;
   const onePlusF = confIndex(p, "1+F");

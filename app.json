@@ -1,9 +1,9 @@
 {
   "expo": {
-    "name": "Flight Train",
+    "name": "Raw Data Flight",
     "slug": "raw-data",
     "owner": "msro13",
-    "version": "1.5.0",
+    "version": "1.6.0",
     "runtimeVersion": {
       "policy": "appVersion"
     },
@@ -14,7 +14,10 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.msro13.flighttrain",
-      "icon": "./assets/images/icon.png"
+      "icon": "./assets/images/icon.png",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -49,6 +52,7 @@
         "react-native-audio-api",
         {
           "iosBackgroundMode": false,
+          "iosMicrophonePermission": "Raw Data Flight does not use the microphone. Its sound engine includes recording features that the app never turns on.",
           "androidForegroundService": false,
           "androidPermissions": [],
           "disableFFmpeg": true

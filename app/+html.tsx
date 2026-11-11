@@ -3,7 +3,9 @@
 // Safari and as a Home Screen app, where it opens full screen without
 // Safari's bars, under an opaque black status bar. Opaque, not translucent:
 // the page then starts below the status bar, as Expo Router's web safe-area
-// insets are always zero and the screens could not keep clear of it.
+// insets are always zero and the screens could not keep clear of it. The
+// theme colour follows the screen in front (setup/useThemeColor.ts): paper
+// on the setup screens and the menu, black in the game.
 import type { PropsWithChildren } from "react";
 import { ScrollViewStyleReset, useServerDocumentContext } from "expo-router/html";
 
@@ -12,6 +14,8 @@ import { ScrollViewStyleReset, useServerDocumentContext } from "expo-router/html
 const PAGE_CSS = `
 html, body, #root { background-color: #000; }
 html { -webkit-text-size-adjust: 100%; touch-action: manipulation; }
+/* The setup screens' pickers are light, on paper, whatever the page's scheme. */
+select { color-scheme: light; }
 body {
   overscroll-behavior: none;
   -webkit-tap-highlight-color: transparent;
@@ -33,7 +37,7 @@ export default function Root({ children }: PropsWithChildren) {
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black" />
-        <meta name="apple-mobile-web-app-title" content="Flight Train" />
+        <meta name="apple-mobile-web-app-title" content="Raw Data Flight" />
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
         <link rel="manifest" href="/manifest.webmanifest" />
         <ScrollViewStyleReset />

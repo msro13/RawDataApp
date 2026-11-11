@@ -52,7 +52,7 @@ export type AircraftState = {
   flapsLever: number; // 0, 1, 2, 3, 4 = FULL
   confTarget: number; // ladder index the slats and flaps are moving to
   confPos: number; // ladder position: 0 = CONF 0 … 5 = FULL, fractional in transit
-  takeoffConf: boolean; // flaps untouched since lift-off (take-off VLS)
+  takeoffConf: boolean; // no flap step retracted since lift-off (take-off VLS)
   gearDown: boolean; // gear lever
   gearPos: number; // 0 up and locked … 1 down and locked
   speedbrakeLever: number; // 0 RET … 1 FULL

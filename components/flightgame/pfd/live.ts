@@ -47,8 +47,12 @@ export function liveOf(d: PFDData): PfdLive {
   };
 }
 
-// deg, plus or minus whole turns, to within half a turn of `near`.
+// deg, plus or minus whole turns, to within half a turn of `near`. A
+// worklet: the heading scales call it from their animated styles, on the
+// UI thread on a phone (npm run test:app checks that worklets call only
+// worklets; without it TestFlight build 1.5.0 (5) crashed as the PFD opened).
 export function unwrapDeg(deg: number, near: number): number {
+  "worklet";
   return near + ((((deg - near) % 360) + 540) % 360) - 180;
 }
 

@@ -62,6 +62,9 @@ export type PFDData = {
   fdBankDeg?: number;
   selTrackDeg?: number;
   birdOn?: boolean; // default on
+  // The speed target: magenta when managed, cyan when selected.
+  speedTargetKt?: number;
+  speedTargetManaged?: boolean;
 };
 
 type Props = {
@@ -184,6 +187,8 @@ export default function PFD({ width, height, data, live, leverMct = A350_900.lev
           fKt={data.fKt}
           vfeNextKt={data.vfeNextKt}
           speedTrendKt={data.speedTrendKt}
+          targetKt={data.speedTargetKt}
+          targetManaged={data.speedTargetManaged}
           cy={cy}
           y0={253}
           y1={765 + 2 * dy}

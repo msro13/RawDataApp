@@ -1,172 +1,150 @@
+// The modules menu, opened from the approach setup's menu button: a card
+// per module. On paper (components/flightgame/theme.ts PAPER), like the
+// setup screens it sits between. iOS has its own twin (menu.ios.tsx).
 import React from "react";
-import {
-  View,
-  Text,
-  Platform,
-  ScrollView,
-  TouchableOpacity,
-  StyleSheet,
-  useColorScheme,
-} from "react-native";
+import { Platform, Pressable, ScrollView, StatusBar, StyleSheet, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
+
+import { useThemeColor } from "@/components/flightgame/setup/useThemeColor";
+import { PAPER, RADIUS, SPACING, TYPE } from "@/components/flightgame/theme";
+
+type Card = {
+  title: string;
+  desc: string;
+  icon: React.ComponentProps<typeof MaterialIcons>["name"];
+  onPress: () => void;
+};
 
 export default function HomeScreen() {
   const router = useRouter();
-  const theme = useColorScheme() === "dark" ? "dark" : "light";
-  const colors = theme === "dark" ? darkColors : lightColors;
+  useThemeColor(PAPER.bg);
   // The menu is opened from the approach setup, so the game is back there.
   const openGame = () => (router.canGoBack() ? router.back() : router.replace("/flightgame"));
 
+  const cards: Card[] = [
+    {
+      title: "Task Sharing",
+      desc: "FCOM crew duties by flight phase — Browse, Practice, Quiz",
+      icon: "groups",
+      onPress: () => router.push("/tasksharing"),
+    },
+    {
+      title: "Flight Game",
+      desc: "Hand-fly the A320 ILS — thrust, flaps, gear, speedbrake, sidestick",
+      icon: "flight-land",
+      onPress: openGame,
+    },
+  ];
+  // The A320 session is built for desktop browsers.
+  if (Platform.OS === "web") {
+    cards.push({
+      title: "A320 Sim Session",
+      desc: "Gatwick → Stansted training session (in development)",
+      icon: "flight-takeoff",
+      onPress: () => router.push("/session"),
+    });
+  }
+
   return (
-    <ScrollView
-      style={[styles.container, { backgroundColor: colors.bg }]}
-      contentContainerStyle={styles.content}
-    >
-      <View style={styles.header}>
-        <Text style={[styles.title, { color: colors.text }]}>
-          A350 Procedures
-        </Text>
-        <Text style={[styles.subtitle, { color: colors.secondaryText }]}>
-          Training & Flow Practice
-        </Text>
-      </View>
+    <SafeAreaView style={styles.safe}>
+      <StatusBar barStyle="dark-content" />
+      <ScrollView contentContainerStyle={styles.content}>
+        <View style={styles.header}>
+          <Text style={styles.title}>Raw Data Flight</Text>
+          <Text style={styles.subtitle}>Hand-flown approaches and procedures</Text>
+        </View>
 
-      <TouchableOpacity
-        style={[styles.card, { backgroundColor: colors.card }]}
-        onPress={() => router.push("/tasksharing")}
-        activeOpacity={0.7}
-      >
-        <View style={[styles.cardIcon, { backgroundColor: colors.accentBg }]}>
-          <Text style={styles.cardEmoji}>👥</Text>
-        </View>
-        <View style={styles.cardInfo}>
-          <Text style={[styles.cardTitle, { color: colors.text }]}>
-            Task Sharing
-          </Text>
-          <Text style={[styles.cardDesc, { color: colors.secondaryText }]}>
-            FCOM crew duties by flight phase — Browse, Practice, Quiz
-          </Text>
-        </View>
-        <Text style={[styles.chevron, { color: colors.secondaryText }]}>›</Text>
-      </TouchableOpacity>
-
-      <TouchableOpacity
-        style={[styles.card, { backgroundColor: colors.card }]}
-        onPress={openGame}
-        activeOpacity={0.7}
-      >
-        <View style={[styles.cardIcon, { backgroundColor: colors.gameBg }]}>
-          <Text style={styles.cardEmoji}>🕹️</Text>
-        </View>
-        <View style={styles.cardInfo}>
-          <Text style={[styles.cardTitle, { color: colors.text }]}>
-            Flight Game
-          </Text>
-          <Text style={[styles.cardDesc, { color: colors.secondaryText }]}>
-            Hand-fly the A320 ILS — thrust, flaps, gear, speedbrake, sidestick
-          </Text>
-        </View>
-        <Text style={[styles.chevron, { color: colors.secondaryText }]}>›</Text>
-      </TouchableOpacity>
-
-      {/* The A320 session is built for desktop browsers. */}
-      {Platform.OS === "web" && (
-        <TouchableOpacity
-          style={[styles.card, { backgroundColor: colors.card }]}
-          onPress={() => router.push("/session")}
-          activeOpacity={0.7}
-        >
-          <View style={[styles.cardIcon, { backgroundColor: colors.sessionBg }]}>
-            <Text style={styles.cardEmoji}>🛫</Text>
-          </View>
-          <View style={styles.cardInfo}>
-            <Text style={[styles.cardTitle, { color: colors.text }]}>
-              A320 Sim Session
-            </Text>
-            <Text style={[styles.cardDesc, { color: colors.secondaryText }]}>
-              Gatwick → Stansted training session (in development)
-            </Text>
-          </View>
-          <Text style={[styles.chevron, { color: colors.secondaryText }]}>›</Text>
-        </TouchableOpacity>
-      )}
-    </ScrollView>
+        {cards.map((c) => (
+          <Pressable
+            key={c.title}
+            style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
+            onPress={c.onPress}
+            accessibilityRole="button"
+            accessibilityLabel={c.title}
+          >
+            <View style={styles.cardIcon}>
+              <MaterialIcons name={c.icon} size={24} color={PAPER.ink} />
+            </View>
+            <View style={styles.cardInfo}>
+              <Text style={styles.cardTitle}>{c.title}</Text>
+              <Text style={styles.cardDesc}>{c.desc}</Text>
+            </View>
+            <MaterialIcons name="chevron-right" size={22} color={PAPER.ink2} />
+          </Pressable>
+        ))}
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
-const lightColors = {
-  bg: "#f2f2f7",
-  card: "#ffffff",
-  text: "#000000",
-  secondaryText: "#8e8e93",
-  accentBg: "#E3F0FF",
-  gameBg: "#E8F5E9",
-  sessionBg: "#FFF3E0",
-};
-
-const darkColors = {
-  bg: "#000000",
-  card: "#1c1c1e",
-  text: "#ffffff",
-  secondaryText: "#8e8e93",
-  accentBg: "#1a2a3a",
-  gameBg: "#1a3a20",
-  sessionBg: "#3a2a10",
-};
+const MAX_W = 640; // a readable column on a tablet or a desktop browser
 
 const styles = StyleSheet.create({
-  container: {
+  safe: {
     flex: 1,
+    backgroundColor: PAPER.bg,
   },
   content: {
-    paddingHorizontal: 16,
-    paddingTop: 80,
+    width: "100%",
+    maxWidth: MAX_W,
+    alignSelf: "center",
+    paddingHorizontal: SPACING.lg,
+    paddingTop: SPACING.xl,
     paddingBottom: 40,
+    gap: SPACING.md,
   },
   header: {
-    marginBottom: 32,
+    marginBottom: SPACING.lg,
+    gap: SPACING.xs,
   },
   title: {
-    fontSize: 34,
-    fontWeight: "700",
+    ...TYPE.serifTitle,
+    fontSize: 32,
+    letterSpacing: -0.4,
+    color: PAPER.ink,
   },
   subtitle: {
-    fontSize: 17,
-    marginTop: 4,
+    ...TYPE.detail,
+    fontSize: 15,
+    color: PAPER.ink2,
   },
   card: {
     flexDirection: "row",
     alignItems: "center",
-    borderRadius: 14,
-    padding: 16,
-    marginBottom: 12,
+    gap: SPACING.md,
+    padding: SPACING.lg,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
+    borderColor: PAPER.edge,
+    backgroundColor: PAPER.card,
+  },
+  cardPressed: {
+    backgroundColor: PAPER.pressed,
   },
   cardIcon: {
     width: 48,
     height: 48,
-    borderRadius: 12,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: PAPER.edge,
+    backgroundColor: PAPER.field,
     alignItems: "center",
     justifyContent: "center",
-    marginRight: 14,
-  },
-  cardEmoji: {
-    fontSize: 24,
   },
   cardInfo: {
     flex: 1,
+    gap: 2,
   },
   cardTitle: {
+    ...TYPE.body,
     fontSize: 17,
-    fontWeight: "600",
+    color: PAPER.ink,
   },
   cardDesc: {
-    fontSize: 13,
-    marginTop: 2,
+    ...TYPE.detail,
     lineHeight: 18,
-  },
-  chevron: {
-    fontSize: 22,
-    fontWeight: "300",
-    marginLeft: 8,
+    color: PAPER.ink2,
   },
 });

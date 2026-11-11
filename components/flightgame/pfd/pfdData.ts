@@ -121,7 +121,8 @@ export type FmaMemory = Record<Column, { text: string; since: number }>;
 
 // What the PFD shows of the autoflight at time t (s): the FMA with its new
 // modes boxed, the flight director bars (HDG-V/S; in TRK-FPA the FPV
-// shows), and the FCU's selected heading or track.
+// shows), the FCU's selected heading or track, and the speed target
+// (managed or selected).
 export function autoflightData(
   out: AutoflightOutput,
   s: AircraftState,
@@ -150,6 +151,8 @@ export function autoflightData(
       fdBankDeg: bars?.bankDeg,
       selTrackDeg: out.af.fcu.headingDeg,
       birdOn: trkFpa,
+      speedTargetKt: out.speed?.kt,
+      speedTargetManaged: out.speed?.managed,
     },
     memory: next,
   };

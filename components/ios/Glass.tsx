@@ -1,10 +1,18 @@
 // The iOS look, used only by the iOS screens (*.ios.tsx): Liquid Glass
 // panels and buttons (iOS 26 and later; a material blur before), the system
-// palette, and a backdrop of soft colour for the glass to refract.
+// palette, and a backdrop of soft colour for the glass to refract. After
+// Expo's guidance for expo-glass-effect: glass only where both the system
+// and the API have it; a solid surface with Reduce Transparency on; the
+// glass shapes itself by its radius and is never clipped from outside
+// (that cuts its rim highlight and its press bulge), so content that must
+// stay inside the rounded shape is clipped in a view inside it (`clip`);
+// only controls are interactive glass.
 import React, { useEffect, useState } from "react";
 import {
+  AccessibilityInfo,
   Animated,
   Pressable,
+  StyleSheet,
   View,
   useColorScheme,
   type ColorValue,
@@ -13,10 +21,11 @@ import {
   type ViewStyle,
 } from "react-native";
 import { BlurView } from "expo-blur";
-import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
+import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from "expo-glass-effect";
 import * as Haptics from "expo-haptics";
 
-const LIQUID = isLiquidGlassAvailable();
+// Both checks: some iOS 26 betas have the look without the API, and crash.
+const LIQUID = isLiquidGlassAvailable() && isGlassEffectAPIAvailable();
 // iOS 26 and later: Liquid Glass, and the system's scroll edge effect under headers.
 export const liquidGlass = LIQUID;
 
@@ -65,44 +74,86 @@ export function backdrop(p: Palette): ViewStyle {
   return { backgroundColor: p.dark ? "#000" : "#f2f2f7", experimental_backgroundImage: p.backdrop };
 }
 
+// Whether the user has Reduce Transparency on (Settings, Accessibility).
+export function useReduceTransparency(): boolean {
+  const [reduce, setReduce] = useState(false);
+  useEffect(() => {
+    let live = true;
+    AccessibilityInfo.isReduceTransparencyEnabled()
+      .then((on) => live && setReduce(on))
+      .catch(() => {});
+    const sub = AccessibilityInfo.addEventListener("reduceTransparencyChanged", setReduce);
+    return () => {
+      live = false;
+      sub.remove();
+    };
+  }, []);
+  return reduce;
+}
+
 type GlassProps = {
   style?: StyleProp<ViewStyle>;
   tint?: ColorValue; // tinted glass (a filled shape before iOS 26)
-  interactive?: boolean; // the glass reacts to touch
+  interactive?: boolean; // the glass reacts to touch: controls only
   clear?: boolean; // the more transparent variant
   scheme?: "light" | "dark"; // force the glass's appearance (default: the system's)
   radius?: number;
+  // Keep the content inside the rounded shape (rows with a highlight, a
+  // list running to the edge): clipped in a view inside the glass, which
+  // takes the style's padding.
+  clip?: boolean;
   children?: React.ReactNode;
 };
 
-export function Glass({ style, tint, interactive, clear, scheme, radius = 22, children }: GlassProps) {
+// The style's padding, for the clipping view inside the glass.
+function splitPadding(style: StyleProp<ViewStyle>): { outer: ViewStyle; padding: ViewStyle } {
+  const outer: Record<string, unknown> = {};
+  const padding: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(StyleSheet.flatten(style) ?? {})) (k.startsWith("padding") ? padding : outer)[k] = v;
+  return { outer: outer as ViewStyle, padding: padding as ViewStyle };
+}
+
+export function Glass({ style, tint, interactive, clear, scheme, radius = 22, clip, children }: GlassProps) {
   const p = usePalette();
+  const solid = useReduceTransparency();
   const dark = scheme ? scheme === "dark" : p.dark;
   const shape: ViewStyle = { borderRadius: radius, borderCurve: "continuous" };
+  let outer = style;
+  let content = children;
+  if (clip) {
+    const split = splitPadding(style);
+    outer = split.outer;
+    content = <View style={[shape, styles.clip, split.padding]}>{children}</View>;
+  }
+  // Reduce Transparency: neither glass nor blur, a solid surface.
+  if (solid) {
+    return <View style={[shape, { backgroundColor: tint ?? (dark ? "#1c1c1e" : "#ffffff") }, outer]}>{content}</View>;
+  }
   if (LIQUID) {
     return (
       <GlassView
-        style={[shape, style]}
+        style={[shape, outer]}
         glassEffectStyle={clear ? "clear" : "regular"}
         tintColor={tint}
         isInteractive={interactive}
         colorScheme={scheme ?? "auto"}
       >
-        {children}
+        {content}
       </GlassView>
     );
   }
-  // Before iOS 26: tinted glass becomes a filled shape, the rest a blur.
+  // Before iOS 26: tinted glass becomes a filled shape, the rest a blur
+  // (which, unlike glass, needs the clip for its rounded corners).
   if (tint) {
-    return <View style={[shape, { backgroundColor: tint }, style]}>{children}</View>;
+    return <View style={[shape, { backgroundColor: tint }, outer]}>{content}</View>;
   }
   return (
     <BlurView
       intensity={70}
       tint={dark ? "systemThinMaterialDark" : "systemThinMaterialLight"}
-      style={[shape, { overflow: "hidden" }, style]}
+      style={[shape, styles.blur, outer]}
     >
-      {children}
+      {content}
     </BlurView>
   );
 }
@@ -163,3 +214,12 @@ export function HoverPressable({ style, ...rest }: RowProps) {
   const [hovered, hover] = useHover();
   return <Pressable {...rest} {...hover} style={({ pressed }) => style({ pressed, hovered })} />;
 }
+
+const styles = StyleSheet.create({
+  clip: {
+    overflow: "hidden",
+  },
+  blur: {
+    overflow: "hidden",
+  },
+});

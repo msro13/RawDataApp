@@ -1,4 +1,8 @@
-import React, { useState, useMemo, useCallback } from "react";
+// Quiz: who performs each action, over every phase of the user's
+// procedures (stores.ts) or, opened from a phase, that phase only; the
+// items shuffled. A finished quiz is saved to the history, and the end
+// card shows the best so far. The iOS twin is QuizScreen.ios.tsx.
+import React, { useState, useMemo, useCallback, useEffect, useRef, useSyncExternalStore } from "react";
 import {
   View,
   Text,
@@ -6,7 +10,13 @@ import {
   StyleSheet,
   useColorScheme,
 } from "react-native";
-import { getAllTaskItems, type CrewRole, type RoleLabeling } from "@/data/tasksharing";
+import type { CrewRole, RoleLabeling } from "@/data/tasksharing";
+
+import { summarize } from "./history";
+import { quizItems } from "./procedures";
+import { recordQuiz, useHistory, useProcedures } from "./stores";
+
+type QuizItem = ReturnType<typeof quizItems>[number];
 
 function shuffleArray<T>(arr: T[]): T[] {
   const shuffled = [...arr];
@@ -17,18 +27,45 @@ function shuffleArray<T>(arr: T[]): T[] {
   return shuffled;
 }
 
-export default function QuizScreen() {
+const noUpdates = () => () => {};
+
+export default function QuizScreen({ phaseId }: { phaseId?: string }) {
   const theme = useColorScheme() === "dark" ? "dark" : "light";
   const colors = theme === "dark" ? darkColors : lightColors;
+  const { phases } = useProcedures();
+  const pool = useMemo(() => quizItems(phaseId ? phases.filter((p) => p.id === phaseId) : phases), [phases, phaseId]);
+  // The questions are shuffled, so the web's static page shows none: it
+  // and the first render must agree.
+  const mounted = useSyncExternalStore(noUpdates, () => true, () => false);
+  if (!mounted) return <View style={[styles.container, { backgroundColor: colors.bg }]} />;
+  return <QuizRun phaseId={phaseId} pool={pool} />;
+}
 
-  const allItems = useMemo(() => shuffleArray(getAllTaskItems()), []);
+// One quiz: shuffled when it starts (and on Restart); a change to the
+// procedures meanwhile leaves it be.
+function QuizRun({ phaseId, pool }: { phaseId?: string; pool: QuizItem[] }) {
+  const theme = useColorScheme() === "dark" ? "dark" : "light";
+  const colors = theme === "dark" ? darkColors : lightColors;
+  const history = useHistory();
+  const [allItems, setAllItems] = useState(() => shuffleArray(pool));
   const [currentIdx, setCurrentIdx] = useState(0);
   const [selectedAnswer, setSelectedAnswer] = useState<CrewRole | null>(null);
   const [score, setScore] = useState({ correct: 0, incorrect: 0 });
   const [showResult, setShowResult] = useState(false);
+  const startedAt = useRef(0); // the first answer starts the clock
+  const savedRef = useRef(false);
 
-  const currentItem = allItems[currentIdx];
-  const isFinished = currentIdx >= allItems.length;
+  const count = allItems.length;
+  const currentItem: QuizItem | undefined = allItems[currentIdx];
+  const isFinished = currentIdx >= count;
+
+  // The finished quiz into the history, once.
+  useEffect(() => {
+    if (isFinished && !savedRef.current && count > 0) {
+      savedRef.current = true;
+      recordQuiz(phaseId ?? null, score.correct, count, startedAt.current);
+    }
+  }, [isFinished, count, phaseId, score.correct]);
 
   const getOptions = useCallback(
     (labeling: RoleLabeling): CrewRole[] => {
@@ -39,7 +76,8 @@ export default function QuizScreen() {
 
   const handleAnswer = useCallback(
     (answer: CrewRole) => {
-      if (showResult) return;
+      if (showResult || !currentItem) return;
+      if (!startedAt.current) startedAt.current = Date.now();
       setSelectedAnswer(answer);
       setShowResult(true);
       if (answer === currentItem.role) {
@@ -58,16 +96,28 @@ export default function QuizScreen() {
   }, []);
 
   const handleRestart = useCallback(() => {
+    setAllItems(shuffleArray(pool));
     setCurrentIdx(0);
     setSelectedAnswer(null);
     setShowResult(false);
     setScore({ correct: 0, incorrect: 0 });
-  }, []);
+    startedAt.current = 0;
+    savedRef.current = false;
+  }, [pool]);
 
-  if (isFinished) {
+  if (allItems.length === 0) {
+    return (
+      <View style={[styles.container, styles.centered, { backgroundColor: colors.bg }]}>
+        <Text style={[styles.finishedPct, { color: colors.secondaryText }]}>Nothing to quiz here: this phase has no action done by one pilot.</Text>
+      </View>
+    );
+  }
+
+  if (isFinished || !currentItem) {
     const pct = Math.round(
       (score.correct / (score.correct + score.incorrect)) * 100
     );
+    const sofar = summarize(history, "quiz", phaseId ?? null);
     return (
       <View style={[styles.container, styles.centered, { backgroundColor: colors.bg }]}>
         <Text style={[styles.finishedTitle, { color: colors.text }]}>
@@ -78,6 +128,7 @@ export default function QuizScreen() {
         </Text>
         <Text style={[styles.finishedPct, { color: colors.secondaryText }]}>
           {pct}% correct
+          {sofar && sofar.count > 1 ? ` · best ${sofar.bestPct}% over ${sofar.count} quizzes` : " · saved to your progress"}
         </Text>
         <View style={styles.finishedBar}>
           <View
@@ -101,7 +152,6 @@ export default function QuizScreen() {
   }
 
   const options = getOptions(currentItem.roleLabeling);
-  const total = score.correct + score.incorrect;
 
   return (
     <View style={[styles.container, { backgroundColor: colors.bg }]}>

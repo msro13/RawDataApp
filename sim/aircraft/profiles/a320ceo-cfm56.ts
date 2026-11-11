@@ -199,7 +199,8 @@ export const A320CEO_CFM56: AircraftProfile = {
       conf("FULL", 27, 40, 2.8, 5.0, -13.5, 0.051, 0.044, 177, 10, 25),
     ],
     autoRetractKt: 210, // flap auto-retraction 1+F → 1
-    takeoffVlsFactor: 1.13, // FBW FAC
+    takeoffVlsFactor: 1.13, // FCOM PRO-SUP-10 p.799
+    vmcaMaxKt: 112, // at -2,000 ft, the table's highest (FCOM LIM-13 p.1017)
     sFactor: 1.22, // S = 1.21–1.23·VS1g clean (Airbus, via search snippet)
     fFactor: 1.22, // estimate, on VS1g CONF 1+F
   },

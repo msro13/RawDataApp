@@ -17,6 +17,8 @@ expo-env.d.ts
 *.orig.*
 *.jks
 *.p8
+# The App Store Connect key, pulled from Expo only for an upload (eas.json submit)
+.asc/
 *.p12
 *.key
 *.mobileprovision

@@ -1,0 +1,70 @@
+-- The beta testers' database: Cloudflare D1 (SQLite) "raw-data-beta",
+-- reached only by the API routes in app/api (server/d1.ts). One row per
+-- device; each approach and each quiz run is a row of its own. Times are
+-- ISO 8601 UTC text. Applied by hand (the Cloudflare connector, or
+-- `wrangler d1 execute`); every statement can run again.
+
+CREATE TABLE IF NOT EXISTS devices (
+  id TEXT PRIMARY KEY,                -- identifierForVendor / Android ID / random on the web
+  platform TEXT NOT NULL,             -- ios, android, web
+  os_version TEXT,
+  model TEXT,
+  app_version TEXT,
+  first_seen TEXT NOT NULL,
+  last_seen TEXT NOT NULL,
+  motion_permission TEXT,             -- granted, denied, undetermined
+  location_permission TEXT,
+  lat_approx REAL,                    -- rounded to 0.1°, only if allowed
+  lon_approx REAL,
+  location_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS approaches (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  device_id TEXT NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
+  client_id TEXT NOT NULL,            -- the app's own ID for the result: a resend is not a second row
+  created_at TEXT NOT NULL,
+  app_version TEXT,
+  control_mode TEXT NOT NULL,         -- stick, tilt
+  sensitivity TEXT,
+  start_dist_nm REAL,
+  start_angle_deg REAL,
+  start_side TEXT,
+  wind_dir_deg REAL,
+  wind_kt REAL,
+  gust_kt REAL,
+  turbulence TEXT,
+  visibility TEXT,
+  outcome TEXT NOT NULL,              -- landed, crashed, go-around, abandoned
+  duration_s REAL NOT NULL,
+  score INTEGER,                      -- 0–100; null when not scored (abandoned)
+  score_touchdown INTEGER,
+  score_stable INTEGER,
+  td_sink_fpm REAL,
+  td_from_threshold_m REAL,
+  td_off_centreline_m REAL,
+  td_speed_dev_kt REAL,
+  td_bank_deg REAL,
+  stable_1000 INTEGER,                -- 0/1, null if not reached
+  stable_500 INTEGER,
+  stick_rms_pitch REAL,
+  stick_rms_roll REAL,
+  stick_reversals_per_min REAL,
+  UNIQUE (device_id, client_id)
+);
+CREATE INDEX IF NOT EXISTS approaches_device ON approaches (device_id, created_at);
+
+CREATE TABLE IF NOT EXISTS quiz_results (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  device_id TEXT NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
+  client_id TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  app_version TEXT,
+  mode TEXT NOT NULL,                 -- quiz, practice
+  phase TEXT,
+  correct INTEGER NOT NULL,
+  total INTEGER NOT NULL,
+  duration_s REAL,
+  UNIQUE (device_id, client_id)
+);
+CREATE INDEX IF NOT EXISTS quiz_results_device ON quiz_results (device_id, created_at);

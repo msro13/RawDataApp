@@ -34,6 +34,13 @@
     }
   },
   "submit": {
-    "production": {}
+    "production": {
+      "ios": {
+        "ascAppId": "6832934485",
+        "ascApiKeyId": "855QSDAN34",
+        "ascApiKeyIssuerId": "0a60297f-b58a-4010-8f6b-676b7817fbf2",
+        "ascApiKeyPath": "./.asc/AuthKey_855QSDAN34.p8"
+      }
+    }
   }
 }

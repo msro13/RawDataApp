@@ -133,8 +133,10 @@ export function systemsStep(
       )
     : 0;
   const confPos = hl ? moveAlongLadder(p, s.confPos, confTarget, dt) : 0;
+  // Take-off VLS (1.13 VS) on the ground, at take-off and after a touch
+  // and go, until one step of flaps is retracted (FCOM PRO-SUP-10 p.799).
   const takeoffConf =
-    !!hl && (ctx.onGround || (s.takeoffConf && confTarget === s.confTarget));
+    !!hl && (ctx.onGround || (s.takeoffConf && confTarget >= s.confTarget));
 
   // Landing gear: it cannot retract with weight on the wheels.
   const gear = p.gear;

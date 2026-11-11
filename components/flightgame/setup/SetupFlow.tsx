@@ -8,8 +8,11 @@ import React, { useState, useSyncExternalStore } from "react";
 import { View, type StyleProp, type ViewStyle } from "react-native";
 import { useRouter } from "expo-router";
 
+import { PAPER } from "@/components/flightgame/theme";
+
 import { DEFAULT_CHOICES, savedChoices, saveChoices, startParams, type SetupChoices } from "./choices";
 import QuickSetup from "./QuickSetup";
+import { useThemeColor } from "./useThemeColor";
 
 export type SetupFormProps = {
   initial: SetupChoices;
@@ -31,6 +34,7 @@ export default function SetupFlow({
   blank: StyleProp<ViewStyle>;
 }) {
   const router = useRouter();
+  useThemeColor(PAPER.bg);
   const saved = useSyncExternalStore(noUpdates, savedChoices, unknownOnServer);
   // Which screen, once the pilot has moved between them.
   const [shown, setShown] = useState<{ quick: boolean; choices: SetupChoices } | null>(null);

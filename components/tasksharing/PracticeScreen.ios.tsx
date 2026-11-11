@@ -1,7 +1,9 @@
 // Practice on iOS: the same exercise as PracticeScreen.tsx (reveal who does
 // each item, grade yourself, phase by phase), with a glass progress card,
 // glass section cards and a floating glass toolbar for the phases.
-import React, { useCallback, useMemo, useState } from "react";
+// The phases are the user's procedures (stores.ts); a session is saved to
+// the history as in PracticeScreen.tsx.
+import React, { useCallback, useMemo, useRef, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { GlassContainer } from "expo-glass-effect";
@@ -9,51 +11,68 @@ import * as Haptics from "expo-haptics";
 import { SymbolView } from "expo-symbols";
 
 import { Glass, GlassButton, HoverPressable, backdrop, usePalette } from "@/components/ios/Glass";
-import { flightPhases } from "@/data/tasksharing";
+
+import { recordPractice, useProcedures } from "./stores";
 
 type Grade = "correct" | "incorrect";
 
-export default function PracticeScreen() {
+export default function PracticeScreen({ initialPhaseId }: { initialPhaseId?: string }) {
   const p = usePalette();
   const insets = useSafeAreaInsets();
   const graded = {
     correct: p.dark ? "rgba(48, 209, 88, 0.16)" : "rgba(52, 199, 89, 0.12)",
     incorrect: p.dark ? "rgba(255, 69, 58, 0.16)" : "rgba(255, 59, 48, 0.1)",
   };
+  const { phases } = useProcedures();
 
   // As in PracticeScreen.tsx.
-  const [currentPhaseIdx, setCurrentPhaseIdx] = useState(0);
+  const [currentPhaseIdx, setCurrentPhaseIdx] = useState(() => Math.max(0, phases.findIndex((f) => f.id === initialPhaseId)));
   const [revealedItems, setRevealedItems] = useState<Set<string>>(new Set());
   const [selfGrades, setSelfGrades] = useState<Record<string, Grade>>({});
+  const [saved, setSaved] = useState(false);
+  const startedAt = useRef(0); // the first reveal starts the clock
 
-  const phase = flightPhases[currentPhaseIdx];
-  const allItems = useMemo(() => phase.sections.flatMap((s) => s.items), [phase]);
+  const phase = phases[Math.min(currentPhaseIdx, phases.length - 1)];
+  const allItems = useMemo(() => phase?.sections.flatMap((s) => s.items) ?? [], [phase]);
   const totalRevealed = revealedItems.size;
   const totalCorrect = Object.values(selfGrades).filter((g) => g === "correct").length;
   const totalGraded = Object.keys(selfGrades).length;
 
-  const handleReveal = useCallback((itemId: string) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-    setRevealedItems((prev) => new Set(prev).add(itemId));
-  }, []);
-
-  const handleGrade = useCallback((itemId: string, grade: Grade) => {
-    setSelfGrades((prev) => ({ ...prev, [itemId]: grade }));
-  }, []);
-
-  const goToPhase = useCallback((idx: number) => {
+  const save = (grades: Record<string, Grade>) => {
+    if (!saved && phase && recordPractice(phase.id, grades, allItems.length, startedAt.current)) setSaved(true);
+  };
+  const startOver = (idx: number) => {
+    save(selfGrades);
     setCurrentPhaseIdx(idx);
     setRevealedItems(new Set());
     setSelfGrades({});
-  }, []);
+    setSaved(false);
+    startedAt.current = 0;
+  };
 
-  const handleReset = useCallback(() => {
-    setRevealedItems(new Set());
-    setSelfGrades({});
+  const handleReveal = useCallback((itemId: string) => {
+    if (!startedAt.current) startedAt.current = Date.now();
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    setRevealedItems((prev) => new Set(prev).add(itemId));
   }, []);
+  const handleGrade = (itemId: string, grade: Grade) => {
+    const next = { ...selfGrades, [itemId]: grade };
+    setSelfGrades(next);
+    if (Object.keys(next).length >= allItems.length) save(next);
+  };
+  const goToPhase = (idx: number) => startOver(idx);
+  const handleReset = () => startOver(currentPhaseIdx);
 
   const first = currentPhaseIdx === 0;
-  const last = currentPhaseIdx === flightPhases.length - 1;
+  const last = currentPhaseIdx >= phases.length - 1;
+
+  if (!phase) {
+    return (
+      <View style={[styles.fill, backdrop(p)]}>
+        <Text style={{ color: p.secondary, padding: 20, paddingTop: 120 }}>No phases to practise: restore one from the phase list.</Text>
+      </View>
+    );
+  }
 
   return (
     <View style={[styles.fill, backdrop(p)]}>
@@ -69,6 +88,7 @@ export default function PracticeScreen() {
                 <Text style={[styles.progressText, { color: p.secondary }]}>
                   {totalRevealed}/{allItems.length} revealed
                   {totalGraded > 0 && ` · ${totalCorrect}/${totalGraded} correct`}
+                  {saved && " · saved"}
                 </Text>
               </View>
               <GlassButton onPress={handleReset} radius={17} style={styles.reset} accessibilityLabel="Reset">
@@ -96,7 +116,7 @@ export default function PracticeScreen() {
         {phase.sections.map((section) => (
           <View key={section.id} style={styles.section}>
             <Text style={[styles.sectionTitle, { color: p.secondary }]}>{section.title.toUpperCase()}</Text>
-            <Glass radius={22} style={styles.card}>
+            <Glass radius={22} clip>
               {section.items.map((item, idx) => {
                 const revealed = revealedItems.has(item.id);
                 const grade = selfGrades[item.id];
@@ -186,7 +206,7 @@ export default function PracticeScreen() {
         </GlassButton>
         <Glass radius={24} style={styles.counter}>
           <Text style={[styles.counterText, { color: p.text }]}>
-            {currentPhaseIdx + 1} / {flightPhases.length}
+            {currentPhaseIdx + 1} / {phases.length}
           </Text>
         </Glass>
         <GlassButton
@@ -264,9 +284,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingTop: 18,
     paddingBottom: 8,
-  },
-  card: {
-    overflow: "hidden",
   },
   item: {
     paddingVertical: 12,

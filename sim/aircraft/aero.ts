@@ -189,16 +189,16 @@ export function aoaLimitsFor(ae: Aero) {
 export const aoaLimits = (p: AircraftProfile, mach: number) =>
   aoaLimitsFor(configAero(p, 0, mach));
 
-// VLS / VS1g: the take-off factor from lift-off until the flaps lever is
-// first moved, otherwise the configuration's.
+// VLS / VS1g: the take-off factor (also after a touch and go) until one
+// step of flaps is retracted, otherwise the configuration's (FCOM
+// PRO-SUP-10 p.799).
+export const takeoffVls = (p: AircraftProfile, s: Pick<AircraftState, "takeoffConf" | "confPos">) =>
+  !!p.highLift && s.takeoffConf && s.confPos > 0;
 export const vlsFactorFor = (
   p: AircraftProfile,
   s: Pick<AircraftState, "takeoffConf" | "confPos">,
   ae: Aero
-) =>
-  p.highLift && s.takeoffConf && s.confPos > 0
-    ? p.highLift.takeoffVlsFactor
-    : ae.vlsFactor;
+) => (p.highLift && takeoffVls(p, s) ? p.highLift.takeoffVlsFactor : ae.vlsFactor);
 
 // 1 g speed (EAS, m/s) at which the aircraft flies at a given CL.
 export function thresholdEas(p: AircraftProfile, mass: number, cl: number) {

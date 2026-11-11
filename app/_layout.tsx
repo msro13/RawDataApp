@@ -19,6 +19,9 @@ export default function RootLayout() {
         <Stack.Screen name="tasksharing" />
         <Stack.Screen name="flightgame" options={{ gestureEnabled: false }} />
         <Stack.Screen name="session" options={{ gestureEnabled: false }} />
+        {/* The App Store listing's privacy policy and support pages. */}
+        <Stack.Screen name="privacy" />
+        <Stack.Screen name="support" />
       </Stack>
     </GestureHandlerRootView>
   );
