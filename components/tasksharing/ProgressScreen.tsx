@@ -1,7 +1,8 @@
 // What the user has done in Task Sharing (history.ts): the quizzes over
 // every phase as a run of bars, then each phase of their procedures with
 // its best and last practice and quiz results, the phases not yet
-// practised, and a way to clear it all. One screen for every platform.
+// practised, and a way to clear it all. The iOS twin is
+// ProgressScreen.ios.tsx.
 import React from "react";
 import { Pressable, ScrollView, StyleSheet, Text, useColorScheme, View } from "react-native";
 
@@ -25,8 +26,11 @@ export default function ProgressScreen() {
     s ? (
       <View style={styles.result}>
         <Text style={[styles.resultMain, { color: level(s.lastPct) }]}>{s.lastPct}%</Text>
-        <Text style={[styles.resultSub, { color: colors.secondaryText }]}>
-          best {s.bestPct}% · {s.count}× · {whenText(s.lastAt)}
+        <Text style={[styles.resultSub, { color: colors.secondaryText }]} numberOfLines={1}>
+          best {s.bestPct}% · {s.count}×
+        </Text>
+        <Text style={[styles.resultSub, { color: colors.secondaryText }]} numberOfLines={1}>
+          {whenText(s.lastAt)}
         </Text>
       </View>
     ) : (
