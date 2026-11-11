@@ -3,7 +3,7 @@
     "name": "Raw Data Flight",
     "slug": "raw-data",
     "owner": "msro13",
-    "version": "1.5.0",
+    "version": "1.6.0",
     "runtimeVersion": {
       "policy": "appVersion"
     },
