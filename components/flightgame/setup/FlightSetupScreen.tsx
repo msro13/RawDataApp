@@ -15,7 +15,6 @@ import {
   LayoutChangeEvent,
   Platform,
   Pressable,
-  StatusBar,
   StyleSheet,
   Text,
   View,
@@ -121,7 +120,6 @@ function SetupForm({ initial, onStart, onQuickSetup, onMenu }: SetupFormProps) {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <StatusBar barStyle="dark-content" />
       <View style={styles.header}>
         <Pressable
           onPress={onMenu}

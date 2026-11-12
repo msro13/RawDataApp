@@ -11,10 +11,16 @@
 // again, as the RVR is read from them); under a cloud base the sky is
 // overcast, and at the base the view goes grey.
 //
+// Given a sill (sill.ts: the glareshield's edge over the displays), the
+// view is what is above it, shaded and edged along it, and the rest of the
+// canvas is left clear, as the canvas lies over the top of the displays.
+//
 // Pure TypeScript: the web draws it every frame (OutsideView.web.tsx), the
 // app in a web view (OutsideCanvas.tsx).
 import { OUTSIDE as C } from "@/components/flightgame/theme";
 import { defaultILS, type RunwayILS } from "@/sim/world/ils";
+
+import { sillOutline, type Sill } from "./sill";
 
 export type OutsidePose = {
   northM: number;
@@ -125,7 +131,53 @@ export function drawScene(
   pose: OutsidePose,
   weather: OutsideWeather,
   topInset = 0, // the top this tall is under the game's bar: the view centred below it
+  sill?: Sill, // the glareshield's edge: the view centred above its level part
   ils: RunwayILS = defaultILS
+) {
+  if (!sill) {
+    paintScene(ctx, w, h, pose, weather, topInset + (h - topInset) / 2, ils);
+    return;
+  }
+  const edge = sillOutline(w, sill);
+  const along = () => {
+    ctx.beginPath();
+    edge.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+  };
+  ctx.clearRect(0, 0, w, h);
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(w, 0);
+  for (let i = edge.length - 1; i >= 0; i--) ctx.lineTo(edge[i][0], edge[i][1]);
+  ctx.closePath();
+  ctx.clip();
+  paintScene(ctx, w, h, pose, weather, topInset + (sill.y - topInset) / 2, ils);
+  // The glareshield's shade on the foot of the view, then its edge.
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = "rgba(0, 0, 0, 0.12)";
+  for (const width of [18, 10]) {
+    ctx.lineWidth = width;
+    along();
+    ctx.stroke();
+  }
+  ctx.restore();
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = C.frame;
+  ctx.lineWidth = 2;
+  along();
+  ctx.stroke();
+}
+
+// The scene on the whole canvas, the view's centre (straight ahead, 5° below
+// the nose) at cy.
+function paintScene(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  pose: OutsidePose,
+  weather: OutsideWeather,
+  cy: number,
+  ils: RunwayILS
 ) {
   const vis = Math.max(50, weather.visibilityM);
   const base = weather.cloudBaseFt;
@@ -140,7 +192,6 @@ export function drawScene(
   // ---- The camera ----
   const f = w / 2 / Math.tan((H_FOV_DEG / 2) * D2R);
   const cx = w / 2;
-  const cy = topInset + (h - topInset) / 2;
   const [sps, cps] = [Math.sin(pose.headingDeg * D2R), Math.cos(pose.headingDeg * D2R)];
   const [sth, cth] = [Math.sin(pose.pitchDeg * D2R), Math.cos(pose.pitchDeg * D2R)];
   const [sph, cph] = [Math.sin(pose.bankDeg * D2R), Math.cos(pose.bankDeg * D2R)];

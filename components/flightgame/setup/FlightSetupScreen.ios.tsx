@@ -9,7 +9,7 @@
 // choices) the shared QuickSetup asks a few quick questions instead. The
 // app opens here; the header's menu button leads to the other modules.
 import React, { useEffect, useMemo, useState } from "react";
-import { LayoutChangeEvent, Pressable, StatusBar, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { LayoutChangeEvent, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Constants from "expo-constants";
 import { SymbolView } from "expo-symbols";
@@ -94,7 +94,6 @@ function SetupForm({ initial, onStart, onQuickSetup, onMenu }: SetupFormProps) {
 
   return (
     <View style={[styles.root, { paddingTop: insets.top + 4, paddingBottom: insets.bottom + 8 }]}>
-      <StatusBar barStyle="dark-content" />
       <View style={styles.header}>
         <GlassButton scheme="light" onPress={onMenu} accessibilityLabel="Menu" radius={22} style={styles.back}>
           <SymbolView name="line.3.horizontal" size={18} tintColor={C.text} weight="semibold" />

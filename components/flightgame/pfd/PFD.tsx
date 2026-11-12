@@ -81,7 +81,25 @@ type Props = {
   // view (the phone, where the ECAM strip takes the bottom of the PFD's
   // space).
   layoutHeight?: number;
+  // The FMA as a compact strip above the bank scale (see FMA.tsx): the
+  // game's windshield comes down over the display's top (PFD_SILL).
+  compactFma?: boolean;
 };
+
+// The glareshield's edge over the display, in its design units (decided
+// 11 Nov 2026, from the user's sketch): where the game's windshield, lying
+// over the top of the display, stops. Level between x0 and x1 at y, above
+// the compact FMA; either side it falls by `slope` to `bottom` at most,
+// clear of the speed scale's top and target (left) and of the vertical
+// speed scale's top (right) by 10 units or more.
+export const PFD_SILL = { y: 104, x0: 144, x1: 856, slope: 0.82, bottom: 272 };
+
+// How the display sits in a box: its scale (pixels a design unit) and the
+// canvas's left edge.
+export function pfdFrame(width: number, height: number, layoutHeight?: number): { k: number; left: number } {
+  const side = Math.max(0, Math.min(width, Math.max(height, layoutHeight ?? height)));
+  return { k: side / 1000, left: (width - side) / 2 };
+}
 
 // A game banner (not on the real PFD): text in a box, centred on x.
 function Banner({
@@ -129,7 +147,7 @@ function Shift({ k, dy, children }: { k: number; dy: number; children: React.Rea
   );
 }
 
-export default function PFD({ width, height, data, live, leverMct = A350_900.leverMct, corner, layoutHeight }: Props) {
+export default function PFD({ width, height, data, live, leverMct = A350_900.leverMct, corner, layoutHeight, compactFma }: Props) {
   const own = useSharedValue(liveOf(data));
   useEffect(() => {
     if (!live) own.set(liveOf(data));
@@ -212,6 +230,7 @@ export default function PFD({ width, height, data, live, leverMct = A350_900.lev
           fma={data.fma}
           boxed={data.fmaBoxes}
           flashOn={data.flashOn}
+          compact={compactFma}
         />
 
         <Shift k={k} dy={dy}>

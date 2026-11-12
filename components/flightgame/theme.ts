@@ -3,7 +3,7 @@
 // screens' chrome around them (setup panel, buttons); the fonts, spacing,
 // radii and text styles. The cockpit poster's own colours stay with the
 // controls cut from it (PosterPart).
-import { Platform, type TextStyle } from "react-native";
+import type { TextStyle } from "react-native";
 
 // Airbus display colours (measured from an A320 PFD, CEO style).
 export const COLORS = {
@@ -43,6 +43,7 @@ export const UI = {
   barText: "#8b98a8",
   knob: "#1b2026", // the EFIS knobs under the ND
   knobEdge: "#56616c",
+  hint: "rgba(10, 14, 20, 0.9)", // a first-time hint's pill over a display
 };
 
 // The screens before the flight (approach setup, quick setup, menu): paper,
@@ -73,8 +74,12 @@ export const PAPER = {
     "linear-gradient(180deg, #F7F6F1 0%, #F4F3EE 55%, #EFEDE6 100%)",
 };
 
-// The paper screens' titles: the platform's serif.
-export const SERIF_FONT = Platform.select({ ios: "Georgia", android: "serif", default: "Georgia, 'Times New Roman', serif" });
+// The paper screens' titles: the platform's serif. (By process.env.EXPO_OS,
+// which the build fills in, not Platform: this file is types and values
+// only, with no react-native code, as the windshield's scene takes its
+// colours from it inside a web view.)
+const OS = process.env.EXPO_OS;
+export const SERIF_FONT = OS === "ios" ? "Georgia" : OS === "android" ? "serif" : "Georgia, 'Times New Roman', serif";
 
 // The windshield's outside view (outside/scene.ts): a day sky, grass, the
 // runway and its markings, its lights, the fog and the cloud.
@@ -89,6 +94,7 @@ export const OUTSIDE = {
   lightWhite: "#fff6dc",
   lightGreen: "#5cff7c",
   lightRed: "#ff3b2f",
+  frame: "#2a3138", // the glareshield's edge along the foot of the view
 };
 
 // A colour (#rrggbb) at the given opacity: unlit lights, glows.

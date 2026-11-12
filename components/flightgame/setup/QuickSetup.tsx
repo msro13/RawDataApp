@@ -13,7 +13,6 @@ import {
   LayoutChangeEvent,
   Pressable,
   ScrollView,
-  StatusBar,
   StyleSheet,
   Text,
   useWindowDimensions,
@@ -334,7 +333,6 @@ export default function QuickSetup({ initial, gsInterceptNm, onStart, onFineTune
 
   return (
     <SafeAreaView style={styles.safe}>
-      <StatusBar barStyle="dark-content" />
       <View style={styles.header}>
         <Pressable
           onPress={onMenu}

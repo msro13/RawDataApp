@@ -1,6 +1,9 @@
 // The windshield in the app: the scene drawn in a web view (OutsideCanvas,
 // an Expo DOM component), sent the aircraft's pose about 30 times a second.
-// (The web draws it on a canvas every frame: OutsideView.web.tsx.)
+// (The web draws it on a canvas every frame: OutsideView.web.tsx.) With a
+// sill it lies over the top of the displays: the web view is clear where
+// the canvas is (a DOM component's is, unless given a background) and
+// takes no touches.
 import React, { useEffect, useState } from "react";
 import { View } from "react-native";
 
@@ -21,7 +24,7 @@ const poseOf = (v: PfdLive): OutsidePose => ({
   bankDeg: v.bankDeg,
 });
 
-export default function OutsideView({ width, height, live, weather, topInset = 0 }: OutsideViewProps) {
+export default function OutsideView({ width, height, live, weather, topInset = 0, sill }: OutsideViewProps) {
   const [pose, setPose] = useState(() => poseOf(live.get()));
   useEffect(() => {
     const id = setInterval(() => setPose(poseOf(live.get())), SEND_MS);
@@ -35,7 +38,8 @@ export default function OutsideView({ width, height, live, weather, topInset = 0
         pose={pose}
         weather={weather}
         topInset={topInset}
-        dom={{ scrollEnabled: false, style: { width, height } }}
+        sill={sill}
+        dom={{ scrollEnabled: false, style: { width, height, backgroundColor: "transparent" } }}
       />
     </View>
   );

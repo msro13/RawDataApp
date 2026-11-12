@@ -3,13 +3,12 @@ import {
   BackHandler,
   LayoutChangeEvent,
   Platform,
-  StatusBar,
   StyleSheet,
   Text,
   View,
   type ViewStyle,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import Animated, { SlideInLeft, SlideInRight, SlideOutLeft, SlideOutRight, useSharedValue } from "react-native-reanimated";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
@@ -41,9 +40,12 @@ import GameNavDisplay, {
 } from "@/components/flightgame/nd/GameNavDisplay";
 import { ndRoute, toWaypoint, type NdRoute } from "@/components/flightgame/nd/route";
 import OutsideView from "@/components/flightgame/outside/OutsideView";
+import { sillDepth, sillFall, type Sill } from "@/components/flightgame/outside/sill";
+import SwipeHint from "@/components/flightgame/SwipeHint";
+import { noteSwipeHintShown, noteSwiped, swipeHintDue } from "@/components/flightgame/hints";
 import { parseVisibility, visibilityPreset } from "@/components/flightgame/setup/weather";
 import { lerpLive, unwrapDeg, type PfdLive } from "@/components/flightgame/pfd/live";
-import PFD, { type PFDData } from "@/components/flightgame/pfd/PFD";
+import PFD, { PFD_SILL, pfdFrame, type PFDData } from "@/components/flightgame/pfd/PFD";
 import { useGameLoop } from "@/components/flightgame/useGameLoop";
 import { autoflightData, pfdData, pfdLive, type FmaMemory } from "@/components/flightgame/pfd/pfdData";
 import { useGameSound } from "@/components/flightgame/sound/useGameSound";
@@ -155,12 +157,32 @@ const SWIPE_SPEED = 500; // this fast (px/s), turns the page
 const SLIDE_MS = 220;
 const SIDE_BY_SIDE_MIN = 360;
 // The windshield's outside view (decided 7 Nov 2026, the user: always on,
-// over the PFD, which gives it a fifth of its height): in portrait the top
-// bar is drawn over its sky; in landscape it takes this share of the
-// centre's height; side by side, the room above the two displays, at most
-// a third of their width.
+// over the PFD, which gives it a fifth of its height): in landscape it
+// takes this share of the centre's height; side by side, the room above
+// the two displays, at most a third of their width.
+//
+// Portrait (decided 11 Nov 2026, from the user's sketch on a screenshot:
+// the black round the top of the PFD and the black bars at the top and the
+// bottom of the screen should be outside view): the view runs from the top
+// edge of the screen, under the status bar's place and the game's bar, down
+// to the glareshield's edge over the displays (PFD_SILL): level above the
+// compact FMA and falling away at an angle to both sides, round the tops of
+// the scales. It is one canvas lying over the top of the displays' box,
+// clear below that edge, so the PFD and the ND both slide under it. The
+// instruments and the controls sit lower by the home indicator's inset,
+// less HOME_RESERVE.
 const WINDSHIELD_SHARE = 0.2;
 const WINDSHIELD_LANDSCAPE = 0.24;
+// The strip the home indicator lies in stays pedestal plate, clear of the
+// controls: a thumb landing there would start the system's swipe home.
+const HOME_RESERVE = 14;
+// The ND's first line of text starts this far (its design units) inside
+// its left and right edges: kept below the glareshield's fall.
+const ND_TEXT_INSET = 28;
+// The first time (hints.ts): how to reach the ND, then the way back.
+const HINT_AFTER_MS = 1500;
+const HINT_FOR_MS = 9000;
+const HINT_BACK_FOR_MS = 5000;
 // Under the bar's text and buttons, over the windshield's sky.
 const BAR_SHADE = {
   [Platform.OS === "web" ? "backgroundImage" : "experimental_backgroundImage"]:
@@ -179,7 +201,16 @@ const SHADE = {
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
-type StartParams = { dist?: string; angle?: string; side?: string; wind?: string; turb?: string; vis?: string; sens?: string };
+type StartParams = {
+  dist?: string;
+  angle?: string;
+  side?: string;
+  wind?: string;
+  turb?: string;
+  vis?: string;
+  sens?: string;
+  inset?: string; // the web preview of a phone's layout, see previewInsets
+};
 const TURBULENCE: Turbulence[] = ["NONE", "LIGHT", "MODERATE"];
 
 // The start from the route's parameters (dist, angle, side, and the tower's
@@ -199,18 +230,31 @@ function parseStart(p: StartParams): GameStart | undefined {
   };
 }
 
+// On the web the safe area's insets are always zero (Expo Router's), so a
+// phone's layout, with the windshield under its status bar and the pedestal
+// down to its home indicator, cannot be seen in a browser: `inset=59,34`
+// (top,bottom, in points) on the game's address lays it out for them, to
+// check it and to take its picture. The web only.
+function previewInsets(inset: string | undefined): { top: number; bottom: number } | null {
+  if (Platform.OS !== "web" || !inset) return null;
+  const [t, b] = inset.split(",").map(Number);
+  return Number.isFinite(t) && Number.isFinite(b) ? { top: clamp(t, 0, 80), bottom: clamp(b, 0, 60) } : null;
+}
+
 // Each approach its own gusts and turbulence.
 const newWeather = (): WindState => windInit(Math.floor(Math.random() * 2 ** 32));
 
 export default function FlightGameScreen() {
   const router = useRouter();
-  const [layout, setLayout] = useState({ w: 0, h: 0 });
+  const [layout, setLayout] = useState({ w: 0, h: 0 }); // the whole window
 
   const stickRef = useRef<SidestickValue>({ x: 0, y: 0 });
   // The start chosen on the setup screen; without one, level at 3,000 ft on
   // the localizer, clean (headless twin: a320-game-approach). Ground
   // spoilers armed and autobrake LO either way.
-  const { dist, angle, side, wind, turb, vis, sens } = useLocalSearchParams<StartParams>();
+  const { dist, angle, side, wind, turb, vis, sens, inset } = useLocalSearchParams<StartParams>();
+  const safeArea = useSafeAreaInsets();
+  const insets = useMemo(() => ({ ...safeArea, ...previewInsets(inset) }), [safeArea, inset]);
   // The cloud base and the visibility the windshield shows.
   const outsideWeather = useMemo(() => {
     const p = visibilityPreset(parseVisibility(vis));
@@ -392,11 +436,31 @@ export default function FlightGameScreen() {
 
   const onClose = useCallback(() => router.back(), [router]);
   const onToggleSound = useCallback(() => setMuted((m) => !m), []);
+  // The first-time hints (hints.ts): a moment into the first approaches,
+  // how to reach the ND; on the ND the first time, the way back. Each goes
+  // after its time.
+  const [hint, setHint] = useState<{ to: DisplayPage; forMs: number } | null>(null); // the page it points to
+  useEffect(() => {
+    if (!hint) return;
+    const t = setTimeout(() => setHint(null), hint.forMs);
+    return () => clearTimeout(t);
+  }, [hint]);
+  useEffect(() => {
+    if (!swipeHintDue()) return;
+    const t = setTimeout(() => {
+      if (!swipeHintDue()) return; // the page was turned meanwhile
+      noteSwipeHintShown();
+      setHint({ to: "ND", forMs: HINT_FOR_MS });
+    }, HINT_AFTER_MS);
+    return () => clearTimeout(t);
+  }, []);
   // The way the pages slide is set a frame before the page turns, so the
   // page leaving has it too.
   const turnPage = useCallback((to: DisplayPage, dir: "left" | "right") => {
     setSlide(dir);
     requestAnimationFrame(() => setDisplay(to));
+    const first = noteSwiped(); // the first page turn ever
+    setHint(to === "ND" && first ? { to: "PFD", forMs: HINT_BACK_FOR_MS } : null);
   }, []);
   const onPickPage = useCallback(
     (p: DisplayPage) => {
@@ -427,15 +491,23 @@ export default function FlightGameScreen() {
   // and the thrust quadrant; on the right, the flaps and gear levers over
   // the sidestick. Landscape: a square PFD in the middle, the same two
   // groups either side.
-  const W = layout.w;
-  const isLandscape = W > layout.h;
+  // Landscape keeps clear of the safe area all round. Portrait keeps clear
+  // of its sides only and runs to the top and bottom edges of the screen
+  // (see WINDSHIELD_SHARE): `top` and `bottom` are the insets it runs into.
+  const isLandscape = layout.w > layout.h;
+  const W = Math.max(0, layout.w - insets.left - insets.right);
+  const safeH = Math.max(0, layout.h - insets.top - insets.bottom);
+  const top = isLandscape ? 0 : insets.top;
+  const bottom = isLandscape ? 0 : insets.bottom;
   // iPad (an iOS window at least 600 pt both ways): the same arrangement
   // with a smaller share for the PFD, a taller ECAM strip with its memos
   // and a larger sidestick. Narrow windows (Split View) and other
   // platforms keep the phone layout.
-  const tablet = Platform.OS === "ios" && Math.min(W, layout.h) >= TABLET_MIN;
+  const tablet = Platform.OS === "ios" && Math.min(W, safeH) >= TABLET_MIN;
   const barH = isLandscape ? 0 : tablet ? BAR_H_TABLET : BAR_H;
-  const H = layout.h - barH;
+  // The height the instruments and the controls are sized for: the safe
+  // area's, less the bar.
+  const H = safeH - barH;
   // Landscape and wide enough: the PFD and the ND side by side, each a
   // square of `sideD` between the two groups of controls.
   const sideD = Math.floor(Math.min(H, (W * (1 - SIDE_GROUPS_MIN)) / 2));
@@ -483,6 +555,23 @@ export default function FlightGameScreen() {
   const leversH = Math.round(phoneCtrlH * PHONE_LEVERS_H);
   const panelW = phoneRightW - 2 * STICK_MARGIN;
   const panelH = phoneCtrlH - leversH - 2 * STICK_MARGIN;
+
+  // Portrait: the view above the displays' box, which sits lower by the
+  // home indicator's inset less its reserve; and the glareshield's edge
+  // across the top of the box (PFD_SILL), in the screen's points from its
+  // top left. The canvas reaches down to the edge's deepest point.
+  const reserve = Math.min(bottom, HOME_RESERVE);
+  const viewH = top + barH + winH + bottom - reserve;
+  const frame = pfdFrame(pfdW, pfdH, phone ? pfdH + bandH : undefined);
+  const sillY = viewH + PFD_SILL.y * frame.k;
+  const sillX0 = frame.left + PFD_SILL.x0 * frame.k;
+  const sillX1 = frame.left + PFD_SILL.x1 * frame.k;
+  const sillDrop = (PFD_SILL.bottom - PFD_SILL.y) * frame.k;
+  const sill = useMemo<Sill>(
+    () => ({ y: sillY, x0: sillX0, x1: sillX1, slope: PFD_SILL.slope, drop: sillDrop }),
+    [sillY, sillX0, sillX1, sillDrop]
+  );
+  const viewCanvasH = Math.ceil(sillY + sillDepth(W, sill));
 
   const left = (
     <View style={{ width: leftW, height: ctrlH, justifyContent: tablet ? "center" : "flex-start" }}>
@@ -564,7 +653,7 @@ export default function FlightGameScreen() {
     </View>
   );
   const bar = (
-    <View style={[styles.bar, BAR_SHADE, { height: barH }]}>
+    <View style={[styles.bar, { height: barH }]}>
       <Text style={styles.barTitle} numberOfLines={1}>
         <Text style={styles.barRunway}>ILS {RUNWAY_ID}</Text>
         {"   "}
@@ -646,16 +735,27 @@ export default function FlightGameScreen() {
       live={live}
       leverMct={AIRCRAFT.leverMct}
       corner={barH > 0 ? undefined : sideBySide ? buttons : corner}
+      compactFma={!isLandscape}
     />
   );
   // The ND in the PFD's box, its EFIS knobs under it; in landscape with no
   // room for both, the buttons between the knobs.
   const efisH = Math.round(clamp(pfdH * 0.17, 60, 80));
+  // Portrait: the ND starts below the level part of the glareshield's edge,
+  // and lower still where its top lines of text would be under the edge's
+  // fall either side (an iPad, where the ND is wider than that level part).
+  let ndTop = 0;
+  if (!isLandscape) {
+    ndTop = Math.ceil(sillY - viewH) + 3;
+    const kNd = Math.min(pfdW / 1000, (pfdH - efisH - ndTop) / 820);
+    const text = (pfdW - 1000 * kNd) / 2 + ND_TEXT_INSET * kNd;
+    ndTop += Math.ceil(Math.max(sillFall(text, sill), sillFall(pfdW - text, sill)));
+  }
   const ndView = (
-    <View style={{ width: pfdW, height: pfdH }}>
+    <View style={{ width: pfdW, height: pfdH, paddingTop: ndTop }}>
       <GameNavDisplay
         width={pfdW}
-        height={pfdH - efisH}
+        height={pfdH - efisH - ndTop}
         mode={ndMode}
         rangeNm={ndRange}
         live={live}
@@ -702,22 +802,43 @@ export default function FlightGameScreen() {
         >
           {display === "ND" ? ndView : pfdView}
         </Animated.View>
+        {hint !== null && hint.to !== display && (
+          <SwipeHint key={hint.to} to={hint.to} bottom={display === "ND" ? efisH + 8 : 10} />
+        )}
       </View>
     </GestureDetector>
   );
 
-  // Portrait: the windshield, the bar over its sky.
-  const topOfScreen = (
-    <View style={{ width: W, height: barH + winH }}>
-      {windshield(W, barH + winH, barH)}
-      <View style={styles.barOver}>{bar}</View>
+  // Portrait: the windshield from the top of the screen, lying over the top
+  // of the displays' box down to the glareshield's edge (it takes no
+  // touches: the swipe is the display's); the bar over its sky, under the
+  // status bar's place.
+  const view = (
+    <View pointerEvents="none" style={[styles.view, { height: viewCanvasH }]}>
+      <OutsideView width={W} height={viewCanvasH} live={live} weather={outsideWeather} topInset={top + barH} sill={sill} />
+    </View>
+  );
+  const barOver = (
+    <View pointerEvents="box-none" style={[styles.barOver, BAR_SHADE, { paddingTop: top }]}>
+      {bar}
     </View>
   );
 
+  // The status bar is hidden by the route (app/flightgame/_layout.tsx).
   return (
-    <SafeAreaView style={styles.safe}>
-      <StatusBar hidden />
-      <View style={[styles.root, NO_BROWSER_GESTURES]} onLayout={onRootLayout}>
+    <View style={styles.safe} onLayout={onRootLayout}>
+      <View
+        style={[
+          styles.root,
+          NO_BROWSER_GESTURES,
+          {
+            paddingLeft: insets.left,
+            paddingRight: insets.right,
+            paddingTop: isLandscape ? insets.top : 0,
+            paddingBottom: isLandscape ? insets.bottom : 0,
+          },
+        ]}
+      >
         {W > 0 &&
           (isLandscape ? (
             <View style={[styles.row, styles.pedestal]}>
@@ -732,25 +853,27 @@ export default function FlightGameScreen() {
               )}
               {right}
             </View>
-          ) : phone ? (
-            <View style={styles.column}>
-              {topOfScreen}
-              {pfd}
-              {phonePedestal}
-            </View>
           ) : (
+            // The pedestal takes the rest of the height: the home
+            // indicator's reserve is plate.
             <View style={styles.column}>
-              {topOfScreen}
+              <View style={{ height: viewH }} />
               {pfd}
-              <View style={[styles.row, styles.pedestal, styles.divider]}>
-                {left}
-                {right}
-                <View pointerEvents="none" style={[styles.shade, SHADE]} />
-              </View>
+              {phone ? (
+                phonePedestal
+              ) : (
+                <View style={[styles.row, styles.pedestal, styles.divider]}>
+                  {left}
+                  {right}
+                  <View pointerEvents="none" style={[styles.shade, SHADE]} />
+                </View>
+              )}
+              {view}
+              {barOver}
             </View>
           ))}
       </View>
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -773,6 +896,12 @@ const styles = StyleSheet.create({
   sideBySide: {
     justifyContent: "center",
     backgroundColor: COLORS.black,
+  },
+  view: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    top: 0,
   },
   barOver: {
     position: "absolute",
