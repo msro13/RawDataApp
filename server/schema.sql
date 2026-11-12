@@ -1,11 +1,26 @@
 -- The beta testers' database: Cloudflare D1 (SQLite) "raw-data-beta",
--- reached only by the API routes in app/api (server/d1.ts). One row per
--- device; each approach and each quiz run is a row of its own. Times are
--- ISO 8601 UTC text. Applied by hand (the Cloudflare connector, or
--- `wrangler d1 execute`); every statement can run again.
+-- reached only by the server code in server/. One row per device; each
+-- approach and each quiz run is a row of its own. Times are ISO 8601 UTC
+-- text. Applied by hand (the Cloudflare connector, or `wrangler d1
+-- execute`); every statement can run again. D1 enforces foreign keys.
+
+-- An account exists only for a user who signed in with Apple (optional:
+-- everyone starts anonymous, by device). Deleting it deletes its devices
+-- and, with them, their results.
+CREATE TABLE IF NOT EXISTS accounts (
+  id TEXT PRIMARY KEY,                -- ours, random
+  apple_sub TEXT NOT NULL UNIQUE,     -- Apple's user ID: the same for this team's apps, across reinstalls and devices
+  email TEXT,                         -- may be Apple's private relay address
+  given_name TEXT,                    -- the name comes only with the first sign-in
+  family_name TEXT,
+  apple_refresh_token TEXT,           -- to revoke the Apple sign-in when the account is deleted
+  created_at TEXT NOT NULL,
+  last_sign_in TEXT NOT NULL
+);
 
 CREATE TABLE IF NOT EXISTS devices (
   id TEXT PRIMARY KEY,                -- identifierForVendor / Android ID / random on the web
+  account_id TEXT REFERENCES accounts(id) ON DELETE CASCADE, -- null while anonymous
   platform TEXT NOT NULL,             -- ios, android, web
   os_version TEXT,
   model TEXT,
@@ -68,3 +83,4 @@ CREATE TABLE IF NOT EXISTS quiz_results (
   UNIQUE (device_id, client_id)
 );
 CREATE INDEX IF NOT EXISTS quiz_results_device ON quiz_results (device_id, created_at);
+CREATE INDEX IF NOT EXISTS devices_account ON devices (account_id);
