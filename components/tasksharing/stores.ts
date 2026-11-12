@@ -5,36 +5,13 @@
 // and written on every change. On the web's static render nothing is known
 // (undefined), so the page and its first render agree, and the saved state
 // follows at once.
-import { useMemo, useSyncExternalStore } from "react";
+import { useMemo } from "react";
 
-import { readText, writeText } from "@/components/storage/textStore";
+import { createStore } from "@/components/storage/store";
 import { flightPhases, type FlightPhase } from "@/data/tasksharing";
 
 import { newRun, parseRuns, serializeRuns, type Run } from "./history";
 import { applyOverrides, EMPTY_OVERRIDES, parseOverrides, type Overrides } from "./procedures";
-
-function createStore<T>(name: string, parse: (text: string | null) => T | null, fallback: T, serialize: (v: T) => string) {
-  let value: T | undefined;
-  const listeners = new Set<() => void>();
-  const get = () => {
-    if (value === undefined) value = parse(readText(name)) ?? fallback;
-    return value;
-  };
-  const set = (next: T) => {
-    value = next;
-    writeText(name, serialize(next));
-    listeners.forEach((l) => l());
-  };
-  const subscribe = (l: () => void) => {
-    listeners.add(l);
-    return () => {
-      listeners.delete(l);
-    };
-  };
-  const unknown = () => undefined;
-  const use = () => useSyncExternalStore(subscribe, get, unknown);
-  return { get, set, subscribe, use };
-}
 
 export const proceduresStore = createStore<Overrides>("tasksharing-procedures.json", parseOverrides, EMPTY_OVERRIDES, JSON.stringify);
 export const historyStore = createStore<Run[]>("tasksharing-history.json", parseRuns, [], serializeRuns);

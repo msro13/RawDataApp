@@ -46,6 +46,32 @@ export const UI = {
   hint: "rgba(10, 14, 20, 0.9)", // a first-time hint's pill over a display
 };
 
+// The tester's onboarding and the tabbed dashboard (Home, Fly, Procedures,
+// Profile): iOS's dark system colours, the content on a rounded sheet over
+// black (decided 12 Nov 2026, the user, from a screenshot of a dark app
+// with a Liquid Glass tab bar). Contrast (WCAG): text2 on the sheet 7.6:1,
+// white on the accent 4.0:1 (large text and buttons only).
+export const HOME = {
+  backdrop: "#000000", // around the sheet
+  sheet: "#1C1C1E",
+  card: "#2C2C2E",
+  cardPressed: "#3A3A3C",
+  field: "#3A3A3C", // inputs inside a card
+  edge: "rgba(84, 84, 88, 0.65)",
+  text: "#FFFFFF",
+  text2: "rgba(235, 235, 245, 0.6)",
+  text3: "rgba(235, 235, 245, 0.3)",
+  accent: "#0A84FF",
+  accentPressed: "#0071E3",
+  onAccent: "#FFFFFF",
+  green: "#30D158",
+  red: "#FF453A",
+  glass: "rgba(255, 255, 255, 0.12)", // round buttons off iOS
+  glassEdge: "rgba(255, 255, 255, 0.16)",
+  sheetRadius: 38,
+  cardRadius: 22,
+} as const;
+
 // The screens before the flight (approach setup, quick setup, menu): paper,
 // always light whatever the phone's setting. Ivory and ink, hairline edges,
 // and clay for the one action on each screen; the navigation display stays

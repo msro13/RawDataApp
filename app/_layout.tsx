@@ -20,7 +20,10 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <Stack screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="index" options={{ statusBarStyle: "dark" }} />
+        <Stack.Screen name="index" options={{ statusBarStyle: "light" }} />
+        {/* The tester's first launch, then the dashboard sliding up as a sheet. */}
+        <Stack.Screen name="onboarding" options={{ statusBarStyle: "light", gestureEnabled: false, animation: "fade" }} />
+        <Stack.Screen name="(tabs)" options={{ statusBarStyle: "light", animation: "slide_from_bottom", gestureEnabled: false }} />
         <Stack.Screen name="menu" options={{ statusBarStyle: "dark" }} />
         <Stack.Screen name="tasksharing" />
         <Stack.Screen name="flightgame" options={{ gestureEnabled: false }} />
