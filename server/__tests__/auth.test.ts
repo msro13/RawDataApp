@@ -23,7 +23,8 @@ import {
   type JWTVerifyGetKey,
 } from "jose";
 
-import type { Db } from "../db";
+import { fromD1, type D1Like, type Db } from "../db";
+import worker, { authConfig, type Env as WorkerEnv } from "../worker/index";
 import { APPLE_ISSUER, appleClientSecret, sha256Hex, verifyAppleIdentityToken, type AppleKeyConfig } from "../auth/apple";
 import { handleAuth, type AuthConfig } from "../auth/handlers";
 import { issueSession, verifySession } from "../auth/session";
@@ -278,6 +279,65 @@ describe("signing in with Apple", () => {
     const noSession = await call(db, cfg, withSession("GET", "/api/me"));
     assert.equal(noSession.status, 401);
     assert.equal(noSession.body.error, "no_session");
+  });
+});
+
+// A D1 binding's shape over SQLite, for the Worker and fromD1.
+function d1Over(raw: DatabaseSync): D1Like {
+  return {
+    prepare(sql: string) {
+      let values: SQLInputValue[] = [];
+      const stmt = {
+        bind(...v: unknown[]) {
+          values = v as SQLInputValue[];
+          return stmt;
+        },
+        async run() {
+          return { meta: { changes: Number(raw.prepare(sql).run(...values).changes) } };
+        },
+        async first<T>() {
+          return (raw.prepare(sql).get(...values) ?? null) as T | null;
+        },
+        async all<T>() {
+          return { results: raw.prepare(sql).all(...values) as T[] };
+        },
+      };
+      return stmt;
+    },
+  };
+}
+
+describe("the Worker", () => {
+  const env = (raw: DatabaseSync, extra: Partial<WorkerEnv> = {}): WorkerEnv => ({
+    DB: d1Over(raw),
+    SESSION_SECRET: SECRET,
+    APPLE_BUNDLE_ID: BUNDLE,
+    APPLE_TEAM_ID: "P9325MZT5S",
+    ...extra,
+  });
+
+  it("reports its configuration without its secrets, and refuses to serve without a session secret", async () => {
+    const { raw } = sqlite();
+    const health = await worker.fetch(withSession("GET", "/api/health"), env(raw, { SESSION_SECRET: "" }));
+    assert.deepEqual(await health.json(), { ok: true, session: false, appleRevoke: false });
+    assert.equal((await worker.fetch(withSession("GET", "/api/me"), env(raw, { SESSION_SECRET: "" }))).status, 503);
+    assert.equal((await worker.fetch(withSession("GET", "/api/nothing"), env(raw))).status, 404);
+    assert.equal((await worker.fetch(withSession("GET", "/api/me"), env(raw))).status, 401);
+    const withKey = authConfig(env(raw, { APPLE_KEY_ID: "K", APPLE_PRIVATE_KEY: "pem" }));
+    assert.deepEqual(withKey.appleKey, { teamId: "P9325MZT5S", keyId: "K", privateKeyPem: "pem", clientId: BUNDLE });
+    assert.equal(authConfig(env(raw)).appleKey, undefined);
+  });
+
+  it("signs in and deletes through a D1 binding", async () => {
+    const { raw } = sqlite();
+    const db = fromD1(d1Over(raw));
+    const cfg = config(fakeApple().fetchFn);
+    const signIn = await call(db, cfg, post("/api/auth/apple", { identityToken: await appleToken(), rawNonce: NONCE, deviceId: DEVICE }));
+    assert.equal(signIn.status, 200);
+    assert.equal(signIn.body.deviceLinked, true);
+    const deleted = await call(db, cfg, withSession("DELETE", "/api/account", signIn.body.session as string));
+    assert.equal(deleted.body.deleted, true);
+    assert.equal(raw.prepare("SELECT COUNT(*) AS n FROM devices").get()?.n, 0);
   });
 });
 
