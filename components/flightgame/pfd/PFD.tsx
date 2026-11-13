@@ -7,9 +7,9 @@ import { useSharedValue } from "react-native-reanimated";
 import AltitudeTape from "./AltitudeTape";
 import AttitudeIndicator from "./AttitudeIndicator";
 import FMA, { FMA_DIVIDERS, type FmaBoxes } from "./FMA";
-import HeadingTape from "./HeadingTape";
+import HeadingTape, { HDG_Y0 } from "./HeadingTape";
 import { liveOf, type PfdLiveValue } from "./live";
-import LsScales from "./LsScales";
+import LsScales, { LOC_ABOVE_HDG, LOC_Y } from "./LsScales";
 import { Box, Txt } from "./prims";
 import SpeedTape from "./SpeedTape";
 import { COLORS, CX, CY } from "./theme";
@@ -168,6 +168,10 @@ export default function PFD({ width, height, data, live, leverMct = A350_900.lev
   // level with QNH.
   const lift = Math.max(0, (layoutH - height) / Math.max(k, 1e-6) - 40);
   const dmeDrop = lift > 0 ? 30 : 0;
+  // The localizer scale stays clear above the heading scale (LsScales), in
+  // the sphere's frame (moved down by dy).
+  const hdgShift = 2 * dy - lift;
+  const locY = Math.min(LOC_Y + dy, HDG_Y0 + hdgShift - LOC_ABOVE_HDG) - dy;
 
   return (
     <View style={{ width, height, backgroundColor: COLORS.black, alignItems: "center", justifyContent: "center" }}>
@@ -190,6 +194,7 @@ export default function PFD({ width, height, data, live, leverMct = A350_900.lev
             gsValid={data.gsValid}
             ilsDmeNm={data.ilsDmeNm}
             dmeShift={dy - lift + dmeDrop}
+            locY={locY}
           />
         </Shift>
         <SpeedTape
@@ -213,7 +218,7 @@ export default function PFD({ width, height, data, live, leverMct = A350_900.lev
         />
         <AltitudeTape k={k} live={lv} altFt={data.altFt} cy={cy} y0={238} y1={732 + 2 * dy} />
         <VSI k={k} live={lv} vsFpm={data.vsFpm} altFt={data.altFt} cy={cy} y0={185} y1={815 + 2 * dy} />
-        <Shift k={k} dy={2 * dy - lift}>
+        <Shift k={k} dy={hdgShift}>
           <HeadingTape
             k={k}
             live={lv}

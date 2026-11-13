@@ -1,10 +1,17 @@
 // Localizer and glide slope deviation scales (LS on), their magenta
 // deviation diamonds, the ILS label and the DME distance.
+//
+// The localizer scale sits between the sphere and the heading scale. In a
+// box shorter than the PFD's square (a phone in portrait, under the
+// windshield) the heading scale rises over the sphere's foot, and the
+// localizer scale rides up with it (`locY`), on a black band across the
+// sphere's lowest part, so it is never hidden (found on TestFlight, 13 Nov
+// 2026: the heading scale covered it).
 import React from "react";
 import { View } from "react-native";
 
 import { Seg, Txt } from "./prims";
-import { COLORS, CX, CY } from "./theme";
+import { COLORS, CX, CY, SPHERE_HALF_W } from "./theme";
 
 type Props = {
   k: number;
@@ -14,9 +21,13 @@ type Props = {
   gsValid?: boolean;
   ilsDmeNm?: number;
   dmeShift?: number; // extra drop of the DME readout, which sits by the heading scale
+  locY?: number; // the localizer scale's row, when raised above LOC_Y
 };
 
-const LOC_Y = 794;
+export const LOC_Y = 794;
+// The localizer row's centre this far above the heading scale's top, at least.
+export const LOC_ABOVE_HDG = 34;
+const BAND_HALF_H = 26;
 const LOC_DOT = 90;
 const GS_X = 706;
 const GS_DOT = 87;
@@ -60,13 +71,27 @@ function Diamond({ k, x, y }: { k: number; x: number; y: number }) {
 const clamp = (v: number) => Math.max(-1.08, Math.min(1.08, v));
 
 // The scales' dots and the localizer's centre line.
-const Scales = React.memo(function Scales({ k }: { k: number }) {
+const Scales = React.memo(function Scales({ k, locY }: { k: number; locY: number }) {
+  const raised = locY < LOC_Y;
   return (
     <>
+      {raised && (
+        <View
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            left: (CX - SPHERE_HALF_W - 6) * k,
+            top: (locY - BAND_HALF_H) * k,
+            width: (2 * SPHERE_HALF_W + 12) * k,
+            height: (BAND_HALF_H + LOC_ABOVE_HDG) * k,
+            backgroundColor: COLORS.black,
+          }}
+        />
+      )}
       {[-2, -1, 1, 2].map((n) => (
-        <Dot key={`l${n}`} k={k} x={CX + n * LOC_DOT} y={LOC_Y} />
+        <Dot key={`l${n}`} k={k} x={CX + n * LOC_DOT} y={locY} />
       ))}
-      <Seg k={k} x1={CX} y1={773} x2={CX} y2={815} w={6} color={COLORS.yellow} />
+      <Seg k={k} x1={CX} y1={locY - 21} x2={CX} y2={locY + 21} w={6} color={COLORS.yellow} />
       {[-2, -1, 1, 2].map((n) => (
         <Dot key={`g${n}`} k={k} x={GS_X} y={CY + n * GS_DOT} />
       ))}
@@ -74,19 +99,21 @@ const Scales = React.memo(function Scales({ k }: { k: number }) {
   );
 });
 
-export default function LsScales({ k, locNorm, gsNorm, locValid, gsValid, ilsDmeNm, dmeShift = 0 }: Props) {
+export default function LsScales({ k, locNorm, gsNorm, locValid, gsValid, ilsDmeNm, dmeShift = 0, locY = LOC_Y }: Props) {
+  const raised = locY < LOC_Y;
   return (
     <>
-      <Scales k={k} />
+      <Scales k={k} locY={locY} />
       {locNorm !== undefined && locValid !== false && (
-        <Diamond k={k} x={CX + clamp(locNorm) * 2 * LOC_DOT} y={LOC_Y} />
+        <Diamond k={k} x={CX + clamp(locNorm) * 2 * LOC_DOT} y={locY} />
       )}
       {gsNorm !== undefined && gsValid !== false && (
         <Diamond k={k} x={GS_X} y={CY - clamp(gsNorm) * 2 * GS_DOT} />
       )}
       {ilsDmeNm !== undefined && (
         <>
-          <Txt k={k} x={636} y={752} size={30} color={COLORS.magenta}>
+          {/* Raised, the label goes on the band, at the scale's right end. */}
+          <Txt k={k} x={raised ? 638 : 636} y={raised ? locY : 752} size={30} color={COLORS.magenta}>
             ILS
           </Txt>
           <Txt k={k} x={30} y={908 + dmeShift} size={34} color={COLORS.magenta}>

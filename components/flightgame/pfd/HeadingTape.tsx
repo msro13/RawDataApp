@@ -24,6 +24,7 @@ type Props = {
 const X0 = 232;
 const X1 = 665;
 const Y0 = 875;
+export const HDG_Y0 = Y0; // the scale's top, for what sits above it
 const Y1 = 952;
 const W = X1 - X0;
 const H = Y1 - Y0;
