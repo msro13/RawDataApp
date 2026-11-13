@@ -10,7 +10,7 @@
     "icon": "./assets/images/icon.png",
     "orientation": "default",
     "scheme": "flighttrain",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "dark",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.msro13.flighttrain",

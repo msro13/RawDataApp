@@ -1,0 +1,80 @@
+// Setup's choices (components/flightgame/setup/choices.ts) and weather
+// (weather.ts): the saved text, version 1 read into version 2, the sliders'
+// limits, the ceiling's visibility, and the game's start link.
+//
+// Run with: npm run test:app
+//
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import { clampWind, DEFAULT_CHOICES, parseChoices, serializeChoices, startParams } from "../flightgame/setup/choices";
+import { ceilingText, ceilingWeather, CEILINGS, parseCeiling } from "../flightgame/setup/weather";
+import { whereShort } from "../flightgame/setup/describe";
+
+describe("Setup's choices", () => {
+  it("round-trip through the saved text", () => {
+    const c = { ...DEFAULT_CHOICES, dist: 7, angle: 45, side: "L" as const, wind: { fromDeg: 130, speedKt: 15, gustKt: 25 }, ceilingFt: 200 };
+    assert.deepEqual(parseChoices(serializeChoices(c)), c);
+  });
+
+  it("read a version 1 save: preset wind and visibility, a distance beyond the new 15 NM", () => {
+    const v1 = JSON.stringify({ v: 1, dist: 20, angle: 30, side: "R", wind: "150/25G35", turbulence: "MODERATE", visibility: "MINIMA", sens: "high" });
+    const c = parseChoices(v1);
+    assert.ok(c);
+    assert.equal(c.dist, 15);
+    assert.deepEqual(c.wind, { fromDeg: 150, speedKt: 25, gustKt: 35 });
+    assert.equal(c.ceilingFt, 200);
+    assert.equal(c.turbulence, "MODERATE");
+    assert.equal(c.sens, "high");
+    assert.equal(parseChoices(JSON.stringify({ v: 1, visibility: "CLEAR" }))?.ceilingFt, null);
+    assert.equal(parseChoices(JSON.stringify({ v: 1, visibility: "FOG" }))?.ceilingFt, 100);
+  });
+
+  it("read anything else as none, and bad fields as their defaults", () => {
+    assert.equal(parseChoices(null), null);
+    assert.equal(parseChoices("{oops"), null);
+    assert.equal(parseChoices(JSON.stringify({ v: 9 })), null);
+    const c = parseChoices(JSON.stringify({ v: 2, dist: "far", angle: 33, wind: "nonsense", ceilingFt: 250 }));
+    assert.equal(c?.dist, DEFAULT_CHOICES.dist);
+    assert.equal(c?.angle, 35); // to its 5° steps
+    assert.deepEqual(c?.wind, DEFAULT_CHOICES.wind);
+    assert.equal(c?.ceilingFt, null); // not a stop on the slider
+  });
+
+  it("keep a wind within the sliders", () => {
+    assert.deepEqual(clampWind({ fromDeg: 0, speedKt: 12 }), { fromDeg: 360, speedKt: 12 });
+    assert.deepEqual(clampWind({ fromDeg: 133, speedKt: 55, gustKt: 90 }), { fromDeg: 130, speedKt: 40, gustKt: 60 });
+    assert.deepEqual(clampWind({ fromDeg: 90, speedKt: 0, gustKt: 10 }), { fromDeg: 90, speedKt: 0 }); // calm: no gusts
+  });
+
+  it("make the game's start link", () => {
+    const p = startParams({ ...DEFAULT_CHOICES, wind: { fromDeg: 230, speedKt: 12 }, ceilingFt: 300 });
+    assert.equal(p.wind, "230/12");
+    assert.equal(p.ceil, "300");
+    assert.equal(startParams({ ...DEFAULT_CHOICES, ceilingFt: null }).ceil, "none");
+    assert.equal(startParams({ ...DEFAULT_CHOICES, wind: { fromDeg: 90, speedKt: 0 } }).wind, "CALM");
+    assert.equal(whereShort({ dist: 8, angle: 30, side: "L" }), "8 NM, 30° from the left");
+    assert.equal(whereShort({ dist: 10, angle: 0, side: "R" }), "10 NM, straight in");
+  });
+});
+
+describe("the ceiling", () => {
+  it("brings its visibility: fog, the CAT I minima, haze, clear", () => {
+    assert.deepEqual(ceilingWeather(100), { cloudBaseFt: 100, visibilityM: 300 });
+    assert.deepEqual(ceilingWeather(200), { cloudBaseFt: 200, visibilityM: 550 });
+    assert.deepEqual(ceilingWeather(1000), { cloudBaseFt: 1000, visibilityM: 3000 });
+    assert.deepEqual(ceilingWeather(null), { visibilityM: 10_000 });
+    // More cloud height, never less visibility.
+    const vis = CEILINGS.map((c) => ceilingWeather(c).visibilityM);
+    for (let i = 1; i < vis.length; i++) assert.ok(vis[i] >= vis[i - 1], `${CEILINGS[i]}`);
+  });
+
+  it("reads and writes", () => {
+    assert.equal(ceilingText(200), "Cloud 200 ft, RVR 550 m");
+    assert.equal(ceilingText(null), "No ceiling, visibility 10 km");
+    assert.equal(parseCeiling("none"), null);
+    assert.equal(parseCeiling("300"), 300);
+    assert.equal(parseCeiling("abc"), undefined);
+    assert.equal(parseCeiling(undefined), undefined);
+  });
+});

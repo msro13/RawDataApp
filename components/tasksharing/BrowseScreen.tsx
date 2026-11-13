@@ -6,7 +6,8 @@
 // whole phase. Items that differ from the default are marked. The iOS twin
 // is BrowseScreen.ios.tsx.
 import React, { useMemo, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, useColorScheme, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useColorScheme } from "@/components/ui/scheme";
 import { useRouter } from "expo-router";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 

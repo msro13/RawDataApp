@@ -4,6 +4,7 @@ import { TabList, Tabs, TabSlot, TabTrigger, type TabTriggerSlotProps } from "ex
 import { MaterialIcons } from "@expo/vector-icons";
 
 import { HOME } from "@/components/flightgame/theme";
+import { useHydrated } from "@/components/ui/useHydrated";
 
 // The dashboard's bottom menu on the web: the native tabs (_layout.tsx)
 // put a plain bar at the top of a web page, over the sheets' titles, so the
@@ -11,18 +12,22 @@ import { HOME } from "@/components/flightgame/theme";
 // bottom, the chosen tab in a lighter capsule.
 const TABS = [
   { name: "home", href: "/home", label: "Home", icon: "home" },
-  { name: "fly", href: "/fly", label: "Fly", icon: "flight" },
+  { name: "approach", href: "/approach", label: "Approach", icon: "flight" },
   { name: "procedures", href: "/procedures", label: "Procedures", icon: "groups" },
-  { name: "profile", href: "/profile", label: "Profile", icon: "account-circle" },
+  { name: "feedback", href: "/feedback", label: "Feedback", icon: "rate-review" },
 ] as const;
 
 type ButtonProps = TabTriggerSlotProps & { label: string; icon: keyof typeof MaterialIcons.glyphMap };
 
-const TabButton = React.forwardRef<React.ComponentRef<typeof Pressable>, ButtonProps>(function TabButton({ label, icon, isFocused, ...props }, ref) {
+const TabButton = React.forwardRef<React.ComponentRef<typeof Pressable>, ButtonProps>(function TabButton({ label, icon, isFocused, href: _href, ...props }, ref) {
+  // Not the href: the static page would render a link where the browser
+  // renders a plain element (React's hydration error #418); the trigger's
+  // press navigates.
   const colour = isFocused ? HOME.accent : HOME.text;
+  const hydrated = useHydrated(); // the icon font: see useHydrated
   return (
     <Pressable ref={ref} {...props} accessibilityRole="tab" accessibilityState={{ selected: isFocused }} style={[styles.tab, isFocused && styles.tabOn]}>
-      <MaterialIcons name={icon} size={24} color={colour} />
+      {hydrated ? <MaterialIcons name={icon} size={24} color={colour} /> : <View style={styles.icon} />}
       <Text style={[styles.label, { color: colour }]}>{label}</Text>
     </Pressable>
   );
@@ -72,6 +77,10 @@ const styles = StyleSheet.create({
   },
   tabOn: {
     backgroundColor: "rgba(255, 255, 255, 0.1)",
+  },
+  icon: {
+    width: 24,
+    height: 24,
   },
   label: {
     fontSize: 11,

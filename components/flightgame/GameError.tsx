@@ -25,7 +25,7 @@ export default function GameError({ error, retry }: ErrorBoundaryProps) {
   return (
     <SafeAreaView style={styles.safe}>
       <View style={styles.body}>
-        <Text style={styles.title}>The flight game stopped</Text>
+        <Text style={styles.title}>The approach stopped</Text>
         <Text style={styles.hint}>Take a screenshot of this screen to report it.</Text>
         <ScrollView style={styles.card} contentContainerStyle={styles.cardContent}>
           <Text style={styles.message}>{error.message || String(error)}</Text>
@@ -33,8 +33,8 @@ export default function GameError({ error, retry }: ErrorBoundaryProps) {
           <Text style={styles.code}>code {CODE_VERSION}</Text>
         </ScrollView>
         <View style={styles.buttons}>
-          <TouchableOpacity style={[styles.button, styles.secondary]} onPress={() => router.replace("/flightgame")}>
-            <Text style={[styles.buttonText, styles.secondaryText]}>Approach setup</Text>
+          <TouchableOpacity style={[styles.button, styles.secondary]} onPress={() => router.replace("/approach")}>
+            <Text style={[styles.buttonText, styles.secondaryText]}>Back to Approach</Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.button} onPress={retry}>
             <Text style={styles.buttonText}>Try again</Text>

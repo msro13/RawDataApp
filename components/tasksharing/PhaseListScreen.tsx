@@ -5,7 +5,8 @@
 // everything can go back to the default. The iOS twin is
 // PhaseListScreen.ios.tsx.
 import React from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, useColorScheme, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { useColorScheme } from "@/components/ui/scheme";
 import { useRouter } from "expo-router";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 

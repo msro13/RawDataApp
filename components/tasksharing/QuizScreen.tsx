@@ -8,8 +8,8 @@ import {
   Text,
   TouchableOpacity,
   StyleSheet,
-  useColorScheme,
 } from "react-native";
+import { useColorScheme } from "@/components/ui/scheme";
 import type { CrewRole, RoleLabeling } from "@/data/tasksharing";
 
 import { summarize } from "./history";

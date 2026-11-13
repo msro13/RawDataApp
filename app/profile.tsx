@@ -1,8 +1,11 @@
-import React from "react";
-import { StyleSheet, Text, View } from "react-native";
+import React, { useState } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import Constants from "expo-constants";
 import { useRouter } from "expo-router";
 
+import { STICK_SENSITIVITIES, type StickSensitivity } from "@/components/flightgame/controls/sensitivity";
+import { DEFAULT_CHOICES } from "@/components/flightgame/setup/choices";
+import { savedChoices, saveChoices } from "@/components/flightgame/setup/saved";
 import { HOME, SPACING } from "@/components/flightgame/theme";
 import { confirmAction } from "@/components/tasksharing/confirm";
 import { Card, Row, SectionLabel } from "@/components/tester/Cards";
@@ -15,16 +18,24 @@ import { resetProfile, saveProfile, useTesterProfile } from "@/components/tester
 
 const AIRCRAFT_LABEL = (a: Aircraft) => (a === "None" ? "None right now" : a === "Others" ? "Other aircraft" : `Airbus ${a}`);
 
-// The tester's profile: what they fly (editable), the PIN kept for the
-// account to come, the app's pages, and a reset back to the onboarding.
-export default function ProfileTab() {
+// The tester's profile, a modal sheet from the avatar on Home (decided 13
+// Nov 2026, the user: four tabs, Profile behind the avatar): what they fly
+// (editable), the sidestick's sensitivity, the PIN kept for the account to
+// come, the app's pages, and a reset back to the onboarding.
+export default function ProfileScreen() {
   const router = useRouter();
   const profile = useTesterProfile();
-  if (!profile) return <Sheet title="Profile">{null}</Sheet>;
+  const [sens, setSens] = useState<StickSensitivity>(() => (savedChoices() ?? DEFAULT_CHOICES).sens);
+  const done = (
+    <Pressable onPress={() => router.back()} hitSlop={10} accessibilityRole="button" style={styles.done}>
+      <Text style={styles.doneText}>Done</Text>
+    </Pressable>
+  );
+  if (!profile) return <Sheet title="Profile" modal right={done}>{null}</Sheet>;
 
   const since = new Date(profile.createdAt).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
   return (
-    <Sheet title="Profile">
+    <Sheet title="Profile" modal right={done}>
       <View style={styles.who}>
         <CircleButton initials={initialsOf(profile.username)} label={profile.username} size={84} onPress={() => {}} />
         <Text style={styles.name}>{profile.username}</Text>
@@ -46,6 +57,18 @@ export default function ProfileTab() {
         label="Seat"
         onChange={(role) => saveProfile({ ...profile, role })}
         labelOf={(r) => (r === "FO" ? "FO" : ROLE_NAME[r])}
+      />
+
+      <SectionLabel>Sidestick sensitivity</SectionLabel>
+      <Segmented
+        value={sens}
+        options={STICK_SENSITIVITIES.map((s) => s.value)}
+        label="Sidestick sensitivity"
+        onChange={(v) => {
+          setSens(v);
+          saveChoices({ ...(savedChoices() ?? DEFAULT_CHOICES), sens: v });
+        }}
+        labelOf={(v) => STICK_SENSITIVITIES.find((s) => s.value === v)?.label ?? v}
       />
 
       <SectionLabel>Account</SectionLabel>
@@ -90,6 +113,16 @@ export default function ProfileTab() {
 }
 
 const styles = StyleSheet.create({
+  done: {
+    minHeight: 44,
+    justifyContent: "center",
+    paddingHorizontal: SPACING.sm,
+  },
+  doneText: {
+    color: HOME.accent,
+    fontSize: 17,
+    fontWeight: "600",
+  },
   who: {
     alignItems: "center",
     gap: SPACING.sm,

@@ -1,7 +1,9 @@
 // The approach setup in words, shared by the quick setup's Ready card and
 // the setup screens: where the aircraft joins the localizer, the planned
 // heading, altitude, configuration and speed, and the weather.
+import { A320CEO_CFM56 } from "@/sim/aircraft/profiles/a320ceo-cfm56";
 import type { GameStartPlan } from "@/sim/headless/scenarios";
+import { M_TO_FT, NM_TO_M } from "@/sim/units";
 import type { Turbulence, WindSetting } from "@/sim/world/wind";
 import { defaultILS } from "@/sim/world/ils";
 
@@ -10,6 +12,9 @@ import { TURBULENCE, windSummary } from "./weather";
 
 export const RUNWAY_COURSE_DEG = defaultILS.runwayCourseRad * (180 / Math.PI);
 export const RUNWAY_ID = String(Math.round(RUNWAY_COURSE_DEG / 10)).padStart(2, "0");
+// Where the glideslope meets the game's 3,000 ft, NM from the threshold.
+export const GS_INTERCEPT_NM =
+  (A320CEO_CFM56.initAltFt / M_TO_FT - defaultILS.tch_m) / Math.tan((defaultILS.glidePathDeg * Math.PI) / 180) / NM_TO_M;
 
 export const confName = (conf: string, gearDown: boolean) =>
   `${conf === "0" ? "Clean" : `CONF ${conf}`}${gearDown ? ", gear down" : ""}`;
@@ -30,3 +35,7 @@ export function weatherText(wind: WindSetting, turbulence: Turbulence, withTurbu
   const name = TURBULENCE.find((t) => t.value === turbulence)?.label.toLowerCase() ?? "no";
   return `${w} · ${name} turbulence`;
 }
+
+// The start in a few words: "10 NM, straight in"; "8 NM, 30° from the left".
+export const whereShort = (c: Pick<SetupChoices, "dist" | "angle" | "side">) =>
+  `${c.dist} NM, ${c.angle === 0 ? "straight in" : `${c.angle}° from the ${c.side === "L" ? "left" : "right"}`}`;

@@ -6,7 +6,8 @@ import { useProcedures } from "@/components/tasksharing/stores";
 import { ActionCard, Card, Row, SectionLabel } from "@/components/tester/Cards";
 import Sheet from "@/components/tester/Sheet";
 
-// Task Sharing's tab: its screens open over the tabs.
+// The procedures' tab (Task Sharing, renamed Procedures on 13 Nov 2026):
+// its screens open over the tabs.
 export default function ProceduresTab() {
   const router = useRouter();
   const { phases, overrides } = useProcedures();
@@ -15,8 +16,8 @@ export default function ProceduresTab() {
     <Sheet title="Procedures">
       <ActionCard
         icon="groups"
-        title="Task Sharing"
-        detail={`${phases.length} flight phases: who does what, as CM1 and CM2`}
+        title="Flight phases"
+        detail={`${phases.length} phases: who does what, as CM1 and CM2`}
         onPress={() => router.push("/tasksharing")}
       />
       <SectionLabel>Train</SectionLabel>

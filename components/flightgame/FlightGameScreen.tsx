@@ -43,7 +43,7 @@ import OutsideView from "@/components/flightgame/outside/OutsideView";
 import { sillDepth, sillFall, type Sill } from "@/components/flightgame/outside/sill";
 import SwipeHint from "@/components/flightgame/SwipeHint";
 import { noteSwipeHintShown, noteSwiped, swipeHintDue } from "@/components/flightgame/hints";
-import { parseVisibility, visibilityPreset } from "@/components/flightgame/setup/weather";
+import { ceilingWeather, parseCeiling, parseVisibility, visibilityPreset } from "@/components/flightgame/setup/weather";
 import { lerpLive, unwrapDeg, type PfdLive } from "@/components/flightgame/pfd/live";
 import PFD, { PFD_SILL, pfdFrame, type PFDData } from "@/components/flightgame/pfd/PFD";
 import { useGameLoop } from "@/components/flightgame/useGameLoop";
@@ -207,7 +207,8 @@ type StartParams = {
   side?: string;
   wind?: string;
   turb?: string;
-  vis?: string;
+  vis?: string; // an old visibility preset (CLEAR, HAZE, MINIMA, FOG)
+  ceil?: string; // the ceiling in feet, or "none"; the visibility follows it
   sens?: string;
   inset?: string; // the web preview of a phone's layout, see previewInsets
 };
@@ -252,14 +253,16 @@ export default function FlightGameScreen() {
   // The start chosen on the setup screen; without one, level at 3,000 ft on
   // the localizer, clean (headless twin: a320-game-approach). Ground
   // spoilers armed and autobrake LO either way.
-  const { dist, angle, side, wind, turb, vis, sens, inset } = useLocalSearchParams<StartParams>();
+  const { dist, angle, side, wind, turb, vis, ceil, sens, inset } = useLocalSearchParams<StartParams>();
   const safeArea = useSafeAreaInsets();
   const insets = useMemo(() => ({ ...safeArea, ...previewInsets(inset) }), [safeArea, inset]);
   // The cloud base and the visibility the windshield shows.
   const outsideWeather = useMemo(() => {
+    const ceiling = parseCeiling(ceil);
+    if (ceiling !== undefined) return ceilingWeather(ceiling);
     const p = visibilityPreset(parseVisibility(vis));
     return { cloudBaseFt: p.cloudBaseFt, visibilityM: p.visibilityM };
-  }, [vis]);
+  }, [ceil, vis]);
   const start = useMemo(() => parseStart({ dist, angle, side, wind, turb }), [dist, angle, side, wind, turb]);
   const travelScale = TRAVEL_SCALE[parseSensitivity(sens)];
   const [first] = useState(() => flightGameStart(start));

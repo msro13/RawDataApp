@@ -72,41 +72,6 @@ export const HOME = {
   cardRadius: 22,
 } as const;
 
-// The screens before the flight (approach setup, quick setup, menu): paper,
-// always light whatever the phone's setting. Ivory and ink, hairline edges,
-// and clay for the one action on each screen; the navigation display stays
-// a black instrument in a dark bezel. Contrast (WCAG): ink on ivory 15:1,
-// ink2 on ivory 4.9:1, ivory on the clay button 4.7:1, clay text on ivory
-// 5.1:1.
-export const PAPER = {
-  bg: "#F4F3EE",
-  card: "#FFFFFF",
-  field: "#F8F7F3", // pickers and segmented controls inside a card
-  edge: "#E3E0D6",
-  bezelEdge: "#CFCBC0", // around the instrument's bezel
-  bezel: "#141413", // the navigation display's frame
-  ink: "#1F1E1D",
-  ink2: "#6E6A62", // labels and secondary text
-  onInk: "#F4F3EE", // on a selected (ink) control
-  onInkMuted: "rgba(244, 243, 238, 0.7)",
-  pressed: "#ECE9E1",
-  accent: "#B2552F", // clay: the action button
-  accentText: "#A64D28", // clay as text or an icon on ivory
-  onAccent: "#FBF9F4",
-  // Under the iOS screens' glass: ivory with a warm glow to refract.
-  backdrop:
-    "radial-gradient(circle at 15% 0%, rgba(201, 100, 66, 0.16) 0%, rgba(201, 100, 66, 0) 50%), " +
-    "radial-gradient(circle at 100% 75%, rgba(31, 30, 29, 0.05) 0%, rgba(31, 30, 29, 0) 45%), " +
-    "linear-gradient(180deg, #F7F6F1 0%, #F4F3EE 55%, #EFEDE6 100%)",
-};
-
-// The paper screens' titles: the platform's serif. (By process.env.EXPO_OS,
-// which the build fills in, not Platform: this file is types and values
-// only, with no react-native code, as the windshield's scene takes its
-// colours from it inside a web view.)
-const OS = process.env.EXPO_OS;
-export const SERIF_FONT = OS === "ios" ? "Georgia" : OS === "android" ? "serif" : "Georgia, 'Times New Roman', serif";
-
 // The windshield's outside view (outside/scene.ts): a day sky, grass, the
 // runway and its markings, its lights, the fog and the cloud.
 export const OUTSIDE = {
@@ -154,8 +119,6 @@ export const RADIUS = {
 // the screen's own.
 export const TYPE = {
   title: { fontSize: 22, fontWeight: "700" },
-  // The paper screens' title, in the serif (which carries its own weight).
-  serifTitle: { fontSize: 24, fontWeight: "400", fontFamily: SERIF_FONT, letterSpacing: -0.2 },
   subtitle: { fontSize: 13, fontWeight: "600" },
   label: { fontSize: 11, fontWeight: "700", letterSpacing: 0.8 },
   body: { fontSize: 15, fontWeight: "600" },

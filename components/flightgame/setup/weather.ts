@@ -1,6 +1,8 @@
-// The weather the approach setup offers: tower winds for the game's runway
-// (09), from calm to a strong gusty crosswind and a tailwind at the limit,
-// and the turbulence. Shared by FlightSetupScreen.tsx and its iOS twin.
+// The weather of the approach setup (Setup, components/flightgame/setup):
+// the wind's limits on its sliders, the turbulence, and the ceiling with
+// the visibility that goes with it. The old fixed winds and visibility
+// presets stay for choices saved before 13 Nov 2026 and for the game's
+// older start links.
 import { CALM, windComponents, windText, type Turbulence, type WindSetting } from "@/sim/world/wind";
 
 export const WIND_PRESETS: WindSetting[] = [
@@ -15,6 +17,77 @@ export const WIND_PRESETS: WindSetting[] = [
   { fromDeg: 230, speedKt: 12 }, // tailwind, from the right
 ];
 export const DEFAULT_WIND = 2; // a typical day: 060/12
+
+// The wind sliders (decided 13 Nov 2026, the user: direction, speed and
+// gusts, each a slider): from 010 to 360 in tens, 0 to 40 kt, gusts up to
+// 20 kt above the wind.
+export const WIND_LIMITS = { dirStep: 10, maxKt: 40, maxGustKt: 20 } as const;
+export const DEFAULT_WIND_SETTING: WindSetting = { fromDeg: 60, speedKt: 12 };
+// The A320's limits the setup warns about (FCOM LIM): a 10 kt tailwind at
+// landing, 38 kt of demonstrated crosswind (gusts included).
+export const TAILWIND_LIMIT_KT = 10;
+export const CROSSWIND_DEMO_KT = 38;
+
+// The ceiling slider's stops, in feet above the runway; null: no ceiling
+// (decided 13 Nov 2026, the user: turbulence and ceiling on the last step,
+// the visibility following the ceiling).
+export const CEILINGS: (number | null)[] = [100, 150, 200, 300, 400, 500, 700, 1000, 1500, 2000, 3000, null];
+// The visibility under a ceiling, interpolated between these: thick fog at
+// 100 ft (RVR 300 m), the CAT I minima at 200 ft (RVR 550 m), haze under
+// 1,000 ft (3 km), clear above 3,000 ft. Estimates: real fog and cloud do
+// not keep to one table.
+const CEILING_VIS: [number, number][] = [
+  [100, 300],
+  [200, 550],
+  [500, 1500],
+  [1000, 3000],
+  [2000, 6000],
+  [3000, 10_000],
+];
+export const CLEAR_VISIBILITY_M = 10_000;
+
+export function ceilingWeather(ceilingFt: number | null): { cloudBaseFt?: number; visibilityM: number } {
+  if (ceilingFt === null) return { visibilityM: CLEAR_VISIBILITY_M };
+  const pts = CEILING_VIS;
+  if (ceilingFt <= pts[0][0]) return { cloudBaseFt: ceilingFt, visibilityM: pts[0][1] };
+  for (let i = 1; i < pts.length; i++) {
+    const [h1, v1] = pts[i];
+    if (ceilingFt <= h1) {
+      const [h0, v0] = pts[i - 1];
+      const v = v0 + ((v1 - v0) * (ceilingFt - h0)) / (h1 - h0);
+      return { cloudBaseFt: ceilingFt, visibilityM: Math.round(v / 50) * 50 };
+    }
+  }
+  return { cloudBaseFt: ceilingFt, visibilityM: CLEAR_VISIBILITY_M };
+}
+
+// "Cloud 200 ft, RVR 550 m"; "No ceiling, visibility 10 km".
+export function ceilingText(ceilingFt: number | null): string {
+  const w = ceilingWeather(ceilingFt);
+  const vis = w.visibilityM >= 1500 ? `visibility ${Math.round(w.visibilityM / 100) / 10} km` : `RVR ${w.visibilityM} m`;
+  return w.cloudBaseFt === undefined ? `No ceiling, ${vis}` : `Cloud ${w.cloudBaseFt.toLocaleString("en-GB")} ft, ${vis}`;
+}
+
+// What the ceiling means for the approach.
+export function ceilingName(ceilingFt: number | null): string {
+  if (ceilingFt === null) return "Clear";
+  if (ceilingFt < 200) return "Below CAT I minima: expect a go-around";
+  if (ceilingFt === 200) return "CAT I minima";
+  if (ceilingFt < 1000) return "Low cloud";
+  return "Overcast";
+}
+
+// The ceiling of an old visibility preset, for choices saved before.
+export const ceilingOfPreset = (v: Visibility): number | null => visibilityPreset(v).cloudBaseFt ?? null;
+
+// The ceiling in a start link: "none" or the feet; undefined when it does
+// not read.
+export function parseCeiling(v: string | undefined): number | null | undefined {
+  if (v === undefined) return undefined;
+  if (v === "none") return null;
+  const x = Number(v);
+  return Number.isFinite(x) && x >= 50 && x <= 10_000 ? Math.round(x) : undefined;
+}
 
 export const TURBULENCE: { value: Turbulence; label: string }[] = [
   { value: "NONE", label: "None" },

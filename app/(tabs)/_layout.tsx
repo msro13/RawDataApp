@@ -2,8 +2,9 @@ import { NativeTabs } from "expo-router/unstable-native-tabs";
 
 import { HOME } from "@/components/flightgame/theme";
 
-// The dashboard's bottom menu (decided 12 Nov 2026, the user: Home, Fly,
-// Procedures, Profile): the system's own tab bar, so on iOS 26 it is Liquid
+// The dashboard's bottom menu (decided 13 Nov 2026, the user: Home,
+// Approach, Procedures, Feedback; Profile opens from the avatar on Home):
+// the system's own tab bar, so on iOS 26 it is Liquid
 // Glass floating over the sheet, minimising as a page scrolls down; Android
 // has its native bar, the web a plain one. The approach setup, the game and
 // Task Sharing open over the tabs, full screen.
@@ -14,17 +15,17 @@ export default function TabsLayout() {
         <NativeTabs.Trigger.Icon sf="house.fill" md="home" />
         <NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="fly">
+      <NativeTabs.Trigger name="approach">
         <NativeTabs.Trigger.Icon sf="airplane" md="flight" />
-        <NativeTabs.Trigger.Label>Fly</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>Approach</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="procedures">
         <NativeTabs.Trigger.Icon sf="person.2.fill" md="groups" />
         <NativeTabs.Trigger.Label>Procedures</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="profile">
-        <NativeTabs.Trigger.Icon sf="person.crop.circle.fill" md="account_circle" />
-        <NativeTabs.Trigger.Label>Profile</NativeTabs.Trigger.Label>
+      <NativeTabs.Trigger name="feedback">
+        <NativeTabs.Trigger.Icon sf="bubble.left.and.text.bubble.right.fill" md="rate_review" />
+        <NativeTabs.Trigger.Label>Feedback</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
     </NativeTabs>
   );

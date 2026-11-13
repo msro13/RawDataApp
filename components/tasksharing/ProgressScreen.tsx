@@ -4,7 +4,8 @@
 // practised, and a way to clear it all. The iOS twin is
 // ProgressScreen.ios.tsx.
 import React from "react";
-import { Pressable, ScrollView, StyleSheet, Text, useColorScheme, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useColorScheme } from "@/components/ui/scheme";
 
 import { confirmAction } from "./confirm";
 import { pct, summarize, untouched, whenText, type Run, type Summary } from "./history";

@@ -27,7 +27,7 @@ export default function HomeTab() {
       title="Home"
       right={
         profile ? (
-          <CircleButton initials={initialsOf(profile.username)} label="Profile" onPress={() => router.navigate("/profile")} />
+          <CircleButton initials={initialsOf(profile.username)} label="Profile" onPress={() => router.push("/profile")} />
         ) : null
       }
     >
@@ -41,8 +41,8 @@ export default function HomeTab() {
       <ActionCard
         icon="flight-land"
         title="Fly an approach"
-        detail="Hand-fly the A320 ILS 09: your wind, weather and start"
-        onPress={() => router.push("/flightgame")}
+        detail="Set it up in three steps, then hand-fly the A320 ILS 09"
+        onPress={() => router.push("/setup")}
       />
 
       <SectionLabel>Procedures practice</SectionLabel>
@@ -68,8 +68,9 @@ export default function HomeTab() {
           first
           icon="favorite"
           tint={HOME.red}
-          title="Thank you for flying the beta"
-          detail="Found something odd? Take a screenshot and send it through TestFlight."
+          title="Tell us what to improve"
+          detail="Your feedback decides what comes next: a few questions in the Feedback tab."
+          onPress={() => router.navigate("/feedback")}
         />
       </Card>
     </Sheet>
