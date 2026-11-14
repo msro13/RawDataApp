@@ -91,7 +91,7 @@ export default function ProgressScreen() {
 
       {runs.length > 0 && (
         <Pressable
-          onPress={() => confirmAction("Clear your history?", "Every practice session and quiz result is removed from this device.", "Clear", clearHistory)}
+          onPress={() => confirmAction("Clear your history?", "Every practice session and quiz result is removed from this device, with the questions waiting for review.", "Clear", clearHistory)}
           accessibilityRole="button"
           style={styles.clear}
         >

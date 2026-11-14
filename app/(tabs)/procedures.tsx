@@ -22,7 +22,7 @@ export default function ProceduresTab() {
       />
       <SectionLabel>Train</SectionLabel>
       <Card>
-        <Row first icon="quiz" title="Quiz" detail="Every phase, shuffled" onPress={() => router.push("/tasksharing/quiz")} />
+        <Row first icon="quiz" title="Quiz" detail="10 questions, the ones you missed first" onPress={() => router.push("/tasksharing/quiz")} />
         <Row icon="insights" title="Progress" detail="Your practice and quiz results" onPress={() => router.push("/tasksharing/progress")} />
       </Card>
       <SectionLabel>Your airline</SectionLabel>

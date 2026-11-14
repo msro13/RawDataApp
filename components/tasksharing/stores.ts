@@ -1,6 +1,7 @@
 // The Task Sharing module's saved state, as external stores the screens
 // read with useSyncExternalStore: the user's procedures (procedures.ts,
-// their changes on the Airbus default) and their history (history.ts).
+// their changes on the Airbus default), their history (history.ts) and
+// the quiz's memory of what was asked and missed (deck.ts).
 // Each is one text on the device (components/storage/textStore), read once
 // and written on every change. On the web's static render nothing is known
 // (undefined), so the page and its first render agree, and the saved state
@@ -10,11 +11,13 @@ import { useMemo } from "react";
 import { createStore } from "@/components/storage/store";
 import { flightPhases, type FlightPhase } from "@/data/tasksharing";
 
+import { EMPTY_MEMORY, noteAnswer, parseMemory, serializeMemory, type QuizMemory } from "./deck";
 import { newRun, parseRuns, serializeRuns, type Run } from "./history";
 import { applyOverrides, EMPTY_OVERRIDES, parseOverrides, type Overrides } from "./procedures";
 
 export const proceduresStore = createStore<Overrides>("tasksharing-procedures.json", parseOverrides, EMPTY_OVERRIDES, JSON.stringify);
 export const historyStore = createStore<Run[]>("tasksharing-history.json", parseRuns, [], serializeRuns);
+export const quizMemoryStore = createStore<QuizMemory>("tasksharing-quiz.json", parseMemory, EMPTY_MEMORY, serializeMemory);
 
 // The procedures in use: the phases (deleted ones apart), and the
 // overrides behind them. `showDeleted` keeps deleted items in place,
@@ -65,4 +68,15 @@ export function recordQuiz(phaseId: string | null, correct: number, total: numbe
   return recordRun({ kind: "quiz", phaseId, correct, answered: total, total, durationS: since(startedAt) });
 }
 
-export const clearHistory = () => historyStore.set([]);
+// A quiz answer, noted at once: a quiz left halfway still brings its
+// missed questions back.
+export function recordAnswer(questionId: string, right: boolean): void {
+  quizMemoryStore.set(noteAnswer(quizMemoryStore.get(), questionId, right));
+}
+
+// The history, and with it the quiz's memory: the questions waiting for
+// review and which were asked.
+export const clearHistory = () => {
+  historyStore.set([]);
+  quizMemoryStore.set(EMPTY_MEMORY);
+};
