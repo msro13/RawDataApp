@@ -45,7 +45,8 @@ import { parseVisibility, visibilityPreset } from "@/components/flightgame/setup
 import { lerpLive, unwrapDeg, type PfdLive } from "@/components/flightgame/pfd/live";
 import PFD, { type PFDData } from "@/components/flightgame/pfd/PFD";
 import { useGameLoop } from "@/components/flightgame/useGameLoop";
-import { autoflightData, pfdData, pfdLive, type FmaMemory } from "@/components/flightgame/pfd/pfdData";
+import { gearFeel } from "@/components/flightgame/haptics";
+import { autoflightData, dhFlag, pfdData, pfdLive, type FmaMemory } from "@/components/flightgame/pfd/pfdData";
 import { useGameSound } from "@/components/flightgame/sound/useGameSound";
 import { COLORS, PFD_FONT, UI } from "@/components/flightgame/theme";
 import { step } from "@/sim/aircraft/integrator";
@@ -227,6 +228,7 @@ export default function FlightGameScreen() {
   const autoflight = useMemo(() => gameAutoflight(start), [start]);
   const afRef = useRef<AutoflightOutput>({ af: autoflight.af });
   const fmaRef = useRef<FmaMemory | null>(null);
+  const dhSinceRef = useRef<number | null>(null);
   const overspeedRef = useRef<OverspeedLimit | null>(null);
   const timeRef = useRef(0);
   const [firstWeather] = useState(newWeather);
@@ -262,7 +264,7 @@ export default function FlightGameScreen() {
   );
   // The PFD's moving parts: the last two steps' values, and what the
   // display shows between them (see useGameLoop).
-  const [firstLive] = useState(() => pfdLive(first, first.psi * R2D, { af: autoflight.af }));
+  const [firstLive] = useState(() => pfdLive(first, first.psi * R2D, { af: autoflight.af }, AIRCRAFT));
   const liveRef = useRef({ prev: firstLive, cur: firstLive });
   const live = useSharedValue<PfdLive>(firstLive);
 
@@ -300,6 +302,7 @@ export default function FlightGameScreen() {
         dt
       );
       afRef.current = af;
+      const before = stateRef.current;
       stateRef.current = step(
         AIRCRAFT,
         stateRef.current,
@@ -318,10 +321,12 @@ export default function FlightGameScreen() {
         { groundElevM: 0, wind: air.air }
       );
       timeRef.current += dt;
+      // The wheels meeting the runway, felt: harder landings, stronger.
+      gearFeel(before, stateRef.current, dt);
       headingRef.current = unwrapDeg(stateRef.current.psi * R2D, headingRef.current);
       const l = liveRef.current;
       l.prev = l.cur;
-      l.cur = pfdLive(stateRef.current, headingRef.current, af);
+      l.cur = pfdLive(stateRef.current, headingRef.current, af, AIRCRAFT);
       overspeedRef.current = overspeedWarning(AIRCRAFT, stateRef.current, overspeedRef.current !== null);
       trendRef.current += (stateRef.current.vDot - trendRef.current) * (1 - Math.exp(-dt / TREND_TAU_S));
       const wk = 1 - Math.exp(-dt / ND_WIND_TAU_S);
@@ -344,6 +349,15 @@ export default function FlightGameScreen() {
           timeRef.current
         );
         fmaRef.current = h.memory;
+        // The DH flag flashes for its first 9 s (not on the runway).
+        const dh = dhFlag(
+          stateRef.current.onGround ? undefined : h.hud.pfd.raFt,
+          h.hud.pfd.dhFt,
+          dhSinceRef.current,
+          timeRef.current
+        );
+        dhSinceRef.current = dh.since;
+        h.hud.pfd.dhShow = dh.show;
         setHud(h.hud);
       }
       soundCountRef.current = (soundCountRef.current + 1) % SOUND_EVERY_N_FRAMES;
@@ -369,11 +383,12 @@ export default function FlightGameScreen() {
     const s = flightGameStart(start);
     stateRef.current = s;
     headingRef.current = s.psi * R2D;
-    const l = pfdLive(s, headingRef.current, { af: autoflight.af });
+    const l = pfdLive(s, headingRef.current, { af: autoflight.af }, AIRCRAFT);
     liveRef.current = { prev: l, cur: l };
     setLastStart(s);
     afRef.current = { af: autoflight.af };
     fmaRef.current = null;
+    dhSinceRef.current = null;
     overspeedRef.current = null;
     timeRef.current = 0;
     weatherRef.current = newWeather();

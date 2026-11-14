@@ -43,14 +43,18 @@ export function mixFor(p: AircraftProfile, s: AircraftState): Mix {
 
 export type SoundEvents = {
   touchdown?: number; // loudness 0..1, from the sink rate
+  noseGear?: number; // the nose wheel coming down after it, loudness 0..1
   gearLock?: boolean; // gear up and locked, or down and locked
 };
 
 export function soundEvents(prev: AircraftState, s: AircraftState): SoundEvents {
   const e: SoundEvents = {};
   if (!prev.onGround && !prev.crashed && (s.onGround || s.crashed)) {
-    const sinkFpm = -verticalSpeed(prev) * MS_TO_FPM;
+    // The main wheels' sink rate where the gear is modelled.
+    const sinkFpm = s.gear ? s.gear.sinkFpm : -verticalSpeed(prev) * MS_TO_FPM;
     e.touchdown = s.crashed ? 1 : clamp(0.3 + sinkFpm / 500, 0.3, 1);
+  } else if (s.onGround && s.landed && prev.gear && s.gear && !prev.gear.noseDown && s.gear.noseDown) {
+    e.noseGear = 0.25;
   }
   if ((prev.gearPos < 1 && s.gearPos >= 1) || (prev.gearPos > 0 && s.gearPos <= 0)) e.gearLock = true;
   return e;

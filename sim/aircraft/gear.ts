@@ -55,6 +55,14 @@ export function tailStrikePitch(g: LandingGearSpec, hCg: number): number {
   return Math.atan2(a, d) + Math.asin(clamp(hCg / r, -1, 1));
 }
 
+// The pitch at which the tail touches with the main shock absorbers fully
+// compressed: the PFD's tail strike limit (FCOM: 11.7°).
+export function tailStrikeLimit(g: LandingGearSpec): number {
+  let theta = 0.2;
+  for (let k = 0; k < 20; k++) theta = tailStrikePitch(g, mainFreeHeight(g, theta, 0) - g.strut.strokeM);
+  return theta;
+}
+
 // The CG height at rest on the ground (main and nose gear at their static
 // compression, pitch at rest).
 export function staticCgHeight(g: LandingGearSpec): number {

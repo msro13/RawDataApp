@@ -145,8 +145,9 @@ export class GameSound {
       gain.gain.setTargetAtTime(mix[name].gain, now, SMOOTH_S);
       src.playbackRate.setTargetAtTime(mix[name].rate, now, SMOOTH_S);
     }
-    if (events.touchdown !== undefined) {
-      this.touchdownBus.gain.setValueAtTime(events.touchdown, now);
+    const thump = events.touchdown ?? events.noseGear;
+    if (thump !== undefined) {
+      this.touchdownBus.gain.setValueAtTime(thump, now);
       this.play(TOUCHDOWN, this.touchdownBus, now);
     }
     if (events.gearLock) this.play(GEAR_LOCK, this.gearBus, now);

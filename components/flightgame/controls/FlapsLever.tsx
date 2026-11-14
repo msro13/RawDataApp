@@ -3,13 +3,13 @@
 // the knob, or tap above or below it to move one position.
 import React, { useMemo, useRef, useState } from "react";
 import { Image, Text, View } from "react-native";
-import * as Haptics from "expo-haptics";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 
 import { COLORS } from "@/components/flightgame/theme";
 
 import Caption, { CAPTION_H } from "./Caption";
 import PosterPart, { artFit, type Art, type ArtFit } from "./PosterPart";
+import { detent } from "../haptics";
 
 type Props = {
   width: number;
@@ -56,7 +56,7 @@ function FlapsLever({ width, height, onChange, initial = 0, caption = false }: P
     const step = () => ((FULL_Y - ZERO_Y) / LAST) * Math.max(fitRef.current.s, 1e-3);
     const set = (next: number) => {
       if (next === positionRef.current) return;
-      Haptics.selectionAsync().catch(() => {});
+      detent();
       positionRef.current = next;
       setPosition(next);
       onChangeRef.current(next);

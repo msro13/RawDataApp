@@ -1,6 +1,5 @@
 import React, { useCallback, useMemo } from "react";
 import { Image, StyleSheet, Text } from "react-native";
-import * as Haptics from "expo-haptics";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, { useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
@@ -8,6 +7,7 @@ import { scheduleOnRN } from "react-native-worklets";
 import { MOVING } from "@/components/flightgame/pfd/live";
 
 import PosterPart, { artFit, type Art, type Warp } from "./PosterPart";
+import { detent } from "../haptics";
 
 type Props = {
   width: number;
@@ -104,9 +104,8 @@ function posAt(y: number): number {
     : -Math.min(1, (y - IDLE_Y) / REV_Y);
 }
 
-const click = () => {
-  Haptics.selectionAsync().catch(() => {});
-};
+// A click into each detent, heavier at the IDLE stop and at TOGA.
+const click = (stop: boolean) => detent(stop);
 
 function ThrustLever({ width, height, leverCl, leverMct, onChange, initial = 0, stretch = false }: Props) {
   // The lever moves on the UI thread, so it follows the finger even while
@@ -148,7 +147,7 @@ function ThrustLever({ width, height, leverCl, leverMct, onChange, initial = 0, 
           }
         }
         if (next === pos.get()) return;
-        if (detents.includes(next)) scheduleOnRN(click);
+        if (detents.includes(next)) scheduleOnRN(click, next === 0 || next === 1);
         pos.set(next);
         scheduleOnRN(emit, toModel(next));
       });
