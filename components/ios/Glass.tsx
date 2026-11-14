@@ -14,12 +14,12 @@ import {
   Pressable,
   StyleSheet,
   View,
-  useColorScheme,
   type ColorValue,
   type PressableProps,
   type StyleProp,
   type ViewStyle,
 } from "react-native";
+import { useColorScheme } from "@/components/ui/scheme";
 import { BlurView } from "expo-blur";
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from "expo-glass-effect";
 import * as Haptics from "expo-haptics";

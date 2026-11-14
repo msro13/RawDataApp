@@ -7,10 +7,10 @@ import { useSharedValue } from "react-native-reanimated";
 import AltitudeTape from "./AltitudeTape";
 import AttitudeIndicator from "./AttitudeIndicator";
 import FMA, { FMA_DIVIDERS, type FmaBoxes } from "./FMA";
-import HeadingTape from "./HeadingTape";
+import HeadingTape, { HDG_Y0 } from "./HeadingTape";
 import { liveOf, type PfdLiveValue } from "./live";
 import RadioAltitude from "./RadioAltitude";
-import LsScales from "./LsScales";
+import LsScales, { LOC_ABOVE_HDG, LOC_Y } from "./LsScales";
 import { Box, Txt } from "./prims";
 import SpeedTape from "./SpeedTape";
 import { COLORS, CX, CY } from "./theme";
@@ -89,7 +89,25 @@ type Props = {
   // view (the phone, where the ECAM strip takes the bottom of the PFD's
   // space).
   layoutHeight?: number;
+  // The FMA as a compact strip above the bank scale (see FMA.tsx): the
+  // game's windshield comes down over the display's top (PFD_SILL).
+  compactFma?: boolean;
 };
+
+// The glareshield's edge over the display, in its design units (decided
+// 11 Nov 2026, from the user's sketch): where the game's windshield, lying
+// over the top of the display, stops. Level between x0 and x1 at y, above
+// the compact FMA; either side it falls by `slope` to `bottom` at most,
+// clear of the speed scale's top and target (left) and of the vertical
+// speed scale's top (right) by 10 units or more.
+export const PFD_SILL = { y: 104, x0: 144, x1: 856, slope: 0.82, bottom: 272 };
+
+// How the display sits in a box: its scale (pixels a design unit) and the
+// canvas's left edge.
+export function pfdFrame(width: number, height: number, layoutHeight?: number): { k: number; left: number } {
+  const side = Math.max(0, Math.min(width, Math.max(height, layoutHeight ?? height)));
+  return { k: side / 1000, left: (width - side) / 2 };
+}
 
 // A game banner (not on the real PFD): text in a box, centred on x.
 function Banner({
@@ -137,7 +155,7 @@ function Shift({ k, dy, children }: { k: number; dy: number; children: React.Rea
   );
 }
 
-export default function PFD({ width, height, data, live, leverMct = A350_900.leverMct, corner, layoutHeight }: Props) {
+export default function PFD({ width, height, data, live, leverMct = A350_900.leverMct, corner, layoutHeight, compactFma }: Props) {
   const own = useSharedValue(liveOf(data));
   useEffect(() => {
     if (!live) own.set(liveOf(data));
@@ -158,6 +176,10 @@ export default function PFD({ width, height, data, live, leverMct = A350_900.lev
   // level with QNH.
   const lift = Math.max(0, (layoutH - height) / Math.max(k, 1e-6) - 40);
   const dmeDrop = lift > 0 ? 30 : 0;
+  // The localizer scale stays clear above the heading scale (LsScales), in
+  // the sphere's frame (moved down by dy).
+  const hdgShift = 2 * dy - lift;
+  const locY = Math.min(LOC_Y + dy, HDG_Y0 + hdgShift - LOC_ABOVE_HDG) - dy;
 
   return (
     <View style={{ width, height, backgroundColor: COLORS.black, alignItems: "center", justifyContent: "center" }}>
@@ -175,7 +197,7 @@ export default function PFD({ width, height, data, live, leverMct = A350_900.lev
             tailStrikeDeg={data.tailStrikeDeg}
           />
           {data.raFt !== undefined && !data.crashed && (
-            <RadioAltitude k={k} raFt={data.raFt} dhFt={data.dhFt} dhShow={data.dhShow ?? false} />
+            <RadioAltitude k={k} raFt={data.raFt} dhFt={data.dhFt} dhShow={data.dhShow ?? false} locY={locY} />
           )}
           <LsScales
             k={k}
@@ -185,6 +207,7 @@ export default function PFD({ width, height, data, live, leverMct = A350_900.lev
             gsValid={data.gsValid}
             ilsDmeNm={data.ilsDmeNm}
             dmeShift={dy - lift + dmeDrop}
+            locY={locY}
           />
         </Shift>
         <SpeedTape
@@ -216,13 +239,14 @@ export default function PFD({ width, height, data, live, leverMct = A350_900.lev
           groundRef={data.raFt !== undefined}
         />
         <VSI k={k} live={lv} vsFpm={data.vsFpm} altFt={data.altFt} cy={cy} y0={185} y1={815 + 2 * dy} />
-        <Shift k={k} dy={2 * dy - lift}>
+        <Shift k={k} dy={hdgShift}>
           <HeadingTape
             k={k}
             live={lv}
             headingDeg={data.headingDeg}
             ilsCourseDeg={data.ilsCourseDeg}
             selTrackDeg={data.selTrackDeg}
+            selBeside={locY < LOC_Y}
           />
         </Shift>
         <FMA
@@ -233,12 +257,16 @@ export default function PFD({ width, height, data, live, leverMct = A350_900.lev
           fma={data.fma}
           boxed={data.fmaBoxes}
           flashOn={data.flashOn}
+          compact={compactFma}
         />
 
         <Shift k={k} dy={dy}>
           {data.stalled && <Banner k={k} y={345} text="STALL" color={COLORS.red} size={40} />}
           {data.lowEnergy && !data.stalled && <Banner k={k} y={655} text="SPEED SPEED SPEED" color={COLORS.amber} size={30} />}
-          {data.onGround && !data.crashed && <Banner k={k} y={655} text="GROUND" color={COLORS.amber} size={30} />}
+          {/* Above the radio height's readout where it shows. */}
+          {data.onGround && !data.crashed && (
+            <Banner k={k} y={data.raFt !== undefined ? 590 : 655} text="GROUND" color={COLORS.amber} size={30} />
+          )}
           {data.crashed && (
             <Banner
               k={k}

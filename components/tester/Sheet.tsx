@@ -1,0 +1,98 @@
+// A dashboard tab's page: a dark sheet with large rounded top corners over
+// black, below the status bar, its large title and round buttons on the
+// first line (after the user's screenshot of a dark app, 12 Nov 2026).
+// It scrolls inside the sheet and keeps clear of the floating tab bar.
+// `modal`: the same page in a modal sheet (Profile), which brings its own
+// rounded edge.
+import React from "react";
+import { Platform, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { HOME, SPACING } from "@/components/flightgame/theme";
+import { useHydrated } from "@/components/ui/useHydrated";
+
+const TAB_BAR_ROOM = 110; // under the last card: the Liquid Glass tab bar floats there
+
+export default function Sheet({
+  title,
+  right,
+  modal,
+  children,
+}: {
+  title: string;
+  right?: React.ReactNode;
+  modal?: boolean;
+  children: React.ReactNode;
+}) {
+  const insets = useSafeAreaInsets();
+  const hydrated = useHydrated(); // the content has icons: see useHydrated
+  // An iOS modal sheet starts below the status bar; elsewhere a modal is
+  // the whole screen.
+  const top = modal ? (Platform.OS === "ios" ? 0 : insets.top) : insets.top + SPACING.sm;
+  return (
+    <View style={[styles.backdrop, modal && styles.modalBackdrop, { paddingTop: top }]}>
+      <View style={[styles.sheet, modal && styles.modalSheet]}>
+        <ScrollView
+          automaticallyAdjustKeyboardInsets
+          keyboardDismissMode="interactive"
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + (modal ? SPACING.xl : TAB_BAR_ROOM) }]}>
+          <View style={styles.header}>
+            <Text style={styles.title} numberOfLines={1} accessibilityRole="header">
+              {title}
+            </Text>
+            {right && hydrated ? <View style={styles.right}>{right}</View> : null}
+          </View>
+          {hydrated ? children : null}
+        </ScrollView>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  backdrop: {
+    flex: 1,
+    backgroundColor: HOME.backdrop,
+  },
+  modalBackdrop: {
+    backgroundColor: HOME.sheet,
+  },
+  modalSheet: {
+    borderTopLeftRadius: 0,
+    borderTopRightRadius: 0,
+  },
+  sheet: {
+    flex: 1,
+    backgroundColor: HOME.sheet,
+    borderTopLeftRadius: HOME.sheetRadius,
+    borderTopRightRadius: HOME.sheetRadius,
+    borderCurve: "continuous",
+    overflow: "hidden",
+  },
+  content: {
+    paddingHorizontal: 20,
+    paddingTop: 24,
+    gap: SPACING.md,
+    width: "100%",
+    maxWidth: 720,
+    alignSelf: "center",
+  },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: SPACING.md,
+    minHeight: 56,
+  },
+  title: {
+    flex: 1,
+    color: HOME.text,
+    fontSize: 34,
+    fontWeight: "700",
+    letterSpacing: 0.3,
+  },
+  right: {
+    flexDirection: "row",
+    gap: SPACING.md,
+  },
+});

@@ -4,24 +4,42 @@
 // DH flag at the decision height (it flashes for its first 9 s).
 import React from "react";
 
+import { BAND_HALF_H, LOC_Y } from "./LsScales";
 import { raReadout } from "./raReadout";
 import { Txt } from "./prims";
 import { COLORS, CX, CY, SPHERE_R } from "./theme";
 
 // Measured from the A32NX PFD (its RA text sits 39 of its 158 units under
-// the sphere's centre, the DH flag's baseline 32.5).
+// the sphere's centre, the DH flag's baseline 32.5). Where the localizer
+// scale is raised into the sphere's foot (phone portrait), its band covers
+// that: the readout then sits just above the band.
 const RA_Y = CY + SPHERE_R * 0.86;
-const DH_Y = RA_Y - 44;
+const DH_ABOVE = 44;
+const CLEAR = 44; // the readout's half height and a gap above the band
 
-function RadioAltitude({ k, raFt, dhFt, dhShow }: { k: number; raFt: number | null; dhFt?: number; dhShow: boolean }) {
+function RadioAltitude({
+  k,
+  raFt,
+  dhFt,
+  dhShow,
+  locY = LOC_Y,
+}: {
+  k: number;
+  raFt: number | null;
+  dhFt?: number;
+  dhShow: boolean;
+  locY?: number;
+}) {
   const r = raReadout(raFt, dhFt);
+  const raY = locY < LOC_Y ? Math.min(RA_Y, locY - BAND_HALF_H - CLEAR) : RA_Y;
+  const DH_Y = raY - DH_ABOVE;
   return (
     <>
       {r && (
         <Txt
           k={k}
           x={CX}
-          y={RA_Y}
+          y={raY}
           size={r.large ? 46 : 38}
           color={r.color === "green" ? COLORS.green : r.color === "amber" ? COLORS.amber : COLORS.red}
           align="center"

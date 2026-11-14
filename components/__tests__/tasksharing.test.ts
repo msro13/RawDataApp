@@ -1,12 +1,14 @@
-// The user's Task Sharing procedures (components/tasksharing/procedures.ts)
-// and history (history.ts): pure functions over the Airbus default.
+// The user's Task Sharing procedures (components/tasksharing/procedures.ts),
+// history (history.ts) and the quiz's choice of questions (deck.ts): pure
+// functions over the Airbus default.
 //
 // Run with: npm run test:app
 //
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import type { FlightPhase } from "../../data/tasksharing";
+import { flightPhases, type FlightPhase } from "../../data/tasksharing";
+import { EMPTY_MEMORY, noteAnswer, parseMemory, pickQuiz, QUIZ_LENGTH, serializeMemory, toReview, type QuizMemory } from "../tasksharing/deck";
 import { newRun, parseRuns, pct, serializeRuns, summarize, untouched, whenText } from "../tasksharing/history";
 import {
   applyOverrides,
@@ -153,5 +155,131 @@ describe("history", () => {
     assert.equal(whenText("2026-11-10T23:00:00Z", new Date(now)), "yesterday");
     assert.equal(whenText("2026-11-01T23:00:00Z", new Date(now)), "10 days ago");
     assert.equal(whenText("garbage", new Date(now)), "");
+  });
+});
+
+// A repeatable random sequence (mulberry32), so a failure can be replayed.
+function seeded(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// A bank as large as the Airbus default's quiz.
+const BANK = quizItems(flightPhases);
+const idsOf = (items: { id: string }[]) => items.map((i) => i.id);
+
+// A quiz answered: `wrong` lists the IDs answered wrong, the rest right.
+function answer(m: QuizMemory, items: { id: string }[], wrong: Set<string> = new Set()): QuizMemory {
+  return items.reduce((acc, i) => noteAnswer(acc, i.id, !wrong.has(i.id)), m);
+}
+
+describe("the quiz's questions", () => {
+  it("the bank is the size the user saw, and its IDs are unique", () => {
+    assert.equal(BANK.length, 274);
+    assert.equal(new Set(idsOf(BANK)).size, BANK.length);
+  });
+
+  it("asks ten different questions from the bank", () => {
+    const { items, review } = pickQuiz(BANK, EMPTY_MEMORY, QUIZ_LENGTH, seeded(1));
+    assert.equal(items.length, 10);
+    assert.equal(new Set(idsOf(items)).size, 10);
+    assert.ok(items.every((i) => BANK.includes(i)));
+    assert.deepEqual(review, []);
+    // Another draw, another quiz.
+    const other = pickQuiz(BANK, EMPTY_MEMORY, QUIZ_LENGTH, seeded(2)).items;
+    assert.notDeepEqual(idsOf(other).sort(), idsOf(items).sort());
+  });
+
+  it("brings back every question missed, until it is answered right once", () => {
+    const random = seeded(3);
+    const first = pickQuiz(BANK, EMPTY_MEMORY, QUIZ_LENGTH, random).items;
+    const wrong = new Set(idsOf(first).slice(0, 4));
+    let m = answer(EMPTY_MEMORY, first, wrong);
+    assert.deepEqual(new Set(m.missed), wrong);
+
+    // The next quiz: the four missed, and six new ones.
+    const second = pickQuiz(BANK, m, QUIZ_LENGTH, random);
+    assert.equal(second.items.length, 10);
+    assert.deepEqual(new Set(second.review), wrong);
+    assert.ok([...wrong].every((id) => idsOf(second.items).includes(id)));
+    const fresh = second.items.filter((i) => !wrong.has(i.id));
+    assert.equal(fresh.length, 6);
+    assert.ok(fresh.every((i) => !idsOf(first).includes(i.id)), "the new ones were not asked before");
+
+    // Three of the four right, one wrong again: only that one comes back.
+    const still = [...wrong][0];
+    m = answer(m, second.items, new Set([still]));
+    assert.deepEqual(m.missed, [still]);
+    const third = pickQuiz(BANK, m, QUIZ_LENGTH, random);
+    assert.deepEqual(third.review, [still]);
+    assert.ok(idsOf(third.items).includes(still));
+  });
+
+  it("asks only missed questions when ten or more are waiting, the longest waiting first", () => {
+    const random = seeded(4);
+    // Every answer wrong in a quiz: the next is the same ten again.
+    const first = pickQuiz(BANK, EMPTY_MEMORY, QUIZ_LENGTH, random).items;
+    let m = answer(EMPTY_MEMORY, first, new Set(idsOf(first)));
+    assert.deepEqual(new Set(idsOf(pickQuiz(BANK, m, QUIZ_LENGTH, random).items)), new Set(idsOf(first)));
+    // Twenty waiting (missed in a phase quiz or two): the ten missed first.
+    const twenty = BANK.slice(0, 20);
+    m = answer(EMPTY_MEMORY, twenty, new Set(idsOf(twenty)));
+    assert.equal(toReview(BANK, m).length, 20);
+    const next = pickQuiz(BANK, m, QUIZ_LENGTH, random);
+    assert.equal(next.review.length, 10);
+    assert.deepEqual(new Set(idsOf(next.items)), new Set(idsOf(twenty.slice(0, 10))));
+  });
+
+  it("covers the whole bank before any question repeats", () => {
+    const random = seeded(5);
+    let m = EMPTY_MEMORY;
+    const seen = new Set<string>();
+    const rounds = Math.floor(BANK.length / QUIZ_LENGTH); // 27 quizzes of new questions
+    for (let q = 0; q < rounds; q++) {
+      const quiz = pickQuiz(BANK, m, QUIZ_LENGTH, random);
+      for (const i of quiz.items) {
+        assert.ok(!seen.has(i.id), `quiz ${q + 1} repeats ${i.id}`);
+        seen.add(i.id);
+      }
+      m = answer(m, quiz.items);
+    }
+    // The 28th: the last four never asked, and six asked longest ago.
+    const last = pickQuiz(BANK, m, QUIZ_LENGTH, random).items;
+    const unasked = BANK.filter((i) => !seen.has(i.id));
+    assert.equal(unasked.length, 4);
+    assert.ok(unasked.every((i) => idsOf(last).includes(i.id)));
+    const older = new Set(m.asked.slice(0, Math.ceil(m.asked.length / 2)));
+    assert.ok(last.filter((i) => seen.has(i.id)).every((i) => older.has(i.id)), "repeats come from the older half");
+    assert.equal(last.length, 10);
+  });
+
+  it("keeps a phase quiz to its phase, all of it when it has fewer than ten", () => {
+    const small = quizItems(BASE); // three questions over two phases
+    const quiz = pickQuiz(small, EMPTY_MEMORY, QUIZ_LENGTH, seeded(6));
+    assert.deepEqual(idsOf(quiz.items).sort(), ["a", "b", "d"]);
+    // A miss in another phase does not come into this one's quiz.
+    const m = noteAnswer(EMPTY_MEMORY, "zz-elsewhere", false);
+    assert.deepEqual(pickQuiz(small, m, QUIZ_LENGTH, seeded(7)).review, []);
+  });
+
+  it("leaves out a missed question that is no longer in the procedures", () => {
+    const m = noteAnswer(noteAnswer(EMPTY_MEMORY, "gone", false), BANK[0].id, false);
+    assert.deepEqual(idsOf(toReview(BANK, m)), [BANK[0].id]);
+    assert.deepEqual(pickQuiz(BANK, m, QUIZ_LENGTH, seeded(8)).review, [BANK[0].id]);
+  });
+
+  it("survives the round trip through text, and drops what is malformed", () => {
+    const m = answer(EMPTY_MEMORY, BANK.slice(0, 5), new Set([BANK[1].id]));
+    assert.deepEqual(parseMemory(serializeMemory(m)), m);
+    assert.equal(parseMemory(null), null);
+    assert.equal(parseMemory("not json"), null);
+    assert.equal(parseMemory('{"v":2}'), null);
+    assert.deepEqual(parseMemory('{"v":1,"asked":["a",3,"a",""],"missed":"x"}'), { asked: ["a"], missed: [] });
   });
 });

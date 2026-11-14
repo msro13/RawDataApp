@@ -1,5 +1,5 @@
 import { Stack } from "expo-router";
-import { useColorScheme } from "react-native";
+import { useColorScheme } from "@/components/ui/scheme";
 
 export default function TaskSharingLayout() {
   const rawTheme = useColorScheme();
@@ -17,7 +17,7 @@ export default function TaskSharingLayout() {
         // layout (_layout.ios.tsx); on the web a transparent header sat
         // over the first row.
         options={{
-          title: "Task Sharing",
+          title: "Procedures",
         }}
       />
       <Stack.Screen

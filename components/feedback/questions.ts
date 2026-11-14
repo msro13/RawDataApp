@@ -1,0 +1,134 @@
+// The testers' feedback (decided 13 Nov 2026, the user: "very important":
+// what to improve, what to add, what to change in the screens, and what
+// will help decide what comes next). The questions, and the email they
+// make: sent with the iPhone's Mail to the user's address (the user chose
+// it), and kept on the device for the database once the server is online.
+export const FEEDBACK_EMAIL = "antonmaseromiguel@gmail.com";
+
+export type Option = { id: string; label: string };
+
+// What to improve first (several).
+export const AREAS: Option[] = [
+  { id: "handling", label: "Flight model & handling" },
+  { id: "instruments", label: "PFD & ND" },
+  { id: "controls", label: "Sidestick & levers" },
+  { id: "setup", label: "Setup" },
+  { id: "visuals", label: "Windshield & weather" },
+  { id: "sound", label: "Sound & callouts" },
+  { id: "procedures", label: "Procedures" },
+  { id: "speed", label: "Speed & bugs" },
+];
+
+// What to add next (several).
+export const FEATURES: Option[] = [
+  { id: "tilt", label: "Fly by tilting the iPhone" },
+  { id: "airports", label: "Real airports & charts" },
+  { id: "full", label: "Full flights, take-off to landing" },
+  { id: "failures", label: "Failures & abnormal procedures" },
+  { id: "autoflight", label: "Autopilot & FMA practice" },
+  { id: "scores", label: "Scores & a debrief of each approach" },
+  { id: "crew", label: "Two-crew practice with a colleague" },
+  { id: "aircraft", label: "Other Airbus types" },
+  { id: "npa", label: "Non-precision approaches (RNP, VOR)" },
+  { id: "airline", label: "My airline's procedures" },
+];
+
+// How they use the app (one).
+export const USAGE: Option[] = [
+  { id: "checks", label: "Preparing for sim checks" },
+  { id: "recurrent", label: "Staying current" },
+  { id: "learning", label: "Learning the Airbus" },
+  { id: "fun", label: "For fun" },
+];
+
+// Would they recommend it to a colleague (one).
+export const RECOMMEND: Option[] = [
+  { id: "yes", label: "Yes" },
+  { id: "maybe", label: "Maybe" },
+  { id: "no", label: "Not yet" },
+];
+
+export type Feedback = {
+  rating: number | null; // how useful, 1–5
+  improve: string[]; // AREAS ids
+  features: string[]; // FEATURES ids
+  screens: string; // what they would change in the interface
+  usage: string | null; // USAGE id
+  recommend: string | null; // RECOMMEND id
+  other: string; // bugs, ideas, anything
+  contact: boolean; // may we write back about it
+};
+
+export const EMPTY_FEEDBACK: Feedback = {
+  rating: null,
+  improve: [],
+  features: [],
+  screens: "",
+  usage: null,
+  recommend: null,
+  other: "",
+  contact: true,
+};
+
+// Whether there is anything to send.
+export const hasAnswers = (f: Feedback) =>
+  f.rating !== null ||
+  f.improve.length > 0 ||
+  f.features.length > 0 ||
+  f.screens.trim() !== "" ||
+  f.usage !== null ||
+  f.recommend !== null ||
+  f.other.trim() !== "";
+
+export type FeedbackContext = {
+  username: string;
+  seat: string; // "A320 · First Officer"
+  appVersion: string;
+  platform: string; // "ios 26.1"
+  date: Date;
+};
+
+const labels = (ids: string[], options: Option[]) =>
+  options.filter((o) => ids.includes(o.id)).map((o) => `- ${o.label}`);
+const one = (id: string | null, options: Option[]) => options.find((o) => o.id === id)?.label ?? "–";
+
+// The email: a subject that sorts in an inbox, and a plain body a person
+// (or a script, later) can read.
+export function feedbackEmail(f: Feedback, ctx: FeedbackContext): { subject: string; body: string } {
+  const lines: string[] = [];
+  const section = (title: string, body: string[]) => {
+    lines.push(title.toUpperCase(), ...(body.length ? body : ["–"]), "");
+  };
+  section("How useful (1-5)", [f.rating === null ? "–" : `${f.rating} / 5`]);
+  section("Improve first", labels(f.improve, AREAS));
+  section("Add next", labels(f.features, FEATURES));
+  section("Change in the screens", f.screens.trim() ? [f.screens.trim()] : []);
+  section("How I use it", [one(f.usage, USAGE)]);
+  section("Would recommend", [one(f.recommend, RECOMMEND)]);
+  section("Anything else", f.other.trim() ? [f.other.trim()] : []);
+  lines.push(
+    "--",
+    `Tester: ${ctx.username} (${ctx.seat})`,
+    `May contact: ${f.contact ? "yes" : "no"}`,
+    `App: Raw Data Flight ${ctx.appVersion}, ${ctx.platform}`,
+    `Sent: ${ctx.date.toISOString()}`
+  );
+  return { subject: `Raw Data Flight feedback: ${ctx.username} (${ctx.appVersion})`, body: lines.join("\n") };
+}
+
+export const mailtoUrl = (to: string, subject: string, body: string) =>
+  `mailto:${to}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+
+// What was sent, kept on the device for the database to come.
+export type SentFeedback = { at: string; feedback: Feedback };
+
+export function parseSent(text: string | null): SentFeedback[] | null {
+  if (!text) return null;
+  try {
+    const o = JSON.parse(text);
+    return Array.isArray(o?.sent) ? (o.sent as SentFeedback[]).filter((s) => typeof s?.at === "string" && s.feedback) : null;
+  } catch {
+    return null;
+  }
+}
+export const serializeSent = (sent: SentFeedback[]) => JSON.stringify({ v: 1, sent: sent.slice(-100) });

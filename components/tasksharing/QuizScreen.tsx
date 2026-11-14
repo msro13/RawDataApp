@@ -1,31 +1,27 @@
 // Quiz: who performs each action, over every phase of the user's
-// procedures (stores.ts) or, opened from a phase, that phase only; the
-// items shuffled. A finished quiz is saved to the history, and the end
-// card shows the best so far. The iOS twin is QuizScreen.ios.tsx.
+// procedures (stores.ts) or, opened from a phase, that phase only. Ten
+// questions a quiz, the ones missed before first (deck.ts); each answer is
+// noted at once, a finished quiz is saved to the history, and the end card
+// shows the score, the best so far and the questions missed, which come
+// back in the next quiz. The iOS twin is QuizScreen.ios.tsx.
 import React, { useState, useMemo, useCallback, useEffect, useRef, useSyncExternalStore } from "react";
 import {
+  ScrollView,
   View,
   Text,
   TouchableOpacity,
   StyleSheet,
-  useColorScheme,
 } from "react-native";
+import { useColorScheme } from "@/components/ui/scheme";
 import type { CrewRole, RoleLabeling } from "@/data/tasksharing";
 
+import { pickQuiz } from "./deck";
 import { summarize } from "./history";
 import { quizItems } from "./procedures";
-import { recordQuiz, useHistory, useProcedures } from "./stores";
+import { quizMemoryStore, recordAnswer, recordQuiz, useHistory, useProcedures } from "./stores";
 
 type QuizItem = ReturnType<typeof quizItems>[number];
-
-function shuffleArray<T>(arr: T[]): T[] {
-  const shuffled = [...arr];
-  for (let i = shuffled.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
-  }
-  return shuffled;
-}
+type Missed = { item: QuizItem; answer: CrewRole };
 
 const noUpdates = () => () => {};
 
@@ -34,20 +30,22 @@ export default function QuizScreen({ phaseId }: { phaseId?: string }) {
   const colors = theme === "dark" ? darkColors : lightColors;
   const { phases } = useProcedures();
   const pool = useMemo(() => quizItems(phaseId ? phases.filter((p) => p.id === phaseId) : phases), [phases, phaseId]);
-  // The questions are shuffled, so the web's static page shows none: it
-  // and the first render must agree.
+  // The questions are drawn at random from what is saved on the device, so
+  // the web's static page shows none: it and the first render must agree.
   const mounted = useSyncExternalStore(noUpdates, () => true, () => false);
   if (!mounted) return <View style={[styles.container, { backgroundColor: colors.bg }]} />;
   return <QuizRun phaseId={phaseId} pool={pool} />;
 }
 
-// One quiz: shuffled when it starts (and on Restart); a change to the
+// One quiz: drawn when it starts (and for the next one); a change to the
 // procedures meanwhile leaves it be.
 function QuizRun({ phaseId, pool }: { phaseId?: string; pool: QuizItem[] }) {
   const theme = useColorScheme() === "dark" ? "dark" : "light";
   const colors = theme === "dark" ? darkColors : lightColors;
   const history = useHistory();
-  const [allItems, setAllItems] = useState(() => shuffleArray(pool));
+  const [quiz, setQuiz] = useState(() => pickQuiz(pool, quizMemoryStore.get()));
+  const allItems = quiz.items;
+  const [missed, setMissed] = useState<Missed[]>([]);
   const [currentIdx, setCurrentIdx] = useState(0);
   const [selectedAnswer, setSelectedAnswer] = useState<CrewRole | null>(null);
   const [score, setScore] = useState({ correct: 0, incorrect: 0 });
@@ -78,12 +76,15 @@ function QuizRun({ phaseId, pool }: { phaseId?: string; pool: QuizItem[] }) {
     (answer: CrewRole) => {
       if (showResult || !currentItem) return;
       if (!startedAt.current) startedAt.current = Date.now();
+      const right = answer === currentItem.role;
+      recordAnswer(currentItem.id, right);
       setSelectedAnswer(answer);
       setShowResult(true);
-      if (answer === currentItem.role) {
+      if (right) {
         setScore((prev) => ({ ...prev, correct: prev.correct + 1 }));
       } else {
         setScore((prev) => ({ ...prev, incorrect: prev.incorrect + 1 }));
+        setMissed((prev) => [...prev, { item: currentItem, answer }]);
       }
     },
     [showResult, currentItem]
@@ -95,8 +96,10 @@ function QuizRun({ phaseId, pool }: { phaseId?: string; pool: QuizItem[] }) {
     setShowResult(false);
   }, []);
 
+  // The next quiz, from what is saved now: this one's misses come back.
   const handleRestart = useCallback(() => {
-    setAllItems(shuffleArray(pool));
+    setQuiz(pickQuiz(pool, quizMemoryStore.get()));
+    setMissed([]);
     setCurrentIdx(0);
     setSelectedAnswer(null);
     setShowResult(false);
@@ -119,7 +122,7 @@ function QuizRun({ phaseId, pool }: { phaseId?: string; pool: QuizItem[] }) {
     );
     const sofar = summarize(history, "quiz", phaseId ?? null);
     return (
-      <View style={[styles.container, styles.centered, { backgroundColor: colors.bg }]}>
+      <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={[styles.centered, styles.finishedScroll]}>
         <Text style={[styles.finishedTitle, { color: colors.text }]}>
           Quiz Complete!
         </Text>
@@ -141,15 +144,41 @@ function QuizRun({ phaseId, pool }: { phaseId?: string; pool: QuizItem[] }) {
             ]}
           />
         </View>
+        {missed.length > 0 ? (
+          <View style={styles.missedList}>
+            <Text style={[styles.missedTitle, { color: colors.secondaryText }]}>
+              {missed.length === 1 ? "THE ONE YOU MISSED COMES BACK NEXT QUIZ" : `THE ${missed.length} YOU MISSED COME BACK NEXT QUIZ`}
+            </Text>
+            {missed.map(({ item, answer }) => (
+              <View key={item.id} style={[styles.missedRow, { backgroundColor: colors.card }]}>
+                <View style={styles.missedText}>
+                  <Text style={[styles.missedAction, { color: colors.text }]}>
+                    {item.action}
+                    {item.value ? <Text style={{ color: colors.valueText }}>{`  ${item.value}`}</Text> : null}
+                  </Text>
+                  <Text style={[styles.missedPhase, { color: colors.secondaryText }]}>
+                    {item.phaseName} · you said {answer}
+                  </Text>
+                </View>
+                <Text style={[styles.missedRole, { color: colors.correctBtn }]} accessibilityLabel={`The answer is ${item.role}`}>
+                  {item.role}
+                </Text>
+              </View>
+            ))}
+          </View>
+        ) : (
+          <Text style={[styles.allRight, { color: colors.secondaryText }]}>All right: your next quiz brings new questions.</Text>
+        )}
         <TouchableOpacity
           style={[styles.restartBtn, { backgroundColor: colors.accent }]}
           onPress={handleRestart}
         >
-          <Text style={styles.restartBtnText}>Restart Quiz</Text>
+          <Text style={styles.restartBtnText}>Next quiz</Text>
         </TouchableOpacity>
-      </View>
+      </ScrollView>
     );
   }
+  const isReview = quiz.review.includes(currentItem.id);
 
   const options = getOptions(currentItem.roleLabeling);
 
@@ -183,9 +212,16 @@ function QuizRun({ phaseId, pool }: { phaseId?: string; pool: QuizItem[] }) {
       {/* Question card */}
       <View style={styles.cardContainer}>
         <View style={[styles.questionCard, { backgroundColor: colors.card }]}>
-          <Text style={[styles.phaseLabel, { color: colors.secondaryText }]}>
-            {currentItem.phaseName}
-          </Text>
+          <View style={styles.phaseRow}>
+            <Text style={[styles.phaseLabel, { color: colors.secondaryText }]}>
+              {currentItem.phaseName}
+            </Text>
+            {isReview && (
+              <Text style={[styles.reviewBadge, { color: colors.accent, backgroundColor: colors.reviewBg }]}>
+                Missed before
+              </Text>
+            )}
+          </View>
 
           <Text style={[styles.questionAction, { color: colors.text }]}>
             {currentItem.action}
@@ -323,6 +359,7 @@ const lightColors = {
   progressBg: "#e0e0e0",
   conditionBg: "#fff3cd",
   conditionText: "#856404",
+  reviewBg: "rgba(0, 122, 255, 0.12)",
 };
 
 const darkColors = {
@@ -341,6 +378,7 @@ const darkColors = {
   progressBg: "#38383a",
   conditionBg: "#3a3000",
   conditionText: "#FFD60A",
+  reviewBg: "rgba(10, 132, 255, 0.2)",
 };
 
 const styles = StyleSheet.create({
@@ -388,12 +426,27 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     padding: 24,
   },
+  phaseRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+    marginBottom: 12,
+  },
   phaseLabel: {
+    flexShrink: 1,
     fontSize: 13,
     fontWeight: "600",
     textTransform: "uppercase",
     letterSpacing: 0.5,
-    marginBottom: 12,
+  },
+  reviewBadge: {
+    fontSize: 12,
+    fontWeight: "700",
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+    overflow: "hidden",
   },
   questionAction: {
     fontSize: 22,
@@ -486,6 +539,51 @@ const styles = StyleSheet.create({
   finishedBarFill: {
     height: "100%",
     borderRadius: 4,
+  },
+  finishedScroll: {
+    flexGrow: 1,
+    width: "100%",
+    maxWidth: 560,
+    alignSelf: "center",
+  },
+  missedList: {
+    alignSelf: "stretch",
+    gap: 8,
+    marginBottom: 28,
+  },
+  missedTitle: {
+    fontSize: 12,
+    fontWeight: "600",
+    letterSpacing: 0.5,
+    marginBottom: 2,
+  },
+  missedRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 12,
+  },
+  missedText: {
+    flex: 1,
+    gap: 2,
+  },
+  missedAction: {
+    fontSize: 15,
+    fontWeight: "700",
+  },
+  missedPhase: {
+    fontSize: 13,
+  },
+  missedRole: {
+    fontSize: 17,
+    fontWeight: "800",
+  },
+  allRight: {
+    fontSize: 15,
+    textAlign: "center",
+    marginBottom: 28,
   },
   restartBtn: {
     paddingHorizontal: 32,

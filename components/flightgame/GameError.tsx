@@ -3,7 +3,7 @@
 // reported, instead of the app closing. Rendered by expo-router as the
 // flightgame routes' ErrorBoundary.
 import React from "react";
-import { SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { SafeAreaView, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import Constants from "expo-constants";
 import { router, type ErrorBoundaryProps } from "expo-router";
 
@@ -24,9 +24,8 @@ export default function GameError({ error, retry }: ErrorBoundaryProps) {
   const stack = (error.stack ?? "").split("\n").slice(0, STACK_LINES).join("\n");
   return (
     <SafeAreaView style={styles.safe}>
-      <StatusBar barStyle="light-content" />
       <View style={styles.body}>
-        <Text style={styles.title}>The flight game stopped</Text>
+        <Text style={styles.title}>The approach stopped</Text>
         <Text style={styles.hint}>Take a screenshot of this screen to report it.</Text>
         <ScrollView style={styles.card} contentContainerStyle={styles.cardContent}>
           <Text style={styles.message}>{error.message || String(error)}</Text>
@@ -34,8 +33,8 @@ export default function GameError({ error, retry }: ErrorBoundaryProps) {
           <Text style={styles.code}>code {CODE_VERSION}</Text>
         </ScrollView>
         <View style={styles.buttons}>
-          <TouchableOpacity style={[styles.button, styles.secondary]} onPress={() => router.replace("/flightgame")}>
-            <Text style={[styles.buttonText, styles.secondaryText]}>Approach setup</Text>
+          <TouchableOpacity style={[styles.button, styles.secondary]} onPress={() => router.replace("/approach")}>
+            <Text style={[styles.buttonText, styles.secondaryText]}>Back to Approach</Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.button} onPress={retry}>
             <Text style={styles.buttonText}>Try again</Text>

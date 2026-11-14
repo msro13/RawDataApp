@@ -4,8 +4,7 @@
 // Safari's bars, under an opaque black status bar. Opaque, not translucent:
 // the page then starts below the status bar, as Expo Router's web safe-area
 // insets are always zero and the screens could not keep clear of it. The
-// theme colour follows the screen in front (setup/useThemeColor.ts): paper
-// on the setup screens and the menu, black in the game.
+// app is always dark (13 Nov 2026), so the theme colour stays black.
 import type { PropsWithChildren } from "react";
 import { ScrollViewStyleReset, useServerDocumentContext } from "expo-router/html";
 
@@ -15,7 +14,7 @@ const PAGE_CSS = `
 html, body, #root { background-color: #000; }
 html { -webkit-text-size-adjust: 100%; touch-action: manipulation; }
 /* The setup screens' pickers are light, on paper, whatever the page's scheme. */
-select { color-scheme: light; }
+select { color-scheme: dark; }
 body {
   overscroll-behavior: none;
   -webkit-tap-highlight-color: transparent;

@@ -1,8 +1,10 @@
 // The quiz on iOS: the same questions as QuizScreen.tsx (who performs each
-// item, shuffled), in Liquid Glass cards, with answers as glass buttons that
-// turn green or red, and haptic feedback.
-// The questions come from the user's procedures (stores.ts), over every
-// phase or one; a finished quiz is saved to the history, as in QuizScreen.tsx.
+// item; ten a quiz, the ones missed before first: deck.ts), in Liquid Glass
+// cards, with answers as glass buttons that turn green or red, and haptic
+// feedback. The questions come from the user's procedures (stores.ts), over
+// every phase or one; each answer is noted at once and a finished quiz is
+// saved to the history, its end card listing the questions missed, as in
+// QuizScreen.tsx.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import * as Haptics from "expo-haptics";
@@ -11,20 +13,13 @@ import { SymbolView } from "expo-symbols";
 import { Glass, GlassButton, backdrop, usePalette } from "@/components/ios/Glass";
 import type { CrewRole, RoleLabeling } from "@/data/tasksharing";
 
+import { pickQuiz } from "./deck";
 import { summarize } from "./history";
 import { quizItems } from "./procedures";
-import { recordQuiz, useHistory, useProcedures } from "./stores";
+import { quizMemoryStore, recordAnswer, recordQuiz, useHistory, useProcedures } from "./stores";
 
 type QuizItem = ReturnType<typeof quizItems>[number];
-
-function shuffleArray<T>(arr: T[]): T[] {
-  const shuffled = [...arr];
-  for (let i = shuffled.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
-  }
-  return shuffled;
-}
+type Missed = { item: QuizItem; answer: CrewRole };
 
 const optionsFor = (labeling: RoleLabeling): CrewRole[] => (labeling === "CM1_CM2" ? ["CM1", "CM2"] : ["PF", "PM"]);
 const ROLE_NAME: Record<string, string> = {
@@ -41,9 +36,11 @@ export default function QuizScreen({ phaseId }: { phaseId?: string }) {
 
   // As in QuizScreen.tsx.
   const pool = useMemo(() => quizItems(phaseId ? phases.filter((f) => f.id === phaseId) : phases), [phases, phaseId]);
-  // Shuffled as the quiz starts (and on Restart); a change to the
+  // Drawn as the quiz starts (and for the next one); a change to the
   // procedures meanwhile leaves it be.
-  const [allItems, setAllItems] = useState(() => shuffleArray(pool));
+  const [quiz, setQuiz] = useState(() => pickQuiz(pool, quizMemoryStore.get()));
+  const allItems = quiz.items;
+  const [missed, setMissed] = useState<Missed[]>([]);
   const [currentIdx, setCurrentIdx] = useState(0);
   const [selectedAnswer, setSelectedAnswer] = useState<CrewRole | null>(null);
   const [score, setScore] = useState({ correct: 0, incorrect: 0 });
@@ -70,9 +67,11 @@ export default function QuizScreen({ phaseId }: { phaseId?: string }) {
       Haptics.notificationAsync(
         right ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Error
       ).catch(() => {});
+      recordAnswer(currentItem.id, right);
       setSelectedAnswer(answer);
       setShowResult(true);
       setScore((prev) => (right ? { ...prev, correct: prev.correct + 1 } : { ...prev, incorrect: prev.incorrect + 1 }));
+      if (!right) setMissed((prev) => [...prev, { item: currentItem, answer }]);
     },
     [showResult, currentItem]
   );
@@ -83,8 +82,10 @@ export default function QuizScreen({ phaseId }: { phaseId?: string }) {
     setShowResult(false);
   }, []);
 
+  // The next quiz, from what is saved now: this one's misses come back.
   const handleRestart = useCallback(() => {
-    setAllItems(shuffleArray(pool));
+    setQuiz(pickQuiz(pool, quizMemoryStore.get()));
+    setMissed([]);
     setCurrentIdx(0);
     setSelectedAnswer(null);
     setShowResult(false);
@@ -126,9 +127,34 @@ export default function QuizScreen({ phaseId }: { phaseId?: string }) {
           <View style={[styles.track, styles.finishedTrack, { backgroundColor: p.fill }]}>
             <View style={[styles.trackFill, { backgroundColor: p.green, width: `${pct}%` }]} />
           </View>
-          <GlassButton onPress={handleRestart} tint={p.blue} radius={24} style={styles.prominent} accessibilityLabel="Restart quiz">
+          {missed.length > 0 ? (
+            <View style={styles.missedList}>
+              <Text style={[styles.missedTitle, { color: p.secondary }]}>
+                {missed.length === 1 ? "THE ONE YOU MISSED COMES BACK NEXT QUIZ" : `THE ${missed.length} YOU MISSED COME BACK NEXT QUIZ`}
+              </Text>
+              {missed.map(({ item, answer }) => (
+                <View key={item.id} style={[styles.missedRow, { backgroundColor: p.fill }]}>
+                  <View style={styles.missedText}>
+                    <Text style={[styles.missedAction, { color: p.text }]}>
+                      {item.action}
+                      {item.value ? <Text style={{ color: p.blue }}>{`  ${item.value}`}</Text> : null}
+                    </Text>
+                    <Text style={[styles.missedPhase, { color: p.secondary }]}>
+                      {item.phaseName} · you said {answer}
+                    </Text>
+                  </View>
+                  <Text style={[styles.missedRole, { color: p.green }]} accessibilityLabel={`The answer is ${item.role}`}>
+                    {item.role}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          ) : (
+            <Text style={[styles.allRight, { color: p.secondary }]}>All right: your next quiz brings new questions.</Text>
+          )}
+          <GlassButton onPress={handleRestart} tint={p.blue} radius={24} style={styles.prominent} accessibilityLabel="Next quiz">
             <SymbolView name="arrow.counterclockwise" size={16} tintColor="#fff" weight="semibold" />
-            <Text style={styles.prominentText}>Restart Quiz</Text>
+            <Text style={styles.prominentText}>Next quiz</Text>
           </GlassButton>
         </Glass>
       </ScrollView>
@@ -137,6 +163,7 @@ export default function QuizScreen({ phaseId }: { phaseId?: string }) {
 
   const options = optionsFor(currentItem.roleLabeling);
   const right = selectedAnswer === currentItem.role;
+  const isReview = quiz.review.includes(currentItem.id);
 
   return (
     <ScrollView
@@ -164,7 +191,15 @@ export default function QuizScreen({ phaseId }: { phaseId?: string }) {
       </Glass>
 
       <Glass radius={30} style={styles.card}>
-        <Text style={[styles.phase, { color: p.secondary }]}>{currentItem.phaseName}</Text>
+        <View style={styles.phaseRow}>
+          <Text style={[styles.phase, { color: p.secondary }]}>{currentItem.phaseName}</Text>
+          {isReview && (
+            <View style={[styles.reviewBadge, { backgroundColor: p.fill }]}>
+              <SymbolView name="arrow.uturn.backward" size={11} tintColor={p.blue} weight="bold" />
+              <Text style={[styles.reviewText, { color: p.blue }]}>Missed before</Text>
+            </View>
+          )}
+        </View>
         <Text style={[styles.action, { color: p.text }]}>{currentItem.action}</Text>
         {currentItem.value ? <Text style={[styles.value, { color: p.blue }]}>{currentItem.value}</Text> : null}
         {currentItem.condition && (
@@ -263,12 +298,31 @@ const styles = StyleSheet.create({
   card: {
     padding: 22,
   },
+  phaseRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+    marginBottom: 12,
+  },
   phase: {
+    flexShrink: 1,
     fontSize: 13,
     fontWeight: "600",
     textTransform: "uppercase",
     letterSpacing: 0.5,
-    marginBottom: 12,
+  },
+  reviewBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  reviewText: {
+    fontSize: 12,
+    fontWeight: "700",
   },
   action: {
     fontSize: 22,
@@ -360,6 +414,46 @@ const styles = StyleSheet.create({
   finishedTrack: {
     alignSelf: "stretch",
     height: 8,
+    marginBottom: 22,
+  },
+  missedList: {
+    alignSelf: "stretch",
+    gap: 8,
+    marginBottom: 22,
+  },
+  missedTitle: {
+    fontSize: 12,
+    fontWeight: "600",
+    letterSpacing: 0.5,
+    marginBottom: 2,
+  },
+  missedRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 14,
+    borderCurve: "continuous",
+  },
+  missedText: {
+    flex: 1,
+    gap: 2,
+  },
+  missedAction: {
+    fontSize: 15,
+    fontWeight: "700",
+  },
+  missedPhase: {
+    fontSize: 13,
+  },
+  missedRole: {
+    fontSize: 17,
+    fontWeight: "800",
+  },
+  allRight: {
+    fontSize: 15,
+    textAlign: "center",
     marginBottom: 22,
   },
 });

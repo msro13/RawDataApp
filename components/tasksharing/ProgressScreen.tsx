@@ -4,7 +4,8 @@
 // practised, and a way to clear it all. The iOS twin is
 // ProgressScreen.ios.tsx.
 import React from "react";
-import { Pressable, ScrollView, StyleSheet, Text, useColorScheme, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useColorScheme } from "@/components/ui/scheme";
 
 import { confirmAction } from "./confirm";
 import { pct, summarize, untouched, whenText, type Run, type Summary } from "./history";
@@ -90,7 +91,7 @@ export default function ProgressScreen() {
 
       {runs.length > 0 && (
         <Pressable
-          onPress={() => confirmAction("Clear your history?", "Every practice session and quiz result is removed from this device.", "Clear", clearHistory)}
+          onPress={() => confirmAction("Clear your history?", "Every practice session and quiz result is removed from this device, with the questions waiting for review.", "Clear", clearHistory)}
           accessibilityRole="button"
           style={styles.clear}
         >

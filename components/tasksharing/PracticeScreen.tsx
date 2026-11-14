@@ -10,8 +10,8 @@ import {
   ScrollView,
   TouchableOpacity,
   StyleSheet,
-  useColorScheme,
 } from "react-native";
+import { useColorScheme } from "@/components/ui/scheme";
 
 import { recordPractice, useProcedures } from "./stores";
 

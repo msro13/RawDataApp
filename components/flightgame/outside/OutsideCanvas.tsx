@@ -6,6 +6,7 @@ import React, { useEffect, useRef } from "react";
 import type { DOMProps } from "expo/dom";
 
 import { drawScene, type OutsidePose, type OutsideWeather } from "./scene";
+import type { Sill } from "./sill";
 
 export default function OutsideCanvas({
   width,
@@ -13,12 +14,14 @@ export default function OutsideCanvas({
   pose,
   weather,
   topInset,
+  sill,
 }: {
   width: number;
   height: number;
   pose: OutsidePose;
   weather: OutsideWeather;
   topInset: number;
+  sill?: Sill; // the glareshield's edge: the canvas is clear below it
   dom?: DOMProps;
 }) {
   const ref = useRef<HTMLCanvasElement | null>(null);
@@ -30,7 +33,7 @@ export default function OutsideCanvas({
     if (canvas.width !== Math.round(width * dpr)) canvas.width = Math.round(width * dpr);
     if (canvas.height !== Math.round(height * dpr)) canvas.height = Math.round(height * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    drawScene(ctx, width, height, pose, weather, topInset);
-  }, [width, height, pose, weather, topInset]);
+    drawScene(ctx, width, height, pose, weather, topInset, sill);
+  }, [width, height, pose, weather, topInset, sill]);
   return <canvas ref={ref} style={{ width, height, display: "block", margin: 0 }} />;
 }

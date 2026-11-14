@@ -9,12 +9,26 @@
 // point (two white, two red on a 3° path). Fog thins everything out with
 // the distance (to 5 % at the visibility; the lights carry half as far
 // again, as the RVR is read from them); under a cloud base the sky is
-// overcast, and at the base the view goes grey.
+// overcast, and above the base the view goes grey: at the ceiling the
+// aircraft is out of the cloud, in the fog under it.
+//
+// The window's top edge is level with the nose, so the window is the
+// ground ahead on the approach, from nearer in, as over an airliner's nose
+// (decided 14 Nov 2026, from the design critique: with the runway at the
+// middle of the window, at the 200 ft minima the glareshield hid the
+// approach lights). The horizon is on that edge with the nose on it, and
+// inside the window in an approach's nose-up attitudes.
+//
+// Given a sill (sill.ts: the glareshield's edge over the displays), the
+// view is what is above it, shaded and edged along it, and the rest of the
+// canvas is left clear, as the canvas lies over the top of the displays.
 //
 // Pure TypeScript: the web draws it every frame (OutsideView.web.tsx), the
 // app in a web view (OutsideCanvas.tsx).
 import { OUTSIDE as C } from "@/components/flightgame/theme";
 import { defaultILS, type RunwayILS } from "@/sim/world/ils";
+
+import { sillOutline, type Sill } from "./sill";
 
 export type OutsidePose = {
   northM: number;
@@ -29,7 +43,12 @@ export type OutsideWeather = { cloudBaseFt?: number; visibilityM: number };
 const D2R = Math.PI / 180;
 const FT = 0.3048;
 const H_FOV_DEG = 50; // across the windshield
-const LOOK_DOWN_DEG = 5; // the view's centre below the nose: the runway on a 3° path at the middle
+// The view's centre below the nose: the aiming point on a 3° path. It sits
+// this far below the window's top edge, which is so level with the nose. A
+// phone's window (130 pt in portrait) then shows the ground from 15° below
+// the horizon on the approach, 11° with that centre at its middle: at
+// 200 ft, from 240 m ahead instead of 330 m.
+const LOOK_DOWN_DEG = 5;
 const EYE_M = 4; // the pilots' eyes above the runway on the ground (estimate)
 const NEAR_M = 1;
 const RWY_LEN = 3000;
@@ -37,10 +56,20 @@ const RWY_HALF = 22.5;
 const SEGMENT_M = 100; // the runway drawn in pieces, each fogged by its distance
 const PAPI_A = 300; // along the runway, by the aiming point
 const PAPI_DEG = [3.5, 3 + 1 / 6, 2 + 5 / 6, 2.5]; // inner to outer: white above
-const CLOUD_RAGGED_FT = 60; // the base, ragged over this much
+const CLOUD_RAGGED_FT = 60; // the cloud thins out over this much above its base
 
 const FOG_STEPS = 12; // shades of fog the runway's pieces are drawn in
 const LIGHT_STEPS = 8;
+// A light is seen from as far as 5 % of it is left (half as far again as
+// the visibility). How bright it is drawn follows the display's scale (its
+// gamma) from nothing at that limit: faint but there at the visibility,
+// bright at half of it. Drawn in proportion to what is left, a light at the
+// visibility was an eighth as bright as one alongside, and could not be
+// told from the fog.
+const LIGHT_LIMIT = 0.05;
+const DISPLAY_GAMMA = 2.2;
+const LIMIT_SHOWN = LIGHT_LIMIT ** (1 / DISPLAY_GAMMA);
+export const lightShown = (left: number) => Math.max(0, (left ** (1 / DISPLAY_GAMMA) - LIMIT_SHOWN) / (1 - LIMIT_SHOWN));
 
 // The runway's pieces, in metres along it from the threshold (a) and right
 // of the centreline (r): the surface in SEGMENT_M lengths, then the
@@ -124,12 +153,58 @@ export function drawScene(
   h: number,
   pose: OutsidePose,
   weather: OutsideWeather,
-  topInset = 0, // the top this tall is under the game's bar: the view centred below it
+  topInset = 0, // the top this tall is under the game's bar: the window is below it
+  sill?: Sill, // the glareshield's edge: the view is what is above it
   ils: RunwayILS = defaultILS
+) {
+  if (!sill) {
+    paintScene(ctx, w, h, pose, weather, topInset, ils);
+    return;
+  }
+  const edge = sillOutline(w, sill);
+  const along = () => {
+    ctx.beginPath();
+    edge.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+  };
+  ctx.clearRect(0, 0, w, h);
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(w, 0);
+  for (let i = edge.length - 1; i >= 0; i--) ctx.lineTo(edge[i][0], edge[i][1]);
+  ctx.closePath();
+  ctx.clip();
+  paintScene(ctx, w, h, pose, weather, topInset, ils);
+  // The glareshield's shade on the foot of the view, then its edge.
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = "rgba(0, 0, 0, 0.12)";
+  for (const width of [18, 10]) {
+    ctx.lineWidth = width;
+    along();
+    ctx.stroke();
+  }
+  ctx.restore();
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = C.frame;
+  ctx.lineWidth = 2;
+  along();
+  ctx.stroke();
+}
+
+// The scene on the whole canvas, the window's top edge (level with the
+// nose) at `top`: the view's centre, 5° below the nose, is under it.
+function paintScene(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  pose: OutsidePose,
+  weather: OutsideWeather,
+  top: number,
+  ils: RunwayILS
 ) {
   const vis = Math.max(50, weather.visibilityM);
   const base = weather.cloudBaseFt;
-  const inCloud = base === undefined ? 0 : smoothstep(base - CLOUD_RAGGED_FT, base, pose.heightFt);
+  const inCloud = base === undefined ? 0 : smoothstep(base, base + CLOUD_RAGGED_FT, pose.heightFt);
   const overcast = base !== undefined;
   if (inCloud >= 1) {
     ctx.fillStyle = C.overcast;
@@ -140,7 +215,7 @@ export function drawScene(
   // ---- The camera ----
   const f = w / 2 / Math.tan((H_FOV_DEG / 2) * D2R);
   const cx = w / 2;
-  const cy = topInset + (h - topInset) / 2;
+  const cy = top + f * Math.tan(LOOK_DOWN_DEG * D2R);
   const [sps, cps] = [Math.sin(pose.headingDeg * D2R), Math.cos(pose.headingDeg * D2R)];
   const [sth, cth] = [Math.sin(pose.pitchDeg * D2R), Math.cos(pose.pitchDeg * D2R)];
   const [sph, cph] = [Math.sin(pose.bankDeg * D2R), Math.cos(pose.bankDeg * D2R)];
@@ -314,9 +389,8 @@ export function drawScene(
     const p = proj(v);
     if (p.x < -10 || p.x > w + 10 || p.y < -10 || p.y > h + 10) continue;
     const d = distTo(a, r);
-    const left = Math.exp((-3 * d) / (1.5 * vis));
-    if (left < 0.03) continue;
-    const level = Math.min(LIGHT_STEPS, Math.round(left * LIGHT_STEPS));
+    const level = Math.min(LIGHT_STEPS, Math.round(lightShown(Math.exp((-3 * d) / (1.5 * vis))) * LIGHT_STEPS));
+    if (level === 0) continue;
     (dots[colour][level] ??= []).push(p.x, p.y, clamp((f * 0.22) / d, 0.5, 2.2));
   }
   const lightFill: Record<LightColour, string> = { white: C.lightWhite, green: C.lightGreen, red: C.lightRed };
@@ -324,8 +398,8 @@ export function drawScene(
     ctx.fillStyle = lightFill[colour];
     dots[colour].forEach((xs, level) => {
       if (!xs) return;
-      const left = level / LIGHT_STEPS;
-      for (const [scale, alpha] of glow > 0 ? [[3, left * glow], [1, left]] : [[1, left * 0.75]]) {
+      const shown = level / LIGHT_STEPS;
+      for (const [scale, alpha] of glow > 0 ? [[3, shown * glow], [1, shown]] : [[1, shown * 0.75]]) {
         ctx.globalAlpha = alpha;
         ctx.beginPath();
         for (let i = 0; i < xs.length; i += 3) {

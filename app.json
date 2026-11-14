@@ -10,13 +10,14 @@
     "icon": "./assets/images/icon.png",
     "orientation": "default",
     "scheme": "flighttrain",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "dark",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.msro13.flighttrain",
-      "icon": "./assets/images/icon.png",
+      "icon": "./assets/icon/AppIcon.icon",
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "UIViewControllerBasedStatusBarAppearance": true
       }
     },
     "android": {
