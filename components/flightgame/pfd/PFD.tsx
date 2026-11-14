@@ -225,6 +225,7 @@ export default function PFD({ width, height, data, live, leverMct = A350_900.lev
             headingDeg={data.headingDeg}
             ilsCourseDeg={data.ilsCourseDeg}
             selTrackDeg={data.selTrackDeg}
+            selBeside={locY < LOC_Y}
           />
         </Shift>
         <FMA

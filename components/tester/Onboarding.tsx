@@ -3,6 +3,9 @@
 // want, a 4-digit PIN (twice), and the aircraft they fly now with their
 // seat. It ends on the dashboard, which slides up as a sheet. Dark, like
 // the dashboard; everything stays on the iPhone for now (profile.ts).
+// The aircraft and the seat start unanswered (decided 14 Nov 2026, from
+// the design critique: with A320 and FO preselected, a tester tapping
+// straight through was recorded as that).
 import React, { useRef, useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -12,7 +15,7 @@ import { MaterialIcons } from "@expo/vector-icons";
 import { HOME, SPACING } from "@/components/flightgame/theme";
 
 import { Dropdown, Segmented } from "./Choice";
-import { AIRCRAFT, isPin, newProfile, ROLE_NAME, ROLES, usernameProblem, type Aircraft, type Role } from "./profile";
+import { AIRCRAFT, isPin, newProfile, ROLE_NAME, ROLES, USERNAME_MIN, usernameProblem, type Aircraft, type Role } from "./profile";
 
 type Step = "welcome" | "username" | "pin" | "confirm" | "flying";
 const ORDER: Step[] = ["welcome", "username", "pin", "confirm", "flying"];
@@ -27,8 +30,9 @@ export default function Onboarding({ onDone }: { onDone: (p: ReturnType<typeof n
   const [pin, setPin] = useState("");
   const [again, setAgain] = useState("");
   const [mismatch, setMismatch] = useState(false);
-  const [aircraft, setAircraft] = useState<Aircraft>("A320");
-  const [role, setRole] = useState<Role>("FO");
+  const [aircraft, setAircraft] = useState<Aircraft | null>(null);
+  const [role, setRole] = useState<Role | null>(null);
+  const [tried, setTried] = useState(false); // to go on with a username that cannot be used
   const pinInput = useRef<React.ComponentRef<typeof TextInput>>(null);
 
   const index = ORDER.indexOf(step);
@@ -37,6 +41,10 @@ export default function Onboarding({ onDone }: { onDone: (p: ReturnType<typeof n
     setStep(ORDER[Math.max(0, index - 1)]);
   };
   const problem = usernameProblem(username);
+  // While it is only too short, the tester is still typing: the rule stays
+  // a hint until they try to go on. Anything else wrong shows at once.
+  const tooShort = username.trim().length < USERNAME_MIN;
+  const showProblem = problem !== null && username.length > 0 && (!tooShort || tried);
 
   const onPin = (v: string) => {
     const digits = v.replace(/\D/g, "").slice(0, 4);
@@ -58,7 +66,9 @@ export default function Onboarding({ onDone }: { onDone: (p: ReturnType<typeof n
       setTimeout(() => setStep("pin"), 350);
     }
   };
-  const finish = () => onDone(newProfile({ username, pin, aircraft, role }));
+  const finish = () => {
+    if (aircraft && role) onDone(newProfile({ username, pin, aircraft, role }));
+  };
 
   let body: React.ReactNode;
   let action: { title: string; enabled: boolean; onPress: () => void } | null = null;
@@ -82,10 +92,13 @@ export default function Onboarding({ onDone }: { onDone: (p: ReturnType<typeof n
       body = (
         <View style={styles.question}>
           <Text style={styles.big}>Choose a username</Text>
-          <Text style={styles.lead}>How you will appear to other testers.</Text>
+          <Text style={styles.lead}>Your name in the app. It goes on the feedback you send.</Text>
           <TextInput
             value={username}
-            onChangeText={setUsername}
+            onChangeText={(v) => {
+              setUsername(v);
+              setTried(false);
+            }}
             placeholder="e.g. ana.pilot"
             placeholderTextColor={HOME.text3}
             autoCapitalize="none"
@@ -95,12 +108,12 @@ export default function Onboarding({ onDone }: { onDone: (p: ReturnType<typeof n
             maxLength={20}
             autoFocus
             returnKeyType="next"
-            onSubmitEditing={() => !problem && setStep("pin")}
+            onSubmitEditing={() => (problem ? setTried(true) : setStep("pin"))}
             style={styles.input}
             accessibilityLabel="Username"
           />
-          <Text style={[styles.small, username.length > 0 && problem ? styles.error : null]}>
-            {username.length > 0 && problem ? problem : "3 to 20 letters, numbers, dots, dashes or underscores"}
+          <Text style={[styles.small, showProblem ? styles.error : null]} accessibilityLiveRegion="polite">
+            {showProblem ? problem : "3 to 20 letters, numbers, dots, dashes or underscores"}
           </Text>
         </View>
       );
@@ -146,12 +159,19 @@ export default function Onboarding({ onDone }: { onDone: (p: ReturnType<typeof n
           <Text style={styles.big}>What do you fly?</Text>
           <Text style={styles.lead}>So we know who is testing. You can change it later in Profile.</Text>
           <Text style={styles.label}>CURRENT AIRCRAFT</Text>
-          <Dropdown value={aircraft} options={AIRCRAFT} label="Current aircraft" onChange={setAircraft} labelOf={AIRCRAFT_LABEL} />
+          <Dropdown
+            value={aircraft}
+            options={AIRCRAFT}
+            label="Current aircraft"
+            onChange={setAircraft}
+            labelOf={AIRCRAFT_LABEL}
+            placeholder="Choose your aircraft"
+          />
           <Text style={styles.label}>SEAT</Text>
           <Segmented value={role} options={ROLES} label="Seat" onChange={setRole} labelOf={(r) => (r === "FO" ? "FO" : ROLE_NAME[r])} />
         </View>
       );
-      action = { title: "Finish", enabled: isPin(pin) && !problem, onPress: finish };
+      action = { title: "Finish", enabled: isPin(pin) && !problem && aircraft !== null && role !== null, onPress: finish };
       break;
   }
 

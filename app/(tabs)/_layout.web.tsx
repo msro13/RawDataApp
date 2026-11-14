@@ -10,6 +10,11 @@ import { useHydrated } from "@/components/ui/useHydrated";
 // put a plain bar at the top of a web page, over the sheets' titles, so the
 // web draws its own, after iOS 26's: a frosted pill floating at the
 // bottom, the chosen tab in a lighter capsule.
+//
+// The slot takes the window's height and no more (`slot`): by default it
+// grows with its page, so a page longer than the window (Feedback) ran off
+// the bottom of a body that does not scroll, its sheet never scrolling and
+// its Send button out of reach (the design critique, 14 Nov 2026).
 const TABS = [
   { name: "home", href: "/home", label: "Home", icon: "home" },
   { name: "approach", href: "/approach", label: "Approach", icon: "flight" },
@@ -36,7 +41,7 @@ const TabButton = React.forwardRef<React.ComponentRef<typeof Pressable>, ButtonP
 export default function TabsLayout() {
   return (
     <Tabs>
-      <TabSlot />
+      <TabSlot style={styles.slot} />
       <TabList asChild>
         <View style={styles.bar}>
           {TABS.map((t) => (
@@ -51,6 +56,9 @@ export default function TabsLayout() {
 }
 
 const styles = StyleSheet.create({
+  slot: {
+    flex: 1,
+  },
   bar: {
     position: "absolute",
     left: 16,

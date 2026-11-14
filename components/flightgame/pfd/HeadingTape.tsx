@@ -2,7 +2,8 @@
 // fixed reference above it, the green track diamond (off the reference by
 // the drift), the magenta ILS course when it is in view, and the blue
 // selected heading or track index (its value at the scale's end when it is
-// out of view).
+// out of view: over the end, or beside it where the localizer scale sits
+// close above the heading scale, `selBeside`).
 import React from "react";
 import { View } from "react-native";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
@@ -19,6 +20,10 @@ type Props = {
   headingDeg: number;
   ilsCourseDeg?: number;
   selTrackDeg?: number; // FCU selected heading or track
+  // Its value, when off the scale, beside the scale's end instead of over
+  // it: over it is where the localizer scale's outer dots are when that
+  // scale is raised (LsScales; 14 Nov 2026: the value lay on a dot).
+  selBeside?: boolean;
 };
 
 const X0 = 232;
@@ -81,6 +86,7 @@ const Tape = React.memo(function Tape({
   ilsCourseDeg,
   selTrackDeg,
   selSide,
+  selBeside,
 }: Omit<Props, "headingDeg"> & { base: number; selSide?: SelSide }) {
   const slide = useAnimatedStyle(() => ({
     transform: [{ translateX: -unwrapDeg(live.get().headingDeg, base) * HDG_PX_PER_DEG * k }],
@@ -118,8 +124,15 @@ const Tape = React.memo(function Tape({
       );
     } else {
       const label = String(Math.round(wrap360(selTrackDeg)) % 360).padStart(3, "0");
-      selected = (
-        <Txt k={k} x={selSide === "left" ? X0 + 40 : X1 - 40} y={Y0 - 20} size={30} color={COLORS.cyan} align="center">
+      const left = selSide === "left";
+      // Beside the scale: between it and the speed scale's foot (left) or
+      // the QNH (right), a little smaller to fit.
+      selected = selBeside ? (
+        <Txt k={k} x={left ? X0 - 8 : X1 + 8} y={Y0 + 30} size={26} color={COLORS.cyan} align={left ? "right" : "left"}>
+          {label}
+        </Txt>
+      ) : (
+        <Txt k={k} x={left ? X0 + 40 : X1 - 40} y={Y0 - 20} size={30} color={COLORS.cyan} align="center">
           {label}
         </Txt>
       );

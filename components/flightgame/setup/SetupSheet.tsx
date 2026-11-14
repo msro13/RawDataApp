@@ -268,12 +268,14 @@ function NdPreview({ start, plan }: { start: GameStart; plan: ReturnType<typeof 
   );
 }
 
-// The view from the windshield just below the cloud (or at 600 ft in
-// clear air), on the glideslope, lined up with the runway.
+// The view from the windshield at the cloud's base (or at 600 ft in clear
+// air), on the glideslope, lined up with the runway.
 function BreakOutPreview({ ceilingFt }: { ceilingFt: number | null }) {
   const [w, setW] = useState(0);
   const h = Math.round(w * 0.5);
-  const heightFt = ceilingFt === null ? 600 : Math.max(60, ceilingFt - 40);
+  // At the ceiling the aircraft is out of the cloud (outside/scene.ts): the
+  // view there is what the tester will see as it breaks.
+  const heightFt = ceilingFt ?? 600;
   const live = useMemo(() => {
     const ils = defaultILS;
     const d = (heightFt / M_TO_FT - ils.tch_m) / Math.tan((ils.glidePathDeg * Math.PI) / 180);
@@ -294,7 +296,7 @@ function BreakOutPreview({ ceilingFt }: { ceilingFt: number | null }) {
         {w > 0 && <OutsideView width={w} height={h} live={live} weather={weather} />}
       </View>
       <Text style={styles.caption}>
-        {ceilingFt === null ? "At 600 ft on the glideslope" : `At ${heightFt} ft, just below the cloud`}
+        {ceilingFt === null ? "At 600 ft on the glideslope" : `At ${heightFt.toLocaleString("en-GB")} ft, as the cloud breaks`}
       </Text>
     </View>
   );

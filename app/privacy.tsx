@@ -1,9 +1,15 @@
 // The privacy policy the App Store listing links to
-// (raw-data.expo.app/privacy). Every statement is checked against the code:
-// no accounts, analytics or tracking; the approach setup saved on the
-// device (components/flightgame/setup/store.ts, store.web.ts); expo-updates'
-// update checks, which carry a random installation ID (EAS-Client-ID); the
-// web version on EAS Hosting.
+// (raw-data.expo.app/privacy). Every statement is checked against the code
+// (version 1.6.0, 14 Nov 2026): no ads, analytics or tracking, and no
+// account anywhere but on the device; kept on the device, the tester's
+// profile (components/tester: the PIN as a salted hash), the approach setup
+// (components/flightgame/setup/store.ts), their procedures and results
+// (components/tasksharing/stores.ts), the hints seen
+// (components/flightgame/hints.ts) and the feedback sent
+// (components/feedback); feedback leaves the device only as an email the
+// tester sends from their own mail app; expo-updates' update checks, which
+// carry a random installation ID (EAS-Client-ID); the web version on EAS
+// Hosting; TestFlight's crash reports and feedback, which Apple passes on.
 import React from "react";
 
 import InfoPage, { SUPPORT_EMAIL, SUPPORT_MAILTO, type Section } from "@/components/InfoPage";
@@ -17,10 +23,10 @@ const SECTIONS: Section[] = [
     ],
   },
   {
-    heading: "What is collected",
+    heading: "In short",
     paragraphs: [
       [
-        "Nothing personal. Raw Data Flight has no accounts, no ads, no analytics and no tracking. The developer of Raw Data Flight does not collect, sell or share any personal data.",
+        "Raw Data Flight has no ads, no analytics and no tracking, and the developer does not sell or share personal data. What you enter stays on your device. The developer receives only what you choose to send: your feedback, by email.",
       ],
     ],
   },
@@ -28,7 +34,34 @@ const SECTIONS: Section[] = [
     heading: "What stays on your device",
     paragraphs: [
       [
-        "The app remembers your approach setup (distance, angle, wind, visibility and stick sensitivity) so the next approach starts from the same choices. They are saved on your device only: in the app's own storage on iPhone and iPad, and in your browser's storage on the web. Deleting the app, or clearing the site's data in your browser, removes them.",
+        "Your tester profile: the username you chose, the aircraft you fly, your seat, and your 4-digit PIN, kept as a salted hash rather than as the digits you typed.",
+      ],
+      [
+        "Your approach setup (distance, intercept, wind, turbulence, ceiling and stick sensitivity), your changes to the procedures, your practice and quiz results, which first-time hints you have seen, and a copy of the feedback you sent.",
+      ],
+      [
+        "All of it is saved on your device only: in the app's own storage on iPhone and iPad, and in your browser's storage on the web. There is no account on a server. Reset tester profile, in Profile, removes your profile; deleting the app, or clearing the site's data in your browser, removes everything.",
+      ],
+    ],
+  },
+  {
+    heading: "Feedback",
+    paragraphs: [
+      [
+        "The Feedback tab writes your answers into an email in your own mail app, addressed to the developer. Nothing is sent unless you send that email.",
+      ],
+      [
+        "The email carries your answers, your username, aircraft and seat, whether you agreed to be contacted, the app's version and your device's system version; and, as any email does, your email address and the name set in your mail app. The developer uses it to improve the app and, if you agreed, to reply to you. To have it deleted, write to the address below.",
+      ],
+    ],
+  },
+  {
+    heading: "TestFlight",
+    paragraphs: [
+      [
+        "If you installed the app through Apple's TestFlight, Apple passes on to the developer the crash reports and the feedback you send through TestFlight, with technical details of your device; if you were invited by email, the developer knows that address. ",
+        { text: "Apple's privacy policy", href: "https://www.apple.com/legal/privacy/" },
+        " covers TestFlight.",
       ],
     ],
   },
@@ -60,7 +93,7 @@ const SECTIONS: Section[] = [
   },
   {
     heading: "Children",
-    paragraphs: [["Because Raw Data Flight collects no personal data, it collects none from children either."]],
+    paragraphs: [["Raw Data Flight is made for pilots and is not directed at children."]],
   },
   {
     heading: "Changes",
@@ -82,8 +115,8 @@ export default function PrivacyScreen() {
   return (
     <InfoPage
       title="Privacy policy"
-      description="Raw Data Flight collects no personal data: no accounts, ads, analytics or tracking."
-      updated="Last updated 10 November 2026"
+      description="What Raw Data Flight keeps on your device and what you can send: no ads, analytics or tracking."
+      updated="Last updated 14 November 2026"
       sections={SECTIONS}
     />
   );

@@ -1,8 +1,14 @@
-// A first-time hint over the display: a swipe across it turns to the other
-// page (the ND from the PFD, and back). A pill at the foot of the display
-// with the way to swipe as chevrons drifting that way; it takes no touches,
-// so the swipe goes to the display under it. Shown and hidden by the game
-// screen (hints.ts keeps what was seen).
+// The game's short notices: pills over the windshield, under the top bar
+// (the game screen places them), clear of the instruments (decided 14 Nov
+// 2026, from the design critique: at the foot of the display the hint
+// covered the localizer and heading scales). They take no touches.
+//
+// SwipeHint, the first-time hint: a swipe across the display turns to the
+// other page (the ND from the PFD, and back), the way to swipe as chevrons
+// drifting that way. Shown and hidden by the game screen (hints.ts keeps
+// what was seen).
+//
+// Notice: a line of text, what the second tap on a button will do.
 import React, { useEffect } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import Animated, {
@@ -41,7 +47,22 @@ function Chevrons({ left }: { left: boolean }) {
   );
 }
 
-export default function SwipeHint({ to, bottom }: { to: DisplayPage; bottom: number }) {
+export function Notice({ text }: { text: string }) {
+  return (
+    <Animated.View
+      pointerEvents="none"
+      entering={FadeIn.duration(150)}
+      exiting={FadeOut.duration(150)}
+      style={styles.pill}
+      accessibilityRole="alert"
+      accessibilityLiveRegion="polite"
+    >
+      <Text style={styles.text}>{text}</Text>
+    </Animated.View>
+  );
+}
+
+export default function SwipeHint({ to }: { to: DisplayPage }) {
   const left = to === "ND"; // the ND comes in from the right: swipe left
   const t = useSharedValue(0);
   useEffect(() => {
@@ -57,33 +78,25 @@ export default function SwipeHint({ to, bottom }: { to: DisplayPage; bottom: num
       pointerEvents="none"
       entering={FadeIn.duration(250)}
       exiting={FadeOut.duration(250)}
-      style={[styles.wrap, { bottom }]}
+      style={styles.pill}
       accessibilityRole="text"
     >
-      <View style={styles.pill}>
-        {left && (
-          <Animated.View style={drift}>
-            <Chevrons left />
-          </Animated.View>
-        )}
-        <Text style={styles.text}>{left ? "Swipe left for the navigation display" : "Swipe right for the PFD"}</Text>
-        {!left && (
-          <Animated.View style={drift}>
-            <Chevrons left={false} />
-          </Animated.View>
-        )}
-      </View>
+      {left && (
+        <Animated.View style={drift}>
+          <Chevrons left />
+        </Animated.View>
+      )}
+      <Text style={styles.text}>{left ? "Swipe left for the navigation display" : "Swipe right for the PFD"}</Text>
+      {!left && (
+        <Animated.View style={drift}>
+          <Chevrons left={false} />
+        </Animated.View>
+      )}
     </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    alignItems: "center",
-  },
   pill: {
     flexDirection: "row",
     alignItems: "center",

@@ -6,7 +6,10 @@
 // windshield) the heading scale rises over the sphere's foot, and the
 // localizer scale rides up with it (`locY`), on a black band across the
 // sphere's lowest part, so it is never hidden (found on TestFlight, 13 Nov
-// 2026: the heading scale covered it).
+// 2026: the heading scale covered it). Raised, the ILS label sits right of
+// the scale, past where the diamond goes at full deflection (14 Nov 2026:
+// on the scale's end, the diamond lay over it from 1.7 dots right), and
+// smaller, to stay clear of the altitude scale's figures.
 import React from "react";
 import { View } from "react-native";
 
@@ -29,6 +32,11 @@ export const LOC_Y = 794;
 export const LOC_ABOVE_HDG = 34;
 const BAND_HALF_H = 26;
 const LOC_DOT = 90;
+const FULL = 1.08; // of two dots: where a deviation diamond stops
+const DIAMOND_TIP = 16; // from a diamond's centre to its corner
+// Raised, the ILS label starts here: clear of the diamond's corner.
+const LOC_LABEL_X = CX + FULL * 2 * LOC_DOT + DIAMOND_TIP + 8;
+const LOC_LABEL_SIZE = 24;
 const GS_X = 706;
 const GS_DOT = 87;
 
@@ -68,7 +76,7 @@ function Diamond({ k, x, y }: { k: number; x: number; y: number }) {
   );
 }
 
-const clamp = (v: number) => Math.max(-1.08, Math.min(1.08, v));
+const clamp = (v: number) => Math.max(-FULL, Math.min(FULL, v));
 
 // The scales' dots and the localizer's centre line.
 const Scales = React.memo(function Scales({ k, locY }: { k: number; locY: number }) {
@@ -112,8 +120,8 @@ export default function LsScales({ k, locNorm, gsNorm, locValid, gsValid, ilsDme
       )}
       {ilsDmeNm !== undefined && (
         <>
-          {/* Raised, the label goes on the band, at the scale's right end. */}
-          <Txt k={k} x={raised ? 638 : 636} y={raised ? locY : 752} size={30} color={COLORS.magenta}>
+          {/* Raised, the label goes right of the scale, level with it. */}
+          <Txt k={k} x={raised ? LOC_LABEL_X : 636} y={raised ? locY : 752} size={raised ? LOC_LABEL_SIZE : 30} color={COLORS.magenta}>
             ILS
           </Txt>
           <Txt k={k} x={30} y={908 + dmeShift} size={34} color={COLORS.magenta}>

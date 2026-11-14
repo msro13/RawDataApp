@@ -39,8 +39,13 @@ export const UI = {
   glassEdge: "rgba(255, 255, 255, 0.18)",
   caption: "rgba(0, 0, 0, 0.45)", // behind a lever's caption on the pedestal
   stickGuide: "rgba(255, 255, 255, 0.14)", // the sidestick panel's crosshair
-  bar: "#000000", // the game's top bar
-  barText: "#8b98a8",
+  // The game's top bar lies over the windshield's sky: what is read there
+  // (the runway and the wind, the page dots, the buttons off iOS) sits on
+  // this. Over the fog, the palest the sky gets: the text 7.5:1, the
+  // runway's cyan 5.0:1 (WCAG; on the sky itself the text was 1.1:1).
+  barGlass: "rgba(0, 0, 0, 0.6)",
+  dotOff: "rgba(255, 255, 255, 0.35)", // the page dot of the display not shown
+  danger: "#ff453a", // a button asking for its second tap, to end the approach
   knob: "#1b2026", // the EFIS knobs under the ND
   knobEdge: "#56616c",
   hint: "rgba(10, 14, 20, 0.9)", // a first-time hint's pill over a display

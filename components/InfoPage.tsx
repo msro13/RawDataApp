@@ -1,15 +1,19 @@
-// A page of plain text in the flight game's dark look: the privacy policy
-// and the support page that the App Store listing links to
+// A page of plain text in the dashboard's dark look (the HOME palette): the
+// privacy policy and the support page that the App Store listing links to
 // (app/privacy.tsx, app/support.tsx). Headings, paragraphs and links, in a
 // column of readable width on a wide screen, with links to the other page
-// and to the game at the bottom.
+// and to the game at the bottom, and a back button at the top when the page
+// was opened from inside the app (Profile): the pages have no header, and
+// the edge swipe was the only way back (the design critique, 14 Nov 2026).
 import Head from "expo-router/head";
-import { Link, type Href } from "expo-router";
+import { Link, useRouter, type Href } from "expo-router";
 import React from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { MaterialIcons } from "@expo/vector-icons";
 
-import { SPACING, TYPE, UI } from "@/components/flightgame/theme";
+import { HOME, SPACING, TYPE } from "@/components/flightgame/theme";
+import { useHydrated } from "@/components/ui/useHydrated";
 
 // Where people reach the developer (decided 10 Nov 2026, the user: their
 // own address, the developer not named).
@@ -40,6 +44,11 @@ export default function InfoPage({
   updated?: string; // "Last updated …"
   sections: Section[];
 }) {
+  const router = useRouter();
+  // Only once the page is live: the web's static render knows no history
+  // (and has no icon font: see useHydrated).
+  const hydrated = useHydrated();
+  const canGoBack = hydrated && router.canGoBack();
   return (
     <SafeAreaView style={styles.safe}>
       <Head>
@@ -48,6 +57,17 @@ export default function InfoPage({
       </Head>
       <ScrollView contentContainerStyle={styles.scroll}>
         <View style={styles.column}>
+          {canGoBack && (
+            <Pressable
+              onPress={() => router.back()}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel="Back"
+              style={({ pressed }) => [styles.back, pressed && styles.backPressed]}
+            >
+              <MaterialIcons name="chevron-left" size={30} color={HOME.text} />
+            </Pressable>
+          )}
           <Text style={styles.title} accessibilityRole="header">
             {title}
           </Text>
@@ -90,12 +110,25 @@ export default function InfoPage({
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: UI.bg,
+    backgroundColor: HOME.sheet,
   },
   scroll: {
-    paddingHorizontal: SPACING.lg,
+    paddingHorizontal: 20, // as the dashboard's sheets
     paddingVertical: SPACING.xl,
     alignItems: "center",
+  },
+  back: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    marginLeft: -6, // the chevron's own margin: its stroke on the text's edge
+    marginBottom: SPACING.md,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: HOME.glass,
+  },
+  backPressed: {
+    backgroundColor: HOME.cardPressed,
   },
   column: {
     width: "100%",
@@ -103,11 +136,12 @@ const styles = StyleSheet.create({
   },
   title: {
     ...TYPE.title,
-    color: UI.text,
+    fontSize: 28,
+    color: HOME.text,
   },
   updated: {
     ...TYPE.detail,
-    color: UI.label,
+    color: HOME.text2,
     marginTop: SPACING.xs,
   },
   section: {
@@ -116,30 +150,32 @@ const styles = StyleSheet.create({
   },
   heading: {
     ...TYPE.label,
-    color: UI.label,
+    color: HOME.text2,
     textTransform: "uppercase",
   },
   body: {
     ...TYPE.detail,
-    fontSize: 15,
-    lineHeight: 22,
-    color: UI.text,
+    fontSize: 16,
+    lineHeight: 23,
+    color: HOME.text,
   },
   link: {
-    color: UI.accent,
+    color: HOME.accent,
     textDecorationLine: "underline",
   },
   footer: {
     marginTop: SPACING.xl * 2,
     paddingTop: SPACING.lg,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: UI.edge,
+    borderTopColor: HOME.edge,
     flexDirection: "row",
     flexWrap: "wrap",
     gap: SPACING.lg,
   },
   footerLink: {
     ...TYPE.detail,
-    color: UI.accent,
+    fontSize: 15,
+    lineHeight: 44, // a thumb's height each
+    color: HOME.accent,
   },
 });

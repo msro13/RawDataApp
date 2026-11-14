@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  AccessibilityInfo,
   BackHandler,
   LayoutChangeEvent,
   Platform,
@@ -15,6 +16,7 @@ import { Gesture, GestureDetector } from "react-native-gesture-handler";
 
 import { CAPTION_H } from "@/components/flightgame/controls/Caption";
 import FlapsLever from "@/components/flightgame/controls/FlapsLever";
+import BarCapsule from "@/components/flightgame/BarCapsule";
 import GameButtons from "@/components/flightgame/GameButtons";
 import PageDots, { type DisplayPage } from "@/components/flightgame/PageDots";
 import GearLever, {
@@ -41,7 +43,7 @@ import GameNavDisplay, {
 import { ndRoute, toWaypoint, type NdRoute } from "@/components/flightgame/nd/route";
 import OutsideView from "@/components/flightgame/outside/OutsideView";
 import { sillDepth, sillFall, type Sill } from "@/components/flightgame/outside/sill";
-import SwipeHint from "@/components/flightgame/SwipeHint";
+import SwipeHint, { Notice } from "@/components/flightgame/SwipeHint";
 import { noteSwipeHintShown, noteSwiped, swipeHintDue } from "@/components/flightgame/hints";
 import { ceilingWeather, parseCeiling, parseVisibility, visibilityPreset } from "@/components/flightgame/setup/weather";
 import { lerpLive, unwrapDeg, type PfdLive } from "@/components/flightgame/pfd/live";
@@ -141,12 +143,14 @@ const LIGHTS_GAP = 3; // between the L/G placard and the LDG GEAR lights
 const BEZEL = 5; // margin round the ECAM strip
 // Portrait: a slim bar over the PFD holds the runway, the wind and the game
 // buttons (sound, reset, close), so the instruments show only the
-// aircraft. In landscape, where height is short, the buttons stay in the
-// FMA's blank approach capability column.
+// aircraft; it lies over the windshield's sky, so each sits on a dark
+// capsule (BarCapsule). In landscape, where height is short, the buttons
+// stay in the FMA's blank approach capability column.
 const BAR_H = 40;
 const BAR_H_TABLET = 48;
 const BAR_BUTTON = 30;
 const BAR_BUTTON_TABLET = 36;
+const BAR_NARROW = 390; // a window narrower than most iPhones (the SE and the mini are 375 pt)
 // The ND (with its EFIS knobs under it) takes the PFD's place, and back, at
 // a swipe across the display (decided 7 Nov 2026, the user: a swipe either
 // way, no button), sliding in from the side the finger left; page dots
@@ -179,10 +183,19 @@ const HOME_RESERVE = 14;
 // The ND's first line of text starts this far (its design units) inside
 // its left and right edges: kept below the glareshield's fall.
 const ND_TEXT_INSET = 28;
-// The first time (hints.ts): how to reach the ND, then the way back.
+// The first time (hints.ts): how to reach the ND, then the way back. Under
+// the bar, over the windshield (in landscape, at its top), clear of the
+// instruments.
 const HINT_AFTER_MS = 1500;
-const HINT_FOR_MS = 9000;
+const HINT_FOR_MS = 5000;
 const HINT_BACK_FOR_MS = 5000;
+const NOTICE_GAP = 6; // under the bar
+// Reset and close end the approach. In flight each asks for a second tap
+// within this time (decided 14 Nov 2026, from the design critique: the two
+// sit side by side and a slip of the thumb ended the approach); on the
+// ground and after a crash they act at once.
+const CONFIRM_MS = 3500;
+const ASKING = { reset: "Tap again to restart the approach", close: "Tap again to leave the approach" } as const;
 // Under the bar's text and buttons, over the windshield's sky.
 const BAR_SHADE = {
   [Platform.OS === "web" ? "backgroundImage" : "experimental_backgroundImage"]:
@@ -437,8 +450,32 @@ export default function FlightGameScreen() {
     resetSound();
   }, [start, autoflight, route, resetSound]);
 
-  const onClose = useCallback(() => router.back(), [router]);
+  // Back to where the game was opened from; opened by its address (the
+  // web), to the Approach tab.
+  const onClose = useCallback(() => (router.canGoBack() ? router.back() : router.replace("/approach")), [router]);
   const onToggleSound = useCallback(() => setMuted((m) => !m), []);
+  // The button waiting for its second tap (CONFIRM_MS).
+  const [asking, setAsking] = useState<keyof typeof ASKING | null>(null);
+  useEffect(() => {
+    if (!asking) return;
+    AccessibilityInfo.announceForAccessibility(ASKING[asking]);
+    const t = setTimeout(() => setAsking(null), CONFIRM_MS);
+    return () => clearTimeout(t);
+  }, [asking]);
+  const onResetPress = useCallback(() => {
+    const s = stateRef.current;
+    if (s.onGround || s.crashed || asking === "reset") {
+      setAsking(null);
+      onReset();
+    } else setAsking("reset");
+  }, [asking, onReset]);
+  const onClosePress = useCallback(() => {
+    const s = stateRef.current;
+    if (s.onGround || s.crashed || asking === "close") {
+      setAsking(null);
+      onClose();
+    } else setAsking("close");
+  }, [asking, onClose]);
   // The first-time hints (hints.ts): a moment into the first approaches,
   // how to reach the ND; on the ND the first time, the way back. Each goes
   // after its time.
@@ -644,10 +681,20 @@ export default function FlightGameScreen() {
   // design width.
   const btn = barH > 0 ? (tablet ? BAR_BUTTON_TABLET : BAR_BUTTON) : clamp((0.163 * Math.min(pfdW, pfdH) - 15) / 2, 20, 28);
   const buttons = useMemo(
-    () => <GameButtons size={btn} muted={muted} onReset={onReset} onClose={onClose} onToggleSound={onToggleSound} />,
-    [btn, muted, onReset, onClose, onToggleSound]
+    () => (
+      <GameButtons
+        size={btn}
+        muted={muted}
+        onReset={onResetPress}
+        onClose={onClosePress}
+        onToggleSound={onToggleSound}
+        asking={asking}
+        onSky={barH > 0}
+      />
+    ),
+    [btn, muted, onResetPress, onClosePress, onToggleSound, asking, barH]
   );
-  const dots = sideBySide ? null : <PageDots page={display} onPick={onPickPage} />;
+  const dots = sideBySide ? null : <PageDots page={display} onPick={onPickPage} hit={barH > 0 ? btn : undefined} />;
   // Landscape: the buttons and the dots in the PFD's corner, or under the ND.
   const corner = (
     <View style={styles.corner}>
@@ -655,19 +702,36 @@ export default function FlightGameScreen() {
       {dots}
     </View>
   );
+  const barWind = windText(start?.wind ?? CALM);
+  // The dots at the screen's centre, between two sides of equal width; on a
+  // narrow phone the text is a point smaller, so the longest wind
+  // ("360/25G40") fits its side with room to spare.
+  const barFont = W < BAR_NARROW ? 12 : 13;
   const bar = (
     <View style={[styles.bar, { height: barH }]}>
-      <Text style={styles.barTitle} numberOfLines={1}>
-        <Text style={styles.barRunway}>ILS {RUNWAY_ID}</Text>
-        {"   "}
-        {windText(start?.wind ?? CALM)}
-      </Text>
-      <View pointerEvents="box-none" style={styles.barDots}>
-        {dots}
+      <View style={styles.barSide}>
+        <BarCapsule height={btn} style={styles.barTitle}>
+          <View accessible accessibilityRole="text" accessibilityLabel={`ILS runway ${RUNWAY_ID}, wind ${barWind}`} style={styles.barTitleRow}>
+            <Text style={[styles.barText, styles.barRunway, { fontSize: barFont }]} numberOfLines={1}>
+              ILS {RUNWAY_ID}
+            </Text>
+            <Text style={[styles.barText, { fontSize: barFont }]} numberOfLines={1}>
+              {barWind}
+            </Text>
+          </View>
+        </BarCapsule>
       </View>
-      {buttons}
+      {dots && <BarCapsule height={btn}>{dots}</BarCapsule>}
+      <View style={[styles.barSide, styles.barEnd]}>{buttons}</View>
     </View>
   );
+  // What shows under the bar: the button asking for its second tap, or
+  // the first-time hint.
+  const notice = asking ? (
+    <Notice key={asking} text={ASKING[asking]} />
+  ) : hint !== null && hint.to !== display && !sideBySide ? (
+    <SwipeHint key={hint.to} to={hint.to} />
+  ) : null;
   const phonePedestal = (
     <>
       <View style={[styles.band, { height: bandH }]}>
@@ -793,6 +857,9 @@ export default function FlightGameScreen() {
         {pfdView}
         {ndView}
       </View>
+      <View pointerEvents="none" style={[styles.notice, { top: (H - winH - sideD) / 2 + NOTICE_GAP }]}>
+        {notice}
+      </View>
     </View>
   ) : (
     <GestureDetector gesture={swipe}>
@@ -805,9 +872,6 @@ export default function FlightGameScreen() {
         >
           {display === "ND" ? ndView : pfdView}
         </Animated.View>
-        {hint !== null && hint.to !== display && (
-          <SwipeHint key={hint.to} to={hint.to} bottom={display === "ND" ? efisH + 8 : 10} />
-        )}
       </View>
     </GestureDetector>
   );
@@ -852,6 +916,9 @@ export default function FlightGameScreen() {
                 <View style={{ width: centreW, height: H, backgroundColor: COLORS.black }}>
                   {windshield(centreW, winH)}
                   {pfd}
+                  <View pointerEvents="none" style={[styles.notice, { top: NOTICE_GAP }]}>
+                    {notice}
+                  </View>
                 </View>
               )}
               {right}
@@ -873,6 +940,9 @@ export default function FlightGameScreen() {
               )}
               {view}
               {barOver}
+              <View pointerEvents="none" style={[styles.notice, { top: top + barH + NOTICE_GAP }]}>
+                {notice}
+              </View>
             </View>
           ))}
       </View>
@@ -921,15 +991,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 2,
   },
-  barDots: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    top: 0,
-    bottom: 0,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   pedestal: {
     flex: 1,
     backgroundColor: POSTER_PLATE,
@@ -959,17 +1020,40 @@ const styles = StyleSheet.create({
   bar: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    paddingLeft: 12,
-    paddingRight: 4,
+    paddingHorizontal: 4,
+  },
+  barSide: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  barEnd: {
+    justifyContent: "flex-end",
   },
   barTitle: {
     flexShrink: 1,
-    color: UI.barText,
+    marginLeft: 5, // as the buttons' edge is from the right
+    paddingHorizontal: 9,
+  },
+  barTitleRow: {
+    flexShrink: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  barText: {
+    flexShrink: 1,
+    color: UI.text,
     fontFamily: PFD_FONT,
-    fontSize: 13,
   },
   barRunway: {
+    flexShrink: 0, // the wind gives way first
     color: COLORS.cyan,
+  },
+  notice: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    alignItems: "center",
   },
 });
