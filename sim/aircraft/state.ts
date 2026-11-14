@@ -46,6 +46,10 @@ export type AircraftState = {
   // rad/s, pitch rate of the pitch-rate law (profiles with pitchRateLaw;
   // absent = 0, and absent from the others' states)
   pitchRate?: number;
+  // Flare law (profiles with a flare law; absent from the others' states)
+  flareLaw?: FlareLawState;
+  // Landing gear (profiles with a landingGear; absent from the others')
+  gear?: GearState;
 
   // Systems. Profiles without a system keep its fields at their defaults
   // (clean, gear down, everything stowed).
@@ -66,6 +70,28 @@ export type AircraftState = {
   autobrakeTimer: number; // s since the ground spoilers extended
   landed: boolean; // on the ground after a touchdown (not a take-off roll)
   flexFrac: number; // FLX thrust as a fraction of TOGA; 0 = no FLEX TEMP
+};
+
+// The flare law's memory (A320 ELAC, after FlyByWire's A32NX). GROUND
+// after a touchdown until 50 ft is passed climbing; FLIGHT; FLARE below
+// 50 ft descending, flareTheta then holding its attitude reference.
+export type FlareLawState = {
+  mode: "GROUND" | "FLIGHT" | "FLARE";
+  thetaFilt: number; // rad, the attitude lag-filtered, memorised at 50 ft
+  rampDegS: number; // the reference's descent rate to its target
+  weight: number; // 0..1, the flare law's share of the pitch order
+  refDeg: number; // the attitude reference (kept while the law fades out)
+  cmdDeg: number; // commanded attitude after its lag and rate limit
+};
+
+// The main gear's shock absorbers and the wheels on the ground.
+export type GearState = {
+  strut: number; // m, main shock absorber compression
+  vz: number; // m/s, the CG's vertical speed on the wheels (up +)
+  load: number; // main gear vertical force / weight (0 in the air)
+  noseDown: boolean; // nose wheel on the ground
+  tailStrike: boolean; // the tail has touched since the start
+  sinkFpm: number; // the main wheels' sink rate at the last touchdown
 };
 
 // A.FLOOR: α-floor is commanding TOGA. TOGA LK: α is back below α-floor but

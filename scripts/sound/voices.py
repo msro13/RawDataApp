@@ -6,7 +6,8 @@
 # Usage:
 #   pip install --target <pylib> piper-tts
 #   curl -LO https://github.com/rhasspy/piper/releases/download/v0.0.2/voice-en-us-libritts-high.tar.gz
-#   python3 -I scripts/sound/voices.py <pylib> <en-us-libritts-high.onnx> assets/sound [speaker]
+#   python3 -I scripts/sound/voices.py <pylib> <en-us-libritts-high.onnx> assets/sound [speaker] [name,name...]
+# With names, only those phrases are generated (the others keep their files).
 import io
 import sys
 import wave
@@ -22,14 +23,18 @@ SR = 22050
 PHRASES = {
     "2500": ("Two thousand five hundred.", 0.82),
     "1000": ("One thousand.", 0.82),
-    "500": ("Five hundred.", 0.82),
-    "100": ("One hundred.", 0.82),
+    "400": ("Four hundred.", 0.82),
     "50": ("Fifty.", 0.8),
     "40": ("Forty.", 0.8),
     "30": ("Thirty.", 0.8),
     "20": ("Twenty.", 0.8),
     "10": ("Ten.", 0.8),
+    "5": ("Five.", 0.8),
+    "20_retard": ("Twenty, retard.", 0.8),
     "retard": ("Retard.", 0.8),
+    "hundred_above": ("Hundred above.", 0.82),
+    "minimum": ("Minimum.", 0.82),
+    "pitch_pitch": ("Pitch, pitch.", 0.8),
     "sink_rate": ("Sink rate.", 0.85),
     "pull_up": ("Pull up.", 0.85),
     "too_low_gear": ("Too low, gear.", 0.85),
@@ -106,8 +111,11 @@ def write(path, x):
 def main():
     model, out = sys.argv[2], sys.argv[3]
     speaker = int(sys.argv[4]) if len(sys.argv) > 4 else SPEAKER
+    only = set(sys.argv[5].split(",")) if len(sys.argv) > 5 else None
     voice = PiperVoice.load(model)
     for name, (text, ls) in PHRASES.items():
+        if only is not None and name not in only:
+            continue
         x = shape(synth(voice, text, ls, speaker))
         write(f"{out}/v_{name}.wav", x)
         print(f"v_{name}.wav {len(x) / SR:.2f} s")

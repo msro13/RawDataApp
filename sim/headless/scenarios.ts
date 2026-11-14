@@ -1,6 +1,7 @@
 // Scenarios the headless runner knows. The A320 EGKK → EGSS session joins
 // this list once its content exists; until then the flight game's ILS start
 // exercises the pipeline.
+import { radioHeightOr } from "../aircraft/gear";
 import { initialState, trimState } from "../aircraft/integrator";
 import { driftAngle, flightPathAngle, groundSpeed, groundTrack, verticalSpeed } from "../aircraft/kinematics";
 import type { ConfId } from "../aircraft/profile";
@@ -316,7 +317,8 @@ function gameApproach(o: { id: string; title: string; wind?: WindSetting; seed?:
   let reversed = false;
   let decel = false;
   let stopped = false;
-  const heightFt = (s: AircraftState) => -s.z * M_TO_FT; // runway at sea level
+  const heightFt = (s: AircraftState) => -s.z * M_TO_FT; // the CG's, runway at sea level
+  const raFt = (s: AircraftState) => radioHeightOr(P, s, 0);
   const casOf = (s: AircraftState) => tasToCas(s.vTAS, -s.z) * MS_TO_KT;
   const pathFt = (s: AircraftState) =>
     (Math.tan(defaultILS.glidePathDeg * D2R) * Math.max(runwayFrame(s, defaultILS).along_m, 0) +
@@ -328,7 +330,7 @@ function gameApproach(o: { id: string; title: string; wind?: WindSetting; seed?:
   const tracking = (s: AircraftState) => {
     const offM = runwayFrame(s, defaultILS).cross_m; // positive: the runway is to the right
     const trackCmd = defaultILS.runwayCourseRad + clamp(offM * 0.0017, -0.17, 0.17);
-    const maxBank = (heightFt(s) < 100 ? 5 : 20) * D2R;
+    const maxBank = (raFt(s) < 100 ? 5 : 20) * D2R;
     const bankCmd = clamp(3 * wrapPi(trackCmd - groundTrack(s)), -maxBank, maxBank);
     return clamp(1.5 * (bankCmd - s.phi), -0.15, 0.15);
   };
@@ -366,7 +368,8 @@ function gameApproach(o: { id: string; title: string; wind?: WindSetting; seed?:
         const thrust = cas > 70 ? -1 : cas > 20 ? -0.02 : 0;
         return { stickX: 0, stickY: 0, thrust, flapsLever: flaps, gearDown: true, speedbrakeLever: 0 };
       }
-      const h = heightFt(s);
+      const h = heightFt(s); // the glide path is the CG's
+      const ra = raFt(s); // the flare and the retard on the radio altimeter
       const path = pathFt(s);
       if (!onPath && h >= path) onPath = true;
       // Flaps one position at a time on the schedule (each below its VFE),
@@ -383,19 +386,20 @@ function gameApproach(o: { id: string; title: string; wind?: WindSetting; seed?:
       // at 20 ft.
       lever = clamp(lever + dt * (0.02 * (target - cas) - 0.08 * casRate), 0, P.leverCl);
       const speedbrakeLever = cas > target + 12 && h > 1_000 ? 1 : 0;
-      // Hold 3,000 ft, then the glide path; flare from 40 ft. In a gusty
+      // Hold 3,000 ft, then the glide path; flare from 30 ft RA (FCOM
+      // PRO-NOR-SOP-19 p.565: about 30 ft). In a gusty
       // wind a firmer flare, with no prolonged hold-off: a gust dying away
       // at idle would leave the aircraft floating towards α-max (FCTM
       // NO-170 p.209-210).
       let gammaCmd = onPath
         ? -defaultILS.glidePathDeg * D2R + clamp((path - h) * 0.0004, -0.035, 0.035)
         : clamp((3_000 - h) * 0.0003, -0.05, 0.05);
-      if (h < 40) gammaCmd = (wind ? -1.2 : -0.8) * D2R;
+      if (ra < 30) gammaCmd = (wind ? -1.2 : -0.8) * D2R;
       const nz = Math.cos(s.gamma) + (s.vTAS / PHYS.g) * 0.6 * (gammaCmd - flightPathAngle(s));
       return {
         stickX: 0,
         stickY: 0,
-        thrust: h < 20 ? 0 : lever,
+        thrust: ra < 20 ? 0 : lever,
         flapsLever: flaps,
         gearDown: gear,
         // Ground spoilers armed with the gear down (SOP p.538).
@@ -420,7 +424,7 @@ function gameApproach(o: { id: string; title: string; wind?: WindSetting; seed?:
         const ils = computeILSAndBird(s, defaultILS, defaultILS.runwayCourseRad * R2D);
         emit("glideslope", { dmeNm: Math.round(ils.ilsDmeNm * 10) / 10 });
       }
-      if (!gate && !s.onGround && heightFt(s) < 1_000) {
+      if (!gate && !s.onGround && raFt(s) < 1_000) {
         gate = true;
         emit("1000ft", {
           casKt: cas,
@@ -435,7 +439,7 @@ function gameApproach(o: { id: string; title: string; wind?: WindSetting; seed?:
         tdY = s.y;
         emit(s.crashed ? "crash" : "touchdown", {
           casKt: cas,
-          sinkFpm: Math.round(-lastVsFpm),
+          sinkFpm: Math.round(s.gear ? s.gear.sinkFpm : -lastVsFpm),
           fromThresholdM: Math.round(s.y - defaultILS.thresholdY_m),
           ...(wind
             ? {

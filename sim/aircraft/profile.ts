@@ -135,6 +135,10 @@ export interface AircraftProfile {
   reverser?: ReverserSpec;
   brakes?: BrakeSpec;
   flare?: FlareSpec;
+  // Wheels, shock absorbers, tail and radio altimeters on the airframe
+  // (sim/aircraft/gear.ts). Absent: the aircraft touches down as a point at
+  // its CG, rigidly, and its height stands in for the radio height.
+  landingGear?: LandingGearSpec;
 
   // Default initial condition
   initAltFt: number;
@@ -247,14 +251,62 @@ export interface PitchRateLawSpec {
   stickExpo: number;
 }
 
-// Flare law: below memAltFt the pitch attitude is memorised and becomes the
-// reference the stick moves; below rampAltFt the reference ramps down to
-// targetDeg, so the pilot has to pull to flare.
+// Flare law (A320 ELAC): descending through memAltFt radio height the pitch
+// attitude, filtered over memFilterS, is memorised and becomes the reference
+// the stick moves; below rampAltFt the reference sinks to targetDeg in
+// rampTimeS from where it was, so the pilot has to pull to flare. The law
+// fades in over blendInS and back out over blendOutS; climbing above
+// memAltFt (a go-around) returns to the flight law, and after a touchdown
+// it waits until the aircraft is above memAltFt again.
 export interface FlareSpec {
   memAltFt: number;
   rampAltFt: number;
   targetDeg: number;
-  rampRateDegS: number;
+  rampTimeS: number; // memorised attitude to targetDeg
+  memFilterS: number; // s, lag on the attitude that is memorised
+  blendInS: number;
+  blendOutS: number;
   stickDeg: number; // attitude added by full aft stick
-  gainGPerDeg: number; // load factor per degree of attitude error
+  cmdLagS: number; // s, lag on the commanded attitude
+  cmdRateDegS: number; // its rate limit
+  // Load factor per degree of attitude error, by true airspeed (kt).
+  gainGPerDeg: readonly (readonly [tasKt: number, g: number])[];
+}
+
+// A point on the airframe from the CG, metres.
+export interface LandingGearSpec {
+  // Main gear: the wheels' contact point with the shock absorbers fully
+  // extended, behind and below the CG, and half the track.
+  main: { aftM: number; belowM: number; halfTrackM: number };
+  // Nose wheel's contact point, its shock absorber at its static compression.
+  nose: { fwdM: number; belowM: number };
+  // The rear fuselage's lowest point (tail strike).
+  tail: { aftM: number; aboveM: number };
+  mainShare: number; // share of the weight on the main gear at rest
+  // Main gear shock absorbers (both together): the spring's force is the
+  // static force (mainShare of refMassKg's weight, at staticM of
+  // compression) times preload + (1 − preload)·(s/staticM)^exponent;
+  // orifice damping, stronger extending.
+  strut: {
+    strokeM: number;
+    staticM: number;
+    refMassKg: number;
+    preload: number;
+    exponent: number;
+    tyreM: number; // tyre travel before the strut's preload is reached
+    dampLinear: number; // N·s/m
+    dampQuad: number; // N·s²/m²
+    reboundFactor: number;
+    bottomStiffness: number; // N/m past the stroke
+  };
+  // Pitch on the main wheels after touchdown: the nose comes down at
+  // derotationDegS with the stick at neutral, up to derotationMaxDegS with
+  // it fully forward.
+  derotationDegS: number;
+  derotationMaxDegS: number;
+  spanM: number; // for ground effect
+  // Radio altimeters: transmitting and receiving antennas behind and below
+  // the CG, the cable's electric length per antenna.
+  radioAltimeters: readonly { txAftM: number; rxAftM: number; belowM: number; cableFt: number }[];
+  raInstallationDelayFt: number;
 }

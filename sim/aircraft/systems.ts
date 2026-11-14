@@ -162,9 +162,13 @@ export function systemsStep(
   const gs = p.groundSpoilers;
   const spoilersArmed = gs ? (i.spoilersArmed ?? s.spoilersArmed) : false;
   const reverseSelected = ctx.lever < 0;
+  // A bounce (gear model: still landing, off the ground) keeps them out
+  // while the levers stay at idle (general A320 knowledge, to check against
+  // FCOM DSC-27).
+  const bounce = !!p.landingGear && !ctx.onGround && s.landed && s.groundSpoilerPos > 0;
   const extend =
     !!gs &&
-    ctx.onGround &&
+    (ctx.onGround || bounce) &&
     (reverseSelected ||
       (spoilersArmed &&
         ctx.lever <= p.idleLeverMax &&

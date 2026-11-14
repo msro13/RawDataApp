@@ -13,6 +13,7 @@ import { FT_TO_M, MS_TO_KT, PHYS } from "../../units";
 import { casToTas, isa, tasToCas } from "../../world/atmosphere";
 import { aeroAt, aoaLimitsFor } from "../aero";
 import { leverForThrust, leverThrust } from "../engines";
+import { radioHeightOr, wheelHeightFt } from "../gear";
 import * as fm from "../integrator";
 import { A350_900 } from "../profiles/a350-900";
 import { A320CEO_CFM56 as P } from "../profiles/a320ceo-cfm56";
@@ -55,6 +56,10 @@ const VR = 147;
 const V2 = 152;
 const FLEX = 0.85;
 
+// Radio height and the main wheels' height above a runway at elevFt.
+const raFt = (s: AircraftState, elevFt = 0) => radioHeightOr(P, s, elevFt * FT_TO_M);
+const wheelFt = (s: AircraftState, elevFt = 0) => wheelHeightFt(P, s, elevFt * FT_TO_M);
+
 const distanceM = (a: AircraftState, b: AircraftState) => Math.hypot(b.x - a.x, b.y - a.y);
 const firstIndex = (trace: Sample[], f: (p: Sample) => boolean) => trace.findIndex(f);
 
@@ -77,7 +82,7 @@ function takeoffPilot(elevFt = 0, thrRedFt = 1500): Pilot {
       stickY = clamp(0.3 * (target - theta) - 0.3 * q, -1, 1);
     }
     if (!s.onGround && vsFpm(s) > 300) gearUp = true;
-    if (altFt(s) - elevFt > thrRedFt) thrRed = true;
+    if (raFt(s, elevFt) > thrRedFt) thrRed = true;
     return { stickX: 0, stickY, thrust: thrRed ? P.leverCl : P.leverMct, gearDown: !gearUp };
   };
 }
@@ -119,7 +124,7 @@ function landingPilot(
   let thr = lever0;
   let flareStart: number | null = null;
   return (t, s) => {
-    const h = altFt(s) - (o.elevFt ?? 0);
+    const h = raFt(s, o.elevFt);
     if (s.onGround) {
       const v = casKt(s);
       const thrust = o.reverse === false ? 0 : v > 70 ? -1 : v > 20 ? -0.05 : 0;
@@ -530,8 +535,8 @@ describe("A320 take-off", () => {
     const elevFt = 348; // EGSS
     const high = takeoff(elevFt);
     const low = takeoff();
-    assert.ok(Math.abs(altFt(high.s0) - elevFt) < 0.01, "starts on the runway");
-    assert.ok(Math.abs(altFt(high.trace[high.lof - 1].s) - elevFt) < 0.01, "rolls on the runway");
+    assert.ok(Math.abs(wheelFt(high.s0, elevFt) + 0.92) < 0.05, "starts on the runway, struts compressed");
+    assert.ok(Math.abs(wheelFt(high.trace[high.lof - 1].s, elevFt)) < 1, "rolls on the runway");
     const rollHigh = distanceM(high.s0, high.trace[high.lof].s);
     const rollLow = distanceM(low.s0, low.trace[low.lof].s);
     assert.ok(rollHigh > rollLow && rollHigh < rollLow * 1.05, `${rollHigh.toFixed(0)} vs ${rollLow.toFixed(0)} m`);
@@ -565,9 +570,9 @@ describe("A320 landing", () => {
   it("a flared landing with autobrake MED stops about 900 m after touchdown", () => {
     const { trace, td, stop } = land(300, (lever) => landingPilot(lever, { flareStick: 0.4 }));
     assert.ok(td > 0 && !trace[td].s.crashed, "landed");
-    const sink = -vsFpm(trace[td - 1].s);
+    const sink = trace[td].s.gear!.sinkFpm;
     assert.ok(sink > 150 && sink < 600, `touchdown at ${sink.toFixed(0)} fpm`);
-    const k50 = firstIndex(trace, (p) => altFt(p.s) <= 50);
+    const k50 = firstIndex(trace, (p) => raFt(p.s) <= 50);
     const air = distanceM(trace[k50].s, trace[td].s);
     assert.ok(air > 200 && air < 500, `touchdown ${air.toFixed(0)} m past 50 ft`);
     const tTd = trace[td].t;
@@ -613,7 +618,7 @@ describe("A320 landing", () => {
     const trace = fly(state, hold(lever), 30);
     const k50 = firstIndex(trace, (p) => p.s.flareTheta !== null);
     // The state at k50 comes from the step that started at k50 − 1.
-    assert.ok(altFt(trace[k50 - 1].s) <= 50 && altFt(trace[k50 - 2].s) > 50, "engaged at 50 ft");
+    assert.ok(raFt(trace[k50 - 1].s) <= 50 && raFt(trace[k50 - 2].s) > 50, "engaged at 50 ft");
     assert.ok(trace.slice(0, k50).every((p) => p.s.flareTheta === null), "not above 50 ft");
     const td = firstIndex(trace, (p) => p.s.onGround);
     const refDrop = deg(trace[k50].s.flareTheta! - trace[td - 1].s.flareTheta!);
@@ -625,7 +630,7 @@ describe("A320 landing", () => {
   it("pulling in the flare softens the touchdown", () => {
     const sinkAt = (flareStick: number) => {
       const { trace, td } = land(150, (lever) => landingPilot(lever, { flareStick }));
-      return -vsFpm(trace[td - 1].s);
+      return trace[td].s.gear!.sinkFpm;
     };
     const released = sinkAt(0);
     const pulled = sinkAt(0.5);
@@ -637,8 +642,9 @@ describe("A320 landing", () => {
     const elevFt = 348;
     const { trace, td } = land(300, (lever) => landingPilot(lever, { flareStick: 0.4, elevFt }), "MED", elevFt);
     assert.ok(td > 0 && !trace[td].s.crashed, "landed");
-    assert.ok(Math.abs(altFt(trace[td].s) - elevFt) < 0.01, `on the ground at ${altFt(trace[td].s).toFixed(1)} ft`);
-    assert.ok(altFt(trace[td - 1].s) > elevFt, "airborne until then");
+    const wheels = wheelFt(trace[td].s, elevFt);
+    assert.ok(wheels <= 0 && wheels > -0.5, `main wheels at ${wheels.toFixed(2)} ft`);
+    assert.ok(wheelFt(trace[td - 1].s, elevFt) > 0, "airborne until then");
   });
 
   it("a touchdown with the gear up is a crash", () => {

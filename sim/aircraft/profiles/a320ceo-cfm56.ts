@@ -233,18 +233,77 @@ export const A320CEO_CFM56: AircraftProfile = {
     autobrakeDelayS: { LO: 4, MED: 2 },
     pedalDisarm: 0.3, // estimate
   },
-  // FBW A32NX: attitude memorised at 50 ft RA, then from 30 ft ramped to −2°
-  // at (θ + 2)/8 °/s, ≈0.7 °/s for a 3.5° approach attitude. Stick
-  // authority and gain are estimates; the authority goes through the pitch
-  // gearing, so it rises with pitchRateLaw.stickExpo (38° keeps the manual
-  // flare's sink rate of the load-factor law).
+  // FlyByWire A32NX pitch normal law (PitchNormalLaw, flare mode): the
+  // attitude, lag-filtered over 20 s, is memorised at 50 ft RA; from 30 ft
+  // it ramps to −2° in 8 s ((θ + 2)/8 °/s, ≈0.7 °/s for a 3.5° approach
+  // attitude); the law fades in over 1 s and out over 5 s; the commanded
+  // attitude lags 0.2 s and moves at most 12 °/s; 0.1 g per degree of
+  // attitude error up to 150 kt TAS, 0.15 at 200 kt. FBW's stick adds 20°
+  // at full deflection on a linear stick; here it goes through the pitch
+  // gearing (pitchRateLaw.stickExpo), so 38° keeps the manual flare's
+  // authority of the earlier law.
   flare: {
     memAltFt: 50,
     rampAltFt: 30,
     targetDeg: -2,
-    rampRateDegS: 0.7,
+    rampTimeS: 8,
+    memFilterS: 20,
+    blendInS: 1,
+    blendOutS: 5,
     stickDeg: 38,
-    gainGPerDeg: 0.1,
+    cmdLagS: 0.2,
+    cmdRateDegS: 12,
+    gainGPerDeg: [
+      [150, 0.1],
+      [200, 0.15],
+      [250, 0.2],
+      [300, 0.3],
+    ],
+  },
+
+  // Landing gear, from the FlyByWire A32NX flight model's contact points
+  // (flight_model.cfg, feet from its datum, the CG 9.42 ft behind it) and
+  // the FCOM: main wheels 4.61 ft behind and 9.83 ft below the CG; nose
+  // wheel 36.86 ft ahead (wheelbase 12.64 m, Airbus ACAP); track 7.59 m
+  // (ACAP). The CG at rest 8.89 ft up (A32NX static_cg_height), so the main
+  // shock absorbers sit 0.29 m compressed. The tail point is placed so the
+  // tail touches at the FCOM's 13.5° with the shock absorbers extended and
+  // 11.7° fully compressed (PRO-NOR-SOP-19 p.564), 53.97 ft behind the main
+  // wheels as A32NX's rear fuselage point: a stroke of 0.54 m. 89 % of the
+  // weight on the main gear (from the wheel positions). The spring's preload
+  // and shape and the damping are estimates, tuned (__tests__/gear.test.ts)
+  // so the CG's load factor peaks near 1.3 g for a 200 fpm touchdown,
+  // 1.7 g at 340 fpm, and reaches Airbus's 2.6 g hard-landing inspection
+  // threshold near the 10 ft/s (600 fpm) design sink rate.
+  landingGear: {
+    main: { aftM: 1.405, belowM: 2.996, halfTrackM: 3.795 },
+    nose: { fwdM: 11.235, belowM: 2.671 },
+    tail: { aftM: 17.855, aboveM: 0.954 },
+    mainShare: 0.89,
+    strut: {
+      strokeM: 0.543,
+      staticM: 0.286,
+      refMassKg: 64_000,
+      preload: 0.15,
+      exponent: 2,
+      tyreM: 0.06,
+      dampLinear: 90_000,
+      dampQuad: 40_000,
+      reboundFactor: 2.5,
+      bottomStiffness: 2e7,
+    },
+
+    derotationDegS: 1.5, // estimate
+    derotationMaxDegS: 4, // estimate
+    spanM: 34.1, // A320ceo with wingtip fences
+    // A32NX: RA 1 antennas 9.89 and 9.19 m behind the CG, RA 2 11.27 and
+    // 11.96 m, all 1.8 m above the ground at rest; cables 22.4 and 21.4 ft;
+    // installation delay 57 ft.
+    radioAltimeters: [
+      { txAftM: 9.89, rxAftM: 9.19, belowM: 0.91, cableFt: 22.4 },
+      { txAftM: 11.27, rxAftM: 11.96, belowM: 0.91, cableFt: 21.4 },
+    ],
+    raInstallationDelayFt: 57,
   },
 
   // Initial condition: clean, level at 3,000 ft and 220 kt (just above green
