@@ -12,6 +12,7 @@ import { COLORS } from "@/components/flightgame/theme";
 
 import Caption, { CAPTION_H } from "./Caption";
 import PosterPart, { artFit, type Art } from "./PosterPart";
+import { detent } from "../haptics";
 
 type Props = {
   width: number;
@@ -55,9 +56,9 @@ const vAt = (y: number, armed: boolean) =>
 
 // A firmer click for RET and the ARM step than for the other detents.
 function feel(from: number, to: number) {
-  if (to === ARM || from === ARM) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
-  else if (to === 0) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-  else Haptics.selectionAsync().catch(() => {});
+  if (to === ARM || from === ARM) detent(true);
+  else if (to === 0) detent();
+  else Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
 }
 
 // The caption: ARMED in green as the ECAM memo; extended (any amount, the

@@ -30,6 +30,8 @@ type Props = {
   bird: boolean; // the flight path vector shows
   fd: boolean; // the flight director bars show
   selTrackDeg?: number; // FCU selected heading or track
+  risingGround?: boolean; // the radio height raises the ground (A320)
+  tailStrikeDeg?: number; // the tail strike pitch limit, when it shows
 };
 
 const R = SPHERE_R;
@@ -56,9 +58,27 @@ function polar(r: number, a: number): [number, number] {
   return [CX + r * Math.sin(deg2rad(a)), CY - r * Math.cos(deg2rad(a))];
 }
 
+// The rising ground (A32NX): the ground's top edge 0.1° of pitch below the
+// horizon per foot of radio height, so it meets the horizon at touchdown;
+// it rises no further than this far above the sphere's centre, and shows
+// only once it has risen above its rest, this far below.
+const GROUND_TOP_MIN = -198;
+const GROUND_REST = 199;
+// The tail strike pitch limit's amber V: half width and height.
+const TAIL_V_HALF = 42;
+const TAIL_V_H = 50;
+
 // Drawn around pitchDeg (snapped to the 2.5° graduations), in the
-// horizon's frame.
-const PitchLadder = React.memo(function PitchLadder({ k, pitchDeg }: { k: number; pitchDeg: number }) {
+// horizon's frame; with the tail strike limit's V at its pitch.
+const PitchLadder = React.memo(function PitchLadder({
+  k,
+  pitchDeg,
+  tailStrikeDeg,
+}: {
+  k: number;
+  pitchDeg: number;
+  tailStrikeDeg?: number;
+}) {
   const c = G / 2;
   const lines: React.ReactNode[] = [];
   const lo = Math.ceil((pitchDeg - LADDER_SPAN_DEG) / 2.5) * 2.5;
@@ -80,6 +100,13 @@ const PitchLadder = React.memo(function PitchLadder({ k, pitchDeg }: { k: number
         </Txt>
       );
     }
+  }
+  if (tailStrikeDeg !== undefined) {
+    const y = c - tailStrikeDeg * PITCH_PX_PER_DEG;
+    lines.push(
+      <Seg key="tsl" k={k} x1={c - TAIL_V_HALF} y1={y - TAIL_V_H} x2={c} y2={y} w={6} color={COLORS.amber} />,
+      <Seg key="tsr" k={k} x1={c + TAIL_V_HALF} y1={y - TAIL_V_H} x2={c} y2={y} w={6} color={COLORS.amber} />
+    );
   }
   return <>{lines}</>;
 });
@@ -107,8 +134,14 @@ const HorizonHeadingMarks = React.memo(function HorizonHeadingMarks({ k, heading
 // Redrawn only when the pitch scale or the heading marks need drawing
 // around another value (see live.ts).
 export default function AttitudeIndicator({ pitchDeg, headingDeg, ...rest }: Props) {
+  // The V's pitch, rounded so the ladder redraws only when it changes.
   return (
-    <Sphere {...rest} pitchWin={snap(Math.max(-90, Math.min(90, pitchDeg)), 2.5)} headingWin={snap(headingDeg, 10)} />
+    <Sphere
+      {...rest}
+      tailStrikeDeg={rest.tailStrikeDeg === undefined ? undefined : Math.round(rest.tailStrikeDeg * 10) / 10}
+      pitchWin={snap(Math.max(-90, Math.min(90, pitchDeg)), 2.5)}
+      headingWin={snap(headingDeg, 10)}
+    />
   );
 }
 
@@ -120,7 +153,16 @@ const Sphere = React.memo(function Sphere({
   bird,
   fd,
   selTrackDeg,
+  risingGround,
+  tailStrikeDeg,
 }: Omit<Props, "pitchDeg" | "headingDeg"> & { pitchWin: number; headingWin: number }) {
+  // Not turned with the bank: the ground's top edge across the sphere.
+  const groundStyle = useAnimatedStyle(() => {
+    const v = live.get();
+    const pitch = Math.max(-90, Math.min(90, v.pitchDeg));
+    const top = Math.max(GROUND_TOP_MIN, (pitch + 0.1 * v.raFt) * PITCH_PX_PER_DEG);
+    return { transform: [{ translateY: (top < GROUND_REST ? top : R + 10) * k }] };
+  });
   const horizonStyle = useAnimatedStyle(() => {
     const v = live.get();
     const pitch = Math.max(-90, Math.min(90, v.pitchDeg));
@@ -291,11 +333,20 @@ const Sphere = React.memo(function Sphere({
                 horizonStyle,
               ]}
             >
-              <PitchLadder k={k} pitchDeg={pitchWin} />
+              <PitchLadder k={k} pitchDeg={pitchWin} tailStrikeDeg={tailStrikeDeg} />
             </Animated.View>
           </View>
           {/* The chords themselves are not drawn: on the aircraft the pitch
               scale just ends there. */}
+          {risingGround && (
+            <Animated.View
+              pointerEvents="none"
+              style={[MOVING, { position: "absolute", left: 0, top: R * k, width: D * k, height: D * k }, groundStyle]}
+            >
+              <View style={{ position: "absolute", left: 0, top: 0, width: D * k, height: D * k, backgroundColor: COLORS.ground }} />
+              <Seg k={k} x1={0} y1={0} x2={D} y2={0} w={4} color={COLORS.white} />
+            </Animated.View>
+          )}
         </View>
       </View>
 

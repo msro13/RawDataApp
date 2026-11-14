@@ -17,6 +17,8 @@ type Props = {
   cy?: number;
   y0?: number;
   y1?: number;
+  // The red ground reference beside the tape, from the radio height (A320).
+  groundRef?: boolean;
 };
 
 const X0 = 744;
@@ -30,6 +32,10 @@ const WIN_HALF = 30;
 const DRUM_X1 = 880;
 const DRUM_HALF = 48;
 const DRUM_STEP = 30;
+// Ground reference (A32NX): a red bar right of the tape, from its bottom up
+// to the ground's level, shown at 570 ft of radio height and below.
+const GROUND_REF_FT = 570;
+const GROUND_REF_W = 18;
 
 const hundreds = (ft: number) => {
   const h = Math.round(ft / 100);
@@ -118,6 +124,7 @@ const Tape = React.memo(function Tape({
   cy = CY,
   y0: Y0 = 238,
   y1: Y1 = 732,
+  groundRef = false,
 }: Omit<Props, "altFt"> & { base: number; drumBase: number; bigText: string }) {
   const H = Y1 - Y0;
   const C = cy - Y0;
@@ -130,6 +137,12 @@ const Tape = React.memo(function Tape({
   // in 20 ft steps.
   const slide = useAnimatedStyle(() => ({ transform: [{ translateY: live.get().altFt * PX_PER_FT * k }] }));
   const roll = useAnimatedStyle(() => ({ transform: [{ translateY: (live.get().altFt / 20) * DRUM_STEP * k }] }));
+  // The bar's top at the ground's level: the radio height below the
+  // reference line (pushed out of its clip above 570 ft).
+  const groundStyle = useAnimatedStyle(() => {
+    const ra = live.get().raFt;
+    return { transform: [{ translateY: (ra <= GROUND_REF_FT ? Math.max(0, ra) * PX_PER_FT : H) * k }] };
+  });
   // Chevrons along the tape, away from the window.
   const chevronClips = [
     [Y0 + 10, cy - 40],
@@ -173,6 +186,23 @@ const Tape = React.memo(function Tape({
         </Animated.View>
       </View>
       {chevronClips}
+      {groundRef && (
+        <View
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            left: X1 * k,
+            top: cy * k,
+            width: GROUND_REF_W * k,
+            height: Math.max(0, Y1 - cy) * k,
+            overflow: "hidden",
+          }}
+        >
+          <Animated.View
+            style={[MOVING, { position: "absolute", left: 0, top: 0, width: GROUND_REF_W * k, height: H * k, backgroundColor: COLORS.red }, groundStyle]}
+          />
+        </View>
+      )}
 
       <Seg k={k} x1={741} y1={Y0} x2={870} y2={Y0} w={5} color={COLORS.tapeEdge} />
       <Seg k={k} x1={741} y1={Y1} x2={870} y2={Y1} w={5} color={COLORS.tapeEdge} />

@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { AURAL_INIT, auralStep, type AuralState, type Say } from "../../aircraft/aural";
+import { mainFreeHeight } from "../../aircraft/gear";
 import { SEA_LEVEL, step, type Env } from "../../aircraft/integrator";
 import { A320CEO_CFM56 as P } from "../../aircraft/profiles/a320ceo-cfm56";
 import type { AircraftState } from "../../aircraft/state";
@@ -21,7 +22,8 @@ const DT = 1 / 60;
 // CONF FULL, gear down, VAPP: the start 2 NM out.
 const BASE = gameStartPlan({ distNm: 2, angleDeg: 0, side: "R" }).state;
 
-// On the final approach course at a height, by default on the glideslope;
+// On the final approach course with the main wheels at a height (what the
+// radio altimeter reads, within a foot), by default on the glideslope;
 // dotsLow puts it that many dots below.
 function at(
   ft: number,
@@ -37,7 +39,7 @@ function at(
     ...BASE,
     x: defaultILS.thresholdX_m,
     y: defaultILS.thresholdY_m - along,
-    z: -h,
+    z: -(h + mainFreeHeight(P.landingGear!, rest.theta ?? BASE.theta, 0)),
     vTAS,
     gamma: Math.asin(vsFpm / MS_TO_FPM / vTAS),
     ...rest,
@@ -102,10 +104,10 @@ function descent(fromFt: number, toFt: number, vsFpm: number, o: Partial<Aircraf
 }
 
 describe("flight game aural alerts", () => {
-  it("a normal approach and manual landing: the height callouts, RETARD in place of TWENTY, nothing else", () => {
+  it("a normal approach and manual landing: the Airbus basic callouts, the minimum, TWENTY RETARD, nothing else", () => {
     const { final, phrases, crc } = fly("a320-game-approach");
     assert.ok(final.landed && !final.crashed);
-    assert.deepEqual(phrases, ["2500", "1000", "500", "100", "50", "40", "30", "RETARD", "10"]);
+    assert.deepEqual(phrases, ["2500", "1000", "400", "HUNDRED ABOVE", "MINIMUM", "50", "40", "30", "20 RETARD", "10", "5"]);
     assert.equal(crc, false);
   });
 
@@ -115,22 +117,45 @@ describe("flight game aural alerts", () => {
     assert.ok(final.landed && !final.crashed);
     assert.deepEqual(
       phrases.filter((p) => p !== "SPEED SPEED SPEED"),
-      ["2500", "1000", "500", "100", "50", "40", "30", "RETARD", "10"]
+      ["2500", "1000", "400", "HUNDRED ABOVE", "MINIMUM", "50", "40", "30", "20 RETARD", "10", "5"]
     );
     const speed = said.filter((x) => x.phrase === "SPEED SPEED SPEED").map((x) => x.t);
     assert.ok(speed.length >= 1);
     for (let i = 1; i < speed.length; i++) assert.ok(speed[i] - speed[i - 1] > 5 - DT / 2, speed.join(" "));
   });
 
-  it("RETARD repeats until the thrust levers reach IDLE; none with them at IDLE or TOGA", () => {
-    const late = hear(...descent(45, 0, -600, { thrustCmd: 0.3 }), [at(0, { vsFpm: 0, onGround: true, thrustCmd: 0.3 }), 3]);
-    assert.deepEqual(late.phrases.filter((p) => p !== "RETARD"), ["40", "30"]);
-    assert.ok(late.phrases.filter((p) => p === "RETARD").length >= 4, late.phrases.join(" "));
+  it("TWENTY RETARD, then RETARD every 1.1 s until the levers reach IDLE, holding back TEN and FIVE", () => {
+    const late = hear(...descent(45, 0, -600, { thrustCmd: 0.3 }), [at(0, { vsFpm: 0, onGround: true, landed: true, thrustCmd: 0.3 }), 3]);
+    assert.deepEqual(late.phrases.filter((p) => p !== "RETARD"), ["40", "30", "20 RETARD"]);
+    const retard = late.said.filter((x) => x.phrase === "RETARD").map((x) => x.t);
+    assert.ok(retard.length >= 3, late.phrases.join(" "));
+    for (let i = 1; i < retard.length; i++) assert.ok(Math.abs(retard[i] - retard[i - 1] - 1.1) < 0.05, retard.join(" "));
     const retarded = hear(...descent(45, 15, -600, { thrustCmd: 0.3 }), ...descent(15, 0, -600, { thrustCmd: 0 }));
-    assert.deepEqual(retarded.phrases, ["40", "30", "RETARD", "10"]);
-    for (const thrustCmd of [0, 1]) {
-      assert.deepEqual(hear(...descent(45, 0, -600, { thrustCmd })).phrases, ["40", "30", "20", "10"]);
-    }
+    assert.deepEqual(retarded.phrases, ["40", "30", "20 RETARD", "10", "5"]);
+    assert.deepEqual(hear(...descent(45, 0, -600, { thrustCmd: 0 })).phrases, ["40", "30", "20 RETARD", "10", "5"]);
+    // In a go-around, TWENTY alone.
+    assert.deepEqual(hear(...descent(45, 0, -600, { thrustCmd: 1 })).phrases, ["40", "30", "20"]);
+  });
+
+  it("HUNDRED ABOVE and MINIMUM for the 200 ft DH, once each; they hold back the height callouts", () => {
+    const down = hear(...descent(450, 150, -700));
+    assert.deepEqual(down.phrases, ["400", "HUNDRED ABOVE", "MINIMUM"]);
+    // Said a little early (A32NX: DH + 115 and DH + 15) to be heard on time.
+    const t = (p: string) => down.said.find((x) => x.phrase === p)!.t;
+    assert.ok(Math.abs((450 - 700 / 60 * t("HUNDRED ABOVE")) - 315) < 2);
+    assert.ok(Math.abs((450 - 700 / 60 * t("MINIMUM")) - 215) < 2);
+  });
+
+  it("no height callouts climbing: a go-around from 300 ft is silent", () => {
+    const up: [AircraftState, number][] = [];
+    for (let ft = 300; ft < 1_200; ft += (1500 / 60) * DT) up.push([at(ft, { vsFpm: 1500 }), DT]);
+    assert.deepEqual(hear(...up).phrases, []);
+  });
+
+  it("PITCH PITCH at 10° of pitch in the flare, once", () => {
+    const flare = hear(...descent(45, 20, -300, { theta: 8 * D2R }), ...descent(20, 10, -300, { theta: 10.5 * D2R }));
+    assert.equal(flare.phrases.filter((p) => p === "PITCH PITCH").length, 1, flare.phrases.join(" "));
+    assert.ok(!hear(...descent(80, 55, -300, { theta: 11 * D2R })).phrases.includes("PITCH PITCH"), "not above 50 ft");
   });
 
   it("each callout once per descent; climbing back above it re-arms it", () => {

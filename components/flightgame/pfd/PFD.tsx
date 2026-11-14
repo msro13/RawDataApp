@@ -9,6 +9,7 @@ import AttitudeIndicator from "./AttitudeIndicator";
 import FMA, { FMA_DIVIDERS, type FmaBoxes } from "./FMA";
 import HeadingTape from "./HeadingTape";
 import { liveOf, type PfdLiveValue } from "./live";
+import RadioAltitude from "./RadioAltitude";
 import LsScales from "./LsScales";
 import { Box, Txt } from "./prims";
 import SpeedTape from "./SpeedTape";
@@ -65,6 +66,13 @@ export type PFDData = {
   // The speed target: magenta when managed, cyan when selected.
   speedTargetKt?: number;
   speedTargetManaged?: boolean;
+  // Radio altimeter (profiles that model it): the radio height (null: no
+  // reading), the DH, whether the DH flag shows now (it flashes), and the
+  // tail strike pitch limit when it shows.
+  raFt?: number | null;
+  dhFt?: number;
+  dhShow?: boolean;
+  tailStrikeDeg?: number;
 };
 
 type Props = {
@@ -163,7 +171,12 @@ export default function PFD({ width, height, data, live, leverMct = A350_900.lev
             bird={data.birdOn !== false && data.fpaDeg !== undefined && data.driftDeg !== undefined}
             fd={data.fdPitchDeg !== undefined}
             selTrackDeg={data.selTrackDeg}
+            risingGround={data.raFt !== undefined}
+            tailStrikeDeg={data.tailStrikeDeg}
           />
+          {data.raFt !== undefined && !data.crashed && (
+            <RadioAltitude k={k} raFt={data.raFt} dhFt={data.dhFt} dhShow={data.dhShow ?? false} />
+          )}
           <LsScales
             k={k}
             locNorm={data.locNorm}
@@ -193,7 +206,15 @@ export default function PFD({ width, height, data, live, leverMct = A350_900.lev
           y0={253}
           y1={765 + 2 * dy}
         />
-        <AltitudeTape k={k} live={lv} altFt={data.altFt} cy={cy} y0={238} y1={732 + 2 * dy} />
+        <AltitudeTape
+          k={k}
+          live={lv}
+          altFt={data.altFt}
+          cy={cy}
+          y0={238}
+          y1={732 + 2 * dy}
+          groundRef={data.raFt !== undefined}
+        />
         <VSI k={k} live={lv} vsFpm={data.vsFpm} altFt={data.altFt} cy={cy} y0={185} y1={815 + 2 * dy} />
         <Shift k={k} dy={2 * dy - lift}>
           <HeadingTape

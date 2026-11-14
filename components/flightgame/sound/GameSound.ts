@@ -29,14 +29,18 @@ const LOOPS: Record<LoopName, number> = {
 const VOICES: Record<Phrase, number> = {
   "2500": require("@/assets/sound/v_2500.wav"),
   "1000": require("@/assets/sound/v_1000.wav"),
-  "500": require("@/assets/sound/v_500.wav"),
-  "100": require("@/assets/sound/v_100.wav"),
+  "400": require("@/assets/sound/v_400.wav"),
   "50": require("@/assets/sound/v_50.wav"),
   "40": require("@/assets/sound/v_40.wav"),
   "30": require("@/assets/sound/v_30.wav"),
   "20": require("@/assets/sound/v_20.wav"),
   "10": require("@/assets/sound/v_10.wav"),
+  "5": require("@/assets/sound/v_5.wav"),
+  "20 RETARD": require("@/assets/sound/v_20_retard.wav"),
   RETARD: require("@/assets/sound/v_retard.wav"),
+  "HUNDRED ABOVE": require("@/assets/sound/v_hundred_above.wav"),
+  MINIMUM: require("@/assets/sound/v_minimum.wav"),
+  "PITCH PITCH": require("@/assets/sound/v_pitch_pitch.wav"),
   "SINK RATE": require("@/assets/sound/v_sink_rate.wav"),
   "PULL UP": require("@/assets/sound/v_pull_up.wav"),
   "TOO LOW GEAR": require("@/assets/sound/v_too_low_gear.wav"),
@@ -47,23 +51,28 @@ const TOUCHDOWN = require("@/assets/sound/touchdown.wav");
 const GEAR_LOCK = require("@/assets/sound/gear_lock.wav");
 const CRC = require("@/assets/sound/crc.wav");
 
-// The most urgent first: the EGPWS, low energy, then the FWC's callouts.
+// The most urgent first: the EGPWS, low energy, then the FWC's synthetic
+// voice in the A32NX's order (PITCH PITCH, RETARD, the minimum, heights).
 const PRIORITY: Record<Phrase, number> = {
   "PULL UP": 0,
   "SINK RATE": 1,
   "TOO LOW GEAR": 2,
   "SPEED SPEED SPEED": 3,
   GLIDESLOPE: 4,
-  RETARD: 5,
-  "2500": 6,
-  "1000": 6,
-  "500": 6,
-  "100": 6,
-  "50": 6,
-  "40": 6,
-  "30": 6,
-  "20": 6,
-  "10": 6,
+  "PITCH PITCH": 5,
+  "20 RETARD": 6,
+  RETARD: 7,
+  "HUNDRED ABOVE": 8,
+  MINIMUM: 8,
+  "2500": 9,
+  "1000": 9,
+  "400": 9,
+  "50": 9,
+  "40": 9,
+  "30": 9,
+  "20": 9,
+  "10": 9,
+  "5": 9,
 };
 
 const MASTER = 0.6;
@@ -136,8 +145,9 @@ export class GameSound {
       gain.gain.setTargetAtTime(mix[name].gain, now, SMOOTH_S);
       src.playbackRate.setTargetAtTime(mix[name].rate, now, SMOOTH_S);
     }
-    if (events.touchdown !== undefined) {
-      this.touchdownBus.gain.setValueAtTime(events.touchdown, now);
+    const thump = events.touchdown ?? events.noseGear;
+    if (thump !== undefined) {
+      this.touchdownBus.gain.setValueAtTime(thump, now);
       this.play(TOUCHDOWN, this.touchdownBus, now);
     }
     if (events.gearLock) this.play(GEAR_LOCK, this.gearBus, now);

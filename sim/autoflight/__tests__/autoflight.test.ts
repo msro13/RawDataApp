@@ -5,6 +5,7 @@
 //
 // Run with: npm run test:sim
 //
+import { radioHeightOr } from "../../aircraft/gear";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
@@ -119,7 +120,7 @@ describe("autoflight: take-off and climb", () => {
       const theta = deg(s.theta);
       const q = (theta - prevTheta) * 60;
       prevTheta = theta;
-      const h = altFt(s) - elevFt;
+      const h = radioHeightOr(P, s, elevFt * FT_TO_M);
       let stickY = 0;
       if (s.onGround) stickY = casKt(s) >= 147 ? 10 / P.rotationMaxDeg : 0;
       else if (!af.ap1 && fd) stickY = Math.max(-1, Math.min(1, 0.3 * (fd.pitchDeg - theta) - 0.3 * q));
@@ -155,7 +156,7 @@ describe("autoflight: take-off and climb", () => {
       "SPEED/ALT/RWY TRK",
     ]);
     const rwyTrk = first(trace, (p) => p.af.lateral === "RWY TRK")!;
-    assert.ok(Math.abs(altFt(rwyTrk.s) - elevFt - 30) < 2, "RWY TRK at 30 ft");
+    assert.ok(Math.abs(radioHeightOr(P, rwyTrk.s, elevFt * FT_TO_M) - 30) < 2, "RWY TRK at 30 ft RA");
     const lvrClb = first(trace, (p) => p.af.lvrClb)!;
     assert.ok(Math.abs(altFt(lvrClb.s) - elevFt - 1500) < 5, "LVR CLB at the thrust reduction height");
     assert.equal(fmaOf(lvrClb).thrustMessage, "LVR CLB");

@@ -26,7 +26,12 @@ export type PfdLive = {
   // Where the aircraft is, m north and east: the ND's map moves with it.
   northM: number;
   eastM: number;
+  // Radio height, ft (the rising ground, the altitude scale's ground
+  // reference); NO_RA when there is none.
+  raFt: number;
 };
+
+export const NO_RA = 8192;
 
 export type PfdLiveValue = SharedValue<PfdLive>;
 
@@ -44,6 +49,7 @@ export function liveOf(d: PFDData): PfdLive {
     fdBankDeg: d.fdBankDeg ?? 0,
     northM: 0,
     eastM: 0,
+    raFt: d.raFt ?? NO_RA,
   };
 }
 

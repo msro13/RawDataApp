@@ -27,8 +27,21 @@ import type {
   FlareSpec,
   PitchRateLawSpec,
 } from "./profile";
-import type { AircraftState } from "./state";
+import type { AircraftState, FlareLawState, GearState } from "./state";
 import { SYSTEMS_DEFAULT, systemsStep, type Systems } from "./systems";
+import {
+  groundEffect,
+  mainFreeHeight,
+  mainWheelHeight,
+  mainWheelSink,
+  noseDownPitch,
+  noseWheelHeight,
+  radioHeightOr,
+  staticCgHeight,
+  strutForce,
+  tailHeight,
+  tailStrikePitch,
+} from "./gear";
 
 export { aoaLimits, liftSlope } from "./aero";
 export { thrustRatings } from "./engines";
@@ -74,6 +87,16 @@ const lag = (v: number, target: number, tau: number, dt: number) =>
 const TWO_PI = Math.PI * 2;
 const wrap2pi = (x: number) => ((x % TWO_PI) + TWO_PI) % TWO_PI;
 
+// The gear in the air: shock absorbers extended, nothing on the ground.
+const AIRBORNE_GEAR: GearState = {
+  strut: 0,
+  vz: 0,
+  load: 0,
+  noseDown: false,
+  tailStrike: false,
+  sinkFpm: 0,
+};
+
 // Numeric guard only; the pitch-attitude protection keeps γ far inside it.
 const GAMMA_LIMIT = 60 * D2R;
 
@@ -92,23 +115,64 @@ function shapeStick(p: AircraftProfile, v: number, expo = p.stickExpo): number {
 
 type AoaLimits = ReturnType<typeof aoaLimitsFor>;
 
-// Flare-law attitude reference: memorised at memAltFt in a descent, then
-// below rampAltFt moved toward targetDeg; none above memAltFt.
-function flareReference(
+// Linear interpolation in a table of [x, y] rows, flat beyond its ends.
+function interp(table: readonly (readonly [number, number])[], x: number): number {
+  if (x <= table[0][0]) return table[0][1];
+  for (let k = 1; k < table.length; k++) {
+    const [x1, y1] = table[k];
+    if (x <= x1) {
+      const [x0, y0] = table[k - 1];
+      return y0 + ((x - x0) * (y1 - y0)) / (x1 - x0);
+    }
+  }
+  return table[table.length - 1][1];
+}
+
+export function initialFlareLaw(theta: number, mode: FlareLawState["mode"]): FlareLawState {
+  return { mode, thetaFilt: theta, rampDegS: 0, weight: 0, refDeg: theta * R2D, cmdDeg: theta * R2D };
+}
+
+// One step of the flare law (A320 ELAC, after FlyByWire's A32NX
+// PitchNormalLaw): its mode, the memorised attitude and its ramp to the
+// target, the law's weight in the pitch order, and the load factor it
+// orders (null while it has no weight). With the autopilot engaged the
+// modes run on but the law stays out, as the autopilot flies the path.
+function flareLawStep(
   fl: FlareSpec,
   s: AircraftState,
-  heightFt: number,
-  takeoffConf: boolean,
-  dt: number
-): number | null {
-  if (heightFt > fl.memAltFt) return null;
-  if (s.flareTheta === null) {
-    return s.gamma < 0 && !takeoffConf ? s.gamma + s.alpha : null;
+  c: { raFt: number; stickY: number; nRef: number; tasKt: number; ap: boolean; dt: number }
+): { law: FlareLawState; reference: number | null; nz: number | null } {
+  const theta = s.gamma + s.alpha;
+  const prev = s.flareLaw ?? initialFlareLaw(theta, "FLIGHT");
+  const thetaFilt = lag(prev.thetaFilt, theta, fl.memFilterS, c.dt);
+  let { mode, rampDegS, refDeg } = prev;
+  if (mode === "FLIGHT" && c.raFt <= fl.memAltFt) {
+    mode = "FLARE";
+    refDeg = thetaFilt * R2D;
+    rampDegS = (Math.max(fl.targetDeg, refDeg) - fl.targetDeg) / fl.rampTimeS;
+  } else if (mode !== "FLIGHT" && c.raFt > fl.memAltFt) {
+    mode = "FLIGHT";
   }
-  if (heightFt <= fl.rampAltFt) {
-    return moveToward(s.flareTheta, fl.targetDeg * D2R, fl.rampRateDegS * D2R * dt);
+  if (mode === "FLARE" && c.raFt <= fl.rampAltFt) {
+    refDeg = moveToward(refDeg, fl.targetDeg, rampDegS * c.dt);
   }
-  return s.flareTheta;
+  const inFlare = mode === "FLARE" && !c.ap;
+  const weight = moveToward(
+    prev.weight,
+    inFlare ? 1 : 0,
+    c.dt / (inFlare ? fl.blendInS : fl.blendOutS)
+  );
+  const thetaDeg = theta * R2D;
+  const wanted = clamp(refDeg + c.stickY * fl.stickDeg, -22, 30);
+  const cmdDeg =
+    prev.weight === 0
+      ? wanted
+      : moveToward(prev.cmdDeg, lag(prev.cmdDeg, wanted, fl.cmdLagS, c.dt), fl.cmdRateDegS * c.dt);
+  return {
+    law: { mode, thetaFilt, rampDegS, weight, refDeg, cmdDeg },
+    reference: mode === "FLARE" && !c.ap ? refDeg * D2R : null,
+    nz: weight > 0 ? c.nRef + interp(fl.gainGPerDeg, c.tasKt) * (cmdDeg - thetaDeg) : null,
+  };
 }
 
 // α-prot: the stick commands α between α_prot (neutral) and α_max (full
@@ -147,7 +211,10 @@ type PitchRateInputs = {
   fwdAuthority: number; // share of the push left by the HSP
   hspG: number | null; // nose-up load factor the HSP adds; null when off
   alphaOrder: number | null; // α-prot's α order
-  nzOrder: number | null; // the autopilot's or the flare law's load factor
+  nzOrder: number | null; // the autopilot's load factor
+  // The flare law's load factor and its weight against the C* law
+  flareNz: number | null;
+  flareWeight: number;
   holdPath: boolean; // neutral stick holds the path (bank within 33°)
   path: number; // flight path over the ground (the air path in still air)
   thetaMaxDeg: number;
@@ -230,6 +297,14 @@ function pitchRateLaw(
       // the path it has then is held.
       qCmd = toAlpha(alphaRef) - (alphaRef - ae.alpha0) * qsTrend;
     }
+    if (c.flareNz !== null && c.flareWeight > 0) {
+      // The flare law's order, faded in and out against the C* law's.
+      const n = c.hspG === null ? c.flareNz : Math.max(c.flareNz, c.nRef + c.hspG);
+      const target = alphaFor(n);
+      const qFlare = toAlpha(target) - (target - ae.alpha0) * qsTrend;
+      qCmd = c.flareWeight * qFlare + (1 - c.flareWeight) * qCmd;
+      gammaRef = thetaP - alphaRef - windPath;
+    }
   }
 
   // Pitch-attitude protection: thetaProtGPerDeg of load factor per degree
@@ -290,6 +365,10 @@ function airStep(
 ): AircraftState {
   const altitude = -s.z;
   const heightFt = (altitude - env.groundElevM) * M_TO_FT;
+  // What the systems take as the height: the radio height where the profile
+  // models the radio altimeters, else the CG's height.
+  const lg = p.landingGear;
+  const raFt = lg ? radioHeightOr(p, s, env.groundElevM) : heightFt;
   const { rho, a } = isa(altitude);
   const v = Math.max(s.vTAS, 1);
   const vCASKt = tasToCas(v, altitude) * MS_TO_KT;
@@ -344,7 +423,7 @@ function airStep(
   let thrustLock = s.thrustLock;
   let thrustLockLever = s.thrustLockLever;
   const floorArmed =
-    mach < p.floorMaxMach && heightFt > p.floorMinAltFt;
+    mach < p.floorMaxMach && raFt > p.floorMinAltFt;
   if (floorArmed && s.alpha > lim.alphaFloor) {
     if (thrustLock !== "A.FLOOR") thrustLockLever = lever;
     thrustLock = "A.FLOOR";
@@ -439,25 +518,18 @@ function airStep(
   // Flare law: below memAltFt in a descent the attitude is memorised and
   // the stick moves the attitude around it; below rampAltFt the reference
   // sinks toward targetDeg, so a neutral stick lowers the nose.
-  let flareTheta = s.flareTheta;
   const fl = p.flare;
+  const flare = fl
+    ? flareLawStep(fl, s, { raFt, stickY, nRef, tasKt: v * MS_TO_KT, ap: !!i.ap, dt })
+    : null;
+  const flareTheta = flare ? flare.reference : s.flareTheta;
   let gammaRef: number;
   let alpha: number;
   let pitchRate = 0;
   if (law) {
-    // The autopilot's load factor, or the flare law's (the autopilot flies
-    // the path; the flare law stays out), replaces the stick's C* demand.
-    let nzOrder: number | null = null;
-    if (i.ap) {
-      nzOrder = i.ap.nz;
-      flareTheta = null;
-    } else if (fl) {
-      flareTheta = flareReference(fl, s, heightFt, sys.takeoffConf, dt);
-      if (flareTheta !== null) {
-        const thetaCmdDeg = (flareTheta + stickY * fl.stickDeg * D2R) * R2D;
-        nzOrder = nRef + fl.gainGPerDeg * (thetaCmdDeg - thetaDeg);
-      }
-    }
+    // The autopilot's load factor replaces the stick's C* demand (the
+    // flare law then stays out); the flare law's fades in against it.
+    const nzOrder = i.ap ? i.ap.nz : null;
     const pitch = pitchRateLaw(p, law, {
       s,
       ae,
@@ -475,6 +547,8 @@ function airStep(
         ? alphaProtOrder(p, ae, lim, stickY, vDotKt, thetaDeg)
         : null,
       nzOrder,
+      flareNz: flare ? flare.nz : null,
+      flareWeight: flare ? flare.law.weight : 0,
       holdPath: Math.abs(phi) <= p.phiHold + 0.5 * D2R,
       path: flightPathAngle(s),
       thetaMaxDeg,
@@ -505,14 +579,10 @@ function airStep(
       // The autopilot flies the path; the flare law stays out.
       nzCmd = i.ap.nz;
       gammaRef = pathNow;
-      flareTheta = null;
-    } else if (fl) {
-      flareTheta = flareReference(fl, s, heightFt, sys.takeoffConf, dt);
-      if (flareTheta !== null) {
-        const thetaCmdDeg = (flareTheta + stickY * fl.stickDeg * D2R) * R2D;
-        nzCmd = nRef + fl.gainGPerDeg * (thetaCmdDeg - thetaDeg);
-        gammaRef = pathNow;
-      }
+    } else if (flare && flare.nz !== null) {
+      const w = flare.law.weight;
+      nzCmd = w * flare.nz + (1 - w) * nzCmd;
+      gammaRef = pathNow;
     }
     if (hsp) {
       nzCmd = Math.max(
@@ -553,8 +623,14 @@ function airStep(
       ? overspeedKt > 2 && !alphaProt
       : !alphaProt && (overspeedKt > 10 || (overspeedKt > 5 && vDotKt > 0)));
   const CL = (alpha - ae.alpha0) * cla;
-  const L = CL * qS;
-  const CD = ae.CD0 + ae.k * CL * CL + (speedBrakes ? p.speedBrakeCD ?? 0 : 0);
+  // Ground effect (profiles with a gear model): more lift at the same α and
+  // less induced drag in the last few feet.
+  const ge = lg ? groundEffect(lg, altitude - env.groundElevM, cla, ae.k) : null;
+  const L = ge ? CL * qS * ge.lift : CL * qS;
+  const CD =
+    ae.CD0 +
+    (ge ? ae.k * CL * CL * ge.inducedDrag : ae.k * CL * CL) +
+    (speedBrakes ? p.speedBrakeCD ?? 0 : 0);
   const D = CD * qS;
 
   // A change of wind: the aircraft's inertia keeps its velocity over the
@@ -602,7 +678,7 @@ function airStep(
     vDotKt < -0.3 &&
     thrustPct < 0.5 &&
     (!le ||
-      (sys.confPos >= le.minConf && heightFt >= le.raFt[0] && heightFt <= le.raFt[1]));
+      (sys.confPos >= le.minConf && raFt >= le.raFt[0] && raFt <= le.raFt[1]));
 
   // NED position integration: the air velocity carried by the wind.
   const wn = wind ? wind.n : 0;
@@ -615,15 +691,54 @@ function airStep(
   let z = s.z - (vTAS * Math.sin(gamma) + wu) * dt;
 
   // Touchdown: classify the contact, then hand over to the ground model.
+  // With a gear model the contact is the main wheels' (or the nose
+  // wheel's, flown onto it), and the sink rate is the wheels': the pitch
+  // rate of a late flare swings the main wheels, behind the CG, down.
   let onGround = false;
   let crashed = false;
-  if (z >= -env.groundElevM) {
-    z = -env.groundElevM;
-    const sinkFpm = -(vTAS * Math.sin(gamma) + wu) * MS_TO_FPM;
-    crashed =
-      sinkFpm > p.crashSinkFpm ||
-      Math.abs(phi) > p.crashBankDeg * D2R ||
-      sys.gearPos < 1;
+  let gear: GearState | undefined;
+  let contact: boolean;
+  if (lg) {
+    const prevGear = s.gear ?? AIRBORNE_GEAR;
+    const hCg = -z - env.groundElevM;
+    const mainH = mainWheelHeight(lg, hCg, theta, phi);
+    const noseH = noseWheelHeight(lg, hCg, theta, phi);
+    const vzUp = vTAS * Math.sin(gamma) + wu;
+    contact = mainH <= 0 || noseH <= 0;
+    const tailStrike = prevGear.tailStrike || tailHeight(lg, hCg, theta, phi) <= 0;
+    gear = { ...AIRBORNE_GEAR, vz: vzUp, tailStrike, sinkFpm: prevGear.sinkFpm };
+    if (contact) {
+      const q = law ? pitchRate : 0;
+      const noseFirst = mainH > 0;
+      const sinkMs = noseFirst
+        ? -vzUp - q * lg.nose.fwdM * Math.cos(theta)
+        : mainWheelSink(lg, vzUp, theta, q);
+      const sinkFpm = sinkMs * MS_TO_FPM;
+      crashed =
+        sinkFpm > p.crashSinkFpm ||
+        Math.abs(phi) > p.crashBankDeg * D2R ||
+        sys.gearPos < 1;
+      gear = {
+        strut: Math.max(0, -mainH),
+        vz: vzUp,
+        load: 0,
+        noseDown: noseH <= 0,
+        tailStrike,
+        sinkFpm,
+      };
+    }
+  } else {
+    contact = z >= -env.groundElevM;
+    if (contact) {
+      z = -env.groundElevM;
+      const sinkFpm = -(vTAS * Math.sin(gamma) + wu) * MS_TO_FPM;
+      crashed =
+        sinkFpm > p.crashSinkFpm ||
+        Math.abs(phi) > p.crashBankDeg * D2R ||
+        sys.gearPos < 1;
+    }
+  }
+  if (contact) {
     onGround = !crashed;
     gamma = 0;
     if (onGround && (wn !== 0 || we !== 0)) {
@@ -667,8 +782,12 @@ function airStep(
     windE: we,
     windU: wu,
     ...sys,
-    landed: onGround,
+    // After a bounce the aircraft is still landing (its ground spoilers stay
+    // out) until it climbs above 50 ft.
+    landed: onGround || (!!lg && s.landed && raFt <= 50),
     ...(law ? { pitchRate } : {}),
+    ...(flare ? { flareLaw: onGround ? { ...flare.law, mode: "GROUND", weight: 0 } : flare.law } : {}),
+    ...(gear ? { gear } : {}),
   };
 }
 
@@ -717,10 +836,35 @@ function groundStep(
   const phi = moveToward(s.phi, 0, p.groundRollLevelRateDeg * D2R * dt);
   const stickPos = rateLimitStick(p, s, i, dt);
   const thetaCmd = clamp(stickPos.stickY, 0, 1) * p.rotationMaxDeg * D2R;
-  const theta = Math.max(
-    0,
-    moveToward(s.theta, thetaCmd, p.rotationRateDeg * D2R * dt)
-  );
+  const lg = p.landingGear;
+  const hCg = -s.z - elev; // CG height (gear model)
+  let theta: number;
+  let tailStrike = false;
+  if (lg) {
+    // The main wheels are the pivot. The stick raises the nose at the
+    // rotation rate; with the stick at neutral after a landing the nose
+    // comes down at the de-rotation rate, faster pushed. The nose wheel
+    // holds it up, the tail stops it.
+    const noseMin = noseDownPitch(lg, hCg);
+    const target = stickPos.stickY > 0 ? Math.max(noseMin, thetaCmd) : noseMin;
+    const push = clamp(-stickPos.stickY, 0, 1);
+    const down =
+      s.landed
+        ? lg.derotationDegS + push * (lg.derotationMaxDegS - lg.derotationDegS)
+        : p.rotationRateDeg;
+    const rate = (target > s.theta ? p.rotationRateDeg : down) * D2R;
+    theta = Math.max(noseMin, moveToward(s.theta, target, rate * dt));
+    const tailMax = tailStrikePitch(lg, hCg);
+    if (theta >= tailMax) {
+      theta = tailMax;
+      tailStrike = true;
+    }
+  } else {
+    theta = Math.max(
+      0,
+      moveToward(s.theta, thetaCmd, p.rotationRateDeg * D2R * dt)
+    );
+  }
   const alpha = theta; // flight path is along the runway
 
   const ae = aeroAt(p, sys, vAir / a);
@@ -728,20 +872,67 @@ function groundStep(
   const CL = (alpha - ae.alpha0) * ae.cla;
   const W = s.mass * PHYS.g;
   const gs = p.groundSpoilers;
+  const ge = lg ? groundEffect(lg, hCg, ae.cla, ae.k) : null;
   let L: number;
   let CD: number;
   if (gs) {
     L = CL * qS * (1 - sys.groundSpoilerPos * (1 - gs.liftFactor));
     CD = ae.CD0 + ae.k * CL * CL + sys.groundSpoilerPos * gs.CD0;
+    if (ge) {
+      L *= ge.lift;
+      CD = ae.CD0 + ae.k * CL * CL * ge.inducedDrag + sys.groundSpoilerPos * gs.CD0;
+    }
   } else {
     // Simple model: the spoilers dump all lift whenever the levers are idle.
     L = atIdle ? 0 : CL * qS;
     CD = ae.CD0 + ae.k * CL * CL + (atIdle ? p.spoilerCD ?? 0 : 0);
   }
   const D = Math.sign(v) * CD * qS; // against the air's motion past the aircraft
-  const N = Math.max(0, W - L);
-  const rolling = p.muRoll * N;
   const Tx = T * Math.cos(alpha);
+
+  // Main gear shock absorbers (gear model): the CG moves up and down on
+  // them, in a few sub-steps as the spring stiffens near the end of its
+  // stroke. With the nose wheel down, the main gear takes its share of the
+  // load and the nose gear the rest; the wheels' normal force is what the
+  // struts push.
+  let gearOut: GearState | undefined;
+  let hNext = hCg;
+  let airborne = false;
+  let N: number;
+  if (lg) {
+    const prev = s.gear ?? { ...AIRBORNE_GEAR, strut: lg.strut.staticM, noseDown: true };
+    const noseDown = theta <= noseDownPitch(lg, hCg) + 1e-9;
+    const free0 = mainFreeHeight(lg, s.theta, s.phi);
+    const free1 = mainFreeHeight(lg, theta, phi);
+    const freeRate = (free1 - free0) / dt;
+    const share = noseDown ? 1 / lg.mainShare : 1;
+    const SUB = 4;
+    const h = dt / SUB;
+    let vz = prev.vz;
+    let F = 0;
+    for (let k = 1; k <= SUB; k++) {
+      const free = free0 + ((free1 - free0) * k) / SUB;
+      F = strutForce(lg, free - hNext, freeRate - vz);
+      vz += ((L + T * Math.sin(alpha) - W + F * share) / s.mass) * h;
+      hNext += vz * h;
+    }
+    const strut = free1 - hNext;
+    // Off the ground: the main struts fully extended and rising, the nose
+    // wheel up (a lift-off, or a bounce).
+    airborne = strut <= 0 && vz > 0 && !noseDown;
+    gearOut = {
+      strut: Math.max(0, strut),
+      vz,
+      load: (F * share) / W,
+      noseDown,
+      tailStrike: prev.tailStrike || tailStrike,
+      sinkFpm: prev.sinkFpm,
+    };
+    N = Math.max(0, F * share);
+  } else {
+    N = Math.max(0, W - L);
+  }
+  const rolling = p.muRoll * N;
 
   let brake: number;
   const br = p.brakes;
@@ -771,18 +962,23 @@ function groundStep(
 
   const x = s.x + vGroundNext * Math.cos(s.psi) * dt;
   const y = s.y + vGroundNext * Math.sin(s.psi) * dt;
-  const onGround = L <= W;
+  const onGround = lg ? !airborne : L <= W;
+  // Leaving the ground on the gear model: the path through the air the
+  // struts' last push gives.
+  const windUp = env.wind ? env.wind.u : 0;
+  const gamma =
+    lg && airborne && gearOut ? Math.atan2(gearOut.vz - windUp, Math.max(vTAS, 1)) : 0;
 
   return {
     ...s,
     x,
     y,
-    z: -elev,
+    z: lg ? -(elev + hNext) : -elev,
     vTAS,
-    gamma: 0,
+    gamma,
     phi,
     theta,
-    alpha,
+    alpha: alpha - gamma,
     thrustCmd: lever,
     n1,
     thrustPct,
@@ -803,9 +999,12 @@ function groundStep(
     windE: we,
     windU: env.wind ? env.wind.u : 0,
     ...sys,
-    landed: onGround && s.landed,
+    // A bounce is still part of the landing (gear model).
+    landed: lg ? s.landed : onGround && s.landed,
     // The rotation's pitch rate carries into the pitch-rate law at lift-off.
     ...(p.pitchRateLaw ? { pitchRate: (theta - s.theta) / dt } : {}),
+    ...(p.flare ? { flareLaw: { ...(s.flareLaw ?? initialFlareLaw(theta, "GROUND")), mode: "GROUND", weight: 0, thetaFilt: theta, refDeg: theta * R2D, cmdDeg: theta * R2D } } : {}),
+    ...(gearOut ? { gear: gearOut } : {}),
   };
 }
 
@@ -903,6 +1102,8 @@ export function trimState(p: AircraftProfile, r: TrimRequest): {
       ...sys,
       landed: false,
       ...(p.pitchRateLaw ? { pitchRate: 0 } : {}),
+      ...(p.flare ? { flareLaw: initialFlareLaw(gamma + alpha, "FLIGHT") } : {}),
+      ...(p.landingGear ? { gear: { ...AIRBORNE_GEAR, vz: vTAS * Math.sin(gamma) } } : {}),
     },
     lever,
   };
@@ -922,16 +1123,21 @@ export type GroundRequest = {
 export function groundState(p: AircraftProfile, r: GroundRequest = {}): AircraftState {
   const sys = systemsFor(p, r.conf ?? "0", true);
   const autobrake = p.brakes ? r.autobrake ?? "OFF" : "OFF";
+  // On the gear model the CG rests on the shock absorbers, the nose wheel
+  // down.
+  const lg = p.landingGear;
+  const hCg = lg ? staticCgHeight(lg) : 0;
+  const theta = lg ? noseDownPitch(lg, hCg) : 0;
   return {
     x: 0,
     y: 0,
-    z: -(r.elevM ?? 0),
+    z: -((r.elevM ?? 0) + hCg),
     vTAS: 0,
     gamma: 0,
     psi: (r.headingDeg ?? p.initHeadingDeg) * D2R,
     phi: 0,
-    theta: 0,
-    alpha: 0,
+    theta,
+    alpha: theta,
     mass: r.mass ?? p.initMass,
     thrustCmd: 0,
     n1: p.n1Idle,
@@ -963,5 +1169,16 @@ export function groundState(p: AircraftProfile, r: GroundRequest = {}): Aircraft
     flexFrac: r.flexFrac ?? 0,
     landed: false,
     ...(p.pitchRateLaw ? { pitchRate: 0 } : {}),
+    ...(p.flare ? { flareLaw: initialFlareLaw(theta, "GROUND") } : {}),
+    ...(lg
+      ? {
+          gear: {
+            ...AIRBORNE_GEAR,
+            strut: lg.strut.staticM,
+            load: lg.mainShare,
+            noseDown: true,
+          },
+        }
+      : {}),
   };
 }

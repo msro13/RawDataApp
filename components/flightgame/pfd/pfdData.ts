@@ -4,6 +4,8 @@ import {
   isStalled,
   speedTapeSpeeds,
 } from "@/sim/aircraft/integrator";
+import { GAME_DH_FT } from "@/sim/aircraft/aural";
+import { radioHeightFt, tailStrikeLimit } from "@/sim/aircraft/gear";
 import { driftAngle, groundTrack, verticalSpeed } from "@/sim/aircraft/kinematics";
 import { FLAPS_LEVER_CONF, type AircraftProfile } from "@/sim/aircraft/profile";
 import type { AircraftState } from "@/sim/aircraft/state";
@@ -15,7 +17,9 @@ import { fma } from "@/sim/autoflight/fma";
 import type { PerfData } from "@/sim/autoflight/types";
 
 import type { FmaBoxes } from "./FMA";
-import type { PfdLive } from "./live";
+import { NO_RA, type PfdLive } from "./live";
+
+export { dhFlag, raReadout } from "./raReadout";
 import type { PFDData } from "./PFD";
 
 // accelMs2: the airspeed's rate for the speed trend, smoothed by the caller
@@ -57,14 +61,32 @@ export function pfdData(
     ilsCourseDeg: ils.runwayCourseRad * R2D,
     trackDeg: groundTrack(s) * R2D,
     driftDeg: driftAngle(s) * R2D,
+    ...radioAltimeterData(p, s, ils, vCAS * MS_TO_KT),
+  };
+}
+
+// The radio altimeter's indications (profiles that model it): the radio
+// height, the DH it is flown to, and the tail strike pitch limit, shown
+// below 400 ft above 50 kt with the thrust levers below FLX/MCT (as the
+// A32NX: not at take-off thrust).
+function radioAltimeterData(p: AircraftProfile, s: AircraftState, ils: RunwayILS, casKt: number) {
+  const g = p.landingGear;
+  if (!g) return {};
+  const raFt = radioHeightFt(p, s, ils.thresholdElevation_m);
+  const tailStrike = raFt !== null && raFt <= 400 && casKt >= 50 && s.thrustCmd < p.leverMct - 0.05;
+  return {
+    raFt,
+    dhFt: GAME_DH_FT,
+    ...(tailStrike ? { tailStrikeDeg: tailStrikeLimit(g) * R2D } : {}),
   };
 }
 
 // The PFD's moving parts (see live.ts), as pfdData and autoflightData give
 // them, cheap enough for every frame; headingDeg is the state's heading
 // unwrapped by the caller.
-export function pfdLive(s: AircraftState, headingDeg: number, out?: AutoflightOutput): PfdLive {
+export function pfdLive(s: AircraftState, headingDeg: number, out?: AutoflightOutput, p?: AircraftProfile): PfdLive {
   const bars = out && fdBars(out);
+  const raFt = p?.landingGear ? radioHeightFt(p, s, 0) : null;
   return {
     pitchDeg: s.theta * R2D,
     bankDeg: s.phi * R2D,
@@ -78,6 +100,7 @@ export function pfdLive(s: AircraftState, headingDeg: number, out?: AutoflightOu
     fdBankDeg: bars?.bankDeg ?? 0,
     northM: s.x,
     eastM: s.y,
+    raFt: raFt ?? NO_RA,
   };
 }
 

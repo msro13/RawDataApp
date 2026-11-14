@@ -5,6 +5,7 @@
 //
 // The crew acts only through commands (sim/content/schema.ts): FCU knobs
 // ({ fcu, action, value }) and pushbuttons ({ press: control id }).
+import { radioHeightOr } from "../aircraft/gear";
 import { DETENT } from "../aircraft/engines";
 import type { Env } from "../aircraft/integrator";
 import type { AircraftProfile } from "../aircraft/profile";
@@ -133,7 +134,8 @@ type Derived = {
   casKt: number;
   machNow: number;
   altFt: number;
-  heightFt: number;
+  heightFt: number; // above the airfield (thrust reduction, acceleration)
+  raFt: number; // radio height (AP engagement, RWY TRK, the 700 ft memo)
   vsFpm: number;
   headingDeg: number;
   speeds: CharacteristicSpeeds;
@@ -148,6 +150,7 @@ function derive(p: AircraftProfile, s: AircraftState, ctx: AutoflightContext): D
     machNow: s.vTAS / isa(alt).a,
     altFt: alt * M_TO_FT,
     heightFt: (alt - ctx.env.groundElevM) * M_TO_FT,
+    raFt: radioHeightOr(p, s, ctx.env.groundElevM),
     vsFpm: s.vTAS * Math.sin(s.gamma) * MS_TO_FPM,
     headingDeg: ((s.psi * R2D) % 360 + 360) % 360,
     speeds: characteristicSpeeds(p, s, ctx.perf.v2Kt),
@@ -393,7 +396,7 @@ export function applyCommand(
 }
 
 function apAllowed(af: AutoflightState, s: AircraftState, d: Derived): boolean {
-  if (s.onGround || s.alphaProt || d.heightFt < AP_MIN_HEIGHT_FT) return false;
+  if (s.onGround || s.alphaProt || d.raFt < AP_MIN_HEIGHT_FT) return false;
   return af.liftoffT === null || af.t - af.liftoffT >= AP_AFTER_LIFTOFF_S;
 }
 
@@ -427,7 +430,7 @@ export function autoflightStep(
       ? headwindKt
       : af.headwindKt + (headwindKt - af.headwindKt) * (1 - Math.exp(-dt / GS_MINI_WIND_TAU_S));
   // Below 700 ft in the approach phase, VAPP and the wind are memorised.
-  if (af.phase === "APPROACH" && d.heightFt < APPR_MEMO_FT) {
+  if (af.phase === "APPROACH" && d.raFt < APPR_MEMO_FT) {
     if (af.apprMemo === null) af.apprMemo = { vappKt: perf.vappKt, towerHeadwindKt: d.towerHeadwindKt };
   } else af.apprMemo = null;
   const lever = crew.lever;
@@ -445,7 +448,7 @@ export function autoflightStep(
     }
   }
   if (af.phase === "TAKEOFF" && !s.onGround && af.liftoffT === null) af.liftoffT = af.t;
-  if (af.lateral === "RWY" && !s.onGround && d.heightFt >= 30) {
+  if (af.lateral === "RWY" && !s.onGround && d.raFt >= 30) {
     af.lateral = "RWY TRK";
     af.holdTrackDeg = d.headingDeg;
   }
