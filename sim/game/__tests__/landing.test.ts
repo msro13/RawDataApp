@@ -1,0 +1,142 @@
+// The landing game: its start, the touchdown recorder and the score.
+// Run with: npm run test:sim
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import { radioHeightOr } from "../../aircraft/gear";
+import { step } from "../../aircraft/integrator";
+import { A320CEO_CFM56 as P } from "../../aircraft/profiles/a320ceo-cfm56";
+import type { AircraftState } from "../../aircraft/state";
+import { autoflightStep } from "../../autoflight/autoflight";
+import { MS_TO_KT } from "../../units";
+import { tasToCas } from "../../world/atmosphere";
+import { computeILSAndBird, defaultILS } from "../../world/ils";
+import {
+  RECORD_INIT,
+  gradeOf,
+  landingGameAutoflight,
+  landingGameStart,
+  landingReport,
+  recordStep,
+  reportDue,
+  type LandingRecord,
+} from "../landing";
+
+const DT = 1 / 60;
+
+// Flies the game from its start: hands off down the glideslope, a pull of
+// `flare` from 30 ft RA, the levers to idle at 20 ft (or never).
+function fly(o: { flare: number; retard?: boolean; seconds?: number }) {
+  let s: AircraftState = landingGameStart();
+  let { af } = landingGameAutoflight();
+  const { ctx } = landingGameAutoflight();
+  let r: LandingRecord = RECORD_INIT;
+  let flareT: number | null = null;
+  let t = 0;
+  let maxCasErr = 0;
+  for (let k = 0; k < (o.seconds ?? 70) / DT; k++, t += DT) {
+    const ra = radioHeightOr(P, s, 0);
+    let stickY = 0;
+    if (!s.onGround && ra <= 30 && o.flare > 0) {
+      flareT ??= t;
+      stickY = Math.min(o.flare, ((t - flareT) / 1.5) * o.flare);
+    }
+    const lever = s.onGround || (o.retard !== false && ra <= 20) ? 0 : P.leverCl;
+    const out = autoflightStep(P, af, s, { lever, stickX: 0, stickY }, ctx, DT);
+    af = out.af;
+    if (!s.onGround && ra > 100) maxCasErr = Math.max(maxCasErr, Math.abs(tasToCas(s.vTAS, -s.z) * MS_TO_KT - ctx.perf.vappKt));
+    const prev = s;
+    s = step(P, s, { stickX: 0, stickY, thrust: lever, ap: out.ap, athr: out.athr }, DT, { groundElevM: 0 });
+    r = recordStep(r, prev, s, DT, { p: P, vappKt: ctx.perf.vappKt });
+    if (reportDue(r)) break;
+  }
+  return { r, report: landingReport(r), maxCasErr, s };
+}
+
+describe("landing game", () => {
+  it("starts 2 NM out on the glideslope in CONF FULL, gear down, calm, the A/THR holding VAPP", () => {
+    const s = landingGameStart();
+    const g = computeILSAndBird(s, defaultILS, 90);
+    assert.ok(Math.abs(g.ilsDmeNm - 2) < 0.1, `${g.ilsDmeNm} NM`);
+    assert.ok(Math.abs(g.gsNorm) < 0.15, `glideslope ${g.gsNorm}`);
+    assert.equal(s.flapsLever, 4);
+    assert.ok(s.gearDown && s.spoilersArmed);
+    assert.equal(s.windN + s.windE, 0);
+    const { af } = landingGameAutoflight();
+    assert.equal(af.athr, "ACTIVE");
+    assert.equal(s.thrustCmd, P.leverCl);
+  });
+
+  it("a flared landing: the A/THR holds VAPP down the final, the report comes 5 s after the touchdown, a good score", () => {
+    const { r, report, maxCasErr } = fly({ flare: 0.4 });
+    assert.ok(maxCasErr < 4, `speed within ${maxCasErr.toFixed(1)} kt of VAPP`);
+    assert.ok(r.touchdown && reportDue(r));
+    assert.ok(report);
+    const td = r.touchdown!;
+    assert.ok(td.sinkFpm > 50 && td.sinkFpm < 400, `${td.sinkFpm} fpm`);
+    assert.ok(td.distM > 150 && td.distM < 900, `${td.distM} m`);
+    assert.ok(Math.abs(td.centreM) < 2);
+    assert.ok(td.leversIdle);
+    assert.ok(td.floatS !== null && td.floatS > 3);
+    assert.ok(r.peakG > 1);
+    assert.ok(report!.score >= 60 && !report!.crashed, `score ${report!.score}`);
+    assert.equal(report!.grade, gradeOf(report!.score));
+  });
+
+  it("no flare and the levers left in CL: a hard landing scores lower than a flared one", () => {
+    const flared = fly({ flare: 0.4 }).report!;
+    const flat = fly({ flare: 0, retard: false }).report!;
+    assert.ok(flat.score < flared.score, `${flat.score} < ${flared.score}`);
+    const levers = flat.items.find((i) => i.label === "Thrust levers")!;
+    assert.equal(levers.verdict, "poor");
+  });
+});
+
+describe("landing game score", () => {
+  const record = (td: Partial<NonNullable<LandingRecord["touchdown"]>>, extra: Partial<LandingRecord> = {}): LandingRecord => ({
+    ...RECORD_INIT,
+    t: 10,
+    tdT: 4,
+    peakG: 1.2,
+    touchdown: {
+      sinkFpm: 150,
+      distM: 400,
+      centreM: 0,
+      casKt: 132,
+      vappKt: 136,
+      pitchDeg: 5,
+      bankDeg: 0,
+      floatS: 7,
+      leversIdle: true,
+      crashed: false,
+      ...td,
+    },
+    ...extra,
+  });
+
+  it("an ideal touchdown is 100, Butter", () => {
+    const rep = landingReport(record({}))!;
+    assert.equal(rep.score, 100);
+    assert.equal(rep.grade, "Butter");
+    assert.ok(rep.items.every((i) => i.verdict === "good"));
+  });
+
+  it("each fault costs points, the hard landing most", () => {
+    const score = (td: Parameters<typeof record>[0], extra?: Partial<LandingRecord>) => landingReport(record(td, extra))!.score;
+    assert.equal(score({ sinkFpm: 600 }), 60);
+    assert.ok(score({ distM: 1200 }) < 100 && score({ distM: 1200 }) >= 70);
+    assert.equal(score({ distM: -20 }), 65);
+    assert.ok(score({ centreM: 6 }) < 100);
+    assert.ok(score({ bankDeg: 6 }) < 100);
+    assert.ok(score({ pitchDeg: 0.5 }) < 100);
+    assert.equal(score({}, { bounced: true }), 85);
+    assert.equal(score({}, { tailStrike: true }), 75);
+    assert.equal(score({ leversIdle: false }), 95);
+  });
+
+  it("a crash scores 0", () => {
+    const rep = landingReport(record({ crashed: true, sinkFpm: 1200 }))!;
+    assert.equal(rep.score, 0);
+    assert.equal(rep.grade, "Crash");
+  });
+});

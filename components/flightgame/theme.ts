@@ -84,6 +84,7 @@ export const HOME = {
   accentPressed: "#0071E3",
   onAccent: "#FFFFFF",
   green: "#30D158",
+  orange: "#FF9F0A",
   red: "#FF453A",
   glass: "rgba(255, 255, 255, 0.12)", // round buttons off iOS
   glassEdge: "rgba(255, 255, 255, 0.16)",

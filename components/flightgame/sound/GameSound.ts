@@ -49,6 +49,9 @@ const VOICES: Record<Phrase, number> = {
 };
 const TOUCHDOWN = require("@/assets/sound/touchdown.wav");
 const GEAR_LOCK = require("@/assets/sound/gear_lock.wav");
+// The landing game's countdown: 3, 2, 1, then GO.
+const COUNT = require("@/assets/sound/count.wav");
+const COUNT_GO = require("@/assets/sound/count_go.wav");
 const CRC = require("@/assets/sound/crc.wav");
 
 // The most urgent first: the EGPWS, low energy, then the FWC's synthetic
@@ -117,7 +120,7 @@ export class GameSound {
 
   // Decodes every sound, then starts the loops silent.
   async load(): Promise<void> {
-    const all = [...Object.values(LOOPS), ...Object.values(VOICES), TOUCHDOWN, GEAR_LOCK, CRC];
+    const all = [...Object.values(LOOPS), ...Object.values(VOICES), TOUCHDOWN, GEAR_LOCK, CRC, COUNT, COUNT_GO];
     await Promise.all(
       all.map(async (mod) => {
         // The phone's decoder reads the bundled asset; the browser fetches its URL.
@@ -158,10 +161,19 @@ export class GameSound {
     this.speak(now);
   }
 
-  // After the game's reset: nothing left to say, the chime off.
+  // A countdown beep, higher and longer for GO; the loops need not run.
+  beep(go: boolean): void {
+    if (this.closed) return;
+    this.play(go ? COUNT_GO : COUNT, this.gearBus, this.ctx.currentTime);
+  }
+
+  // After the game's reset: nothing left to say, the chime off, the loops
+  // quiet until the next update.
   reset(): void {
+    const now = this.ctx.currentTime;
     this.queue = [];
-    this.setChime(false, this.ctx.currentTime);
+    this.setChime(false, now);
+    for (const { gain } of this.loops) gain.gain.setTargetAtTime(0, now, SMOOTH_S);
   }
 
   setMuted(muted: boolean): void {

@@ -4,7 +4,8 @@
 # continuous repetitive chime. Loops are seamless: their noise is periodic
 # (random-phase spectra) and their tones make whole cycles.
 #
-# Usage: python3 -I scripts/sound/synth.py <dir with numpy, or ""> assets/sound
+# Usage: python3 -I scripts/sound/synth.py <dir with numpy, or ""> assets/sound [name,name...]
+# With names, only those sounds are written (the others keep their files).
 import sys
 import wave
 
@@ -148,8 +149,17 @@ def crc(period=0.3, strikes=3):
     return x / np.abs(x).max() * 10 ** (-3 / 20)
 
 
+def beep(freq, L):
+    # The landing game's countdown: a clean tone with a soft start and end.
+    t = np.arange(n_of(L)) / SR
+    env = np.minimum(1, t / 0.008) * np.minimum(1, (L - t) / 0.04)
+    x = (np.sin(2 * np.pi * freq * t) + 0.25 * np.sin(2 * np.pi * 2 * freq * t)) * env
+    return x / np.abs(x).max() * 10 ** (-4 / 20)
+
+
 def main():
     out = sys.argv[2]
+    only = set(sys.argv[3].split(",")) if len(sys.argv) > 3 else None
     # The synthesised engine is no longer played, but it is still made first
     # so the random stream, and every sound after it, stays as committed.
     engine_whine()
@@ -163,8 +173,13 @@ def main():
         "touchdown": touchdown(),
         "gear_lock": gear_lock(),
         "crc": crc(),
+        # Last: they draw nothing from the random stream.
+        "count": beep(880, 0.16),
+        "count_go": beep(1320, 0.45),
     }
     for name, x in sounds.items():
+        if only is not None and name not in only:
+            continue
         write(f"{out}/{name}.wav", x)
         print(f"{name}.wav {len(x) / SR:.2f} s")
 
