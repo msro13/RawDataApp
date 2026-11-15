@@ -164,14 +164,14 @@ export function drawScene(
   const edge = sillOutline(w, sill);
   const along = () => {
     ctx.beginPath();
-    edge.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+    traceRounded(ctx, edge);
   };
   ctx.clearRect(0, 0, w, h);
   ctx.save();
   ctx.beginPath();
   ctx.moveTo(0, 0);
   ctx.lineTo(w, 0);
-  for (let i = edge.length - 1; i >= 0; i--) ctx.lineTo(edge[i][0], edge[i][1]);
+  traceRounded(ctx, [...edge].reverse(), true);
   ctx.closePath();
   ctx.clip();
   paintScene(ctx, w, h, pose, weather, topInset, ils);
@@ -189,6 +189,29 @@ export function drawScene(
   ctx.lineWidth = 2;
   along();
   ctx.stroke();
+}
+
+// The glareshield edge's bends are rounded (decided 15 Nov 2026, the user:
+// the corners over the PFD rounded), each by up to this radius.
+export const SILL_CORNER_R = 16;
+
+// The edge's corners as a path, each bend rounded (an arc tangent to both
+// sides, no larger than half the shorter side); `join`: continue the path
+// already begun instead of starting one.
+function traceRounded(ctx: CanvasRenderingContext2D, pts: [number, number][], join = false) {
+  pts.forEach(([x, y], i) => {
+    if (i === 0) {
+      if (join) ctx.lineTo(x, y);
+      else ctx.moveTo(x, y);
+    } else if (i === pts.length - 1) {
+      ctx.lineTo(x, y);
+    } else {
+      const [px, py] = pts[i - 1];
+      const [nx, ny] = pts[i + 1];
+      const r = Math.min(SILL_CORNER_R, Math.hypot(x - px, y - py) / 2, Math.hypot(nx - x, ny - y) / 2);
+      ctx.arcTo(x, y, nx, ny, r);
+    }
+  });
 }
 
 // The scene on the whole canvas, the window's top edge (level with the
@@ -288,28 +311,22 @@ function paintScene(
   sky.addColorStop(0, horizonColour);
   sky.addColorStop(overcast ? 0.25 : 0.6, overcast ? C.overcast : mix(C.skyHorizon, C.skyTop, 0.6));
   sky.addColorStop(1, overcast ? C.overcast : C.skyTop);
-  // The screen cut along the horizon: each side painted once.
+  // The sky over the whole canvas, then the ground over it, cut along the
+  // horizon: painted as two shapes meeting there, the edge they share was
+  // anti-aliased twice and showed as a thin line across the view.
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, w, h);
   const ground: P2[] = [];
-  const skyPart: P2[] = [];
   for (let i = 0; i < 4; i++) {
     const a = corners[i];
     const b = corners[(i + 1) % 4];
     const sa = side(a);
     const sb = side(b);
-    (sa >= 0 ? ground : skyPart).push(a);
+    if (sa >= 0) ground.push(a);
     if (sa >= 0 !== sb >= 0) {
       const t = sa / (sa - sb);
-      const x = { x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) };
-      ground.push(x);
-      skyPart.push(x);
+      ground.push({ x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) });
     }
-  }
-  if (skyPart.length >= 3) {
-    ctx.fillStyle = sky;
-    ctx.beginPath();
-    skyPart.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
-    ctx.closePath();
-    ctx.fill();
   }
   if (ground.length >= 3) {
     const g = ctx.createLinearGradient(hc.x, hc.y, hc.x + nx * reach, hc.y + ny * reach);

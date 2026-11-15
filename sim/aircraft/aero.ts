@@ -143,7 +143,13 @@ export function configAero(p: AircraftProfile, confPos: number, mach: number): A
     nzMin: b.nzMin,
     nzMax: b.nzMax,
     thetaMax: b.thetaMax,
-    vfeKt: b.vfeKt,
+    // In transit the placard moves with the slats and flaps from one
+    // configuration's to the next (VMO standing in for the clean
+    // configuration's), so VMAX and the overspeed warning follow the
+    // surfaces instead of jumping as they arrive (decided 15 Nov 2026, the
+    // user; the FAC holds the more restrictive one until the surfaces
+    // arrive).
+    vfeKt: f > 0 ? lerp(a.vfeKt ?? p.vmoKt, b.vfeKt ?? p.vmoKt) : a.vfeKt,
   };
 }
 

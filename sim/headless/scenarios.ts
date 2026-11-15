@@ -9,7 +9,8 @@ import { A320CEO_CFM56 } from "../aircraft/profiles/a320ceo-cfm56";
 import { characteristicSpeeds } from "../aircraft/speeds";
 import { A350_900 } from "../aircraft/profiles/a350-900";
 import type { AircraftState } from "../aircraft/state";
-import { activateApproach, initialAutoflight, type AutoflightContext } from "../autoflight/autoflight";
+import { AF_CONTROLS, activateApproach, initialAutoflight, type AutoflightContext } from "../autoflight/autoflight";
+import type { Command } from "../content/schema";
 import { vappTargetKt } from "../autoflight/laws";
 import type { AutoflightState, PerfData } from "../autoflight/types";
 import { D2R, FT_TO_M, M_TO_FT, MS_TO_FPM, MS_TO_KT, NM_TO_M, PHYS, R2D } from "../units";
@@ -254,6 +255,25 @@ export function gameAutoflight(start?: GameStart): { af: AutoflightState; ctx: A
     af: { ...af, fd1: false, fd2: false },
     ctx: { perf, env: { groundElevM: defaultILS.thresholdElevation_m }, ils: defaultILS },
   };
+}
+
+// The game's FD pushbutton (EFIS control panel, decided 15 Nov 2026, the
+// user: FD and LS pushbuttons that work). The game has no FCU, so it pushes
+// for the pilot what the FCU would: on, the flight directors in HDG-V/S
+// (their bars; the bird gives way to them, as in a go-around), the basic
+// modes, and APPR armed for the ILS; off, both FDs off and back to TRK-FPA
+// and the bird, flown raw data.
+export function gameFdCommands(af: AutoflightState): Command[] {
+  const on = af.fd1 || af.fd2;
+  const fds: Command[] = [];
+  if (af.fd1 === on) fds.push({ press: AF_CONTROLS.FD1 });
+  if (af.fd2 === on) fds.push({ press: AF_CONTROLS.FD2 });
+  if (on) return af.fcu.trkFpa ? fds : [...fds, { press: AF_CONTROLS.TRK_FPA }];
+  return [
+    ...(af.fcu.trkFpa ? [{ press: AF_CONTROLS.TRK_FPA } as Command] : []),
+    ...fds,
+    ...(af.locArmed && af.gsArmed ? [] : [{ press: AF_CONTROLS.APPR } as Command]),
+  ];
 }
 
 const a350IlsHandsOff: Scenario = (() => {

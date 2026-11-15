@@ -43,7 +43,7 @@ export function overspeedWarning(p: AircraftProfile, s: AircraftState, wasOn: bo
   const mach2 = (v: number) => `.${Math.round(v * 100)}`;
   const over: OverspeedLimit[] = [];
   const vfe = s.confPos > 0 ? configAero(p, s.confPos, mach).vfeKt : undefined;
-  if (vfe !== undefined && casKt > vfe + kt) over.push({ limit: "VFE", value: `${vfe}`, kt: vfe });
+  if (vfe !== undefined && casKt > vfe + kt) over.push({ limit: "VFE", value: `${Math.round(vfe)}`, kt: vfe });
   const g = p.gear;
   if (g && s.gearPos > 0 && (casKt > g.vleKt + kt || mach > g.mle + m)) {
     over.push({ limit: "VLE", value: `${g.vleKt}/${mach2(g.mle)}`, kt: g.vleKt });
