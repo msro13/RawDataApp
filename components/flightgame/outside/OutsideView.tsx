@@ -19,6 +19,7 @@ const poseOf = (v: PfdLive): OutsidePose => ({
   northM: v.northM,
   eastM: v.eastM,
   heightFt: v.altFt,
+  eyeFt: v.eyeFt >= 0 ? v.eyeFt : undefined,
   headingDeg: v.headingDeg,
   pitchDeg: v.pitchDeg,
   bankDeg: v.bankDeg,

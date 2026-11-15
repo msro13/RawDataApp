@@ -99,12 +99,14 @@ export type IlsGeometry = {
   gsDeg: number;
 };
 
-export function ilsGeometry(s: AircraftState, ils: RunwayILS): IlsGeometry {
+// antennaUpM: the glideslope antenna's height over the CG (the beam is the
+// antenna's; 0: the CG's).
+export function ilsGeometry(s: AircraftState, ils: RunwayILS, antennaUpM = 0): IlsGeometry {
   const { along_m, cross_m } = runwayFrame(s, ils);
   const along = Math.max(along_m, 1);
   const desiredM =
     ils.thresholdElevation_m + Math.tan(ils.glidePathDeg * D2R) * Math.max(along_m, 0) + ils.tch_m;
-  const heightErrM = desiredM - -s.z;
+  const heightErrM = desiredM - (-s.z + antennaUpM);
   return {
     crossM: cross_m,
     alongM: along_m,

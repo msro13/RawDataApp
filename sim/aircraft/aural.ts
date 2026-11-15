@@ -15,7 +15,7 @@
 import { MS_TO_FPM, MS_TO_KT, R2D } from "../units";
 import { tasToCas } from "../world/atmosphere";
 import { computeILSAndBird, defaultILS, type RunwayILS } from "../world/ils";
-import { radioHeightFt } from "./gear";
+import { ilsAntennaUpM, radioHeightFt } from "./gear";
 import type { AircraftProfile } from "./profile";
 import type { AircraftState } from "./state";
 import { verticalSpeed } from "./kinematics";
@@ -135,7 +135,7 @@ export function auralStep(
   const pullUp = mode1 && -vsFpm > pullUpLimit(h);
   const sinkRate = mode1 && !pullUp && -vsFpm > sinkRateLimit(h);
   const tooLowGear = airborne && h < 500 && s.gearPos < 1 && casKt < 190 && vsFpm <= 0;
-  const loc = computeILSAndBird(s, ils, ils.runwayCourseRad * R2D);
+  const loc = computeILSAndBird(s, ils, ils.runwayCourseRad * R2D, ilsAntennaUpM(p, s));
   const gsDots = loc.gsDeg / GS_DOT_DEG; // positive below the glideslope
   const mode5 = airborne && s.gearDown && loc.gsValid && Math.abs(loc.locDeg) < 2.5 && h >= 30 && h <= 1000;
   const hard = mode5 && h < 300 && gsDots > 2;

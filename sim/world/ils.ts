@@ -45,12 +45,15 @@ export function normLoc(locDeg: number): number {
   return Math.max(-1.1, Math.min(1.1, locDeg / 2.5));
 }
 
+// antennaUpM: the glideslope antenna's height over the CG (the deviation is
+// the antenna's; 0: the CG's).
 export function gsErrorDeg(
   ac: AircraftState,
   ils: RunwayILS,
-  along_m: number
+  along_m: number,
+  antennaUpM = 0
 ): number {
-  const acAltAgl_m = -ac.z - ils.thresholdElevation_m;
+  const acAltAgl_m = -ac.z - ils.thresholdElevation_m + antennaUpM;
   const gpRad = (ils.glidePathDeg * Math.PI) / 180;
   const desiredAlt_m = Math.tan(gpRad) * Math.max(along_m, 0) + ils.tch_m;
   const error_m = desiredAlt_m - acAltAgl_m; // Positive if desired > current (ie glideslope is above us, fly up -> positive error -> gsNorm > 0)
@@ -74,11 +77,12 @@ export function normalize180(deg: number): number {
 export function computeILSAndBird(
   ac: AircraftState,
   ils: RunwayILS,
-  selectedTrackDeg: number
+  selectedTrackDeg: number,
+  antennaUpM = 0
 ) {
   const { along_m, cross_m } = runwayFrame(ac, ils);
   const locDeg = locErrorDeg(along_m, cross_m);
-  const gsDeg = gsErrorDeg(ac, ils, along_m);
+  const gsDeg = gsErrorDeg(ac, ils, along_m, antennaUpM);
   const locNorm = normLoc(locDeg);
   const gsNorm = normGs(gsDeg);
   const fpaDeg = flightPathAngleDeg(ac);

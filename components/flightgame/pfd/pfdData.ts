@@ -5,7 +5,7 @@ import {
   speedTapeSpeeds,
 } from "@/sim/aircraft/integrator";
 import { GAME_DH_FT } from "@/sim/aircraft/aural";
-import { radioHeightFt, tailStrikeLimit } from "@/sim/aircraft/gear";
+import { eyeUpM, ilsAntennaUpM, radioHeightFt, tailStrikeLimit } from "@/sim/aircraft/gear";
 import { driftAngle, groundTrack, verticalSpeed } from "@/sim/aircraft/kinematics";
 import { FLAPS_LEVER_CONF, type AircraftProfile } from "@/sim/aircraft/profile";
 import type { AircraftState } from "@/sim/aircraft/state";
@@ -17,7 +17,7 @@ import { fma } from "@/sim/autoflight/fma";
 import type { PerfData } from "@/sim/autoflight/types";
 
 import type { FmaBoxes } from "./FMA";
-import { NO_RA, type PfdLive } from "./live";
+import { NO_EYE, NO_RA, type PfdLive } from "./live";
 
 export { dhFlag, raReadout } from "./raReadout";
 import type { PFDData } from "./PFD";
@@ -34,7 +34,7 @@ export function pfdData(
   const vCAS = tasToCas(s.vTAS, altM);
   const vsMs = verticalSpeed(s);
 
-  const ilsData = computeILSAndBird(s, ils, ils.runwayCourseRad * R2D);
+  const ilsData = computeILSAndBird(s, ils, ils.runwayCourseRad * R2D, ilsAntennaUpM(p, s));
   const altFt = altM * M_TO_FT;
 
   return {
@@ -87,6 +87,7 @@ function radioAltimeterData(p: AircraftProfile, s: AircraftState, ils: RunwayILS
 export function pfdLive(s: AircraftState, headingDeg: number, out?: AutoflightOutput, p?: AircraftProfile): PfdLive {
   const bars = out && fdBars(out);
   const raFt = p?.landingGear ? radioHeightFt(p, s, 0) : null;
+  const eyeM = p ? eyeUpM(p, s) : null;
   return {
     pitchDeg: s.theta * R2D,
     bankDeg: s.phi * R2D,
@@ -101,6 +102,7 @@ export function pfdLive(s: AircraftState, headingDeg: number, out?: AutoflightOu
     northM: s.x,
     eastM: s.y,
     raFt: raFt ?? NO_RA,
+    eyeFt: eyeM === null ? NO_EYE : (-s.z + eyeM) * M_TO_FT,
   };
 }
 

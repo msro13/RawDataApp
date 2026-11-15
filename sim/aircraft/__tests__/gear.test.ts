@@ -6,7 +6,9 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { D2R, FT_TO_M, M_TO_FT, MS_TO_FPM, PHYS, R2D } from "../../units";
 import {
+  eyeUpM,
   groundEffect,
+  ilsAntennaUpM,
   mainFreeHeight,
   noseDownPitch,
   radioAltimeters,
@@ -69,6 +71,15 @@ describe("A320 landing gear and radio altimeters", () => {
     // 1/8 ft steps; nothing beyond 45° of pitch.
     assert.equal(ra1! * 8, Math.round(ra1! * 8));
     assert.deepEqual(radioAltimeters(G, hCg, 50 * D2R, 0), [null, null]);
+  });
+
+  it("over the threshold on the glideslope: ILS antenna 50 ft, main gear 37 ft, eyes 56 ft (FCOM, 4° of pitch)", () => {
+    const pose = { theta: 4 * D2R, phi: 0 };
+    const hCg = 50 * FT_TO_M - ilsAntennaUpM(P, pose);
+    const wheels = (hCg - mainFreeHeight(G, pose.theta, 0)) * M_TO_FT;
+    const eyes = (hCg + eyeUpM(P, pose)!) * M_TO_FT;
+    assert.ok(Math.abs(wheels - 37) < 0.5, `main gear ${wheels.toFixed(1)} ft`);
+    assert.ok(Math.abs(eyes - 56) < 0.5, `eyes ${eyes.toFixed(1)} ft`);
   });
 
   it("strikes its tail at 13.5° with the shock absorbers extended, 11.7° compressed (FCOM)", () => {

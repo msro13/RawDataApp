@@ -1,7 +1,7 @@
 // Scenarios the headless runner knows. The A320 EGKK → EGSS session joins
 // this list once its content exists; until then the flight game's ILS start
 // exercises the pipeline.
-import { radioHeightOr } from "../aircraft/gear";
+import { ilsAntennaUpM, radioHeightOr } from "../aircraft/gear";
 import { initialState, trimState } from "../aircraft/integrator";
 import { driftAngle, flightPathAngle, groundSpeed, groundTrack, verticalSpeed } from "../aircraft/kinematics";
 import type { ConfId } from "../aircraft/profile";
@@ -150,8 +150,10 @@ export function gameStartPlan(start: GameStart): GameStartPlan {
     conf,
     gearDown,
   }).state;
+  // On the glideslope, its antenna is on the beam (the CG under it).
   const state: AircraftState = {
     ...trimmed,
+    ...(onGlideslope ? { z: trimmed.z + ilsAntennaUpM(p, trimmed) } : {}),
     x: ix - Math.cos(track) * lead,
     y: iy - Math.sin(track) * lead,
     // Ground spoilers armed with the gear down (SOP p.538); autobrake set
@@ -388,7 +390,7 @@ function gameApproach(o: { id: string; title: string; wind?: WindSetting; seed?:
         const thrust = cas > 70 ? -1 : cas > 20 ? -0.02 : 0;
         return { stickX: 0, stickY: 0, thrust, flapsLever: flaps, gearDown: true, speedbrakeLever: 0 };
       }
-      const h = heightFt(s); // the glide path is the CG's
+      const h = heightFt(s) + ilsAntennaUpM(P, s) * M_TO_FT; // the glide path is the ILS antenna's
       const ra = raFt(s); // the flare and the retard on the radio altimeter
       const path = pathFt(s);
       if (!onPath && h >= path) onPath = true;

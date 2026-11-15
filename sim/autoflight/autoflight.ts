@@ -5,7 +5,7 @@
 //
 // The crew acts only through commands (sim/content/schema.ts): FCU knobs
 // ({ fcu, action, value }) and pushbuttons ({ press: control id }).
-import { radioHeightOr } from "../aircraft/gear";
+import { ilsAntennaUpM, radioHeightOr } from "../aircraft/gear";
 import { DETENT } from "../aircraft/engines";
 import type { Env } from "../aircraft/integrator";
 import type { AircraftProfile } from "../aircraft/profile";
@@ -154,7 +154,7 @@ function derive(p: AircraftProfile, s: AircraftState, ctx: AutoflightContext): D
     vsFpm: s.vTAS * Math.sin(s.gamma) * MS_TO_FPM,
     headingDeg: ((s.psi * R2D) % 360 + 360) % 360,
     speeds: characteristicSpeeds(p, s, ctx.perf.v2Kt),
-    ils: ctx.ils ? ilsGeometry(s, ctx.ils) : undefined,
+    ils: ctx.ils ? ilsGeometry(s, ctx.ils, ilsAntennaUpM(p, s)) : undefined,
     towerHeadwindKt: towerHeadwindKt(ctx),
   };
 }

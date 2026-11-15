@@ -296,6 +296,14 @@ export const A320CEO_CFM56: AircraftProfile = {
     derotationDegS: 1.5, // estimate
     derotationMaxDegS: 4, // estimate
     spanM: 34.1, // A320ceo with wingtip fences
+    // FCOM PRO-NOR-SOP-19 p.562 (3° ILS, 4° of pitch): the ILS antenna at
+    // 50 ft over the threshold with the main gear at 37 ft, the pilots'
+    // eyes at 56 ft. With the main wheels 3.09 m below the CG at 4°, the
+    // antenna is 0.88 m above the CG and the eyes 2.71 m; how far ahead
+    // they are is an estimate (the antenna in the radome, the eyes in the
+    // cockpit), which only sets how they rise and fall with the pitch.
+    ilsAntenna: { fwdM: 17, aboveM: -0.31 },
+    eye: { fwdM: 15.5, aboveM: 1.63 },
     // A32NX: RA 1 antennas 9.89 and 9.19 m behind the CG, RA 2 11.27 and
     // 11.96 m, all 1.8 m above the ground at rest; cables 22.4 and 21.4 ft;
     // installation delay 57 ft.
