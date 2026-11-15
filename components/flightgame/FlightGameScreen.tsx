@@ -49,7 +49,20 @@ import { ceilingWeather, parseCeiling, parseVisibility, visibilityPreset } from 
 import { lerpLive, unwrapDeg, type PfdLive } from "@/components/flightgame/pfd/live";
 import PFD, { PFD_SILL, pfdFrame, type PFDData } from "@/components/flightgame/pfd/PFD";
 import { useGameLoop } from "@/components/flightgame/useGameLoop";
-import { gearFeel } from "@/components/flightgame/haptics";
+import { detent, gearFeel } from "@/components/flightgame/haptics";
+import { landingBestStore, noteLandingScore } from "@/components/flightgame/landing/best";
+import { Countdown, ReportCard } from "@/components/flightgame/landing/LandingOverlay";
+import {
+  LANDING_GAME,
+  RECORD_INIT,
+  landingGameAutoflight,
+  landingGameStart,
+  landingReport,
+  recordStep,
+  reportDue,
+  type LandingRecord,
+  type LandingReport,
+} from "@/sim/game/landing";
 import { autoflightData, dhFlag, pfdData, pfdLive, type FmaMemory } from "@/components/flightgame/pfd/pfdData";
 import { useGameSound } from "@/components/flightgame/sound/useGameSound";
 import { COLORS, PFD_FONT, UI } from "@/components/flightgame/theme";
@@ -227,6 +240,7 @@ type StartParams = {
   ceil?: string; // the ceiling in feet, or "none"; the visibility follows it
   sens?: string;
   inset?: string; // the web preview of a phone's layout, see previewInsets
+  mode?: string; // "landing": the landing game (sim/game/landing.ts)
 };
 const TURBULENCE: Turbulence[] = ["NONE", "LIGHT", "MODERATE"];
 
@@ -269,25 +283,40 @@ export default function FlightGameScreen() {
   // The start chosen on the setup screen; without one, level at 3,000 ft on
   // the localizer, clean (headless twin: a320-game-approach). Ground
   // spoilers armed and autobrake LO either way.
-  const { dist, angle, side, wind, turb, vis, ceil, sens, inset } = useLocalSearchParams<StartParams>();
+  const { dist, angle, side, wind, turb, vis, ceil, sens, inset, mode } = useLocalSearchParams<StartParams>();
+  // The landing game: 2 NM, calm and clear, the A/THR on VAPP, a countdown
+  // to start and a report after the touchdown.
+  const landing = mode === "landing";
   const safeArea = useSafeAreaInsets();
   const insets = useMemo(() => ({ ...safeArea, ...previewInsets(inset) }), [safeArea, inset]);
   // The cloud base and the visibility the windshield shows.
   const outsideWeather = useMemo(() => {
+    if (landing) return ceilingWeather(null);
     const ceiling = parseCeiling(ceil);
     if (ceiling !== undefined) return ceilingWeather(ceiling);
     const p = visibilityPreset(parseVisibility(vis));
     return { cloudBaseFt: p.cloudBaseFt, visibilityM: p.visibilityM };
-  }, [ceil, vis]);
-  const start = useMemo(() => parseStart({ dist, angle, side, wind, turb }), [dist, angle, side, wind, turb]);
+  }, [ceil, vis, landing]);
+  const start = useMemo(
+    () => (landing ? LANDING_GAME : parseStart({ dist, angle, side, wind, turb })),
+    [landing, dist, angle, side, wind, turb]
+  );
+  const startState = useCallback(() => (landing ? landingGameStart(AIRCRAFT) : flightGameStart(start)), [landing, start]);
   const travelScale = TRAVEL_SCALE[parseSensitivity(sens)];
-  const [first] = useState(() => flightGameStart(start));
+  const [first] = useState(startState);
   // The state the levers were set up for, at the start and on reset.
   const [lastStart, setLastStart] = useState(first);
   const stateRef = useRef<AircraftState>(first);
   const headingRef = useRef(first.psi * R2D); // unwrapped
   // The autoflight: a raw-data approach until TOGA starts a go-around.
-  const autoflight = useMemo(() => gameAutoflight(start), [start]);
+  const autoflight = useMemo(() => (landing ? landingGameAutoflight() : gameAutoflight(start)), [landing, start]);
+  // The landing game: the countdown (3, 2, 1, then 0 for GO; null when
+  // done), the touchdown's record, the report and the best before it.
+  const [count, setCount] = useState<number | null>(landing ? 3 : null);
+  const recordRef = useRef<LandingRecord>(RECORD_INIT);
+  const reportedRef = useRef(false); // steps can run on until the screen stops them
+  const [report, setReport] = useState<{ report: LandingReport; best: number | null; newBest: boolean } | null>(null);
+  const flying = !landing || ((count === null || count === 0) && report === null);
   const afRef = useRef<AutoflightOutput>({ af: autoflight.af });
   // The EFIS panel's FD pushbutton's presses, for the next step; its LS
   // pushbutton (the PFD's LS scales, on at the start, raw data).
@@ -327,7 +356,14 @@ export default function FlightGameScreen() {
   const frameCountRef = useRef(0);
   const soundCountRef = useRef(0);
   const [muted, setMuted] = useState(false);
-  const { update: updateSound, reset: resetSound } = useGameSound(AIRCRAFT, muted);
+  const { update: updateSound, reset: resetSound, beep } = useGameSound(AIRCRAFT, muted);
+  useEffect(() => {
+    if (count === null) return;
+    beep(count === 0);
+    detent(count === 0);
+    const t = setTimeout(() => setCount(count === 0 ? null : count - 1), count === 0 ? 800 : 1000);
+    return () => clearTimeout(t);
+  }, [count, beep]);
 
   const [hud, setHud] = useState<Hud>(
     () => hudOf(first, first.psi * R2D, 0, { n: first.windN, e: first.windE }, route, { af: autoflight.af }, autoflight.ctx, null, null, 0).hud
@@ -400,6 +436,23 @@ export default function FlightGameScreen() {
       timeRef.current += dt;
       // The wheels meeting the runway, felt: harder landings, stronger.
       gearFeel(before, stateRef.current, dt);
+      if (landing) {
+        const r = recordStep(recordRef.current, before, stateRef.current, dt, {
+          p: AIRCRAFT,
+          vappKt: autoflight.ctx.perf.vappKt,
+        });
+        recordRef.current = r;
+        if (reportDue(r) && !reportedRef.current) {
+          reportedRef.current = true;
+          const rep = landingReport(r);
+          if (rep) {
+            const best = landingBestStore.get()?.score ?? null;
+            const newBest = noteLandingScore(rep.score, rep.grade);
+            setReport({ report: rep, best, newBest });
+            resetSound(); // the simulation stops: so do its sounds
+          }
+        }
+      }
       headingRef.current = unwrapDeg(stateRef.current.psi * R2D, headingRef.current);
       const l = liveRef.current;
       l.prev = l.cur;
@@ -441,14 +494,15 @@ export default function FlightGameScreen() {
       if (soundCountRef.current === 0) {
         updateSound(stateRef.current, SOUND_EVERY_N_FRAMES * dt);
       }
-    }, [start, autoflight, route, updateSound]),
+    }, [start, autoflight, route, updateSound, landing, resetSound]),
     useCallback(
       (alpha: number) => {
         const l = liveRef.current;
         live.set(lerpLive(l.prev, l.cur, alpha));
       },
       [live]
-    )
+    ),
+    flying
   );
 
   useEffect(() => {
@@ -457,11 +511,18 @@ export default function FlightGameScreen() {
   }, []);
 
   const onReset = useCallback(() => {
-    const s = flightGameStart(start);
+    const s = startState();
+    if (landing) {
+      recordRef.current = RECORD_INIT;
+      reportedRef.current = false;
+      setReport(null);
+      setCount(3);
+    }
     stateRef.current = s;
     headingRef.current = s.psi * R2D;
     const l = pfdLive(s, headingRef.current, { af: autoflight.af }, AIRCRAFT);
     liveRef.current = { prev: l, cur: l };
+    live.set(l); // the loop may be stopped (the landing game's countdown)
     setLastStart(s);
     afRef.current = { af: autoflight.af };
     commandsRef.current = [];
@@ -481,11 +542,14 @@ export default function FlightGameScreen() {
     setControlsKey((k) => k + 1);
     setHud(hudOf(s, headingRef.current, 0, windRef.current, route, afRef.current, autoflight.ctx, null, null, 0).hud);
     resetSound();
-  }, [start, autoflight, route, resetSound]);
+  }, [startState, landing, autoflight, route, resetSound, live]);
 
   // Back to where the game was opened from; opened by its address (the
   // web), to the Approach tab.
-  const onClose = useCallback(() => (router.canGoBack() ? router.back() : router.replace("/approach")), [router]);
+  const onClose = useCallback(
+    () => (router.canGoBack() ? router.back() : router.replace(landing ? "/home" : "/approach")),
+    [router, landing]
+  );
   const onToggleSound = useCallback(() => setMuted((m) => !m), []);
   // The button waiting for its second tap (CONFIRM_MS).
   const [asking, setAsking] = useState<keyof typeof ASKING | null>(null);
@@ -985,6 +1049,14 @@ export default function FlightGameScreen() {
               </View>
             </View>
           ))}
+        {/* In portrait over the windshield, between the bar and the
+            glareshield, so the instruments stay in view. */}
+        {landing && count !== null && (
+          <Countdown count={count} centreY={isLandscape ? undefined : (insets.top + barH + sillY) / 2} />
+        )}
+        {landing && report && (
+          <ReportCard report={report.report} best={report.best} newBest={report.newBest} onAgain={onReset} onExit={onClose} />
+        )}
       </View>
     </View>
   );

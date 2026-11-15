@@ -61,5 +61,12 @@ export function useGameSound(p: AircraftProfile, muted: boolean) {
     soundRef.current?.reset();
   }, []);
 
-  return { update, reset };
+  const beep = useCallback((go: boolean) => {
+    const sound = soundRef.current;
+    if (!sound) return;
+    sound.resume();
+    sound.beep(go);
+  }, []);
+
+  return { update, reset, beep };
 }

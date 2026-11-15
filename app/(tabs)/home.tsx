@@ -11,6 +11,7 @@ import { initialsOf } from "@/components/tester/CircleButton.types";
 import { seatLine } from "@/components/tester/profile";
 import Sheet from "@/components/tester/Sheet";
 import { useTesterProfile } from "@/components/tester/store";
+import { landingBestStore } from "@/components/flightgame/landing/best";
 
 // The dashboard's first page: who is flying, the next approach, how the
 // procedures practice is going.
@@ -21,6 +22,7 @@ export default function HomeTab() {
   const quizzes = runs.filter((r) => r.kind === "quiz");
   const best = quizzes.length ? Math.max(...quizzes.map(pct)) : null;
   const last = runs.length ? runs[runs.length - 1] : null;
+  const landingBest = landingBestStore.use();
 
   return (
     <Sheet
@@ -43,6 +45,13 @@ export default function HomeTab() {
         title="Fly an approach"
         detail="Set it up in three steps, then hand-fly the A320 ILS 09"
         onPress={() => router.push("/setup")}
+      />
+
+      <ActionCard
+        icon="emoji-events"
+        title="Landing challenge"
+        detail={`2 NM final, calm and clear: land it and get a score${landingBest ? ` · Best ${landingBest.score}` : ""}`}
+        onPress={() => router.push({ pathname: "/flightgame/play", params: { mode: "landing" } })}
       />
 
       <SectionLabel>Procedures practice</SectionLabel>
