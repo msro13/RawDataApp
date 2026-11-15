@@ -57,7 +57,15 @@ export default function OutsideView({ width, height, live, weather, topInset = 0
         ctx,
         width,
         height,
-        { northM: v.northM, eastM: v.eastM, heightFt: v.altFt, headingDeg: v.headingDeg, pitchDeg: v.pitchDeg, bankDeg: v.bankDeg },
+        {
+          northM: v.northM,
+          eastM: v.eastM,
+          heightFt: v.altFt,
+          eyeFt: v.eyeFt >= 0 ? v.eyeFt : undefined,
+          headingDeg: v.headingDeg,
+          pitchDeg: v.pitchDeg,
+          bankDeg: v.bankDeg,
+        },
         weather,
         topInset,
         sill

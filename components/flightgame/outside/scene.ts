@@ -34,6 +34,9 @@ export type OutsidePose = {
   northM: number;
   eastM: number;
   heightFt: number; // above the runway
+  // The pilots' eyes above the runway, where the aircraft's geometry gives
+  // them; without it, EYE_M above heightFt.
+  eyeFt?: number;
   headingDeg: number;
   pitchDeg: number;
   bankDeg: number;
@@ -49,10 +52,14 @@ const H_FOV_DEG = 50; // across the windshield
 // the horizon on the approach, 11° with that centre at its middle: at
 // 200 ft, from 240 m ahead instead of 330 m.
 const LOOK_DOWN_DEG = 5;
-const EYE_M = 4; // the pilots' eyes above the runway on the ground (estimate)
+const EYE_M = 4; // the pilots' eyes above heightFt without the aircraft's geometry (estimate)
 const NEAR_M = 1;
 const RWY_LEN = 3000;
-const RWY_HALF = 22.5;
+// Twice a 45 m runway's width, and everything across it with it: the
+// markings, the threshold, edge and approach lights, the PAPI's place
+// (decided 15 Nov 2026, the user: the runway double the width).
+const WIDE = 2;
+const RWY_HALF = 22.5 * WIDE;
 const SEGMENT_M = 100; // the runway drawn in pieces, each fogged by its distance
 const PAPI_A = 300; // along the runway, by the aiming point
 const PAPI_DEG = [3.5, 3 + 1 / 6, 2 + 5 / 6, 2.5]; // inner to outer: white above
@@ -78,10 +85,13 @@ export const lightShown = (left: number) => Math.max(0, (left ** (1 / DISPLAY_GA
 type Kind = "runway" | "marking";
 const RUNWAY_QUADS: [a0: number, a1: number, r0: number, r1: number, kind: Kind][] = (() => {
   const q: [number, number, number, number, Kind][] = [];
+  // Across the runway, in a 45 m runway's metres.
+  const add = (a0: number, a1: number, r0: number, r1: number) => q.push([a0, a1, r0 * WIDE, r1 * WIDE, "marking"]);
   for (let a = 0; a < RWY_LEN; a += SEGMENT_M) q.push([a, a + SEGMENT_M + 0.5, -RWY_HALF, RWY_HALF, "runway"]);
   for (let k = 0; k < 6; k++) {
     const r = 3 + 3.6 * k;
-    q.push([6, 36, r - 0.9, r + 0.9, "marking"], [6, 36, -r - 0.9, -r + 0.9, "marking"]);
+    add(6, 36, r - 0.9, r + 0.9);
+    add(6, 36, -r - 0.9, -r + 0.9);
   }
   for (const [a, n] of [
     [150, 3],
@@ -92,11 +102,13 @@ const RUNWAY_QUADS: [a0: number, a1: number, r0: number, r1: number, kind: Kind]
   ]) {
     for (let k = 0; k < n; k++) {
       const r = 4 + 3 * k;
-      q.push([a, a + 22.5, r, r + 1.8, "marking"], [a, a + 22.5, -r - 1.8, -r, "marking"]);
+      add(a, a + 22.5, r, r + 1.8);
+      add(a, a + 22.5, -r - 1.8, -r);
     }
   }
-  q.push([400, 460, 6, 12, "marking"], [400, 460, -12, -6, "marking"]);
-  for (let a = 120; a < RWY_LEN - 60; a += 50) q.push([a, a + 30, -0.45, 0.45, "marking"]);
+  add(400, 460, 6, 12);
+  add(400, 460, -12, -6);
+  for (let a = 120; a < RWY_LEN - 60; a += 50) add(a, a + 30, -0.45, 0.45);
   return q;
 })();
 
@@ -107,9 +119,9 @@ type LightColour = "white" | "green" | "red";
 type Light = [a: number, r: number, colour: LightColour];
 const LIGHTS: Light[] = (() => {
   const l: Light[] = [];
-  for (let k = 1; k <= 30; k++) for (let r = -2; r <= 2; r++) l.push([-30 * k, r, "white"]);
-  for (let r = -15; r <= 15; r += 1.5) if (Math.abs(r) > 2.5) l.push([-300, r, "white"]);
-  for (let r = -RWY_HALF; r <= RWY_HALF + 0.1; r += 3) l.push([0, r, "green"]);
+  for (let k = 1; k <= 30; k++) for (let r = -2; r <= 2; r++) l.push([-30 * k, r * WIDE, "white"]);
+  for (let r = -15; r <= 15; r += 1.5) if (Math.abs(r) > 2.5) l.push([-300, r * WIDE, "white"]);
+  for (let r = -RWY_HALF; r <= RWY_HALF + 0.1; r += 3 * WIDE) l.push([0, r, "green"]);
   for (let a = 60; a <= RWY_LEN; a += 60) l.push([a, -RWY_HALF - 1, "white"], [a, RWY_HALF + 1, "white"]);
   return l;
 })();
@@ -164,14 +176,14 @@ export function drawScene(
   const edge = sillOutline(w, sill);
   const along = () => {
     ctx.beginPath();
-    edge.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+    traceRounded(ctx, edge);
   };
   ctx.clearRect(0, 0, w, h);
   ctx.save();
   ctx.beginPath();
   ctx.moveTo(0, 0);
   ctx.lineTo(w, 0);
-  for (let i = edge.length - 1; i >= 0; i--) ctx.lineTo(edge[i][0], edge[i][1]);
+  traceRounded(ctx, [...edge].reverse(), true);
   ctx.closePath();
   ctx.clip();
   paintScene(ctx, w, h, pose, weather, topInset, ils);
@@ -189,6 +201,29 @@ export function drawScene(
   ctx.lineWidth = 2;
   along();
   ctx.stroke();
+}
+
+// The glareshield edge's bends are rounded (decided 15 Nov 2026, the user:
+// the corners over the PFD rounded), each by up to this radius.
+export const SILL_CORNER_R = 16;
+
+// The edge's corners as a path, each bend rounded (an arc tangent to both
+// sides, no larger than half the shorter side); `join`: continue the path
+// already begun instead of starting one.
+function traceRounded(ctx: CanvasRenderingContext2D, pts: [number, number][], join = false) {
+  pts.forEach(([x, y], i) => {
+    if (i === 0) {
+      if (join) ctx.lineTo(x, y);
+      else ctx.moveTo(x, y);
+    } else if (i === pts.length - 1) {
+      ctx.lineTo(x, y);
+    } else {
+      const [px, py] = pts[i - 1];
+      const [nx, ny] = pts[i + 1];
+      const r = Math.min(SILL_CORNER_R, Math.hypot(x - px, y - py) / 2, Math.hypot(nx - x, ny - y) / 2);
+      ctx.arcTo(x, y, nx, ny, r);
+    }
+  });
 }
 
 // The scene on the whole canvas, the window's top edge (level with the
@@ -220,7 +255,7 @@ function paintScene(
   const [sth, cth] = [Math.sin(pose.pitchDeg * D2R), Math.cos(pose.pitchDeg * D2R)];
   const [sph, cph] = [Math.sin(pose.bankDeg * D2R), Math.cos(pose.bankDeg * D2R)];
   const [sdl, cdl] = [Math.sin(LOOK_DOWN_DEG * D2R), Math.cos(LOOK_DOWN_DEG * D2R)];
-  const eyeH = Math.max(0, pose.heightFt * FT) + EYE_M;
+  const eyeH = pose.eyeFt !== undefined ? Math.max(0.5, pose.eyeFt * FT) : Math.max(0, pose.heightFt * FT) + EYE_M;
   // A point (m north, east, up) in the camera's axes: heading, pitch and
   // bank in turn, then the look down.
   const cam = (n: number, e: number, up: number): V3 => {
@@ -288,28 +323,22 @@ function paintScene(
   sky.addColorStop(0, horizonColour);
   sky.addColorStop(overcast ? 0.25 : 0.6, overcast ? C.overcast : mix(C.skyHorizon, C.skyTop, 0.6));
   sky.addColorStop(1, overcast ? C.overcast : C.skyTop);
-  // The screen cut along the horizon: each side painted once.
+  // The sky over the whole canvas, then the ground over it, cut along the
+  // horizon: painted as two shapes meeting there, the edge they share was
+  // anti-aliased twice and showed as a thin line across the view.
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, w, h);
   const ground: P2[] = [];
-  const skyPart: P2[] = [];
   for (let i = 0; i < 4; i++) {
     const a = corners[i];
     const b = corners[(i + 1) % 4];
     const sa = side(a);
     const sb = side(b);
-    (sa >= 0 ? ground : skyPart).push(a);
+    if (sa >= 0) ground.push(a);
     if (sa >= 0 !== sb >= 0) {
       const t = sa / (sa - sb);
-      const x = { x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) };
-      ground.push(x);
-      skyPart.push(x);
+      ground.push({ x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) });
     }
-  }
-  if (skyPart.length >= 3) {
-    ctx.fillStyle = sky;
-    ctx.beginPath();
-    skyPart.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
-    ctx.closePath();
-    ctx.fill();
   }
   if (ground.length >= 3) {
     const g = ctx.createLinearGradient(hc.x, hc.y, hc.x + nx * reach, hc.y + ny * reach);
@@ -373,7 +402,7 @@ function paintScene(
   // ---- Lights ----
   // The PAPI, left of the runway: each light white seen from above its angle.
   const papi: Light[] = PAPI_DEG.map((deg, i) => {
-    const r = -(RWY_HALF + 15 + 9 * i);
+    const r = -(RWY_HALF + (15 + 9 * i) * WIDE);
     const hd = Math.hypot(ils.thresholdX_m + PAPI_A * dn - r * de - eye.n, ils.thresholdY_m + PAPI_A * de + r * dn - eye.e);
     const elev = Math.atan2(eyeH - 0.5, hd) / D2R;
     return [PAPI_A, r, elev > deg ? "white" : "red"];

@@ -305,6 +305,11 @@ export interface LandingGearSpec {
   derotationDegS: number;
   derotationMaxDegS: number;
   spanM: number; // for ground effect
+  // The glideslope antenna (the ILS's reference: its height is the
+  // threshold crossing height) and the pilots' eyes, ahead of and above the
+  // CG.
+  ilsAntenna: { fwdM: number; aboveM: number };
+  eye: { fwdM: number; aboveM: number };
   // Radio altimeters: transmitting and receiving antennas behind and below
   // the CG, the cable's electric length per antenna.
   radioAltimeters: readonly { txAftM: number; rxAftM: number; belowM: number; cableFt: number }[];

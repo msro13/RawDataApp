@@ -58,8 +58,9 @@ import { groundSpeed } from "@/sim/aircraft/kinematics";
 import { A320CEO_CFM56 } from "@/sim/aircraft/profiles/a320ceo-cfm56";
 import type { AircraftState } from "@/sim/aircraft/state";
 import { overspeedWarning, type OverspeedLimit } from "@/sim/aircraft/warnings";
-import { autoflightStep, type AutoflightContext, type AutoflightOutput } from "@/sim/autoflight/autoflight";
-import { flightGameStart, gameAutoflight, gameStartPlan, type GameStart } from "@/sim/headless/scenarios";
+import { applyCommand, autoflightStep, type AutoflightContext, type AutoflightOutput } from "@/sim/autoflight/autoflight";
+import type { Command } from "@/sim/content/schema";
+import { flightGameStart, gameAutoflight, gameFdCommands, gameStartPlan, type GameStart } from "@/sim/headless/scenarios";
 import { MS_TO_KT, R2D } from "@/sim/units";
 import { defaultILS } from "@/sim/world/ils";
 import { CALM, parseWindText, windAt, windFrom, windInit, windText, type Turbulence, type WindState } from "@/sim/world/wind";
@@ -82,7 +83,7 @@ const RUNWAY_ID = String(Math.round((defaultILS.runwayCourseRad * R2D) / 10)).pa
 const ND_WIND_TAU_S = 3;
 const ND_MODE_NAME: Record<NdMode, string> = { LS: "LS", NAV: "NAV", ARC: "ARC" };
 
-type Hud = { pfd: PFDData; panel: PanelData; nd: NdData };
+type Hud = { pfd: PFDData; panel: PanelData; nd: NdData; fdOn: boolean };
 // What the displays show at time t (s), with the heading unwrapped (see
 // pfd/live.ts); returns the FMA's memory of its modes too (a new one is
 // boxed for 10 s).
@@ -104,6 +105,7 @@ function hudOf(
   return {
     hud: {
       pfd,
+      fdOn: af.af.fd1 || af.af.fd2,
       panel: panelData(AIRCRAFT, s, overspeed),
       nd: {
         gsKt: groundSpeed(s) * MS_TO_KT,
@@ -287,6 +289,14 @@ export default function FlightGameScreen() {
   // The autoflight: a raw-data approach until TOGA starts a go-around.
   const autoflight = useMemo(() => gameAutoflight(start), [start]);
   const afRef = useRef<AutoflightOutput>({ af: autoflight.af });
+  // The EFIS panel's FD pushbutton's presses, for the next step; its LS
+  // pushbutton (the PFD's LS scales, on at the start, raw data).
+  const commandsRef = useRef<Command[]>([]);
+  const [lsOn, setLsOn] = useState(true);
+  const onFd = useCallback(() => {
+    commandsRef.current.push(...gameFdCommands(afRef.current.af));
+  }, []);
+  const onLs = useCallback(() => setLsOn((v) => !v), []);
   const fmaRef = useRef<FmaMemory | null>(null);
   const dhSinceRef = useRef<number | null>(null);
   const overspeedRef = useRef<OverspeedLimit | null>(null);
@@ -353,6 +363,13 @@ export default function FlightGameScreen() {
       const air = windAt(start?.wind ?? CALM, weatherRef.current, stateRef.current, dt);
       weatherRef.current = air.state;
       const stick = stickRef.current;
+      if (commandsRef.current.length > 0) {
+        const pressed = commandsRef.current;
+        commandsRef.current = [];
+        let next = afRef.current.af;
+        for (const c of pressed) next = applyCommand(AIRCRAFT, next, stateRef.current, c, autoflight.ctx);
+        afRef.current = { ...afRef.current, af: next };
+      }
       const af = autoflightStep(
         AIRCRAFT,
         afRef.current.af,
@@ -447,6 +464,7 @@ export default function FlightGameScreen() {
     liveRef.current = { prev: l, cur: l };
     setLastStart(s);
     afRef.current = { af: autoflight.af };
+    commandsRef.current = [];
     fmaRef.current = null;
     dhSinceRef.current = null;
     overspeedRef.current = null;
@@ -814,6 +832,7 @@ export default function FlightGameScreen() {
       height={pfdH}
       layoutHeight={phone ? pfdH + bandH : undefined}
       data={hud.pfd}
+      ls={lsOn}
       live={live}
       leverMct={AIRCRAFT.leverMct}
       corner={barH > 0 ? undefined : sideBySide ? buttons : corner}
@@ -822,7 +841,9 @@ export default function FlightGameScreen() {
   );
   // The ND in the PFD's box, its EFIS knobs under it; in landscape with no
   // room for both, the buttons between the knobs.
-  const efisH = Math.round(clamp(pfdH * 0.17, 60, 80));
+  // The EFIS panel: room for its knobs at a size to turn (decided 15 Nov
+  // 2026, with the aircraft's knobs and the FD and LS pushbuttons).
+  const efisH = Math.round(clamp(pfdH * 0.2, 70, 92));
   // Portrait: the ND starts below the level part of the glareshield's edge,
   // and lower still where its top lines of text would be under the edge's
   // fall either side (an iPad, where the ND is wider than that level part).
@@ -853,6 +874,10 @@ export default function FlightGameScreen() {
         ranges={ND_RANGES}
         rangeNm={ndRange}
         onRange={setNdRange}
+        fdOn={hud.fdOn}
+        onFd={onFd}
+        lsOn={lsOn}
+        onLs={onLs}
       >
         {barH === 0 && !sideBySide ? corner : null}
       </EfisPanel>

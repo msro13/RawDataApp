@@ -82,6 +82,9 @@ type Props = {
   // The moving parts, set every frame (see live.ts); without it they move
   // with `data`.
   live?: PfdLiveValue;
+  // The EFIS LS pushbutton: the localizer and glideslope scales show (on
+  // unless it says otherwise).
+  ls?: boolean;
   leverMct?: number;
   corner?: React.ReactNode; // drawn in the FMA's right-hand column
   // Lay out as for this taller box and show its top `height`: the scales
@@ -155,7 +158,7 @@ function Shift({ k, dy, children }: { k: number; dy: number; children: React.Rea
   );
 }
 
-export default function PFD({ width, height, data, live, leverMct = A350_900.leverMct, corner, layoutHeight, compactFma }: Props) {
+export default function PFD({ width, height, data, live, ls = true, leverMct = A350_900.leverMct, corner, layoutHeight, compactFma }: Props) {
   const own = useSharedValue(liveOf(data));
   useEffect(() => {
     if (!live) own.set(liveOf(data));
@@ -199,16 +202,18 @@ export default function PFD({ width, height, data, live, leverMct = A350_900.lev
           {data.raFt !== undefined && !data.crashed && (
             <RadioAltitude k={k} raFt={data.raFt} dhFt={data.dhFt} dhShow={data.dhShow ?? false} locY={locY} />
           )}
-          <LsScales
-            k={k}
-            locNorm={data.locNorm}
-            gsNorm={data.gsNorm}
-            locValid={data.locValid}
-            gsValid={data.gsValid}
-            ilsDmeNm={data.ilsDmeNm}
-            dmeShift={dy - lift + dmeDrop}
-            locY={locY}
-          />
+          {ls && (
+            <LsScales
+              k={k}
+              locNorm={data.locNorm}
+              gsNorm={data.gsNorm}
+              locValid={data.locValid}
+              gsValid={data.gsValid}
+              ilsDmeNm={data.ilsDmeNm}
+              dmeShift={dy - lift + dmeDrop}
+              locY={locY}
+            />
+          )}
         </Shift>
         <SpeedTape
           k={k}

@@ -29,9 +29,13 @@ export type PfdLive = {
   // Radio height, ft (the rising ground, the altitude scale's ground
   // reference); NO_RA when there is none.
   raFt: number;
+  // The pilots' eyes above the runway, ft (the windshield's view); NO_EYE
+  // when the profile does not place them.
+  eyeFt: number;
 };
 
 export const NO_RA = 8192;
+export const NO_EYE = -1;
 
 export type PfdLiveValue = SharedValue<PfdLive>;
 
@@ -50,6 +54,7 @@ export function liveOf(d: PFDData): PfdLive {
     northM: 0,
     eastM: 0,
     raFt: d.raFt ?? NO_RA,
+    eyeFt: NO_EYE,
   };
 }
 

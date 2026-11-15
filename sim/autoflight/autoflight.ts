@@ -5,7 +5,7 @@
 //
 // The crew acts only through commands (sim/content/schema.ts): FCU knobs
 // ({ fcu, action, value }) and pushbuttons ({ press: control id }).
-import { radioHeightOr } from "../aircraft/gear";
+import { ilsAntennaUpM, radioHeightOr } from "../aircraft/gear";
 import { DETENT } from "../aircraft/engines";
 import type { Env } from "../aircraft/integrator";
 import type { AircraftProfile } from "../aircraft/profile";
@@ -154,7 +154,7 @@ function derive(p: AircraftProfile, s: AircraftState, ctx: AutoflightContext): D
     vsFpm: s.vTAS * Math.sin(s.gamma) * MS_TO_FPM,
     headingDeg: ((s.psi * R2D) % 360 + 360) % 360,
     speeds: characteristicSpeeds(p, s, ctx.perf.v2Kt),
-    ils: ctx.ils ? ilsGeometry(s, ctx.ils) : undefined,
+    ils: ctx.ils ? ilsGeometry(s, ctx.ils, ilsAntennaUpM(p, s)) : undefined,
     towerHeadwindKt: towerHeadwindKt(ctx),
   };
 }
@@ -371,11 +371,26 @@ export function applyCommand(
         break;
       }
       case AF_CONTROLS.FD1:
-        af.fd1 = !af.fd1;
+      case AF_CONTROLS.FD2: {
+        const wasGuiding = apEngaged(af) || fdOn(af);
+        if (cmd.press === AF_CONTROLS.FD1) af.fd1 = !af.fd1;
+        else af.fd2 = !af.fd2;
+        // An FD switched on with no AP or FD engaged engages the basic
+        // modes, at the current vertical speed (or path) and heading (or
+        // track).
+        if (!wasGuiding && fdOn(af)) {
+          if (af.vertical === null) {
+            af.vertical = fcu.trkFpa ? "FPA" : "V/S";
+            fcu.vsFpm = round(d.vsFpm, 100);
+            fcu.fpaDeg = Math.round(s.gamma * R2D * 10) / 10;
+          }
+          if (af.lateral === null) {
+            af.lateral = fcu.trkFpa ? "TRK" : "HDG";
+            fcu.headingDeg = Math.round(d.headingDeg);
+          }
+        }
         break;
-      case AF_CONTROLS.FD2:
-        af.fd2 = !af.fd2;
-        break;
+      }
       case AF_CONTROLS.SPD_MACH:
         if (fcu.machMode) fcu.speedKt = Math.round(casForMach(s, fcu.mach));
         else fcu.mach = Math.round(d.machNow * 100) / 100;

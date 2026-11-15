@@ -55,6 +55,22 @@ export function tailStrikePitch(g: LandingGearSpec, hCg: number): number {
   return Math.atan2(a, d) + Math.asin(clamp(hCg / r, -1, 1));
 }
 
+// How high a point fwd ahead of and above the CG is over it, m.
+const over = (theta: number, phi: number, fwdM: number, aboveM: number) => -depth(theta, phi, fwdM, 0, -aboveM);
+
+// The glideslope antenna's height over the CG, m: the ILS deviations are
+// the antenna's. None without a gear model (the CG stands in).
+export function ilsAntennaUpM(p: AircraftProfile, s: Pick<AircraftState, "theta" | "phi">): number {
+  const g = p.landingGear;
+  return g ? over(s.theta, s.phi, g.ilsAntenna.fwdM, g.ilsAntenna.aboveM) : 0;
+}
+
+// The pilots' eyes' height over the CG, m; null without a gear model.
+export function eyeUpM(p: AircraftProfile, s: Pick<AircraftState, "theta" | "phi">): number | null {
+  const g = p.landingGear;
+  return g ? over(s.theta, s.phi, g.eye.fwdM, g.eye.aboveM) : null;
+}
+
 // The pitch at which the tail touches with the main shock absorbers fully
 // compressed: the PFD's tail strike limit (FCOM: 11.7°).
 export function tailStrikeLimit(g: LandingGearSpec): number {

@@ -51,6 +51,20 @@ export const UI = {
   hint: "rgba(10, 14, 20, 0.9)", // a first-time hint's pill over a display
 };
 
+// The EFIS control panel under the game's ND, as the A320's (decided 15 Nov
+// 2026, the user's photos): the glareshield's blue-grey, the knobs' cream
+// arc, white legends, and the FD and LS pushbuttons' black faces with
+// their three bars, light green when on.
+export const EFIS = {
+  panel: "#374258",
+  arc: "#efe1b6",
+  legend: "#f4f6f8",
+  face: "#0e1013",
+  faceEdge: "#252b36",
+  barOn: "#b2f07c",
+  barOff: "#8f959d",
+};
+
 // The tester's onboarding and the tabbed dashboard (Home, Fly, Procedures,
 // Profile): iOS's dark system colours, the content on a rounded sheet over
 // black (decided 12 Nov 2026, the user, from a screenshot of a dark app

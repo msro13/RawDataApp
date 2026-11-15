@@ -24,7 +24,8 @@ const SILL: Sill = { y: 229.4, x0: 71.9, x1: 321.1, slope: 0.82, drop: 58.8 };
 type Rect = { x: number; y: number; half: number; alpha: number };
 
 // A 2D context that records the squares filled (the lights: the runway's
-// pieces are polygons) and the whole-canvas fills (the cloud).
+// pieces are polygons) and the whole-canvas fills in a plain colour (the
+// cloud; the sky under everything is a gradient).
 function recorder() {
   const lights: Rect[] = [];
   const washes: { style: unknown; alpha: number }[] = [];
@@ -42,7 +43,9 @@ function recorder() {
         };
       if (key === "fillRect")
         return (_x: number, _y: number, w: number, h: number) => {
-          if (w >= W && h >= H) washes.push({ style: target.fillStyle, alpha: target.globalAlpha as number });
+          if (w >= W && h >= H && typeof target.fillStyle === "string") {
+            washes.push({ style: target.fillStyle, alpha: target.globalAlpha as number });
+          }
         };
       if (key === "createLinearGradient") return () => ({ addColorStop() {} });
       return () => {};
