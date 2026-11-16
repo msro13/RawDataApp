@@ -1,0 +1,264 @@
+// The 3D windshield's textures, painted on canvases when the view opens:
+// no image files to ship or license. Each tiles without a seam (the noise
+// wraps), and is seeded, so the airport looks the same every time.
+import { CanvasTexture, LinearMipmapLinearFilter, RepeatWrapping, SRGBColorSpace, type Texture } from "three";
+
+// A small seeded random number generator (mulberry32).
+export function rng(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// Value noise on a grid `cells` across that wraps, 0..1, smoothly
+// interpolated; summed over `octaves` (each twice as fine, half as strong).
+function noiseField(size: number, cells: number, octaves: number, seed: number): Float32Array {
+  const out = new Float32Array(size * size);
+  let amp = 1;
+  let total = 0;
+  for (let o = 0; o < octaves; o++) {
+    const n = cells << o;
+    const r = rng(seed + o * 101);
+    const grid = new Float32Array(n * n).map(() => r());
+    for (let y = 0; y < size; y++) {
+      const gy = (y / size) * n;
+      const y0 = Math.floor(gy);
+      const ty = gy - y0;
+      const sy = ty * ty * (3 - 2 * ty);
+      for (let x = 0; x < size; x++) {
+        const gx = (x / size) * n;
+        const x0 = Math.floor(gx);
+        const tx = gx - x0;
+        const sx = tx * tx * (3 - 2 * tx);
+        const a = grid[(y0 % n) * n + (x0 % n)];
+        const b = grid[(y0 % n) * n + ((x0 + 1) % n)];
+        const c = grid[((y0 + 1) % n) * n + (x0 % n)];
+        const d = grid[((y0 + 1) % n) * n + ((x0 + 1) % n)];
+        out[y * size + x] += amp * (a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy);
+      }
+    }
+    total += amp;
+    amp /= 2;
+  }
+  for (let i = 0; i < out.length; i++) out[i] /= total;
+  return out;
+}
+
+function canvas(w: number, h: number) {
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  return { c, ctx: c.getContext("2d")! };
+}
+
+function texture(c: HTMLCanvasElement, srgb = true): Texture {
+  const t = new CanvasTexture(c);
+  t.wrapS = t.wrapT = RepeatWrapping;
+  t.minFilter = LinearMipmapLinearFilter;
+  if (srgb) t.colorSpace = SRGBColorSpace;
+  t.needsUpdate = true;
+  return t;
+}
+
+// A colour varied pixel by pixel: rgb × (1 + amount × (noise − ½)), with a
+// grain of `grain` on top.
+function painted(size: number, rgb: [number, number, number], fields: [Float32Array, number][], grain: number, seed: number) {
+  const { c, ctx } = canvas(size, size);
+  const img = ctx.createImageData(size, size);
+  const r = rng(seed);
+  for (let i = 0; i < size * size; i++) {
+    let k = 1 + grain * (r() - 0.5);
+    for (const [f, amount] of fields) k *= 1 + amount * (f[i] - 0.5);
+    img.data[i * 4] = Math.min(255, rgb[0] * k);
+    img.data[i * 4 + 1] = Math.min(255, rgb[1] * k);
+    img.data[i * 4 + 2] = Math.min(255, rgb[2] * k);
+    img.data[i * 4 + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  return { c, ctx };
+}
+
+// Grass, 30 m a tile: tufts and patches, a touch of dry yellow.
+export function grassTexture(): Texture {
+  const size = 512;
+  const { c, ctx } = painted(size, [84, 100, 64], [[noiseField(size, 8, 4, 11), 0.35], [noiseField(size, 64, 2, 12), 0.25]], 0.18, 13);
+  const r = rng(14);
+  for (let i = 0; i < 1400; i++) {
+    const dry = r() < 0.3;
+    ctx.fillStyle = dry ? `rgba(150, 140, 80, ${0.1 + 0.15 * r()})` : `rgba(40, 60, 30, ${0.08 + 0.12 * r()})`;
+    const x = r() * size;
+    const y = r() * size;
+    for (const [dx, dy] of [[0, 0], [-size, 0], [0, -size], [-size, -size]]) ctx.fillRect(x + dx, y + dy, 1 + 2 * r(), 2 + 4 * r());
+  }
+  return texture(c);
+}
+
+// The land beyond the airport, 8 km a tile, as tints round 1 (grey 128 =
+// no change): fields of different crops and fallow, wooded patches.
+export function landTexture(): Texture {
+  const size = 512;
+  const { c, ctx } = canvas(size, size);
+  ctx.fillStyle = "rgb(128, 128, 128)";
+  ctx.fillRect(0, 0, size, size);
+  const r = rng(21);
+  const tints = [
+    [110, 134, 100], // lush
+    [150, 142, 100], // dry grass
+    [168, 132, 100], // ploughed
+    [124, 140, 108],
+    [96, 112, 92], // dark pasture
+    [166, 158, 104], // stubble
+    [128, 128, 128]
+  ];
+  // Fields: rotated quadrilaterals, a few hundred metres across.
+  for (let i = 0; i < 260; i++) {
+    const [tr, tg, tb] = tints[Math.floor(r() * tints.length)];
+    ctx.fillStyle = `rgb(${tr}, ${tg}, ${tb})`;
+    const x = r() * size;
+    const y = r() * size;
+    const w = 8 + r() * 26;
+    const h = 8 + r() * 22;
+    const a = (r() - 0.5) * 0.5;
+    for (const [dx, dy] of [[0, 0], [-size, 0], [0, -size], [-size, -size], [size, 0], [0, size]]) {
+      ctx.save();
+      ctx.translate(x + dx, y + dy);
+      ctx.rotate(a);
+      ctx.fillRect(-w / 2, -h / 2, w, h);
+      ctx.restore();
+    }
+  }
+  // Hedges between them.
+  ctx.strokeStyle = "rgba(70, 90, 60, 0.5)";
+  ctx.lineWidth = 0.8;
+  for (let i = 0; i < 160; i++) {
+    const x = r() * size;
+    const y = r() * size;
+    const a = r() * Math.PI;
+    const l = 10 + r() * 40;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l);
+    ctx.stroke();
+  }
+  // Soften the whole, with a broad variation over it.
+  const img = ctx.getImageData(0, 0, size, size);
+  const broad = noiseField(size, 4, 3, 22);
+  for (let i = 0; i < size * size; i++) {
+    const k = 0.9 + 0.2 * broad[i];
+    for (let j = 0; j < 3; j++) img.data[i * 4 + j] = Math.min(255, img.data[i * 4 + j] * k);
+  }
+  ctx.putImageData(img, 0, 0);
+  return texture(c, false);
+}
+
+// Asphalt, 20 m a tile: fine aggregate, darker and lighter patches.
+export function asphaltTexture(): Texture {
+  const size = 512;
+  const { c } = painted(size, [74, 77, 82], [[noiseField(size, 4, 4, 31), 0.22], [noiseField(size, 128, 1, 32), 0.2]], 0.22, 33);
+  return texture(c);
+}
+
+// Concrete, 20 m a tile: slabs 5 m square with dark joints.
+export function concreteTexture(): Texture {
+  const size = 512;
+  const { c, ctx } = painted(size, [168, 168, 160], [[noiseField(size, 4, 4, 41), 0.16], [noiseField(size, 128, 1, 42), 0.1]], 0.1, 43);
+  ctx.fillStyle = "rgba(60, 60, 55, 0.55)";
+  for (let k = 0; k < 4; k++) {
+    ctx.fillRect(k * 128, 0, 2, size);
+    ctx.fillRect(0, k * 128, size, 2);
+  }
+  return texture(c);
+}
+
+// Rubber from the tyres in the touchdown zone, as alpha: across the runway
+// (u, 24 m) the main gears' tracks either side and the nose gear's down
+// the middle, streaked along it (v).
+export function rubberTexture(): Texture {
+  const w = 128;
+  const h = 512;
+  const { c, ctx } = canvas(w, h);
+  const img = ctx.createImageData(w, h);
+  const streak = noiseField(h, 32, 3, 51);
+  const r = rng(52);
+  const cols = Array.from({ length: w }, () => r());
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const m = (x / w - 0.5) * 24; // metres from the centreline
+      const track = (d: number, s: number) => Math.exp(-((m - d) ** 2) / (2 * s * s));
+      const a = Math.max(track(-3.8, 2.2), track(3.8, 2.2), 0.5 * track(0, 1.2), 0.3 * track(0, 7));
+      // The noise stretched along the runway: streaks.
+      const v = a * (0.4 + 0.6 * streak[Math.floor(y / 8) * h + x * 4]) * (0.75 + 0.5 * cols[x]);
+      img.data[(y * w + x) * 4 + 0] = 20;
+      img.data[(y * w + x) * 4 + 1] = 20;
+      img.data[(y * w + x) * 4 + 2] = 22;
+      img.data[(y * w + x) * 4 + 3] = Math.min(255, 150 * v);
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  return texture(c);
+}
+
+// The runway's designator, white on clear: "09" read from the approach.
+export function designatorTexture(text: string): Texture {
+  const { c, ctx } = canvas(256, 512);
+  ctx.fillStyle = "#ffffff";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = "bold 300px Helvetica, Arial, sans-serif";
+  ctx.save();
+  ctx.translate(128, 256);
+  ctx.scale(0.42, 1.65);
+  ctx.fillText(text, 0, 0);
+  ctx.restore();
+  return texture(c);
+}
+
+// A terminal's front, 40 m a tile across, its height top to bottom: two
+// bands of glass under a fascia, with mullions.
+export function facadeTexture(): Texture {
+  const { c, ctx } = canvas(512, 256);
+  ctx.fillStyle = "#c9ccce";
+  ctx.fillRect(0, 0, 512, 256);
+  for (const [y0, y1] of [
+    [40, 120],
+    [150, 236],
+  ]) {
+    const g = ctx.createLinearGradient(0, y0, 0, y1);
+    g.addColorStop(0, "#5d7486");
+    g.addColorStop(0.5, "#3a4e5e");
+    g.addColorStop(1, "#2a3946");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, y0, 512, y1 - y0);
+    ctx.fillStyle = "rgba(220, 225, 228, 0.9)";
+    for (let x = 0; x < 512; x += 32) ctx.fillRect(x, y0, 3, y1 - y0);
+  }
+  ctx.fillStyle = "#9da3a7";
+  ctx.fillRect(0, 0, 512, 14);
+  return texture(c);
+}
+
+// A hangar's side: corrugated cladding in vertical stripes.
+export function claddingTexture(): Texture {
+  const { c, ctx } = canvas(256, 256);
+  ctx.fillStyle = "#b8bec3";
+  ctx.fillRect(0, 0, 256, 256);
+  for (let x = 0; x < 256; x += 8) {
+    ctx.fillStyle = "rgba(90, 100, 110, 0.18)";
+    ctx.fillRect(x, 0, 3, 256);
+  }
+  ctx.fillStyle = "rgba(60, 70, 80, 0.25)";
+  ctx.fillRect(0, 236, 256, 20);
+  return texture(c);
+}
+
+// The cloud's base, seen from under it, 2 km a tile: tints round 1.
+export function cloudTexture(): Texture {
+  const size = 256;
+  const { c } = painted(size, [128, 128, 128], [[noiseField(size, 4, 5, 61), 0.45], [noiseField(size, 16, 3, 62), 0.25]], 0.02, 63);
+  return texture(c, false);
+}
