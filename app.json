@@ -49,6 +49,7 @@
       "expo-web-browser",
       "expo-video",
       "expo-image",
+      "expo-screen-orientation",
       [
         "expo-sensors",
         {

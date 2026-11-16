@@ -30,6 +30,7 @@ import Sidestick, {
   type SidestickValue,
 } from "@/components/flightgame/controls/Sidestick";
 import SpeedbrakeLever, { speedbrakeLeverHeight } from "@/components/flightgame/controls/SpeedbrakeLever";
+import { lockLandscape } from "@/components/flightgame/controls/orientationLock";
 import TiltPanel from "@/components/flightgame/controls/TiltPanel";
 import { useTilt } from "@/components/flightgame/controls/useTilt";
 import ThrustLever, { thrustLeverHeight } from "@/components/flightgame/controls/ThrustLever";
@@ -434,6 +435,11 @@ export default function FlightGameScreen() {
     setStickChosen((v) => !v);
     detent(true);
   }, [tilt]);
+  // Landscape kept while tilt flies; free again with the stick or on leaving.
+  useEffect(() => {
+    lockLandscape(tiltOn);
+  }, [tiltOn]);
+  useEffect(() => () => lockLandscape(false), []);
   // Neutral at GO.
   useEffect(() => {
     if (count === 0) centreTilt();
