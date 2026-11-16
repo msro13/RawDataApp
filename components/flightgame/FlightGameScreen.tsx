@@ -30,6 +30,9 @@ import Sidestick, {
   type SidestickValue,
 } from "@/components/flightgame/controls/Sidestick";
 import SpeedbrakeLever, { speedbrakeLeverHeight } from "@/components/flightgame/controls/SpeedbrakeLever";
+import { lockLandscape } from "@/components/flightgame/controls/orientationLock";
+import TiltPanel from "@/components/flightgame/controls/TiltPanel";
+import { useTilt } from "@/components/flightgame/controls/useTilt";
 import ThrustLever, { thrustLeverHeight } from "@/components/flightgame/controls/ThrustLever";
 import { EcamStrip, panelData, type PanelData } from "@/components/flightgame/Ecam";
 import EfisPanel from "@/components/flightgame/nd/EfisPanel";
@@ -151,6 +154,18 @@ const PHONE_THRUST_W = 0.31; // of the width
 const PHONE_THRUST_H = 0.92; // of the pedestal height, stretched to it
 const PHONE_LEVERS_H = 0.45; // the lever row, of the pedestal height
 const STICK_MARGIN = 12;
+// Phone landscape (decided 16 Nov 2026, the user: the wide windshield):
+// the windshield across the whole top, the game's bar over its sky as in
+// portrait, this share of the height of it in view under the bar; the PFD
+// centred under it with the ECAM strip below, the glareshield's edge over
+// them falling to the controls either side: the thrust quadrant on the
+// left (the tilt control's buttons beside it), the speedbrake, flaps and
+// gear levers on the right. Tilt flies it; with the on-screen stick
+// instead, the stick's panel lies over the windshield's right side.
+const LAND_VIEW_SHARE = 0.2;
+const LAND_PFD_CAP = 0.44; // of the safe width at most
+const LAND_TILT_W = 76; // the tilt control's column
+const LAND_GAP = 8;
 // iPad: the PFD's share of the height in portrait (at most a square) and
 // of the width in landscape, from the smaller window side upwards.
 const TABLET_MIN = 600;
@@ -267,11 +282,14 @@ function parseStart(p: StartParams): GameStart | undefined {
 // phone's layout, with the windshield under its status bar and the pedestal
 // down to its home indicator, cannot be seen in a browser: `inset=59,34`
 // (top,bottom, in points) on the game's address lays it out for them, to
-// check it and to take its picture. The web only.
-function previewInsets(inset: string | undefined): { top: number; bottom: number } | null {
+// check it and to take its picture; `inset=0,21,59,59` (top,bottom,left,
+// right) a phone in landscape. The web only.
+function previewInsets(inset: string | undefined): { top: number; bottom: number; left?: number; right?: number } | null {
   if (Platform.OS !== "web" || !inset) return null;
-  const [t, b] = inset.split(",").map(Number);
-  return Number.isFinite(t) && Number.isFinite(b) ? { top: clamp(t, 0, 80), bottom: clamp(b, 0, 60) } : null;
+  const [t, b, l, r] = inset.split(",").map(Number);
+  if (!Number.isFinite(t) || !Number.isFinite(b)) return null;
+  const sides = Number.isFinite(l) && Number.isFinite(r) ? { left: clamp(l, 0, 80), right: clamp(r, 0, 80) } : {};
+  return { top: clamp(t, 0, 80), bottom: clamp(b, 0, 60), ...sides };
 }
 
 // Each approach its own gusts and turbulence.
@@ -395,6 +413,37 @@ export default function FlightGameScreen() {
     gearRef.current = down;
     setGearDown(down);
   }, []);
+
+  // The window's shape (the layout below works from these too).
+  const isLandscape = layout.w > layout.h;
+  const W = Math.max(0, layout.w - insets.left - insets.right);
+  const safeH = Math.max(0, layout.h - insets.top - insets.bottom);
+  // iPad (an iOS window at least 600 pt both ways): the same arrangement
+  // with a smaller share for the PFD, a taller ECAM strip with its memos
+  // and a larger sidestick. Narrow windows (Split View) and other
+  // platforms keep the phone layout.
+  const tablet = Platform.OS === "ios" && Math.min(W, safeH) >= TABLET_MIN;
+  const wideL = isLandscape && !tablet; // phone landscape: LAND_VIEW_SHARE
+  // Tilt in phone landscape, unless the stick was chosen; until readings
+  // come (a computer's browser has none), the stick.
+  const [stickChosen, setStickChosen] = useState(false);
+  const tilt = useTilt({ active: wideL && !stickChosen, landscape: true, scale: travelScale, onStick: onStickChange });
+  const tiltOn = wideL && !stickChosen && tilt.ready;
+  const centreTilt = tilt.centre;
+  const onTiltMode = useCallback(() => {
+    if (!tilt.ready) tilt.request();
+    setStickChosen((v) => !v);
+    detent(true);
+  }, [tilt]);
+  // Landscape kept while tilt flies; free again with the stick or on leaving.
+  useEffect(() => {
+    lockLandscape(tiltOn);
+  }, [tiltOn]);
+  useEffect(() => () => lockLandscape(false), []);
+  // Neutral at GO.
+  useEffect(() => {
+    if (count === 0) centreTilt();
+  }, [count, centreTilt]);
 
   useGameLoop(
     useCallback((dt: number) => {
@@ -544,7 +593,8 @@ export default function FlightGameScreen() {
     setControlsKey((k) => k + 1);
     setHud(hudOf(s, headingRef.current, 0, windRef.current, route, afRef.current, autoflight.ctx, null, null, 0).hud);
     resetSound();
-  }, [startState, landing, autoflight, route, resetSound, live]);
+    centreTilt();
+  }, [startState, landing, autoflight, route, resetSound, live, centreTilt]);
 
   // Back to where the game was opened from; opened by its address (the
   // web), to the Approach tab.
@@ -633,25 +683,38 @@ export default function FlightGameScreen() {
   // Landscape keeps clear of the safe area all round. Portrait keeps clear
   // of its sides only and runs to the top and bottom edges of the screen
   // (see WINDSHIELD_SHARE): `top` and `bottom` are the insets it runs into.
-  const isLandscape = layout.w > layout.h;
-  const W = Math.max(0, layout.w - insets.left - insets.right);
-  const safeH = Math.max(0, layout.h - insets.top - insets.bottom);
   const top = isLandscape ? 0 : insets.top;
   const bottom = isLandscape ? 0 : insets.bottom;
-  // iPad (an iOS window at least 600 pt both ways): the same arrangement
-  // with a smaller share for the PFD, a taller ECAM strip with its memos
-  // and a larger sidestick. Narrow windows (Split View) and other
-  // platforms keep the phone layout.
-  const tablet = Platform.OS === "ios" && Math.min(W, safeH) >= TABLET_MIN;
-  const barH = isLandscape ? 0 : tablet ? BAR_H_TABLET : BAR_H;
+  const barH = isLandscape && tablet ? 0 : tablet ? BAR_H_TABLET : BAR_H;
   // The height the instruments and the controls are sized for: the safe
   // area's, less the bar.
   const H = safeH - barH;
+  // Phone landscape (LAND_VIEW_SHARE): the PFD a square of lS laid out,
+  // the part of it above the ECAM strip shown, the two standing on the
+  // bottom of the safe area; the windshield down to the glareshield's
+  // edge, PFD_SILL over the PFD. The controls start at the foot of the
+  // edge's fall.
+  const lBottom = layout.h - insets.bottom;
+  const lStripH = Math.round(clamp(layout.h * 0.12, 44, 56));
+  const lShown = PHONE_PFD_SHARE / PFD_SHARE;
+  const lViewTop = insets.top + BAR_H + Math.round(layout.h * LAND_VIEW_SHARE);
+  const lS = Math.max(
+    0,
+    Math.floor(Math.min((lBottom - lStripH - lViewTop) / (lShown - PFD_SILL.y / 1000), W * LAND_PFD_CAP))
+  );
+  const lPfdH = Math.round(lS * lShown);
+  const lY0 = lBottom - lStripH - lPfdH; // the PFD's top
+  const lX0 = Math.round(insets.left + (W - lS) / 2);
+  const lCtop = Math.round(lY0 + (PFD_SILL.bottom * lS) / 1000);
+  const lCH = lBottom - lCtop;
+  const lSideW = Math.floor((W - lS) / 2);
+  const lColW = Math.floor((lSideW - PAD) / 3);
+  const lThrW = lSideW - LAND_TILT_W - 2 * PAD;
   // Landscape and wide enough: the PFD and the ND side by side, each a
   // square of `sideD` between the two groups of controls.
   const sideD = Math.floor(Math.min(H, (W * (1 - SIDE_GROUPS_MIN)) / 2));
-  const sideBySide = isLandscape && sideD >= SIDE_BY_SIDE_MIN;
-  const pfdW = isLandscape ? (sideBySide ? sideD : Math.min(H, W * (tablet ? TABLET_PFD_SHARE_W : 0.6))) : W;
+  const sideBySide = isLandscape && tablet && sideD >= SIDE_BY_SIDE_MIN;
+  const pfdW = wideL ? lS : isLandscape ? (sideBySide ? sideD : Math.min(H, W * (tablet ? TABLET_PFD_SHARE_W : 0.6))) : W;
   const centreW = sideBySide ? 2 * sideD : pfdW;
   const phone = !isLandscape && !tablet;
   // The PFD's share before the windshield takes its part of it.
@@ -663,7 +726,7 @@ export default function FlightGameScreen() {
   const winH = isLandscape
     ? Math.round(sideBySide ? Math.min(H - sideD, centreW / 3) : H * WINDSHIELD_LANDSCAPE)
     : Math.round(baseH * WINDSHIELD_SHARE);
-  const pfdH = isLandscape && sideBySide ? sideD : baseH - winH;
+  const pfdH = wideL ? lPfdH : isLandscape && sideBySide ? sideD : baseH - winH;
   const ctrlH = isLandscape ? H : H - baseH;
   const leftW = Math.round(isLandscape ? (W - centreW) * 0.6 : W * 0.53);
   const rightW = (isLandscape ? W - centreW : W) - leftW;
@@ -695,22 +758,27 @@ export default function FlightGameScreen() {
   const panelW = phoneRightW - 2 * STICK_MARGIN;
   const panelH = phoneCtrlH - leversH - 2 * STICK_MARGIN;
 
+
   // Portrait: the view above the displays' box, which sits lower by the
   // home indicator's inset less its reserve; and the glareshield's edge
   // across the top of the box (PFD_SILL), in the screen's points from its
   // top left. The canvas reaches down to the edge's deepest point.
   const reserve = Math.min(bottom, HOME_RESERVE);
   const viewH = top + barH + winH + bottom - reserve;
-  const frame = pfdFrame(pfdW, pfdH, phone ? pfdH + bandH : undefined);
-  const sillY = viewH + PFD_SILL.y * frame.k;
-  const sillX0 = frame.left + PFD_SILL.x0 * frame.k;
-  const sillX1 = frame.left + PFD_SILL.x1 * frame.k;
+  const frame = pfdFrame(pfdW, pfdH, phone ? pfdH + bandH : wideL ? lS : undefined);
+  // The displays' box: its top and left on the screen.
+  const boxTop = wideL ? lY0 : viewH;
+  const boxLeft = wideL ? lX0 : 0;
+  const viewW = wideL ? layout.w : W; // the windshield's canvas
+  const sillY = boxTop + PFD_SILL.y * frame.k;
+  const sillX0 = boxLeft + frame.left + PFD_SILL.x0 * frame.k;
+  const sillX1 = boxLeft + frame.left + PFD_SILL.x1 * frame.k;
   const sillDrop = (PFD_SILL.bottom - PFD_SILL.y) * frame.k;
   const sill = useMemo<Sill>(
     () => ({ y: sillY, x0: sillX0, x1: sillX1, slope: PFD_SILL.slope, drop: sillDrop }),
     [sillY, sillX0, sillX1, sillDrop]
   );
-  const viewCanvasH = Math.ceil(sillY + sillDepth(W, sill));
+  const viewCanvasH = Math.ceil(sillY + sillDepth(viewW, sill));
 
   const left = (
     <View style={{ width: leftW, height: ctrlH, justifyContent: tablet ? "center" : "flex-start" }}>
@@ -902,7 +970,7 @@ export default function FlightGameScreen() {
       live={live}
       leverMct={AIRCRAFT.leverMct}
       corner={barH > 0 ? undefined : sideBySide ? buttons : corner}
-      compactFma={!isLandscape}
+      compactFma={!isLandscape || wideL}
     />
   );
   // The ND in the PFD's box, its EFIS knobs under it; in landscape with no
@@ -914,11 +982,11 @@ export default function FlightGameScreen() {
   // and lower still where its top lines of text would be under the edge's
   // fall either side (an iPad, where the ND is wider than that level part).
   let ndTop = 0;
-  if (!isLandscape) {
-    ndTop = Math.ceil(sillY - viewH) + 3;
+  if (!isLandscape || wideL) {
+    ndTop = Math.ceil(sillY - boxTop) + 3;
     const kNd = Math.min(pfdW / 1000, (pfdH - efisH - ndTop) / 820);
     const text = (pfdW - 1000 * kNd) / 2 + ND_TEXT_INSET * kNd;
-    ndTop += Math.ceil(Math.max(sillFall(text, sill), sillFall(pfdW - text, sill)));
+    ndTop += Math.ceil(Math.max(sillFall(boxLeft + text, sill), sillFall(boxLeft + pfdW - text, sill)));
   }
   const ndView = (
     <View style={{ width: pfdW, height: pfdH, paddingTop: ndTop }}>
@@ -988,12 +1056,102 @@ export default function FlightGameScreen() {
   // status bar's place.
   const view = (
     <View pointerEvents="none" style={[styles.view, { height: viewCanvasH }]}>
-      <OutsideView width={W} height={viewCanvasH} live={live} weather={outsideWeather} topInset={top + barH} sill={sill} />
+      <OutsideView width={viewW} height={viewCanvasH} live={live} weather={outsideWeather} topInset={insets.top + barH} sill={sill} />
     </View>
   );
   const barOver = (
-    <View pointerEvents="box-none" style={[styles.barOver, BAR_SHADE, { paddingTop: top }]}>
+    <View
+      pointerEvents="box-none"
+      style={[styles.barOver, BAR_SHADE, { paddingTop: insets.top, paddingLeft: wideL ? insets.left : 0, paddingRight: wideL ? insets.right : 0 }]}
+    >
       {bar}
+    </View>
+  );
+
+  // Phone landscape: the PFD and the ECAM strip in the middle, the controls
+  // either side under the windshield, the windshield and its bar over all.
+  const landscape = (
+    <View style={styles.fill}>
+      <View style={[styles.plate, styles.divider, { top: lCtop }]}>
+        <View pointerEvents="none" style={[styles.shade, SHADE]} />
+      </View>
+      <View style={[styles.at, { left: lX0, top: lY0 }]}>
+        {pfd}
+        <View style={[styles.band, { height: lStripH }]}>
+          <EcamStrip width={lS - 2 * BEZEL} height={lStripH - 2 * BEZEL} data={hud.panel} gearLights memos={false} />
+        </View>
+      </View>
+      <View style={[styles.at, styles.row, { left: insets.left, top: lCtop, width: lSideW, height: lCH }]}>
+        <View style={{ width: lThrW + 2 * PAD, padding: PAD }}>
+          <ThrustLever
+            key={`thr${controlsKey}`}
+            width={lThrW}
+            height={lCH - 2 * PAD}
+            leverCl={AIRCRAFT.leverCl}
+            leverMct={AIRCRAFT.leverMct}
+            onChange={onThrustChange}
+            initial={lastStart.thrustCmd}
+            stretch
+          />
+        </View>
+        <TiltPanel width={LAND_TILT_W} tilt={tiltOn} stick={tilt.stick} onMode={onTiltMode} onCentre={centreTilt} />
+      </View>
+      <View style={[styles.at, styles.row, { left: lX0 + lS + PAD, top: lCtop + PAD, width: lSideW - PAD, height: lCH - PAD }]}>
+        <SpeedbrakeLever
+          key={`sb${controlsKey}`}
+          width={lColW}
+          height={lCH - PAD}
+          onChange={onSpeedbrakeChange}
+          onArm={onSpoilersArm}
+          armed={lastStart.spoilersArmed}
+          caption
+        />
+        <FlapsLever
+          key={`fl${controlsKey}`}
+          width={lColW}
+          height={lCH - PAD}
+          onChange={onFlapsChange}
+          initial={lastStart.flapsLever}
+          caption
+        />
+        <GearLever
+          width={lColW}
+          height={Math.min(lCH - PAD, gearPlacardHeight(lColW) + CAPTION_H)}
+          down={gearDown}
+          warning={hud.panel.gearNotDown}
+          onChange={onGearChange}
+          caption
+        />
+      </View>
+      {view}
+      {barOver}
+      {/* With the stick instead of tilt: its panel over the windshield's
+          right side, above the levers. */}
+      {!tiltOn && (
+        <View
+          style={[
+            styles.at,
+            {
+              left: lX0 + lS + LAND_GAP,
+              top: insets.top + BAR_H + LAND_GAP,
+              width: layout.w - insets.right - LAND_GAP - (lX0 + lS + LAND_GAP),
+              height: lCtop - LAND_GAP - (insets.top + BAR_H + LAND_GAP),
+            },
+          ]}
+        >
+          <Sidestick
+            size={Math.max(80, Math.min(lSideW, lCtop - insets.top - BAR_H) - 2 * LAND_GAP)}
+            travelScale={travelScale}
+            zoneWidth={layout.w - insets.right - 2 * LAND_GAP - (lX0 + lS)}
+            zoneHeight={lCtop - 2 * LAND_GAP - (insets.top + BAR_H)}
+            onChange={onStickChange}
+            panel
+          />
+        </View>
+      )}
+      <View pointerEvents="none" style={[styles.notice, { top: insets.top + BAR_H + NOTICE_GAP }]}>
+        {notice}
+      </View>
     </View>
   );
 
@@ -1005,15 +1163,17 @@ export default function FlightGameScreen() {
           styles.root,
           NO_BROWSER_GESTURES,
           {
-            paddingLeft: insets.left,
-            paddingRight: insets.right,
-            paddingTop: isLandscape ? insets.top : 0,
-            paddingBottom: isLandscape ? insets.bottom : 0,
+            paddingLeft: wideL ? 0 : insets.left,
+            paddingRight: wideL ? 0 : insets.right,
+            paddingTop: isLandscape && !wideL ? insets.top : 0,
+            paddingBottom: isLandscape && !wideL ? insets.bottom : 0,
           },
         ]}
       >
         {W > 0 &&
-          (isLandscape ? (
+          (wideL ? (
+            landscape
+          ) : isLandscape ? (
             <View style={[styles.row, styles.pedestal]}>
               {left}
               {sideBySide ? (
@@ -1054,7 +1214,7 @@ export default function FlightGameScreen() {
         {/* In portrait over the windshield, between the bar and the
             glareshield, so the instruments stay in view. */}
         {landing && count !== null && (
-          <Countdown count={count} centreY={isLandscape ? undefined : (insets.top + barH + sillY) / 2} />
+          <Countdown count={count} centreY={isLandscape && !wideL ? undefined : (insets.top + barH + sillY) / 2} />
         )}
         {landing && report && (
           <ReportCard report={report.report} best={report.best} newBest={report.newBest} onAgain={onReset} onExit={onClose} />
@@ -1079,6 +1239,19 @@ const styles = StyleSheet.create({
   column: {
     flex: 1,
     flexDirection: "column",
+  },
+  fill: {
+    flex: 1,
+  },
+  at: {
+    position: "absolute",
+  },
+  plate: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: POSTER_PLATE,
   },
   sideBySide: {
     justifyContent: "center",
