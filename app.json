@@ -3,7 +3,7 @@
     "name": "Raw Data Flight",
     "slug": "raw-data",
     "owner": "msro13",
-    "version": "1.6.0",
+    "version": "1.7.0",
     "runtimeVersion": {
       "policy": "appVersion"
     },
@@ -49,6 +49,12 @@
       "expo-web-browser",
       "expo-video",
       "expo-image",
+      [
+        "expo-sensors",
+        {
+          "motionPermission": "Raw Data Flight reads the phone's motion sensors so you can fly the aircraft by tilting the phone in landscape."
+        }
+      ],
       [
         "react-native-audio-api",
         {
