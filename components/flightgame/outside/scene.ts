@@ -44,26 +44,26 @@ export type OutsidePose = {
 export type OutsideWeather = { cloudBaseFt?: number; visibilityM: number };
 
 const D2R = Math.PI / 180;
-const FT = 0.3048;
-const H_FOV_DEG = 50; // across the windshield
+export const FT = 0.3048;
+export const H_FOV_DEG = 50; // across the windshield
 // The view's centre below the nose: the aiming point on a 3° path. It sits
 // this far below the window's top edge, which is so level with the nose. A
 // phone's window (130 pt in portrait) then shows the ground from 15° below
 // the horizon on the approach, 11° with that centre at its middle: at
 // 200 ft, from 240 m ahead instead of 330 m.
-const LOOK_DOWN_DEG = 5;
+export const LOOK_DOWN_DEG = 5;
 const EYE_M = 4; // the pilots' eyes above heightFt without the aircraft's geometry (estimate)
 const NEAR_M = 1;
-const RWY_LEN = 3000;
+export const RWY_LEN = 3000;
 // Twice a 45 m runway's width, and everything across it with it: the
 // markings, the threshold, edge and approach lights, the PAPI's place
 // (decided 15 Nov 2026, the user: the runway double the width).
-const WIDE = 2;
-const RWY_HALF = 22.5 * WIDE;
+export const WIDE = 2;
+export const RWY_HALF = 22.5 * WIDE;
 const SEGMENT_M = 100; // the runway drawn in pieces, each fogged by its distance
-const PAPI_A = 300; // along the runway, by the aiming point
+export const PAPI_A = 300; // along the runway, by the aiming point
 const PAPI_DEG = [3.5, 3 + 1 / 6, 2 + 5 / 6, 2.5]; // inner to outer: white above
-const CLOUD_RAGGED_FT = 60; // the cloud thins out over this much above its base
+export const CLOUD_RAGGED_FT = 60; // the cloud thins out over this much above its base
 
 const FOG_STEPS = 12; // shades of fog the runway's pieces are drawn in
 const LIGHT_STEPS = 8;
@@ -83,7 +83,7 @@ export const lightShown = (left: number) => Math.max(0, (left ** (1 / DISPLAY_GA
 // markings (threshold stripes, touchdown zone bars, the aiming point, the
 // centreline's 30 m dashes 20 m apart).
 type Kind = "runway" | "marking";
-const RUNWAY_QUADS: [a0: number, a1: number, r0: number, r1: number, kind: Kind][] = (() => {
+export const RUNWAY_QUADS: [a0: number, a1: number, r0: number, r1: number, kind: Kind][] = (() => {
   const q: [number, number, number, number, Kind][] = [];
   // Across the runway, in a 45 m runway's metres.
   const add = (a0: number, a1: number, r0: number, r1: number) => q.push([a0, a1, r0 * WIDE, r1 * WIDE, "marking"]);
@@ -115,9 +115,9 @@ const RUNWAY_QUADS: [a0: number, a1: number, r0: number, r1: number, kind: Kind]
 // The lights: the approach lights (a barrette of five every 30 m out to
 // 900 m, a crossbar at 300 m), the green threshold lights, the white edge
 // lights every 60 m. (The PAPI's colours change: drawScene adds it.)
-type LightColour = "white" | "green" | "red";
-type Light = [a: number, r: number, colour: LightColour];
-const LIGHTS: Light[] = (() => {
+export type LightColour = "white" | "green" | "red";
+export type Light = [a: number, r: number, colour: LightColour];
+export const LIGHTS: Light[] = (() => {
   const l: Light[] = [];
   for (let k = 1; k <= 30; k++) for (let r = -2; r <= 2; r++) l.push([-30 * k, r * WIDE, "white"]);
   for (let r = -15; r <= 15; r += 1.5) if (Math.abs(r) > 2.5) l.push([-300, r * WIDE, "white"]);
@@ -136,7 +136,7 @@ const mix = (a: string, b: string, t: number) => {
   return `rgb(${ch(16)}, ${ch(8)}, ${ch(0)})`;
 };
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
-const smoothstep = (a: number, b: number, v: number) => {
+export const smoothstep = (a: number, b: number, v: number) => {
   const t = clamp((v - a) / (b - a), 0, 1);
   return t * t * (3 - 2 * t);
 };
@@ -159,6 +159,60 @@ function clipNear(pts: V3[]): V3[] {
   return out;
 }
 
+// The pilots' eyes above the runway, m.
+export const eyeHeightM = (pose: OutsidePose) =>
+  pose.eyeFt !== undefined ? Math.max(0.5, pose.eyeFt * FT) : Math.max(0, pose.heightFt * FT) + EYE_M;
+
+// How far into the cloud the aircraft is: 0 under its base, 1 through its
+// ragged bottom.
+export function cloudOf(pose: OutsidePose, weather: OutsideWeather): number {
+  const base = weather.cloudBaseFt;
+  return base === undefined ? 0 : smoothstep(base, base + CLOUD_RAGGED_FT, pose.heightFt);
+}
+
+// The PAPI, left of the runway: each light white seen from above its angle.
+export function papiLights(pose: OutsidePose, ils: RunwayILS = defaultILS): Light[] {
+  const dn = Math.cos(ils.runwayCourseRad);
+  const de = Math.sin(ils.runwayCourseRad);
+  const eyeH = eyeHeightM(pose);
+  return PAPI_DEG.map((deg, i) => {
+    const r = -(RWY_HALF + (15 + 9 * i) * WIDE);
+    const hd = Math.hypot(ils.thresholdX_m + PAPI_A * dn - r * de - pose.northM, ils.thresholdY_m + PAPI_A * de + r * dn - pose.eastM);
+    const elev = Math.atan2(eyeH - 0.5, hd) / D2R;
+    return [PAPI_A, r, elev > deg ? "white" : "red"];
+  });
+}
+
+// The windshield's camera on a canvas w wide, the window's top edge (level
+// with the nose) at `top`: the focal length and the view's centre, px; a
+// point (m north, east, up) in the camera's axes (x ahead, y right, z
+// down; heading, pitch and bank in turn, then the look down), and on the
+// canvas. The 3D windshield (three/camera.ts) is set up to agree with it.
+export function projector(w: number, top: number, pose: OutsidePose) {
+  const f = w / 2 / Math.tan((H_FOV_DEG / 2) * D2R);
+  const cx = w / 2;
+  const cy = top + f * Math.tan(LOOK_DOWN_DEG * D2R);
+  const [sps, cps] = [Math.sin(pose.headingDeg * D2R), Math.cos(pose.headingDeg * D2R)];
+  const [sth, cth] = [Math.sin(pose.pitchDeg * D2R), Math.cos(pose.pitchDeg * D2R)];
+  const [sph, cph] = [Math.sin(pose.bankDeg * D2R), Math.cos(pose.bankDeg * D2R)];
+  const [sdl, cdl] = [Math.sin(LOOK_DOWN_DEG * D2R), Math.cos(LOOK_DOWN_DEG * D2R)];
+  const eyeH = eyeHeightM(pose);
+  const cam = (n: number, e: number, up: number): V3 => {
+    const dn = n - pose.northM;
+    const de = e - pose.eastM;
+    const dd = eyeH - up;
+    const x1 = cps * dn + sps * de;
+    const y1 = -sps * dn + cps * de;
+    const x2 = cth * x1 - sth * dd;
+    const z2 = sth * x1 + cth * dd;
+    const y3 = cph * y1 + sph * z2;
+    const z3 = -sph * y1 + cph * z2;
+    return { x: cdl * x2 + sdl * z3, y: y3, z: -sdl * x2 + cdl * z3 };
+  };
+  const proj = (v: V3): P2 => ({ x: cx + (f * v.y) / v.x, y: cy + (f * v.z) / v.x });
+  return { f, cx, cy, eyeH, cam, proj };
+}
+
 export function drawScene(
   ctx: CanvasRenderingContext2D,
   w: number,
@@ -174,20 +228,34 @@ export function drawScene(
     return;
   }
   const edge = sillOutline(w, sill);
-  const along = () => {
-    ctx.beginPath();
-    traceRounded(ctx, edge);
-  };
   ctx.clearRect(0, 0, w, h);
   ctx.save();
+  clipAbove(ctx, w, edge);
+  paintScene(ctx, w, h, pose, weather, topInset, ils);
+  ctx.restore();
+  drawSillEdge(ctx, w, sill);
+}
+
+// The view's part of the canvas: above the glareshield's edge.
+function clipAbove(ctx: CanvasRenderingContext2D, w: number, edge: [number, number][]) {
   ctx.beginPath();
   ctx.moveTo(0, 0);
   ctx.lineTo(w, 0);
   traceRounded(ctx, [...edge].reverse(), true);
   ctx.closePath();
   ctx.clip();
-  paintScene(ctx, w, h, pose, weather, topInset, ils);
-  // The glareshield's shade on the foot of the view, then its edge.
+}
+
+// The glareshield's shade on the foot of the view, then its edge, on a
+// canvas the view is under (or already on).
+export function drawSillEdge(ctx: CanvasRenderingContext2D, w: number, sill: Sill) {
+  const edge = sillOutline(w, sill);
+  const along = () => {
+    ctx.beginPath();
+    traceRounded(ctx, edge);
+  };
+  ctx.save();
+  clipAbove(ctx, w, edge);
   ctx.lineJoin = "round";
   ctx.strokeStyle = "rgba(0, 0, 0, 0.12)";
   for (const width of [18, 10]) {
@@ -201,6 +269,46 @@ export function drawScene(
   ctx.lineWidth = 2;
   along();
   ctx.stroke();
+}
+
+// The view's part of the canvas as a polygon (the edge's rounded bends in
+// short steps, as traceRounded draws them): for a CSS clip-path.
+export function viewOutline(w: number, sill: Sill): [number, number][] {
+  const edge = sillOutline(w, sill);
+  const pts: [number, number][] = [];
+  edge.forEach(([x, y], i) => {
+    if (i === 0 || i === edge.length - 1) {
+      pts.push([x, y]);
+      return;
+    }
+    const [px, py] = edge[i - 1];
+    const [nx, ny] = edge[i + 1];
+    const l1 = Math.hypot(px - x, py - y);
+    const l2 = Math.hypot(nx - x, ny - y);
+    const r = Math.min(SILL_CORNER_R, l1 / 2, l2 / 2);
+    const u1 = [(px - x) / l1, (py - y) / l1];
+    const u2 = [(nx - x) / l2, (ny - y) / l2];
+    const theta = Math.acos(clamp(u1[0] * u2[0] + u1[1] * u2[1], -1, 1));
+    if (r <= 0 || theta > Math.PI - 1e-3) {
+      pts.push([x, y]);
+      return;
+    }
+    const t = r / Math.tan(theta / 2);
+    const bx = u1[0] + u2[0];
+    const by = u1[1] + u2[1];
+    const bl = Math.hypot(bx, by);
+    const d = r / Math.sin(theta / 2);
+    const [ox, oy] = [x + (bx / bl) * d, y + (by / bl) * d];
+    const a0 = Math.atan2(y + u1[1] * t - oy, x + u1[0] * t - ox);
+    let a1 = Math.atan2(y + u2[1] * t - oy, x + u2[0] * t - ox);
+    if (a1 - a0 > Math.PI) a1 -= 2 * Math.PI;
+    if (a0 - a1 > Math.PI) a1 += 2 * Math.PI;
+    for (let k = 0; k <= 8; k++) {
+      const a = a0 + ((a1 - a0) * k) / 8;
+      pts.push([ox + r * Math.cos(a), oy + r * Math.sin(a)]);
+    }
+  });
+  return [[0, 0], [w, 0], ...pts.reverse()];
 }
 
 // The glareshield edge's bends are rounded (decided 15 Nov 2026, the user:
@@ -238,9 +346,8 @@ function paintScene(
   ils: RunwayILS
 ) {
   const vis = Math.max(50, weather.visibilityM);
-  const base = weather.cloudBaseFt;
-  const inCloud = base === undefined ? 0 : smoothstep(base, base + CLOUD_RAGGED_FT, pose.heightFt);
-  const overcast = base !== undefined;
+  const inCloud = cloudOf(pose, weather);
+  const overcast = weather.cloudBaseFt !== undefined;
   if (inCloud >= 1) {
     ctx.fillStyle = C.overcast;
     ctx.fillRect(0, 0, w, h);
@@ -248,29 +355,11 @@ function paintScene(
   }
 
   // ---- The camera ----
-  const f = w / 2 / Math.tan((H_FOV_DEG / 2) * D2R);
-  const cx = w / 2;
-  const cy = top + f * Math.tan(LOOK_DOWN_DEG * D2R);
+  const { f, cx, cy, eyeH, cam, proj } = projector(w, top, pose);
   const [sps, cps] = [Math.sin(pose.headingDeg * D2R), Math.cos(pose.headingDeg * D2R)];
   const [sth, cth] = [Math.sin(pose.pitchDeg * D2R), Math.cos(pose.pitchDeg * D2R)];
   const [sph, cph] = [Math.sin(pose.bankDeg * D2R), Math.cos(pose.bankDeg * D2R)];
   const [sdl, cdl] = [Math.sin(LOOK_DOWN_DEG * D2R), Math.cos(LOOK_DOWN_DEG * D2R)];
-  const eyeH = pose.eyeFt !== undefined ? Math.max(0.5, pose.eyeFt * FT) : Math.max(0, pose.heightFt * FT) + EYE_M;
-  // A point (m north, east, up) in the camera's axes: heading, pitch and
-  // bank in turn, then the look down.
-  const cam = (n: number, e: number, up: number): V3 => {
-    const dn = n - pose.northM;
-    const de = e - pose.eastM;
-    const dd = eyeH - up;
-    const x1 = cps * dn + sps * de;
-    const y1 = -sps * dn + cps * de;
-    const x2 = cth * x1 - sth * dd;
-    const z2 = sth * x1 + cth * dd;
-    const y3 = cph * y1 + sph * z2;
-    const z3 = -sph * y1 + cph * z2;
-    return { x: cdl * x2 + sdl * z3, y: y3, z: -sdl * x2 + cdl * z3 };
-  };
-  const proj = (v: V3): P2 => ({ x: cx + (f * v.y) / v.x, y: cy + (f * v.z) / v.x });
   // A screen point's line of sight: how far away it meets the ground, m
   // (Infinity at or above the horizon).
   const groundDistance = (sx: number, sy: number): number => {
@@ -400,13 +489,7 @@ function paintScene(
   }
 
   // ---- Lights ----
-  // The PAPI, left of the runway: each light white seen from above its angle.
-  const papi: Light[] = PAPI_DEG.map((deg, i) => {
-    const r = -(RWY_HALF + (15 + 9 * i) * WIDE);
-    const hd = Math.hypot(ils.thresholdX_m + PAPI_A * dn - r * de - eye.n, ils.thresholdY_m + PAPI_A * de + r * dn - eye.e);
-    const elev = Math.atan2(eyeH - 0.5, hd) / D2R;
-    return [PAPI_A, r, elev > deg ? "white" : "red"];
-  });
+  const papi = papiLights(pose, ils);
   // By day the lights are small points; they glow in fog and under a low
   // cloud, where they are what the pilot sees first. Squares a few pixels
   // across, batched by colour and brightness.
