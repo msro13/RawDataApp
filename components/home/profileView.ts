@@ -1,8 +1,9 @@
 // Home's approach card draws the next approach from the side, as an
 // approach chart's profile view does: the level flight at the game's
 // 3,000 ft, the glideslope down to the runway on the right, the aircraft
-// where the setup starts it, and the cloud's base. Here, where everything
-// goes in a box of the given size (pure: no React).
+// where the setup starts it, the cloud's base, and dashed lines every
+// 1,000 ft (16 Nov 2026, the user's sketch on a screenshot). Here, where
+// everything goes in a box of the given size (pure: no React).
 import { A320CEO_CFM56 } from "@/sim/aircraft/profiles/a320ceo-cfm56";
 import { M_TO_FT, NM_TO_M } from "@/sim/units";
 import { defaultILS } from "@/sim/world/ils";
@@ -16,11 +17,13 @@ export type ProfileView = {
   thresholdX: number;
   ticks: { x: number; nm: number }[];
   cloudY: number | null; // the cloud's base; null: none in the picture
+  levels: { ft: number; y: number }[]; // the dashed altitude lines
 };
 
 export const RANGE_NM = 16; // the picture's width: Setup goes to 15 NM
 export const TOP_FT = 3500; // and its height, above the runway
 export const TICKS_NM = [5, 10, 15];
+export const LEVELS_FT = [1000, 2000, 3000]; // the 3,000 ft line runs under the level flight
 
 // What the box keeps clear: the header's line at the top, the distances
 // under the ground, the runway beyond the threshold.
@@ -56,5 +59,6 @@ export function profileView(c: { dist: number; ceilingFt: number | null }, width
     thresholdX: x(0),
     ticks: TICKS_NM.map((nm) => ({ x: x(nm), nm })),
     cloudY: c.ceilingFt !== null && c.ceilingFt < TOP_FT ? y(c.ceilingFt) : null,
+    levels: LEVELS_FT.map((ft) => ({ ft, y: y(ft) })),
   };
 }

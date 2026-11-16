@@ -30,6 +30,16 @@ describe("Home's approach profile", () => {
     assert.equal(v.cloudY, null);
   });
 
+  it("draws the altitude lines every 1,000 ft, the 3,000 ft one under the level flight", () => {
+    const v = profileView({ dist: 12, ceilingFt: null }, W, H);
+    assert.deepEqual(v.levels.map((l) => l.ft), [1000, 2000, 3000]);
+    const ys = v.levels.map((l) => l.y);
+    assert.ok(ys[0] < v.groundY && ys[0] > ys[1] && ys[1] > ys[2] && ys[2] >= PAD.top);
+    assert.ok(Math.abs(ys[1] - ys[0] - (ys[2] - ys[1])) < 1e-9); // evenly spaced
+    assert.ok(Math.abs(ys[2] - v.path[0].y) < 1e-6);
+    assert.ok(ys[2] - 16 > 30); // its label clears the header's line
+  });
+
   it("starts on the glideslope close in", () => {
     const v = profileView({ dist: 4, ceilingFt: 200 }, W, H);
     assert.equal(v.path.length, 2);

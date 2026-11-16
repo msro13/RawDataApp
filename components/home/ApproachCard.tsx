@@ -16,6 +16,10 @@ import { profileView, type Pt } from "./profileView";
 
 type Icon = keyof typeof MaterialIcons.glyphMap;
 
+// The line wraps only between its parts: "RVR 550 m" broke before "550"
+// or before "m" on an iPhone.
+const unbroken = (text: string) => text.replace(/ /g, "\u00A0");
+
 export default function ApproachCard({
   saved,
   onFly,
@@ -35,7 +39,7 @@ export default function ApproachCard({
         <Text style={styles.title}>{saved ? whereShort(c) : "Fly an approach"}</Text>
         <Text style={styles.detail}>
           {saved
-            ? `${turbulence} turbulence · ${ceilingText(c.ceilingFt)}`
+            ? [`${turbulence} turbulence`, ...ceilingText(c.ceilingFt).split(", ")].map(unbroken).join(" · ")
             : "Choose the distance, the wind and the ceiling in three steps."}
         </Text>
         <View style={styles.buttons}>
@@ -91,10 +95,16 @@ function Profile({ choices }: { choices: SetupChoices }) {
             <>
               <View style={[styles.cloud, { height: v.cloudY }]} />
               <Text style={[styles.legend, styles.cloudLabel, { top: v.cloudY + (choices.ceilingFt! >= 2000 ? 4 : -18) }]}>
-                CLOUD {choices.ceilingFt!.toLocaleString("en-GB")} FT
+                CLOUD {choices.ceilingFt} FT
               </Text>
             </>
           )}
+          {v.levels.map((l) => (
+            <React.Fragment key={l.ft}>
+              <Dashes top={l.y} />
+              <Text style={[styles.legend, styles.levelLabel, { top: l.y - 16 }]}>{l.ft}</Text>
+            </React.Fragment>
+          ))}
           <View style={[styles.ground, { top: v.groundY }]} />
           {v.ticks.map((t) => (
             <React.Fragment key={t.nm}>
@@ -123,6 +133,21 @@ function Profile({ choices }: { choices: SetupChoices }) {
 }
 
 const LINE = 2;
+const DASH = 5;
+const GAP = 4;
+
+// A dashed line across the instrument, drawn dash by dash: React Native's
+// dashed borders differ from one platform to the next, and iOS draws none
+// on one side alone.
+function Dashes({ top }: { top: number }) {
+  return (
+    <View style={[styles.dashes, { top }]}>
+      {Array.from({ length: 120 }, (_, i) => (
+        <View key={i} style={styles.dash} />
+      ))}
+    </View>
+  );
+}
 
 // A straight line between two points: a thin view turned about its middle.
 function Line({ a, b }: { a: Pt; b: Pt }) {
@@ -188,6 +213,24 @@ const styles = StyleSheet.create({
   cloudLabel: {
     position: "absolute",
     left: 16,
+  },
+  dashes: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    height: 1,
+    flexDirection: "row",
+    gap: GAP,
+    overflow: "hidden",
+  },
+  dash: {
+    width: DASH,
+    height: 1,
+    backgroundColor: alpha(COLORS.grey, 0.45),
+  },
+  levelLabel: {
+    position: "absolute",
+    right: 10,
   },
   ground: {
     position: "absolute",
