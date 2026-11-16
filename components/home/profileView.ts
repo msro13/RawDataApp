@@ -1,0 +1,60 @@
+// Home's approach card draws the next approach from the side, as an
+// approach chart's profile view does: the level flight at the game's
+// 3,000 ft, the glideslope down to the runway on the right, the aircraft
+// where the setup starts it, and the cloud's base. Here, where everything
+// goes in a box of the given size (pure: no React).
+import { A320CEO_CFM56 } from "@/sim/aircraft/profiles/a320ceo-cfm56";
+import { M_TO_FT, NM_TO_M } from "@/sim/units";
+import { defaultILS } from "@/sim/world/ils";
+
+export type Pt = { x: number; y: number };
+
+export type ProfileView = {
+  path: Pt[]; // from the aircraft to the threshold
+  aircraft: Pt;
+  groundY: number;
+  thresholdX: number;
+  ticks: { x: number; nm: number }[];
+  cloudY: number | null; // the cloud's base; null: none in the picture
+};
+
+export const RANGE_NM = 16; // the picture's width: Setup goes to 15 NM
+export const TOP_FT = 3500; // and its height, above the runway
+export const TICKS_NM = [5, 10, 15];
+
+// What the box keeps clear: the header's line at the top, the distances
+// under the ground, the runway beyond the threshold.
+export const PAD = { left: 16, right: 44, top: 38, bottom: 26 };
+
+const LEVEL_FT = A320CEO_CFM56.initAltFt - defaultILS.thresholdElevation_m * M_TO_FT;
+const SLOPE = Math.tan((defaultILS.glidePathDeg * Math.PI) / 180);
+
+// The glideslope's height above the runway, in feet, at a distance.
+export const glideslopeFt = (nm: number) => (nm * NM_TO_M * SLOPE + defaultILS.tch_m) * M_TO_FT;
+
+// Where the glideslope meets the level flight, NM from the threshold.
+export const INTERCEPT_NM = (LEVEL_FT / M_TO_FT - defaultILS.tch_m) / SLOPE / NM_TO_M;
+
+// The height the approach is flown at, at a distance: level, then down the
+// glideslope.
+export const profileFt = (nm: number) => Math.min(LEVEL_FT, glideslopeFt(nm));
+
+export function profileView(c: { dist: number; ceilingFt: number | null }, width: number, height: number): ProfileView {
+  const w = Math.max(1, width - PAD.left - PAD.right);
+  const h = Math.max(1, height - PAD.top - PAD.bottom);
+  const x = (nm: number) => PAD.left + w * (1 - nm / RANGE_NM);
+  const y = (ft: number) => PAD.top + h * (1 - ft / TOP_FT);
+  const at = (nm: number): Pt => ({ x: x(nm), y: y(profileFt(nm)) });
+  const dist = Math.min(RANGE_NM, Math.max(0, c.dist));
+  const path = [at(dist)];
+  if (dist > INTERCEPT_NM) path.push(at(INTERCEPT_NM));
+  path.push(at(0));
+  return {
+    path,
+    aircraft: path[0],
+    groundY: y(0),
+    thresholdX: x(0),
+    ticks: TICKS_NM.map((nm) => ({ x: x(nm), nm })),
+    cloudY: c.ceilingFt !== null && c.ceilingFt < TOP_FT ? y(c.ceilingFt) : null,
+  };
+}

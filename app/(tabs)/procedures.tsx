@@ -1,6 +1,7 @@
 import React from "react";
 import { useRouter } from "expo-router";
 
+import { HOME } from "@/components/flightgame/theme";
 import { changeCount } from "@/components/tasksharing/procedures";
 import { useProcedures } from "@/components/tasksharing/stores";
 import { ActionCard, Card, Row, SectionLabel } from "@/components/tester/Cards";
@@ -30,7 +31,7 @@ export default function ProceduresTab() {
         <Row
           first
           icon="edit"
-          tint="#5E5CE6"
+          tint={HOME.indigo}
           title="Your procedures"
           detail={changes ? `${changes} change${changes === 1 ? "" : "s"} to the Airbus default` : "The Airbus default; edit any phase to match your airline"}
           onPress={() => router.push("/tasksharing")}

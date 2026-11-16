@@ -86,6 +86,7 @@ export const HOME = {
   green: "#30D158",
   orange: "#FF9F0A",
   red: "#FF453A",
+  indigo: "#5E5CE6",
   glass: "rgba(255, 255, 255, 0.12)", // round buttons off iOS
   glassEdge: "rgba(255, 255, 255, 0.16)",
   sheetRadius: 38,
