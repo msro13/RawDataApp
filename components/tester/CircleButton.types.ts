@@ -1,5 +1,5 @@
 export type CircleButtonProps = {
-  icon?: "share" | "settings" | "plus";
+  icon?: "share" | "settings" | "plus" | "person"; // person: the avatar before there is a profile
   initials?: string; // the avatar: the tester's initials instead of an icon
   label: string; // for VoiceOver
   onPress: () => void;

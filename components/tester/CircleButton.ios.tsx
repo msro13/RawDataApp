@@ -13,6 +13,7 @@ const SYMBOL: Record<NonNullable<CircleButtonProps["icon"]>, SFSymbol> = {
   share: "square.and.arrow.up",
   settings: "gearshape",
   plus: "plus",
+  person: "person.fill",
 };
 
 export default function CircleButton({ icon, initials, label, onPress, size = 52 }: CircleButtonProps) {

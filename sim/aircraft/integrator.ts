@@ -65,6 +65,12 @@ export type Inputs = {
   // TOGA) replaces the lever's, which still sets the maximum.
   ap?: { nz: number; rollRate: number };
   athr?: number;
+  // The easy difficulty's help (sim/game/assist.ts), in flight and without
+  // the autopilot: a roll rate added to the sidestick's, and a load factor
+  // that takes `weight` (0..1) of the pitch order from the sidestick's, as
+  // the flare law's does. The protections still apply, and the flare law
+  // comes after it. Omitted: the laws are untouched.
+  assist?: { nz: number; weight: number; rollRate: number };
 };
 
 // Where the aircraft is flying: the ground elevation under it (runway or
@@ -212,6 +218,9 @@ type PitchRateInputs = {
   hspG: number | null; // nose-up load factor the HSP adds; null when off
   alphaOrder: number | null; // α-prot's α order
   nzOrder: number | null; // the autopilot's load factor
+  // The easy difficulty's load factor and its weight against the C* law
+  assistNz: number | null;
+  assistWeight: number;
   // The flare law's load factor and its weight against the C* law
   flareNz: number | null;
   flareWeight: number;
@@ -296,6 +305,15 @@ function pitchRateLaw(
       // to it and the path drops unless the pilot pulls. Back within 33°,
       // the path it has then is held.
       qCmd = toAlpha(alphaRef) - (alphaRef - ae.alpha0) * qsTrend;
+    }
+    if (c.assistNz !== null && c.assistWeight > 0) {
+      // The easy difficulty's order, weighed against the C* law's: with
+      // the stick neutral it flies the path as the autopilot's would.
+      const n = c.hspG === null ? c.assistNz : Math.max(c.assistNz, c.nRef + c.hspG);
+      const target = alphaFor(n);
+      const qAssist = toAlpha(target) - (target - ae.alpha0) * qsTrend;
+      qCmd = c.assistWeight * qAssist + (1 - c.assistWeight) * qCmd;
+      gammaRef = thetaP - alphaRef - windPath;
     }
     if (c.flareNz !== null && c.flareWeight > 0) {
       // The flare law's order, faded in and out against the C* law's.
@@ -482,8 +500,11 @@ function airStep(
         p.rollBackOverLimit *
         clamp((absPhi - phiLimit) / (5 * D2R), 0, 1)
       : 0;
+  const stickOrder = i.assist
+    ? stickRoll + spiral + i.assist.rollRate
+    : stickRoll + spiral;
   const rollRateCmd = clamp(
-    (i.ap ? i.ap.rollRate : stickRoll + spiral) + overLimit,
+    (i.ap ? i.ap.rollRate : stickOrder) + overLimit,
     -p.rollRateCmdMax,
     p.rollRateCmdMax
   );
@@ -547,6 +568,8 @@ function airStep(
         ? alphaProtOrder(p, ae, lim, stickY, vDotKt, thetaDeg)
         : null,
       nzOrder,
+      assistNz: i.assist && !i.ap ? i.assist.nz : null,
+      assistWeight: i.assist && !i.ap ? i.assist.weight : 0,
       flareNz: flare ? flare.nz : null,
       flareWeight: flare ? flare.law.weight : 0,
       holdPath: Math.abs(phi) <= p.phiHold + 0.5 * D2R,
@@ -579,10 +602,18 @@ function airStep(
       // The autopilot flies the path; the flare law stays out.
       nzCmd = i.ap.nz;
       gammaRef = pathNow;
-    } else if (flare && flare.nz !== null) {
-      const w = flare.law.weight;
-      nzCmd = w * flare.nz + (1 - w) * nzCmd;
-      gammaRef = pathNow;
+    } else {
+      if (i.assist && i.assist.weight > 0) {
+        // The easy difficulty's order, weighed against the stick's.
+        const w = i.assist.weight;
+        nzCmd = w * i.assist.nz + (1 - w) * nzCmd;
+        gammaRef = pathNow;
+      }
+      if (flare && flare.nz !== null) {
+        const w = flare.law.weight;
+        nzCmd = w * flare.nz + (1 - w) * nzCmd;
+        gammaRef = pathNow;
+      }
     }
     if (hsp) {
       nzCmd = Math.max(

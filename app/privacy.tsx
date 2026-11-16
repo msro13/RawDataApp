@@ -1,10 +1,13 @@
 // The privacy policy the App Store listing links to
 // (raw-data.expo.app/privacy). Every statement is checked against the code
-// (version 1.6.0, 14 Nov 2026): no ads, analytics or tracking, and no
+// (version 1.6.0, 16 Nov 2026): no ads, analytics or tracking, and no
 // account anywhere but on the device; kept on the device, the tester's
-// profile (components/tester: the PIN as a salted hash), the approach setup
-// (components/flightgame/setup/store.ts), their procedures and results
-// (components/tasksharing/stores.ts), the hints seen
+// profile, if they made one, and whether they skipped it (components/tester:
+// the PIN as a salted hash), the approach setup
+// (components/flightgame/setup/store.ts), the settings
+// (components/settings), the low visibility results and the landing
+// challenge's best (components/flightgame/lowvis, landing), their
+// procedures and results (components/tasksharing/stores.ts), the hints seen
 // (components/flightgame/hints.ts) and the feedback sent
 // (components/feedback); feedback leaves the device only as an email the
 // tester sends from their own mail app; expo-updates' update checks, which
@@ -34,10 +37,10 @@ const SECTIONS: Section[] = [
     heading: "What stays on your device",
     paragraphs: [
       [
-        "Your tester profile: the username you chose, the aircraft you fly, your seat, and your 4-digit PIN, kept as a salted hash rather than as the digits you typed.",
+        "Your tester profile, if you made one: the username you chose, the aircraft you fly, your seat, and your 4-digit PIN, kept as a salted hash rather than as the digits you typed. The profile is optional: its questions can be skipped, and the app then keeps only that you skipped them.",
       ],
       [
-        "Your approach setup (distance, intercept, wind, turbulence, ceiling and stick sensitivity), your changes to the procedures, your practice and quiz results, which first-time hints you have seen, and a copy of the feedback you sent.",
+        "Your approach setup (distance, intercept, wind, turbulence and ceiling), your settings (difficulty and sidestick sensitivity), your low visibility results and your best landing score, your changes to the procedures, your practice and quiz results, which first-time hints you have seen, and a copy of the feedback you sent.",
       ],
       [
         "All of it is saved on your device only: in the app's own storage on iPhone and iPad, and in your browser's storage on the web. There is no account on a server. Reset tester profile, in Profile, removes your profile; deleting the app, or clearing the site's data in your browser, removes everything.",
@@ -116,7 +119,7 @@ export default function PrivacyScreen() {
     <InfoPage
       title="Privacy policy"
       description="What Raw Data Flight keeps on your device and what you can send: no ads, analytics or tracking."
-      updated="Last updated 14 November 2026"
+      updated="Last updated 16 November 2026"
       sections={SECTIONS}
     />
   );

@@ -4,11 +4,11 @@
 import { A320CEO_CFM56 } from "@/sim/aircraft/profiles/a320ceo-cfm56";
 import type { GameStartPlan } from "@/sim/headless/scenarios";
 import { M_TO_FT, NM_TO_M } from "@/sim/units";
-import type { Turbulence, WindSetting } from "@/sim/world/wind";
+import { windText, type Turbulence, type WindSetting } from "@/sim/world/wind";
 import { defaultILS } from "@/sim/world/ils";
 
 import type { SetupChoices } from "./choices";
-import { TURBULENCE, windSummary } from "./weather";
+import { ceilingText, TURBULENCE, windSummary } from "./weather";
 
 export const RUNWAY_COURSE_DEG = defaultILS.runwayCourseRad * (180 / Math.PI);
 export const RUNWAY_ID = String(Math.round(RUNWAY_COURSE_DEG / 10)).padStart(2, "0");
@@ -39,3 +39,10 @@ export function weatherText(wind: WindSetting, turbulence: Turbulence, withTurbu
 // The start in a few words: "10 NM, straight in"; "8 NM, 30° from the left".
 export const whereShort = (c: Pick<SetupChoices, "dist" | "angle" | "side">) =>
   `${c.dist} NM, ${c.angle === 0 ? "straight in" : `${c.angle}° from the ${c.side === "L" ? "left" : "right"}`}`;
+
+// A saved approach on two lines, for the "fly it again" rows: where it
+// starts, then the wind, the turbulence and the ceiling.
+export const savedSummary = (c: SetupChoices) =>
+  `${whereShort(c)}\n${c.wind.speedKt > 0 ? windText(c.wind) : "Calm"} · ${
+    TURBULENCE.find((t) => t.value === c.turbulence)?.label ?? ""
+  } turbulence · ${ceilingText(c.ceilingFt)}`;

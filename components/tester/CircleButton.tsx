@@ -13,6 +13,7 @@ export const MATERIAL: Record<CircleButtonProps["icon"] & string, keyof typeof M
   share: "ios-share",
   settings: "settings",
   plus: "add",
+  person: "person",
 };
 
 export default function CircleButton({ icon, initials, label, onPress, size = 52 }: CircleButtonProps) {

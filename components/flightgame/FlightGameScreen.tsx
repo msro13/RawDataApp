@@ -55,6 +55,10 @@ import { useGameLoop } from "@/components/flightgame/useGameLoop";
 import { detent, gearFeel } from "@/components/flightgame/haptics";
 import { landingBestStore, noteLandingScore } from "@/components/flightgame/landing/best";
 import { Countdown, ReportCard } from "@/components/flightgame/landing/LandingOverlay";
+import LowVisDebrief from "@/components/flightgame/lowvis/LowVisDebrief";
+import { noteLowVisResult } from "@/components/flightgame/lowvis/resultsStore";
+import { DEFAULT_SETTINGS } from "@/components/settings/settings";
+import { useSettings } from "@/components/settings/store";
 import {
   LANDING_GAME,
   RECORD_INIT,
@@ -66,6 +70,21 @@ import {
   type LandingRecord,
   type LandingReport,
 } from "@/sim/game/landing";
+import { ASSIST_INIT, assistStep, type AssistOrder, type AssistState, type Difficulty } from "@/sim/game/assist";
+import {
+  LOWVIS_DH_FT,
+  LOWVIS_RECORD_INIT,
+  LOWVIS_START,
+  lowVisAutoflight,
+  lowVisDue,
+  lowVisReport,
+  lowVisScenario,
+  lowVisStart,
+  lowVisStep,
+  lowVisWeather,
+  type LowVisRecord,
+  type LowVisReport,
+} from "@/sim/game/lowvis";
 import { autoflightData, dhFlag, pfdData, pfdLive, type FmaMemory } from "@/components/flightgame/pfd/pfdData";
 import { useGameSound } from "@/components/flightgame/sound/useGameSound";
 import { COLORS, PFD_FONT, UI } from "@/components/flightgame/theme";
@@ -229,6 +248,13 @@ const NOTICE_GAP = 6; // under the bar
 // ground and after a crash they act at once.
 const CONFIRM_MS = 3500;
 const ASKING = { reset: "Tap again to restart the approach", close: "Tap again to leave the approach" } as const;
+// What this flight is, said under the bar as it starts (decided 16 Nov
+// 2026, with the difficulty and the low visibility training): the easy
+// difficulty's help, so the aircraft moving by itself is no surprise; the
+// low visibility approach's decision.
+const START_NOTE_MS = 6000;
+const EASY_NOTE = "Easy: let go and it eases back to the ILS";
+const LOWVIS_NOTE = `Low visibility: at ${LOWVIS_DH_FT} ft, land or go around`;
 // Under the bar's text and buttons, over the windshield's sky.
 const BAR_SHADE = {
   [Platform.OS === "web" ? "backgroundImage" : "experimental_backgroundImage"]:
@@ -255,9 +281,13 @@ type StartParams = {
   turb?: string;
   vis?: string; // an old visibility preset (CLEAR, HAZE, MINIMA, FOG)
   ceil?: string; // the ceiling in feet, or "none"; the visibility follows it
-  sens?: string;
+  sens?: string; // an older link's sensitivity; the Settings tab's otherwise
   inset?: string; // the web preview of a phone's layout, see previewInsets
-  mode?: string; // "landing": the landing game (sim/game/landing.ts)
+  // "landing": the landing game (sim/game/landing.ts); "lowvis": the low
+  // visibility training (sim/game/lowvis.ts), its scenario in `lv`
+  mode?: string;
+  lv?: string;
+  difficulty?: string; // "easy" or "realistic" in place of the Settings tab's (the web preview)
 };
 const TURBULENCE: Turbulence[] = ["NONE", "LIGHT", "MODERATE"];
 
@@ -303,40 +333,67 @@ export default function FlightGameScreen() {
   // The start chosen on the setup screen; without one, level at 3,000 ft on
   // the localizer, clean (headless twin: a320-game-approach). Ground
   // spoilers armed and autobrake LO either way.
-  const { dist, angle, side, wind, turb, vis, ceil, sens, inset, mode } = useLocalSearchParams<StartParams>();
+  const { dist, angle, side, wind, turb, vis, ceil, sens, inset, mode, lv, difficulty } = useLocalSearchParams<StartParams>();
   // The landing game: 2 NM, calm and clear, the A/THR on VAPP, a countdown
   // to start and a report after the touchdown.
   const landing = mode === "landing";
+  // The low visibility training: fog round the minimum, the FDs and the
+  // A/THR on, and a debrief of the call made at the minimum.
+  const lowvis = mode === "lowvis";
+  const lvScenario = useMemo(() => lowVisScenario(lv), [lv]);
+  const [lvWeather, setLvWeather] = useState(() => lowVisWeather(lvScenario));
+  // The Settings tab's difficulty and sidestick sensitivity. The loop reads
+  // the difficulty as it is, so a setting read a moment after the screen
+  // (the web) still counts.
+  const settings = useSettings() ?? DEFAULT_SETTINGS;
+  const level: Difficulty = difficulty === "easy" || difficulty === "realistic" ? difficulty : settings.difficulty;
+  const easy = level === "easy";
+  const easyRef = useRef(easy);
+  useEffect(() => {
+    easyRef.current = easy;
+  }, [easy]);
+  const assistRef = useRef<AssistState>(ASSIST_INIT);
   const safeArea = useSafeAreaInsets();
   const insets = useMemo(() => ({ ...safeArea, ...previewInsets(inset) }), [safeArea, inset]);
   // The cloud base and the visibility the windshield shows.
   const outsideWeather = useMemo(() => {
     if (landing) return ceilingWeather(null);
+    if (lowvis) return lvWeather;
     const ceiling = parseCeiling(ceil);
     if (ceiling !== undefined) return ceilingWeather(ceiling);
     const p = visibilityPreset(parseVisibility(vis));
     return { cloudBaseFt: p.cloudBaseFt, visibilityM: p.visibilityM };
-  }, [ceil, vis, landing]);
+  }, [ceil, vis, landing, lowvis, lvWeather]);
   const start = useMemo(
-    () => (landing ? LANDING_GAME : parseStart({ dist, angle, side, wind, turb })),
-    [landing, dist, angle, side, wind, turb]
+    () => (landing ? LANDING_GAME : lowvis ? LOWVIS_START : parseStart({ dist, angle, side, wind, turb })),
+    [landing, lowvis, dist, angle, side, wind, turb]
   );
-  const startState = useCallback(() => (landing ? landingGameStart(AIRCRAFT) : flightGameStart(start)), [landing, start]);
-  const travelScale = TRAVEL_SCALE[parseSensitivity(sens)];
+  const startState = useCallback(
+    () => (landing ? landingGameStart(AIRCRAFT) : lowvis ? lowVisStart(AIRCRAFT) : flightGameStart(start)),
+    [landing, lowvis, start]
+  );
+  const travelScale = TRAVEL_SCALE[sens === undefined ? settings.sens : parseSensitivity(sens)];
   const [first] = useState(startState);
   // The state the levers were set up for, at the start and on reset.
   const [lastStart, setLastStart] = useState(first);
   const stateRef = useRef<AircraftState>(first);
   const headingRef = useRef(first.psi * R2D); // unwrapped
   // The autoflight: a raw-data approach until TOGA starts a go-around.
-  const autoflight = useMemo(() => (landing ? landingGameAutoflight() : gameAutoflight(start)), [landing, start]);
+  const autoflight = useMemo(
+    () => (landing ? landingGameAutoflight() : lowvis ? lowVisAutoflight() : gameAutoflight(start)),
+    [landing, lowvis, start]
+  );
   // The landing game: the countdown (3, 2, 1, then 0 for GO; null when
   // done), the touchdown's record, the report and the best before it.
   const [count, setCount] = useState<number | null>(landing ? 3 : null);
   const recordRef = useRef<LandingRecord>(RECORD_INIT);
   const reportedRef = useRef(false); // steps can run on until the screen stops them
   const [report, setReport] = useState<{ report: LandingReport; best: number | null; newBest: boolean } | null>(null);
-  const flying = !landing || ((count === null || count === 0) && report === null);
+  // The low visibility training: what happened round the minimum, and its
+  // debrief.
+  const lvRecordRef = useRef<LowVisRecord>(LOWVIS_RECORD_INIT);
+  const [lvReport, setLvReport] = useState<LowVisReport | null>(null);
+  const flying = landing ? (count === null || count === 0) && report === null : lvReport === null;
   const afRef = useRef<AutoflightOutput>({ af: autoflight.af });
   // The EFIS panel's FD pushbutton's presses, for the next step; its LS
   // pushbutton (the PFD's LS scales, on at the start, raw data).
@@ -467,6 +524,14 @@ export default function FlightGameScreen() {
       );
       afRef.current = af;
       const before = stateRef.current;
+      const goAround = af.af.phase === "GO AROUND";
+      // The easy difficulty: the help's orders for this step.
+      let assist: AssistOrder | undefined;
+      if (easyRef.current) {
+        const help = assistStep(AIRCRAFT, assistRef.current, before, { stickX: stick.x, stickY: stick.y }, { ils: defaultILS, groundElevM: 0, goAround });
+        assistRef.current = help.state;
+        assist = help.order;
+      }
       stateRef.current = step(
         AIRCRAFT,
         stateRef.current,
@@ -480,6 +545,7 @@ export default function FlightGameScreen() {
           spoilersArmed: armedRef.current,
           ap: af.ap,
           athr: af.athr,
+          assist,
         },
         dt,
         { groundElevM: 0, wind: air.air }
@@ -502,6 +568,21 @@ export default function FlightGameScreen() {
             setReport({ report: rep, best, newBest });
             resetSound(); // the simulation stops: so do its sounds
           }
+        }
+      }
+      if (lowvis) {
+        const r = lowVisStep(lvRecordRef.current, before, stateRef.current, dt, {
+          p: AIRCRAFT,
+          vappKt: autoflight.ctx.perf.vappKt,
+          goAround,
+        });
+        lvRecordRef.current = r;
+        if (lowVisDue(r) && !reportedRef.current) {
+          reportedRef.current = true;
+          const rep = lowVisReport(r, lvWeather);
+          noteLowVisResult(lvScenario.id, rep.verdict);
+          setLvReport(rep);
+          resetSound(); // the simulation stops: so do its sounds
         }
       }
       headingRef.current = unwrapDeg(stateRef.current.psi * R2D, headingRef.current);
@@ -545,7 +626,7 @@ export default function FlightGameScreen() {
       if (soundCountRef.current === 0) {
         updateSound(stateRef.current, SOUND_EVERY_N_FRAMES * dt);
       }
-    }, [start, autoflight, route, updateSound, landing, resetSound]),
+    }, [start, autoflight, route, updateSound, landing, lowvis, lvScenario, lvWeather, resetSound]),
     useCallback(
       (alpha: number) => {
         const l = liveRef.current;
@@ -561,6 +642,7 @@ export default function FlightGameScreen() {
     return () => sub.remove();
   }, []);
 
+  const [startNote, setStartNote] = useState(1); // counts the starts, for the note under the bar
   const onReset = useCallback(() => {
     const s = startState();
     if (landing) {
@@ -569,6 +651,14 @@ export default function FlightGameScreen() {
       setReport(null);
       setCount(3);
     }
+    if (lowvis) {
+      lvRecordRef.current = LOWVIS_RECORD_INIT;
+      reportedRef.current = false;
+      setLvReport(null);
+      setLvWeather(lowVisWeather(lvScenario)); // the unknown one is drawn again
+    }
+    assistRef.current = ASSIST_INIT;
+    setStartNote((n) => n + 1);
     stateRef.current = s;
     headingRef.current = s.psi * R2D;
     const l = pfdLive(s, headingRef.current, { af: autoflight.af }, AIRCRAFT);
@@ -594,13 +684,13 @@ export default function FlightGameScreen() {
     setHud(hudOf(s, headingRef.current, 0, windRef.current, route, afRef.current, autoflight.ctx, null, null, 0).hud);
     resetSound();
     centreTilt();
-  }, [startState, landing, autoflight, route, resetSound, live, centreTilt]);
+  }, [startState, landing, lowvis, lvScenario, autoflight, route, resetSound, live, centreTilt]);
 
   // Back to where the game was opened from; opened by its address (the
   // web), to the Approach tab.
   const onClose = useCallback(
-    () => (router.canGoBack() ? router.back() : router.replace(landing ? "/home" : "/approach")),
-    [router, landing]
+    () => (router.canGoBack() ? router.back() : router.replace(landing || lowvis ? "/home" : "/approach")),
+    [router, landing, lowvis]
   );
   const onToggleSound = useCallback(() => setMuted((m) => !m), []);
   // The button waiting for its second tap (CONFIRM_MS).
@@ -625,6 +715,15 @@ export default function FlightGameScreen() {
       onClose();
     } else setAsking("close");
   }, [asking, onClose]);
+  // What this flight is (START_NOTE_MS), at its start and after a reset:
+  // shown until the start it was for has had its time.
+  const [noteOver, setNoteOver] = useState(0);
+  const noteShown = noteOver !== startNote;
+  const startText = lowvis ? LOWVIS_NOTE : easy ? EASY_NOTE : null;
+  useEffect(() => {
+    const t = setTimeout(() => setNoteOver(startNote), START_NOTE_MS);
+    return () => clearTimeout(t);
+  }, [startNote]);
   // The first-time hints (hints.ts): a moment into the first approaches,
   // how to reach the ND; on the ND the first time, the way back. Each goes
   // after its time.
@@ -869,7 +968,10 @@ export default function FlightGameScreen() {
       {dots}
     </View>
   );
-  const barWind = windText(start?.wind ?? CALM);
+  // In the low visibility training the RVR takes the wind's place (calm),
+  // unless the weather is the one not told.
+  const barWind = lowvis ? (lvScenario.weather ? `RVR ${lvWeather.visibilityM}` : "RVR ---") : windText(start?.wind ?? CALM);
+  const barWindLabel = lowvis ? (lvScenario.weather ? `RVR ${lvWeather.visibilityM} metres` : "RVR not known") : `wind ${barWind}`;
   // The dots at the screen's centre, between two sides of equal width; on a
   // narrow phone the text is a point smaller, so the longest wind
   // ("360/25G40") fits its side with room to spare.
@@ -878,7 +980,7 @@ export default function FlightGameScreen() {
     <View style={[styles.bar, { height: barH }]}>
       <View style={styles.barSide}>
         <BarCapsule height={btn} style={styles.barTitle}>
-          <View accessible accessibilityRole="text" accessibilityLabel={`ILS runway ${RUNWAY_ID}, wind ${barWind}`} style={styles.barTitleRow}>
+          <View accessible accessibilityRole="text" accessibilityLabel={`ILS runway ${RUNWAY_ID}, ${barWindLabel}`} style={styles.barTitleRow}>
             <Text style={[styles.barText, styles.barRunway, { fontSize: barFont }]} numberOfLines={1}>
               ILS {RUNWAY_ID}
             </Text>
@@ -896,6 +998,8 @@ export default function FlightGameScreen() {
   // the first-time hint.
   const notice = asking ? (
     <Notice key={asking} text={ASKING[asking]} />
+  ) : startText && noteShown && !lvReport && !report ? (
+    <Notice key={`start${startNote}`} text={startText} />
   ) : hint !== null && hint.to !== display && !sideBySide ? (
     <SwipeHint key={hint.to} to={hint.to} />
   ) : null;
@@ -1219,6 +1323,7 @@ export default function FlightGameScreen() {
         {landing && report && (
           <ReportCard report={report.report} best={report.best} newBest={report.newBest} onAgain={onReset} onExit={onClose} />
         )}
+        {lowvis && lvReport && <LowVisDebrief report={lvReport} onAgain={onReset} onExit={onClose} />}
       </View>
     </View>
   );

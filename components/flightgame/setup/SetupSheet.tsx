@@ -9,7 +9,9 @@
 //      A320's limits are spelled out.
 //   3. The turbulence and the ceiling (the visibility follows it), with the
 //      view from the windshield as the cloud breaks.
-// Dark (HOME); every step is kept for the next approach.
+// Dark (HOME); every step is kept for the next approach. The app calls it
+// Customize approach (16 Nov 2026, the user): each page says so over its
+// title, with the step it is.
 import React, { useMemo, useState } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -42,7 +44,7 @@ import {
 } from "./weather";
 
 const ND_ZOOM = 1.25;
-const STEPS = ["Approach", "Wind", "Conditions"] as const;
+const STEPS = ["Where you join", "Wind", "Weather"] as const;
 
 type Props = {
   choices: SetupChoices;
@@ -96,6 +98,9 @@ export default function SetupSheet({ choices, onChange, onStep, onStart, onClose
       </View>
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         <Animated.View key={step} entering={(forward ? FadeInRight : FadeInLeft).duration(220)} style={styles.page}>
+          <Text style={styles.kicker}>
+            Customize approach · Step {step + 1} of {STEPS.length}
+          </Text>
           <Text style={styles.title} accessibilityRole="header">
             {STEPS[step]}
           </Text>
@@ -108,7 +113,7 @@ export default function SetupSheet({ choices, onChange, onStep, onStart, onClose
           accessibilityRole="button"
           style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]}
         >
-          <Text style={styles.buttonText}>{last ? "Start approach" : `Next: ${STEPS[step + 1]}`}</Text>
+          <Text style={styles.buttonText}>{last ? "Start the approach" : `Next: ${STEPS[step + 1]}`}</Text>
         </Pressable>
       </View>
     </View>
@@ -123,7 +128,7 @@ function ApproachStep({ c, onChange }: StepProps) {
   const { start, plan } = useStart(c);
   return (
     <>
-      <Text style={styles.lead}>Where you join the ILS {RUNWAY_ID} localizer.</Text>
+      <Text style={styles.lead}>How far out, and at what angle, you meet the ILS {RUNWAY_ID} localizer.</Text>
       <NdPreview start={start} plan={plan} />
       <Text style={styles.plan}>
         {whereText(c, plan)}
@@ -345,11 +350,19 @@ const styles = StyleSheet.create({
     alignSelf: "center",
     gap: SPACING.md,
   },
+  kicker: {
+    color: HOME.text2,
+    fontSize: 13,
+    fontWeight: "600",
+    letterSpacing: 0.6,
+    textTransform: "uppercase",
+    marginTop: SPACING.sm,
+  },
   title: {
     color: HOME.text,
     fontSize: 32,
     fontWeight: "700",
-    marginTop: SPACING.sm,
+    marginTop: -SPACING.sm,
   },
   lead: {
     color: HOME.text2,

@@ -20,6 +20,7 @@ const TABS = [
   { name: "approach", href: "/approach", label: "Approach", icon: "flight" },
   { name: "procedures", href: "/procedures", label: "Procedures", icon: "groups" },
   { name: "feedback", href: "/feedback", label: "Feedback", icon: "rate-review" },
+  { name: "settings", href: "/settings", label: "Settings", icon: "settings" },
 ] as const;
 
 type ButtonProps = TabTriggerSlotProps & { label: string; icon: keyof typeof MaterialIcons.glyphMap };

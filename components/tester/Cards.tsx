@@ -1,10 +1,11 @@
 // The dashboard's building blocks on the dark sheet: a card, a section
-// label, a tappable row with an icon, and a big action card.
+// label, a tappable row with an icon, a big action card, and tiles two
+// abreast.
 import React from "react";
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
 
-import { HOME, SPACING } from "@/components/flightgame/theme";
+import { alpha, HOME, SPACING } from "@/components/flightgame/theme";
 
 type Icon = keyof typeof MaterialIcons.glyphMap;
 
@@ -25,9 +26,13 @@ export function Row({
   onPress,
   first,
   destructive,
+  soft,
 }: {
   icon: Icon;
   tint?: string;
+  // The icon in its colour on a faint wash of it, as on a tile: for the
+  // bright tints, where a white icon is 2.0:1 (`tint` then a #rrggbb).
+  soft?: boolean;
   title: string;
   detail?: string;
   value?: string;
@@ -42,8 +47,8 @@ export function Row({
       accessibilityRole={onPress ? "button" : undefined}
       style={({ pressed }) => [styles.row, !first && styles.separator, pressed && styles.pressed]}
     >
-      <View style={[styles.icon, { backgroundColor: destructive ? HOME.red : tint }]}>
-        <MaterialIcons name={icon} size={19} color={HOME.text} />
+      <View style={[styles.icon, { backgroundColor: destructive ? HOME.red : soft ? alpha(tint, 0.2) : tint }]}>
+        <MaterialIcons name={icon} size={19} color={soft && !destructive ? tint : HOME.text} />
       </View>
       <View style={styles.rowText}>
         <Text style={[styles.rowTitle, destructive && { color: HOME.red }]}>{title}</Text>
@@ -70,6 +75,50 @@ export function ActionCard({ icon, title, detail, onPress }: { icon: Icon; title
         <Text style={styles.actionDetail}>{detail}</Text>
       </View>
       <MaterialIcons name="arrow-forward" size={24} color={HOME.onAccent} />
+    </Pressable>
+  );
+}
+
+// Tiles two abreast: the page's other ways in, each with its own colour.
+export function TileRow({ children }: { children: React.ReactNode }) {
+  return <View style={styles.tiles}>{children}</View>;
+}
+
+// A way in on a tile: its icon in its colour, its name, what it is, and a
+// line of the tester's own (a best score, a count). The icon is drawn in
+// the colour on a faint wash of it: white on the orange and the green was
+// 2.0:1 (the design critique, 14 Nov 2026); `tint` is a #rrggbb.
+export function Tile({
+  icon,
+  tint = HOME.accent,
+  title,
+  detail,
+  foot,
+  onPress,
+}: {
+  icon: Icon;
+  tint?: string;
+  title: string;
+  detail: string;
+  foot?: string;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={foot ? `${title}. ${detail}. ${foot}` : `${title}. ${detail}`}
+      style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
+    >
+      <View style={styles.tileHead}>
+        <View style={[styles.tileIcon, { backgroundColor: alpha(tint, 0.2) }]}>
+          <MaterialIcons name={icon} size={22} color={tint} />
+        </View>
+        <MaterialIcons name="chevron-right" size={22} color={HOME.text3} />
+      </View>
+      <Text style={styles.tileTitle}>{title}</Text>
+      <Text style={styles.tileDetail}>{detail}</Text>
+      {foot ? <Text style={[styles.tileFoot, { color: tint }]}>{foot}</Text> : null}
     </Pressable>
   );
 }
@@ -162,6 +211,49 @@ const styles = StyleSheet.create({
     color: "rgba(255, 255, 255, 0.85)",
     fontSize: 14,
     lineHeight: 19,
+  },
+  tiles: {
+    flexDirection: "row",
+    gap: SPACING.md,
+  },
+  tile: {
+    flex: 1,
+    gap: 3,
+    padding: SPACING.lg,
+    borderRadius: HOME.cardRadius,
+    borderCurve: "continuous",
+    backgroundColor: HOME.card,
+  },
+  tileHead: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: SPACING.sm,
+  },
+  tileIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    borderCurve: "continuous",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  tileTitle: {
+    color: HOME.text,
+    fontSize: 17,
+    fontWeight: "600",
+  },
+  tileDetail: {
+    flexGrow: 1,
+    color: HOME.text2,
+    fontSize: 13,
+    lineHeight: 17,
+  },
+  tileFoot: {
+    fontSize: 13,
+    fontWeight: "600",
+    marginTop: SPACING.sm,
+    fontVariant: ["tabular-nums"],
   },
   stat: {
     flex: 1,

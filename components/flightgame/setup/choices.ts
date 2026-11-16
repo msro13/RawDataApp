@@ -30,6 +30,9 @@ export type SetupChoices = {
   wind: WindSetting; // without the turbulence
   turbulence: Turbulence;
   ceilingFt: number | null; // one of CEILINGS; null: no ceiling
+  // The sidestick's sensitivity as it was chosen here, then in Profile,
+  // until the Settings tab (16 Nov 2026): kept only as the first value of
+  // that setting (components/settings/store.ts).
   sens: StickSensitivity;
 };
 
@@ -99,6 +102,7 @@ export function serializeChoices(c: SetupChoices): string {
 }
 
 // The game's route parameters for a start (FlightGameScreen's parseStart).
+// The difficulty and the sidestick's sensitivity are the Settings tab's.
 export const startParams = (c: SetupChoices) => ({
   dist: String(c.dist),
   angle: String(c.angle),
@@ -106,5 +110,4 @@ export const startParams = (c: SetupChoices) => ({
   wind: windText(c.wind),
   turb: c.turbulence,
   ceil: c.ceilingFt === null ? "none" : String(c.ceilingFt),
-  sens: c.sens,
 });

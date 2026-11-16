@@ -1,15 +1,16 @@
 // The landing game over the cockpit: the 3, 2, 1, GO countdown while the
 // aircraft holds still on the glideslope, and 5 s after the touchdown the
 // report: the grade and score, the best so far, each touchdown figure with
-// how it went, and Fly again or Exit.
+// how it went, and Fly again or Exit. The card itself (Debrief) is the low
+// visibility training's too (lowvis/LowVisDebrief.tsx).
 import React from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { HOME, SPACING } from "@/components/flightgame/theme";
-import type { LandingReport, Verdict } from "@/sim/game/landing";
+import type { LandingReport, ReportItem, Verdict } from "@/sim/game/landing";
 
 const BADGE = 150;
-const VERDICT_COLOUR: Record<Verdict, string> = { good: HOME.green, fair: HOME.orange, poor: HOME.red };
+export const VERDICT_COLOUR: Record<Verdict, string> = { good: HOME.green, fair: HOME.orange, poor: HOME.red };
 
 // centreY: where its middle goes, from the top (default: the middle).
 export function Countdown({ count, centreY }: { count: number; centreY?: number }) {
@@ -32,35 +33,36 @@ export function Countdown({ count, centreY }: { count: number; centreY?: number 
   );
 }
 
-export function ReportCard({
-  report,
-  best,
-  newBest,
+// A debrief over the cockpit: what it is, the verdict in its colour, the
+// figures with how each went, and the two ways on.
+export function Debrief({
+  kicker,
+  title,
+  sentence,
+  accent,
+  children,
+  items,
   onAgain,
   onExit,
 }: {
-  report: LandingReport;
-  best: number | null; // the best before this landing
-  newBest: boolean;
+  kicker: string;
+  title: string;
+  sentence?: boolean; // the title is a few words, not a grade: smaller
+  accent: string;
+  children?: React.ReactNode; // between the title and the figures
+  items: ReportItem[];
   onAgain: () => void;
   onExit: () => void;
 }) {
-  const accent = report.crashed ? HOME.red : report.score >= 75 ? HOME.green : report.score >= 40 ? HOME.orange : HOME.red;
   return (
     <View style={[styles.fill, styles.dim]}>
       <View style={styles.card} accessibilityViewIsModal>
         <ScrollView contentContainerStyle={styles.cardBody} bounces={false}>
-          <Text style={styles.kicker}>Landing report</Text>
-          <Text style={[styles.grade, { color: accent }]}>{report.grade}</Text>
-          <Text style={styles.score}>
-            {report.score}
-            <Text style={styles.outOf}> / 100</Text>
-          </Text>
-          <Text style={styles.best}>
-            {newBest ? "New best!" : best !== null ? `Best ${best}` : ""}
-          </Text>
+          <Text style={styles.kicker}>{kicker}</Text>
+          <Text style={[styles.grade, sentence && styles.sentence, { color: accent }]}>{title}</Text>
+          {children}
           <View style={styles.items}>
-            {report.items.map((i, k) => (
+            {items.map((i, k) => (
               <View key={i.label} style={[styles.item, k > 0 && styles.itemEdge]}>
                 <View style={[styles.dot, { backgroundColor: VERDICT_COLOUR[i.verdict] }]} />
                 <Text style={styles.label} numberOfLines={1}>
@@ -91,6 +93,31 @@ export function ReportCard({
         </ScrollView>
       </View>
     </View>
+  );
+}
+
+export function ReportCard({
+  report,
+  best,
+  newBest,
+  onAgain,
+  onExit,
+}: {
+  report: LandingReport;
+  best: number | null; // the best before this landing
+  newBest: boolean;
+  onAgain: () => void;
+  onExit: () => void;
+}) {
+  const accent = report.crashed ? HOME.red : report.score >= 75 ? HOME.green : report.score >= 40 ? HOME.orange : HOME.red;
+  return (
+    <Debrief kicker="Landing report" title={report.grade} accent={accent} items={report.items} onAgain={onAgain} onExit={onExit}>
+      <Text style={styles.score}>
+        {report.score}
+        <Text style={styles.outOf}> / 100</Text>
+      </Text>
+      <Text style={styles.best}>{newBest ? "New best!" : best !== null ? `Best ${best}` : ""}</Text>
+    </Debrief>
   );
 }
 
@@ -149,6 +176,12 @@ const styles = StyleSheet.create({
     fontSize: 40,
     fontWeight: "800",
     marginTop: 4,
+    textAlign: "center",
+  },
+  sentence: {
+    fontSize: 28,
+    lineHeight: 33,
+    marginTop: SPACING.sm,
   },
   score: {
     color: HOME.text,

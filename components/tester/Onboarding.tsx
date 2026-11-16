@@ -6,6 +6,9 @@
 // The aircraft and the seat start unanswered (decided 14 Nov 2026, from
 // the design critique: with A320 and FO preselected, a tester tapping
 // straight through was recorded as that).
+// It can be skipped (decided 16 Nov 2026, the user): "Skip for now" under
+// the welcome's button and "Skip" at the top of each question; the
+// dashboard then opens without a profile, which can be made later.
 import React, { useRef, useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -23,7 +26,7 @@ const QUESTIONS = 3; // the dots: username, PIN, flying
 
 const AIRCRAFT_LABEL = (a: Aircraft) => (a === "None" ? "None right now" : a === "Others" ? "Other aircraft" : `Airbus ${a}`);
 
-export default function Onboarding({ onDone }: { onDone: (p: ReturnType<typeof newProfile>) => void }) {
+export default function Onboarding({ onDone, onSkip }: { onDone: (p: ReturnType<typeof newProfile>) => void; onSkip: () => void }) {
   const insets = useSafeAreaInsets();
   const [step, setStep] = useState<Step>("welcome");
   const [username, setUsername] = useState("");
@@ -83,7 +86,9 @@ export default function Onboarding({ onDone }: { onDone: (p: ReturnType<typeof n
           <Text style={styles.lead}>
             You are one of the first pilots to fly it. Your flights and feedback shape what it becomes.
           </Text>
-          <Text style={styles.small}>Three quick questions and you are in. Everything stays on this iPhone.</Text>
+          <Text style={styles.small}>
+            Three quick questions and you are in. Everything stays on this iPhone. In a hurry? Skip them and answer later in Settings.
+          </Text>
         </View>
       );
       action = { title: "Get started", enabled: true, onPress: () => setStep("username") };
@@ -196,7 +201,13 @@ export default function Onboarding({ onDone }: { onDone: (p: ReturnType<typeof n
             ))}
           </View>
         )}
-        <View style={styles.back} />
+        {step !== "welcome" ? (
+          <Pressable onPress={onSkip} hitSlop={12} accessibilityRole="button" accessibilityLabel="Skip the questions" style={styles.skip}>
+            <Text style={styles.skipText}>Skip</Text>
+          </Pressable>
+        ) : (
+          <View style={styles.back} />
+        )}
       </View>
       <Animated.View key={step} entering={step === "welcome" ? FadeIn.duration(400) : FadeInRight.duration(260)} exiting={FadeOutLeft.duration(160)} style={styles.body}>
         {body}
@@ -210,6 +221,11 @@ export default function Onboarding({ onDone }: { onDone: (p: ReturnType<typeof n
           style={({ pressed }) => [styles.button, !action.enabled && styles.buttonOff, pressed && styles.buttonPressed]}
         >
           <Text style={styles.buttonText}>{action.title}</Text>
+        </Pressable>
+      )}
+      {step === "welcome" && (
+        <Pressable onPress={onSkip} accessibilityRole="button" style={({ pressed }) => [styles.later, pressed && styles.laterPressed]}>
+          <Text style={styles.laterText}>Skip for now</Text>
         </Pressable>
       )}
     </KeyboardAvoidingView>
@@ -228,10 +244,39 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
   },
+  // Both ends as wide as each other, so the dots stay in the middle.
   back: {
-    width: 44,
+    width: 52,
     height: 44,
     justifyContent: "center",
+  },
+  skip: {
+    width: 52,
+    height: 44,
+    alignItems: "flex-end",
+    justifyContent: "center",
+  },
+  skipText: {
+    color: HOME.accent,
+    fontSize: 17,
+    fontWeight: "600",
+  },
+  later: {
+    width: "100%",
+    maxWidth: 520,
+    alignSelf: "center",
+    minHeight: 48,
+    marginTop: SPACING.xs,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  laterPressed: {
+    opacity: 0.6,
+  },
+  laterText: {
+    color: HOME.accent,
+    fontSize: 17,
+    fontWeight: "600",
   },
   dots: {
     flexDirection: "row",

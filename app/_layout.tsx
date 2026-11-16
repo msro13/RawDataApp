@@ -34,8 +34,10 @@ export default function RootLayout() {
         {/* The tester's first launch, then the dashboard sliding up as a sheet. */}
         <Stack.Screen name="onboarding" options={{ statusBarStyle: "light", gestureEnabled: false, animation: "fade" }} />
         <Stack.Screen name="(tabs)" options={{ statusBarStyle: "light", animation: "slide_from_bottom", gestureEnabled: false }} />
-        {/* Modal sheets over the tabs: Setup (three steps, then the approach) and Profile. */}
+        {/* Modal sheets over the tabs: Setup (three steps, then the approach),
+            the low visibility training's weathers, and Profile. */}
         <Stack.Screen name="setup" options={{ presentation: "modal", statusBarStyle: "light" }} />
+        <Stack.Screen name="lowvis" options={{ presentation: "modal", statusBarStyle: "light" }} />
         <Stack.Screen name="profile" options={{ presentation: "modal", statusBarStyle: "light" }} />
         <Stack.Screen name="tasksharing" />
         <Stack.Screen name="flightgame" options={{ gestureEnabled: false }} />
