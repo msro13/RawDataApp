@@ -142,8 +142,10 @@ function hudOf(
 const PFD_SHARE = 0.59;
 // Phone portrait (the Figma redesign): the PFD gives the ECAM strip the
 // bottom of its share, so the pedestal below it is all controls: the
-// thrust quadrant full height on the left; on the right the speedbrake,
-// flaps and gear levers in a row over a wide sidestick panel.
+// thrust quadrant full height on the left; on the right a wide sidestick
+// panel over the speedbrake, flaps and gear levers in a row (decided 16 Nov
+// 2026, the user, from a sketch on a screenshot: the stick up by the
+// displays, the levers under it at the foot of the screen).
 const PHONE_PFD_SHARE = 0.515;
 const PHONE_THRUST_W = 0.31; // of the width
 const PHONE_THRUST_H = 0.92; // of the pedestal height, stretched to it
@@ -848,7 +850,17 @@ export default function FlightGameScreen() {
           />
         </View>
         <View style={{ width: phoneRightW }}>
-          <View style={[styles.row, { height: leversH, paddingTop: PAD }]}>
+          <View style={{ margin: STICK_MARGIN }}>
+            <Sidestick
+              size={Math.max(80, Math.min(panelW, panelH))}
+              travelScale={travelScale}
+              zoneWidth={panelW}
+              zoneHeight={panelH}
+              onChange={onStickChange}
+              panel
+            />
+          </View>
+          <View style={[styles.row, { height: leversH, paddingBottom: PAD }]}>
             <SpeedbrakeLever
               key={`sb${controlsKey}`}
               width={colW}
@@ -873,16 +885,6 @@ export default function FlightGameScreen() {
               warning={hud.panel.gearNotDown}
               onChange={onGearChange}
               caption
-            />
-          </View>
-          <View style={{ margin: STICK_MARGIN }}>
-            <Sidestick
-              size={Math.max(80, Math.min(panelW, panelH))}
-              travelScale={travelScale}
-              zoneWidth={panelW}
-              zoneHeight={panelH}
-              onChange={onStickChange}
-              panel
             />
           </View>
         </View>
