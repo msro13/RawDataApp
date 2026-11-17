@@ -1,0 +1,27 @@
+# Once a week: are the Expo packages behind the SDK's latest patch set? A
+# native module installed at the latest version against an older Expo broke
+# the 1.7.0 (15) store build (17 Nov 2026), so this fails, and GitHub says
+# so, when they are. Fix with `npx expo install --fix` and a store build.
+name: Expo versions
+
+on:
+  schedule:
+    - cron: "41 7 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  versions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Expo packages at the SDK's latest patch versions
+        run: npx expo install --check

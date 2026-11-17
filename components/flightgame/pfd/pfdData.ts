@@ -18,9 +18,9 @@ import type { PerfData } from "@/sim/autoflight/types";
 
 import type { FmaBoxes } from "./FMA";
 import { NO_EYE, NO_RA, type PfdLive } from "./live";
+import type { PFDData } from "./PFD";
 
 export { dhFlag, raReadout } from "./raReadout";
-import type { PFDData } from "./PFD";
 
 // accelMs2: the airspeed's rate for the speed trend, smoothed by the caller
 // (in turbulence the instantaneous rate jumps); by default the state's.

@@ -13,10 +13,14 @@ export function useGameLoop(
   frame?: (alpha: number) => void,
   enabled: boolean = true
 ): void {
+  // The latest callbacks, for the loop (set after each render: a ref is not
+  // to be written while rendering).
   const tickRef = useRef(tick);
-  tickRef.current = tick;
   const frameRef = useRef(frame);
-  frameRef.current = frame;
+  useEffect(() => {
+    tickRef.current = tick;
+    frameRef.current = frame;
+  });
 
   useEffect(() => {
     if (!enabled) return;

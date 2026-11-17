@@ -1,9 +1,9 @@
 // Flaps lever, right of the thrust levers on the pedestal (from the A350
 // cockpit poster): 0 forward (top) to FULL aft, one gate per position. Drag
 // the knob, or tap above or below it to move one position.
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Image, Text, View } from "react-native";
-import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 
 import { COLORS } from "@/components/flightgame/theme";
 
@@ -47,41 +47,51 @@ function FlapsLever({ width, height, onChange, initial = 0, caption = false }: P
   const [position, setPosition] = useState(initial);
   const positionRef = useRef(initial);
   const startRef = useRef(initial);
+  // The latest layout and callback, for the gesture's callbacks (set after
+  // each render: a ref is not to be written while rendering).
   const fitRef = useRef(artFit(ART, width, artH));
-  fitRef.current = artFit(ART, width, artH);
   const onChangeRef = useRef(onChange);
-  onChangeRef.current = onChange;
+  useEffect(() => {
+    fitRef.current = artFit(ART, width, artH);
+    onChangeRef.current = onChange;
+  });
 
-  const pan = useMemo(() => {
-    const step = () => ((FULL_Y - ZERO_Y) / LAST) * Math.max(fitRef.current.s, 1e-3);
-    const set = (next: number) => {
-      if (next === positionRef.current) return;
-      detent();
-      positionRef.current = next;
-      setPosition(next);
-      onChangeRef.current(next);
-    };
-    return Gesture.Pan()
-      .runOnJS(true)
-      .minDistance(0)
-      .onBegin(() => {
-        startRef.current = positionRef.current;
-      })
-      .onUpdate((e) => {
-        if (Math.abs(e.translationY) < TAP_PX) return;
-        const raw = startRef.current + e.translationY / step();
-        set(Math.max(0, Math.min(LAST, Math.round(raw))));
-      })
-      .onEnd((e) => {
-        if (Math.abs(e.translationY) >= TAP_PX) return;
-        // A tap above the knob moves the lever up a gate, one below it moves
-        // it down a gate.
-        const { s, top } = fitRef.current;
-        const y = gateY(positionRef.current);
-        const dir = e.y < top + (y - HANDLE_H / 2) * s ? -1 : e.y > top + (y + HANDLE_H / 2) * s ? 1 : 0;
-        set(Math.max(0, Math.min(LAST, positionRef.current + dir)));
-      });
-  }, []);
+  // The gesture hook's API (react-native-gesture-handler 3): its callbacks
+  // run on touches, never while rendering, which the React hooks rules can
+  // see (the builder API's chain hid it). One config for the lever's life.
+  const pan = usePanGesture(
+    useMemo(() => {
+      const step = () => ((FULL_Y - ZERO_Y) / LAST) * Math.max(fitRef.current.s, 1e-3);
+      const set = (next: number) => {
+        if (next === positionRef.current) return;
+        detent();
+        positionRef.current = next;
+        setPosition(next);
+        onChangeRef.current(next);
+      };
+      return {
+        runOnJS: true,
+        minDistance: 0,
+        onBegin: () => {
+          startRef.current = positionRef.current;
+        },
+        onUpdate: (e: { translationY: number }) => {
+          if (Math.abs(e.translationY) < TAP_PX) return;
+          const raw = startRef.current + e.translationY / step();
+          set(Math.max(0, Math.min(LAST, Math.round(raw))));
+        },
+        onDeactivate: (e: { translationY: number; y: number }) => {
+          if (Math.abs(e.translationY) >= TAP_PX) return;
+          // A tap above the knob moves the lever up a gate, one below it
+          // moves it down a gate.
+          const { s, top } = fitRef.current;
+          const y = gateY(positionRef.current);
+          const dir = e.y < top + (y - HANDLE_H / 2) * s ? -1 : e.y > top + (y + HANDLE_H / 2) * s ? 1 : 0;
+          set(Math.max(0, Math.min(LAST, positionRef.current + dir)));
+        },
+      };
+    }, [])
+  );
 
   return (
     <GestureDetector gesture={pan}>

@@ -102,9 +102,10 @@ function PfdPanel({ session }: { session: Session }) {
 }
 
 function EventList({ session }: { session: Session }) {
-  const [events, setEvents] = useState<readonly ScenarioEvent[]>([]);
+  // The log as it is now; the loop starts after this subscribes (the
+  // parent's effect runs after its children's), so nothing is missed.
+  const [events, setEvents] = useState<readonly ScenarioEvent[]>(() => [...session.log.events]);
   useEffect(() => {
-    setEvents([...session.log.events]);
     const offLog = session.log.subscribe(() => setEvents([...session.log.events]));
     // A restart truncates the log without emitting: refresh on store flushes too.
     const offStore = session.store.subscribe(() => setEvents([...session.log.events]), 2);
@@ -130,7 +131,7 @@ function EventList({ session }: { session: Session }) {
 
 export default function SessionScreen() {
   const router = useRouter();
-  const session = useMemo(createSession, []);
+  const [session] = useState(createSession);
   useSimLoop(session.clock, session.tick, session.publish);
 
   return (

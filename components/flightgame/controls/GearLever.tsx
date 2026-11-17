@@ -3,10 +3,10 @@
 // (L/G GEAR NOT DOWN). Tap the placard to move the lever, or drag it up or
 // down. GearLights is the LDG GEAR indicator: green ▼ down and locked, red
 // UNLK in transit.
-import React, { useMemo, useRef } from "react";
+import React, { useEffect, useMemo, useRef } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import * as Haptics from "expo-haptics";
-import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 
 import { alpha, COLORS } from "@/components/flightgame/theme";
 
@@ -47,25 +47,34 @@ export function gearPlacardHeight(width: number): number {
 
 function GearLever({ width, height, down, warning, onChange, caption = false }: Props) {
   const artH = caption ? height - CAPTION_H : height;
+  // The latest props, for the gesture's callbacks (set after each render:
+  // a ref is not to be written while rendering).
   const downRef = useRef(down);
-  downRef.current = down;
   const onChangeRef = useRef(onChange);
-  onChangeRef.current = onChange;
+  useEffect(() => {
+    downRef.current = down;
+    onChangeRef.current = onChange;
+  });
 
-  const pan = useMemo(
-    () =>
-      Gesture.Pan()
-        .runOnJS(true)
-        .minDistance(0)
-        .hitSlop(8)
-        .onEnd((e) => {
+  // The gesture hook's API (react-native-gesture-handler 3): its callbacks
+  // run on touches, never while rendering, which the React hooks rules can
+  // see (the builder API's chain hid it). One config for the lever's life.
+  const pan = usePanGesture(
+    useMemo(
+      () => ({
+        runOnJS: true,
+        minDistance: 0,
+        hitSlop: 8,
+        onDeactivate: (e: { translationY: number }) => {
           const next =
             e.translationY > DRAG_PX ? true : e.translationY < -DRAG_PX ? false : !downRef.current;
           if (next === downRef.current) return;
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
           onChangeRef.current(next);
-        }),
-    []
+        },
+      }),
+      []
+    )
   );
 
   const parts = down
