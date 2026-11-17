@@ -5,15 +5,18 @@
 // a steering wheel, it rolls; its top edge tipped away pushes the nose
 // down, toward you pulls it up.
 //
-// From the accelerometer's reading with gravity (any convention: the up
-// vector, or the down one), in the device's own axes: x to the right of the
-// portrait screen, y to its top, z out of it. Neutral fixes the screen's
-// axes as held: "up" the reading's direction across the screen (snapped to
-// the long or the short side, as the window is landscape or portrait),
-// "right" a quarter turn from it. The roll is the reading's angle across
-// the screen from up; the pitch its angle out of the screen. Both are
-// taken from neutral, so a flipped convention flips both terms of each and
-// leaves the answer as it was. Pure: tested in components/__tests__/tilt.test.ts.
+// From the accelerometer's reading with gravity, in the device's own axes:
+// x to the right of the portrait screen, y to its top, z out of it. Its
+// sign is the platform's: the web (W3C) and Android give the up vector,
+// Expo on iOS the down one (CoreMotion's gravity × +g). Neutral fixes the
+// screen's axes as held: "up" the reading's direction across the screen
+// (snapped to the long or the short side, as the window is landscape or
+// portrait), "right" a quarter turn from it. The roll is the reading's
+// angle across the screen from up, the same either sign; the pitch its
+// angle out of the screen, which the sign turns round (17 Nov 2026, the
+// user on TestFlight 1.7.0 (16): the pitch was the wrong way. The sign had
+// been guessed from the reading at neutral, right only with the phone held
+// well tilted back). Pure: tested in components/__tests__/tilt.test.ts.
 import type { SidestickValue } from "./Sidestick";
 
 export type Vec3 = { x: number; y: number; z: number };
@@ -21,7 +24,7 @@ export type Vec3 = { x: number; y: number; z: number };
 export type TiltNeutral = {
   ux: number; // the screen's up, in the device's x-y plane (unit)
   uy: number;
-  zSign: number; // +1 if the reading points out of the screen when held facing you
+  zSign: GravitySign; // the reading's sign: the up vector's z is out of the screen
   rollDeg: number; // at neutral
   pitchDeg: number;
 };
@@ -52,19 +55,18 @@ function angles(a: Vec3, n: Pick<TiltNeutral, "ux" | "uy" | "zSign">) {
   return { rollDeg, pitchDeg };
 }
 
+// The reading's sign: +1 the up vector, −1 the down vector.
+export type GravitySign = 1 | -1;
+
 // Neutral, from the reading as the phone is held now. The window's shape
 // says which side of the phone is the screen's top: across a landscape
 // window it is a long side (the device's x axis), across a portrait one
 // the short (its y axis).
-export function tiltNeutral(a: Vec3, landscape: boolean): TiltNeutral {
+export function tiltNeutral(a: Vec3, landscape: boolean, sign: GravitySign = 1): TiltNeutral {
   const ux = landscape ? (a.x >= 0 ? 1 : -1) : 0;
   const uy = landscape ? 0 : a.y >= 0 ? 1 : -1;
-  // Held facing you, the screen leans back: the up vector comes out of it
-  // (the W3C convention, which Expo follows). A reading clearly the other
-  // way is the down vector's convention.
-  const g = Math.hypot(a.x, a.y, a.z) || 1;
-  const zSign = a.z < -0.25 * g ? -1 : 1;
-  const n = { ux, uy, zSign };
+  // Out of the screen, the up vector's way.
+  const n = { ux, uy, zSign: sign };
   return { ...n, ...angles(a, n) };
 }
 

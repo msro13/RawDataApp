@@ -42,14 +42,14 @@ export default function HomeTab() {
 
       <ActionCard
         icon="flight-land"
-        title="Fly an approach"
+        title="Fly"
         detail="Set it up in three steps, then hand-fly the A320 ILS 09"
         onPress={() => router.push("/setup")}
       />
 
       <ActionCard
         icon="emoji-events"
-        title="Landing challenge"
+        title="Challenge"
         detail={`2 NM final, calm and clear: land it and get a score${landingBest ? ` · Best ${landingBest.score}` : ""}`}
         onPress={() => router.push({ pathname: "/flightgame/play", params: { mode: "landing" } })}
       />
