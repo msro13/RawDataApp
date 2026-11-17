@@ -6,10 +6,14 @@ import type { SimClock, Tick } from "@/sim/core/clock";
 // elapsed time (the clock applies speed, pause and the stall cap), runs the
 // due steps, then calls onFrame (publish to the store).
 export function useSimLoop(clock: SimClock, tick: Tick, onFrame: () => void): void {
+  // The latest callbacks, for the loop (set after each render: a ref is not
+  // to be written while rendering).
   const tickRef = useRef(tick);
-  tickRef.current = tick;
   const frameRef = useRef(onFrame);
-  frameRef.current = onFrame;
+  useEffect(() => {
+    tickRef.current = tick;
+    frameRef.current = onFrame;
+  });
 
   useEffect(() => {
     let raf = 0;

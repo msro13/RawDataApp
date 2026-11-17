@@ -3,10 +3,10 @@
 // with clicks at RET, 1/2 and FULL. From RET, pulled up past the RET detent
 // it steps into ARM, towards the GND SPLRS ARMED placard: the ground
 // spoilers are armed. Pushed back down it steps out of ARM, disarming them.
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { View } from "react-native";
 import * as Haptics from "expo-haptics";
-import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 
 import { COLORS } from "@/components/flightgame/theme";
 
@@ -75,22 +75,29 @@ function SpeedbrakeLever({ width, height, onChange, onArm, initial = 0, armed = 
   const [value, setValue] = useState(start);
   const valueRef = useRef(start);
   const startRef = useRef(start);
-  const scaleRef = useRef(1);
-  scaleRef.current = artFit(ART, width, artH).s;
+  // The latest scale and callbacks, for the gesture's callbacks (set after
+  // each render: a ref is not to be written while rendering).
+  const scaleRef = useRef(artFit(ART, width, artH).s);
   const onChangeRef = useRef(onChange);
-  onChangeRef.current = onChange;
   const onArmRef = useRef(onArm);
-  onArmRef.current = onArm;
+  useEffect(() => {
+    scaleRef.current = artFit(ART, width, artH).s;
+    onChangeRef.current = onChange;
+    onArmRef.current = onArm;
+  });
 
-  const pan = useMemo(
-    () =>
-      Gesture.Pan()
-        .runOnJS(true)
-        .minDistance(0)
-        .onBegin(() => {
+  // The gesture hook's API (react-native-gesture-handler 3): its callbacks
+  // run on touches, never while rendering, which the React hooks rules can
+  // see (the builder API's chain hid it). One config for the lever's life.
+  const pan = usePanGesture(
+    useMemo(
+      () => ({
+        runOnJS: true,
+        minDistance: 0,
+        onBegin: () => {
           startRef.current = valueRef.current;
-        })
-        .onUpdate((e) => {
+        },
+        onUpdate: (e: { translationY: number }) => {
           const prev = valueRef.current;
           const raw = vAt(yAt(startRef.current) + e.translationY / Math.max(scaleRef.current, 1e-3), prev === ARM);
           const detent = raw === ARM ? ARM : DETENTS.find((d) => Math.abs(raw - d) < CAPTURE);
@@ -101,8 +108,10 @@ function SpeedbrakeLever({ width, height, onChange, onArm, initial = 0, armed = 
           setValue(next);
           if (next === ARM || prev === ARM) onArmRef.current(next === ARM);
           onChangeRef.current(Math.max(0, next));
-        }),
-    []
+        },
+      }),
+      []
+    )
   );
 
   const words = captionOf(value);

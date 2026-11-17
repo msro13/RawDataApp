@@ -1,0 +1,46 @@
+# The checks on every pull request and on main: the types, lint, the
+# simulation, app and server tests, and the Expo packages against the
+# installed SDK (decided 17 Nov 2026, the user). Store builds stay on EAS,
+# started by hand.
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Types
+        run: npx tsc --noEmit
+      - name: Lint
+        run: npx eslint .
+      - name: Simulation tests
+        run: npm run test:sim
+      - name: App tests (worklets call only worklets)
+        run: npm run test:app
+      - name: Server tests
+        run: npm run test:server
+      # Each Expo package in the range the installed Expo expects. Offline,
+      # so a new Expo release does not turn every pull request red; the
+      # weekly Expo versions workflow watches for those.
+      - name: Expo packages match the installed SDK
+        run: npx expo install --check
+        env:
+          EXPO_OFFLINE: "1"
