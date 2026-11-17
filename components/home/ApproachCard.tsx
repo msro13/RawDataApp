@@ -36,7 +36,7 @@ export default function ApproachCard({
       <Profile choices={c} />
       <View style={styles.body}>
         <Text style={styles.kicker}>{saved ? "Last approach" : `A320 · ILS ${RUNWAY_ID}, flown by hand`}</Text>
-        <Text style={styles.title}>{saved ? whereShort(c) : "Fly an approach"}</Text>
+        <Text style={styles.title}>{saved ? whereShort(c) : "Fly"}</Text>
         <Text style={styles.detail}>
           {saved
             ? [`${turbulence} turbulence`, ...ceilingText(c.ceilingFt).split(", ")].map(unbroken).join(" · ")

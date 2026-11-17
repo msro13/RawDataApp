@@ -54,14 +54,20 @@ describe("tilt control", () => {
     near(push.x, 0);
   });
 
-  it("the same either way round in landscape, and with the accelerometer's sign flipped", () => {
+  it("the same either way round in landscape, with either platform's sign, held upright or tilted back", () => {
     for (const side of [1, -1] as const) {
       for (const sign of [1, -1] as const) {
-        const n = tiltNeutral(held(25, 0, side, sign), true);
+        const n = tiltNeutral(held(25, 0, side, sign), true, sign);
         const s = tiltStick(held(35, 15, side, sign), n);
         assert.ok(s.x > 0.3 && s.y < -0.3, `side ${side} sign ${sign}: ${JSON.stringify(s)}`);
       }
     }
+  });
+
+  it("iOS's down vector, the phone held nearly upright: tipped away still pushes (TestFlight 1.7.0 (16) pulled)", () => {
+    const n = tiltNeutral(held(8, 0, 1, -1), true, -1);
+    assert.ok(tiltStick(held(18, 0, 1, -1), n).y < -0.3);
+    assert.ok(tiltStick(held(0, 0, 1, -1), n).y > 0.2);
   });
 
   it("a small wobble round neutral gives nothing; the sensitivity scales the reach", () => {

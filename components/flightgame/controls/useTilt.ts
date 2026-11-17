@@ -10,7 +10,7 @@ import { Platform } from "react-native";
 import { useSharedValue, type SharedValue } from "react-native-reanimated";
 
 import type { SidestickValue } from "./Sidestick";
-import { smoothReading, TILT, tiltNeutral, tiltStick, type TiltNeutral, type Vec3 } from "./tilt";
+import { smoothReading, TILT, tiltNeutral, tiltStick, type GravitySign, type TiltNeutral, type Vec3 } from "./tilt";
 
 type Reading = { accelerationIncludingGravity: Vec3 | null };
 type Motion = {
@@ -19,6 +19,9 @@ type Motion = {
 };
 
 const UPDATE_MS = 16;
+// Expo on iOS gives the down vector (CoreMotion's gravity × +g); the web
+// and Android the up vector.
+const GRAVITY_SIGN: GravitySign = Platform.OS === "ios" ? -1 : 1;
 
 // The phone's: expo-sensors. The web's: the browser's devicemotion events
 // (expo-sensors' web module does not pass them on); on iOS Safari they come
@@ -108,7 +111,7 @@ export function useTilt({
         last = now;
         const o = opts.current;
         if (centreNext.current || !neutral) {
-          neutral = tiltNeutral(reading, o.landscape);
+          neutral = tiltNeutral(reading, o.landscape, GRAVITY_SIGN);
           centreNext.current = false;
           setReady(true);
         }
