@@ -792,7 +792,8 @@ function airStep(
 }
 
 // Runway roll: wings level, pitch set by the stick (rotation / de-rotation),
-// rolling friction, ground spoilers, reversers and brakes. Lifts off once
+// steering on its left and right (profiles with it), rolling friction,
+// ground spoilers, reversers and brakes. Lifts off once
 // lift exceeds weight. The wheels roll along the heading at the ground
 // speed; the aerodynamics see the airspeed, the ground speed less the
 // tailwind (the crosswind only side-slips, and is not modelled here).
@@ -960,8 +961,22 @@ function groundStep(
   const we = env.wind ? env.wind.e : 0;
   const vTAS = vGroundNext - (wn * cp + we * sp);
 
-  const x = s.x + vGroundNext * Math.cos(s.psi) * dt;
-  const y = s.y + vGroundNext * Math.sin(s.psi) * dt;
+  // Steering (profiles with it): the stick's left and right turn the
+  // aircraft at a rate the nose wheel's angle or, faster, the side force
+  // allows (SteeringSpec). Right turns right.
+  let psi = s.psi;
+  const st = p.steering;
+  if (st && lg && vGroundNext > 0) {
+    const wheelbase = lg.nose.fwdM + lg.main.aftM;
+    const rate = Math.min(
+      (vGroundNext * Math.tan(st.maxDeg * D2R)) / wheelbase,
+      (st.latAccelG * PHYS.g) / vGroundNext
+    );
+    psi = wrap2pi(s.psi + stickPos.stickX * rate * dt);
+  }
+
+  const x = s.x + vGroundNext * Math.cos(psi) * dt;
+  const y = s.y + vGroundNext * Math.sin(psi) * dt;
   const onGround = lg ? !airborne : L <= W;
   // Leaving the ground on the gear model: the path through the air the
   // struts' last push gives.
@@ -974,6 +989,7 @@ function groundStep(
     x,
     y,
     z: lg ? -(elev + hNext) : -elev,
+    psi,
     vTAS,
     gamma,
     phi,

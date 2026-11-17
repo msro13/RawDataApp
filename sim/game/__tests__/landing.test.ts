@@ -12,6 +12,7 @@ import { MS_TO_KT } from "../../units";
 import { tasToCas } from "../../world/atmosphere";
 import { computeILSAndBird, defaultILS } from "../../world/ils";
 import {
+  LANDING_START_RA_FT,
   RECORD_INIT,
   gradeOf,
   landingGameAutoflight,
@@ -54,10 +55,11 @@ function fly(o: { flare: number; retard?: boolean; seconds?: number }) {
 }
 
 describe("landing game", () => {
-  it("starts 2 NM out on the glideslope in CONF FULL, gear down, calm, the A/THR holding VAPP", () => {
+  it("starts at 400 ft RA on the glideslope in CONF FULL, gear down, calm, the A/THR holding VAPP", () => {
     const s = landingGameStart();
+    const ra = radioHeightOr(P, s, 0);
+    assert.ok(Math.abs(ra - LANDING_START_RA_FT) < 1.5, `${ra.toFixed(1)} ft RA`);
     const g = computeILSAndBird(s, defaultILS, 90);
-    assert.ok(Math.abs(g.ilsDmeNm - 2) < 0.1, `${g.ilsDmeNm} NM`);
     assert.ok(Math.abs(g.gsNorm) < 0.15, `glideslope ${g.gsNorm}`);
     assert.equal(s.flapsLever, 4);
     assert.ok(s.gearDown && s.spoilersArmed);

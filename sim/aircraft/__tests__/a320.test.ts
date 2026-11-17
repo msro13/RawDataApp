@@ -603,6 +603,60 @@ describe("A320 landing", () => {
     assert.ok(!trace[trace.length - 1].s.autobrakeActive, "stays disarmed");
   });
 
+  // The landing pilot, steering with the stick's x while `when` holds on
+  // the runway (seconds since the touchdown, the speed).
+  const steering =
+    (x: number, when: (since: number, kt: number) => boolean) =>
+    (lever: number): Pilot => {
+      const base = landingPilot(lever, { flareStick: 0.4 });
+      let tdT: number | null = null;
+      return (t, s) => {
+        const i = base(t, s);
+        if (s.onGround) tdT ??= t;
+        return tdT !== null && s.onGround && when(t - tdT, casKt(s)) ? { ...i, stickX: x } : i;
+      };
+    };
+  const headingDeg = (s: AircraftState) => deg(s.psi);
+
+  it("on the runway the stick's left and right steer, within 0.15 g of side force", () => {
+    const right = land(150, steering(1, (since) => since >= 1 && since < 3));
+    const left = land(150, steering(-1, (since) => since >= 1 && since < 3));
+    const still = land(150, (lever) => landingPilot(lever, { flareStick: 0.4 }));
+    const tTd = right.trace[right.td].t;
+    const turned = (l: Landing) => headingDeg(at(l.trace, tTd + 4).s) - headingDeg(at(l.trace, tTd + 0.5).s);
+    // Right turns right, left the same left; 1.3°/s at about 125 kt with
+    // the stick building up, so 2° to 3° in 2 s.
+    assert.ok(turned(right) > 2 && turned(right) < 3.2, `right: ${turned(right).toFixed(2)}°`);
+    assert.ok(Math.abs(turned(left) + turned(right)) < 0.01, `left: ${turned(left).toFixed(2)}°`);
+    assert.equal(turned(still), 0);
+    // The side force: the ground speed times the rate of turn.
+    let most = 0;
+    for (let k = right.td + 1; k < right.trace.length; k++) {
+      const [a, b] = [right.trace[k - 1].s, right.trace[k].s];
+      if (!a.onGround) continue;
+      most = Math.max(most, (Math.abs(b.psi - a.psi) / DT) * b.vTAS);
+    }
+    assert.ok(most / PHYS.g <= 0.151, `${(most / PHYS.g).toFixed(3)} g`);
+  });
+
+  it("steers faster slowing down: 6°/s at 26 kt, then the nose wheel's 6° turn, 5°/s at 20 kt", () => {
+    const slow = land(150, steering(1, (since, kt) => since > 5 && kt < 40));
+    const rateAt = (kt: number) => {
+      const k = firstIndex(slow.trace, (p) => p.s.onGround && p.t > slow.trace[slow.td].t + 5 && casKt(p.s) < kt);
+      return (headingDeg(slow.trace[k + 6].s) - headingDeg(slow.trace[k - 6].s)) / (12 * DT);
+    };
+    assert.ok(Math.abs(rateAt(26) - 6.3) < 0.4, `${rateAt(26).toFixed(2)}°/s at 26 kt`);
+    assert.ok(Math.abs(rateAt(20) - 4.9) < 0.4, `${rateAt(20).toFixed(2)}°/s at 20 kt`);
+    assert.ok(rateAt(60) < 3, `${rateAt(60).toFixed(2)}°/s at 60 kt`);
+  });
+
+  it("the A350 has no steering: its heading holds on the runway, stick over", () => {
+    const s0 = fm.groundState(A350_900, {});
+    const trace = flyProfile(A350_900, s0, () => ({ stickX: 1, stickY: 0, thrust: 1 }), 10);
+    assert.ok(trace[trace.length - 1].s.vTAS > 10, "rolling");
+    assert.ok(trace.every((p) => p.s.psi === s0.psi), "heading held");
+  });
+
   it("unarmed ground spoilers stay retracted at idle and extend with reverse", () => {
     const { state, lever } = finalApproach(200);
     const unarmed = { ...state, spoilersArmed: false };

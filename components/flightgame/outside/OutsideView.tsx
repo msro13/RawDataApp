@@ -1,19 +1,21 @@
 // The windshield in the app: the scene drawn in a web view (OutsideCanvas,
 // an Expo DOM component), sent the aircraft's pose about 30 times a second.
-// (The web draws it on a canvas every frame: OutsideView.web.tsx.) With a
-// sill it lies over the top of the displays: the web view is clear where
-// the canvas is (a DOM component's is, unless given a background) and
-// takes no touches.
+// (The web draws it on a canvas every frame: OutsideView.web.tsx.) The pose
+// is read on the game's own frames and sent with the time it was read at,
+// so the web view can play it back evenly (poseTrack.ts); a pose that
+// stands still (Setup's preview, the countdown) is sent once more, then
+// not again. With a sill it lies over the top of the displays: the web
+// view is clear where the canvas is (a DOM component's is, unless given a
+// background) and takes no touches.
 import React, { useEffect, useState } from "react";
 import { View } from "react-native";
 
 import type { PfdLive } from "@/components/flightgame/pfd/live";
 
 import OutsideCanvas from "./OutsideCanvas";
+import { SEND_MS } from "./poseTrack";
 import type { OutsidePose } from "./scene";
 import type { OutsideViewProps } from "./OutsideView.web";
-
-const SEND_MS = 33;
 
 const poseOf = (v: PfdLive): OutsidePose => ({
   northM: v.northM,
@@ -25,18 +27,45 @@ const poseOf = (v: PfdLive): OutsidePose => ({
   bankDeg: v.bankDeg,
 });
 
+const same = (a: OutsidePose, b: OutsidePose) =>
+  a.northM === b.northM &&
+  a.eastM === b.eastM &&
+  a.heightFt === b.heightFt &&
+  a.eyeFt === b.eyeFt &&
+  a.headingDeg === b.headingDeg &&
+  a.pitchDeg === b.pitchDeg &&
+  a.bankDeg === b.bankDeg;
+
 export default function OutsideView({ width, height, live, weather, topInset = 0, sill }: OutsideViewProps) {
-  const [pose, setPose] = useState(() => poseOf(live.get()));
+  const [sent, setSent] = useState(() => ({ pose: poseOf(live.get()), t: performance.now() }));
   useEffect(() => {
-    const id = setInterval(() => setPose(poseOf(live.get())), SEND_MS);
-    return () => clearInterval(id);
+    let raf = 0;
+    let last = poseOf(live.get());
+    let lastT = 0;
+    let moved = true; // the first is sent, and one more after the last change
+    const frame = () => {
+      raf = requestAnimationFrame(frame);
+      const now = performance.now();
+      // Every other frame at 60 a second, every fourth at 120.
+      if (now - lastT < SEND_MS - 4) return;
+      const pose = poseOf(live.get());
+      const still = same(pose, last);
+      if (still && !moved) return;
+      moved = !still;
+      last = pose;
+      lastT = now;
+      setSent({ pose, t: now });
+    };
+    raf = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(raf);
   }, [live]);
   return (
     <View pointerEvents="none" style={{ width, height }}>
       <OutsideCanvas
         width={width}
         height={height}
-        pose={pose}
+        pose={sent.pose}
+        poseT={sent.t}
         weather={weather}
         topInset={topInset}
         sill={sill}

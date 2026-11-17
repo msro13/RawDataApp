@@ -12,12 +12,11 @@
 // overcast, and above the base the view goes grey: at the ceiling the
 // aircraft is out of the cloud, in the fog under it.
 //
-// The window's top edge is level with the nose, so the window is the
-// ground ahead on the approach, from nearer in, as over an airliner's nose
-// (decided 14 Nov 2026, from the design critique: with the runway at the
-// middle of the window, at the 200 ft minima the glareshield hid the
-// approach lights). The horizon is on that edge with the nose on it, and
-// inside the window in an approach's nose-up attitudes.
+// The window shows the ground ahead on the approach, from nearer in, as
+// over an airliner's nose (decided 14 Nov 2026, from the design critique:
+// with the runway at the middle of the window, at the 200 ft minima the
+// glareshield hid the approach lights). The camera sits high enough over
+// the glareshield for the runway to show in level flight (noseLine).
 //
 // Given a sill (sill.ts: the glareshield's edge over the displays), the
 // view is what is above it, shaded and edged along it, and the rest of the
@@ -52,6 +51,15 @@ export const H_FOV_DEG = 50; // across the windshield
 // the horizon on the approach, 11° with that centre at its middle: at
 // 200 ft, from 240 m ahead instead of 330 m.
 export const LOOK_DOWN_DEG = 5;
+// Where the runway is below the nose over an approach: 5.2° to 6.3° on
+// the glideslope (pitch 2° to 3°) and at the minima, 6.6° to 8.9° level at
+// 3,000 ft (pitch 4.7° to 6.1°, the runway 1.9° to 2.8° below the horizon).
+export const RUNWAY_NEAR_DEG = 5;
+export const RUNWAY_FAR_DEG = 9;
+// Its middle this far down the window, from its top edge to the
+// glareshield's level part.
+export const RUNWAY_AT = 1 / 3;
+const EDGE_PT = 4; // the band's near end at least this far under the window's top
 const EYE_M = 4; // the pilots' eyes above heightFt without the aircraft's geometry (estimate)
 const NEAR_M = 1;
 export const RWY_LEN = 3000;
@@ -183,15 +191,39 @@ export function papiLights(pose: OutsidePose, ils: RunwayILS = defaultILS): Ligh
   });
 }
 
-// The windshield's camera on a canvas w wide, the window's top edge (level
-// with the nose) at `top`: the focal length and the view's centre, px; a
-// point (m north, east, up) in the camera's axes (x ahead, y right, z
-// down; heading, pitch and bank in turn, then the look down), and on the
+// The windshield's focal length on a canvas w wide, px.
+export const focalOf = (w: number) => w / 2 / Math.tan((H_FOV_DEG / 2) * D2R);
+
+// Where the nose points on the canvas, px from its top, for a window from
+// `top` (under the game's bar) down to `bottom` (the glareshield's level
+// part, or the canvas's foot). The camera is raised over the glareshield
+// until the runway's band over the approach (RUNWAY_NEAR_DEG to
+// RUNWAY_FAR_DEG below the nose) has its middle RUNWAY_AT of the way down
+// the window, but not so far that its near end goes under the game's bar
+// (decided 17 Nov 2026, the user: level at 3,000 ft the runway could not
+// be seen, "move the camera slightly up", portrait and landscape). In
+// landscape the window is 4.6° deep and the horizon of level flight was
+// behind the glareshield; now the nose is 5° above the window's top. In
+// portrait the window is 17° deep: 1° above. Never lower than the top
+// edge, where the nose was before.
+export function noseLine(w: number, top: number, bottom: number): number {
+  const f = focalOf(w);
+  // How far below the nose's line a direction this far below the nose shows.
+  const at = (deg: number) => f * (Math.tan(LOOK_DOWN_DEG * D2R) + Math.tan((deg - LOOK_DOWN_DEG) * D2R));
+  const middle = top + RUNWAY_AT * Math.max(0, bottom - top) - at((RUNWAY_NEAR_DEG + RUNWAY_FAR_DEG) / 2);
+  const nearEnd = top + EDGE_PT - at(RUNWAY_NEAR_DEG);
+  return Math.min(top, Math.max(middle, nearEnd));
+}
+
+// The windshield's camera on a canvas w wide, the nose pointing at `nose`
+// (noseLine): the focal length and the view's centre, px; a point (m
+// north, east, up) in the camera's axes (x ahead, y right, z down;
+// heading, pitch and bank in turn, then the look down), and on the
 // canvas. The 3D windshield (three/camera.ts) is set up to agree with it.
-export function projector(w: number, top: number, pose: OutsidePose) {
-  const f = w / 2 / Math.tan((H_FOV_DEG / 2) * D2R);
+export function projector(w: number, nose: number, pose: OutsidePose) {
+  const f = focalOf(w);
   const cx = w / 2;
-  const cy = top + f * Math.tan(LOOK_DOWN_DEG * D2R);
+  const cy = nose + f * Math.tan(LOOK_DOWN_DEG * D2R);
   const [sps, cps] = [Math.sin(pose.headingDeg * D2R), Math.cos(pose.headingDeg * D2R)];
   const [sth, cth] = [Math.sin(pose.pitchDeg * D2R), Math.cos(pose.pitchDeg * D2R)];
   const [sph, cph] = [Math.sin(pose.bankDeg * D2R), Math.cos(pose.bankDeg * D2R)];
@@ -219,19 +251,19 @@ export function drawScene(
   h: number,
   pose: OutsidePose,
   weather: OutsideWeather,
-  topInset = 0, // the top this tall is under the game's bar: the window is below it
+  nose = 0, // where the nose points, px from the top (noseLine)
   sill?: Sill, // the glareshield's edge: the view is what is above it
   ils: RunwayILS = defaultILS
 ) {
   if (!sill) {
-    paintScene(ctx, w, h, pose, weather, topInset, ils);
+    paintScene(ctx, w, h, pose, weather, nose, ils);
     return;
   }
   const edge = sillOutline(w, sill);
   ctx.clearRect(0, 0, w, h);
   ctx.save();
   clipAbove(ctx, w, edge);
-  paintScene(ctx, w, h, pose, weather, topInset, ils);
+  paintScene(ctx, w, h, pose, weather, nose, ils);
   ctx.restore();
   drawSillEdge(ctx, w, sill);
 }
@@ -334,15 +366,15 @@ function traceRounded(ctx: CanvasRenderingContext2D, pts: [number, number][], jo
   });
 }
 
-// The scene on the whole canvas, the window's top edge (level with the
-// nose) at `top`: the view's centre, 5° below the nose, is under it.
+// The scene on the whole canvas, the nose pointing at `nose`: the view's
+// centre, 5° below the nose, is under it.
 function paintScene(
   ctx: CanvasRenderingContext2D,
   w: number,
   h: number,
   pose: OutsidePose,
   weather: OutsideWeather,
-  top: number,
+  nose: number,
   ils: RunwayILS
 ) {
   const vis = Math.max(50, weather.visibilityM);
@@ -355,7 +387,7 @@ function paintScene(
   }
 
   // ---- The camera ----
-  const { f, cx, cy, eyeH, cam, proj } = projector(w, top, pose);
+  const { f, cx, cy, eyeH, cam, proj } = projector(w, nose, pose);
   const [sps, cps] = [Math.sin(pose.headingDeg * D2R), Math.cos(pose.headingDeg * D2R)];
   const [sth, cth] = [Math.sin(pose.pitchDeg * D2R), Math.cos(pose.pitchDeg * D2R)];
   const [sph, cph] = [Math.sin(pose.bankDeg * D2R), Math.cos(pose.bankDeg * D2R)];

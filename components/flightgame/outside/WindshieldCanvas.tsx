@@ -8,7 +8,8 @@
 // shade and line are drawn once over it, on a canvas of their own.
 import React, { useEffect, useMemo, useRef, useState } from "react";
 
-import { drawScene, drawSillEdge, viewOutline, type OutsidePose, type OutsideWeather } from "./scene";
+import { drawScene, drawSillEdge, noseLine, viewOutline, type OutsidePose, type OutsideWeather } from "./scene";
+import { FramePacer } from "./poseTrack";
 import type { Sill } from "./sill";
 import { Windshield3D } from "./three/Windshield3D";
 
@@ -24,8 +25,6 @@ export type WindshieldCanvasProps = {
 // The 3D view's pixels a CSS pixel, at most; the 2D scene's.
 const MAX_DPR_3D = 2;
 const MAX_DPR_2D = 1.5;
-const SLOW_MS = 19; // frames this far apart, on average: drawing every other one
-const HALF_RATE_MS = 4000;
 
 function noWebGL2(): boolean {
   if (typeof document === "undefined") return false;
@@ -87,29 +86,21 @@ export default function WindshieldCanvas({ width, height, poseAt, weather, topIn
     drawSillEdge(ctx, width, sill);
   }, [flat, sill, width, height]);
 
-  // Every frame. A device that cannot keep up gets it every other frame for
-  // a while (the PFD keeps its 60), then is tried at full rate again.
+  // Every frame. A device whose frames come late and unevenly gets it every
+  // other frame for a while (the PFD keeps its 60), then is tried at full
+  // rate again (FramePacer).
   useEffect(() => {
     let raf = 0;
-    let last = 0;
-    let interval = 1000 / 60; // ms, smoothed
-    let halfUntil = 0;
-    let odd = false;
+    const pacer = new FramePacer();
     const ctx2d = flat ? flatRef.current?.getContext("2d") : null;
     const frame = (t: number) => {
       raf = requestAnimationFrame(frame);
-      if (last > 0) interval += (Math.min(t - last, 100) - interval) * 0.05;
-      last = t;
-      if (halfUntil < t && interval > SLOW_MS) {
-        halfUntil = t + HALF_RATE_MS;
-        interval = 1000 / 60;
-      }
-      odd = !odd;
-      if (halfUntil > t && odd) return;
+      if (!pacer.draw(t)) return;
       const p = latest.current;
       if (p.width <= 0 || p.height <= 0) return;
       const pose = p.poseAt();
-      if (engine.current) engine.current.render(pose, p.topInset);
+      const nose = noseLine(p.width, p.topInset, p.sill ? p.sill.y : p.height);
+      if (engine.current) engine.current.render(pose, nose);
       else if (ctx2d && flatRef.current) {
         const c = flatRef.current;
         const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR_2D);
@@ -118,7 +109,7 @@ export default function WindshieldCanvas({ width, height, poseAt, weather, topIn
         if (c.width !== cw) c.width = cw;
         if (c.height !== ch) c.height = ch;
         ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
-        drawScene(ctx2d, p.width, p.height, pose, p.weather, p.topInset, p.sill);
+        drawScene(ctx2d, p.width, p.height, pose, p.weather, nose, p.sill);
       }
     };
     raf = requestAnimationFrame(frame);

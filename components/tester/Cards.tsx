@@ -1,5 +1,5 @@
 // The dashboard's building blocks on the dark sheet: a card, a section
-// label, a tappable row with an icon, and a big action card.
+// label, a tappable row with an icon, a big action card, and a tile.
 import React from "react";
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
@@ -74,14 +74,30 @@ export function ActionCard({ icon, title, detail, onPress }: { icon: Icon; title
   );
 }
 
-// A number with its caption, for a row of stats.
-export function Stat({ value, caption }: { value: string; caption: string }) {
+// Half the page's width: one thing to do, with its icon, name and a line
+// about it (Home's landing challenge and quiz). Two go in a `Tiles` row.
+export function Tile({ icon, tint = HOME.accent, title, detail, onPress }: { icon: Icon; tint?: string; title: string; detail: string; onPress: () => void }) {
   return (
-    <View style={styles.stat}>
-      <Text style={styles.statValue}>{value}</Text>
-      <Text style={styles.statCaption}>{caption}</Text>
-    </View>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${title}. ${detail}`}
+      style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
+    >
+      <View style={styles.tileTop}>
+        <View style={[styles.icon, { backgroundColor: tint }]}>
+          <MaterialIcons name={icon} size={19} color={HOME.text} />
+        </View>
+        <MaterialIcons name="chevron-right" size={22} color={HOME.text3} />
+      </View>
+      <Text style={styles.tileTitle}>{title}</Text>
+      <Text style={styles.rowDetail}>{detail}</Text>
+    </Pressable>
   );
+}
+
+export function Tiles({ children }: { children: React.ReactNode }) {
+  return <View style={styles.tiles}>{children}</View>;
 }
 
 const styles = StyleSheet.create({
@@ -163,20 +179,27 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 19,
   },
-  stat: {
+  tiles: {
+    flexDirection: "row",
+    gap: SPACING.md,
+  },
+  tile: {
     flex: 1,
+    padding: SPACING.lg,
+    gap: 3,
+    borderRadius: HOME.cardRadius,
+    borderCurve: "continuous",
+    backgroundColor: HOME.card,
+  },
+  tileTop: {
+    flexDirection: "row",
     alignItems: "center",
-    paddingVertical: SPACING.lg,
-    gap: 2,
+    justifyContent: "space-between",
+    marginBottom: SPACING.sm,
   },
-  statValue: {
+  tileTitle: {
     color: HOME.text,
-    fontSize: 28,
-    fontWeight: "700",
-    fontVariant: ["tabular-nums"],
-  },
-  statCaption: {
-    color: HOME.text2,
-    fontSize: 13,
+    fontSize: 17,
+    fontWeight: "600",
   },
 });

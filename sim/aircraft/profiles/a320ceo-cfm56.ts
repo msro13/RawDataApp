@@ -233,6 +233,11 @@ export const A320CEO_CFM56: AircraftProfile = {
     autobrakeDelayS: { LO: 4, MED: 2 },
     pedalDisarm: 0.3, // estimate
   },
+  // The rudder pedals' nose-wheel steering, ±6° (FCOM DSC-32-20); the side
+  // force at speed an estimate, for the game: 0.15 g turns 1.3°/s at
+  // 130 kt, 3°/s at 60 kt, 6.3°/s at 26 kt, then the nose wheel's 6°:
+  // 4.9°/s at 20 kt.
+  steering: { maxDeg: 6, latAccelG: 0.15 },
   // FlyByWire A32NX pitch normal law (PitchNormalLaw, flare mode): the
   // attitude, lag-filtered over 20 s, is memorised at 50 ft RA; from 30 ft
   // it ramps to −2° in 8 s ((θ + 2)/8 °/s, ≈0.7 °/s for a 3.5° approach

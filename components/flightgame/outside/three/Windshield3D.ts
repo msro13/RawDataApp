@@ -346,10 +346,10 @@ export class Windshield3D {
     this.lightMat.uniforms.uGlow.value = 0.4 * Math.min(1, Math.max(0, 1 - vis / 3000));
   }
 
-  // Draws the view for the pose, the window's top edge at `top`.
-  render(pose: OutsidePose, top: number) {
+  // Draws the view for the pose, the nose pointing at `nose` (noseLine).
+  render(pose: OutsidePose, nose: number) {
     const cam = this.camera;
-    placeCamera(cam, this.w, this.h, top, pose, this.ils);
+    placeCamera(cam, this.w, this.h, nose, pose, this.ils);
     const snap = (v: number, s: number) => Math.round(v / s) * s;
     this.sky.position.copy(cam.position);
     this.ground.position.set(snap(cam.position.x, 1000), 0, snap(cam.position.z, 1000));

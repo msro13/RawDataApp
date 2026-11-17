@@ -1,28 +1,38 @@
-import React from "react";
+import React, { useCallback, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 
 import { HOME, SPACING } from "@/components/flightgame/theme";
-import { useHistory } from "@/components/tasksharing/stores";
+import { landingBestStore } from "@/components/flightgame/landing/best";
+import { startParams, type SetupChoices } from "@/components/flightgame/setup/choices";
+import { savedChoices } from "@/components/flightgame/setup/saved";
+import ApproachCard from "@/components/home/ApproachCard";
+import { QUIZ_LENGTH } from "@/components/tasksharing/deck";
 import { pct } from "@/components/tasksharing/history";
-import { ActionCard, Card, Row, SectionLabel, Stat } from "@/components/tester/Cards";
+import { useHistory } from "@/components/tasksharing/stores";
+import { Card, Row, SectionLabel, Tile, Tiles } from "@/components/tester/Cards";
 import CircleButton from "@/components/tester/CircleButton";
 import { initialsOf } from "@/components/tester/CircleButton.types";
 import { seatLine } from "@/components/tester/profile";
 import Sheet from "@/components/tester/Sheet";
 import { useTesterProfile } from "@/components/tester/store";
-import { landingBestStore } from "@/components/flightgame/landing/best";
 
-// The dashboard's first page: who is flying, the next approach, how the
-// procedures practice is going.
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+// The dashboard's first page (redesigned 16 Nov 2026): the next approach
+// drawn on its card and flown in one tap, the two short games (a landing,
+// the Task Sharing quiz) side by side, then the procedures and the feedback.
 export default function HomeTab() {
   const router = useRouter();
   const profile = useTesterProfile();
   const runs = useHistory();
   const quizzes = runs.filter((r) => r.kind === "quiz");
-  const best = quizzes.length ? Math.max(...quizzes.map(pct)) : null;
-  const last = runs.length ? runs[runs.length - 1] : null;
+  const practices = runs.length - quizzes.length;
+  const bestQuiz = quizzes.length ? Math.max(...quizzes.map(pct)) : null;
   const landingBest = landingBestStore.use();
+  const [saved, setSaved] = useState<SetupChoices | null>(null);
+  // Setup may have changed the choices meanwhile.
+  useFocusEffect(useCallback(() => setSaved(savedChoices()), []));
 
   return (
     <Sheet
@@ -40,33 +50,46 @@ export default function HomeTab() {
         </View>
       )}
 
-      <ActionCard
-        icon="flight-land"
-        title="Fly"
-        detail="Set it up in three steps, then hand-fly the A320 ILS 09"
-        onPress={() => router.push("/setup")}
+      <ApproachCard
+        saved={saved}
+        onFly={() => saved && router.push({ pathname: "/flightgame/play", params: startParams(saved) })}
+        onSetup={() => router.push("/setup")}
       />
 
-      <ActionCard
-        icon="emoji-events"
-        title="Challenge"
-        detail={`2 NM final, calm and clear: land it and get a score${landingBest ? ` · Best ${landingBest.score}` : ""}`}
-        onPress={() => router.push({ pathname: "/flightgame/play", params: { mode: "landing" } })}
-      />
+      <Tiles>
+        <Tile
+          icon="emoji-events"
+          tint={HOME.orange}
+          title="Challenge"
+          detail={landingBest ? `Best ${landingBest.score} · ${landingBest.grade}` : "From 400 ft, calm and clear"}
+          onPress={() => router.push({ pathname: "/flightgame/play", params: { mode: "landing" } })}
+        />
+        <Tile
+          icon="quiz"
+          tint={HOME.indigo}
+          title="Task Sharing"
+          detail={bestQuiz === null ? `${QUIZ_LENGTH} questions on who does what` : `${QUIZ_LENGTH} questions · Best ${bestQuiz}%`}
+          onPress={() => router.push("/tasksharing/quiz")}
+        />
+      </Tiles>
 
-      <SectionLabel>Procedures practice</SectionLabel>
+      <SectionLabel>Procedures</SectionLabel>
       <Card>
-        <View style={styles.stats}>
-          <Stat value={String(runs.filter((r) => r.kind === "practice").length)} caption="Practice runs" />
-          <View style={styles.divider} />
-          <Stat value={String(quizzes.length)} caption="Quizzes" />
-          <View style={styles.divider} />
-          <Stat value={best === null ? "–" : `${best}%`} caption="Best quiz" />
-        </View>
+        <Row
+          first
+          icon="groups"
+          title="Flight phases"
+          detail="Who does what, as CM1 and CM2"
+          onPress={() => router.push("/tasksharing")}
+        />
         <Row
           icon="insights"
           title="Progress"
-          detail={last ? `Last: ${last.kind} ${pct(last)}%` : "Practise a phase to start your record"}
+          detail={
+            runs.length
+              ? `${count(practices, "practice run", "practice runs")} · ${count(quizzes.length, "quiz", "quizzes")}`
+              : "Practise a phase to start your record"
+          }
           onPress={() => router.push("/tasksharing/progress")}
         />
       </Card>
@@ -78,7 +101,7 @@ export default function HomeTab() {
           icon="favorite"
           tint={HOME.red}
           title="Tell us what to improve"
-          detail="Your feedback decides what comes next: a few questions in the Feedback tab."
+          detail="A few questions; your answers decide what comes next"
           onPress={() => router.navigate("/feedback")}
         />
       </Card>
@@ -100,14 +123,5 @@ const styles = StyleSheet.create({
   seat: {
     color: HOME.text2,
     fontSize: 15,
-  },
-  stats: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  divider: {
-    width: StyleSheet.hairlineWidth,
-    height: 36,
-    backgroundColor: HOME.edge,
   },
 });

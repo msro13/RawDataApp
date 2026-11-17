@@ -134,6 +134,7 @@ export interface AircraftProfile {
   groundSpoilers?: GroundSpoilerSpec;
   reverser?: ReverserSpec;
   brakes?: BrakeSpec;
+  steering?: SteeringSpec;
   flare?: FlareSpec;
   // Wheels, shock absorbers, tail and radio altimeters on the airframe
   // (sim/aircraft/gear.ts). Absent: the aircraft touches down as a point at
@@ -224,6 +225,19 @@ export interface BrakeSpec {
   autobrakeDecel: { LO: number; MED: number };
   autobrakeDelayS: { LO: number; MED: number };
   pedalDisarm: number; // pedal deflection (0..1) that disarms the autobrake
+}
+
+// Steering on the ground (decided 17 Nov 2026, the user: after the
+// touchdown the sidestick's left and right steer the aircraft on the
+// runway). The game has no rudder pedals, so the stick's roll axis stands
+// in for them: the nose wheel at low speed and the rudder at high speed,
+// as one rate of turn. The nose wheel turns up to maxDeg each way, the
+// turn of a wheelbase (the landing gear's, nose to main wheels) rolling at
+// the ground speed; above about 20 kt the side force the tyres and the
+// rudder can give, latAccelG, limits it. Needs the landing gear.
+export interface SteeringSpec {
+  maxDeg: number;
+  latAccelG: number;
 }
 
 // Pitch normal law as the A320 flies it (C*): the sidestick demands a
