@@ -21,7 +21,7 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
 
 // The dashboard's first page (redesigned 16 Nov 2026): the next approach
 // drawn on its card and flown in one tap, the two short games (a landing,
-// a quiz) side by side, then the procedures and the feedback.
+// the Task Sharing quiz) side by side, then the procedures and the feedback.
 export default function HomeTab() {
   const router = useRouter();
   const profile = useTesterProfile();
@@ -67,7 +67,7 @@ export default function HomeTab() {
         <Tile
           icon="quiz"
           tint={HOME.indigo}
-          title="Quiz"
+          title="Task Sharing"
           detail={bestQuiz === null ? `${QUIZ_LENGTH} questions on who does what` : `${QUIZ_LENGTH} questions · Best ${bestQuiz}%`}
           onPress={() => router.push("/tasksharing/quiz")}
         />

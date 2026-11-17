@@ -8,7 +8,7 @@
 // shade and line are drawn once over it, on a canvas of their own.
 import React, { useEffect, useMemo, useRef, useState } from "react";
 
-import { drawScene, drawSillEdge, viewOutline, type OutsidePose, type OutsideWeather } from "./scene";
+import { drawScene, drawSillEdge, noseLine, viewOutline, type OutsidePose, type OutsideWeather } from "./scene";
 import { FramePacer } from "./poseTrack";
 import type { Sill } from "./sill";
 import { Windshield3D } from "./three/Windshield3D";
@@ -99,7 +99,8 @@ export default function WindshieldCanvas({ width, height, poseAt, weather, topIn
       const p = latest.current;
       if (p.width <= 0 || p.height <= 0) return;
       const pose = p.poseAt();
-      if (engine.current) engine.current.render(pose, p.topInset);
+      const nose = noseLine(p.width, p.topInset, p.sill ? p.sill.y : p.height);
+      if (engine.current) engine.current.render(pose, nose);
       else if (ctx2d && flatRef.current) {
         const c = flatRef.current;
         const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR_2D);
@@ -108,7 +109,7 @@ export default function WindshieldCanvas({ width, height, poseAt, weather, topIn
         if (c.width !== cw) c.width = cw;
         if (c.height !== ch) c.height = ch;
         ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
-        drawScene(ctx2d, p.width, p.height, pose, p.weather, p.topInset, p.sill);
+        drawScene(ctx2d, p.width, p.height, pose, p.weather, nose, p.sill);
       }
     };
     raf = requestAnimationFrame(frame);

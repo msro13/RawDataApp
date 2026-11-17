@@ -9,9 +9,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { drawScene, lightShown, type OutsidePose } from "../flightgame/outside/scene";
-import type { Sill } from "../flightgame/outside/sill";
+import { drawScene, lightShown, noseLine, projector, type OutsidePose } from "../flightgame/outside/scene";
+import { sillFall, type Sill } from "../flightgame/outside/sill";
 import { ceilingWeather } from "../flightgame/setup/weather";
+import { gameStartPlan } from "../../sim/headless/scenarios";
 import { defaultILS } from "../../sim/world/ils";
 
 // A phone in portrait (393 pt wide, a 59 pt status bar): the window runs
@@ -20,6 +21,7 @@ const W = 393;
 const H = 289;
 const TOP = 99;
 const SILL: Sill = { y: 229.4, x0: 71.9, x1: 321.1, slope: 0.82, drop: 58.8 };
+const NOSE = noseLine(W, TOP, SILL.y);
 
 type Rect = { x: number; y: number; half: number; alpha: number };
 
@@ -74,7 +76,7 @@ function onGlidePath(heightFt: number): OutsidePose {
 
 function draw(heightFt: number, ceilingFt: number | null, sill: Sill | undefined = SILL) {
   const r = recorder();
-  drawScene(r.ctx, W, H, onGlidePath(heightFt), ceilingWeather(ceilingFt), TOP, sill);
+  drawScene(r.ctx, W, H, onGlidePath(heightFt), ceilingWeather(ceilingFt), NOSE, sill);
   // The lights a pilot would make out: in the window, drawn at a quarter of
   // their brightness or more (the glow round them is fainter and larger).
   const seen = r.lights.filter((l) => l.alpha >= 0.25 && l.y > TOP && l.y < SILL.y && l.x > 0 && l.x < W);
@@ -111,10 +113,10 @@ describe("the windshield's scene at the minima", () => {
   });
 
   it("shows the ground from nearer in than a view centred in the window", () => {
-    // The window's top edge level with the nose: at 200 ft the barrettes
-    // show from 250 m ahead, eleven rows of them out to the visibility. With
-    // the view's centre at the middle of the window, the nearest was 340 m
-    // ahead: eight rows.
+    // The window's top edge at the nose or a little under it (noseLine):
+    // at 200 ft the barrettes show from 250 m ahead or nearer, eleven rows
+    // of them out to the visibility. With the view's centre at the middle
+    // of the window, the nearest was 340 m ahead: eight rows.
     const { seen } = draw(200, 200);
     const rows = new Set(seen.map((l) => Math.round(l.y * 10)));
     assert.ok(rows.size >= 10, `${rows.size} rows of lights`);
@@ -136,5 +138,75 @@ describe("a light's brightness on the display", () => {
     assert.ok(at(1) > 0.12 && at(1) < 0.3, `at the visibility: ${at(1)}`);
     assert.ok(at(0.5) > 0.45, `at half of it: ${at(0.5)}`);
     assert.ok(at(1.2) < at(1) && at(1) < at(0.8) && at(0.8) < at(0.5), "brighter the nearer");
+  });
+});
+
+// The game's windows on a phone: portrait as above; landscape (852 pt wide,
+// 21 pt for the home indicator), the window from under the game's bar to
+// the glareshield's edge over the PFD, 5° deep at its middle.
+const WINDOWS: { name: string; w: number; top: number; sill: Sill }[] = [
+  { name: "portrait", w: W, top: TOP, sill: SILL },
+  { name: "landscape", w: 852, top: 40, sill: { y: 113.8, x0: 333.6, x1: 519.4, slope: 0.82, drop: 46.5 } },
+];
+
+// Where the runway's threshold and its aiming point show from a pose: in
+// the window, or why not.
+function runwayIn(win: (typeof WINDOWS)[number], pose: OutsidePose): string | null {
+  const ils = defaultILS;
+  const { cam, proj } = projector(win.w, noseLine(win.w, win.top, win.sill.y), pose);
+  for (const a of [0, 300]) {
+    const p = proj(cam(ils.thresholdX_m + a * Math.cos(ils.runwayCourseRad), ils.thresholdY_m + a * Math.sin(ils.runwayCourseRad), 0));
+    const foot = win.sill.y + sillFall(p.x, win.sill);
+    if (p.x < 0 || p.x > win.w) return `${a} m in: off the side, x ${p.x.toFixed(0)}`;
+    if (p.y < win.top + 4) return `${a} m in: under the bar, y ${p.y.toFixed(0)} (top ${win.top})`;
+    if (p.y > foot - 4) return `${a} m in: behind the glareshield, y ${p.y.toFixed(0)} (edge ${foot.toFixed(0)})`;
+  }
+  return null;
+}
+
+describe("the windshield's framing", () => {
+  // The game's starts: level at 3,000 ft far out, on the glideslope nearer
+  // in, straight in or joining at 20°.
+  const starts = [
+    [15, 0],
+    [12, 0],
+    [10, 0],
+    [8, 20],
+    [5, 20],
+    [5, 0],
+    [3, 0],
+    [2, 0],
+  ] as const;
+  for (const win of WINDOWS) {
+    it(`shows the runway at every start, level or on the glideslope, in ${win.name}`, () => {
+      for (const [distNm, angleDeg] of starts) {
+        const plan = gameStartPlan({ distNm, angleDeg, side: "R" });
+        const s = plan.state;
+        const pose: OutsidePose = {
+          northM: s.x,
+          eastM: s.y,
+          heightFt: -s.z / 0.3048,
+          headingDeg: (s.psi * 180) / Math.PI,
+          pitchDeg: (s.theta * 180) / Math.PI,
+          bankDeg: 0,
+        };
+        const why = runwayIn(win, pose);
+        assert.equal(why, null, `${distNm} NM, ${angleDeg}°: ${why}`);
+      }
+    });
+
+    it(`shows the runway at the 200 ft minima in ${win.name}`, () => {
+      assert.equal(runwayIn(win, onGlidePath(200)), null);
+    });
+  }
+
+  it("raises the camera a little in portrait, more in landscape", () => {
+    const [portrait, landscape] = WINDOWS.map((win) => win.top - noseLine(win.w, win.top, win.sill.y));
+    assert.ok(portrait > 5 && portrait < 12, `portrait: ${portrait} pt`); // 1°
+    assert.ok(landscape > 70 && landscape < 85, `landscape: ${landscape} pt`); // 5°
+  });
+
+  it("leaves a window deep enough as it was: Setup's preview", () => {
+    assert.equal(noseLine(353, 0, 176), 0);
   });
 });
