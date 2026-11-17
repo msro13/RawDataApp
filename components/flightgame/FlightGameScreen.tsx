@@ -304,7 +304,7 @@ export default function FlightGameScreen() {
   // the localizer, clean (headless twin: a320-game-approach). Ground
   // spoilers armed and autobrake LO either way.
   const { dist, angle, side, wind, turb, vis, ceil, sens, inset, mode } = useLocalSearchParams<StartParams>();
-  // The landing game: 2 NM, calm and clear, the A/THR on VAPP, a countdown
+  // The landing game: 400 ft, calm and clear, the A/THR on VAPP, a countdown
   // to start and a report after the touchdown.
   const landing = mode === "landing";
   const safeArea = useSafeAreaInsets();

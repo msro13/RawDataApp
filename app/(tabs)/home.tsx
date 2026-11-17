@@ -61,7 +61,7 @@ export default function HomeTab() {
           icon="emoji-events"
           tint={HOME.orange}
           title="Challenge"
-          detail={landingBest ? `Best ${landingBest.score} · ${landingBest.grade}` : "2 NM final, calm and clear"}
+          detail={landingBest ? `Best ${landingBest.score} · ${landingBest.grade}` : "From 400 ft, calm and clear"}
           onPress={() => router.push({ pathname: "/flightgame/play", params: { mode: "landing" } })}
         />
         <Tile

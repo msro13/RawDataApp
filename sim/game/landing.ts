@@ -1,5 +1,6 @@
 // The landing game (decided 15 Nov 2026, the user: a purely entertaining
-// mode, just a game): 2 NM final on the ILS 09, calm and clear, in CONF FULL
+// mode, just a game): 400 ft on the ILS 09 (2 NM until 17 Nov 2026, when
+// the user chose 400 ft), calm and clear, in CONF FULL
 // with the gear down and the autothrust holding VAPP; the player flies the
 // stick, retards at RETARD and lands. 5 s after the touchdown a report
 // gives what the touchdown was like, a score out of 100 and a grade.
@@ -18,10 +19,13 @@ import { tasToCas } from "../world/atmosphere";
 import { defaultILS, runwayFrame, type RunwayILS } from "../world/ils";
 import { CALM } from "../world/wind";
 
-export const LANDING_GAME: GameStart = { distNm: 2, angleDeg: 0, side: "R", wind: CALM };
+// 1.142 NM out the radio altimeter reads 400 ft (the CG is 11 ft higher).
+// The 400 callout is not said: it is said coming down into 400–410 ft.
+export const LANDING_START_RA_FT = 400;
+export const LANDING_GAME: GameStart = { distNm: 1.142, angleDeg: 0, side: "R", wind: CALM };
 export const REPORT_AFTER_S = 5; // after the touchdown
 
-// On the glideslope 2 NM out, the thrust levers in the CL detent so the
+// On the glideslope at 400 ft, the thrust levers in the CL detent so the
 // autothrust is active.
 export function landingGameStart(p: AircraftProfile = A320CEO_CFM56): AircraftState {
   return { ...gameStartPlan(LANDING_GAME).state, thrustCmd: p.leverCl };
