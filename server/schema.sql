@@ -4,16 +4,18 @@
 -- text. Applied by hand (the Cloudflare connector, or `wrangler d1
 -- execute`); every statement can run again. D1 enforces foreign keys.
 
--- An account exists only for a user who signed in with Apple (optional:
--- everyone starts anonymous, by device). Deleting it deletes its devices
--- and, with them, their results.
+-- An account exists only for a user who signed in (optional: everyone
+-- starts anonymous, by device). Clerk signs people in with Apple, Google or
+-- an email code (decided 18 Nov 2026, in place of our own Sign in with
+-- Apple). Deleting it deletes its devices and, with them, their results.
+-- Migration of 18 Nov 2026 (no account existed yet): DROP TABLE accounts,
+-- then this statement.
 CREATE TABLE IF NOT EXISTS accounts (
   id TEXT PRIMARY KEY,                -- ours, random
-  apple_sub TEXT NOT NULL UNIQUE,     -- Apple's user ID: the same for this team's apps, across reinstalls and devices
-  email TEXT,                         -- may be Apple's private relay address
-  given_name TEXT,                    -- the name comes only with the first sign-in
+  clerk_user_id TEXT NOT NULL UNIQUE, -- Clerk's user ID (user_…): the same across reinstalls, devices and sign-in methods
+  email TEXT,                         -- from Clerk; may be Apple's private relay address
+  given_name TEXT,
   family_name TEXT,
-  apple_refresh_token TEXT,           -- to revoke the Apple sign-in when the account is deleted
   created_at TEXT NOT NULL,
   last_sign_in TEXT NOT NULL
 );

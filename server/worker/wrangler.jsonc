@@ -1,5 +1,5 @@
 // The server's Cloudflare Worker (server/worker/index.ts). Secrets are set
-// on the Worker, not here: SESSION_SECRET, APPLE_KEY_ID, APPLE_PRIVATE_KEY.
+// on the Worker, not here: CLERK_SECRET_KEY.
 {
   "name": "raw-data-api",
   "main": "index.ts",
@@ -7,8 +7,7 @@
   "workers_dev": true,
   "observability": { "enabled": true },
   "vars": {
-    "APPLE_BUNDLE_ID": "com.msro13.flighttrain",
-    "APPLE_TEAM_ID": "P9325MZT5S"
+    "CLERK_ISSUER": "https://helping-basilisk-3015.clerk.accounts.dev"
   },
   "d1_databases": [
     {
