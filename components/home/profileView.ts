@@ -5,6 +5,7 @@
 // 1,000 ft (16 Nov 2026, the user's sketch on a screenshot). Here, where
 // everything goes in a box of the given size (pure: no React).
 import { A320CEO_CFM56 } from "@/sim/aircraft/profiles/a320ceo-cfm56";
+import { interceptGeometry } from "@/sim/headless/scenarios";
 import { M_TO_FT, NM_TO_M } from "@/sim/units";
 import { defaultILS } from "@/sim/world/ils";
 
@@ -42,16 +43,25 @@ export const INTERCEPT_NM = (LEVEL_FT / M_TO_FT - defaultILS.tch_m) / SLOPE / NM
 // glideslope.
 export const profileFt = (nm: number) => Math.min(LEVEL_FT, glideslopeFt(nm));
 
-export function profileView(c: { dist: number; ceilingFt: number | null }, width: number, height: number): ProfileView {
+// Joining at an angle the aircraft starts level at the glideslope's height
+// where it joins the localizer, closer in (interceptGeometry): the line is
+// level from the start to the glideslope, then down it.
+export function profileView(
+  c: { dist: number; angle?: number; ceilingFt: number | null },
+  width: number,
+  height: number
+): ProfileView {
   const w = Math.max(1, width - PAD.left - PAD.right);
   const h = Math.max(1, height - PAD.top - PAD.bottom);
   const x = (nm: number) => PAD.left + w * (1 - nm / RANGE_NM);
   const y = (ft: number) => PAD.top + h * (1 - ft / TOP_FT);
-  const at = (nm: number): Pt => ({ x: x(nm), y: y(profileFt(nm)) });
   const dist = Math.min(RANGE_NM, Math.max(0, c.dist));
-  const path = [at(dist)];
-  if (dist > INTERCEPT_NM) path.push(at(INTERCEPT_NM));
-  path.push(at(0));
+  const { joinNm } = interceptGeometry({ distNm: dist, angleDeg: c.angle ?? 0 });
+  const capture = Math.min(joinNm, INTERCEPT_NM); // where the level part meets the glideslope
+  const levelFt = profileFt(capture);
+  const path = [{ x: x(dist), y: y(Math.min(levelFt, profileFt(dist))) }];
+  if (dist > capture) path.push({ x: x(capture), y: y(levelFt) });
+  path.push({ x: x(0), y: y(profileFt(0)) });
   return {
     path,
     aircraft: path[0],

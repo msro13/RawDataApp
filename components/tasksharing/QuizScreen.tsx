@@ -12,6 +12,8 @@ import {
   TouchableOpacity,
   StyleSheet,
 } from "react-native";
+import { useRouter } from "expo-router";
+
 import { useColorScheme } from "@/components/ui/scheme";
 import type { CrewRole, RoleLabeling } from "@/data/tasksharing";
 
@@ -42,6 +44,7 @@ export default function QuizScreen({ phaseId }: { phaseId?: string }) {
 function QuizRun({ phaseId, pool }: { phaseId?: string; pool: QuizItem[] }) {
   const theme = useColorScheme() === "dark" ? "dark" : "light";
   const colors = theme === "dark" ? darkColors : lightColors;
+  const router = useRouter();
   const history = useHistory();
   const [quiz, setQuiz] = useState(() => pickQuiz(pool, quizMemoryStore.get()));
   const allItems = quiz.items;
@@ -169,12 +172,24 @@ function QuizRun({ phaseId, pool }: { phaseId?: string; pool: QuizItem[] }) {
         ) : (
           <Text style={[styles.allRight, { color: colors.secondaryText }]}>All right: your next quiz brings new questions.</Text>
         )}
-        <TouchableOpacity
-          style={[styles.restartBtn, { backgroundColor: colors.accent }]}
-          onPress={handleRestart}
-        >
-          <Text style={styles.restartBtnText}>Next quiz</Text>
-        </TouchableOpacity>
+        {/* The next quiz, or back to Home (the user, 18 Nov 2026). */}
+        <View style={styles.endButtons}>
+          <TouchableOpacity
+            style={[styles.restartBtn, styles.endButton, { backgroundColor: colors.card }]}
+            onPress={() => router.dismissTo("/home")}
+            accessibilityRole="button"
+            accessibilityLabel="Exit to Home"
+          >
+            <Text style={[styles.restartBtnText, { color: colors.text }]}>Exit</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.restartBtn, styles.endButton, { backgroundColor: colors.accent }]}
+            onPress={handleRestart}
+            accessibilityRole="button"
+          >
+            <Text style={styles.restartBtnText}>Next quiz</Text>
+          </TouchableOpacity>
+        </View>
       </ScrollView>
     );
   }
@@ -333,7 +348,7 @@ function QuizRun({ phaseId, pool }: { phaseId?: string; pool: QuizItem[] }) {
                 style={[styles.nextBtn, { backgroundColor: colors.accent }]}
                 onPress={handleNext}
               >
-                <Text style={styles.nextBtnText}>Next Question</Text>
+                <Text style={styles.nextBtnText}>{currentIdx === allItems.length - 1 ? "Finish Quiz" : "Next Question"}</Text>
               </TouchableOpacity>
             </View>
           )}
@@ -584,6 +599,15 @@ const styles = StyleSheet.create({
     fontSize: 15,
     textAlign: "center",
     marginBottom: 28,
+  },
+  endButtons: {
+    flexDirection: "row",
+    gap: 12,
+    alignSelf: "stretch",
+  },
+  endButton: {
+    flex: 1,
+    alignItems: "center",
   },
   restartBtn: {
     paddingHorizontal: 32,

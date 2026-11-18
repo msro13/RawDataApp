@@ -356,7 +356,10 @@ export default function FlightGameScreen() {
   const windRef = useRef({ n: first.windN, e: first.windE }); // the ND's, smoothed
   // The ND's map: the route from the start, the ground speed of its turn.
   const route = useMemo(
-    () => ndRoute(first, start?.distNm, start ? gameStartPlan(start).groundSpeedKt : groundSpeed(first) * MS_TO_KT, RUNWAY_ID),
+    () => {
+      const plan = start ? gameStartPlan(start) : null;
+      return ndRoute(first, plan?.joinNm, plan ? plan.groundSpeedKt : groundSpeed(first) * MS_TO_KT, RUNWAY_ID);
+    },
     [first, start]
   );
   const [display, setDisplay] = useState<DisplayPage>("PFD");

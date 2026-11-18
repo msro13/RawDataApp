@@ -6,8 +6,8 @@
 // The aircraft and the seat start unanswered (decided 14 Nov 2026, from
 // the design critique: with A320 and FO preselected, a tester tapping
 // straight through was recorded as that).
-import React, { useRef, useState } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import React, { useEffect, useRef, useState } from "react";
+import { Keyboard, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, { FadeIn, FadeInRight, FadeOutLeft } from "react-native-reanimated";
 import { MaterialIcons } from "@expo/vector-icons";
@@ -25,6 +25,7 @@ const AIRCRAFT_LABEL = (a: Aircraft) => (a === "None" ? "None right now" : a ===
 
 export default function Onboarding({ onDone }: { onDone: (p: ReturnType<typeof newProfile>) => void }) {
   const insets = useSafeAreaInsets();
+  const keyboard = useKeyboardShown();
   const [step, setStep] = useState<Step>("welcome");
   const [username, setUsername] = useState("");
   const [pin, setPin] = useState("");
@@ -177,49 +178,73 @@ export default function Onboarding({ onDone }: { onDone: (p: ReturnType<typeof n
 
   const question = step === "welcome" ? -1 : step === "username" ? 0 : step === "flying" ? 2 : 1;
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
-      style={[styles.root, { paddingTop: insets.top + SPACING.sm, paddingBottom: Math.max(insets.bottom, SPACING.lg) }]}
-    >
-      <View style={styles.top}>
-        {step !== "welcome" ? (
-          <Pressable onPress={back} hitSlop={12} accessibilityRole="button" accessibilityLabel="Back" style={styles.back}>
-            <MaterialIcons name="chevron-left" size={32} color={HOME.text} />
-          </Pressable>
-        ) : (
+    // The bottom padding is the inner view's: on iOS the keyboard-avoiding
+    // view sets its own to the keyboard's height, 0 without a keyboard, so
+    // the button sat on the home indicator (TestFlight 1.8.0, 18 Nov 2026).
+    <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.root}>
+      <View
+        style={[
+          styles.inner,
+          { paddingTop: insets.top + SPACING.sm, paddingBottom: keyboard ? SPACING.md : Math.max(insets.bottom, SPACING.lg) + SPACING.sm },
+        ]}
+      >
+        <View style={styles.top}>
+          {step !== "welcome" ? (
+            <Pressable onPress={back} hitSlop={12} accessibilityRole="button" accessibilityLabel="Back" style={styles.back}>
+              <MaterialIcons name="chevron-left" size={32} color={HOME.text} />
+            </Pressable>
+          ) : (
+            <View style={styles.back} />
+          )}
+          {question >= 0 && (
+            <View style={styles.dots} accessibilityLabel={`Question ${question + 1} of ${QUESTIONS}`}>
+              {Array.from({ length: QUESTIONS }, (_, i) => (
+                <View key={i} style={[styles.dot, i <= question && styles.dotOn]} />
+              ))}
+            </View>
+          )}
           <View style={styles.back} />
+        </View>
+        <Animated.View key={step} entering={step === "welcome" ? FadeIn.duration(400) : FadeInRight.duration(260)} exiting={FadeOutLeft.duration(160)} style={styles.body}>
+          {body}
+        </Animated.View>
+        {action && (
+          <Pressable
+            onPress={action.onPress}
+            disabled={!action.enabled}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: !action.enabled }}
+            style={({ pressed }) => [styles.button, !action.enabled && styles.buttonOff, pressed && styles.buttonPressed]}
+          >
+            <Text style={styles.buttonText}>{action.title}</Text>
+          </Pressable>
         )}
-        {question >= 0 && (
-          <View style={styles.dots} accessibilityLabel={`Question ${question + 1} of ${QUESTIONS}`}>
-            {Array.from({ length: QUESTIONS }, (_, i) => (
-              <View key={i} style={[styles.dot, i <= question && styles.dotOn]} />
-            ))}
-          </View>
-        )}
-        <View style={styles.back} />
       </View>
-      <Animated.View key={step} entering={step === "welcome" ? FadeIn.duration(400) : FadeInRight.duration(260)} exiting={FadeOutLeft.duration(160)} style={styles.body}>
-        {body}
-      </Animated.View>
-      {action && (
-        <Pressable
-          onPress={action.onPress}
-          disabled={!action.enabled}
-          accessibilityRole="button"
-          accessibilityState={{ disabled: !action.enabled }}
-          style={({ pressed }) => [styles.button, !action.enabled && styles.buttonOff, pressed && styles.buttonPressed]}
-        >
-          <Text style={styles.buttonText}>{action.title}</Text>
-        </Pressable>
-      )}
     </KeyboardAvoidingView>
   );
+}
+
+// Whether the keyboard is up: the button then sits just above it.
+function useKeyboardShown(): boolean {
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    const show = Keyboard.addListener(Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow", () => setShown(true));
+    const hide = Keyboard.addListener(Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide", () => setShown(false));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+  return shown;
 }
 
 const styles = StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: HOME.backdrop,
+  },
+  inner: {
+    flex: 1,
     paddingHorizontal: 24,
   },
   top: {

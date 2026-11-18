@@ -37,18 +37,35 @@ export default function Sheet({
           keyboardDismissMode="interactive"
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + (modal ? SPACING.xl : TAB_BAR_ROOM) }]}>
-          <View style={styles.header}>
-            <Text style={styles.title} numberOfLines={1} accessibilityRole="header">
-              {title}
-            </Text>
-            {right && hydrated ? <View style={styles.right}>{right}</View> : null}
-          </View>
+          <SheetHeader title={title} right={hydrated ? right : null} />
           {hydrated ? children : null}
         </ScrollView>
       </View>
     </View>
   );
 }
+
+// A page's first line: its large title and round buttons (also Home's
+// draggable sheet, components/home/DetentSheet.tsx).
+export function SheetHeader({ title, right }: { title: string; right?: React.ReactNode }) {
+  return (
+    <View style={styles.header}>
+      <Text style={styles.title} numberOfLines={1} accessibilityRole="header">
+        {title}
+      </Text>
+      {right ? <View style={styles.right}>{right}</View> : null}
+    </View>
+  );
+}
+
+// The page's padding, shared with Home's draggable sheet.
+export const SHEET_CONTENT = {
+  paddingHorizontal: 20,
+  paddingTop: 24,
+  gap: SPACING.md,
+  maxWidth: 720,
+  tabBarRoom: TAB_BAR_ROOM,
+} as const;
 
 const styles = StyleSheet.create({
   backdrop: {

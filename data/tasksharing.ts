@@ -2268,18 +2268,25 @@ export const flightPhases: FlightPhase[] = [
             role: "PM",
             condition: "At go-around acceleration altitude",
           },
+          // PM, as after takeoff (to-27, to-29): the PF flies and orders
+          // the flaps; the PM selects them, then disarms the ground spoilers
+          // and sets the lights. Corrected 18 Nov 2026 from PF, which is the
+          // after-landing pair (al-2, al-4); Airbus's task sharing puts both
+          // in the PM column at S speed in the go-around (A320 FCOM
+          // PRO-NOR-TSK-00024925, 22 NOV 21). The A350 page cited above was
+          // not available to check.
           {
             id: "ga-15",
             action: "GND SPLRS",
             value: "DISARM",
-            role: "PF",
+            role: "PM",
             condition: "At go-around acceleration altitude",
           },
           {
             id: "ga-16",
             action: "EXTERIOR LIGHTS",
             value: "SET",
-            role: "PF",
+            role: "PM",
             condition: "At go-around acceleration altitude",
           },
         ],

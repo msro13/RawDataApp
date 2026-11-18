@@ -2,11 +2,12 @@ import React, { useCallback, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 
-import { HOME, SPACING } from "@/components/flightgame/theme";
+import { HOME, HOME_CARD, SPACING } from "@/components/flightgame/theme";
 import { landingBestStore } from "@/components/flightgame/landing/best";
 import { startParams, type SetupChoices } from "@/components/flightgame/setup/choices";
 import { savedChoices } from "@/components/flightgame/setup/saved";
 import ApproachCard from "@/components/home/ApproachCard";
+import DetentSheet from "@/components/home/DetentSheet";
 import { QUIZ_LENGTH } from "@/components/tasksharing/deck";
 import { pct } from "@/components/tasksharing/history";
 import { useHistory } from "@/components/tasksharing/stores";
@@ -14,7 +15,6 @@ import { Card, Row, SectionLabel, Tile, Tiles } from "@/components/tester/Cards"
 import CircleButton from "@/components/tester/CircleButton";
 import { initialsOf } from "@/components/tester/CircleButton.types";
 import { seatLine } from "@/components/tester/profile";
-import Sheet from "@/components/tester/Sheet";
 import { useTesterProfile } from "@/components/tester/store";
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -22,6 +22,8 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
 // The dashboard's first page (redesigned 16 Nov 2026): the next approach
 // drawn on its card and flown in one tap, the two short games (a landing,
 // the Task Sharing quiz) side by side, then the procedures and the feedback.
+// A sheet over the airport, dragged between three heights, its cards in
+// Flighty's colours (18 Nov 2026, the user).
 export default function HomeTab() {
   const router = useRouter();
   const profile = useTesterProfile();
@@ -35,7 +37,7 @@ export default function HomeTab() {
   useFocusEffect(useCallback(() => setSaved(savedChoices()), []));
 
   return (
-    <Sheet
+    <DetentSheet
       title="Home"
       right={
         profile ? (
@@ -59,14 +61,14 @@ export default function HomeTab() {
       <Tiles>
         <Tile
           icon="emoji-events"
-          tint={HOME.orange}
+          look={HOME_CARD.challenge}
           title="Challenge"
           detail={landingBest ? `Best ${landingBest.score} · ${landingBest.grade}` : "From 400 ft, calm and clear"}
           onPress={() => router.push({ pathname: "/flightgame/play", params: { mode: "landing" } })}
         />
         <Tile
           icon="quiz"
-          tint={HOME.indigo}
+          look={HOME_CARD.taskSharing}
           title="Task Sharing"
           detail={bestQuiz === null ? `${QUIZ_LENGTH} questions on who does what` : `${QUIZ_LENGTH} questions · Best ${bestQuiz}%`}
           onPress={() => router.push("/tasksharing/quiz")}
@@ -105,7 +107,7 @@ export default function HomeTab() {
           onPress={() => router.navigate("/feedback")}
         />
       </Card>
-    </Sheet>
+    </DetentSheet>
   );
 }
 

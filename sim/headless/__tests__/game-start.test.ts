@@ -47,20 +47,41 @@ describe("flight game start", () => {
     assert.ok(Math.abs(near.state.gamma * R2D + 3) < 0.01, `path ${near.state.gamma * R2D}°`);
   });
 
-  it("joining at an angle: starts the lead before the intercept point, heading to join there", () => {
+  it("joining at an angle: starts at the chosen distance, on a track that joins the localizer the lead ahead", () => {
     for (const side of ["L", "R"] as const) {
       const p = plan(10, 30, side);
       assert.equal(p.headingDeg, side === "R" ? 60 : 120);
       const f = runwayFrame(p.state, defaultILS);
+      // 10 NM from the threshold, as chosen (the DME reads it).
+      const out = Math.hypot(f.along_m, f.cross_m) / NM_TO_M;
+      assert.ok(Math.abs(out - 10) < 1e-6, `starts ${out} NM out`);
+      assert.equal(p.leadNm, INTERCEPT_LEAD_NM);
       // From the right (seen inbound) the runway is to the aircraft's left.
-      const offNm = (side === "R" ? -1 : 1) * INTERCEPT_LEAD_NM * Math.sin(30 / R2D);
+      const offNm = (side === "R" ? -1 : 1) * p.leadNm * Math.sin(30 / R2D);
       assert.ok(Math.abs(f.cross_m / NM_TO_M - offNm) < 1e-6, `cross ${f.cross_m / NM_TO_M}`);
-      // Flying straight on, it crosses the centreline 10 NM out.
-      const along = f.along_m / NM_TO_M - INTERCEPT_LEAD_NM * Math.cos(30 / R2D);
-      assert.ok(Math.abs(along - 10) < 1e-6, `joins ${along} NM out`);
-      assert.equal(p.altFt, 3000);
+      // Flying straight on, it crosses the centreline the lead ahead, 7.3 NM out.
+      const along = f.along_m / NM_TO_M - p.leadNm * Math.cos(30 / R2D);
+      assert.ok(Math.abs(along - p.joinNm) < 1e-6, `joins ${along} NM out`);
+      assert.ok(p.joinNm > 7.2 && p.joinNm < 7.5, `joins ${p.joinNm} NM out`);
+      // Level to the intercept, at the glideslope's height there.
+      assert.ok(Math.abs(p.altFt - 2365) < 30, `${p.altFt} ft`);
       assert.ok(Math.abs(p.state.gamma) < 1e-9, "level to the intercept");
     }
+  });
+
+  it("a short final joins on the approach: the lead is 40 % of the distance under 7.5 NM", () => {
+    // The user's setup: 5 NM, 20° from the right; it started at 7.7 NM.
+    const five = plan(5, 20, "R");
+    const f = runwayFrame(five.state, defaultILS);
+    assert.ok(Math.abs(Math.hypot(f.along_m, f.cross_m) / NM_TO_M - 5) < 1e-6);
+    assert.ok(Math.abs(five.leadNm - 2) < 1e-9);
+    assert.ok(five.joinNm > 3 && five.joinNm < 3.2, `joins ${five.joinNm} NM out`);
+    // At right angles from 2 NM it still joins before the threshold.
+    const two = plan(2, 90, "L");
+    assert.ok(two.joinNm > 1.7 && two.joinNm < 1.9, `joins ${two.joinNm} NM out`);
+    // Straight in, it is on the localizer where it starts.
+    assert.equal(plan(5).joinNm, 5);
+    assert.equal(plan(5).leadNm, 0);
   });
 
   it("configured for the distance: clean far out, landing configuration inside 4 NM, each below VFE", () => {

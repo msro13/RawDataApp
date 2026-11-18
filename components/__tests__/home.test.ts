@@ -47,10 +47,21 @@ describe("Home's approach profile", () => {
     assert.ok(v.cloudY !== null && v.cloudY < v.groundY && v.cloudY > v.path[0].y); // the aircraft is in the cloud
   });
 
+  it("joining at an angle: level from the start, lower, to the glideslope where it joins", () => {
+    // 5 NM, 20°: it joins the localizer at 3.1 NM, so it starts at about 1,030 ft.
+    const v = profileView({ dist: 5, angle: 20, ceilingFt: null }, W, H);
+    const straight = profileView({ dist: 5, ceilingFt: null }, W, H);
+    assert.equal(v.path.length, 3);
+    assert.equal(v.path[0].x, straight.path[0].x); // the same distance out
+    assert.equal(v.path[0].y, v.path[1].y); // level
+    assert.ok(v.path[0].y > straight.path[0].y); // lower than on the glideslope
+    assert.equal(straight.path.length, 2);
+  });
+
   it("keeps everything in the box at the sliders' ends", () => {
     for (const dist of [2, 15]) {
-      for (const ceilingFt of [100, 3000, null]) {
-        const v = profileView({ dist, ceilingFt }, W, H);
+      for (const [ceilingFt, angle] of [[100, 0], [3000, 90], [null, 30]] as const) {
+        const v = profileView({ dist, angle, ceilingFt }, W, H);
         for (const p of v.path) {
           assert.ok(p.x >= PAD.left && p.x <= W - PAD.right, `x at ${dist} NM`);
           assert.ok(p.y >= PAD.top && p.y <= H - PAD.bottom, `y at ${dist} NM`);

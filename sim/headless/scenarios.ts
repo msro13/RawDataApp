@@ -24,7 +24,7 @@ const wrapPi = (x: number) => ((((x + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) %
 
 // Where the flight game starts, chosen on its setup screen.
 export type GameStart = {
-  distNm: number; // where the aircraft joins the localizer, from the threshold
+  distNm: number; // where the aircraft starts, from the threshold (interceptGeometry)
   angleDeg: number; // intercept angle; 0 = established on the localizer
   side: "L" | "R"; // side of the final approach course it comes from, seen inbound
   wind?: WindSetting; // the tower's wind; still air if absent
@@ -36,9 +36,24 @@ export function apprCorKt(headwindKt: number): number {
   return clamp(headwindKt / 3, 5, 15);
 }
 
-// Joining at an angle, the aircraft starts this far before the intercept
-// point, along its track (about a minute).
+// Joining at an angle, the aircraft flies this far along its track to the
+// intercept point (about a minute), or this share of its distance out
+// when that is less, so that a short final still joins on the approach.
 export const INTERCEPT_LEAD_NM = 3;
+export const INTERCEPT_LEAD_SHARE = 0.4;
+
+// Where a start is, NM: it starts distNm from the threshold (as the DME
+// reads; decided 18 Nov 2026, the user: chosen 5 NM, it started at 7.7 NM,
+// as the distance was where it joined the localizer); joining at an angle,
+// leadNm along its track takes it onto the localizer joinNm out, offNm to
+// the side of it and alongNm out along it at the start.
+export function interceptGeometry(start: Pick<GameStart, "distNm" | "angleDeg">) {
+  const theta = start.angleDeg * D2R;
+  const leadNm = start.angleDeg > 0 ? Math.min(INTERCEPT_LEAD_NM, INTERCEPT_LEAD_SHARE * start.distNm) : 0;
+  const offNm = leadNm * Math.sin(theta);
+  const alongNm = Math.sqrt(start.distNm * start.distNm - offNm * offNm);
+  return { leadNm, offNm, alongNm, joinNm: alongNm - leadNm * Math.cos(theta) };
+}
 
 // Configuration by distance on a decelerated approach (FCOM PRO-NOR-SOP-18-B
 // p.536-538): clean far out, FLAPS 1 at green dot, FLAPS 2 by 2,000 ft,
@@ -98,6 +113,8 @@ export type GameStartPlan = {
   conf: ConfId;
   gearDown: boolean;
   onGlideslope: boolean; // established on the localizer and glideslope
+  joinNm: number; // where it joins the localizer, from the threshold (distNm straight in)
+  leadNm: number; // along its track to there
   // The mean wind at the start (the ND's), and the tower wind's components
   // on the runway (positive: headwind, from the right).
   windFromDeg: number;
@@ -107,9 +124,9 @@ export type GameStartPlan = {
 };
 
 // The aircraft for a start: on the extended centreline at the chosen
-// distance, or INTERCEPT_LEAD_NM before it on a track that joins at the
-// chosen angle. Height is 3,000 ft or the glideslope's at the intercept
-// point, whichever is lower: established on the glideslope it descends on
+// distance, or at that distance on a track that joins at the chosen angle
+// closer in (interceptGeometry). Height is 3,000 ft or the glideslope's at
+// the intercept point, whichever is lower: established on the glideslope it descends on
 // it, otherwise it flies level to the intercept. In a wind it starts as a
 // pilot would have it: heading into the wind so the track is the planned
 // one, on the glideslope over the ground, at the managed speed (in CONF FULL
@@ -122,11 +139,12 @@ export function gameStartPlan(start: GameStart): GameStartPlan {
   // From the right of the course (seen inbound) the aircraft turns left
   // onto it, so it tracks to the left of the course; and the other way round.
   const track = course + (start.side === "R" ? -1 : 1) * start.angleDeg * D2R;
-  const lead = start.angleDeg > 0 ? INTERCEPT_LEAD_NM * NM_TO_M : 0;
-  const ix = ils.thresholdX_m - Math.cos(course) * start.distNm * NM_TO_M;
-  const iy = ils.thresholdY_m - Math.sin(course) * start.distNm * NM_TO_M;
+  const { leadNm, joinNm } = interceptGeometry(start);
+  const lead = leadNm * NM_TO_M;
+  const ix = ils.thresholdX_m - Math.cos(course) * joinNm * NM_TO_M;
+  const iy = ils.thresholdY_m - Math.sin(course) * joinNm * NM_TO_M;
   const gsFt =
-    (start.distNm * NM_TO_M * Math.tan(ils.glidePathDeg * D2R) + ils.tch_m + ils.thresholdElevation_m) * M_TO_FT;
+    (joinNm * NM_TO_M * Math.tan(ils.glidePathDeg * D2R) + ils.tch_m + ils.thresholdElevation_m) * M_TO_FT;
   const altFt = Math.round(Math.min(p.initAltFt, gsFt));
   const onGlideslope = gsFt < p.initAltFt && start.angleDeg === 0;
   const { conf, gearDown } = configFor(start.distNm);
@@ -176,6 +194,8 @@ export function gameStartPlan(start: GameStart): GameStartPlan {
     conf,
     gearDown,
     onGlideslope,
+    joinNm,
+    leadNm,
     windFromDeg: mean.fromDeg,
     windKt: mean.speedKt,
     headwindKt: tower.headKt,

@@ -39,7 +39,7 @@ import {
   type Span,
 } from "@/components/flightgame/nd/draw";
 import { Box, Poly, Seg } from "@/components/flightgame/pfd/prims";
-import { INTERCEPT_LEAD_NM, type GameStart, type GameStartPlan } from "@/sim/headless/scenarios";
+import { type GameStart, type GameStartPlan } from "@/sim/headless/scenarios";
 import { D2R, KT_TO_MS, M_TO_FT, MS_TO_KT, NM_TO_M, PHYS, R2D } from "@/sim/units";
 import { defaultILS } from "@/sim/world/ils";
 
@@ -109,14 +109,15 @@ type Route = {
 function planRoute(start: GameStart, plan: GameStartPlan, runwayId: string, gsInterceptNm: number): Route {
   const ils = defaultILS;
   const theta = start.angleDeg * D2R;
-  const lead = start.angleDeg > 0 ? INTERCEPT_LEAD_NM : 0;
+  const lead = plan.leadNm;
+  const joinNm = plan.joinNm;
   const side = start.side === "R" ? 1 : -1;
   // From the right of the course the aircraft heads left of it: the course
   // lies clockwise of the heading and it turns right onto it.
   const delta = side * theta;
   const course = { x: Math.sin(delta), y: Math.cos(delta) };
   const right = { x: Math.cos(delta), y: -Math.sin(delta) };
-  const u0 = start.distNm + lead * Math.cos(theta);
+  const u0 = joinNm + lead * Math.cos(theta);
   const v0 = side * lead * Math.sin(theta);
   const at = (u: number): Pt => ({
     x: -(u - u0) * course.x - v0 * right.x,
@@ -124,14 +125,14 @@ function planRoute(start: GameStart, plan: GameStartPlan, runwayId: string, gsIn
   });
 
   const threshold = at(0);
-  const join = at(start.distNm);
+  const join = at(joinNm);
   const path: Pt[] = [{ x: 0, y: 0 }];
   if (lead > 0) {
     // A fly-by turn, as the FMS draws it, at 25° of bank, kept inside the legs.
     const gs = plan.groundSpeedKt * KT_TO_MS;
     const radius = (gs * gs) / (PHYS.g * Math.tan(TURN_BANK_DEG * D2R)) / NM_TO_M;
     const t = Math.tan(theta / 2);
-    const tangent = Math.min(radius * t, 0.8 * Math.min(lead, start.distNm));
+    const tangent = Math.min(radius * t, 0.8 * Math.min(lead, joinNm));
     const r = tangent / t;
     const n = Math.ceil(start.angleDeg / 5);
     for (let i = 0; i <= n; i++) {
@@ -143,10 +144,10 @@ function planRoute(start: GameStart, plan: GameStartPlan, runwayId: string, gsIn
 
   const gsFt = (u: number) =>
     (u * NM_TO_M * Math.tan(ils.glidePathDeg * D2R) + ils.tch_m + ils.thresholdElevation_m) * M_TO_FT;
-  const thresholdAlong = lead + start.distNm;
+  const thresholdAlong = lead + joinNm;
   const waypoints: Waypoint[] = [];
   if (lead > 0) waypoints.push({ id: "INTCPT", p: join, along: lead, altFt: plan.altFt });
-  if (gsInterceptNm < start.distNm) {
+  if (gsInterceptNm < joinNm) {
     waypoints.push({
       id: `FF${runwayId}`,
       p: at(gsInterceptNm),
@@ -158,7 +159,7 @@ function planRoute(start: GameStart, plan: GameStartPlan, runwayId: string, gsIn
   waypoints.push({ id: `RW${runwayId}`, p: threshold, along: thresholdAlong, altFt: gsFt(0) });
 
   // Level to the glideslope, then down it.
-  const gsAlong = lead + Math.max(0, start.distNm - gsInterceptNm);
+  const gsAlong = lead + Math.max(0, joinNm - gsInterceptNm);
   const profile = [
     { along: 0, altFt: plan.altFt },
     { along: gsAlong, altFt: plan.altFt },

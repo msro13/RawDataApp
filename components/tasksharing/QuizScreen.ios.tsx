@@ -8,6 +8,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import * as Haptics from "expo-haptics";
+import { useRouter } from "expo-router";
 import { SymbolView } from "expo-symbols";
 
 import { Glass, GlassButton, backdrop, usePalette } from "@/components/ios/Glass";
@@ -31,6 +32,7 @@ const ROLE_NAME: Record<string, string> = {
 
 export default function QuizScreen({ phaseId }: { phaseId?: string }) {
   const p = usePalette();
+  const router = useRouter();
   const { phases } = useProcedures();
   const history = useHistory();
 
@@ -51,6 +53,7 @@ export default function QuizScreen({ phaseId }: { phaseId?: string }) {
   const count = allItems.length;
   const currentItem: QuizItem | undefined = allItems[currentIdx];
   const isFinished = currentIdx >= count;
+  const isLast = currentIdx === count - 1;
 
   useEffect(() => {
     if (isFinished && !savedRef.current && count > 0) {
@@ -152,10 +155,29 @@ export default function QuizScreen({ phaseId }: { phaseId?: string }) {
           ) : (
             <Text style={[styles.allRight, { color: p.secondary }]}>All right: your next quiz brings new questions.</Text>
           )}
-          <GlassButton onPress={handleRestart} tint={p.blue} radius={24} style={styles.prominent} accessibilityLabel="Next quiz">
-            <SymbolView name="arrow.counterclockwise" size={16} tintColor="#fff" weight="semibold" />
-            <Text style={styles.prominentText}>Next quiz</Text>
-          </GlassButton>
+          {/* The next quiz, or back to Home (the user, 18 Nov 2026). */}
+          <View style={styles.endButtons}>
+            <GlassButton
+              onPress={() => router.dismissTo("/home")}
+              radius={24}
+              style={styles.prominent}
+              containerStyle={styles.endButton}
+              accessibilityLabel="Exit to Home"
+            >
+              <Text style={[styles.prominentText, { color: p.text }]}>Exit</Text>
+            </GlassButton>
+            <GlassButton
+              onPress={handleRestart}
+              tint={p.blue}
+              radius={24}
+              style={styles.prominent}
+              containerStyle={styles.endButton}
+              accessibilityLabel="Next quiz"
+            >
+              <SymbolView name="arrow.counterclockwise" size={16} tintColor="#fff" weight="semibold" />
+              <Text style={styles.prominentText}>Next quiz</Text>
+            </GlassButton>
+          </View>
         </Glass>
       </ScrollView>
     );
@@ -242,9 +264,15 @@ export default function QuizScreen({ phaseId }: { phaseId?: string }) {
             <Text style={[styles.resultText, { color: right ? p.green : p.red }]}>
               {right ? "Correct!" : `Incorrect — the answer is ${currentItem.role}`}
             </Text>
-            <GlassButton onPress={handleNext} tint={p.blue} radius={24} style={styles.prominent} accessibilityLabel="Next question">
-              <Text style={styles.prominentText}>Next Question</Text>
-              <SymbolView name="arrow.right" size={16} tintColor="#fff" weight="semibold" />
+            <GlassButton
+              onPress={handleNext}
+              tint={p.blue}
+              radius={24}
+              style={styles.prominent}
+              accessibilityLabel={isLast ? "Finish quiz" : "Next question"}
+            >
+              <Text style={styles.prominentText}>{isLast ? "Finish Quiz" : "Next Question"}</Text>
+              <SymbolView name={isLast ? "checkmark" : "arrow.right"} size={16} tintColor="#fff" weight="semibold" />
             </GlassButton>
           </View>
         )}
@@ -450,6 +478,14 @@ const styles = StyleSheet.create({
   missedRole: {
     fontSize: 17,
     fontWeight: "800",
+  },
+  endButtons: {
+    alignSelf: "stretch",
+    flexDirection: "row",
+    gap: 12,
+  },
+  endButton: {
+    flex: 1,
   },
   allRight: {
     fontSize: 15,

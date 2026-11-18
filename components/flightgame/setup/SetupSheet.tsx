@@ -123,7 +123,7 @@ function ApproachStep({ c, onChange }: StepProps) {
   const { start, plan } = useStart(c);
   return (
     <>
-      <Text style={styles.lead}>Where you join the ILS {RUNWAY_ID} localizer.</Text>
+      <Text style={styles.lead}>Where you start on the ILS {RUNWAY_ID}, and how you join its localizer.</Text>
       <NdPreview start={start} plan={plan} />
       <Text style={styles.plan}>
         {whereText(c, plan)}
