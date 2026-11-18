@@ -1,8 +1,10 @@
 // The privacy policy the App Store listing links to
 // (raw-data.expo.app/privacy). Every statement is checked against the code
-// (version 1.6.0, 14 Nov 2026): no ads, analytics or tracking, and no
-// account anywhere but on the device; kept on the device, the tester's
-// profile (components/tester: the PIN as a salted hash), the approach setup
+// (version 1.6.0, 14 Nov 2026; the account, 18 Nov 2026): no ads,
+// analytics or tracking; the optional account on iPhone and iPad, Clerk's
+// (components/account: the email, the name Apple or Google gives, the
+// tester profile in the user's metadata; deleted from Profile); kept on the
+// device, the tester's profile (components/tester), the approach setup
 // (components/flightgame/setup/store.ts), their procedures and results
 // (components/tasksharing/stores.ts), the hints seen
 // (components/flightgame/hints.ts) and the feedback sent
@@ -26,7 +28,7 @@ const SECTIONS: Section[] = [
     heading: "In short",
     paragraphs: [
       [
-        "Raw Data Flight has no ads, no analytics and no tracking, and the developer does not sell or share personal data. What you enter stays on your device. The developer receives only what you choose to send: your feedback, by email.",
+        "Raw Data Flight has no ads, no analytics and no tracking, and the developer does not sell or share personal data. What you enter stays on your device, unless you choose to sign in to an account on iPhone or iPad. The developer receives only what you choose to send: your feedback, by email.",
       ],
     ],
   },
@@ -34,13 +36,26 @@ const SECTIONS: Section[] = [
     heading: "What stays on your device",
     paragraphs: [
       [
-        "Your tester profile: the username you chose, the aircraft you fly, your seat, and your 4-digit PIN, kept as a salted hash rather than as the digits you typed.",
+        "Your tester profile: the username you chose, the aircraft you fly and your seat. (Earlier versions also asked for a 4-digit PIN, kept as a salted hash; it is no longer asked for, and the hash is removed the next time your profile is saved.)",
       ],
       [
         "Your approach setup (distance, intercept, wind, turbulence, ceiling and stick sensitivity), your changes to the procedures, your practice and quiz results, which first-time hints you have seen, and a copy of the feedback you sent.",
       ],
       [
-        "All of it is saved on your device only: in the app's own storage on iPhone and iPad, and in your browser's storage on the web. There is no account on a server. Reset tester profile, in Profile, removes your profile; deleting the app, or clearing the site's data in your browser, removes everything.",
+        "All of it is saved on your device only: in the app's own storage on iPhone and iPad, and in your browser's storage on the web. Reset tester profile, in Profile, removes your profile; deleting the app, or clearing the site's data in your browser, removes everything.",
+      ],
+    ],
+  },
+  {
+    heading: "Your account (optional, iPhone and iPad)",
+    paragraphs: [
+      [
+        "You can use the app without an account. If you choose to sign in, with Apple, Google or a code sent to your email address, an account is created with Clerk, the service that handles sign-in for the app. It holds your email address (with Sign in with Apple, it may be Apple's private relay address), your name if Apple or Google gives it, and a copy of your tester profile (username, aircraft and seat), so the profile comes back on another device or after a reinstall. Your practice, quiz and flight history stay on your device.",
+      ],
+      [
+        "Delete account, in Profile, deletes the account and the copy of your profile on it at once; your device keeps its own profile. Sign out leaves the account in place. ",
+        { text: "Clerk's privacy policy", href: "https://clerk.com/legal/privacy" },
+        " covers how Clerk processes this data on the developer's behalf.",
       ],
     ],
   },
@@ -115,8 +130,8 @@ export default function PrivacyScreen() {
   return (
     <InfoPage
       title="Privacy policy"
-      description="What Raw Data Flight keeps on your device and what you can send: no ads, analytics or tracking."
-      updated="Last updated 14 November 2026"
+      description="What Raw Data Flight keeps on your device, the optional account, and what you can send: no ads, analytics or tracking."
+      updated="Last updated 18 November 2026"
       sections={SECTIONS}
     />
   );

@@ -3,7 +3,7 @@
     "name": "Raw Data Flight",
     "slug": "raw-data",
     "owner": "peewy",
-    "version": "1.8.0",
+    "version": "1.9.0",
     "runtimeVersion": {
       "policy": "appVersion"
     },
@@ -18,7 +18,8 @@
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "UIViewControllerBasedStatusBarAppearance": true
-      }
+      },
+      "usesAppleSignIn": true
     },
     "android": {
       "adaptiveIcon": {
@@ -47,6 +48,8 @@
       "expo-font",
       "expo-status-bar",
       "expo-web-browser",
+      "expo-apple-authentication",
+      "expo-secure-store",
       "expo-video",
       "expo-image",
       "expo-screen-orientation",

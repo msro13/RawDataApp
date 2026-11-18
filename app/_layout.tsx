@@ -3,6 +3,7 @@ import { DarkTheme, Stack, ThemeProvider } from "expo-router";
 import { Appearance, Platform } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
+import AccountProvider from "@/components/account/AccountProvider";
 import { HOME } from "@/components/flightgame/theme";
 
 // Always dark (decided 13 Nov 2026, the user): on a phone the whole app,
@@ -29,14 +30,18 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <ThemeProvider value={THEME}>
+      {/* Clerk's accounts on iOS; nothing on Android and the web. */}
+      <AccountProvider>
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="index" options={{ statusBarStyle: "light" }} />
         {/* The tester's first launch, then the dashboard sliding up as a sheet. */}
         <Stack.Screen name="onboarding" options={{ statusBarStyle: "light", gestureEnabled: false, animation: "fade" }} />
         <Stack.Screen name="(tabs)" options={{ statusBarStyle: "light", animation: "slide_from_bottom", gestureEnabled: false }} />
-        {/* Modal sheets over the tabs: Setup (three steps, then the approach) and Profile. */}
+        {/* Modal sheets over the tabs: Setup (three steps, then the approach), Profile and the sign-in. */}
         <Stack.Screen name="setup" options={{ presentation: "modal", statusBarStyle: "light" }} />
         <Stack.Screen name="profile" options={{ presentation: "modal", statusBarStyle: "light" }} />
+        {/* The optional sign-in (iOS), over the onboarding or Profile. */}
+        <Stack.Screen name="sign-in" options={{ presentation: "modal", statusBarStyle: "light" }} />
         <Stack.Screen name="tasksharing" />
         <Stack.Screen name="flightgame" options={{ gestureEnabled: false }} />
         <Stack.Screen name="session" options={{ gestureEnabled: false, statusBarStyle: "light" }} />
@@ -44,6 +49,7 @@ export default function RootLayout() {
         <Stack.Screen name="privacy" options={{ statusBarStyle: "light" }} />
         <Stack.Screen name="support" options={{ statusBarStyle: "light" }} />
       </Stack>
+      </AccountProvider>
       </ThemeProvider>
     </GestureHandlerRootView>
   );

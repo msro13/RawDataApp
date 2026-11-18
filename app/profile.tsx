@@ -1,8 +1,9 @@
 import React, { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import Constants from "expo-constants";
 import { useRouter } from "expo-router";
 
+import { useAccount } from "@/components/account/useAccount";
 import { STICK_SENSITIVITIES, type StickSensitivity } from "@/components/flightgame/controls/sensitivity";
 import { DEFAULT_CHOICES } from "@/components/flightgame/setup/choices";
 import { savedChoices, saveChoices } from "@/components/flightgame/setup/saved";
@@ -20,11 +21,14 @@ const AIRCRAFT_LABEL = (a: Aircraft) => (a === "None" ? "None right now" : a ===
 
 // The tester's profile, a modal sheet from the avatar on Home (decided 13
 // Nov 2026, the user: four tabs, Profile behind the avatar): what they fly
-// (editable), the sidestick's sensitivity, the PIN kept for the account to
-// come, the app's pages, and a reset back to the onboarding.
+// (editable), the sidestick's sensitivity, the account on iOS (Clerk,
+// optional: sign in, sign out, delete it, App Review 5.1.1(v); the PIN row
+// went with the PIN, 18 Nov 2026), the app's pages, and a reset back to
+// the onboarding.
 export default function ProfileScreen() {
   const router = useRouter();
   const profile = useTesterProfile();
+  const account = useAccount();
   const [sens, setSens] = useState<StickSensitivity>(() => (savedChoices() ?? DEFAULT_CHOICES).sens);
   const done = (
     <Pressable onPress={() => router.back()} hitSlop={10} accessibilityRole="button" style={styles.done}>
@@ -71,16 +75,43 @@ export default function ProfileScreen() {
         labelOf={(v) => STICK_SENSITIVITIES.find((s) => s.value === v)?.label ?? v}
       />
 
-      <SectionLabel>Account</SectionLabel>
-      <Card>
-        <Row
-          first
-          icon="lock"
-          tint={HOME.green}
-          title="PIN set"
-          detail="With your username, it will restore your profile once accounts arrive. Kept on this iPhone as a hash."
-        />
-      </Card>
+      {account.available ? (
+        <>
+          <SectionLabel>Account</SectionLabel>
+          {account.signedIn ? (
+            <Card>
+              <Row first icon="account-circle" tint={HOME.green} title={account.email ?? account.name ?? "Signed in"} detail="Your profile is kept on this account." />
+              <Row icon="logout" tint="#8E8E93" title="Sign out" onPress={() => void account.signOut()} />
+              <Row
+                destructive
+                icon="delete"
+                title="Delete account"
+                onPress={() =>
+                  confirmAction(
+                    "Delete your account?",
+                    "Your account and the profile kept on it are deleted for good. This iPhone keeps its own profile and history, without an account.",
+                    "Delete",
+                    () =>
+                      account.deleteAccount().catch((e: Error) =>
+                        Alert.alert("The account was not deleted", e.message || "Try again in a moment.")
+                      )
+                  )
+                }
+              />
+            </Card>
+          ) : (
+            <Card>
+              <Row
+                first
+                icon="cloud-upload"
+                title="Sign in"
+                detail="Optional. Keeps your profile on an account, so it comes back on another iPhone or after a reinstall."
+                onPress={() => router.push("/sign-in")}
+              />
+            </Card>
+          )}
+        </>
+      ) : null}
 
       <SectionLabel>About</SectionLabel>
       <Card>
@@ -98,9 +129,13 @@ export default function ProfileScreen() {
           onPress={() =>
             confirmAction(
               "Reset your tester profile?",
-              "Your username, PIN, aircraft and seat are removed from this iPhone and the onboarding starts again. Your procedures and practice history stay.",
+              account.signedIn
+                ? "You are signed out, your username, aircraft and seat are removed from this iPhone and the onboarding starts again. Your account, your procedures and your practice history stay."
+                : "Your username, aircraft and seat are removed from this iPhone and the onboarding starts again. Your procedures and practice history stay.",
               "Reset",
-              () => {
+              async () => {
+                // Signed out first: the account's copy would bring the profile straight back.
+                if (account.signedIn) await account.signOut().catch(() => {});
                 resetProfile();
                 router.replace("/onboarding");
               }

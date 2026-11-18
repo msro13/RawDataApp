@@ -1,17 +1,15 @@
 // The beta tester's profile, made by the onboarding (app/onboarding.tsx)
-// and kept on the device: the username they want, a 4-digit PIN, the
-// aircraft they fly now and their seat. Nothing leaves the phone yet
-// (decided 12 Nov 2026, the user: the Cloudflare server is not reachable,
-// so a seamless onboarding for testers instead).
+// and kept on the device: the username they want, the aircraft they fly
+// now and their seat.
 //
-// The PIN is kept for the account to come: once the server is online, the
-// username and PIN restore the profile and progress on another iPhone or
-// after a reinstall. Only a salted SHA-256 of it is stored. Four digits are
-// 10,000 guesses, so the hash keeps the PIN out of plain sight and no
-// more; the server will be what limits the guessing.
-import { sha256 } from "@noble/hashes/sha2.js";
-import { bytesToHex } from "@noble/hashes/utils.js";
-
+// The 4-digit PIN of the first onboardings is gone (decided 18 Nov 2026,
+// the user): it was kept only "for the account to come", and the account
+// is now Clerk's (components/account, iOS only). Profiles saved with one
+// still read; the PIN's hash is dropped from them.
+//
+// On iOS a signed-in tester's profile is also kept on their Clerk account
+// (`cloudProfile`, in the user's metadata), so it comes back after a
+// reinstall or on another iPhone.
 export const AIRCRAFT = ["A320", "A330", "A340", "A350", "A380", "None", "Others"] as const;
 export type Aircraft = (typeof AIRCRAFT)[number];
 
@@ -22,8 +20,6 @@ export const ROLE_NAME: Record<Role, string> = { FO: "First Officer", Captain: "
 export type TesterProfile = {
   v: 1;
   username: string;
-  pinSalt: string;
-  pinHash: string;
   aircraft: Aircraft;
   role: Role;
   createdAt: string; // ISO 8601
@@ -42,31 +38,14 @@ export function usernameProblem(name: string): string | null {
   return null;
 }
 
-export const isPin = (pin: string) => /^\d{4}$/.test(pin);
+export type ProfileInput = { username: string; aircraft: Aircraft; role: Role };
 
-// Random enough for a salt; the system's generator where there is one.
-function randomHex(bytes: number): string {
-  const b = new Uint8Array(bytes);
-  if (typeof globalThis.crypto?.getRandomValues === "function") globalThis.crypto.getRandomValues(b);
-  else for (let i = 0; i < bytes; i++) b[i] = Math.floor(Math.random() * 256);
-  return bytesToHex(b);
-}
-
-export const hashPin = (salt: string, pin: string) => bytesToHex(sha256(new TextEncoder().encode(`${salt}:${pin}`)));
-
-export const checkPin = (p: Pick<TesterProfile, "pinSalt" | "pinHash">, pin: string) => isPin(pin) && hashPin(p.pinSalt, pin) === p.pinHash;
-
-export type ProfileInput = { username: string; pin: string; aircraft: Aircraft; role: Role };
-
-export function newProfile(input: ProfileInput, now = new Date(), salt = randomHex(16)): TesterProfile {
+export function newProfile(input: ProfileInput, now = new Date()): TesterProfile {
   const problem = usernameProblem(input.username);
   if (problem) throw new Error(`Username: ${problem}`);
-  if (!isPin(input.pin)) throw new Error("The PIN must be 4 digits");
   return {
     v: 1,
     username: input.username.trim(),
-    pinSalt: salt,
-    pinHash: hashPin(salt, input.pin),
     aircraft: input.aircraft,
     role: input.role,
     createdAt: now.toISOString(),
@@ -75,30 +54,45 @@ export function newProfile(input: ProfileInput, now = new Date(), salt = randomH
 
 const oneOf = <T extends string>(list: readonly T[], v: unknown): v is T => typeof v === "string" && (list as readonly string[]).includes(v);
 
+// A profile from anything: the saved text's object, or the copy on the
+// Clerk account. Only the fields it knows are kept (an old file's PIN hash
+// is dropped).
+export function profileFrom(v: unknown): TesterProfile | null {
+  if (typeof v !== "object" || v === null) return null;
+  const p = v as Partial<Record<keyof TesterProfile, unknown>>;
+  if (
+    p.v !== 1 ||
+    typeof p.username !== "string" ||
+    usernameProblem(p.username) !== null ||
+    !oneOf(AIRCRAFT, p.aircraft) ||
+    !oneOf(ROLES, p.role) ||
+    typeof p.createdAt !== "string" ||
+    Number.isNaN(Date.parse(p.createdAt))
+  ) {
+    return null;
+  }
+  return { v: 1, username: p.username.trim(), aircraft: p.aircraft, role: p.role, createdAt: p.createdAt };
+}
+
 // The saved text, or null when there is none or it cannot be read (the
 // onboarding then runs again).
 export function parseProfile(text: string | null): TesterProfile | null {
   if (!text) return null;
   try {
-    const p = JSON.parse(text) as Partial<TesterProfile>;
-    if (
-      p.v !== 1 ||
-      typeof p.username !== "string" ||
-      usernameProblem(p.username) !== null ||
-      typeof p.pinSalt !== "string" ||
-      typeof p.pinHash !== "string" ||
-      !/^[0-9a-f]{64}$/.test(p.pinHash) ||
-      !oneOf(AIRCRAFT, p.aircraft) ||
-      !oneOf(ROLES, p.role) ||
-      typeof p.createdAt !== "string"
-    ) {
-      return null;
-    }
-    return p as TesterProfile;
+    return profileFrom(JSON.parse(text));
   } catch {
     return null;
   }
 }
+
+// The copy on the Clerk account: the key in the user's metadata, and
+// whether the copy there needs updating from the device's.
+export const CLOUD_KEY = "tester";
+export function cloudProfile(metadata: Record<string, unknown> | null | undefined): TesterProfile | null {
+  return profileFrom(metadata?.[CLOUD_KEY]);
+}
+export const sameProfile = (a: TesterProfile | null, b: TesterProfile | null) =>
+  a === b || (a !== null && b !== null && JSON.stringify(profileFrom(a)) === JSON.stringify(profileFrom(b)));
 
 // The aircraft as a line under the name: "A320 · First Officer".
 export function seatLine(p: Pick<TesterProfile, "aircraft" | "role">): string {

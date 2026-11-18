@@ -1,74 +1,70 @@
 // The beta tester's onboarding (decided 12 Nov 2026, the user): a thank
 // you, then only what is needed, one question a screen: the username they
-// want, a 4-digit PIN (twice), and the aircraft they fly now with their
-// seat. It ends on the dashboard, which slides up as a sheet. Dark, like
-// the dashboard; everything stays on the iPhone for now (profile.ts).
+// want, and the aircraft they fly now with their seat. It ends on the
+// dashboard, which slides up as a sheet. Dark, like the dashboard; the
+// profile stays on the device (profile.ts).
+// On iOS (decided 18 Nov 2026, the user), a last, optional step offers an
+// account (components/account) to keep the profile, its "Continue without
+// account" as large as the sign-in (no login wall, App Review 5.1.1); the
+// welcome offers a sign-in to a tester who already has one. The 4-digit
+// PIN of the first onboardings is gone.
 // The aircraft and the seat start unanswered (decided 14 Nov 2026, from
 // the design critique: with A320 and FO preselected, a tester tapping
 // straight through was recorded as that).
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Keyboard, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, { FadeIn, FadeInRight, FadeOutLeft } from "react-native-reanimated";
 import { MaterialIcons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
+
+import { useAccount } from "@/components/account/useAccount";
 
 import { HOME, SPACING } from "@/components/flightgame/theme";
 
 import { Dropdown, Segmented } from "./Choice";
-import { AIRCRAFT, isPin, newProfile, ROLE_NAME, ROLES, USERNAME_MIN, usernameProblem, type Aircraft, type Role } from "./profile";
+import { AIRCRAFT, newProfile, ROLE_NAME, ROLES, USERNAME_MIN, usernameProblem, type Aircraft, type Role, type TesterProfile } from "./profile";
 
-type Step = "welcome" | "username" | "pin" | "confirm" | "flying";
-const ORDER: Step[] = ["welcome", "username", "pin", "confirm", "flying"];
-const QUESTIONS = 3; // the dots: username, PIN, flying
+type Step = "welcome" | "username" | "flying" | "save";
+const ORDER: Step[] = ["welcome", "username", "flying", "save"];
 
 const AIRCRAFT_LABEL = (a: Aircraft) => (a === "None" ? "None right now" : a === "Others" ? "Other aircraft" : `Airbus ${a}`);
 
-export default function Onboarding({ onDone }: { onDone: (p: ReturnType<typeof newProfile>) => void }) {
+// `onAnswers`: the profile, once the questions are answered (saved at
+// once, so an account signed in to at the last step keeps it); `onDone`:
+// on to the dashboard.
+export default function Onboarding({ onAnswers, onDone }: { onAnswers: (p: TesterProfile) => void; onDone: () => void }) {
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardShown();
+  const router = useRouter();
+  const account = useAccount();
   const [step, setStep] = useState<Step>("welcome");
   const [username, setUsername] = useState("");
-  const [pin, setPin] = useState("");
-  const [again, setAgain] = useState("");
-  const [mismatch, setMismatch] = useState(false);
   const [aircraft, setAircraft] = useState<Aircraft | null>(null);
   const [role, setRole] = useState<Role | null>(null);
   const [tried, setTried] = useState(false); // to go on with a username that cannot be used
-  const pinInput = useRef<React.ComponentRef<typeof TextInput>>(null);
+  // The account step, on iOS for a tester not signed in yet.
+  const offerAccount = account.available && !account.signedIn;
+  const questions = offerAccount ? 3 : 2; // the dots
+
+  // Signed in at the last step: on to the dashboard.
+  useEffect(() => {
+    if (step === "save" && account.signedIn) onDone();
+  }, [step, account.signedIn, onDone]);
 
   const index = ORDER.indexOf(step);
-  const back = () => {
-    if (step === "confirm") setAgain("");
-    setStep(ORDER[Math.max(0, index - 1)]);
-  };
+  const back = () => setStep(ORDER[Math.max(0, index - 1)]);
   const problem = usernameProblem(username);
   // While it is only too short, the tester is still typing: the rule stays
   // a hint until they try to go on. Anything else wrong shows at once.
   const tooShort = username.trim().length < USERNAME_MIN;
   const showProblem = problem !== null && username.length > 0 && (!tooShort || tried);
 
-  const onPin = (v: string) => {
-    const digits = v.replace(/\D/g, "").slice(0, 4);
-    setPin(digits);
-    setMismatch(false);
-    if (digits.length === 4) setTimeout(() => setStep("confirm"), 150);
-  };
-  const onAgain = (v: string) => {
-    const digits = v.replace(/\D/g, "").slice(0, 4);
-    setAgain(digits);
-    if (digits.length < 4) return;
-    if (digits === pin) {
-      setTimeout(() => setStep("flying"), 150);
-    } else {
-      // Start the PIN over.
-      setMismatch(true);
-      setPin("");
-      setAgain("");
-      setTimeout(() => setStep("pin"), 350);
-    }
-  };
   const finish = () => {
-    if (aircraft && role) onDone(newProfile({ username, pin, aircraft, role }));
+    if (!aircraft || !role) return;
+    onAnswers(newProfile({ username, aircraft, role }));
+    if (offerAccount) setStep("save");
+    else onDone();
   };
 
   let body: React.ReactNode;
@@ -84,7 +80,12 @@ export default function Onboarding({ onDone }: { onDone: (p: ReturnType<typeof n
           <Text style={styles.lead}>
             You are one of the first pilots to fly it. Your flights and feedback shape what it becomes.
           </Text>
-          <Text style={styles.small}>Three quick questions and you are in. Everything stays on this iPhone.</Text>
+          <Text style={styles.small}>Two quick questions and you are in. Everything stays on this iPhone.</Text>
+          {account.available && !account.signedIn ? (
+            <Pressable onPress={() => router.push("/sign-in")} accessibilityRole="button" hitSlop={8} style={styles.link}>
+              <Text style={styles.linkText}>Already have an account? Sign in</Text>
+            </Pressable>
+          ) : null}
         </View>
       );
       action = { title: "Get started", enabled: true, onPress: () => setStep("username") };
@@ -109,7 +110,7 @@ export default function Onboarding({ onDone }: { onDone: (p: ReturnType<typeof n
             maxLength={20}
             autoFocus
             returnKeyType="next"
-            onSubmitEditing={() => (problem ? setTried(true) : setStep("pin"))}
+            onSubmitEditing={() => (problem ? setTried(true) : setStep("flying"))}
             style={styles.input}
             accessibilityLabel="Username"
           />
@@ -118,42 +119,8 @@ export default function Onboarding({ onDone }: { onDone: (p: ReturnType<typeof n
           </Text>
         </View>
       );
-      action = { title: "Continue", enabled: !problem, onPress: () => setStep("pin") };
+      action = { title: "Continue", enabled: !problem, onPress: () => setStep("flying") };
       break;
-    case "pin":
-    case "confirm": {
-      const value = step === "pin" ? pin : again;
-      body = (
-        <View style={styles.question}>
-          <Text style={styles.big}>{step === "pin" ? "Create a 4-digit PIN" : "Enter it again"}</Text>
-          <Text style={[styles.lead, mismatch && step === "pin" ? styles.error : null]}>
-            {mismatch && step === "pin"
-              ? "The PINs did not match. Choose one again."
-              : "With your username, it will bring your profile back on another iPhone once accounts arrive."}
-          </Text>
-          <Pressable onPress={() => pinInput.current?.focus()} style={styles.pinRow} accessibilityLabel={`PIN, ${value.length} of 4 digits`}>
-            {[0, 1, 2, 3].map((i) => (
-              <View key={i} style={[styles.pinBox, i === value.length && styles.pinBoxNext]}>
-                {i < value.length ? <View style={styles.pinDot} /> : null}
-              </View>
-            ))}
-          </Pressable>
-          <TextInput
-            key={step} // a fresh, focused field for each entry
-            ref={pinInput}
-            value={value}
-            onChangeText={step === "pin" ? onPin : onAgain}
-            keyboardType="number-pad"
-            textContentType="oneTimeCode"
-            maxLength={4}
-            autoFocus
-            caretHidden
-            style={styles.hiddenInput}
-          />
-        </View>
-      );
-      break;
-    }
     case "flying":
       body = (
         <View style={styles.question}>
@@ -172,11 +139,44 @@ export default function Onboarding({ onDone }: { onDone: (p: ReturnType<typeof n
           <Segmented value={role} options={ROLES} label="Seat" onChange={setRole} labelOf={(r) => (r === "FO" ? "FO" : ROLE_NAME[r])} />
         </View>
       );
-      action = { title: "Finish", enabled: isPin(pin) && !problem && aircraft !== null && role !== null, onPress: finish };
+      action = { title: offerAccount ? "Continue" : "Finish", enabled: !problem && aircraft !== null && role !== null, onPress: finish };
+      break;
+    case "save":
+      // Two choices of the same size: an account is never required.
+      body = (
+        <View style={styles.question}>
+          <View style={styles.badge}>
+            <MaterialIcons name="cloud-done" size={44} color={HOME.text} />
+          </View>
+          <Text style={styles.big}>Save your progress?</Text>
+          <Text style={styles.lead}>
+            Sign in with Apple, Google or your email to keep your profile: it comes back on another iPhone or after a reinstall.
+          </Text>
+          <Text style={styles.small}>Optional. You can sign in later in Profile.</Text>
+          <View style={styles.choices}>
+            <Pressable
+              onPress={() => router.push("/sign-in")}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]}
+            >
+              <Text style={styles.buttonText}>Sign in</Text>
+            </Pressable>
+            <Pressable
+              onPress={onDone}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.button, styles.buttonPlain, pressed && styles.buttonPlainPressed]}
+            >
+              <Text style={styles.buttonText}>Continue without account</Text>
+            </Pressable>
+          </View>
+        </View>
+      );
       break;
   }
 
-  const question = step === "welcome" ? -1 : step === "username" ? 0 : step === "flying" ? 2 : 1;
+  // Back from the account step would ask the questions again for a
+  // profile already saved: the step has no back button.
+  const question = step === "welcome" ? -1 : step === "username" ? 0 : step === "flying" ? 1 : 2;
   return (
     // The bottom padding is the inner view's: on iOS the keyboard-avoiding
     // view sets its own to the keyboard's height, 0 without a keyboard, so
@@ -189,7 +189,7 @@ export default function Onboarding({ onDone }: { onDone: (p: ReturnType<typeof n
         ]}
       >
         <View style={styles.top}>
-          {step !== "welcome" ? (
+          {step !== "welcome" && step !== "save" ? (
             <Pressable onPress={back} hitSlop={12} accessibilityRole="button" accessibilityLabel="Back" style={styles.back}>
               <MaterialIcons name="chevron-left" size={32} color={HOME.text} />
             </Pressable>
@@ -197,8 +197,8 @@ export default function Onboarding({ onDone }: { onDone: (p: ReturnType<typeof n
             <View style={styles.back} />
           )}
           {question >= 0 && (
-            <View style={styles.dots} accessibilityLabel={`Question ${question + 1} of ${QUESTIONS}`}>
-              {Array.from({ length: QUESTIONS }, (_, i) => (
+            <View style={styles.dots} accessibilityLabel={`Step ${question + 1} of ${questions}`}>
+              {Array.from({ length: questions }, (_, i) => (
                 <View key={i} style={[styles.dot, i <= question && styles.dotOn]} />
               ))}
             </View>
@@ -333,38 +333,6 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: "600",
   },
-  pinRow: {
-    flexDirection: "row",
-    gap: 14,
-    marginTop: SPACING.xl,
-    alignSelf: "center",
-  },
-  pinBox: {
-    width: 58,
-    height: 66,
-    borderRadius: 16,
-    borderCurve: "continuous",
-    backgroundColor: HOME.field,
-    borderWidth: 2,
-    borderColor: "transparent",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  pinBoxNext: {
-    borderColor: HOME.accent,
-  },
-  pinDot: {
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-    backgroundColor: HOME.text,
-  },
-  hiddenInput: {
-    position: "absolute",
-    opacity: 0,
-    width: 1,
-    height: 1,
-  },
   button: {
     width: "100%",
     maxWidth: 520,
@@ -381,6 +349,26 @@ const styles = StyleSheet.create({
   },
   buttonPressed: {
     backgroundColor: HOME.accentPressed,
+  },
+  buttonPlain: {
+    backgroundColor: HOME.card,
+  },
+  buttonPlainPressed: {
+    backgroundColor: HOME.cardPressed,
+  },
+  choices: {
+    gap: SPACING.md,
+    marginTop: SPACING.xl,
+  },
+  link: {
+    alignSelf: "flex-start",
+    minHeight: 44,
+    justifyContent: "center",
+  },
+  linkText: {
+    color: HOME.accent,
+    fontSize: 17,
+    fontWeight: "600",
   },
   buttonText: {
     color: HOME.onAccent,
