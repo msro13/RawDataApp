@@ -1,7 +1,8 @@
 // The landing game over the cockpit: the 3, 2, 1, GO countdown while the
-// aircraft holds still on the glideslope, and 5 s after the touchdown the
+// aircraft holds still on the glideslope, and 8 s after the touchdown the
 // report: the grade and score, the best so far, each touchdown figure with
-// how it went, and Fly again or Exit.
+// how it went, and Fly again or Exit. Statistics opens a past landing's
+// report on the same card, with its date and setup, and Close.
 import React from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
@@ -32,18 +33,20 @@ export function Countdown({ count, centreY }: { count: number; centreY?: number 
   );
 }
 
+export type ReportAction = { label: string; onPress: () => void; primary?: boolean };
+
 export function ReportCard({
   report,
-  best,
-  newBest,
-  onAgain,
-  onExit,
+  best = null,
+  newBest = false,
+  subtitle,
+  actions,
 }: {
   report: LandingReport;
-  best: number | null; // the best before this landing
-  newBest: boolean;
-  onAgain: () => void;
-  onExit: () => void;
+  best?: number | null; // the best before this landing
+  newBest?: boolean;
+  subtitle?: string; // in place of the best: Statistics' date and setup
+  actions: ReportAction[];
 }) {
   const accent = report.crashed ? HOME.red : report.score >= 75 ? HOME.green : report.score >= 40 ? HOME.orange : HOME.red;
   return (
@@ -57,7 +60,7 @@ export function ReportCard({
             <Text style={styles.outOf}> / 100</Text>
           </Text>
           <Text style={styles.best}>
-            {newBest ? "New best!" : best !== null ? `Best ${best}` : ""}
+            {subtitle ?? (newBest ? "New best!" : best !== null ? `Best ${best}` : "")}
           </Text>
           <View style={styles.items}>
             {report.items.map((i, k) => (
@@ -73,20 +76,20 @@ export function ReportCard({
             ))}
           </View>
           <View style={styles.buttons}>
-            <Pressable
-              onPress={onExit}
-              accessibilityRole="button"
-              style={({ pressed }) => [styles.button, styles.secondary, pressed && styles.pressed]}
-            >
-              <Text style={styles.buttonText}>Exit</Text>
-            </Pressable>
-            <Pressable
-              onPress={onAgain}
-              accessibilityRole="button"
-              style={({ pressed }) => [styles.button, styles.primary, pressed && styles.pressedPrimary]}
-            >
-              <Text style={styles.buttonText}>Fly again</Text>
-            </Pressable>
+            {actions.map((a) => (
+              <Pressable
+                key={a.label}
+                onPress={a.onPress}
+                accessibilityRole="button"
+                style={({ pressed }) =>
+                  a.primary
+                    ? [styles.button, styles.primary, pressed && styles.pressedPrimary]
+                    : [styles.button, styles.secondary, pressed && styles.pressed]
+                }
+              >
+                <Text style={styles.buttonText}>{a.label}</Text>
+              </Pressable>
+            ))}
           </View>
         </ScrollView>
       </View>
@@ -166,6 +169,7 @@ const styles = StyleSheet.create({
     fontSize: 15,
     marginTop: 2,
     minHeight: 20,
+    textAlign: "center",
   },
   items: {
     alignSelf: "stretch",

@@ -34,11 +34,9 @@ PHRASES = {
     "retard": ("Retard.", 0.8),
     "hundred_above": ("Hundred above.", 0.82),
     "minimum": ("Minimum.", 0.82),
-    "pitch_pitch": ("Pitch, pitch.", 0.8),
     "sink_rate": ("Sink rate.", 0.85),
     "pull_up": ("Pull up.", 0.85),
     "too_low_gear": ("Too low, gear.", 0.85),
-    "glideslope": ("Glide slope.", 0.85),
     "speed": ("Speed, speed, speed.", 0.8),
 }
 

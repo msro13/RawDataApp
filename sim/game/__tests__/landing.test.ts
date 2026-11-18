@@ -5,6 +5,7 @@ import { describe, it } from "node:test";
 
 import { radioHeightOr } from "../../aircraft/gear";
 import { step } from "../../aircraft/integrator";
+import { autobrakeDecelLit } from "../../aircraft/systems";
 import { A320CEO_CFM56 as P } from "../../aircraft/profiles/a320ceo-cfm56";
 import type { AircraftState } from "../../aircraft/state";
 import { autoflightStep } from "../../autoflight/autoflight";
@@ -19,6 +20,7 @@ import {
   landingGameStart,
   landingReport,
   recordStep,
+  REPORT_AFTER_S,
   reportDue,
   type LandingRecord,
 } from "../landing";
@@ -47,7 +49,8 @@ function fly(o: { flare: number; retard?: boolean; seconds?: number }) {
     af = out.af;
     if (!s.onGround && ra > 100) maxCasErr = Math.max(maxCasErr, Math.abs(tasToCas(s.vTAS, -s.z) * MS_TO_KT - ctx.perf.vappKt));
     const prev = s;
-    s = step(P, s, { stickX: 0, stickY, thrust: lever, ap: out.ap, athr: out.athr }, DT, { groundElevM: 0 });
+    // As the game: the autobrake brakes after every touchdown.
+    s = step(P, s, { stickX: 0, stickY, thrust: lever, ap: out.ap, athr: out.athr, autobrakeAtTouchdown: true }, DT, { groundElevM: 0 });
     r = recordStep(r, prev, s, DT, { p: P, vappKt: ctx.perf.vappKt });
     if (reportDue(r)) break;
   }
@@ -69,10 +72,15 @@ describe("landing game", () => {
     assert.equal(s.thrustCmd, P.leverCl);
   });
 
-  it("a flared landing: the A/THR holds VAPP down the final, the report comes 5 s after the touchdown, a good score", () => {
-    const { r, report, maxCasErr } = fly({ flare: 0.4 });
+  it("a flared landing: the A/THR holds VAPP down the final, the report comes 8 s after the touchdown, a good score", () => {
+    const { r, report, maxCasErr, s } = fly({ flare: 0.4 });
     assert.ok(maxCasErr < 4, `speed within ${maxCasErr.toFixed(1)} kt of VAPP`);
     assert.ok(r.touchdown && reportDue(r));
+    assert.ok(Math.abs(r.t - r.tdT! - REPORT_AFTER_S) < 0.02 && REPORT_AFTER_S === 8);
+    // By then the autobrake (LO, armed at the start) is braking.
+    assert.equal(s.autobrake, "LO");
+    assert.ok(s.autobrakeActive, "autobrake braking before the report");
+    assert.ok(autobrakeDecelLit(P, s), `DECEL lit: ${(-s.vDot).toFixed(2)} m/s²`);
     assert.ok(report);
     const td = r.touchdown!;
     assert.ok(td.sinkFpm > 50 && td.sinkFpm < 400, `${td.sinkFpm} fpm`);

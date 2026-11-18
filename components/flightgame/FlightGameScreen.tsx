@@ -48,15 +48,26 @@ import OutsideView from "@/components/flightgame/outside/OutsideView";
 import { sillDepth, sillFall, type Sill } from "@/components/flightgame/outside/sill";
 import SwipeHint, { Notice } from "@/components/flightgame/SwipeHint";
 import { noteSwipeHintShown, noteSwiped, swipeHintDue } from "@/components/flightgame/hints";
-import { ceilingWeather, parseCeiling, parseVisibility, visibilityPreset } from "@/components/flightgame/setup/weather";
+import { whereShort } from "@/components/flightgame/setup/describe";
+import {
+  ceilingWeather,
+  parseCeiling,
+  parseVisibility,
+  turbulenceText,
+  visibilityPreset,
+  windLabel,
+} from "@/components/flightgame/setup/weather";
 import { lerpLive, unwrapDeg, type PfdLive } from "@/components/flightgame/pfd/live";
 import PFD, { PFD_SILL, pfdFrame, type PFDData } from "@/components/flightgame/pfd/PFD";
 import { useGameLoop } from "@/components/flightgame/useGameLoop";
 import { detent, gearFeel } from "@/components/flightgame/haptics";
 import { landingBestStore, noteLandingScore } from "@/components/flightgame/landing/best";
+import type { LandingKind } from "@/components/flightgame/landing/history";
+import { noteLanding } from "@/components/flightgame/landing/historyStore";
 import { Countdown, ReportCard } from "@/components/flightgame/landing/LandingOverlay";
 import {
   LANDING_GAME,
+  LANDING_START_RA_FT,
   RECORD_INIT,
   landingGameAutoflight,
   landingGameStart,
@@ -71,6 +82,7 @@ import { useGameSound } from "@/components/flightgame/sound/useGameSound";
 import { COLORS } from "@/components/flightgame/theme";
 import { step } from "@/sim/aircraft/integrator";
 import { groundSpeed } from "@/sim/aircraft/kinematics";
+import type { AutobrakeMode } from "@/sim/aircraft/profile";
 import { A320CEO_CFM56 } from "@/sim/aircraft/profiles/a320ceo-cfm56";
 import type { AircraftState } from "@/sim/aircraft/state";
 import { overspeedWarning, type OverspeedLimit } from "@/sim/aircraft/warnings";
@@ -332,6 +344,22 @@ export default function FlightGameScreen() {
     [landing, dist, angle, side, wind, turb]
   );
   const startState = useCallback(() => (landing ? landingGameStart(AIRCRAFT) : flightGameStart(start)), [landing, start]);
+  // What Statistics calls this flight's landing (landing/history.ts).
+  const historyLabel = useMemo((): { kind: LandingKind; title: string; detail: string } => {
+    if (landing) return { kind: "challenge", title: "Challenge", detail: `From ${LANDING_START_RA_FT} ft, calm and clear` };
+    if (!start) return { kind: "approach", title: "Approach", detail: "Level at 3,000 ft on the localizer" };
+    const ceiling = parseCeiling(ceil);
+    const turbulence = TURBULENCE.find((t) => t === turb) ?? "NONE";
+    return {
+      kind: "approach",
+      title: whereShort({ dist: start.distNm, angle: start.angleDeg, side: start.side }),
+      detail: [
+        windLabel(start.wind ?? CALM),
+        turbulenceText(turbulence).toLowerCase(),
+        ...(ceiling === undefined ? [] : [ceiling === null ? "no ceiling" : `cloud ${ceiling.toLocaleString("en-GB")} ft`]),
+      ].join(" · "),
+    };
+  }, [landing, start, ceil, turb]);
   const travelScale = TRAVEL_SCALE[parseSensitivity(sens)];
   const [first] = useState(startState);
   // The state the levers were set up for, at the start and on reset.
@@ -382,6 +410,8 @@ export default function FlightGameScreen() {
   const flapsRef = useRef(first.flapsLever);
   const speedbrakeRef = useRef(0);
   const armedRef = useRef(first.spoilersArmed);
+  // An AUTO BRK pushbutton's press, for the next step.
+  const autobrakePbRef = useRef<Exclude<AutobrakeMode, "OFF"> | null>(null);
   const gearRef = useRef(first.gearDown);
   const [gearDown, setGearDown] = useState(first.gearDown);
   // Remounts the levers on reset so their graphics match the new state.
@@ -428,6 +458,9 @@ export default function FlightGameScreen() {
   const onGearChange = useCallback((down: boolean) => {
     gearRef.current = down;
     setGearDown(down);
+  }, []);
+  const onAutobrake = useCallback((mode: Exclude<AutobrakeMode, "OFF">) => {
+    autobrakePbRef.current = mode;
   }, []);
 
   // The window's shape (the layout below works from these too).
@@ -483,6 +516,8 @@ export default function FlightGameScreen() {
       );
       afRef.current = af;
       const before = stateRef.current;
+      const pb = autobrakePbRef.current ?? undefined;
+      autobrakePbRef.current = null;
       stateRef.current = step(
         AIRCRAFT,
         stateRef.current,
@@ -494,6 +529,10 @@ export default function FlightGameScreen() {
           gearDown: gearRef.current,
           speedbrakeLever: speedbrakeRef.current,
           spoilersArmed: armedRef.current,
+          autobrakePb: pb,
+          // The armed mode brakes after every touchdown (decided 18 Nov
+          // 2026, the user; sim/aircraft/systems.ts).
+          autobrakeAtTouchdown: true,
           ap: af.ap,
           athr: af.athr,
         },
@@ -503,16 +542,19 @@ export default function FlightGameScreen() {
       timeRef.current += dt;
       // The wheels meeting the runway, felt: harder landings, stronger.
       gearFeel(before, stateRef.current, dt);
-      if (landing) {
-        const r = recordStep(recordRef.current, before, stateRef.current, dt, {
-          p: AIRCRAFT,
-          vappKt: autoflight.ctx.perf.vappKt,
-        });
-        recordRef.current = r;
-        if (reportDue(r) && !reportedRef.current) {
-          reportedRef.current = true;
-          const rep = landingReport(r);
-          if (rep) {
+      // Every landing is scored and kept for Statistics; the Challenge
+      // shows its report too, and stops there.
+      const r = recordStep(recordRef.current, before, stateRef.current, dt, {
+        p: AIRCRAFT,
+        vappKt: autoflight.ctx.perf.vappKt,
+      });
+      recordRef.current = r;
+      if (reportDue(r) && !reportedRef.current) {
+        reportedRef.current = true;
+        const rep = landingReport(r);
+        if (rep) {
+          noteLanding({ ...historyLabel, report: rep });
+          if (landing) {
             const best = landingBestStore.get()?.score ?? null;
             const newBest = noteLandingScore(rep.score, rep.grade);
             setReport({ report: rep, best, newBest });
@@ -561,7 +603,7 @@ export default function FlightGameScreen() {
       if (soundCountRef.current === 0) {
         updateSound(stateRef.current, SOUND_EVERY_N_FRAMES * dt);
       }
-    }, [start, autoflight, route, updateSound, landing, resetSound]),
+    }, [start, autoflight, route, updateSound, landing, resetSound, historyLabel]),
     useCallback(
       (alpha: number) => {
         const l = liveRef.current;
@@ -577,11 +619,21 @@ export default function FlightGameScreen() {
     return () => sub.remove();
   }, []);
 
+  // A landing left before its report was due is kept all the same.
+  const keepLanding = useCallback(() => {
+    if (reportedRef.current || !recordRef.current.touchdown) return;
+    reportedRef.current = true;
+    const rep = landingReport(recordRef.current);
+    if (rep) noteLanding({ ...historyLabel, report: rep });
+  }, [historyLabel]);
+
   const onReset = useCallback(() => {
+    keepLanding();
     const s = startState();
+    recordRef.current = RECORD_INIT;
+    reportedRef.current = false;
+    autobrakePbRef.current = null;
     if (landing) {
-      recordRef.current = RECORD_INIT;
-      reportedRef.current = false;
       setReport(null);
       setCount(3);
     }
@@ -610,14 +662,15 @@ export default function FlightGameScreen() {
     setHud(hudOf(s, headingRef.current, 0, windRef.current, route, afRef.current, autoflight.ctx, null, null, 0).hud);
     resetSound();
     centreTilt();
-  }, [startState, landing, autoflight, route, resetSound, live, centreTilt]);
+  }, [keepLanding, startState, landing, autoflight, route, resetSound, live, centreTilt]);
 
   // Back to where the game was opened from; opened by its address (the
   // web), to the Approach tab.
-  const onClose = useCallback(
-    () => (router.canGoBack() ? router.back() : router.replace(landing ? "/home" : "/approach")),
-    [router, landing]
-  );
+  const onClose = useCallback(() => {
+    keepLanding();
+    if (router.canGoBack()) router.back();
+    else router.replace(landing ? "/home" : "/approach");
+  }, [router, landing, keepLanding]);
   const onToggleSound = useCallback(() => setMuted((m) => !m), []);
   // The web's button waiting for its second tap (CONFIRM_MS).
   const [asking, setAsking] = useState<keyof typeof ASKING | null>(null);
@@ -735,7 +788,8 @@ export default function FlightGameScreen() {
   // edge, PFD_SILL over the PFD. The controls start at the foot of the
   // edge's fall.
   const lBottom = layout.h - insets.bottom;
-  const lStripH = Math.round(clamp(layout.h * 0.12, 44, 56));
+  // The ECAM strip: tall enough for its AUTO BRK pushbuttons.
+  const lStripH = Math.round(clamp(layout.h * 0.135, 48, 60));
   const lShown = PHONE_PFD_SHARE / PFD_SHARE;
   const lViewTop = insets.top + BAR_H + Math.round(layout.h * LAND_VIEW_SHARE);
   const lS = Math.max(
@@ -828,7 +882,7 @@ export default function FlightGameScreen() {
   const left = (
     <View style={{ width: leftW, height: ctrlH, justifyContent: tablet ? "center" : "flex-start" }}>
       <View style={styles.bezel}>
-        <EcamStrip width={leftW - 2 * BEZEL} height={stripH - 2 * BEZEL} data={hud.panel} memos={isLandscape || tablet} />
+        <EcamStrip width={leftW - 2 * BEZEL} height={stripH - 2 * BEZEL} data={hud.panel} memos={isLandscape || tablet} onAutobrake={onAutobrake} />
       </View>
       <View style={styles.row}>
         <SpeedbrakeLever
@@ -992,7 +1046,7 @@ export default function FlightGameScreen() {
         <View pointerEvents="none" style={[styles.shade, SHADE]} />
       </View>
       <View style={[styles.band, styles.foot]}>
-        <EcamStrip width={W - 2 * BEZEL} height={bandH - 2 * BEZEL} data={hud.panel} gearLights />
+        <EcamStrip width={W - 2 * BEZEL} height={bandH - 2 * BEZEL} data={hud.panel} gearLights onAutobrake={onAutobrake} />
       </View>
     </>
   );
@@ -1114,7 +1168,7 @@ export default function FlightGameScreen() {
       <View style={[styles.at, { left: lX0, top: lY0 }]}>
         {pfd}
         <View style={[styles.band, { height: lStripH }]}>
-          <EcamStrip width={lS - 2 * BEZEL} height={lStripH - 2 * BEZEL} data={hud.panel} gearLights memos={false} />
+          <EcamStrip width={lS - 2 * BEZEL} height={lStripH - 2 * BEZEL} data={hud.panel} gearLights memos={false} onAutobrake={onAutobrake} />
         </View>
       </View>
       <View style={[styles.at, styles.row, { left: insets.left, top: lCtop, width: lSideW, height: lCH }]}>
@@ -1253,7 +1307,15 @@ export default function FlightGameScreen() {
           <Countdown count={count} centreY={isLandscape && !wideL ? undefined : (insets.top + barH + sillY) / 2} />
         )}
         {landing && report && (
-          <ReportCard report={report.report} best={report.best} newBest={report.newBest} onAgain={onReset} onExit={onClose} />
+          <ReportCard
+            report={report.report}
+            best={report.best}
+            newBest={report.newBest}
+            actions={[
+              { label: "Exit", onPress: onClose },
+              { label: "Fly again", onPress: onReset, primary: true },
+            ]}
+          />
         )}
       </View>
     </View>

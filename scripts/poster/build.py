@@ -9,6 +9,7 @@ import json, os, subprocess, sys
 import numpy as np, pymupdf
 from importlib.machinery import SourceFileLoader
 S = SourceFileLoader("strip", os.path.join(os.path.dirname(__file__), "strip.py")).load_module()
+R = SourceFileLoader("reverse_latches", os.path.join(os.path.dirname(__file__), "reverse_latches.py")).load_module()
 PDF, WORK = sys.argv[1], sys.argv[2]
 os.makedirs(WORK, exist_ok=True)
 Z = 3
@@ -93,6 +94,7 @@ lever = load(WORK + "/z_thr1_part.png")
 l2 = load(WORK + "/z_thr2_part.png"); al = l2[..., 3:4] / 255
 lever = np.dstack([lever[..., :3] * (1 - al) * (lever[..., 3:4] / 255) + l2[..., :3] * al, 255 * (al[..., 0] + (lever[..., 3] / 255) * (1 - al[..., 0]))])
 lever[..., :3] = np.where(lever[..., 3:4] > 0.5, lever[..., :3] / np.maximum(lever[..., 3:4] / 255, 0.002), 0)
+lever = R.shorten(lever)  # the reverse latches a quarter shorter (18 Nov 2026)
 save(f"{OUT}/thrust_plate.png", bg); save(f"{OUT}/thrust_levers.png", lever)
 geo["thrust"] = dict(w=bg.shape[1], h=bg.shape[0], toga=(2303.8 - T[1]) * Z, idle=(2418.7 - T[1]) * Z, drawnAt=(2330.6 - T[1]) * Z)
 

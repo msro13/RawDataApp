@@ -329,7 +329,8 @@ export function viewOutline(w: number, sill: Sill): [number, number][] {
     const u1 = [(px - x) / l1, (py - y) / l1];
     const u2 = [(nx - x) / l2, (ny - y) / l2];
     const theta = Math.acos(clamp(u1[0] * u2[0] + u1[1] * u2[1], -1, 1));
-    if (r <= 0 || theta > Math.PI - 1e-3) {
+    // A joint in the sides' curve (short steps, barely turning) as it is.
+    if (r < 1.5 || theta > Math.PI - 1e-3) {
       pts.push([x, y]);
       return;
     }
@@ -352,7 +353,8 @@ export function viewOutline(w: number, sill: Sill): [number, number][] {
 }
 
 // The glareshield edge's bends are rounded (decided 15 Nov 2026, the user:
-// the corners over the PFD rounded), each by up to this radius.
+// the corners over the PFD rounded), each by up to this radius; the sides'
+// curve (sill.ts) needs none.
 export const SILL_CORNER_R = 16;
 
 // The edge's corners as a path, each bend rounded (an arc tangent to both

@@ -1,10 +1,12 @@
 // What the flight game's A320 says and chimes, as its warning computers do:
-// the FWC's automatic callouts (radio height, RETARD, the minimum, PITCH
-// PITCH), the L/G GEAR NOT DOWN and OVER SPEED repetitive chime, the EGPWS
-// voice alerts of modes 1 (SINK RATE, PULL UP), 4 (TOO LOW GEAR) and 5
-// (GLIDESLOPE), and the low-energy SPEED SPEED SPEED. Stepped with the
-// flight model; the game plays what it returns and the headless tests check
-// the sequence.
+// the FWC's automatic callouts (radio height, RETARD, the minimum), the L/G
+// GEAR NOT DOWN and OVER SPEED repetitive chime, the EGPWS voice alerts of
+// modes 1 (SINK RATE, PULL UP) and 4 (TOO LOW GEAR), and the low-energy
+// SPEED SPEED SPEED. Not the EGPWS mode 5 GLIDESLOPE nor PITCH PITCH
+// (removed 18 Nov 2026, the user: the game's angled starts join the
+// localizer under the glideslope, where GLIDESLOPE called each time).
+// Stepped with the flight model; the game plays what it returns and the
+// headless tests check the sequence.
 //
 // The callouts follow the FlyByWire A32NX's FWC (FwsAutoCallouts.ts): the
 // Airbus basic pin programming, each height's window and confirmation, the
@@ -12,10 +14,10 @@
 // low energy), and in a manual landing "TWENTY, RETARD" at 20 ft, then
 // RETARD repeating while the thrust levers are above idle, which holds back
 // TEN and FIVE.
-import { MS_TO_FPM, MS_TO_KT, R2D } from "../units";
+import { MS_TO_FPM, MS_TO_KT } from "../units";
 import { tasToCas } from "../world/atmosphere";
-import { computeILSAndBird, defaultILS, type RunwayILS } from "../world/ils";
-import { ilsAntennaUpM, radioHeightFt } from "./gear";
+import { defaultILS, type RunwayILS } from "../world/ils";
+import { radioHeightFt } from "./gear";
 import type { AircraftProfile } from "./profile";
 import type { AircraftState } from "./state";
 import { verticalSpeed } from "./kinematics";
@@ -30,11 +32,10 @@ export type HeightCallout = (typeof HEIGHT_CALLOUTS)[number];
 // The decision height the game's approach is flown to (CAT I ILS).
 export const GAME_DH_FT = 200;
 
-type Callout = `${HeightCallout}` | "20 RETARD" | "RETARD" | "HUNDRED ABOVE" | "MINIMUM" | "PITCH PITCH";
-type Alert = "SINK RATE" | "PULL UP" | "TOO LOW GEAR" | "GLIDESLOPE" | "SPEED SPEED SPEED";
+type Callout = `${HeightCallout}` | "20 RETARD" | "RETARD" | "HUNDRED ABOVE" | "MINIMUM";
+type Alert = "SINK RATE" | "PULL UP" | "TOO LOW GEAR" | "SPEED SPEED SPEED";
 export type Phrase = Callout | Alert;
-// soft: said at reduced volume (the GLIDESLOPE soft alert).
-export type Say = { phrase: Phrase; soft?: boolean };
+export type Say = { phrase: Phrase };
 
 export type AuralState = {
   raFt: number | null; // at the last step; null before the first (or no data)
@@ -51,7 +52,6 @@ export type AuralState = {
   active: Partial<Record<HeightCallout | "DH+100" | "DH", boolean>>;
   quietS: Partial<Record<HeightCallout | "DH+100" | "DH", number>>;
   below20S: number; // s below 20 ft (RETARD confirmation)
-  pitchArmed: boolean;
   next: Partial<Record<Alert | "RETARD", number>>; // s until each repeating phrase may be said again
   overspeed: boolean;
 };
@@ -67,7 +67,6 @@ export const AURAL_INIT: AuralState = {
   active: {},
   quietS: {},
   below20S: 0,
-  pitchArmed: true,
   next: {},
   overspeed: false,
 };
@@ -89,8 +88,6 @@ const sinkRateLimit = (ra: number) => lerp(ra, 10, 2450, 964, 5007);
 const pullUpLimit = (ra: number) =>
   ra < 284 ? lerp(ra, 10, 284, 1710, 2775) : lerp(ra, 284, 2450, 2775, 7125);
 
-const GS_DOT_DEG = 0.35; // glideslope: 2 dots = 0.7°
-
 // The windows the FWC says each height in: [from, to) ft, and the interval
 // before it may be said again (its monostable).
 const WINDOWS: Record<Exclude<HeightCallout, 2500 | 1000>, [number, number, number]> = {
@@ -106,7 +103,6 @@ const ARMING: Record<2500 | 1000, { high: number; window: number }> = {
   2500: { high: 3000, window: 30 },
   1000: { high: 1100, window: 20 },
 };
-const PITCH_PITCH_DEG = 10; // A320 (FCOM PRO-NOR-SOP-19 p.565)
 
 export function auralStep(
   p: AircraftProfile,
@@ -128,18 +124,12 @@ export function auralStep(
 
   // --- EGPWS, one alert at a time by priority ---
   // Mode 1: sinking too fast for the height. Mode 4A: gear not down and
-  // locked below 500 ft, slow and not climbing. Mode 5: gear down, 1,000
-  // to 30 ft, more than 1.3 dots below the glideslope (soft, faster as it
-  // grows); below 300 ft past 2 dots it is a hard alert at full volume.
+  // locked below 500 ft, slow and not climbing.
   const mode1 = airborne && h >= 10 && h <= 2450;
   const pullUp = mode1 && -vsFpm > pullUpLimit(h);
   const sinkRate = mode1 && !pullUp && -vsFpm > sinkRateLimit(h);
   const tooLowGear = airborne && h < 500 && s.gearPos < 1 && casKt < 190 && vsFpm <= 0;
-  const loc = computeILSAndBird(s, ils, ils.runwayCourseRad * R2D, ilsAntennaUpM(p, s));
-  const gsDots = loc.gsDeg / GS_DOT_DEG; // positive below the glideslope
-  const mode5 = airborne && s.gearDown && loc.gsValid && Math.abs(loc.locDeg) < 2.5 && h >= 30 && h <= 1000;
-  const hard = mode5 && h < 300 && gsDots > 2;
-  const egpws = pullUp ? "PULL UP" : sinkRate ? "SINK RATE" : tooLowGear ? "TOO LOW GEAR" : mode5 && gsDots > 1.3 ? "GLIDESLOPE" : null;
+  const egpws = pullUp ? "PULL UP" : sinkRate ? "SINK RATE" : tooLowGear ? "TOO LOW GEAR" : null;
   const gpwsS = egpws ? 0 : a.gpwsS + dt;
   const gpwsActive = gpwsS < 2;
 
@@ -237,23 +227,17 @@ export function auralStep(
   callout(10, inhibit3 || (landing && !leversIdle));
   callout(5, inhibit3 || (landing && !leversIdle));
 
-  // PITCH PITCH: the pitch at 10° in the flare (below 50 ft) or on the
-  // landing roll, once each time.
-  const pitchHigh = s.theta * R2D >= PITCH_PITCH_DEG && ((airborne && h < 50) || (s.onGround && s.landed));
-  const pitchArmed = pitchHigh ? false : s.theta * R2D < PITCH_PITCH_DEG - 0.5 || a.pitchArmed;
-  if (pitchHigh && a.pitchArmed && !gpwsActive) say.push({ phrase: "PITCH PITCH" });
-
   // Alerts that repeat while their condition holds, the first time at once.
   // The countdown to the next repeat runs on after the condition clears,
   // until it ends: a condition that flickers (low energy in gusts) repeats
   // at its interval instead of starting again each time it comes back.
   const next: AuralState["next"] = {};
-  const repeat = (phrase: Alert | "RETARD", on: boolean, everyS: number, soft = false) => {
+  const repeat = (phrase: Alert | "RETARD", on: boolean, everyS: number) => {
     const left = (a.next[phrase] ?? 0) - dt;
     if (!on) {
       if (left > 0) next[phrase] = left;
     } else if (left <= 0) {
-      say.push(soft ? { phrase, soft } : { phrase });
+      say.push({ phrase });
       next[phrase] = everyS;
     } else {
       next[phrase] = Math.min(left, everyS);
@@ -262,7 +246,6 @@ export function auralStep(
   repeat("PULL UP", egpws === "PULL UP", 1);
   repeat("SINK RATE", egpws === "SINK RATE", 2);
   repeat("TOO LOW GEAR", egpws === "TOO LOW GEAR", 2);
-  repeat("GLIDESLOPE", egpws === "GLIDESLOPE", hard ? 1 : lerp(gsDots, 1.3, 2.5, 3, 1), !hard);
   repeat("SPEED SPEED SPEED", lowEnergy && !gpwsActive, 5);
   // After "TWENTY, RETARD", RETARD every 1.1 s (A32NX: 0.72 s and a 0.4 s
   // pause) until the levers reach idle.
@@ -284,7 +267,6 @@ export function auralStep(
       active,
       quietS,
       below20S,
-      pitchArmed,
       next,
       overspeed,
     },

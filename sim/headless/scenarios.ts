@@ -429,7 +429,7 @@ function gameApproach(o: { id: string; title: string; wind?: WindSetting; seed?:
       prevCas = cas;
       if (s.onGround) {
         const thrust = cas > 70 ? -1 : cas > 20 ? -0.02 : 0;
-        return { stickX: 0, stickY: 0, thrust, flapsLever: flaps, gearDown: true, speedbrakeLever: 0 };
+        return { stickX: 0, stickY: 0, thrust, flapsLever: flaps, gearDown: true, speedbrakeLever: 0, autobrakeAtTouchdown: true };
       }
       const h = heightFt(s) + ilsAntennaUpM(P, s) * M_TO_FT; // the glide path is the ILS antenna's
       const ra = raFt(s); // the flare and the retard on the radio altimeter
@@ -468,6 +468,8 @@ function gameApproach(o: { id: string; title: string; wind?: WindSetting; seed?:
         // Ground spoilers armed with the gear down (SOP p.538).
         spoilersArmed: gear,
         speedbrakeLever,
+        // The game's autobrake: from the touchdown (systems.ts).
+        autobrakeAtTouchdown: true,
         ap: { nz, rollRate: wind ? tracking(s) : -0.5 * s.phi },
       };
     },
