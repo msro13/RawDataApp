@@ -22,7 +22,7 @@ export const confName = (conf: string, gearDown: boolean) =>
 export function whereText(c: Pick<SetupChoices, "dist" | "angle" | "side">, plan: GameStartPlan): string {
   return c.angle === 0
     ? `Established on the localizer at ${c.dist} NM${plan.onGlideslope ? ", on the glideslope" : ""}`
-    : `Joining the localizer at ${c.dist} NM from the ${c.side === "R" ? "right" : "left"}, ${c.angle}° intercept`;
+    : `Starting ${c.dist} NM out, joining the localizer at ${plan.joinNm.toFixed(1)} NM from the ${c.side === "R" ? "right" : "left"}, ${c.angle}° intercept`;
 }
 
 export const planText = (plan: GameStartPlan) =>
