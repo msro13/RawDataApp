@@ -3,6 +3,7 @@ import { DarkTheme, Stack, ThemeProvider } from "expo-router";
 import { Appearance, Platform } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
+import AccountProvider from "@/components/account/AccountProvider";
 import { HOME } from "@/components/flightgame/theme";
 
 // Always dark (decided 13 Nov 2026, the user): on a phone the whole app,
@@ -27,6 +28,7 @@ export default function RootLayout() {
   // StatusBar component did not hide it on iOS 26 (the game showed the
   // clock on TestFlight 1.5.0). Light everywhere: the app is always dark.
   return (
+    <AccountProvider>
     <GestureHandlerRootView style={{ flex: 1 }}>
       <ThemeProvider value={THEME}>
       <Stack screenOptions={{ headerShown: false }}>
@@ -37,6 +39,15 @@ export default function RootLayout() {
         {/* Modal sheets over the tabs: Setup (three steps, then the approach) and Profile. */}
         <Stack.Screen name="setup" options={{ presentation: "modal", statusBarStyle: "light" }} />
         <Stack.Screen name="profile" options={{ presentation: "modal", statusBarStyle: "light" }} />
+        {/* Signing in: a modal from Profile, or the onboarding's optional last page. */}
+        <Stack.Screen
+          name="account"
+          options={({ route }) =>
+            (route.params as { from?: string } | undefined)?.from === "onboarding"
+              ? { statusBarStyle: "light", gestureEnabled: false, animation: "fade" }
+              : { presentation: "modal", statusBarStyle: "light" }
+          }
+        />
         <Stack.Screen name="tasksharing" />
         <Stack.Screen name="flightgame" options={{ gestureEnabled: false }} />
         <Stack.Screen name="session" options={{ gestureEnabled: false, statusBarStyle: "light" }} />
@@ -46,5 +57,6 @@ export default function RootLayout() {
       </Stack>
       </ThemeProvider>
     </GestureHandlerRootView>
+    </AccountProvider>
   );
 }
