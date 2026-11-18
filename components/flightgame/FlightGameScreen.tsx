@@ -53,6 +53,8 @@ import { lerpLive, unwrapDeg, type PfdLive } from "@/components/flightgame/pfd/l
 import PFD, { PFD_SILL, pfdFrame, type PFDData } from "@/components/flightgame/pfd/PFD";
 import { useGameLoop } from "@/components/flightgame/useGameLoop";
 import { detent, gearFeel } from "@/components/flightgame/haptics";
+import { DebriefOverlay } from "@/components/flightgame/debrief/DebriefCard";
+import { logApproach } from "@/components/flightgame/debrief/logStore";
 import { landingBestStore, noteLandingScore } from "@/components/flightgame/landing/best";
 import { Countdown, ReportCard } from "@/components/flightgame/landing/LandingOverlay";
 import {
@@ -66,6 +68,14 @@ import {
   type LandingRecord,
   type LandingReport,
 } from "@/sim/game/landing";
+import {
+  approachFacts,
+  approachInit,
+  approachStep,
+  debriefOf,
+  type ApproachFacts,
+  type ApproachRecord,
+} from "@/sim/game/approach";
 import { autoflightData, dhFlag, pfdData, pfdLive, type FmaMemory } from "@/components/flightgame/pfd/pfdData";
 import { useGameSound } from "@/components/flightgame/sound/useGameSound";
 import { COLORS, PFD_FONT, UI } from "@/components/flightgame/theme";
@@ -336,7 +346,16 @@ export default function FlightGameScreen() {
   const recordRef = useRef<LandingRecord>(RECORD_INIT);
   const reportedRef = useRef(false); // steps can run on until the screen stops them
   const [report, setReport] = useState<{ report: LandingReport; best: number | null; newBest: boolean } | null>(null);
-  const flying = !landing || ((count === null || count === 0) && report === null);
+  // An approach (not the landing game): its recorder from the start, and
+  // the debrief once it has ended (sim/game/approach.ts), kept in the
+  // Approach tab's log.
+  const ceilingFt = outsideWeather.cloudBaseFt ?? null;
+  const approachContext = useMemo(() => ({ p: AIRCRAFT, vappKt: autoflight.ctx.perf.vappKt }), [autoflight]);
+  const [firstApproach] = useState(() => approachInit(approachContext, first, { ceilingFt }));
+  const approachRef = useRef<ApproachRecord>(firstApproach);
+  const [debrief, setDebrief] = useState<ApproachFacts | null>(null);
+  const debriefShown = useMemo(() => (debrief ? debriefOf(debrief) : null), [debrief]);
+  const flying = landing ? (count === null || count === 0) && report === null : debrief === null;
   const afRef = useRef<AutoflightOutput>({ af: autoflight.af });
   // The EFIS panel's FD pushbutton's presses, for the next step; its LS
   // pushbutton (the PFD's LS scales, on at the start, raw data).
@@ -490,6 +509,23 @@ export default function FlightGameScreen() {
       timeRef.current += dt;
       // The wheels meeting the runway, felt: harder landings, stronger.
       gearFeel(before, stateRef.current, dt);
+      if (!landing && !reportedRef.current) {
+        const r = approachStep(approachRef.current, before, stateRef.current, af, dt, approachContext);
+        approachRef.current = r;
+        const facts = approachFacts(r);
+        if (facts) {
+          reportedRef.current = true;
+          setDebrief(facts);
+          resetSound(); // the simulation stops: so do its sounds
+          if (start) {
+            const { turbulence = "NONE", ...wind } = start.wind ?? CALM;
+            logApproach(
+              { dist: start.distNm, angle: start.angleDeg, side: start.side, wind, turbulence, ceilingFt },
+              facts
+            );
+          }
+        }
+      }
       if (landing) {
         const r = recordStep(recordRef.current, before, stateRef.current, dt, {
           p: AIRCRAFT,
@@ -548,7 +584,7 @@ export default function FlightGameScreen() {
       if (soundCountRef.current === 0) {
         updateSound(stateRef.current, SOUND_EVERY_N_FRAMES * dt);
       }
-    }, [start, autoflight, route, updateSound, landing, resetSound]),
+    }, [start, autoflight, route, updateSound, landing, resetSound, approachContext, ceilingFt]),
     useCallback(
       (alpha: number) => {
         const l = liveRef.current;
@@ -568,10 +604,13 @@ export default function FlightGameScreen() {
     const s = startState();
     if (landing) {
       recordRef.current = RECORD_INIT;
-      reportedRef.current = false;
       setReport(null);
       setCount(3);
+    } else {
+      approachRef.current = approachInit(approachContext, s, { ceilingFt });
+      setDebrief(null);
     }
+    reportedRef.current = false;
     stateRef.current = s;
     headingRef.current = s.psi * R2D;
     const l = pfdLive(s, headingRef.current, { af: autoflight.af }, AIRCRAFT);
@@ -597,7 +636,7 @@ export default function FlightGameScreen() {
     setHud(hudOf(s, headingRef.current, 0, windRef.current, route, afRef.current, autoflight.ctx, null, null, 0).hud);
     resetSound();
     centreTilt();
-  }, [startState, landing, autoflight, route, resetSound, live, centreTilt]);
+  }, [startState, landing, autoflight, route, resetSound, live, centreTilt, approachContext, ceilingFt]);
 
   // Back to where the game was opened from; opened by its address (the
   // web), to the Approach tab.
@@ -1222,6 +1261,7 @@ export default function FlightGameScreen() {
         {landing && report && (
           <ReportCard report={report.report} best={report.best} newBest={report.newBest} onAgain={onReset} onExit={onClose} />
         )}
+        {!landing && debriefShown && <DebriefOverlay debrief={debriefShown} onAgain={onReset} onExit={onClose} />}
       </View>
     </View>
   );

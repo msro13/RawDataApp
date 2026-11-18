@@ -12,7 +12,9 @@ import { alpha, COLORS, HOME_CARD, PFD_FONT, PFD_FONT_BOLD, SPACING } from "@/co
 import { DEFAULT_CHOICES, type SetupChoices } from "@/components/flightgame/setup/choices";
 import { RUNWAY_ID, whereShort } from "@/components/flightgame/setup/describe";
 import { ceilingText, TURBULENCE } from "@/components/flightgame/setup/weather";
+import { TONE_COLOUR } from "@/components/flightgame/debrief/DebriefCard";
 import { CardButton, gradientOf } from "@/components/tester/Cards";
+import type { Tone } from "@/sim/game/approach";
 import { windText } from "@/sim/world/wind";
 
 import { profileView, type Pt } from "./profileView";
@@ -23,10 +25,12 @@ const unbroken = (text: string) => text.replace(/ /g, "\u00A0");
 
 export default function ApproachCard({
   saved,
+  last,
   onFly,
   onSetup,
 }: {
   saved: SetupChoices | null;
+  last?: { text: string; tone: Tone } | null; // how this approach went the last time it was flown
   onFly: () => void; // the saved approach, again
   onSetup: () => void;
 }) {
@@ -41,6 +45,14 @@ export default function ApproachCard({
           ? [`${turbulence} turbulence`, ...ceilingText(c.ceilingFt).split(", ")].map(unbroken).join(" · ")
           : "Choose the distance, the wind and the ceiling in three steps."}
       </Text>
+      {saved && last ? (
+        <View style={styles.last} accessible accessibilityLabel={`Last time: ${last.text}`}>
+          <View style={[styles.lastDot, { backgroundColor: TONE_COLOUR[last.tone] }]} />
+          <Text style={styles.lastText} numberOfLines={1}>
+            Last time: {last.text}
+          </Text>
+        </View>
+      ) : null}
       <Profile choices={c} />
       <View style={styles.buttons}>
         {saved ? (
@@ -276,5 +288,22 @@ const styles = StyleSheet.create({
   buttons: {
     gap: SPACING.sm + 2,
     marginTop: SPACING.lg,
+  },
+  last: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: SPACING.sm,
+    marginTop: SPACING.xs,
+  },
+  lastDot: {
+    width: 9,
+    height: 9,
+    borderRadius: 4.5,
+  },
+  lastText: {
+    flexShrink: 1,
+    color: HOME_CARD.approach.text,
+    fontSize: 15,
+    fontWeight: "600",
   },
 });
