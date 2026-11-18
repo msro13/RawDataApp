@@ -87,10 +87,44 @@ export const HOME = {
   orange: "#FF9F0A",
   red: "#FF453A",
   indigo: "#5E5CE6",
+  grabber: "rgba(235, 235, 245, 0.3)", // the sheet's handle (Home)
   glass: "rgba(255, 255, 255, 0.12)", // round buttons off iOS
   glassEdge: "rgba(255, 255, 255, 0.16)",
   sheetRadius: 38,
   cardRadius: 22,
+} as const;
+
+// Home's cards, after Flighty's Passport (decided 18 Nov 2026, the user's
+// screenshot): deep gradients with light text, or a pale one with dark
+// text, and translucent white buttons with a fine edge. `color` is the
+// gradient's mean, for anything that cannot draw one. Contrast (WCAG):
+// text2 on the approach card's darkest 9:1, lightest 5.2:1; on the red
+// 7:1 and 4.6:1; the lavender's text 13:1.
+export const HOME_CARD = {
+  approach: {
+    color: "#1b2a86",
+    gradient: "linear-gradient(200deg, #12105a 0%, #1b2a86 50%, #2a4dbd 100%)",
+    text: "#ffffff",
+    text2: "rgba(222, 228, 255, 0.82)",
+  },
+  challenge: {
+    color: "#6d1515",
+    gradient: "linear-gradient(135deg, #a3271f 0%, #6d1515 55%, #470d10 100%)",
+    text: "#ffffff",
+    text2: "rgba(255, 210, 204, 0.88)",
+  },
+  taskSharing: {
+    color: "#d8d5f4",
+    gradient: "linear-gradient(160deg, #eceafc 0%, #cdc8f0 100%)",
+    text: "#1a1f5c",
+    text2: "rgba(26, 31, 92, 0.75)",
+  },
+  button: "rgba(255, 255, 255, 0.12)",
+  buttonPressed: "rgba(255, 255, 255, 0.24)",
+  buttonEdge: "rgba(255, 255, 255, 0.26)",
+  iconWell: "rgba(255, 255, 255, 0.16)", // an icon's square on a dark card
+  iconWellLight: "rgba(255, 255, 255, 0.72)", // on the pale one
+  instrument: "rgba(3, 6, 28, 0.62)", // the approach's side view, inset in its card
 } as const;
 
 // The windshield's outside view (outside/scene.ts): a day sky, grass, the

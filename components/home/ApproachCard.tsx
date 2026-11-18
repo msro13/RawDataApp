@@ -1,20 +1,21 @@
-// Home's main card: the next approach drawn from the side on a black
-// instrument (profileView.ts), what it is in words, and the buttons that
-// fly it. With a setup saved it is the last approach, flown again in one
-// tap; before the first, Setup's defaults and the way into Setup.
+// Home's main card, in the look of Flighty's Passport (theme.ts
+// HOME_CARD.approach; decided 18 Nov 2026, the user): what the next
+// approach is in words, drawn from the side on an inset instrument
+// (profileView.ts), and the buttons that fly it. With a setup saved it is
+// the last approach, flown again in one tap; before the first, Setup's
+// defaults and the way into Setup.
 import React, { useState } from "react";
-import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
+import { StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
 
-import { alpha, COLORS, HOME, PFD_FONT, PFD_FONT_BOLD, SPACING } from "@/components/flightgame/theme";
+import { alpha, COLORS, HOME_CARD, PFD_FONT, PFD_FONT_BOLD, SPACING } from "@/components/flightgame/theme";
 import { DEFAULT_CHOICES, type SetupChoices } from "@/components/flightgame/setup/choices";
 import { RUNWAY_ID, whereShort } from "@/components/flightgame/setup/describe";
 import { ceilingText, TURBULENCE } from "@/components/flightgame/setup/weather";
+import { CardButton, gradientOf } from "@/components/tester/Cards";
 import { windText } from "@/sim/world/wind";
 
 import { profileView, type Pt } from "./profileView";
-
-type Icon = keyof typeof MaterialIcons.glyphMap;
 
 // The line wraps only between its parts: "RVR 550 m" broke before "550"
 // or before "m" on an iPhone.
@@ -32,48 +33,26 @@ export default function ApproachCard({
   const c = saved ?? DEFAULT_CHOICES;
   const turbulence = TURBULENCE.find((t) => t.value === c.turbulence)?.label ?? "No";
   return (
-    <View style={styles.card}>
+    <View style={[styles.card, gradientOf(HOME_CARD.approach)]}>
+      <Text style={styles.kicker}>{saved ? "LAST APPROACH" : `A320 · ILS ${RUNWAY_ID} · FLOWN BY HAND`}</Text>
+      <Text style={styles.title}>{saved ? whereShort(c) : "Fly"}</Text>
+      <Text style={styles.detail}>
+        {saved
+          ? [`${turbulence} turbulence`, ...ceilingText(c.ceilingFt).split(", ")].map(unbroken).join(" · ")
+          : "Choose the distance, the wind and the ceiling in three steps."}
+      </Text>
       <Profile choices={c} />
-      <View style={styles.body}>
-        <Text style={styles.kicker}>{saved ? "Last approach" : `A320 · ILS ${RUNWAY_ID}, flown by hand`}</Text>
-        <Text style={styles.title}>{saved ? whereShort(c) : "Fly"}</Text>
-        <Text style={styles.detail}>
-          {saved
-            ? [`${turbulence} turbulence`, ...ceilingText(c.ceilingFt).split(", ")].map(unbroken).join(" · ")
-            : "Choose the distance, the wind and the ceiling in three steps."}
-        </Text>
-        <View style={styles.buttons}>
-          {saved ? (
-            <>
-              <Button primary icon="flight-land" label="Fly it again" onPress={onFly} />
-              <Button icon="tune" label="Setup" onPress={onSetup} />
-            </>
-          ) : (
-            <Button primary icon="tune" label="Set up an approach" onPress={onSetup} />
-          )}
-        </View>
+      <View style={styles.buttons}>
+        {saved ? (
+          <>
+            <CardButton strong icon="flight-land" label="Fly it again" onPress={onFly} />
+            <CardButton icon="tune" label="Setup" onPress={onSetup} />
+          </>
+        ) : (
+          <CardButton strong icon="tune" label="Set up an approach" onPress={onSetup} />
+        )}
       </View>
     </View>
-  );
-}
-
-function Button({ primary, icon, label, onPress }: { primary?: boolean; icon: Icon; label: string; onPress: () => void }) {
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      style={({ pressed }) => [
-        styles.button,
-        primary ? styles.primary : styles.secondary,
-        pressed && { backgroundColor: primary ? HOME.accentPressed : HOME.cardPressed },
-      ]}
-    >
-      <MaterialIcons name={icon} size={20} color={HOME.text} />
-      <Text style={styles.buttonText} numberOfLines={1}>
-        {label}
-      </Text>
-    </Pressable>
   );
 }
 
@@ -169,14 +148,18 @@ function Line({ a, b }: { a: Pt; b: Pt }) {
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: HOME.cardRadius,
+    borderRadius: 26,
     borderCurve: "continuous",
-    backgroundColor: HOME.card,
     overflow: "hidden",
+    padding: SPACING.lg + 4,
+    gap: 4,
   },
   instrument: {
-    backgroundColor: COLORS.black,
+    backgroundColor: HOME_CARD.instrument,
+    borderRadius: 16,
+    borderCurve: "continuous",
     overflow: "hidden",
+    marginTop: SPACING.md,
   },
   header: {
     position: "absolute",
@@ -273,49 +256,25 @@ const styles = StyleSheet.create({
     height: 22,
     transform: [{ rotate: "90deg" }], // the glyph points up: towards the runway
   },
-  body: {
-    padding: SPACING.lg,
-    gap: 4,
-  },
   kicker: {
-    color: HOME.text2,
-    fontSize: 13,
-    fontWeight: "600",
+    color: HOME_CARD.approach.text,
+    fontSize: 15,
+    fontWeight: "500",
+    letterSpacing: 1.2,
   },
   title: {
-    color: HOME.text,
-    fontSize: 22,
+    color: HOME_CARD.approach.text,
+    fontSize: 24,
     fontWeight: "700",
+    marginTop: 2,
   },
   detail: {
-    color: HOME.text2,
+    color: HOME_CARD.approach.text2,
     fontSize: 15,
     lineHeight: 20,
   },
   buttons: {
-    flexDirection: "row",
-    gap: SPACING.sm,
-    marginTop: SPACING.md,
-  },
-  button: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: SPACING.sm,
-    height: 50,
-    paddingHorizontal: SPACING.lg,
-    borderRadius: 25,
-  },
-  primary: {
-    flex: 1,
-    backgroundColor: HOME.accent,
-  },
-  secondary: {
-    backgroundColor: HOME.field,
-  },
-  buttonText: {
-    color: HOME.text,
-    fontSize: 17,
-    fontWeight: "600",
+    gap: SPACING.sm + 2,
+    marginTop: SPACING.lg,
   },
 });

@@ -1,10 +1,10 @@
 // The dashboard's building blocks on the dark sheet: a card, a section
 // label, a tappable row with an icon, a big action card, and a tile.
 import React from "react";
-import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
 
-import { HOME, SPACING } from "@/components/flightgame/theme";
+import { HOME, HOME_CARD, SPACING } from "@/components/flightgame/theme";
 
 type Icon = keyof typeof MaterialIcons.glyphMap;
 
@@ -74,24 +74,82 @@ export function ActionCard({ icon, title, detail, onPress }: { icon: Icon; title
   );
 }
 
+// A Flighty-style card's look (theme.ts HOME_CARD): its gradient over its
+// mean colour (React Native draws the gradient with
+// experimental_backgroundImage, the web with background-image).
+type CardLook = (typeof HOME_CARD)[keyof Pick<typeof HOME_CARD, "approach" | "challenge" | "taskSharing">];
+export const gradientOf = (look: CardLook) =>
+  ({
+    backgroundColor: look.color,
+    [Platform.OS === "web" ? "backgroundImage" : "experimental_backgroundImage"]: look.gradient,
+  }) as ViewStyle;
+
 // Half the page's width: one thing to do, with its icon, name and a line
-// about it (Home's landing challenge and quiz). Two go in a `Tiles` row.
-export function Tile({ icon, tint = HOME.accent, title, detail, onPress }: { icon: Icon; tint?: string; title: string; detail: string; onPress: () => void }) {
+// about it (Home's Challenge and Task Sharing), on a card in one of
+// Flighty's looks. Two go in a `Tiles` row.
+export function Tile({
+  icon,
+  look,
+  title,
+  detail,
+  onPress,
+}: {
+  icon: Icon;
+  look: CardLook;
+  title: string;
+  detail: string;
+  onPress: () => void;
+}) {
+  const light = look === HOME_CARD.taskSharing;
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`${title}. ${detail}`}
-      style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.tile, gradientOf(look), pressed && styles.tilePressed]}
     >
       <View style={styles.tileTop}>
-        <View style={[styles.icon, { backgroundColor: tint }]}>
-          <MaterialIcons name={icon} size={19} color={HOME.text} />
+        <View style={[styles.icon, { backgroundColor: light ? HOME_CARD.iconWellLight : HOME_CARD.iconWell }]}>
+          <MaterialIcons name={icon} size={19} color={look.text} />
         </View>
-        <MaterialIcons name="chevron-right" size={22} color={HOME.text3} />
+        <MaterialIcons name="chevron-right" size={22} color={look.text2} />
       </View>
-      <Text style={styles.tileTitle}>{title}</Text>
-      <Text style={styles.rowDetail}>{detail}</Text>
+      <Text style={[styles.tileTitle, { color: look.text }]}>{title}</Text>
+      <Text style={[styles.rowDetail, { color: look.text2 }]}>{detail}</Text>
+    </Pressable>
+  );
+}
+
+// A button on a Flighty-style card, as its "All Flight Stats": translucent
+// white with a fine edge, the label on the left, a chevron on the right.
+// `strong`: the card's main action, a little brighter.
+export function CardButton({
+  icon,
+  label,
+  onPress,
+  strong,
+}: {
+  icon?: Icon;
+  label: string;
+  onPress: () => void;
+  strong?: boolean;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={({ pressed }) => [
+        styles.cardButton,
+        strong && styles.cardButtonStrong,
+        pressed && { backgroundColor: HOME_CARD.buttonPressed },
+      ]}
+    >
+      {icon ? <MaterialIcons name={icon} size={20} color={HOME.text} /> : null}
+      <Text style={styles.cardButtonText} numberOfLines={1}>
+        {label}
+      </Text>
+      <MaterialIcons name="chevron-right" size={24} color={HOME.text} />
     </Pressable>
   );
 }
@@ -196,6 +254,30 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     marginBottom: SPACING.sm,
+  },
+  tilePressed: {
+    opacity: 0.85,
+  },
+  cardButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: SPACING.md,
+    minHeight: 52,
+    paddingHorizontal: SPACING.lg,
+    borderRadius: 14,
+    borderCurve: "continuous",
+    borderWidth: 1,
+    borderColor: HOME_CARD.buttonEdge,
+    backgroundColor: HOME_CARD.button,
+  },
+  cardButtonStrong: {
+    backgroundColor: HOME_CARD.buttonPressed,
+  },
+  cardButtonText: {
+    flex: 1,
+    color: HOME.text,
+    fontSize: 17,
+    fontWeight: "600",
   },
   tileTitle: {
     color: HOME.text,
