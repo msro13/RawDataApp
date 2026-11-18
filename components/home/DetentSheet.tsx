@@ -1,16 +1,21 @@
-// Home's page as a sheet over a picture, dragged between three heights as
+// Home's page as a sheet over a picture, dragged between its heights as
 // Flighty's and Apple Maps' are (decided 18 Nov 2026, the user, from
-// Flighty's screenshots): full, half and low. Partly open it floats inset
-// with its corners rounded, as iOS 26 draws a sheet at a partial height;
-// full, it meets the screen's edges. The picture behind is the game's own
-// airport on short final (assets/images/home-backdrop.jpg, rendered from
-// outside/three).
+// Flighty's screenshots; DETENTS). Partly open it floats inset with its
+// corners rounded, as iOS 26 draws a sheet at a partial height; full, it
+// meets the screen's edges. The picture behind is the game's own airport on
+// short final (assets/images/home-backdrop.jpg, rendered from outside/three).
 //
 // Partly open, a drag anywhere on the sheet moves it and its content does
-// not scroll; full, the content scrolls, and a pull down from its top
-// moves the sheet. A tap on the grabber steps through the heights (and is
-// VoiceOver's way to move it). The gesture runs on the UI thread: every
+// not scroll; at its highest, the content scrolls, and a pull down from its
+// top moves the sheet. A tap on the grabber steps through the heights (and
+// is VoiceOver's way to move it). The gesture runs on the UI thread: every
 // function its callbacks call is a worklet.
+//
+// It moves on a transform, never on layout (18 Nov 2026, the user found
+// the motion abrupt): the sheet keeps one size and slides; only a plain
+// background shape under the content draws the inset and the corners, so
+// nothing is laid out again while it moves, and it settles on a gentle
+// spring with no bounce, carrying on a fling's speed.
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Image, Platform, Pressable, StyleSheet, View, type LayoutChangeEvent, type ViewStyle } from "react-native";
 import { GestureDetector, useNativeGesture, usePanGesture } from "react-native-gesture-handler";
@@ -27,64 +32,41 @@ import Animated, {
 import { scheduleOnRN } from "react-native-worklets";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { HOME, SPACING } from "@/components/flightgame/theme";
+import { HOME } from "@/components/flightgame/theme";
 import { SHEET_CONTENT, SheetHeader } from "@/components/tester/Sheet";
 import { useHydrated } from "@/components/ui/useHydrated";
 
+import { DETENTS, detentTops, NAMES, rubberBand, snapIndex } from "./detents";
+
 const BACKDROP = require("@/assets/images/home-backdrop.jpg");
 
-export const FULL = 0;
-export const HALF = 1;
-export const LOW = 2;
-const HALF_AT = 0.44; // of the page's height, the sheet's top
-const LOW_SHOWS = 250; // pt of the sheet left showing, low (its title and first line, the tab bar)
 const INSET = 10; // the floating sheet's margin, partly open
-const FLING_S = 0.18; // how far ahead a fling's speed carries the choice of height
-
-// The heights, from the page's height and its insets: the sheet's top, pt.
-export function detentTops(pageH: number, topInset: number, bottomInset: number): [number, number, number] {
-  const full = topInset + SPACING.sm;
-  const low = Math.max(full, pageH - LOW_SHOWS - bottomInset);
-  const half = Math.min(low, Math.max(full, Math.round(pageH * HALF_AT)));
-  return [full, half, low];
-}
-
-// The height a drag ends at: the nearest to where its speed carries it.
-export function snapIndex(tops: readonly number[], y: number, velocityY: number): number {
-  "worklet";
-  const aim = y + velocityY * FLING_S;
-  let best = 0;
-  for (let i = 1; i < tops.length; i++) {
-    if (Math.abs(tops[i] - aim) < Math.abs(tops[best] - aim)) best = i;
-  }
-  return best;
-}
-
-// Past the full or the low height the sheet follows a drag less and less.
-export function rubberBand(y: number, top: number, bottom: number): number {
-  "worklet";
-  if (y < top) return top - Math.sqrt(top - y) * 4;
-  if (y > bottom) return bottom + Math.sqrt(y - bottom) * 4;
-  return y;
-}
+// iOS's sheets: no bounce, done in about half a second (Reanimated's gentle
+// spring, a little longer).
+const SPRING = { duration: 600, dampingRatio: 1 } as const;
 
 // The height the sheet was left at, for the next visit to Home.
-let remembered = FULL;
+let remembered = 0;
 
 export default function DetentSheet({
   title,
   right,
+  peek,
   children,
 }: {
   title: string;
   right?: React.ReactNode;
-  children: React.ReactNode;
+  peek?: React.ReactNode; // under the title, shown low too (Home's greeting)
+  children: React.ReactNode; // faded out as the sheet goes low
 }) {
   const insets = useSafeAreaInsets();
   const hydrated = useHydrated(); // the content has icons: see useHydrated
   const [pageH, setPageH] = useState(0);
-  const [index, setIndex] = useState(remembered);
-  const tops = useSharedValue<number[]>([0, 0, 0]);
+  const [index, setIndex] = useState(Math.min(remembered, DETENTS.length - 1));
+  const last = DETENTS.length - 1;
+  const { tops: restTops, full: fullTop } = detentTops(Math.max(pageH, 1), insets.top, insets.bottom);
+  const tops = useSharedValue<number[]>(restTops);
+  const page = useSharedValue(pageH);
   const pos = useSharedValue(-1); // the sheet's top; −1 before the page is measured
   const start = useSharedValue(0);
   const base = useSharedValue(0); // the drag's translation when the sheet began to follow it
@@ -127,17 +109,20 @@ export default function DetentSheet({
     };
   }, []);
 
+  // Measured (or turned): at rest where it was.
   useEffect(() => {
     if (pageH <= 0) return;
-    const t = detentTops(pageH, insets.top, insets.bottom);
+    const t = detentTops(pageH, insets.top, insets.bottom).tops;
     tops.set(t);
-    pos.set(t[index]);
-  }, [pageH, insets.top, insets.bottom, index, tops, pos]);
+    page.set(pageH);
+    if (!moving.get()) pos.set(t[index]);
+    // The index's own changes are animated by goTo and the gesture.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pageH, insets.top, insets.bottom, tops, page, pos, moving]);
 
   const goTo = useCallback(
     (i: number) => {
-      const t = tops.get();
-      pos.set(withSpring(t[i], { damping: 32, stiffness: 320 }));
+      pos.set(withSpring(tops.get()[i], SPRING));
       settle(i);
     },
     [tops, pos, settle]
@@ -157,7 +142,7 @@ export default function DetentSheet({
     onUpdate: (e: { translationY: number }) => {
       "worklet";
       const t = tops.get();
-      const atFull = start.get() <= t[FULL] + 0.5;
+      const atFull = start.get() <= t[0] + 0.5; // at its highest
       if (!moving.get()) {
         // Full, the content scrolls; the sheet follows a pull down once the
         // content is at its top.
@@ -166,7 +151,7 @@ export default function DetentSheet({
         base.set(e.translationY);
         scheduleOnRN(following, true);
       }
-      pos.set(rubberBand(start.get() + e.translationY - base.get(), t[FULL], t[LOW]));
+      pos.set(rubberBand(start.get() + e.translationY - base.get(), t[0], t[t.length - 1]));
       if (atFull) scrollTo(scrollRef, 0, 0, false);
     },
     onFinalize: () => {
@@ -178,29 +163,56 @@ export default function DetentSheet({
       if (!moving.get()) return;
       moving.set(false);
       const t = tops.get();
-      const i = snapIndex(t, pos.get(), e.velocityY);
-      pos.set(withSpring(t[i], { damping: 32, stiffness: 320, velocity: e.velocityY }));
+      const i = snapIndex(t, start.get(), pos.get(), e.velocityY);
+      pos.set(withSpring(t[i], { ...SPRING, velocity: e.velocityY }));
       scheduleOnRN(settle, i);
     },
   });
 
-  // Partly open, inset with all its corners rounded; full, edge to edge.
-  const sheetStyle = useAnimatedStyle(() => {
-    const t = tops.get();
-    const y = pos.get();
-    const m = interpolate(y, [t[FULL], t[HALF]], [0, INSET], Extrapolation.CLAMP);
+  // The sheet slides on a transform; it keeps the size it has at full.
+  const sheetStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: Math.max(0, pos.get()) - fullTop }],
+    opacity: pos.get() < 0 ? 0 : 1,
+  }));
+  // Partly open, its background floats inset with all its corners rounded;
+  // full, edge to edge. A plain shape with nothing in it, so changing its
+  // size lays out nothing else; its foot stays the inset above the page's.
+  // The content is clipped to the same foot (a frame's height: the content
+  // keeps its layout).
+  const insetAt = (t: number[], y: number) => {
+    "worklet";
+    const partly = t.length > 1 ? t[1] : t[0] + 1;
+    return t[0] > fullTop + 0.5 ? INSET : interpolate(y, [fullTop, partly], [0, INSET], Extrapolation.CLAMP);
+  };
+  const backgroundStyle = useAnimatedStyle(() => {
+    const y = Math.max(0, pos.get());
+    const m = insetAt(tops.get(), y);
     return {
-      top: y,
       left: m,
       right: m,
-      bottom: m,
+      height: Math.max(0, page.get() - y - m),
       borderBottomLeftRadius: m * (HOME.sheetRadius / INSET),
       borderBottomRightRadius: m * (HOME.sheetRadius / INSET),
-      opacity: y < 0 ? 0 : 1,
     };
   });
+  // The body fades as the sheet goes low, so only the title and the peek
+  // show there, nothing half hidden under the tab bar.
+  const bodyStyle = useAnimatedStyle(() => {
+    const t = tops.get();
+    const y = Math.max(0, pos.get());
+    const end = t[0] + 0.6 * (t[t.length - 1] - t[0]);
+    return { opacity: t.length > 1 ? interpolate(y, [t[0], end], [1, 0], Extrapolation.CLAMP) : 1 };
+  });
+  const clipStyle = useAnimatedStyle(() => {
+    const y = Math.max(0, pos.get());
+    return { height: Math.max(0, page.get() - y - insetAt(tops.get(), y)) };
+  });
 
-  const step = (dir: 1 | -1) => goTo(Math.max(FULL, Math.min(LOW, index + dir)));
+  const step = (dir: 1 | -1) => goTo(Math.max(0, Math.min(last, index + dir)));
+  // At a highest height below full, the sheet runs on below the page's foot
+  // by that much: the content's foot is padded so it can still be scrolled
+  // into view.
+  const below = Math.max(0, restTops[0] - fullTop);
 
   return (
     <View style={styles.page} onLayout={(e: LayoutChangeEvent) => setPageH(Math.round(e.nativeEvent.layout.height))}>
@@ -209,33 +221,37 @@ export default function DetentSheet({
       <View pointerEvents="none" style={[styles.scrim, { height: insets.top + 60 }]} />
       <GestureDetector gesture={pan}>
         <Animated.View
-          style={[styles.sheet, sheetStyle]}
+          style={[styles.sheet, { top: fullTop, height: Math.max(0, pageH - fullTop) }, sheetStyle]}
           onMoveShouldSetResponderCapture={() => followingRef.current}
           onResponderTerminationRequest={() => !followingRef.current}
         >
-          <View ref={domRef} style={styles.fill}>
+          <Animated.View pointerEvents="none" style={[styles.background, backgroundStyle]} />
+          <Animated.View ref={domRef} style={[styles.clip, clipStyle]}>
             <GestureDetector gesture={native}>
               <Animated.ScrollView
                 ref={scrollRef}
-                scrollEnabled={index === FULL}
+                scrollEnabled={index === 0}
                 bounces={false}
                 overScrollMode="never"
-                showsVerticalScrollIndicator={index === FULL}
+                showsVerticalScrollIndicator={index === 0}
                 keyboardShouldPersistTaps="handled"
-                contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + SHEET_CONTENT.tabBarRoom }]}
+                contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + SHEET_CONTENT.tabBarRoom + below }]}
               >
                 <SheetHeader title={title} right={hydrated ? right : null} />
-                {hydrated ? children : null}
+                {hydrated ? peek : null}
+                <Animated.View style={[styles.body, bodyStyle]} pointerEvents={index === last && last > 0 ? "none" : "auto"}>
+                  {hydrated ? children : null}
+                </Animated.View>
               </Animated.ScrollView>
             </GestureDetector>
-          </View>
+          </Animated.View>
           <Pressable
-            onPress={() => goTo(index === LOW ? FULL : index + 1)}
+            onPress={() => goTo(index === last ? 0 : index + 1)}
             hitSlop={{ top: 8, bottom: 8, left: 24, right: 24 }}
             style={styles.grabberHit}
             accessibilityRole="adjustable"
             accessibilityLabel="Sheet height"
-            accessibilityValue={{ text: index === FULL ? "Full" : index === HALF ? "Half" : "Low" }}
+            accessibilityValue={{ text: NAMES[DETENTS[index]] }}
             accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
             onAccessibilityAction={(e) => step(e.nativeEvent.actionName === "increment" ? -1 : 1)}
           >
@@ -275,11 +291,20 @@ const styles = StyleSheet.create({
   },
   sheet: {
     position: "absolute",
-    backgroundColor: HOME.sheet,
+    left: 0,
+    right: 0,
     borderTopLeftRadius: HOME.sheetRadius,
     borderTopRightRadius: HOME.sheetRadius,
     borderCurve: "continuous",
     overflow: "hidden",
+  },
+  background: {
+    position: "absolute",
+    top: 0,
+    backgroundColor: HOME.sheet,
+    borderTopLeftRadius: HOME.sheetRadius,
+    borderTopRightRadius: HOME.sheetRadius,
+    borderCurve: "continuous",
   },
   content: {
     paddingHorizontal: SHEET_CONTENT.paddingHorizontal,
@@ -289,8 +314,11 @@ const styles = StyleSheet.create({
     maxWidth: SHEET_CONTENT.maxWidth,
     alignSelf: "center",
   },
-  fill: {
-    flex: 1,
+  clip: {
+    overflow: "hidden",
+  },
+  body: {
+    gap: SHEET_CONTENT.gap,
   },
   grabberHit: {
     position: "absolute",
