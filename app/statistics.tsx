@@ -2,6 +2,8 @@ import React, { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 
+import type { FailureEntry } from "@/components/flightgame/failures/history";
+import { failureHistoryStore } from "@/components/flightgame/failures/historyStore";
 import { historySummary, type LandingEntry } from "@/components/flightgame/landing/history";
 import { landingHistoryStore } from "@/components/flightgame/landing/historyStore";
 import { ReportCard } from "@/components/flightgame/landing/LandingOverlay";
@@ -10,7 +12,7 @@ import { Card, Row, SectionLabel } from "@/components/tester/Cards";
 import Sheet from "@/components/tester/Sheet";
 
 // The score's colour, as the report card's verdicts.
-const scoreTint = (e: LandingEntry) =>
+const scoreTint = (e: LandingEntry | FailureEntry) =>
   e.report.crashed || e.report.score < 40 ? HOME.red : e.report.score >= 75 ? HOME.green : HOME.orange;
 
 const when = (at: string) => {
@@ -26,11 +28,15 @@ const when = (at: string) => {
 // Statistics, a modal sheet from Home's tile (decided 18 Nov 2026, the
 // user): every landing the game has scored, the approaches' and the
 // Challenge's, the newest first; one tapped opens on the report card the
-// Challenge ends with.
+// Challenge ends with. Under them the memory-item debriefs (Home's drills
+// and the surprise failures), kept apart so the landings' best and average
+// stay the landings'.
 export default function StatisticsScreen() {
   const router = useRouter();
   const history = landingHistoryStore.use() ?? [];
+  const failures = failureHistoryStore.use() ?? [];
   const [open, setOpen] = useState<LandingEntry | null>(null);
+  const [openFailure, setOpenFailure] = useState<FailureEntry | null>(null);
   const { count, best } = historySummary(history);
   const done = (
     <Pressable onPress={() => router.back()} hitSlop={10} accessibilityRole="button" style={styles.done}>
@@ -38,11 +44,12 @@ export default function StatisticsScreen() {
     </Pressable>
   );
   const newest = [...history].reverse();
+  const newestFailures = [...failures].reverse();
   const average = count ? Math.round(history.reduce((a, e) => a + e.report.score, 0) / count) : null;
   return (
     <View style={styles.fill}>
       <Sheet title="Statistics" modal right={done}>
-        {count === 0 ? (
+        {count === 0 && failures.length === 0 ? (
           <Card>
             <Row
               first
@@ -53,33 +60,58 @@ export default function StatisticsScreen() {
           </Card>
         ) : (
           <>
-            <View style={styles.summary}>
-              {[
-                { value: String(count), label: count === 1 ? "Landing" : "Landings" },
-                { value: String(best), label: "Best" },
-                { value: String(average), label: "Average" },
-              ].map((x) => (
-                <View key={x.label} style={styles.stat}>
-                  <Text style={styles.statValue}>{x.value}</Text>
-                  <Text style={styles.statLabel}>{x.label}</Text>
-                </View>
-              ))}
-            </View>
-            <SectionLabel>Landings</SectionLabel>
-            <Card>
-              {newest.map((e, i) => (
-                <Row
-                  key={e.id}
-                  first={i === 0}
-                  icon={e.kind === "challenge" ? "emoji-events" : "flight-land"}
-                  tint={scoreTint(e)}
-                  title={e.title}
-                  detail={[when(e.at), e.detail].filter(Boolean).join(" · ")}
-                  value={`${e.report.score} · ${e.report.grade}`}
-                  onPress={() => setOpen(e)}
-                />
-              ))}
-            </Card>
+            {count > 0 && (
+              <View style={styles.summary}>
+                {[
+                  { value: String(count), label: count === 1 ? "Landing" : "Landings" },
+                  { value: String(best), label: "Best" },
+                  { value: String(average), label: "Average" },
+                ].map((x) => (
+                  <View key={x.label} style={styles.stat}>
+                    <Text style={styles.statValue}>{x.value}</Text>
+                    <Text style={styles.statLabel}>{x.label}</Text>
+                  </View>
+                ))}
+              </View>
+            )}
+            {count > 0 && <SectionLabel>Landings</SectionLabel>}
+            {count > 0 && (
+              <Card>
+                {newest.map((e, i) => (
+                  <Row
+                    key={e.id}
+                    first={i === 0}
+                    icon={e.kind === "challenge" ? "emoji-events" : "flight-land"}
+                    tint={scoreTint(e)}
+                    title={e.title}
+                    detail={[when(e.at), e.detail].filter(Boolean).join(" · ")}
+                    value={`${e.report.score} · ${e.report.grade}`}
+                    onPress={() => setOpen(e)}
+                  />
+                ))}
+              </Card>
+            )}
+            {failures.length > 0 && (
+              <>
+                <SectionLabel>Memory items</SectionLabel>
+                <Card>
+                  {newestFailures.map((e, i) => (
+                    <Row
+                      key={e.id}
+                      first={i === 0}
+                      icon="warning"
+                      tint={scoreTint(e)}
+                      title={e.title}
+                      detail={[when(e.at), e.mode === "drill" ? "Drill" : `Surprise, ${e.detail}`]
+                        .filter(Boolean)
+                        .join(" · ")}
+                      value={`${e.report.score} · ${e.report.grade}`}
+                      onPress={() => setOpenFailure(e)}
+                    />
+                  ))}
+                </Card>
+              </>
+            )}
           </>
         )}
       </Sheet>
@@ -88,6 +120,14 @@ export default function StatisticsScreen() {
           report={open.report}
           subtitle={[open.title, when(open.at)].filter(Boolean).join(" · ")}
           actions={[{ label: "Close", onPress: () => setOpen(null), primary: true }]}
+        />
+      )}
+      {openFailure && (
+        <ReportCard
+          report={openFailure.report}
+          kicker={`${openFailure.report.title} · memory items`}
+          subtitle={when(openFailure.at)}
+          actions={[{ label: "Close", onPress: () => setOpenFailure(null), primary: true }]}
         />
       )}
     </View>

@@ -34,7 +34,12 @@ export const GAME_DH_FT = 200;
 
 type Callout = `${HeightCallout}` | "20 RETARD" | "RETARD" | "HUNDRED ABOVE" | "MINIMUM";
 type Alert = "SINK RATE" | "PULL UP" | "TOO LOW GEAR" | "SPEED SPEED SPEED";
-export type Phrase = Callout | Alert;
+// The windshear warnings (sim/failures/windshear.ts): the FAC's reactive
+// WINDSHEAR, said three times, and the predictive system's alerts on the
+// approach, red and amber (FCOM PRO-ABN-80 p.407-409; the amber's words
+// after the FCTM SI-010 p.312).
+export type WindshearPhrase = "WINDSHEAR" | "GO AROUND WINDSHEAR AHEAD" | "MONITOR RADAR DISPLAY";
+export type Phrase = Callout | Alert | WindshearPhrase;
 export type Say = { phrase: Phrase };
 
 export type AuralState = {

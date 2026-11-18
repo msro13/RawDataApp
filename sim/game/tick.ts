@@ -1,0 +1,111 @@
+// One step of the flight game, as the screen runs it 60 times a second and
+// the headless tests fly it: the wind (and a failure's microburst), the
+// crew's pushbutton presses, the autoflight, the flight model, the landing
+// recorder and the failure's memory items. Pure: the screen keeps the
+// world in refs and draws it; the tests script the crew.
+import { step } from "../aircraft/integrator";
+import type { AutobrakeMode, AircraftProfile } from "../aircraft/profile";
+import type { AircraftState } from "../aircraft/state";
+import { applyCommand, autoflightStep, type AutoflightContext, type AutoflightOutput } from "../autoflight/autoflight";
+import type { Command } from "../content/schema";
+import { failureAir, failureStep, type FailureOut, type FailureRun } from "../failures/engine";
+import type { CalloutId } from "../failures/types";
+import { addAir } from "../world/microburst";
+import { windAt, type WindSetting, type WindState } from "../world/wind";
+import { recordStep, type LandingRecord } from "./landing";
+
+export type GameWorld = {
+  s: AircraftState;
+  af: AutoflightOutput;
+  weather: WindState;
+  record: LandingRecord;
+  failure: FailureRun | null;
+};
+
+// The crew's hands this step.
+export type GameControls = {
+  stickX: number;
+  stickY: number;
+  thrust: number;
+  flapsLever: number;
+  gearDown: boolean;
+  speedbrakeLever: number;
+  spoilersArmed: boolean;
+  autobrakePb?: Exclude<AutobrakeMode, "OFF">;
+  brakes?: number;
+  // The headless crews fly the path through the autopilot's inputs, as the
+  // other twins do (sim/headless/scenarios.ts); the game never sets it.
+  ap?: { nz: number; rollRate: number };
+};
+
+export type GameSetup = {
+  p: AircraftProfile;
+  wind: WindSetting;
+  ctx: AutoflightContext;
+  vappKt: number;
+};
+
+export type GameTickOut = {
+  world: GameWorld;
+  before: AircraftState;
+  failure: FailureOut | null;
+};
+
+export function gameTick(
+  w: GameWorld,
+  c: GameControls,
+  commands: readonly Command[],
+  taps: readonly CalloutId[],
+  setup: GameSetup,
+  dt: number
+): GameTickOut {
+  const { p, ctx } = setup;
+  const groundElevM = ctx.env.groundElevM;
+  const air = windAt(setup.wind, w.weather, w.s, dt, groundElevM);
+  const wind = w.failure ? addAir(air.air, failureAir(w.failure.plan, w.s, groundElevM)) : air.air;
+  let af0 = w.af.af;
+  for (const cmd of commands) af0 = applyCommand(p, af0, w.s, cmd, ctx);
+  const af = autoflightStep(p, af0, w.s, { lever: c.thrust, stickX: c.stickX, stickY: c.stickY }, ctx, dt);
+  const before = w.s;
+  const s = step(
+    p,
+    w.s,
+    {
+      stickX: c.stickX,
+      stickY: c.stickY,
+      thrust: c.thrust,
+      flapsLever: c.flapsLever,
+      gearDown: c.gearDown,
+      speedbrakeLever: c.speedbrakeLever,
+      spoilersArmed: c.spoilersArmed,
+      autobrakePb: c.autobrakePb,
+      brakes: c.brakes,
+      // The armed mode brakes after every touchdown (decided 18 Nov 2026,
+      // the user; sim/aircraft/systems.ts).
+      autobrakeAtTouchdown: true,
+      ap: c.ap ?? af.ap,
+      athr: af.athr,
+    },
+    dt,
+    { groundElevM, wind }
+  );
+  const record = recordStep(w.record, before, s, dt, { p, vappKt: setup.vappKt, ils: ctx.ils });
+  const failure = w.failure
+    ? failureStep(w.failure, {
+        p,
+        s,
+        af: af.af,
+        fdPitchDeg: af.fd ? af.fd.pitchDeg : null,
+        lever: c.thrust,
+        stickY: c.stickY,
+        taps,
+        groundElevM,
+        dt,
+      })
+    : null;
+  return {
+    world: { s, af, weather: air.state, record, failure: failure ? failure.run : null },
+    before,
+    failure,
+  };
+}

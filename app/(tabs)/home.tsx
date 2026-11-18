@@ -6,6 +6,7 @@ import { HOME, HOME_CARD, SPACING } from "@/components/flightgame/theme";
 import { landingBestStore } from "@/components/flightgame/landing/best";
 import { historySummary } from "@/components/flightgame/landing/history";
 import { landingHistoryStore } from "@/components/flightgame/landing/historyStore";
+import { failureHistoryStore } from "@/components/flightgame/failures/historyStore";
 import { DEFAULT_CHOICES, startParams, type SetupChoices } from "@/components/flightgame/setup/choices";
 import { savedChoices, saveChoices } from "@/components/flightgame/setup/saved";
 import ApproachCard from "@/components/home/ApproachCard";
@@ -24,7 +25,8 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
 // The dashboard's first page (redesigned 16 Nov 2026): the next approach
 // drawn on its card and flown in one tap, the two short games (a landing,
 // the Task Sharing quiz) side by side, Statistics and Flight phases under
-// them (18 Nov 2026, the user), then the procedures and the feedback.
+// them (18 Nov 2026, the user), the Memory items drills (the failures,
+// 18 Nov 2026), then the procedures and the feedback.
 // A sheet over the airport, dragged between three heights, its cards in
 // Flighty's colours (18 Nov 2026, the user).
 export default function HomeTab() {
@@ -36,6 +38,7 @@ export default function HomeTab() {
   const bestQuiz = quizzes.length ? Math.max(...quizzes.map(pct)) : null;
   const landingBest = landingBestStore.use();
   const landings = historySummary(landingHistoryStore.use() ?? []);
+  const debriefs = failureHistoryStore.use() ?? [];
   const [saved, setSaved] = useState<SetupChoices | null>(null);
   // Setup may have changed the choices meanwhile.
   useFocusEffect(useCallback(() => setSaved(savedChoices()), []));
@@ -103,6 +106,19 @@ export default function HomeTab() {
           title="Flight phases"
           detail="Who does what, as CM1 and CM2"
           onPress={() => router.push("/tasksharing")}
+        />
+      </Tiles>
+      <Tiles>
+        <Tile
+          icon="warning"
+          look={HOME_CARD.memoryItems}
+          title="Memory items"
+          detail={
+            debriefs.length
+              ? `${count(debriefs.length, "drill", "drills")} flown · Last ${debriefs[debriefs.length - 1].report.score}`
+              : "Windshear on the approach: act from memory"
+          }
+          onPress={() => router.push("/memoryitems")}
         />
       </Tiles>
 

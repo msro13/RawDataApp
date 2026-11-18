@@ -146,6 +146,14 @@ export const HOME_CARD = {
     text2: "rgba(58, 35, 4, 0.78)",
     light: true,
   },
+  // Memory items (18 Nov 2026): the failures' drills, amber like a
+  // caution. Text2 on its lightest 6.5:1 (WCAG).
+  memoryItems: {
+    color: "#6b3a07",
+    gradient: "linear-gradient(135deg, #9a5410 0%, #6b3a07 55%, #43240a 100%)",
+    text: "#ffffff",
+    text2: "rgba(255, 228, 196, 0.88)",
+  },
   button: "rgba(255, 255, 255, 0.12)",
   buttonPressed: "rgba(255, 255, 255, 0.24)",
   buttonEdge: "rgba(255, 255, 255, 0.26)",

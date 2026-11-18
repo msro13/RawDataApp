@@ -61,6 +61,9 @@ import { landingBestStore, noteLandingScore } from "@/components/flightgame/land
 import type { LandingKind } from "@/components/flightgame/landing/history";
 import { noteLanding } from "@/components/flightgame/landing/historyStore";
 import { Countdown, ReportCard } from "@/components/flightgame/landing/LandingOverlay";
+import CalloutChips from "@/components/flightgame/failures/CalloutChips";
+import { bestByFailure, type FailureMode } from "@/components/flightgame/failures/history";
+import { failureHistoryStore, noteFailure } from "@/components/flightgame/failures/historyStore";
 import {
   LANDING_GAME,
   LANDING_START_RA_FT,
@@ -68,7 +71,6 @@ import {
   landingGameAutoflight,
   landingGameStart,
   landingReport,
-  recordStep,
   reportDue,
   type LandingRecord,
   type LandingReport,
@@ -76,18 +78,22 @@ import {
 import { autoflightData, dhFlag, pfdData, pfdLive, type FmaMemory } from "@/components/flightgame/pfd/pfdData";
 import { useGameSound } from "@/components/flightgame/sound/useGameSound";
 import { COLORS } from "@/components/flightgame/theme";
-import { step } from "@/sim/aircraft/integrator";
 import { groundSpeed } from "@/sim/aircraft/kinematics";
 import type { AutobrakeMode } from "@/sim/aircraft/profile";
 import { A320CEO_CFM56 } from "@/sim/aircraft/profiles/a320ceo-cfm56";
 import type { AircraftState } from "@/sim/aircraft/state";
 import { overspeedWarning, type OverspeedLimit } from "@/sim/aircraft/warnings";
-import { applyCommand, autoflightStep, type AutoflightContext, type AutoflightOutput } from "@/sim/autoflight/autoflight";
+import type { AutoflightContext, AutoflightOutput } from "@/sim/autoflight/autoflight";
 import type { Command } from "@/sim/content/schema";
+import { failureReport, type FailureReport } from "@/sim/failures/assess";
+import { DRILLS, drillPlan, surprisePlan } from "@/sim/failures/catalog";
+import { failureInit, type FailureRun } from "@/sim/failures/engine";
+import { isFailureId, type CalloutId, type WsAhead } from "@/sim/failures/types";
+import { gameTick, type GameSetup } from "@/sim/game/tick";
 import { flightGameStart, gameAutoflight, gameFdCommands, gameStartPlan, type GameStart } from "@/sim/headless/scenarios";
 import { MS_TO_KT, R2D } from "@/sim/units";
 import { defaultILS } from "@/sim/world/ils";
-import { CALM, parseWindText, windAt, windFrom, windInit, type Turbulence, type WindState } from "@/sim/world/wind";
+import { CALM, parseWindText, windFrom, windInit, type Turbulence, type WindState } from "@/sim/world/wind";
 
 // The free-flight game flies the A320 of the training session: slats and
 // flaps, gear, speedbrakes, reversers and autobrake.
@@ -288,7 +294,9 @@ type StartParams = {
   sens?: string;
   inset?: string; // the web preview of a phone's layout, see previewInsets
   ipad?: string; // "1": the web preview of the iPad's layout (iOS only otherwise)
-  mode?: string; // "landing": the landing game (sim/game/landing.ts)
+  mode?: string; // "landing": the landing game (sim/game/landing.ts); "drill": a memory-item drill
+  failure?: string; // the drill's failure (sim/failures/catalog.ts), with mode=drill
+  fail?: string; // "surprise": a failure may come on the approach (the setup's choice)
 };
 const TURBULENCE: Turbulence[] = ["NONE", "LIGHT", "MODERATE"];
 
@@ -325,6 +333,11 @@ function previewInsets(inset: string | undefined): { top: number; bottom: number
 
 // Each approach its own gusts and turbulence.
 const newWeather = (): WindState => windInit(Math.floor(Math.random() * 2 ** 32));
+// A surprise on the game's default start (no setup): 12 NM out.
+const DEFAULT_SURPRISE_START: GameStart = { distNm: 12, angleDeg: 0, side: "R" };
+// The callout chips' and the windshear messages' state, as last given.
+type FailureShow = { windshear: boolean; wsAhead: WsAhead | null };
+const NO_FAILURE_SHOW: FailureShow = { windshear: false, wsAhead: null };
 
 export default function FlightGameScreen() {
   const router = useRouter();
@@ -334,28 +347,35 @@ export default function FlightGameScreen() {
   // The start chosen on the setup screen; without one, level at 3,000 ft on
   // the localizer, clean (headless twin: a320-game-approach). Ground
   // spoilers armed and autobrake LO either way.
-  const { dist, angle, side, wind, turb, vis, ceil, sens, inset, ipad, mode } = useLocalSearchParams<StartParams>();
+  const { dist, angle, side, wind, turb, vis, ceil, sens, inset, ipad, mode, failure, fail } =
+    useLocalSearchParams<StartParams>();
   // The landing game: 400 ft, calm and clear, the A/THR on VAPP, a countdown
   // to start and a report after the touchdown.
   const landing = mode === "landing";
+  // A memory-item drill (Home's Memory items): its own start, its failure;
+  // or a surprise failure on the chosen approach (the setup's choice).
+  const drillId = mode === "drill" && isFailureId(failure) ? failure : null;
+  const surprise = !landing && drillId === null && fail === "surprise";
   const safeArea = useSafeAreaInsets();
   const insets = useMemo(() => ({ ...safeArea, ...previewInsets(inset) }), [safeArea, inset]);
   // The cloud base and the visibility the windshield shows.
   const outsideWeather = useMemo(() => {
     if (landing) return ceilingWeather(null);
+    if (drillId) return ceilingWeather(DRILLS[drillId].ceilingFt);
     const ceiling = parseCeiling(ceil);
     if (ceiling !== undefined) return ceilingWeather(ceiling);
     const p = visibilityPreset(parseVisibility(vis));
     return { cloudBaseFt: p.cloudBaseFt, visibilityM: p.visibilityM };
-  }, [ceil, vis, landing]);
+  }, [ceil, vis, landing, drillId]);
   const start = useMemo(
-    () => (landing ? LANDING_GAME : parseStart({ dist, angle, side, wind, turb })),
-    [landing, dist, angle, side, wind, turb]
+    () => (landing ? LANDING_GAME : drillId ? DRILLS[drillId].start : parseStart({ dist, angle, side, wind, turb })),
+    [landing, drillId, dist, angle, side, wind, turb]
   );
   const startState = useCallback(() => (landing ? landingGameStart(AIRCRAFT) : flightGameStart(start)), [landing, start]);
   // What Statistics calls this flight's landing (landing/history.ts).
   const historyLabel = useMemo((): { kind: LandingKind; title: string; detail: string } => {
     if (landing) return { kind: "challenge", title: "Challenge", detail: `From ${LANDING_START_RA_FT} ft, calm and clear` };
+    if (drillId) return { kind: "approach", title: whereShort({ dist: DRILLS[drillId].start.distNm, angle: 0, side: "R" }), detail: "Memory items drill, calm" };
     if (!start) return { kind: "approach", title: "Approach", detail: "Level at 3,000 ft on the localizer" };
     const ceiling = parseCeiling(ceil);
     const turbulence = TURBULENCE.find((t) => t === turb) ?? "NONE";
@@ -368,7 +388,7 @@ export default function FlightGameScreen() {
         ...(ceiling === undefined ? [] : [ceiling === null ? "no ceiling" : `cloud ${ceiling.toLocaleString("en-GB")} ft`]),
       ].join(" · "),
     };
-  }, [landing, start, ceil, turb]);
+  }, [landing, drillId, start, ceil, turb]);
   const travelScale = TRAVEL_SCALE[parseSensitivity(sens)];
   const [first] = useState(startState);
   // The state the levers were set up for, at the start and on reset.
@@ -383,8 +403,34 @@ export default function FlightGameScreen() {
   const recordRef = useRef<LandingRecord>(RECORD_INIT);
   const reportedRef = useRef(false); // steps can run on until the screen stops them
   const [report, setReport] = useState<{ report: LandingReport; best: number | null; newBest: boolean } | null>(null);
-  const flying = !landing || ((count === null || count === 0) && report === null);
   const afRef = useRef<AutoflightOutput>({ af: autoflight.af });
+  // The failure on this approach, if any (sim/failures): a drill's, or a
+  // surprise drawn for each approach (none at all a quarter of the time).
+  const newFailure = useCallback((): FailureRun | null => {
+    if (drillId) return failureInit(drillPlan(drillId));
+    if (!surprise) return null;
+    const plan = surprisePlan(start ?? DEFAULT_SURPRISE_START, Math.floor(Math.random() * 2 ** 31));
+    return plan ? failureInit(plan) : null;
+  }, [drillId, surprise, start]);
+  const [firstFailure] = useState(newFailure);
+  const failureRef = useRef<FailureRun | null>(firstFailure);
+  const failureShowRef = useRef<FailureShow>(NO_FAILURE_SHOW);
+  // The callout chips tapped, for the next step; the chips on the screen.
+  const tapsRef = useRef<CalloutId[]>([]);
+  const [chips, setChips] = useState<CalloutId[] | null>(null);
+  const chipsKeyRef = useRef("");
+  const onCallout = useCallback((id: CalloutId) => {
+    tapsRef.current.push(id);
+  }, []);
+  // The failure's debrief, the drill's best before it.
+  const failureReportedRef = useRef(false);
+  const [debrief, setDebrief] = useState<{ report: FailureReport; best: number | null; newBest: boolean } | null>(null);
+  const failureMode: FailureMode = drillId ? "drill" : "surprise";
+  const gameSetup = useMemo(
+    (): GameSetup => ({ p: AIRCRAFT, wind: start?.wind ?? CALM, ctx: autoflight.ctx, vappKt: autoflight.ctx.perf.vappKt }),
+    [start, autoflight]
+  );
+  const flying = (!landing || ((count === null || count === 0) && report === null)) && debrief === null;
   // The EFIS panel's FD pushbutton's presses, for the next step; its LS
   // pushbutton (the PFD's LS scales, on at the start, raw data).
   const commandsRef = useRef<Command[]>([]);
@@ -431,7 +477,7 @@ export default function FlightGameScreen() {
   // While reset or close asks in a native alert: the simulation stops, and
   // its sound with it.
   const [paused, setPaused] = useState(false);
-  const { update: updateSound, reset: resetSound, beep } = useGameSound(AIRCRAFT, muted || paused);
+  const { update: updateSound, say: sayFailure, reset: resetSound, beep } = useGameSound(AIRCRAFT, muted || paused);
   useEffect(() => {
     if (count === null) return;
     beep(count === 0);
@@ -508,31 +554,23 @@ export default function FlightGameScreen() {
 
   useGameLoop(
     useCallback((dt: number) => {
-      const air = windAt(start?.wind ?? CALM, weatherRef.current, stateRef.current, dt);
-      weatherRef.current = air.state;
       const stick = stickRef.current;
-      if (commandsRef.current.length > 0) {
-        const pressed = commandsRef.current;
-        commandsRef.current = [];
-        let next = afRef.current.af;
-        for (const c of pressed) next = applyCommand(AIRCRAFT, next, stateRef.current, c, autoflight.ctx);
-        afRef.current = { ...afRef.current, af: next };
-      }
-      const af = autoflightStep(
-        AIRCRAFT,
-        afRef.current.af,
-        stateRef.current,
-        { lever: thrustRef.current, stickX: stick.x, stickY: stick.y },
-        autoflight.ctx,
-        dt
-      );
-      afRef.current = af;
-      const before = stateRef.current;
+      const commands = commandsRef.current;
+      commandsRef.current = [];
+      const taps = tapsRef.current;
+      tapsRef.current = [];
       const pb = autobrakePbRef.current ?? undefined;
       autobrakePbRef.current = null;
-      stateRef.current = step(
-        AIRCRAFT,
-        stateRef.current,
+      // The step (sim/game/tick.ts): the wind and a failure's microburst,
+      // the presses, the autoflight, the flight model, the recorders.
+      const r = gameTick(
+        {
+          s: stateRef.current,
+          af: afRef.current,
+          weather: weatherRef.current,
+          record: recordRef.current,
+          failure: failureRef.current,
+        },
         {
           stickX: stick.x,
           stickY: stick.y,
@@ -542,28 +580,54 @@ export default function FlightGameScreen() {
           speedbrakeLever: speedbrakeRef.current,
           spoilersArmed: armedRef.current,
           autobrakePb: pb,
-          // The armed mode brakes after every touchdown (decided 18 Nov
-          // 2026, the user; sim/aircraft/systems.ts).
-          autobrakeAtTouchdown: true,
-          ap: af.ap,
-          athr: af.athr,
         },
-        dt,
-        { groundElevM: 0, wind: air.air }
+        commands,
+        taps,
+        gameSetup,
+        dt
       );
+      const before = r.before;
+      stateRef.current = r.world.s;
+      afRef.current = r.world.af;
+      weatherRef.current = r.world.weather;
+      recordRef.current = r.world.record;
+      failureRef.current = r.world.failure;
+      const af = r.world.af;
       timeRef.current += dt;
       // The wheels meeting the runway, felt: harder landings, stronger.
       gearFeel(before, stateRef.current, dt);
+      // A failure: its messages, its voices, the callout chips and, at its
+      // end, the debrief (scored and kept for Statistics); the simulation
+      // stops there, as in the Challenge.
+      const fo = r.failure;
+      if (fo) {
+        failureShowRef.current = { windshear: fo.windshear, wsAhead: fo.wsAhead };
+        sayFailure(fo.say);
+        const key = fo.chips ? fo.chips.join() : "";
+        if (key !== chipsKeyRef.current) {
+          chipsKeyRef.current = key;
+          setChips(fo.chips);
+        }
+        if (fo.run.done && !failureReportedRef.current) {
+          failureReportedRef.current = true;
+          const rep = failureReport(fo.run);
+          if (rep) {
+            const best = bestByFailure(failureHistoryStore.get())[rep.failure] ?? null;
+            noteFailure({ mode: failureMode, title: rep.title, detail: historyLabel.title, report: rep });
+            setDebrief({ report: rep, best, newBest: best !== null && rep.score > best });
+            chipsKeyRef.current = "";
+            setChips(null);
+            resetSound();
+          }
+        }
+      }
       // Every landing is scored and kept for Statistics; the Challenge
-      // shows its report too, and stops there.
-      const r = recordStep(recordRef.current, before, stateRef.current, dt, {
-        p: AIRCRAFT,
-        vappKt: autoflight.ctx.perf.vappKt,
-      });
-      recordRef.current = r;
-      if (reportDue(r) && !reportedRef.current) {
+      // shows its report too, and stops there. After a failure's alert the
+      // debrief takes its place.
+      const rec = recordRef.current;
+      if (reportDue(rec) && !reportedRef.current) {
         reportedRef.current = true;
-        const rep = landingReport(r);
+        const rep = failureRef.current?.onsetT != null ? null : landingReport(rec);
         if (rep) {
           noteLanding({ ...historyLabel, report: rep });
           if (landing) {
@@ -609,13 +673,15 @@ export default function FlightGameScreen() {
         );
         dhSinceRef.current = dh.since;
         h.hud.pfd.dhShow = dh.show;
+        h.hud.pfd.windshear = failureShowRef.current.windshear;
+        h.hud.pfd.wsAhead = failureShowRef.current.wsAhead;
         setHud(h.hud);
       }
       soundCountRef.current = (soundCountRef.current + 1) % SOUND_EVERY_N_FRAMES;
       if (soundCountRef.current === 0) {
         updateSound(stateRef.current, SOUND_EVERY_N_FRAMES * dt);
       }
-    }, [start, autoflight, route, updateSound, landing, resetSound, historyLabel]),
+    }, [autoflight, route, updateSound, landing, resetSound, historyLabel, gameSetup, sayFailure, failureMode]),
     useCallback(
       (alpha: number) => {
         const l = liveRef.current;
@@ -633,7 +699,7 @@ export default function FlightGameScreen() {
 
   // A landing left before its report was due is kept all the same.
   const keepLanding = useCallback(() => {
-    if (reportedRef.current || !recordRef.current.touchdown) return;
+    if (reportedRef.current || !recordRef.current.touchdown || failureRef.current?.onsetT != null) return;
     reportedRef.current = true;
     const rep = landingReport(recordRef.current);
     if (rep) noteLanding({ ...historyLabel, report: rep });
@@ -645,6 +711,14 @@ export default function FlightGameScreen() {
     recordRef.current = RECORD_INIT;
     reportedRef.current = false;
     autobrakePbRef.current = null;
+    // The same drill again; a surprise drawn anew.
+    failureRef.current = newFailure();
+    failureReportedRef.current = false;
+    failureShowRef.current = NO_FAILURE_SHOW;
+    tapsRef.current = [];
+    chipsKeyRef.current = "";
+    setChips(null);
+    setDebrief(null);
     if (landing) {
       setReport(null);
       setCount(3);
@@ -674,15 +748,15 @@ export default function FlightGameScreen() {
     setHud(hudOf(s, headingRef.current, 0, windRef.current, route, afRef.current, autoflight.ctx, null, null, 0).hud);
     resetSound();
     centreTilt();
-  }, [keepLanding, startState, landing, autoflight, route, resetSound, live, centreTilt]);
+  }, [keepLanding, startState, landing, autoflight, route, resetSound, live, centreTilt, newFailure]);
 
   // Back to where the game was opened from; opened by its address (the
   // web), to the Approach tab.
   const onClose = useCallback(() => {
     keepLanding();
     if (router.canGoBack()) router.back();
-    else router.replace(landing ? "/home" : "/approach");
-  }, [router, landing, keepLanding]);
+    else router.replace(landing || drillId ? "/home" : "/approach");
+  }, [router, landing, drillId, keepLanding]);
   const onToggleSound = useCallback(() => setMuted((m) => !m), []);
   // The web's button waiting for its second tap (CONFIRM_MS).
   const [asking, setAsking] = useState<keyof typeof ASKING | null>(null);
@@ -1242,6 +1316,29 @@ export default function FlightGameScreen() {
             glareshield, so the instruments stay in view. */}
         {landing && count !== null && (
           <Countdown count={count} centreY={(insets.top + barH + sillY) / 2} />
+        )}
+        {/* A failure's callout chips, under the bar, over the windshield. */}
+        {chips && (
+          <View pointerEvents="box-none" style={[styles.notice, { top: insets.top + barH + NOTICE_GAP }]}>
+            <CalloutChips
+              chips={chips}
+              onTap={onCallout}
+              compact={wideL}
+              maxWidth={wideL ? Math.max(260, lRowW + 2 * LAND_GAP) : undefined}
+            />
+          </View>
+        )}
+        {debrief && (
+          <ReportCard
+            report={debrief.report}
+            kicker={`${debrief.report.title} · memory items`}
+            best={debrief.best}
+            newBest={debrief.newBest}
+            actions={[
+              { label: "Exit", onPress: onClose },
+              { label: "Fly again", onPress: onReset, primary: true },
+            ]}
+          />
         )}
         {landing && report && (
           <ReportCard

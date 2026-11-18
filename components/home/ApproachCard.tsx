@@ -37,7 +37,9 @@ export default function ApproachCard({
       <Text style={styles.kicker}>{saved ? "LAST APPROACH" : `A320 · ILS ${RUNWAY_ID} · FLOWN BY HAND`}</Text>
       <Text style={styles.title}>{whereShort(c)}</Text>
       <Text style={styles.detail}>
-        {[turbulenceText(c.turbulence), ...ceilingText(c.ceilingFt).split(", ")].map(unbroken).join(" · ")}
+        {[turbulenceText(c.turbulence), ...ceilingText(c.ceilingFt).split(", "), ...(c.surprise ? ["Surprise failure"] : [])]
+          .map(unbroken)
+          .join(" · ")}
       </Text>
       <Profile choices={c} />
       <View style={styles.buttons}>

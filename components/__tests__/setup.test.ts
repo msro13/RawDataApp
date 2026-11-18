@@ -55,6 +55,18 @@ describe("Setup's choices", () => {
     assert.equal(c?.ceilingFt, null); // not a stop on the slider
   });
 
+  it("save the surprise failure; a save without it reads as off, and only on adds it to the link", () => {
+    const on = { ...DEFAULT_CHOICES, surprise: true };
+    assert.deepEqual(parseChoices(serializeChoices(on)), on);
+    const old = JSON.parse(serializeChoices(DEFAULT_CHOICES));
+    delete old.surprise;
+    assert.equal(parseChoices(JSON.stringify(old))?.surprise, false);
+    assert.equal(startParams(on).fail, "surprise");
+    assert.equal("fail" in startParams(DEFAULT_CHOICES), false);
+    // Still version 2: an older build keeps reading the save.
+    assert.equal(JSON.parse(serializeChoices(on)).v, 2);
+  });
+
   it("keep a wind within the sliders", () => {
     assert.deepEqual(clampWind({ fromDeg: 0, speedKt: 12 }), { fromDeg: 360, speedKt: 12 });
     assert.deepEqual(clampWind({ fromDeg: 133, speedKt: 55, gustKt: 90 }), { fromDeg: 130, speedKt: 40, gustKt: 60 });

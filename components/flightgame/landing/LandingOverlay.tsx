@@ -2,15 +2,17 @@
 // aircraft holds still on the glideslope, and 8 s after the touchdown the
 // report: the grade and score, the best so far, each touchdown figure with
 // how it went, and Fly again or Exit. Statistics opens a past landing's
-// report on the same card, with its date and setup, and Close.
+// report on the same card, with its date and setup, and Close. A failure's
+// memory-item debrief uses the same card, with each item's reference.
 import React from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { HOME, SPACING } from "@/components/flightgame/theme";
-import type { LandingReport, Verdict } from "@/sim/game/landing";
+import type { ReportItem, Verdict } from "@/sim/game/score";
 
 const BADGE = 150;
-const VERDICT_COLOUR: Record<Verdict, string> = { good: HOME.green, fair: HOME.orange, poor: HOME.red };
+// "info": shown, not judged (a memory item that does not apply).
+const VERDICT_COLOUR: Record<Verdict, string> = { good: HOME.green, fair: HOME.orange, poor: HOME.red, info: HOME.text3 };
 
 // centreY: where its middle goes, from the top (default: the middle).
 export function Countdown({ count, centreY }: { count: number; centreY?: number }) {
@@ -35,17 +37,23 @@ export function Countdown({ count, centreY }: { count: number; centreY?: number 
 
 export type ReportAction = { label: string; onPress: () => void; primary?: boolean };
 
+// A scored report: the landing's, or a failure's memory items
+// (sim/failures/assess.ts), whose rows give their FCOM or QRH page.
+export type ScoredReport = { score: number; grade: string; crashed: boolean; items: ReportItem[] };
+
 export function ReportCard({
   report,
   best = null,
   newBest = false,
   subtitle,
+  kicker = "Landing report",
   actions,
 }: {
-  report: LandingReport;
+  report: ScoredReport;
   best?: number | null; // the best before this landing
   newBest?: boolean;
   subtitle?: string; // in place of the best: Statistics' date and setup
+  kicker?: string; // the card's title
   actions: ReportAction[];
 }) {
   const accent = report.crashed ? HOME.red : report.score >= 75 ? HOME.green : report.score >= 40 ? HOME.orange : HOME.red;
@@ -53,7 +61,7 @@ export function ReportCard({
     <View style={[styles.fill, styles.dim]}>
       <View style={styles.card} accessibilityViewIsModal>
         <ScrollView contentContainerStyle={styles.cardBody} bounces={false}>
-          <Text style={styles.kicker}>Landing report</Text>
+          <Text style={styles.kicker}>{kicker}</Text>
           <Text style={[styles.grade, { color: accent }]}>{report.grade}</Text>
           <Text style={styles.score}>
             {report.score}
@@ -66,10 +74,17 @@ export function ReportCard({
             {report.items.map((i, k) => (
               <View key={i.label} style={[styles.item, k > 0 && styles.itemEdge]}>
                 <View style={[styles.dot, { backgroundColor: VERDICT_COLOUR[i.verdict] }]} />
-                <Text style={styles.label} numberOfLines={1}>
-                  {i.label}
-                </Text>
-                <Text style={styles.value} numberOfLines={1}>
+                {i.ref ? (
+                  <View style={styles.labelCol}>
+                    <Text style={styles.label}>{i.label}</Text>
+                    <Text style={styles.ref}>{i.ref}</Text>
+                  </View>
+                ) : (
+                  <Text style={styles.label} numberOfLines={1}>
+                    {i.label}
+                  </Text>
+                )}
+                <Text style={[styles.value, i.ref ? styles.valueWrap : null]} numberOfLines={i.ref ? 2 : 1}>
                   {i.value}
                 </Text>
               </View>
@@ -203,6 +218,18 @@ const styles = StyleSheet.create({
     fontSize: 15,
     marginLeft: "auto",
     fontVariant: ["tabular-nums"],
+  },
+  valueWrap: {
+    maxWidth: "42%",
+    textAlign: "right",
+  },
+  labelCol: {
+    flexShrink: 1,
+    gap: 1,
+  },
+  ref: {
+    color: HOME.text3,
+    fontSize: 12,
   },
   buttons: {
     flexDirection: "row",

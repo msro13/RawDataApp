@@ -38,6 +38,7 @@ export default function RootLayout() {
         <Stack.Screen name="setup" options={{ presentation: "modal", statusBarStyle: "light" }} />
         <Stack.Screen name="profile" options={{ presentation: "modal", statusBarStyle: "light" }} />
         <Stack.Screen name="statistics" options={{ presentation: "modal", statusBarStyle: "light" }} />
+        <Stack.Screen name="memoryitems" options={{ presentation: "modal", statusBarStyle: "light" }} />
         <Stack.Screen name="tasksharing" />
         <Stack.Screen name="flightgame" options={{ gestureEnabled: false }} />
         <Stack.Screen name="session" options={{ gestureEnabled: false, statusBarStyle: "light" }} />

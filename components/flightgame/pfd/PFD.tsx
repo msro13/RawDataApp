@@ -73,6 +73,10 @@ export type PFDData = {
   dhFt?: number;
   dhShow?: boolean;
   tailStrikeDeg?: number;
+  // The windshear warnings (sim/failures/windshear.ts): the FAC's red
+  // WINDSHEAR, and the predictive system's W/S AHEAD, red or amber.
+  windshear?: boolean;
+  wsAhead?: "RED" | "AMBER" | null;
 };
 
 type Props = {
@@ -142,6 +146,23 @@ function Banner({
           {sub}
         </Txt>
       )}
+    </>
+  );
+}
+
+// A PFD message in the attitude sphere's lower left, as the windshear
+// warnings show: bold, on a dark ground so it reads over the sky.
+const MSG_X = CX - 148; // left of the radio height under the sphere
+const MSG_Y = 545; // above the game's SPEED SPEED SPEED and the radio height
+const MSG_SIZE = 24;
+function PfdMessage({ k, text, color }: { k: number; text: string; color: string }) {
+  const w = (text.length * 0.635 + 0.8) * MSG_SIZE;
+  return (
+    <>
+      <Box k={k} x={MSG_X - w / 2} y={MSG_Y - MSG_SIZE * 0.72} w={w} h={MSG_SIZE * 1.4} fill="rgba(0,0,0,0.6)" />
+      <Txt k={k} x={MSG_X} y={MSG_Y} size={MSG_SIZE} color={color} align="center" bold>
+        {text}
+      </Txt>
     </>
   );
 }
@@ -268,6 +289,15 @@ export default function PFD({ width, height, data, live, ls = true, leverMct = A
 
         <Shift k={k} dy={dy}>
           {data.stalled && <Banner k={k} y={345} text="STALL" color={COLORS.red} size={40} />}
+          {/* The windshear messages, in the sphere's lower left (DSC-31-40:
+              the FAC's WINDSHEAR before the radar's W/S AHEAD). */}
+          {(data.windshear || data.wsAhead) && (
+            <PfdMessage
+              k={k}
+              text={data.windshear ? "WINDSHEAR" : "W/S AHEAD"}
+              color={data.windshear || data.wsAhead === "RED" ? COLORS.red : COLORS.amber}
+            />
+          )}
           {data.lowEnergy && !data.stalled && <Banner k={k} y={655} text="SPEED SPEED SPEED" color={COLORS.amber} size={30} />}
           {/* Above the radio height's readout where it shows. */}
           {data.onGround && !data.crashed && (

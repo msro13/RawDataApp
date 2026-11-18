@@ -31,6 +31,11 @@ export type SetupChoices = {
   turbulence: Turbulence;
   ceilingFt: number | null; // one of CEILINGS; null: no ceiling
   sens: StickSensitivity;
+  // A failure may come on the approach, unannounced (sim/failures: a
+  // windshear, or nothing); its memory items are debriefed. Saved without a
+  // version change: an older build ignores it, and a setup saved before it
+  // reads as off.
+  surprise: boolean;
 };
 
 export const DIST_MIN = 2;
@@ -47,6 +52,7 @@ export const DEFAULT_CHOICES: SetupChoices = {
   turbulence: DEFAULT_TURBULENCE,
   ceilingFt: null,
   sens: DEFAULT_SENSITIVITY,
+  surprise: false,
 };
 
 const VERSION = 2;
@@ -81,6 +87,7 @@ export function parseChoices(text: string | null): SetupChoices | null {
       turbulence: TURBULENCE.find((t) => t.value === o.turbulence)?.value ?? DEFAULT_CHOICES.turbulence,
       ceilingFt,
       sens: parseSensitivity(o.sens),
+      surprise: o.surprise === true,
     };
   } catch {
     return null;
@@ -97,6 +104,7 @@ export function serializeChoices(c: SetupChoices): string {
     turbulence: c.turbulence,
     ceilingFt: c.ceilingFt,
     sens: c.sens,
+    surprise: c.surprise,
   });
 }
 
@@ -109,4 +117,5 @@ export const startParams = (c: SetupChoices) => ({
   turb: c.turbulence,
   ceil: c.ceilingFt === null ? "none" : String(c.ceilingFt),
   sens: c.sens,
+  ...(c.surprise ? { fail: "surprise" } : {}),
 });
