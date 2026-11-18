@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AccessibilityInfo,
+  Alert,
   BackHandler,
   LayoutChangeEvent,
   Platform,
   StyleSheet,
-  Text,
   View,
   type ViewStyle,
 } from "react-native";
@@ -68,7 +68,7 @@ import {
 } from "@/sim/game/landing";
 import { autoflightData, dhFlag, pfdData, pfdLive, type FmaMemory } from "@/components/flightgame/pfd/pfdData";
 import { useGameSound } from "@/components/flightgame/sound/useGameSound";
-import { COLORS, PFD_FONT, UI } from "@/components/flightgame/theme";
+import { COLORS } from "@/components/flightgame/theme";
 import { step } from "@/sim/aircraft/integrator";
 import { groundSpeed } from "@/sim/aircraft/kinematics";
 import { A320CEO_CFM56 } from "@/sim/aircraft/profiles/a320ceo-cfm56";
@@ -79,7 +79,7 @@ import type { Command } from "@/sim/content/schema";
 import { flightGameStart, gameAutoflight, gameFdCommands, gameStartPlan, type GameStart } from "@/sim/headless/scenarios";
 import { MS_TO_KT, R2D } from "@/sim/units";
 import { defaultILS } from "@/sim/world/ils";
-import { CALM, parseWindText, windAt, windFrom, windInit, windText, type Turbulence, type WindState } from "@/sim/world/wind";
+import { CALM, parseWindText, windAt, windFrom, windInit, type Turbulence, type WindState } from "@/sim/world/wind";
 
 // The free-flight game flies the A320 of the training session: slats and
 // flaps, gear, speedbrakes, reversers and autobrake.
@@ -144,12 +144,16 @@ function hudOf(
 // Portrait: the PFD's share of the screen height.
 const PFD_SHARE = 0.59;
 // Phone portrait (the Figma redesign): the PFD gives the ECAM strip the
-// bottom of its share, so the pedestal below it is all controls: the
-// thrust quadrant full height on the left; on the right a wide sidestick
-// panel over the speedbrake, flaps and gear levers in a row (decided 16 Nov
-// 2026, the user, from a sketch on a screenshot: the stick up by the
-// displays, the levers under it at the foot of the screen).
+// bottom of its share, so the pedestal is all controls: the thrust
+// quadrant full height on the left; on the right a wide sidestick panel
+// over the speedbrake, flaps and gear levers in a row (decided 16 Nov 2026,
+// the user, from a sketch on a screenshot: the stick up by the displays,
+// the levers under it). The ECAM strip lies at the foot of the screen,
+// under the controls, and the cockpit is shorter by PHONE_VIEW_GAIN of the
+// height, which the windshield takes (decided 18 Nov 2026, the user, from
+// a screenshot).
 const PHONE_PFD_SHARE = 0.515;
+const PHONE_VIEW_GAIN = 0.05;
 const PHONE_THRUST_W = 0.31; // of the width
 const PHONE_THRUST_H = 0.92; // of the pedestal height, stretched to it
 const PHONE_LEVERS_H = 0.45; // the lever row, of the pedestal height
@@ -174,7 +178,7 @@ const TABLET_PFD_SHARE_W = 0.48;
 const PAD = 4;
 const LIGHTS_GAP = 3; // between the L/G placard and the LDG GEAR lights
 const BEZEL = 5; // margin round the ECAM strip
-// Portrait: a slim bar over the PFD holds the runway, the wind and the game
+// Portrait: a slim bar over the PFD holds the page dots and the game
 // buttons (sound, reset, close), so the instruments show only the
 // aircraft; it lies over the windshield's sky, so each sits on a dark
 // capsule (BarCapsule). In landscape, where height is short, the buttons
@@ -183,7 +187,6 @@ const BAR_H = 40;
 const BAR_H_TABLET = 48;
 const BAR_BUTTON = 30;
 const BAR_BUTTON_TABLET = 36;
-const BAR_NARROW = 390; // a window narrower than most iPhones (the SE and the mini are 375 pt)
 // The ND (with its EFIS knobs under it) takes the PFD's place, and back, at
 // a swipe across the display (decided 7 Nov 2026, the user: a swipe either
 // way, no button), sliding in from the side the finger left; page dots
@@ -210,8 +213,9 @@ const SIDE_BY_SIDE_MIN = 360;
 // less HOME_RESERVE.
 const WINDSHIELD_SHARE = 0.2;
 const WINDSHIELD_LANDSCAPE = 0.24;
-// The strip the home indicator lies in stays pedestal plate, clear of the
-// controls: a thumb landing there would start the system's swipe home.
+// The strip the home indicator lies in stays clear of the controls (on a
+// phone the black under the ECAM strip, on an iPad pedestal plate): a thumb
+// landing there would start the system's swipe home.
 const HOME_RESERVE = 14;
 // The ND's first line of text starts this far (its design units) inside
 // its left and right edges: kept below the glareshield's fall.
@@ -223,12 +227,18 @@ const HINT_AFTER_MS = 1500;
 const HINT_FOR_MS = 5000;
 const HINT_BACK_FOR_MS = 5000;
 const NOTICE_GAP = 6; // under the bar
-// Reset and close end the approach. In flight each asks for a second tap
-// within this time (decided 14 Nov 2026, from the design critique: the two
-// sit side by side and a slip of the thumb ended the approach); on the
-// ground and after a crash they act at once.
+// Reset and close end the approach. In flight each asks first (decided 14
+// Nov 2026, from the design critique: the two sit side by side and a slip
+// of the thumb ended the approach); on the ground and after a crash they
+// act at once. In the app the question is a native alert, the game paused
+// under it (decided 18 Nov 2026, the user: "Exit to menu" and "Cancel"); on
+// the web, which has none, a second tap within CONFIRM_MS.
 const CONFIRM_MS = 3500;
 const ASKING = { reset: "Tap again to restart the approach", close: "Tap again to leave the approach" } as const;
+const ALERT = {
+  reset: { title: "Restart the approach?", confirm: "Restart approach" },
+  close: { title: "Leave the approach?", confirm: "Exit to menu" },
+} as const;
 // Under the bar's text and buttons, over the windshield's sky.
 const BAR_SHADE = {
   [Platform.OS === "web" ? "backgroundImage" : "experimental_backgroundImage"]:
@@ -379,7 +389,10 @@ export default function FlightGameScreen() {
   const frameCountRef = useRef(0);
   const soundCountRef = useRef(0);
   const [muted, setMuted] = useState(false);
-  const { update: updateSound, reset: resetSound, beep } = useGameSound(AIRCRAFT, muted);
+  // While reset or close asks in a native alert: the simulation stops, and
+  // its sound with it.
+  const [paused, setPaused] = useState(false);
+  const { update: updateSound, reset: resetSound, beep } = useGameSound(AIRCRAFT, muted || paused);
   useEffect(() => {
     if (count === null) return;
     beep(count === 0);
@@ -556,7 +569,7 @@ export default function FlightGameScreen() {
       },
       [live]
     ),
-    flying
+    flying && !paused
   );
 
   useEffect(() => {
@@ -606,7 +619,7 @@ export default function FlightGameScreen() {
     [router, landing]
   );
   const onToggleSound = useCallback(() => setMuted((m) => !m), []);
-  // The button waiting for its second tap (CONFIRM_MS).
+  // The web's button waiting for its second tap (CONFIRM_MS).
   const [asking, setAsking] = useState<keyof typeof ASKING | null>(null);
   useEffect(() => {
     if (!asking) return;
@@ -614,20 +627,44 @@ export default function FlightGameScreen() {
     const t = setTimeout(() => setAsking(null), CONFIRM_MS);
     return () => clearTimeout(t);
   }, [asking]);
-  const onResetPress = useCallback(() => {
-    const s = stateRef.current;
-    if (s.onGround || s.crashed || asking === "reset") {
-      setAsking(null);
-      onReset();
-    } else setAsking("reset");
-  }, [asking, onReset]);
-  const onClosePress = useCallback(() => {
-    const s = stateRef.current;
-    if (s.onGround || s.crashed || asking === "close") {
-      setAsking(null);
-      onClose();
-    } else setAsking("close");
-  }, [asking, onClose]);
+  // Reset or close: at once on the ground or after a crash; in flight,
+  // asked first, in a native alert with the game paused (on the web, a
+  // second tap).
+  const confirm = useCallback(
+    (what: keyof typeof ASKING, act: () => void) => {
+      const s = stateRef.current;
+      if (s.onGround || s.crashed || asking === what) {
+        setAsking(null);
+        act();
+        return;
+      }
+      if (Platform.OS === "web") {
+        setAsking(what);
+        return;
+      }
+      const a = ALERT[what];
+      setPaused(true);
+      Alert.alert(
+        a.title,
+        undefined,
+        [
+          { text: "Cancel", style: "cancel", onPress: () => setPaused(false) },
+          {
+            text: a.confirm,
+            style: "destructive",
+            onPress: () => {
+              setPaused(false);
+              act();
+            },
+          },
+        ],
+        { cancelable: true, onDismiss: () => setPaused(false) }
+      );
+    },
+    [asking]
+  );
+  const onResetPress = useCallback(() => confirm("reset", onReset), [confirm, onReset]);
+  const onClosePress = useCallback(() => confirm("close", onClose), [confirm, onClose]);
   // The first-time hints (hints.ts): a moment into the first approaches,
   // how to reach the ND; on the ND the first time, the way back. Each goes
   // after its time.
@@ -720,16 +757,21 @@ export default function FlightGameScreen() {
   const pfdW = wideL ? lS : isLandscape ? (sideBySide ? sideD : Math.min(H, W * (tablet ? TABLET_PFD_SHARE_W : 0.6))) : W;
   const centreW = sideBySide ? 2 * sideD : pfdW;
   const phone = !isLandscape && !tablet;
+  // Phone portrait: the windshield's extra height, and the height left for
+  // the cockpit, which the shares below are of.
+  const gain = phone ? Math.round(H * PHONE_VIEW_GAIN) : 0;
+  const cockpitH = H - gain;
   // The PFD's share before the windshield takes its part of it.
   const baseH = isLandscape
     ? sideBySide
       ? sideD
       : H
-    : Math.round(tablet ? Math.min(W, H * TABLET_PFD_SHARE) : H * (phone ? PHONE_PFD_SHARE : PFD_SHARE));
-  const winH = isLandscape
+    : Math.round(tablet ? Math.min(W, H * TABLET_PFD_SHARE) : cockpitH * (phone ? PHONE_PFD_SHARE : PFD_SHARE));
+  const winPart = isLandscape
     ? Math.round(sideBySide ? Math.min(H - sideD, centreW / 3) : H * WINDSHIELD_LANDSCAPE)
     : Math.round(baseH * WINDSHIELD_SHARE);
-  const pfdH = wideL ? lPfdH : isLandscape && sideBySide ? sideD : baseH - winH;
+  const winH = winPart + gain;
+  const pfdH = wideL ? lPfdH : isLandscape && sideBySide ? sideD : baseH - winPart;
   const ctrlH = isLandscape ? H : H - baseH;
   const leftW = Math.round(isLandscape ? (W - centreW) * 0.6 : W * 0.53);
   const rightW = (isLandscape ? W - centreW : W) - leftW;
@@ -752,8 +794,8 @@ export default function FlightGameScreen() {
   const stickZoneH = ctrlH - topH;
   const stickSize = Math.max(80, Math.min(rightW - 2 * PAD, stickZoneH - 2 * PAD));
 
-  const bandH = Math.round(H * PFD_SHARE) - baseH;
-  const phoneCtrlH = H - baseH - bandH;
+  const bandH = Math.round(cockpitH * PFD_SHARE) - baseH;
+  const phoneCtrlH = cockpitH - baseH - bandH;
   const phoneThrW = Math.round(W * PHONE_THRUST_W);
   const phoneRightW = W - phoneThrW;
   const colW = Math.floor(phoneRightW / 3);
@@ -872,25 +914,12 @@ export default function FlightGameScreen() {
       {dots}
     </View>
   );
-  const barWind = windText(start?.wind ?? CALM);
-  // The dots at the screen's centre, between two sides of equal width; on a
-  // narrow phone the text is a point smaller, so the longest wind
-  // ("360/25G40") fits its side with room to spare.
-  const barFont = W < BAR_NARROW ? 12 : 13;
+  // The dots at the screen's centre, between two sides of equal width: the
+  // left one empty (the runway and the wind were there until 18 Nov 2026,
+  // when the user crossed them out on a screenshot).
   const bar = (
     <View style={[styles.bar, { height: barH }]}>
-      <View style={styles.barSide}>
-        <BarCapsule height={btn} style={styles.barTitle}>
-          <View accessible accessibilityRole="text" accessibilityLabel={`ILS runway ${RUNWAY_ID}, wind ${barWind}`} style={styles.barTitleRow}>
-            <Text style={[styles.barText, styles.barRunway, { fontSize: barFont }]} numberOfLines={1}>
-              ILS {RUNWAY_ID}
-            </Text>
-            <Text style={[styles.barText, { fontSize: barFont }]} numberOfLines={1}>
-              {barWind}
-            </Text>
-          </View>
-        </BarCapsule>
-      </View>
+      <View style={styles.barSide} />
       {dots && <BarCapsule height={btn}>{dots}</BarCapsule>}
       <View style={[styles.barSide, styles.barEnd]}>{buttons}</View>
     </View>
@@ -902,12 +931,13 @@ export default function FlightGameScreen() {
   ) : hint !== null && hint.to !== display && !sideBySide ? (
     <SwipeHint key={hint.to} to={hint.to} />
   ) : null;
+  // The controls under the PFD, the ECAM strip under them at the foot of the
+  // screen; its black runs on down the home indicator's reserve, so the
+  // strip, which takes no touches, lies between the controls and the
+  // system's swipe home.
   const phonePedestal = (
     <>
-      <View style={[styles.band, { height: bandH }]}>
-        <EcamStrip width={W - 2 * BEZEL} height={bandH - 2 * BEZEL} data={hud.panel} gearLights />
-      </View>
-      <View style={[styles.row, styles.pedestal, styles.divider]}>
+      <View style={[styles.row, styles.plateRow, styles.divider, { height: phoneCtrlH }]}>
         <View style={{ width: phoneThrW, padding: PAD }}>
           <ThrustLever
             key={`thr${controlsKey}`}
@@ -960,6 +990,9 @@ export default function FlightGameScreen() {
           </View>
         </View>
         <View pointerEvents="none" style={[styles.shade, SHADE]} />
+      </View>
+      <View style={[styles.band, styles.foot]}>
+        <EcamStrip width={W - 2 * BEZEL} height={bandH - 2 * BEZEL} data={hud.panel} gearLights />
       </View>
     </>
   );
@@ -1285,6 +1318,12 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: POSTER_PLATE,
   },
+  plateRow: {
+    backgroundColor: POSTER_PLATE,
+  },
+  foot: {
+    flex: 1, // the ECAM strip, then black down the home indicator's reserve
+  },
   divider: {
     borderTopWidth: 1,
     borderTopColor: "#2a3138",
@@ -1319,26 +1358,6 @@ const styles = StyleSheet.create({
   },
   barEnd: {
     justifyContent: "flex-end",
-  },
-  barTitle: {
-    flexShrink: 1,
-    marginLeft: 5, // as the buttons' edge is from the right
-    paddingHorizontal: 9,
-  },
-  barTitleRow: {
-    flexShrink: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  barText: {
-    flexShrink: 1,
-    color: UI.text,
-    fontFamily: PFD_FONT,
-  },
-  barRunway: {
-    flexShrink: 0, // the wind gives way first
-    color: COLORS.cyan,
   },
   notice: {
     position: "absolute",

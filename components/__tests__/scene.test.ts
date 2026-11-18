@@ -16,11 +16,12 @@ import { gameStartPlan } from "../../sim/headless/scenarios";
 import { defaultILS } from "../../sim/world/ils";
 
 // A phone in portrait (393 pt wide, a 59 pt status bar): the window runs
-// from under the game's bar to the glareshield's level part.
+// from under the game's bar to the glareshield's level part (the layout of
+// 18 Nov 2026, the cockpit shorter and the window taller).
 const W = 393;
-const H = 289;
+const H = 316;
 const TOP = 99;
-const SILL: Sill = { y: 229.4, x0: 71.9, x1: 321.1, slope: 0.82, drop: 58.8 };
+const SILL: Sill = { y: 259.6, x0: 78, x1: 315, slope: 0.82, drop: 55.9 };
 const NOSE = noseLine(W, TOP, SILL.y);
 
 type Rect = { x: number; y: number; half: number; alpha: number };
@@ -200,19 +201,21 @@ describe("the windshield's framing", () => {
     });
   }
 
-  it("puts the nose a little under the window's top in portrait, well above it in landscape", () => {
+  it("puts the nose under the window's top in portrait, well above it in landscape", () => {
     const [portrait, landscape] = WINDOWS.map((win) => win.top - noseLine(win.w, win.top, win.sill.y));
-    assert.ok(portrait < -10 && portrait > -17, `portrait: ${portrait} pt`); // 1.8° under
+    assert.ok(portrait < -38 && portrait > -48, `portrait: ${portrait} pt`); // 5.6° under
     assert.ok(landscape > 70 && landscape < 85, `landscape: ${landscape} pt`); // 5° above
   });
 
-  it("shows sky in the window on the glideslope in portrait: the horizon a sixth of the way down", () => {
-    // On the glideslope at 1,500 ft, pitch 1° (TestFlight 1.8.0, 18 Nov 2026).
+  it("shows sky in the window on the glideslope in portrait: the horizon almost a third of the way down", () => {
+    // On the glideslope at 1,500 ft, pitch 1° (TestFlight 1.8.0, 18 Nov 2026:
+    // a sixth of the way down was too little sky, then "the camera a tiny
+    // bit lower").
     const win = WINDOWS[0];
     const pose = { ...onGlidePath(1500), pitchDeg: 1 };
     const { cam, proj } = projector(win.w, noseLine(win.w, win.top, win.sill.y), pose);
     const far = proj(cam(pose.northM + 100_000 * Math.cos((pose.headingDeg * Math.PI) / 180), pose.eastM + 100_000 * Math.sin((pose.headingDeg * Math.PI) / 180), 0));
     const down = (far.y - win.top) / (win.sill.y - win.top);
-    assert.ok(down > 0.12 && down < 0.25, `the horizon ${(down * 100).toFixed(0)} % down the window`);
+    assert.ok(down > 0.28 && down < 0.4, `the horizon ${(down * 100).toFixed(0)} % down the window`);
   });
 });

@@ -4,8 +4,8 @@ import { useFocusEffect, useRouter } from "expo-router";
 
 import { HOME, HOME_CARD, SPACING } from "@/components/flightgame/theme";
 import { landingBestStore } from "@/components/flightgame/landing/best";
-import { startParams, type SetupChoices } from "@/components/flightgame/setup/choices";
-import { savedChoices } from "@/components/flightgame/setup/saved";
+import { DEFAULT_CHOICES, startParams, type SetupChoices } from "@/components/flightgame/setup/choices";
+import { savedChoices, saveChoices } from "@/components/flightgame/setup/saved";
 import ApproachCard from "@/components/home/ApproachCard";
 import DetentSheet from "@/components/home/DetentSheet";
 import { QUIZ_LENGTH } from "@/components/tasksharing/deck";
@@ -55,7 +55,13 @@ export default function HomeTab() {
     >
       <ApproachCard
         saved={saved}
-        onFly={() => saved && router.push({ pathname: "/flightgame/play", params: startParams(saved) })}
+        onFly={() => {
+          // The first time, the defaults: saved, so the card shows them as
+          // the last approach from then on.
+          const c = saved ?? DEFAULT_CHOICES;
+          if (!saved) saveChoices(c);
+          router.push({ pathname: "/flightgame/play", params: startParams(c) });
+        }}
         onSetup={() => router.push("/setup")}
       />
 

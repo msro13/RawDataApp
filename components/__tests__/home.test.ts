@@ -7,7 +7,8 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { DETENTS, detentTops, rubberBand, snapIndex } from "../home/detents";
-import { glideslopeFt, INTERCEPT_NM, PAD, profileFt, profileView } from "../home/profileView";
+import { glideslopeFt, INTERCEPT_NM, PAD, profileFt, profileView, RANGE_NM } from "../home/profileView";
+import { gameStartPlan } from "../../sim/headless/scenarios";
 
 const W = 353;
 const H = 162;
@@ -48,8 +49,9 @@ describe("Home's approach profile", () => {
     assert.ok(v.cloudY !== null && v.cloudY < v.groundY && v.cloudY > v.path[0].y); // the aircraft is in the cloud
   });
 
-  it("joining at an angle: level from the start, lower, to the glideslope where it joins", () => {
-    // 5 NM, 20°: it joins the localizer at 3.1 NM, so it starts at about 1,030 ft.
+  it("joining at an angle: level from the start, lower, to the glideslope where the game meets it", () => {
+    // 5 NM, 20°: it joins the localizer at 3.1 NM and meets the glideslope
+    // 10 s later, at 2.7 NM, so it starts at about 900 ft.
     const v = profileView({ dist: 5, angle: 20, ceilingFt: null }, W, H);
     const straight = profileView({ dist: 5, ceilingFt: null }, W, H);
     assert.equal(v.path.length, 3);
@@ -57,6 +59,10 @@ describe("Home's approach profile", () => {
     assert.equal(v.path[0].y, v.path[1].y); // level
     assert.ok(v.path[0].y > straight.path[0].y); // lower than on the glideslope
     assert.equal(straight.path.length, 2);
+    const plan = gameStartPlan({ distNm: 5, angleDeg: 20, side: "R" });
+    const x = (nm: number) => PAD.left + (W - PAD.left - PAD.right) * (1 - nm / RANGE_NM);
+    assert.ok(Math.abs(v.path[1].x - x(plan.captureNm)) < 1e-6, "where the game meets the glideslope");
+    assert.ok(plan.captureNm < plan.joinNm);
   });
 
   it("keeps everything in the box at the sliders' ends", () => {

@@ -4,7 +4,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { startParams, type SetupChoices } from "@/components/flightgame/setup/choices";
 import { savedChoices } from "@/components/flightgame/setup/saved";
 import { whereShort } from "@/components/flightgame/setup/describe";
-import { ceilingText, TURBULENCE } from "@/components/flightgame/setup/weather";
+import { ceilingText, turbulenceText } from "@/components/flightgame/setup/weather";
 import { ActionCard, Card, Row, SectionLabel } from "@/components/tester/Cards";
 import Sheet from "@/components/tester/Sheet";
 import { windText } from "@/sim/world/wind";
@@ -33,9 +33,9 @@ export default function ApproachTab() {
               first
               icon="replay"
               title="Fly it again"
-              detail={`${whereShort(saved)}\n${saved.wind.speedKt > 0 ? windText(saved.wind) : "Calm"} · ${
-                TURBULENCE.find((t) => t.value === saved.turbulence)?.label ?? ""
-              } turbulence · ${ceilingText(saved.ceilingFt)}`}
+              detail={`${whereShort(saved)}\n${saved.wind.speedKt > 0 ? windText(saved.wind) : "Calm"} · ${turbulenceText(
+                saved.turbulence
+              ).toLowerCase()} · ${ceilingText(saved.ceilingFt)}`}
               onPress={() => router.push({ pathname: "/flightgame/play", params: startParams(saved) })}
             />
           </Card>

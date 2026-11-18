@@ -3,7 +3,8 @@
 // approach is in words, drawn from the side on an inset instrument
 // (profileView.ts), and the buttons that fly it. With a setup saved it is
 // the last approach, flown again in one tap; before the first, Setup's
-// defaults and the way into Setup.
+// defaults (3 NM straight in, calm, clear), flown at once with "Fly now"
+// (decided 18 Nov 2026, the user), or Setup.
 import React, { useState } from "react";
 import { StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
@@ -11,7 +12,7 @@ import { MaterialIcons } from "@expo/vector-icons";
 import { alpha, COLORS, HOME_CARD, PFD_FONT, PFD_FONT_BOLD, SPACING } from "@/components/flightgame/theme";
 import { DEFAULT_CHOICES, type SetupChoices } from "@/components/flightgame/setup/choices";
 import { RUNWAY_ID, whereShort } from "@/components/flightgame/setup/describe";
-import { ceilingText, TURBULENCE } from "@/components/flightgame/setup/weather";
+import { ceilingText, turbulenceText } from "@/components/flightgame/setup/weather";
 import { CardButton, gradientOf } from "@/components/tester/Cards";
 import { windText } from "@/sim/world/wind";
 
@@ -27,30 +28,26 @@ export default function ApproachCard({
   onSetup,
 }: {
   saved: SetupChoices | null;
-  onFly: () => void; // the saved approach, again
+  onFly: () => void; // the saved approach again, or the defaults
   onSetup: () => void;
 }) {
   const c = saved ?? DEFAULT_CHOICES;
-  const turbulence = TURBULENCE.find((t) => t.value === c.turbulence)?.label ?? "No";
   return (
     <View style={[styles.card, gradientOf(HOME_CARD.approach)]}>
       <Text style={styles.kicker}>{saved ? "LAST APPROACH" : `A320 · ILS ${RUNWAY_ID} · FLOWN BY HAND`}</Text>
-      <Text style={styles.title}>{saved ? whereShort(c) : "Fly"}</Text>
+      <Text style={styles.title}>{whereShort(c)}</Text>
       <Text style={styles.detail}>
-        {saved
-          ? [`${turbulence} turbulence`, ...ceilingText(c.ceilingFt).split(", ")].map(unbroken).join(" · ")
-          : "Choose the distance, the wind and the ceiling in three steps."}
+        {[turbulenceText(c.turbulence), ...ceilingText(c.ceilingFt).split(", ")].map(unbroken).join(" · ")}
       </Text>
       <Profile choices={c} />
       <View style={styles.buttons}>
-        {saved ? (
-          <>
-            <CardButton strong icon="flight-land" label="Fly it again" onPress={onFly} />
-            <CardButton icon="tune" label="Setup" onPress={onSetup} />
-          </>
-        ) : (
-          <CardButton strong icon="tune" label="Set up an approach" onPress={onSetup} />
-        )}
+        <CardButton
+          strong
+          icon={saved ? "flight-land" : "flight-takeoff"}
+          label={saved ? "Fly it again" : "Fly now"}
+          onPress={onFly}
+        />
+        <CardButton icon="tune" label="Setup" onPress={onSetup} />
       </View>
     </View>
   );

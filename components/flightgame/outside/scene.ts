@@ -57,10 +57,13 @@ export const LOOK_DOWN_DEG = 5;
 export const RUNWAY_NEAR_DEG = 5;
 export const RUNWAY_FAR_DEG = 9;
 // Its middle this far down the window, from its top edge to the
-// glareshield's level part: half way (a third until 18 Nov 2026, when the
-// user found too much ground and too little sky on the glideslope).
-export const RUNWAY_AT = 1 / 2;
-const EDGE_PT = 4; // the band's near end at least this far under the window's top
+// glareshield's level part: a little over half way, as from eyes a little
+// lower over the glareshield (a third until 18 Nov 2026, when the user found
+// too much ground and too little sky on the glideslope; then a half, and
+// the same day "the camera a tiny bit lower": 0.58, the most that still
+// shows ten rows of approach lights at the CAT I minima).
+export const RUNWAY_AT = 0.58;
+const EDGE_PT = 4; // the band's ends at least this far inside the window's top and foot
 const EYE_M = 4; // the pilots' eyes above heightFt without the aircraft's geometry (estimate)
 const NEAR_M = 1;
 export const RWY_LEN = 3000;
@@ -200,22 +203,24 @@ export const focalOf = (w: number) => w / 2 / Math.tan((H_FOV_DEG / 2) * D2R);
 // part, or the canvas's foot). The camera is raised over the glareshield
 // until the runway's band over the approach (RUNWAY_NEAR_DEG to
 // RUNWAY_FAR_DEG below the nose) has its middle RUNWAY_AT of the way down
-// the window, but not so far that its near end goes under the game's bar
-// (decided 17 Nov 2026, the user: level at 3,000 ft the runway could not
-// be seen, "move the camera slightly up", portrait and landscape; 18 Nov
-// 2026, the user: on the glideslope a little less ground, more sky). In
-// landscape the window is 4.6° deep and the horizon of level flight was
-// behind the glareshield: the nose is now 5° above the window's top, the
-// near end's limit holding it. In portrait the window is 17° deep: the
-// nose 1.8° below its top, so on the glideslope the horizon shows a sixth
-// of the way down.
+// the window, but not so far that its far end goes behind the glareshield,
+// nor its near end under the game's bar, which wins (decided 17 Nov 2026,
+// the user: level at 3,000 ft the runway could not be seen, "move the
+// camera slightly up", portrait and landscape; 18 Nov 2026, the user: on
+// the glideslope less ground, more sky, then the camera "a tiny bit lower"
+// with a taller window over the phone's displays). In landscape the window
+// is 4.6° deep and the horizon of level flight was behind the glareshield:
+// the nose is 5° above the window's top, the far end's limit holding it. In
+// a phone's portrait window, 21° deep, the nose is 5.6° below its top, so
+// on the glideslope the horizon shows almost a third of the way down.
 export function noseLine(w: number, top: number, bottom: number): number {
   const f = focalOf(w);
   // How far below the nose's line a direction this far below the nose shows.
   const at = (deg: number) => f * (Math.tan(LOOK_DOWN_DEG * D2R) + Math.tan((deg - LOOK_DOWN_DEG) * D2R));
   const middle = top + RUNWAY_AT * Math.max(0, bottom - top) - at((RUNWAY_NEAR_DEG + RUNWAY_FAR_DEG) / 2);
+  const farEnd = bottom - EDGE_PT - at(RUNWAY_FAR_DEG);
   const nearEnd = top + EDGE_PT - at(RUNWAY_NEAR_DEG);
-  return Math.max(middle, nearEnd);
+  return Math.max(Math.min(middle, farEnd), nearEnd);
 }
 
 // The windshield's camera on a canvas w wide, the nose pointing at `nose`

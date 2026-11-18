@@ -37,8 +37,10 @@ export const DIST_MIN = 2;
 export const DIST_MAX = 15;
 export const ANGLE_STEP = 5;
 
+// A first approach (decided 18 Nov 2026, the user: Home's "Fly now"): 3 NM
+// straight in, calm, no cloud.
 export const DEFAULT_CHOICES: SetupChoices = {
-  dist: 10,
+  dist: 3,
   angle: 0,
   side: "R",
   wind: DEFAULT_WIND_SETTING,
