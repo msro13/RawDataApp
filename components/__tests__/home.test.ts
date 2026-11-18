@@ -6,6 +6,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import { DETENTS, detentTops, rubberBand, snapIndex } from "../home/detents";
 import { glideslopeFt, INTERCEPT_NM, PAD, profileFt, profileView } from "../home/profileView";
 
 const W = 353;
@@ -69,5 +70,39 @@ describe("Home's approach profile", () => {
         if (v.cloudY !== null) assert.ok(v.cloudY >= PAD.top && v.cloudY <= v.groundY);
       }
     }
+  });
+});
+
+// Home's sheet (components/home/detents.ts): its two heights and where
+// a drag leaves it. An iPhone 15 Pro's page: 852 pt, insets 59 and 34.
+describe("Home's sheet", () => {
+  const { tops, full } = detentTops(852, 59, 34);
+  const [top, low] = tops;
+
+  it("rests full or low: two heights, the user's choice", () => {
+    assert.deepEqual(DETENTS, ["full", "low"]);
+    assert.equal(top, full);
+    assert.equal(top, 67); // under the status bar
+    assert.equal(low, 852 - 250 - 34); // its title and greeting over the tab bar
+  });
+
+  it("goes to the other height from a quarter of the way, unless flung back", () => {
+    const gap = low - top;
+    assert.equal(snapIndex(tops, top, top + 0.2 * gap, 0), 0); // a fifth: back up
+    assert.equal(snapIndex(tops, top, top + 0.3 * gap, 0), 1); // over a quarter: down
+    assert.equal(snapIndex(tops, top, top + 0.3 * gap, -800), 0); // flung back up
+    assert.equal(snapIndex(tops, low, low - 0.3 * gap, 0), 0); // up from low
+    assert.equal(snapIndex(tops, low, low - 0.1 * gap, 0), 1);
+  });
+
+  it("follows a fling: a short quick flick is enough", () => {
+    assert.equal(snapIndex(tops, top, top + 40, 1500), 1);
+    assert.equal(snapIndex(tops, low, low - 40, -1500), 0);
+  });
+
+  it("follows a drag less and less past either end", () => {
+    assert.equal(rubberBand(300, top, low), 300);
+    assert.ok(rubberBand(top - 100, top, low) > top - 100 && rubberBand(top - 100, top, low) < top);
+    assert.ok(rubberBand(low + 100, top, low) < low + 100 && rubberBand(low + 100, top, low) > low);
   });
 });

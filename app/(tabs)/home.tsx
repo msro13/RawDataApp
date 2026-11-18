@@ -44,14 +44,15 @@ export default function HomeTab() {
           <CircleButton initials={initialsOf(profile.username)} label="Profile" onPress={() => router.push("/profile")} />
         ) : null
       }
+      peek={
+        profile ? (
+          <View style={styles.hello}>
+            <Text style={styles.name}>Hi, {profile.username}</Text>
+            <Text style={styles.seat}>{seatLine(profile)} · Beta tester</Text>
+          </View>
+        ) : null
+      }
     >
-      {profile && (
-        <View style={styles.hello}>
-          <Text style={styles.name}>Hi, {profile.username}</Text>
-          <Text style={styles.seat}>{seatLine(profile)} · Beta tester</Text>
-        </View>
-      )}
-
       <ApproachCard
         saved={saved}
         onFly={() => saved && router.push({ pathname: "/flightgame/play", params: startParams(saved) })}
