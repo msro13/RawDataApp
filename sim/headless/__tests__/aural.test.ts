@@ -152,10 +152,12 @@ describe("flight game aural alerts", () => {
     assert.deepEqual(hear(...up).phrases, []);
   });
 
-  it("PITCH PITCH at 10° of pitch in the flare, once", () => {
-    const flare = hear(...descent(45, 20, -300, { theta: 8 * D2R }), ...descent(20, 10, -300, { theta: 10.5 * D2R }));
-    assert.equal(flare.phrases.filter((p) => p === "PITCH PITCH").length, 1, flare.phrases.join(" "));
-    assert.ok(!hear(...descent(80, 55, -300, { theta: 11 * D2R })).phrases.includes("PITCH PITCH"), "not above 50 ft");
+  it("no PITCH PITCH and no GLIDESLOPE (removed 18 Nov 2026, the user)", () => {
+    const flare = hear(...descent(45, 20, -300, { theta: 8 * D2R }), ...descent(20, 10, -300, { theta: 11 * D2R }));
+    assert.ok(!flare.phrases.some((p) => (p as string) === "PITCH PITCH"), flare.phrases.join(" "));
+    // Low on the glideslope with the gear down: nothing, soft or hard.
+    assert.deepEqual(hear([at(600, { dotsLow: 1.5 }), 6]).phrases, []);
+    assert.deepEqual(hear([at(250, { dotsLow: 2.5 }), 3]).phrases, []);
   });
 
   it("each callout once per descent; climbing back above it re-arms it", () => {
@@ -188,18 +190,6 @@ describe("flight game aural alerts", () => {
     assert.deepEqual(hear([at(400, up), 3]).phrases, ["TOO LOW GEAR", "TOO LOW GEAR"]);
     assert.deepEqual(hear([at(600, up), 3]).phrases, []);
     assert.deepEqual(hear([at(400, { ...up, gearDown: true, gearPos: 1 }), 3]).phrases, []);
-  });
-
-  it("mode 5: GLIDESLOPE soft past 1.3 dots low, hard and faster below 300 ft past 2 dots", () => {
-    assert.deepEqual(hear([at(600, { dotsLow: 0.8 }), 6]).phrases, []);
-    const soft = hear([at(600, { dotsLow: 1.5 }), 6]);
-    assert.ok(soft.said.length >= 2 && soft.said.every((x) => x.phrase === "GLIDESLOPE" && x.soft), JSON.stringify(soft.said));
-    const hard = hear([at(250, { dotsLow: 2.5 }), 3]);
-    assert.equal(hard.said.length, 3);
-    assert.ok(hard.said.every((x) => x.phrase === "GLIDESLOPE" && !x.soft));
-    // Only with the gear down.
-    const gearUp = { gearDown: false, gearPos: 0, dotsLow: 1.5, casKt: 200 };
-    assert.deepEqual(hear([at(600, gearUp), 6]).phrases, []);
   });
 
   it("SPEED SPEED SPEED every 5 s while the energy is low", () => {

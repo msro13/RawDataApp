@@ -6,8 +6,10 @@ import { debriefOfEntry, sameSetup, shortResult } from "@/components/flightgame/
 import { useApproachLog } from "@/components/flightgame/debrief/logStore";
 import { HOME, HOME_CARD, SPACING } from "@/components/flightgame/theme";
 import { landingBestStore } from "@/components/flightgame/landing/best";
-import { startParams, type SetupChoices } from "@/components/flightgame/setup/choices";
-import { savedChoices } from "@/components/flightgame/setup/saved";
+import { historySummary } from "@/components/flightgame/landing/history";
+import { landingHistoryStore } from "@/components/flightgame/landing/historyStore";
+import { DEFAULT_CHOICES, startParams, type SetupChoices } from "@/components/flightgame/setup/choices";
+import { savedChoices, saveChoices } from "@/components/flightgame/setup/saved";
 import ApproachCard from "@/components/home/ApproachCard";
 import DetentSheet from "@/components/home/DetentSheet";
 import { QUIZ_LENGTH } from "@/components/tasksharing/deck";
@@ -23,7 +25,8 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
 
 // The dashboard's first page (redesigned 16 Nov 2026): the next approach
 // drawn on its card and flown in one tap, the two short games (a landing,
-// the Task Sharing quiz) side by side, then the procedures and the feedback.
+// the Task Sharing quiz) side by side, Statistics and Flight phases under
+// them (18 Nov 2026, the user), then the procedures and the feedback.
 // A sheet over the airport, dragged between three heights, its cards in
 // Flighty's colours (18 Nov 2026, the user).
 export default function HomeTab() {
@@ -34,6 +37,7 @@ export default function HomeTab() {
   const practices = runs.length - quizzes.length;
   const bestQuiz = quizzes.length ? Math.max(...quizzes.map(pct)) : null;
   const landingBest = landingBestStore.use();
+  const landings = historySummary(landingHistoryStore.use() ?? []);
   const [saved, setSaved] = useState<SetupChoices | null>(null);
   // Setup may have changed the choices meanwhile.
   useFocusEffect(useCallback(() => setSaved(savedChoices()), []));
@@ -65,7 +69,13 @@ export default function HomeTab() {
       <ApproachCard
         saved={saved}
         last={last}
-        onFly={() => saved && router.push({ pathname: "/flightgame/play", params: startParams(saved) })}
+        onFly={() => {
+          // The first time, the defaults: saved, so the card shows them as
+          // the last approach from then on.
+          const c = saved ?? DEFAULT_CHOICES;
+          if (!saved) saveChoices(c);
+          router.push({ pathname: "/flightgame/play", params: startParams(c) });
+        }}
         onSetup={() => router.push("/setup")}
       />
 
@@ -85,17 +95,31 @@ export default function HomeTab() {
           onPress={() => router.push("/tasksharing/quiz")}
         />
       </Tiles>
+      <Tiles>
+        <Tile
+          icon="bar-chart"
+          look={HOME_CARD.statistics}
+          title="Statistics"
+          detail={
+            landings.best === null
+              ? "Every landing, scored"
+              : `${count(landings.count, "landing", "landings")} · Best ${landings.best}`
+          }
+          onPress={() => router.push("/statistics")}
+        />
+        <Tile
+          icon="groups"
+          look={HOME_CARD.flightPhases}
+          title="Flight phases"
+          detail="Who does what, as CM1 and CM2"
+          onPress={() => router.push("/tasksharing")}
+        />
+      </Tiles>
 
       <SectionLabel>Procedures</SectionLabel>
       <Card>
         <Row
           first
-          icon="groups"
-          title="Flight phases"
-          detail="Who does what, as CM1 and CM2"
-          onPress={() => router.push("/tasksharing")}
-        />
-        <Row
           icon="insights"
           title="Progress"
           detail={

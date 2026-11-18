@@ -8,13 +8,27 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { clampWind, DEFAULT_CHOICES, parseChoices, serializeChoices, startParams } from "../flightgame/setup/choices";
-import { ceilingText, ceilingWeather, CEILINGS, parseCeiling } from "../flightgame/setup/weather";
+import { ceilingText, ceilingWeather, CEILINGS, parseCeiling, turbulenceText } from "../flightgame/setup/weather";
 import { whereShort } from "../flightgame/setup/describe";
 
 describe("Setup's choices", () => {
   it("round-trip through the saved text", () => {
     const c = { ...DEFAULT_CHOICES, dist: 7, angle: 45, side: "L" as const, wind: { fromDeg: 130, speedKt: 15, gustKt: 25 }, ceilingFt: 200 };
     assert.deepEqual(parseChoices(serializeChoices(c)), c);
+    assert.deepEqual(parseChoices(serializeChoices(DEFAULT_CHOICES)), DEFAULT_CHOICES);
+  });
+
+  it("start a first approach 3 NM straight in, calm and clear (Home's Fly now)", () => {
+    assert.equal(whereShort(DEFAULT_CHOICES), "3 NM, straight in");
+    assert.equal(DEFAULT_CHOICES.wind.speedKt, 0);
+    assert.equal(DEFAULT_CHOICES.turbulence, "NONE");
+    assert.equal(DEFAULT_CHOICES.ceilingFt, null);
+    const p = startParams(DEFAULT_CHOICES);
+    assert.equal(p.wind, "CALM");
+    assert.equal(p.turb, "NONE");
+    assert.equal(p.ceil, "none");
+    assert.equal(turbulenceText(DEFAULT_CHOICES.turbulence), "No turbulence");
+    assert.equal(turbulenceText("LIGHT"), "Light turbulence");
   });
 
   it("read a version 1 save: preset wind and visibility, a distance beyond the new 15 NM", () => {

@@ -362,8 +362,27 @@ export function approachStep(
 const r1 = (v: number) => Math.round(v * 10) / 10;
 const r2 = (v: number) => Math.round(v * 100) / 100;
 
-export function approachFacts(r: ApproachRecord): ApproachFacts | null {
-  if (!r.due) return null;
+// Once the approach has ended (`due`), what the debrief shows.
+export const approachFacts = (r: ApproachRecord): ApproachFacts | null => (r.due ? factsOf(r, r.due) : null);
+
+// Left before its debrief was due (the game closed or restarted), how the
+// approach was ending: a crash, a touchdown, a go-around (one begun after
+// a touchdown counts, as a touch and go); null when it had not ended (left
+// on final). Kept all the same, as the landing game's history keeps a
+// landing left before its report.
+export function outcomeSoFar(r: ApproachRecord): Outcome | null {
+  if (r.due) return r.due;
+  if (r.crashT !== null) return "crash";
+  const tdT = r.landing.tdT;
+  if (r.goAround && (tdT === null || r.goAround.t > tdT)) return "go-around";
+  return tdT !== null ? "landed" : null;
+}
+export function approachFactsSoFar(r: ApproachRecord): ApproachFacts | null {
+  const outcome = outcomeSoFar(r);
+  return outcome ? factsOf(r, outcome) : null;
+}
+
+function factsOf(r: ApproachRecord, outcome: Outcome): ApproachFacts {
   const td = r.landing.touchdown;
   const g = r.gate;
   const callouts: Partial<Record<Callout, CalloutFacts>> = {};
@@ -373,7 +392,7 @@ export function approachFacts(r: ApproachRecord): ApproachFacts | null {
   }
   return {
     v: 1,
-    outcome: r.due,
+    outcome,
     gateFt: r.gateFt,
     dhFt: r.dhFt,
     ceilingFt: r.ceilingFt,

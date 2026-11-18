@@ -40,11 +40,9 @@ const VOICES: Record<Phrase, number> = {
   RETARD: require("@/assets/sound/v_retard.wav"),
   "HUNDRED ABOVE": require("@/assets/sound/v_hundred_above.wav"),
   MINIMUM: require("@/assets/sound/v_minimum.wav"),
-  "PITCH PITCH": require("@/assets/sound/v_pitch_pitch.wav"),
   "SINK RATE": require("@/assets/sound/v_sink_rate.wav"),
   "PULL UP": require("@/assets/sound/v_pull_up.wav"),
   "TOO LOW GEAR": require("@/assets/sound/v_too_low_gear.wav"),
-  GLIDESLOPE: require("@/assets/sound/v_glideslope.wav"),
   "SPEED SPEED SPEED": require("@/assets/sound/v_speed.wav"),
 };
 const TOUCHDOWN = require("@/assets/sound/touchdown.wav");
@@ -55,14 +53,12 @@ const COUNT_GO = require("@/assets/sound/count_go.wav");
 const CRC = require("@/assets/sound/crc.wav");
 
 // The most urgent first: the EGPWS, low energy, then the FWC's synthetic
-// voice in the A32NX's order (PITCH PITCH, RETARD, the minimum, heights).
+// voice in the A32NX's order (RETARD, the minimum, heights).
 const PRIORITY: Record<Phrase, number> = {
   "PULL UP": 0,
   "SINK RATE": 1,
   "TOO LOW GEAR": 2,
   "SPEED SPEED SPEED": 3,
-  GLIDESLOPE: 4,
-  "PITCH PITCH": 5,
   "20 RETARD": 6,
   RETARD: 7,
   "HUNDRED ABOVE": 8,
@@ -88,7 +84,6 @@ export class GameSound {
   private readonly ctx: AudioContext;
   private readonly master: GainNode;
   private readonly voice: GainNode;
-  private readonly voiceSoft: GainNode; // the GLIDESLOPE soft alert
   private readonly touchdownBus: GainNode;
   private readonly gearBus: GainNode;
   private readonly chime: GainNode;
@@ -105,7 +100,6 @@ export class GameSound {
     this.ctx = new AudioContext();
     this.master = this.bus(MASTER);
     this.voice = this.bus(1, this.master);
-    this.voiceSoft = this.bus(0.45, this.master);
     this.touchdownBus = this.bus(1, this.master);
     this.gearBus = this.bus(0.5, this.master);
     this.chime = this.bus(0.5, this.master);
@@ -211,7 +205,7 @@ export class GameSound {
     const next = this.queue.reduce((a, b) => (PRIORITY[b.phrase] < PRIORITY[a.phrase] ? b : a));
     this.queue.splice(this.queue.indexOf(next), 1);
     const at = Math.max(now, this.voiceFreeAt);
-    this.voiceFreeAt = at + this.play(VOICES[next.phrase], next.soft ? this.voiceSoft : this.voice, at) + GAP_S;
+    this.voiceFreeAt = at + this.play(VOICES[next.phrase], this.voice, at) + GAP_S;
   }
 
   private setChime(on: boolean, now: number): void {

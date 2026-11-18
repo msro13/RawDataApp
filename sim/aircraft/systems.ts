@@ -6,6 +6,7 @@ import { DETENT } from "./engines";
 import type { Inputs } from "./integrator";
 import { FLAPS_LEVER_CONF, type AircraftProfile, type AutobrakeMode } from "./profile";
 import type { AircraftState } from "./state";
+import { PHYS } from "../units";
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -39,6 +40,19 @@ export type SystemsContext = {
   // α-prot, α-floor or levers beyond MCT: the speedbrakes retract.
   speedbrakeInhibit: boolean;
 };
+
+// The DECEL light in the armed mode's pushbutton: on the ground after the
+// touchdown, decelerating at 80 % of the mode's rate or more (LO 1.7 and
+// MED 3 m/s²; MAX all the friction there is), whatever does the braking.
+// General A320 knowledge (FCOM DSC-32-30), to check.
+export const DECEL_SHARE = 0.8;
+export function autobrakeDecelLit(p: AircraftProfile, s: AircraftState): boolean {
+  const br = p.brakes;
+  if (!br || s.autobrake === "OFF" || !s.onGround || !s.landed) return false;
+  const rate =
+    s.autobrake === "LO" ? br.autobrakeDecel.LO : s.autobrake === "MED" ? br.autobrakeDecel.MED : br.muMax * PHYS.g;
+  return -s.vDot >= DECEL_SHARE * rate;
+}
 
 // Everything stowed, clean, gear down.
 export const SYSTEMS_DEFAULT: Systems = {
@@ -185,7 +199,14 @@ export function systemsStep(
 
   // Autobrake: a new selection arms it; pedals or the ground spoilers
   // retracting disarm it. It brakes once the ground spoilers have been out
-  // for the mode's delay.
+  // for the mode's delay. A press of a mode's pushbutton (autobrakePb)
+  // disarms that mode when it is the armed one (FCOM LIM-32 p.1080), and
+  // otherwise arms it.
+  // The game's rule (autobrakeAtTouchdown; decided 18 Nov 2026, the user:
+  // the autobrake on every landing): the delay runs from the touchdown,
+  // with or without the ground spoilers and whatever the thrust levers do;
+  // it disarms with its pushbutton, or with the levers at FLX/MCT or TOGA on
+  // the ground (a touch and go: no braking against take-off thrust).
   const br = p.brakes;
   let autobrakeSel: AutobrakeMode = s.autobrakeSel;
   let autobrake: AutobrakeMode = "OFF";
@@ -194,16 +215,26 @@ export function systemsStep(
   if (br) {
     autobrakeSel = i.autobrake ?? s.autobrakeSel;
     autobrake = autobrakeSel !== s.autobrakeSel ? autobrakeSel : s.autobrake;
+    if (i.autobrakePb) {
+      autobrake = autobrake === i.autobrakePb ? "OFF" : i.autobrakePb;
+      autobrakeSel = autobrake;
+    }
     if (ctx.onGround && (i.brakes ?? 0) > br.pedalDisarm) autobrake = "OFF";
-    if (s.autobrakeTimer > 0 && !extend) autobrake = "OFF";
-    autobrakeTimer = extend ? s.autobrakeTimer + dt : 0;
+    const atTouchdown = !!i.autobrakeAtTouchdown;
+    const rolling = atTouchdown ? ctx.onGround && s.landed : extend;
+    if (atTouchdown) {
+      if (rolling && ctx.lever >= p.leverMct - DETENT) autobrake = "OFF";
+    } else if (s.autobrakeTimer > 0 && !extend) {
+      autobrake = "OFF";
+    }
+    autobrakeTimer = rolling ? s.autobrakeTimer + dt : 0;
     const delay =
       autobrake === "LO"
         ? br.autobrakeDelayS.LO
         : autobrake === "MED"
           ? br.autobrakeDelayS.MED
           : 0;
-    autobrakeActive = autobrake !== "OFF" && extend && autobrakeTimer >= delay;
+    autobrakeActive = autobrake !== "OFF" && rolling && autobrakeTimer >= delay;
   }
 
   // FLEX: set on the ground; in flight it is lost once the levers leave the

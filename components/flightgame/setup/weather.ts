@@ -22,7 +22,9 @@ export const DEFAULT_WIND = 2; // a typical day: 060/12
 // gusts, each a slider): from 010 to 360 in tens, 0 to 40 kt, gusts up to
 // 20 kt above the wind.
 export const WIND_LIMITS = { dirStep: 10, maxKt: 40, maxGustKt: 20 } as const;
-export const DEFAULT_WIND_SETTING: WindSetting = { fromDeg: 60, speedKt: 12 };
+// Calm by default (decided 18 Nov 2026, the user; it was 060/12), in the
+// form the sliders read it back (clampWind: no direction 000).
+export const DEFAULT_WIND_SETTING: WindSetting = { fromDeg: 360, speedKt: 0 };
 // The A320's limits the setup warns about (FCOM LIM): a 10 kt tailwind at
 // landing, 38 kt of demonstrated crosswind (gusts included).
 export const TAILWIND_LIMIT_KT = 10;
@@ -94,7 +96,13 @@ export const TURBULENCE: { value: Turbulence; label: string }[] = [
   { value: "LIGHT", label: "Light" },
   { value: "MODERATE", label: "Moderate" },
 ];
-export const DEFAULT_TURBULENCE: Turbulence = "LIGHT";
+export const DEFAULT_TURBULENCE: Turbulence = "NONE"; // calm air (light until 18 Nov 2026)
+
+// "No turbulence", "Light turbulence", "Moderate turbulence".
+export function turbulenceText(t: Turbulence): string {
+  const label = TURBULENCE.find((x) => x.value === t)?.label ?? "None";
+  return `${t === "NONE" ? "No" : label} turbulence`;
+}
 
 // The visibility and the cloud base for the windshield's outside view
 // (decided 7 Nov 2026): a clear day, haze under a 1,000 ft base, the CAT I

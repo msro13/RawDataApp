@@ -65,6 +65,18 @@ export const EFIS = {
   barOff: "#8f959d",
 };
 
+// The AUTO BRK pushbuttons in the ECAM strip, as on the user's picture of
+// the A320's panel (18 Nov 2026): yellow legends and frames, black faces,
+// DECEL light green and ON light blue when lit, the same faint when not.
+export const AUTOBRK = {
+  legend: "#e9c25b",
+  face: "#0b0c0e",
+  faceEdge: "#2e343c",
+  decel: "#a9ec62",
+  on: "#5ab4f2",
+  unlit: 0.13, // the opacity of an unlit legend
+};
+
 // The tester's onboarding and the tabbed dashboard (Home, Fly, Procedures,
 // Profile): iOS's dark system colours, the content on a rounded sheet over
 // black (decided 12 Nov 2026, the user, from a screenshot of a dark app
@@ -118,6 +130,21 @@ export const HOME_CARD = {
     gradient: "linear-gradient(160deg, #eceafc 0%, #cdc8f0 100%)",
     text: "#1a1f5c",
     text2: "rgba(26, 31, 92, 0.75)",
+    light: true, // a pale card: its icon on a white well
+  },
+  // Home's second row (18 Nov 2026, the user): Statistics and Flight phases.
+  statistics: {
+    color: "#0f4f4a",
+    gradient: "linear-gradient(135deg, #138078 0%, #0f4f4a 55%, #0a312e 100%)",
+    text: "#ffffff",
+    text2: "rgba(204, 245, 238, 0.86)",
+  },
+  flightPhases: {
+    color: "#f0b544",
+    gradient: "linear-gradient(160deg, #fbd57a 0%, #eea93a 100%)",
+    text: "#3a2304",
+    text2: "rgba(58, 35, 4, 0.78)",
+    light: true,
   },
   button: "rgba(255, 255, 255, 0.12)",
   buttonPressed: "rgba(255, 255, 255, 0.24)",

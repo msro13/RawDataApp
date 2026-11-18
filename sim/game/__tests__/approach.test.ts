@@ -14,12 +14,14 @@ import { D2R } from "../../units";
 import { CALM } from "../../world/wind";
 import {
   approachFacts,
+  approachFactsSoFar,
   approachInit,
   approachStep,
   debriefOf,
   excess,
   gateFor,
   isStable,
+  outcomeSoFar,
   type ApproachFacts,
   type ApproachRecord,
   type GateFacts,
@@ -238,6 +240,22 @@ describe("approach debrief: the callouts' timing", () => {
     r = hold(r, -10, 5);
     assert.equal(r.callouts.BANK?.count, 2);
     assert.ok(Math.abs(r.callouts.BANK!.worst - 12) < 0.5, "the worst stays the worst");
+  });
+
+  it("left before its debrief was due: kept as it was ending, or not at all on final", () => {
+    const r = hold(hold(approachInit(c, base, { ceilingFt: null }), 0, 1), 9, 4);
+    assert.equal(r.due, null);
+    assert.equal(approachFacts(r), null);
+    assert.equal(outcomeSoFar(r), null, "still on final");
+    assert.equal(approachFactsSoFar(r), null);
+    const landed = { ...r, landing: { ...r.landing, tdT: r.t, touchdown: { sinkFpm: 150, distM: 400, centreM: 0, casKt: 132, vappKt: 136, pitchDeg: 5, bankDeg: 0, floatS: 7, leversIdle: true, crashed: false } } };
+    assert.equal(approachFactsSoFar(landed)?.outcome, "landed");
+    assert.equal(approachFactsSoFar(landed)?.callouts.BANK?.count, 1);
+    const ga = { ...r, goAround: { t: r.t, fromFt: 600, lowestFt: 580, captured: false } };
+    assert.equal(outcomeSoFar(ga), "go-around");
+    assert.equal(outcomeSoFar({ ...landed, goAround: { t: r.t + 3, fromFt: 0, lowestFt: 0, captured: false } }), "go-around", "a touch and go");
+    assert.equal(outcomeSoFar({ ...landed, goAround: { t: r.t - 3, fromFt: 30, lowestFt: 0, captured: false } }), "landed", "TOGA, then down all the same");
+    assert.equal(outcomeSoFar({ ...r, crashT: r.t, crash: "HARD LANDING" }), "crash");
   });
 
   it("started under the gate: nothing to check there, the callouts from the start", () => {

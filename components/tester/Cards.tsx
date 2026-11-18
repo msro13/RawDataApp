@@ -77,7 +77,7 @@ export function ActionCard({ icon, title, detail, onPress }: { icon: Icon; title
 // A Flighty-style card's look (theme.ts HOME_CARD): its gradient over its
 // mean colour (React Native draws the gradient with
 // experimental_backgroundImage, the web with background-image).
-type CardLook = (typeof HOME_CARD)[keyof Pick<typeof HOME_CARD, "approach" | "challenge" | "taskSharing">];
+type CardLook = { color: string; gradient: string; text: string; text2: string; light?: boolean };
 export const gradientOf = (look: CardLook) =>
   ({
     backgroundColor: look.color,
@@ -85,8 +85,8 @@ export const gradientOf = (look: CardLook) =>
   }) as ViewStyle;
 
 // Half the page's width: one thing to do, with its icon, name and a line
-// about it (Home's Challenge and Task Sharing), on a card in one of
-// Flighty's looks. Two go in a `Tiles` row.
+// about it (Home's Challenge, Task Sharing, Statistics and Flight phases),
+// on a card in one of Flighty's looks. Two go in a `Tiles` row.
 export function Tile({
   icon,
   look,
@@ -100,7 +100,7 @@ export function Tile({
   detail: string;
   onPress: () => void;
 }) {
-  const light = look === HOME_CARD.taskSharing;
+  const light = look.light === true;
   return (
     <Pressable
       onPress={onPress}

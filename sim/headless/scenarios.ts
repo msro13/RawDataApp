@@ -42,6 +42,12 @@ export function apprCorKt(headwindKt: number): number {
 export const INTERCEPT_LEAD_NM = 3;
 export const INTERCEPT_LEAD_SHARE = 0.4;
 
+// Joining at an angle, the aircraft meets the localizer first and the
+// glideslope this long after, flying level under it (decided 18 Nov 2026,
+// the user: it started at the glideslope's height where it joined, so the
+// two came together as it turned onto final).
+export const GS_AFTER_LOC_S = 10;
+
 // Where a start is, NM: it starts distNm from the threshold (as the DME
 // reads; decided 18 Nov 2026, the user: chosen 5 NM, it started at 7.7 NM,
 // as the distance was where it joined the localizer); joining at an angle,
@@ -115,6 +121,7 @@ export type GameStartPlan = {
   onGlideslope: boolean; // established on the localizer and glideslope
   joinNm: number; // where it joins the localizer, from the threshold (distNm straight in)
   leadNm: number; // along its track to there
+  captureNm: number; // where its level flight meets the glideslope, from the threshold (distNm on it)
   // The mean wind at the start (the ND's), and the tower wind's components
   // on the runway (positive: headwind, from the right).
   windFromDeg: number;
@@ -125,13 +132,17 @@ export type GameStartPlan = {
 
 // The aircraft for a start: on the extended centreline at the chosen
 // distance, or at that distance on a track that joins at the chosen angle
-// closer in (interceptGeometry). Height is 3,000 ft or the glideslope's at
-// the intercept point, whichever is lower: established on the glideslope it descends on
-// it, otherwise it flies level to the intercept. In a wind it starts as a
-// pilot would have it: heading into the wind so the track is the planned
-// one, on the glideslope over the ground, at the managed speed (in CONF FULL
-// VAPP with the wind correction, plus the ground speed mini's increment for
-// the stronger wind aloft).
+// closer in (interceptGeometry). Straight in, its height is 3,000 ft or the
+// glideslope's where it starts, whichever is lower: established on the
+// glideslope it descends on it, otherwise it flies level to the intercept.
+// Joining at an angle it flies level at 3,000 ft or the glideslope's height
+// GS_AFTER_LOC_S inside the point where it joins the localizer, at its
+// speed along the course (the managed speed for its configuration, less the
+// tower's headwind), whichever is lower. In a wind it starts as a pilot
+// would have it: heading into the wind so the track is the planned one, on
+// the glideslope over the ground, at the managed speed (in CONF FULL VAPP
+// with the wind correction, plus the ground speed mini's increment for the
+// stronger wind aloft).
 export function gameStartPlan(start: GameStart): GameStartPlan {
   const p = A320CEO_CFM56;
   const ils = defaultILS;
@@ -143,13 +154,22 @@ export function gameStartPlan(start: GameStart): GameStartPlan {
   const lead = leadNm * NM_TO_M;
   const ix = ils.thresholdX_m - Math.cos(course) * joinNm * NM_TO_M;
   const iy = ils.thresholdY_m - Math.sin(course) * joinNm * NM_TO_M;
-  const gsFt =
-    (joinNm * NM_TO_M * Math.tan(ils.glidePathDeg * D2R) + ils.tch_m + ils.thresholdElevation_m) * M_TO_FT;
-  const altFt = Math.round(Math.min(p.initAltFt, gsFt));
-  const onGlideslope = gsFt < p.initAltFt && start.angleDeg === 0;
+  const slope = Math.tan(ils.glidePathDeg * D2R);
+  const glideslopeFt = (nm: number) => (nm * NM_TO_M * slope + ils.tch_m + ils.thresholdElevation_m) * M_TO_FT;
   const { conf, gearDown } = configFor(start.distNm);
   const wind = start.wind && start.wind.speedKt > 0 ? start.wind : undefined;
   const tower = wind ? windComponents(wind.fromDeg, wind.speedKt, course * R2D) : { headKt: 0, crossKt: 0 };
+  let meetNm = joinNm;
+  if (start.angleDeg > 0) {
+    const joinFt = Math.min(p.initAltFt, glideslopeFt(joinNm));
+    const tasMs = casToTas(targetSpeedKt(conf, gearDown, joinFt, tower.headKt) / MS_TO_KT, joinFt * FT_TO_M);
+    meetNm = joinNm - ((tasMs * MS_TO_KT - tower.headKt) * GS_AFTER_LOC_S) / 3600;
+  }
+  const gsFt = glideslopeFt(meetNm);
+  const altFt = Math.round(Math.min(p.initAltFt, gsFt));
+  const onGlideslope = gsFt < p.initAltFt && start.angleDeg === 0;
+  // Where the glideslope meets the game's 3,000 ft.
+  const levelNm = (p.initAltFt * FT_TO_M - ils.tch_m - ils.thresholdElevation_m) / slope / NM_TO_M;
   const mean = wind ? meanWind(wind, altFt - ils.thresholdElevation_m * M_TO_FT) : { fromDeg: 0, speedKt: 0 };
   const headKt = windComponents(mean.fromDeg, mean.speedKt, track * R2D).headKt;
   const casKt = targetSpeedKt(conf, gearDown, altFt, tower.headKt, headKt);
@@ -196,6 +216,7 @@ export function gameStartPlan(start: GameStart): GameStartPlan {
     onGlideslope,
     joinNm,
     leadNm,
+    captureNm: Math.min(meetNm, levelNm),
     windFromDeg: mean.fromDeg,
     windKt: mean.speedKt,
     headwindKt: tower.headKt,
@@ -408,7 +429,7 @@ function gameApproach(o: { id: string; title: string; wind?: WindSetting; seed?:
       prevCas = cas;
       if (s.onGround) {
         const thrust = cas > 70 ? -1 : cas > 20 ? -0.02 : 0;
-        return { stickX: 0, stickY: 0, thrust, flapsLever: flaps, gearDown: true, speedbrakeLever: 0 };
+        return { stickX: 0, stickY: 0, thrust, flapsLever: flaps, gearDown: true, speedbrakeLever: 0, autobrakeAtTouchdown: true };
       }
       const h = heightFt(s) + ilsAntennaUpM(P, s) * M_TO_FT; // the glide path is the ILS antenna's
       const ra = raFt(s); // the flare and the retard on the radio altimeter
@@ -447,6 +468,8 @@ function gameApproach(o: { id: string; title: string; wind?: WindSetting; seed?:
         // Ground spoilers armed with the gear down (SOP p.538).
         spoilersArmed: gear,
         speedbrakeLever,
+        // The game's autobrake: from the touchdown (systems.ts).
+        autobrakeAtTouchdown: true,
         ap: { nz, rollRate: wind ? tracking(s) : -0.5 * s.phi },
       };
     },

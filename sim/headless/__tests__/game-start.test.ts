@@ -63,10 +63,44 @@ describe("flight game start", () => {
       const along = f.along_m / NM_TO_M - p.leadNm * Math.cos(30 / R2D);
       assert.ok(Math.abs(along - p.joinNm) < 1e-6, `joins ${along} NM out`);
       assert.ok(p.joinNm > 7.2 && p.joinNm < 7.5, `joins ${p.joinNm} NM out`);
-      // Level to the intercept, at the glideslope's height there.
-      assert.ok(Math.abs(p.altFt - 2365) < 30, `${p.altFt} ft`);
+      // Level to the intercept, under the glideslope: at its height 10 s
+      // inside the join (2,365 ft at the join itself).
+      assert.ok(Math.abs(p.altFt - 2200) < 30, `${p.altFt} ft`);
       assert.ok(Math.abs(p.state.gamma) < 1e-9, "level to the intercept");
     }
+  });
+
+  it("joining at an angle: the localizer first, the glideslope about 10 s later", () => {
+    for (const [d, a] of [
+      [15, 30],
+      [10, 30],
+      [8, 20],
+      [5, 20],
+      [3, 45],
+      [2, 90],
+    ] as const) {
+      const p = plan(d, a);
+      const what = `${d} NM, ${a}°`;
+      assert.equal(p.onGlideslope, false, what);
+      assert.ok(p.captureNm < p.joinNm, `${what}: meets the glideslope ${p.captureNm} NM out, inside the join at ${p.joinNm}`);
+      // Far out the glideslope comes down to 3,000 ft later still.
+      if (p.altFt === 3000) continue;
+      const s = ((p.joinNm - p.captureNm) * 3600) / p.groundSpeedKt;
+      near(s, 10, 0.5, `${what}: seconds from the localizer to the glideslope`);
+      // At the join it is under the glideslope, which comes down to it.
+      const atJoin = { ...p.state, x: defaultILS.thresholdX_m - Math.cos(defaultILS.runwayCourseRad) * p.joinNm * NM_TO_M, y: defaultILS.thresholdY_m - Math.sin(defaultILS.runwayCourseRad) * p.joinNm * NM_TO_M };
+      const ils = ilsOf(atJoin);
+      assert.ok(ils.gsNorm > 0.1, `${what}: G/S ${ils.gsNorm} at the join (fly up)`);
+    }
+    // Into a headwind the ground speed along the course is lower: the
+    // glideslope is met nearer the join.
+    const calm = plan(8, 20);
+    const head = plan(8, 20, "R", { fromDeg: 90, speedKt: 20 });
+    assert.ok(calm.joinNm - calm.captureNm > head.joinNm - head.captureNm);
+    // Straight in, nothing changes: it starts on the glideslope or meets it
+    // from 3,000 ft.
+    assert.equal(plan(5).captureNm, 5);
+    assert.ok(plan(12).captureNm > 9.2 && plan(12).captureNm < 9.35, `${plan(12).captureNm} NM`);
   });
 
   it("a short final joins on the approach: the lead is 40 % of the distance under 7.5 NM", () => {

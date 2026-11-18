@@ -5,7 +5,7 @@
 // ones flown). Pure: the tests read and write it in Node.
 import type { SetupChoices } from "@/components/flightgame/setup/choices";
 import { whereShort } from "@/components/flightgame/setup/describe";
-import { ceilingText, TURBULENCE, windLabel } from "@/components/flightgame/setup/weather";
+import { ceilingText, turbulenceText, windLabel } from "@/components/flightgame/setup/weather";
 import { CALLOUTS, debriefOf, isStable, type ApproachFacts, type Debrief } from "@/sim/game/approach";
 import type { ConfId } from "@/sim/aircraft/profile";
 import { parseWindText, windText, type Turbulence, type WindSetting } from "@/sim/world/wind";
@@ -192,7 +192,7 @@ export function whenFlown(iso: string, now = new Date()): string {
 export const setupLine = (s: LoggedSetup) =>
   `${whereShort(s)} · ${windLabel(s.wind)} · ${s.ceilingFt === null ? "No ceiling" : `Cloud ${s.ceilingFt.toLocaleString("en-GB")} ft`}`;
 export const setupText = (s: LoggedSetup) =>
-  `${whereShort(s)} · ${windLabel(s.wind)} · ${TURBULENCE.find((t) => t.value === s.turbulence)?.label ?? "No"} turbulence · ${ceilingText(s.ceilingFt)}`;
+  `${whereShort(s)} · ${windLabel(s.wind)} · ${turbulenceText(s.turbulence)} · ${ceilingText(s.ceilingFt)}`;
 
 // The same setup (the stick's sensitivity apart): Home's card shows how
 // its approach went last time only when it is the one flown.

@@ -1,17 +1,20 @@
-// The ECAM strip under the PFD, in place of the E/WD (a real PFD shows none
-// of this): the slats/flaps display, the two N1 dials and the memos, with
-// the L/G GEAR NOT DOWN and OVER SPEED warnings; across the phone's width,
-// the LDG GEAR lights too.
+// The ECAM strip in place of the E/WD (a real PFD shows none of this): the
+// slats/flaps display, the two N1 dials and the AUTO BRK pushbuttons (in
+// the memos' place since 18 Nov 2026, the user), with the L/G GEAR NOT DOWN
+// and OVER SPEED warnings over them while they last; across the phone's
+// width, the LDG GEAR lights too.
 import React from "react";
-import { Platform, StyleSheet, Text, View, type ViewStyle } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from "react-native";
 
 import { GearLights } from "@/components/flightgame/controls/GearLever";
+import { detent } from "@/components/flightgame/haptics";
 import { Poly, sameProps, Seg, tightenDots } from "@/components/flightgame/pfd/prims";
-import { COLORS as C, PFD_FONT as FONT, PFD_FONT_BOLD as FONT_BOLD } from "@/components/flightgame/theme";
+import { alpha, AUTOBRK, COLORS as C, PFD_FONT as FONT, PFD_FONT_BOLD as FONT_BOLD } from "@/components/flightgame/theme";
 import { confId } from "@/sim/aircraft/aero";
 import { idleFor, leverThrust, n1ForFraction, thrustRatings } from "@/sim/aircraft/engines";
 import type { AircraftProfile, AutobrakeMode } from "@/sim/aircraft/profile";
 import type { AircraftState } from "@/sim/aircraft/state";
+import { autobrakeDecelLit } from "@/sim/aircraft/systems";
 import { gearNotDown, type OverspeedLimit } from "@/sim/aircraft/warnings";
 import { M_TO_FT } from "@/sim/units";
 import { isa } from "@/sim/world/atmosphere";
@@ -26,11 +29,8 @@ export type PanelData = {
   flapTarget: number;
   conf: string; // slats/flaps configuration selected
   confMoving: boolean;
-  speedBrake: boolean;
-  spoilersArmed: boolean;
-  groundSpoilers: boolean; // extended
-  autobrake: AutobrakeMode;
-  decel: boolean; // autobrake braking
+  autobrake: AutobrakeMode; // armed: its pushbutton's ON light
+  decel: boolean; // its DECEL light
   gearPos: number;
   gearNotDown: boolean;
   overspeed: OverspeedLimit | null; // the OVER SPEED warning and its limit
@@ -82,11 +82,8 @@ export function panelData(p: AircraftProfile, s: AircraftState, overspeed: Overs
     flapTarget: indexOf(target.flaps, FLAP_STOPS),
     conf: confId(p, s.confTarget),
     confMoving: s.confPos !== s.confTarget,
-    speedBrake: s.speedbrakePos > 0.01,
-    spoilersArmed: s.spoilersArmed,
-    groundSpoilers: s.groundSpoilerPos > 0,
     autobrake: s.autobrake,
-    decel: s.autobrakeActive,
+    decel: autobrakeDecelLit(p, s),
     gearPos: s.gearPos,
     gearNotDown: gearNotDown(p, s, -s.z * M_TO_FT),
     overspeed,
@@ -295,7 +292,8 @@ function dotted(label: string, value: string, font: number, width: number): stri
   return textWidth(one.length, font) <= width ? one : `${label}\n${value.padStart(n - 1, ".")}`;
 }
 
-function Memos({ data, font, width }: { data: PanelData; font: number; width: number }) {
+// The red warnings over the AUTO BRK pushbuttons while they last.
+function Warnings({ data, font, width }: { data: PanelData; font: number; width: number }) {
   const line = { fontSize: font, lineHeight: font * 1.32 };
   // The warning on one line if it fits, otherwise split evenly in two.
   const warning = textWidth(17, font) <= width ? "L/G GEAR NOT DOWN" : "L/G GEAR\nNOT DOWN";
@@ -309,19 +307,140 @@ function Memos({ data, font, width }: { data: PanelData; font: number; width: nu
         </>
       )}
       {data.gearNotDown && <Text style={[styles.memo, line, { color: C.red }]}>{warning}</Text>}
-      {data.speedBrake && <Text style={[styles.memo, line, { color: C.green }]}>SPEED BRK</Text>}
-      {data.spoilersArmed && !data.groundSpoilers && (
-        <Text style={[styles.memo, line, { color: C.green }]}>GND SPLRS ARMED</Text>
-      )}
-      {data.groundSpoilers && <Text style={[styles.memo, line, { color: C.green }]}>GND SPLRS</Text>}
-      {data.autobrake !== "OFF" && (
-        <Text style={[styles.memo, line]}>
-          <Text style={{ color: C.green }}>AUTO BRK {data.autobrake} </Text>
-          {data.decel && <Text style={{ color: C.green }}>DECEL</Text>}
-        </Text>
-      )}
     </View>
   );
+}
+
+// --- AUTO BRK ----------------------------------------------------------------
+
+type PbMode = Exclude<AutobrakeMode, "OFF">;
+const PB_MODES: PbMode[] = ["LO", "MED", "MAX"];
+// The pushbuttons' column at its narrowest.
+const AUTOBRK_MIN_W = 88;
+
+// The AUTO BRK pushbuttons (decided 18 Nov 2026, the user, from a picture
+// of the A320's panel): LO and MED in one frame, MAX in its own, their
+// legends above; each a black face with DECEL over a boxed ON. ON lights
+// in the armed mode's button, DECEL on the ground while the aircraft
+// decelerates at 80 % of its rate (sim/aircraft/systems.ts). A press arms
+// the mode, or disarms it when it is the armed one. Each button's touch
+// runs the strip's whole height.
+function AutobrakePanel({
+  width,
+  height,
+  data,
+  onPress,
+}: {
+  width: number;
+  height: number;
+  data: PanelData;
+  onPress?: (mode: PbMode) => void;
+}) {
+  const border = 1;
+  const pad = 2; // inside each frame
+  const gap = 3; // LO to MED
+  const frameGap = clamp(width * 0.06, 4, 12);
+  const label = clamp(height * 0.21, 6.5, 11);
+  const labelH = Math.ceil(label * 1.15);
+  // The AUTO BRK caption over them where the strip is tall (an iPad).
+  const caption = height >= 64 ? label : 0;
+  const captionH = caption ? Math.ceil(caption * 1.3) : 0;
+  // As wide as the column allows, but no wider than a button's shape (on
+  // an iPad's long strip they sit in the middle of their column).
+  const roomW = Math.max(12, (width - gap - frameGap - 4 * border - 4 * pad) / 3);
+  const unitH = Math.max(12, Math.min(roomW * 0.95, height - captionH - labelH - 2 * border - 2 * pad));
+  const unitW = Math.min(roomW, unitH * 1.7);
+  const font = Math.min(unitW * 0.26, unitH * 0.27);
+  const slopTop = captionH + labelH + border + pad + 4;
+  const slopBottom = Math.max(4, height - captionH - labelH - 2 * border - 2 * pad - unitH) + 6;
+  const unit = (mode: PbMode, i: number) => {
+    const on = data.autobrake === mode;
+    const decel = on && data.decel;
+    return (
+      <Pressable
+        key={mode}
+        onPress={() => {
+          detent();
+          onPress?.(mode);
+        }}
+        disabled={!onPress}
+        hitSlop={{ top: slopTop, bottom: slopBottom, left: i === 1 ? gap / 2 : frameGap / 2, right: i === 0 ? gap / 2 : frameGap / 2 }}
+        accessibilityRole="switch"
+        accessibilityLabel={`Auto brake ${mode}`}
+        accessibilityState={{ checked: on }}
+        style={({ pressed }) => [
+          styles.pb,
+          { width: unitW, height: unitH, borderRadius: Math.max(1.5, unitW * 0.06), transform: [{ scale: pressed ? 0.94 : 1 }] },
+        ]}
+      >
+        <Text style={[styles.pbText, { fontSize: font, lineHeight: font * 1.15, color: decel ? AUTOBRK.decel : alpha(AUTOBRK.decel, AUTOBRK.unlit) }]}>
+          DECEL
+        </Text>
+        <View
+          style={[
+            styles.pbOn,
+            {
+              width: unitW * 0.66,
+              height: font * 1.45,
+              marginTop: unitH * 0.1,
+              borderColor: on ? AUTOBRK.on : alpha(AUTOBRK.on, AUTOBRK.unlit),
+            },
+          ]}
+        >
+          <Text style={[styles.pbText, { fontSize: font, lineHeight: font * 1.25, color: on ? AUTOBRK.on : alpha(AUTOBRK.on, AUTOBRK.unlit) }]}>
+            ON
+          </Text>
+        </View>
+      </Pressable>
+    );
+  };
+  const legend = (mode: PbMode) => (
+    <Text key={mode} style={[styles.pbLegend, { width: unitW, fontSize: label, lineHeight: labelH }]}>
+      {mode}
+    </Text>
+  );
+  const frame = { borderWidth: border, padding: pad, borderRadius: Math.max(2, unitW * 0.14) };
+  return (
+    <View style={{ width, height, justifyContent: "center", alignItems: "center" }}>
+      {caption > 0 && (
+        <Text style={[styles.pbLegend, { width, fontSize: caption, lineHeight: captionH }]}>AUTO BRK</Text>
+      )}
+      <View style={styles.pbRow}>
+        <View>
+          <View style={[styles.pbRow, { gap, paddingHorizontal: border + pad }]}>{PB_MODES.slice(0, 2).map(legend)}</View>
+          <View style={[styles.pbRow, styles.pbFrame, frame, { gap }]}>{PB_MODES.slice(0, 2).map(unit)}</View>
+        </View>
+        <View style={{ marginLeft: frameGap }}>
+          <View style={[styles.pbRow, { paddingHorizontal: border + pad }]}>{legend("MAX")}</View>
+          <View style={[styles.pbRow, styles.pbFrame, frame]}>{unit("MAX", 2)}</View>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+// The AUTO BRK pushbuttons, or the red warnings over them while they last.
+function AutobrakeColumn({
+  width,
+  height,
+  data,
+  onPress,
+}: {
+  width: number;
+  height: number;
+  data: PanelData;
+  onPress?: (mode: PbMode) => void;
+}) {
+  if (data.gearNotDown || data.overspeed) {
+    const text = width - 3;
+    const font = clamp((text / 15 - 0.5) / 0.65, 7, 10);
+    return (
+      <View style={[styles.memos, { width, height }]}>
+        <Warnings data={data} font={font} width={text} />
+      </View>
+    );
+  }
+  return <AutobrakePanel width={width} height={height} data={data} onPress={onPress} />;
 }
 
 // --- The strip ---------------------------------------------------------------
@@ -332,11 +451,13 @@ function Strip({
   data,
   memos = true,
   gearLights = false,
+  onAutobrake,
 }: {
   width: number;
   height: number;
   data: PanelData;
-  memos?: boolean; // the memo column, where there is room for it
+  memos?: boolean; // the AUTO BRK column, where there is room for it
+  onAutobrake?: (mode: PbMode) => void;
   // The full-width strip: flaps, the LDG GEAR lights, the memos, then N1 at
   // the right.
   gearLights?: boolean;
@@ -344,23 +465,29 @@ function Strip({
   const pad = 4;
   const innerH = height - 2 * pad;
   if (gearLights) {
-    const flapsW = clamp(width * 0.22, 72, 104);
-    const lightsW = clamp(width * 0.17, 60, 76);
-    const dialW = clamp((width * 0.26 - 14) / 2, 38, 56);
+    // On a taller strip (an iPad's) the displays grow with it.
+    let flapsW = clamp(width * 0.22, 72, Math.max(104, innerH * 1.9));
+    let lightsW = clamp(width * 0.17, 60, Math.max(76, innerH * 1.3));
+    const dialW = clamp((width * 0.26 - 14) / 2, 38, Math.max(56, innerH * 0.95));
     const n1W = dialW * 2 + 14;
+    // A narrow strip (a phone in landscape) keeps room for the AUTO BRK
+    // pushbuttons: the LDG GEAR lights give way (the gear lever shows the
+    // gear too) and the flaps display narrows.
+    if (width - 2 * pad - flapsW - lightsW - n1W - DIVIDER - 4 < AUTOBRK_MIN_W) {
+      lightsW = 0;
+      flapsW = clamp(width - 2 * pad - n1W - DIVIDER - 4 - AUTOBRK_MIN_W, 60, flapsW);
+    }
     const memoW = width - 2 * pad - flapsW - lightsW - n1W - DIVIDER - 4;
-    const memoText = memoW - 3;
-    const memoFont = clamp((memoText / 15 - 0.5) / 0.65, 7, 10);
     return (
       <View style={[styles.strip, DISPLAY, { width, height, padding: pad }]}>
         <FlapsDisplay w={flapsW} h={innerH} data={data} />
-        <View style={[styles.lights, { width: lightsW }]}>
-          <GearLights width={lightsW - 4} gearPos={data.gearPos} />
-        </View>
+        {lightsW > 0 && (
+          <View style={[styles.lights, { width: lightsW }]}>
+            <GearLights width={lightsW - 4} gearPos={data.gearPos} />
+          </View>
+        )}
         <View style={styles.divider} />
-        <View style={[styles.memos, { width: memoW }]}>
-          <Memos data={data} font={memoFont} width={memoText} />
-        </View>
+        <AutobrakeColumn width={memoW} height={innerH} data={data} onPress={onAutobrake} />
         <View style={[styles.n1, { width: n1W, marginLeft: 4 }]}>
           <Dial w={dialW} n1={data.n1Pct} tla={data.tlaN1Pct} reverser={data.reverser} />
           <View style={styles.n1Label}>
@@ -378,9 +505,6 @@ function Strip({
     : Math.min(64, (width - flapsW - 2 * pad - DIVIDER - 14) / 2);
   const n1W = dialW * 2 + 14;
   const memoW = width - flapsW - n1W - 2 * pad - 2 * DIVIDER;
-  // The longest memo, "GND SPLRS ARMED" (15 characters), fits on one line.
-  const memoText = memoW - 3;
-  const memoFont = clamp((memoText / 15 - 0.5) / 0.65, 7, 10);
   return (
     <View style={[styles.strip, DISPLAY, { width, height, padding: pad }]}>
       <FlapsDisplay w={flapsW} h={innerH} data={data} />
@@ -396,9 +520,7 @@ function Strip({
       {memos && (
         <>
           <View style={styles.divider} />
-          <View style={[styles.memos, { width: memoW }]}>
-            <Memos data={data} font={memoFont} width={memoText} />
-          </View>
+          <AutobrakeColumn width={memoW} height={innerH} data={data} onPress={onAutobrake} />
         </>
       )}
     </View>
@@ -481,6 +603,36 @@ const styles = StyleSheet.create({
   },
   memo: {
     fontFamily: FONT,
+    includeFontPadding: false,
+  },
+  pbRow: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  pbFrame: {
+    borderColor: AUTOBRK.legend,
+  },
+  pb: {
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: AUTOBRK.face,
+    borderWidth: 1,
+    borderColor: AUTOBRK.faceEdge,
+  },
+  pbText: {
+    fontFamily: FONT_BOLD,
+    includeFontPadding: false,
+    textAlign: "center",
+  },
+  pbOn: {
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+  },
+  pbLegend: {
+    color: AUTOBRK.legend,
+    fontFamily: FONT_BOLD,
+    textAlign: "center",
     includeFontPadding: false,
   },
 });

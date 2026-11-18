@@ -2,8 +2,10 @@
 // mode, just a game): 400 ft on the ILS 09 (2 NM until 17 Nov 2026, when
 // the user chose 400 ft), calm and clear, in CONF FULL
 // with the gear down and the autothrust holding VAPP; the player flies the
-// stick, retards at RETARD and lands. 5 s after the touchdown a report
-// gives what the touchdown was like, a score out of 100 and a grade.
+// stick, retards at RETARD and lands. 8 s after the touchdown (5 s until
+// 18 Nov 2026, when the user found it came too soon: the autobrake had
+// barely begun) a report gives what the touchdown was like, a score out of
+// 100 and a grade.
 //
 // Pure TypeScript: the game screen steps the recorder with the flight
 // model; the tests fly it headless.
@@ -23,7 +25,7 @@ import { CALM } from "../world/wind";
 // The 400 callout is not said: it is said coming down into 400–410 ft.
 export const LANDING_START_RA_FT = 400;
 export const LANDING_GAME: GameStart = { distNm: 1.142, angleDeg: 0, side: "R", wind: CALM };
-export const REPORT_AFTER_S = 5; // after the touchdown
+export const REPORT_AFTER_S = 8; // after the touchdown
 
 // On the glideslope at 400 ft, the thrust levers in the CL detent so the
 // autothrust is active.

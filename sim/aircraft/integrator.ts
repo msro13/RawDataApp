@@ -57,6 +57,12 @@ export type Inputs = {
   speedbrakeLever?: number; // 0 RET … 1 FULL
   spoilersArmed?: boolean;
   autobrake?: AutobrakeMode;
+  // A press of an AUTO BRK pushbutton this step: the armed mode's own
+  // disarms it, another arms that mode (systems.ts).
+  autobrakePb?: Exclude<AutobrakeMode, "OFF">;
+  // The flight game's rule: the armed mode brakes after every touchdown,
+  // ground spoilers or not, whatever the thrust levers do (systems.ts).
+  autobrakeAtTouchdown?: boolean;
   brakes?: number; // 0..1, both pedals
   flexFrac?: number; // FLX thrust / TOGA from the FLEX TEMP (set on the ground)
   // Autoflight orders (sim/autoflight). With the autopilot engaged, its load

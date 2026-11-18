@@ -8,7 +8,7 @@ import type { Turbulence, WindSetting } from "@/sim/world/wind";
 import { defaultILS } from "@/sim/world/ils";
 
 import type { SetupChoices } from "./choices";
-import { TURBULENCE, windSummary } from "./weather";
+import { turbulenceText, windSummary } from "./weather";
 
 export const RUNWAY_COURSE_DEG = defaultILS.runwayCourseRad * (180 / Math.PI);
 export const RUNWAY_ID = String(Math.round(RUNWAY_COURSE_DEG / 10)).padStart(2, "0");
@@ -32,8 +32,7 @@ export const planText = (plan: GameStartPlan) =>
 export function weatherText(wind: WindSetting, turbulence: Turbulence, withTurbulence = true): string {
   const w = windSummary(wind, RUNWAY_COURSE_DEG);
   if (!withTurbulence) return w;
-  const name = TURBULENCE.find((t) => t.value === turbulence)?.label.toLowerCase() ?? "no";
-  return `${w} · ${name} turbulence`;
+  return `${w} · ${turbulenceText(turbulence).toLowerCase()}`;
 }
 
 // The start in a few words: "10 NM, straight in"; "8 NM, 30° from the left".
