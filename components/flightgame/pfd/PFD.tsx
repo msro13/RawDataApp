@@ -97,13 +97,14 @@ type Props = {
   compactFma?: boolean;
 };
 
-// The glareshield's edge over the display, in its design units (decided
-// 11 Nov 2026, from the user's sketch): where the game's windshield, lying
-// over the top of the display, stops. Level between x0 and x1 at y, above
-// the compact FMA; either side it falls by `slope` to `bottom` at most,
-// clear of the speed scale's top and target (left) and of the vertical
-// speed scale's top (right) by 10 units or more.
-export const PFD_SILL = { y: 104, x0: 144, x1: 856, slope: 0.82, bottom: 272 };
+// The glareshield's edge over the display, in its design units: where the
+// game's windshield, lying over the top of the display, stops. An arch
+// (outside/sill.ts; decided 18 Nov 2026, the user, from a curve drawn on a
+// screenshot): its top `crown` down, just above the compact FMA's middle
+// column (the FMA's outer columns, and the vertical speed scale's top, are
+// behind it, as drawn), clear of the speed scale's top. In landscape it
+// comes down no lower than `bottom`, where the controls either side begin.
+export const PFD_SILL = { crown: 119, bottom: 272 };
 
 // How the display sits in a box: its scale (pixels a design unit) and the
 // canvas's left edge.

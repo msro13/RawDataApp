@@ -168,4 +168,10 @@ function Gate({ fit }: { fit: ArtFit }) {
 const MARK = "#e2e2e2";
 
 // Memoised: the game screen redraws ten times a second for the displays.
+// The lever's height at a width, when the width limits it.
+export function flapsLeverHeight(width: number): number {
+  const [x0, y0, x1, y1] = ART.frame;
+  return (width * (y1 - y0)) / (x1 - x0);
+}
+
 export default React.memo(FlapsLever);

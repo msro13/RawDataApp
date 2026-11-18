@@ -16,12 +16,13 @@ import { gameStartPlan } from "../../sim/headless/scenarios";
 import { defaultILS } from "../../sim/world/ils";
 
 // A phone in portrait (393 pt wide, a 59 pt status bar): the window runs
-// from under the game's bar to the glareshield's level part (the layout of
-// 18 Nov 2026, the cockpit shorter and the window taller).
+// from under the game's bar to the top of the glareshield's arch (the
+// layout of 18 Nov 2026: the cockpit shorter, the window taller, the arch
+// the user drew).
 const W = 393;
-const H = 316;
+const H = 330;
 const TOP = 99;
-const SILL: Sill = { y: 259.6, x0: 78, x1: 315, slope: 0.82, drop: 55.9 };
+const SILL: Sill = { y: 264.6, cx: 196.5, flat: 0, k: 0.333, drop: 133.2 };
 const NOSE = noseLine(W, TOP, SILL.y);
 
 type Rect = { x: number; y: number; half: number; alpha: number };
@@ -144,10 +145,10 @@ describe("a light's brightness on the display", () => {
 
 // The game's windows on a phone: portrait as above; landscape (852 pt wide,
 // 21 pt for the home indicator), the window from under the game's bar to
-// the glareshield's edge over the PFD, 5° deep at its middle.
+// the top of the glareshield's arch over the PFD, 5° deep.
 const WINDOWS: { name: string; w: number; top: number; sill: Sill }[] = [
   { name: "portrait", w: W, top: TOP, sill: SILL },
-  { name: "landscape", w: 852, top: 40, sill: { y: 113.8, x0: 333.6, x1: 519.4, slope: 0.82, drop: 46.5 } },
+  { name: "landscape", w: 852, top: 40, sill: { y: 119.5, cx: 426.5, flat: 0, k: 0.265, drop: 40.5 } },
 ];
 
 // Where the runway's threshold and its aiming point show from a pose: in
@@ -204,7 +205,7 @@ describe("the windshield's framing", () => {
   it("puts the nose under the window's top in portrait, well above it in landscape", () => {
     const [portrait, landscape] = WINDOWS.map((win) => win.top - noseLine(win.w, win.top, win.sill.y));
     assert.ok(portrait < -38 && portrait > -48, `portrait: ${portrait} pt`); // 5.6° under
-    assert.ok(landscape > 70 && landscape < 85, `landscape: ${landscape} pt`); // 5° above
+    assert.ok(landscape > 62 && landscape < 85, `landscape: ${landscape} pt`); // 4.5° above
   });
 
   it("shows sky in the window on the glideslope in portrait: the horizon almost a third of the way down", () => {

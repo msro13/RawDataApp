@@ -345,8 +345,11 @@ function AutobrakePanel({
   // The AUTO BRK caption over them where the strip is tall (an iPad).
   const caption = height >= 64 ? label : 0;
   const captionH = caption ? Math.ceil(caption * 1.3) : 0;
-  const unitW = Math.max(12, (width - gap - frameGap - 4 * border - 4 * pad) / 3);
-  const unitH = Math.max(12, Math.min(unitW * 0.95, height - captionH - labelH - 2 * border - 2 * pad));
+  // As wide as the column allows, but no wider than a button's shape (on
+  // an iPad's long strip they sit in the middle of their column).
+  const roomW = Math.max(12, (width - gap - frameGap - 4 * border - 4 * pad) / 3);
+  const unitH = Math.max(12, Math.min(roomW * 0.95, height - captionH - labelH - 2 * border - 2 * pad));
+  const unitW = Math.min(roomW, unitH * 1.7);
   const font = Math.min(unitW * 0.26, unitH * 0.27);
   const slopTop = captionH + labelH + border + pad + 4;
   const slopBottom = Math.max(4, height - captionH - labelH - 2 * border - 2 * pad - unitH) + 6;
@@ -398,7 +401,7 @@ function AutobrakePanel({
   );
   const frame = { borderWidth: border, padding: pad, borderRadius: Math.max(2, unitW * 0.14) };
   return (
-    <View style={{ width, height, justifyContent: "center" }}>
+    <View style={{ width, height, justifyContent: "center", alignItems: "center" }}>
       {caption > 0 && (
         <Text style={[styles.pbLegend, { width, fontSize: caption, lineHeight: captionH }]}>AUTO BRK</Text>
       )}
@@ -462,9 +465,10 @@ function Strip({
   const pad = 4;
   const innerH = height - 2 * pad;
   if (gearLights) {
-    let flapsW = clamp(width * 0.22, 72, 104);
-    let lightsW = clamp(width * 0.17, 60, 76);
-    const dialW = clamp((width * 0.26 - 14) / 2, 38, 56);
+    // On a taller strip (an iPad's) the displays grow with it.
+    let flapsW = clamp(width * 0.22, 72, Math.max(104, innerH * 1.9));
+    let lightsW = clamp(width * 0.17, 60, Math.max(76, innerH * 1.3));
+    const dialW = clamp((width * 0.26 - 14) / 2, 38, Math.max(56, innerH * 0.95));
     const n1W = dialW * 2 + 14;
     // A narrow strip (a phone in landscape) keeps room for the AUTO BRK
     // pushbuttons: the LDG GEAR lights give way (the gear lever shows the
