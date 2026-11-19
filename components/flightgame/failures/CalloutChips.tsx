@@ -1,8 +1,9 @@
 // The callout chips (decided 18 Nov 2026, the user: the memory items'
 // callouts made by tapping a chip): when a failure's alert comes, three
 // callouts under the game's bar, the right one among two others; a tap
-// makes it (sim/failures/engine.ts checks it and its time). They go once
-// the right one is tapped or after a few seconds.
+// makes it (sim/failures/engine.ts checks it and its time). One call: they
+// go at the first tap, right or wrong, the debrief saying which (decided 19
+// Nov 2026, the user), or after a few seconds.
 import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";

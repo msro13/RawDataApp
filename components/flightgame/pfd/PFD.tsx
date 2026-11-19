@@ -150,8 +150,15 @@ function Banner({
   );
 }
 
-// A PFD message in the attitude sphere's lower left, as the windshear
-// warnings show: bold, on a dark ground so it reads over the sky.
+// The predictive W/S AHEAD: in the middle of the attitude sphere, just
+// above the aircraft symbol, large and with no box, red for the warning and
+// amber for the caution (decided 19 Nov 2026, the user, from an A320 PFD's
+// photo; it was in the lower left with the reactive WINDSHEAR).
+const WS_AHEAD_Y = CY - 50;
+const WS_AHEAD_SIZE = 40;
+
+// A PFD message in the attitude sphere's lower left, as the reactive
+// windshear warning shows: bold, on a dark ground so it reads over the sky.
 const MSG_X = CX - 148; // left of the radio height under the sphere
 const MSG_Y = 545; // above the game's SPEED SPEED SPEED and the radio height
 const MSG_SIZE = 24;
@@ -289,14 +296,26 @@ export default function PFD({ width, height, data, live, ls = true, leverMct = A
 
         <Shift k={k} dy={dy}>
           {data.stalled && <Banner k={k} y={345} text="STALL" color={COLORS.red} size={40} />}
-          {/* The windshear messages, in the sphere's lower left (DSC-31-40:
-              the FAC's WINDSHEAR before the radar's W/S AHEAD). */}
-          {(data.windshear || data.wsAhead) && (
-            <PfdMessage
-              k={k}
-              text={data.windshear ? "WINDSHEAR" : "W/S AHEAD"}
-              color={data.windshear || data.wsAhead === "RED" ? COLORS.red : COLORS.amber}
-            />
+          {/* The windshear messages (DSC-31-40: the FAC's WINDSHEAR before
+              the radar's W/S AHEAD): the reactive one in the sphere's lower
+              left, the predictive one in its middle. */}
+          {data.windshear ? (
+            <PfdMessage k={k} text="WINDSHEAR" color={COLORS.red} />
+          ) : (
+            data.wsAhead && (
+              <Txt
+                k={k}
+                x={CX}
+                y={WS_AHEAD_Y}
+                size={WS_AHEAD_SIZE}
+                color={data.wsAhead === "RED" ? COLORS.red : COLORS.amber}
+                align="center"
+                bold
+                halo
+              >
+                W/S AHEAD
+              </Txt>
+            )
           )}
           {data.lowEnergy && !data.stalled && <Banner k={k} y={655} text="SPEED SPEED SPEED" color={COLORS.amber} size={30} />}
           {/* Above the radio height's readout where it shows. */}

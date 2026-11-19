@@ -188,6 +188,8 @@ export function tightenDots(text: string, letterSpacing: number, marks = "."): R
 }
 
 // One line of text in the cockpit font, vertically centred on y.
+const HALO = "rgba(0, 0, 0, 0.85)";
+
 export function Txt({
   k,
   x,
@@ -196,6 +198,7 @@ export function Txt({
   color,
   align = "left",
   bold,
+  halo,
   children,
 }: {
   k: number;
@@ -205,6 +208,9 @@ export function Txt({
   color: string;
   align?: "left" | "center" | "right";
   bold?: boolean;
+  // A dark rim round the letters, for text drawn straight over the
+  // attitude sphere's sky and ground.
+  halo?: boolean;
   children: string;
 }) {
   // Generous box: B612 Mono advances 0.635 em per character.
@@ -227,6 +233,7 @@ export function Txt({
         color,
         textAlign: align,
         includeFontPadding: false,
+        ...(halo && { textShadowColor: HALO, textShadowOffset: { width: 0, height: 0 }, textShadowRadius: Math.max(1.5, 4 * k) }),
       }}
     >
       {tightenDots(children, -0.1 * size * k)}

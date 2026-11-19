@@ -452,8 +452,12 @@ export default function FlightGameScreen() {
   const tapsRef = useRef<CalloutId[]>([]);
   const [chips, setChips] = useState<CalloutId[] | null>(null);
   const chipsKeyRef = useRef("");
+  // One call: the chips go at once (the step that takes the tap ends them
+  // too; their key is left as it is, so a step before it does not bring
+  // them back).
   const onCallout = useCallback((id: CalloutId) => {
     tapsRef.current.push(id);
+    setChips(null);
   }, []);
   // The failure's debrief, the drill's best before it.
   const failureReportedRef = useRef(false);

@@ -17,8 +17,10 @@ import { itemsAtOnset, itemsStep, type ItemState, type Vars } from "./check";
 import type { CalloutId, FailureId, FailurePlan, WsAhead } from "./types";
 import { DETECT_INIT, detectStep, F_CLEAR, type WindshearDetect } from "./windshear";
 
-// The chips stay this long after the alert, or until the right one is
-// tapped (estimate).
+// The chips stay this long after the alert, or until one is tapped
+// (estimate). One call (decided 19 Nov 2026, the user: the chips went only
+// with the right one, and a wrong tap left them up): the first tap is the
+// call, right or wrong, and the debrief says which.
 export const CHIPS_S = 8;
 // SRS ORDERS FOLLOW is judged over this long from TOGA.
 export const SRS_WINDOW_S = 20;
@@ -46,7 +48,7 @@ export type FailureRun = {
   items: Record<string, ItemState>;
   events: string[]; // the right callout, once tapped: "callout:<id>"
   chips: CalloutId[]; // their order on the screen
-  wrongTaps: number;
+  called: CalloutId | null; // the chip tapped: the call made, right or wrong
   apWas: boolean;
   apDroppedByPilot: boolean;
   togaT: number | null; // since the alert
@@ -76,7 +78,7 @@ export function failureInit(plan: FailurePlan): FailureRun {
     items: {},
     events: [],
     chips: [],
-    wrongTaps: 0,
+    called: null,
     apWas: false,
     apDroppedByPilot: false,
     togaT: null,
@@ -195,15 +197,14 @@ export function failureStep(run0: FailureRun, v: FailureView): FailureOut {
   if (run.onsetT !== null && run.onsetBy !== null && !run.done) {
     const since = run.t - run.onsetT;
     const drill = DRILLS[run.onsetBy];
-    const right = `callout:${drill.callout}`;
-    const tapped = run.events.includes(right);
-    // The chips: the right one once, a wrong one costs (assess.ts).
-    if (!tapped && since <= CHIPS_S) {
-      chips = run.chips;
-      for (const id of v.taps) {
-        if (id === drill.callout) run.events = [...run.events, right];
-        else run.wrongTaps += 1;
-      }
+    // The chips, until the call is made: the first tap, right or wrong
+    // (a wrong one costs the callout's points, assess.ts); then they go.
+    if (run.called === null && since <= CHIPS_S) {
+      const call = v.taps[0];
+      if (call !== undefined) {
+        run.called = call;
+        if (call === drill.callout) run.events = [...run.events, `callout:${drill.callout}`];
+      } else chips = run.chips;
     }
     const toga = v.lever >= 1 - DETENT;
     if (run.togaT === null && toga) run.togaT = since;
