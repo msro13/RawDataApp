@@ -5,8 +5,9 @@
 // The times and points are the game's estimates.
 import type { GameStart } from "../headless/scenarios";
 import { defaultILS, type RunwayILS } from "../world/ils";
-import { microburstOnFinal } from "../world/microburst";
+import { MICROBURST_LAMBDA, MICROBURST_LAMBDA_LIGHT, microburstOnFinal } from "../world/microburst";
 import { CALM } from "../world/wind";
+import type { AthrState } from "../autoflight/types";
 import type { ItemSpec } from "./check";
 import type { CalloutId, FailureId, FailurePlan } from "./types";
 
@@ -100,10 +101,12 @@ const WINDSHEAR_ITEMS: ItemSpec[] = [
   },
 ];
 
-// W/S AHEAD red on landing (PRO-ABN-80 p.409; QRH p.113): go around, AP
-// kept on, the SRS followed; the configuration may change as usual,
-// provided the shear is not entered. The procedure prints no callout: the
-// go-around's (PRO-NOR-SOP-90 p.587).
+// W/S AHEAD red on landing (PRO-ABN-80 p.409; QRH p.113): "GO AROUND ....
+// PERFORM", AP kept on, the SRS followed (full back stick if required);
+// the configuration changes as in any go-around, flaps one step and the
+// gear up at positive climb (PRO-NOR-SOP-18-B p.540), provided the shear is
+// not entered (decided 19 Nov 2026, the user, from QRH 1.27). The
+// procedure prints no callout: the go-around's (PRO-NOR-SOP-90 p.587).
 const WS_AHEAD_ITEMS: ItemSpec[] = [
   {
     id: "callout",
@@ -127,7 +130,7 @@ const WS_AHEAD_ITEMS: ItemSpec[] = [
     expect: TOGA,
     goodS: 3,
     fairS: 6,
-    points: 30,
+    points: 25,
   },
   {
     id: "ap",
@@ -150,15 +153,86 @@ const WS_AHEAD_ITEMS: ItemSpec[] = [
     points: 20,
   },
   {
+    id: "flaps",
+    item: "FLAPS",
+    value: "RETRACT ONE STEP",
+    actor: "PF",
+    ref: "PRO-NOR-SOP-18-B p.540; PRO-ABN-80 p.408",
+    kind: "measure",
+    points: 5,
+  },
+  {
+    id: "gear",
+    item: "L/G",
+    value: "UP (POSITIVE CLIMB)",
+    actor: "PF",
+    ref: "PRO-NOR-SOP-18-B p.540; PRO-ABN-80 p.408",
+    kind: "measure",
+    points: 5,
+  },
+  {
     id: "avoid",
     item: "WINDSHEAR",
     value: "NOT ENTERED",
     actor: "PF",
     ref: "PRO-ABN-80 p.408; FCTM SI-010 p.312",
     kind: "measure",
-    points: 25,
+    points: 20,
   },
 ];
+
+// W/S AHEAD amber on the approach (QRH p.114, rows 15-19): the precautions,
+// judged as they stand at the gate: the red warning if it comes, else
+// 500 ft RA (decided 19 Nov 2026, the user: all four). Points: in a run
+// that turns red, and in one that stays a caution, where they are the
+// drill. Delaying the landing or diverting, and the most favourable
+// runway, cannot be flown here: the debrief shows them.
+export type PrecautionId = "flaps3" | "athr" | "fds" | "ap";
+export type Precaution = { id: PrecautionId; item: string; value: string; ref: string; points: number; pointsCaution: number };
+export const WS_AHEAD_PRECAUTIONS: readonly Precaution[] = [
+  { id: "flaps3", item: "FLAPS", value: "3", ref: "QRH p.114", points: 3, pointsCaution: 15 },
+  { id: "athr", item: "SPEED", value: "MANAGED (A/THR)", ref: "QRH p.114", points: 3, pointsCaution: 15 },
+  { id: "fds", item: "FDs", value: "BOTH ON", ref: "QRH p.114", points: 2, pointsCaution: 10 },
+  { id: "ap", item: "AP", value: "ENGAGE", ref: "QRH p.114", points: 2, pointsCaution: 10 },
+];
+export const WS_AHEAD_NOT_FLOWN: readonly { item: string; value: string; ref: string }[] = [
+  { item: "LANDING", value: "DELAY OR DIVERT (CONSIDER)", ref: "QRH p.114" },
+  { item: "RUNWAY", value: "MOST FAVOURABLE", ref: "QRH p.114" },
+];
+export const PRECAUTION_GATE_FT = 500;
+
+// The cockpit at the gate, and the precautions it shows done: CONF 3, the
+// A/THR active with the levers in the CL detent (the managed speed: below
+// it the A/THR is limited, above it armed), both FDs, the AP.
+export type PrecautionGate = {
+  flapsLever: number;
+  athr: AthrState;
+  leversInCl: boolean;
+  fdsOn: number; // 0, 1 or 2
+  ap: boolean;
+};
+export const precautionsDone = (g: PrecautionGate): Record<PrecautionId, boolean> => ({
+  flaps3: g.flapsLever === 3,
+  athr: g.athr === "ACTIVE" && g.leversInCl,
+  fds: g.fdsOn === 2,
+  ap: g.ap,
+});
+// What a precaution not done was instead, for the debrief.
+export function precautionMiss(id: PrecautionId, g: PrecautionGate): string {
+  switch (id) {
+    case "flaps3":
+      return `FLAPS ${g.flapsLever >= 4 ? "FULL" : g.flapsLever}`;
+    case "athr":
+      return g.athr === "OFF" ? "A/THR off" : g.athr === "ARMED" ? "A/THR armed, levers above CL" : "levers below CL";
+    case "fds":
+      return g.fdsOn === 0 ? "FDs off" : "one FD off";
+    case "ap":
+      return "AP off";
+  }
+}
+// The share of W/S AHEAD runs whose caution turns into a warning (decided
+// 19 Nov 2026, the user: mixed); the others stay amber over a light shear.
+export const WS_AHEAD_ESCALATES = 0.6;
 
 export const DRILLS: Record<FailureId, Drill> = {
   WINDSHEAR: {
@@ -176,7 +250,7 @@ export const DRILLS: Record<FailureId, Drill> = {
   WS_AHEAD: {
     id: "WS_AHEAD",
     title: "WINDSHEAR AHEAD",
-    situation: "The weather radar sees a microburst ahead on the final",
+    situation: "The weather radar sees a microburst ahead on the final: a caution, sometimes a warning",
     ref: "FCOM PRO-ABN-80 p.408-409 · QRH 80.12A",
     start: { distNm: 6, angleDeg: 0, side: "R", wind: CALM },
     ceilingFt: null,
@@ -187,11 +261,27 @@ export const DRILLS: Record<FailureId, Drill> = {
   },
 };
 
-// The plan for a drill.
-export function drillPlan(id: FailureId, ils: RunwayILS = defaultILS): FailurePlan {
+// The plan for a drill. W/S AHEAD draws from the seed whether the caution
+// turns into a warning (a severe microburst) or stays one (a light one);
+// without a seed, or with `escalates`, it is as given (the tests).
+export function drillPlan(
+  id: FailureId,
+  o: { seed?: number; escalates?: boolean } = {},
+  ils: RunwayILS = defaultILS
+): FailurePlan {
   const d = DRILLS[id];
-  return { id, seed: 0, microburst: microburstOnFinal(ils, d.coreNm), predictive: id === "WS_AHEAD" };
+  const seed = o.seed ?? 0;
+  const escalates = id !== "WS_AHEAD" || (o.escalates ?? (o.seed === undefined || rng(seed)() < WS_AHEAD_ESCALATES));
+  return planOf(id, seed, d.coreNm, escalates, ils);
 }
+
+const planOf = (id: FailureId, seed: number, coreNm: number, escalates: boolean, ils: RunwayILS): FailurePlan => ({
+  id,
+  seed,
+  microburst: microburstOnFinal(ils, coreNm, escalates ? MICROBURST_LAMBDA : MICROBURST_LAMBDA_LIGHT),
+  predictive: id === "WS_AHEAD",
+  escalates,
+});
 
 // ---- The surprise ----
 
@@ -228,5 +318,6 @@ export function surprisePlan(start: GameStart, seed: number, ils: RunwayILS = de
   if (start.distNm >= coreNm + REACTIVE_LEAD_NM) fits.push("WINDSHEAR");
   if (fits.length === 0) return null;
   const id = fits[Math.floor(r() * fits.length)];
-  return { id, seed, microburst: microburstOnFinal(ils, coreNm), predictive: id === "WS_AHEAD" };
+  const escalates = id !== "WS_AHEAD" || r() < WS_AHEAD_ESCALATES;
+  return planOf(id, seed, coreNm, escalates, ils);
 }

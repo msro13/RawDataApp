@@ -12,7 +12,7 @@ import type { AutoflightState } from "../autoflight/types";
 import { MS_TO_FPM, R2D } from "../units";
 import { microburstAir, microburstAhead } from "../world/microburst";
 import type { AirMotion } from "../world/wind";
-import { DRILLS, rng } from "./catalog";
+import { DRILLS, PRECAUTION_GATE_FT, rng, type PrecautionGate } from "./catalog";
 import { itemsAtOnset, itemsStep, type ItemState, type Vars } from "./check";
 import type { CalloutId, FailureId, FailurePlan, WsAhead } from "./types";
 import { DETECT_INIT, detectStep, F_CLEAR, type WindshearDetect } from "./windshear";
@@ -29,8 +29,10 @@ export const SRS_WINDOW_S = 20;
 const OUT_QUIET_S = 3;
 // After a touchdown, the debrief comes as the landing report's would.
 const AFTER_TOUCHDOWN_S = 8;
-// At the latest, this long after the alert.
+// At the latest, this long after the alert; after a caution, which comes
+// further out, long enough for the landing (about 2 min from its 1,500 ft).
 const MAX_RUN_S = 120;
+const CAUTION_MAX_S = 300;
 // Full back stick (the windshear's "if necessary the sidestick may be
 // pulled fully back").
 const FULL_BACK = 0.9;
@@ -64,6 +66,20 @@ export type FailureRun = {
   vsFpm: number;
   crashed: boolean;
   done: boolean;
+  // W/S AHEAD: the amber caution before any warning, and the QRH's
+  // precautions as they stood at the gate (the red warning, or 500 ft RA).
+  amberT: number | null;
+  amberRaFt: number;
+  gate: PrecautionGate | null;
+  gateRaFt: number;
+  // A run that stayed a caution: a go-around flown instead (delay the
+  // landing), and the touchdown's sink rate.
+  cautionTogaT: number | null; // since the caution
+  tdSinkFpm: number | null;
+  // The red warning's go-around: the first flap retraction and the gear
+  // up, since the alert, and whether in the shear or climbing then.
+  flapsStep: { t: number; steps: number; inShear: boolean } | null;
+  gearUp: { t: number; climbing: boolean; inShear: boolean } | null;
 };
 
 export function failureInit(plan: FailurePlan): FailureRun {
@@ -94,8 +110,20 @@ export function failureInit(plan: FailurePlan): FailureRun {
     vsFpm: 0,
     crashed: false,
     done: false,
+    amberT: null,
+    amberRaFt: 0,
+    gate: null,
+    gateRaFt: 0,
+    cautionTogaT: null,
+    tdSinkFpm: null,
+    flapsStep: null,
+    gearUp: null,
   };
 }
+
+// The run has given its alert: the memory items' (the reactive WINDSHEAR,
+// the red W/S AHEAD), or the amber caution (the precautions).
+export const failureAlerted = (run: FailureRun | null) => run !== null && (run.onsetT !== null || run.amberT !== null);
 
 // The air the failure adds at the aircraft for the next step.
 export function failureAir(plan: FailurePlan, s: AircraftState, groundElevM: number): AirMotion {
@@ -119,6 +147,7 @@ export type FailureOut = {
   run: FailureRun;
   windshear: boolean; // red WINDSHEAR on the PFD
   wsAhead: WsAhead | null; // W/S AHEAD on the PFD
+  pwsIcon: boolean; // the windshear on the ND
   say: WindshearPhrase[]; // voices to start now
   chips: CalloutId[] | null; // the callout chips on the screen
 };
@@ -171,6 +200,28 @@ export function failureStep(run0: FailureRun, v: FailureView): FailureOut {
   if (run.apWas && !ap && !s.alphaProt) run.apDroppedByPilot = true;
   run.apWas = ap;
 
+  // The amber caution before any warning: the precautions are asked for.
+  if (run.amberT === null && run.onsetT === null && !run.done && det.pws === "AMBER") {
+    run.amberT = run.t;
+    run.amberRaFt = raFt;
+  }
+  // The precautions at the gate: the red warning, or 500 ft RA (or the
+  // runway) after the caution.
+  const gateNow =
+    run.amberT !== null &&
+    run.gate === null &&
+    (det.pws === "RED" || det.windshearOnset || s.onGround || raFt <= PRECAUTION_GATE_FT);
+  if (gateNow) {
+    run.gate = {
+      flapsLever: s.flapsLever,
+      athr: af.athr,
+      leversInCl: Math.abs(v.lever - v.p.leverCl) < DETENT,
+      fdsOn: Number(af.fd1) + Number(af.fd2),
+      ap,
+    };
+    run.gateRaFt = raFt;
+  }
+
   // The alert that calls for the memory items: the reactive WINDSHEAR, or a
   // red W/S AHEAD.
   if (run.onsetT === null && !run.done) {
@@ -208,6 +259,18 @@ export function failureStep(run0: FailureRun, v: FailureView): FailureOut {
     }
     const toga = v.lever >= 1 - DETENT;
     if (run.togaT === null && toga) run.togaT = since;
+    // The go-around's configuration (W/S AHEAD): the first flap
+    // retraction, and the gear up, in the shear or not, climbing or not.
+    const c = run.onsetConfig;
+    if (run.onsetBy === "WS_AHEAD" && c) {
+      const inShear = run.shearEntered && run.outT === null;
+      if (run.flapsStep === null && s.flapsLever < c.flapsLever) {
+        run.flapsStep = { t: since, steps: c.flapsLever - s.flapsLever, inShear };
+      }
+      if (run.gearUp === null && c.gearDown && !s.gearDown) {
+        run.gearUp = { t: since, climbing: !s.onGround && run.vsFpm > 0, inShear };
+      }
+    }
     // SRS ORDERS FOLLOW, from TOGA over SRS_WINDOW_S in the air: the pitch
     // on the FD's, or full back stick in α-prot, or without bars towards
     // 17.5°.
@@ -233,7 +296,30 @@ export function failureStep(run0: FailureRun, v: FailureView): FailureOut {
     run.items = itemsStep(drill.items, run.items, varsOf(run, v, ap), run.events, since, run.outT === null);
     run.done = endOf(run, raFt, since);
   }
-  return { run, windshear: det.windshear, wsAhead: det.pws, say, chips };
+  // A caution that stayed one: a go-around flown instead (delay the
+  // landing), or the landing, and the debrief at the end of it.
+  if (run.onsetT === null && run.amberT !== null && !run.done) {
+    const since = run.t - run.amberT;
+    if (run.cautionTogaT === null && v.lever >= 1 - DETENT && !s.onGround) run.cautionTogaT = since;
+    if (run.tdT === null && s.onGround) {
+      run.tdT = since;
+      run.tdSinkFpm = s.gear ? s.gear.sinkFpm : -run.vsFpm;
+    }
+    run.done = cautionEndOf(run, raFt, since);
+  }
+  return { run, windshear: det.windshear, wsAhead: det.pws, pwsIcon: det.pwsIcon, say, chips };
+}
+
+// When a caution's debrief is due: after the landing, the go-around's
+// climb, or a crash.
+function cautionEndOf(run: FailureRun, raFt: number, since: number): boolean {
+  if (run.crashed) return true;
+  if (run.tdT !== null) return since - run.tdT >= AFTER_TOUCHDOWN_S;
+  if (since >= CAUTION_MAX_S) return true;
+  if (run.cautionTogaT !== null) {
+    return since - run.cautionTogaT >= 15 && run.vsFpm > 0 && raFt >= Math.max(1500, run.amberRaFt + 300);
+  }
+  return false;
 }
 
 // The variables the memory items' conditions read.

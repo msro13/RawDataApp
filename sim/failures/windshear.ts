@@ -17,7 +17,10 @@
 // estimates: below 1,500 ft, a red W/S AHEAD (warning) when the shear's
 // edge is within 1.5 NM ahead and across the track, amber (caution) within
 // 3 NM; warnings become cautions under 370 ft, and all are inhibited below
-// 50 ft (DSC-34-60-30).
+// 50 ft (DSC-34-60-30). The level also depends on the shear's severity
+// (PRO-ABN-80 p.408): a light microburst gives the caution at most. The
+// ND shows the windshear's icon below 1,500 ft whenever the radar has it
+// within its 5 NM scan (DSC-34-60-30, DSC-31-45), with or without an alert.
 import { NM_TO_M, PHYS } from "../units";
 import { microburstAhead, type Microburst } from "../world/microburst";
 import type { WsAhead } from "./types";
@@ -42,6 +45,10 @@ export const PWS_INHIBIT_FT = 50;
 export const PWS_WARNING_NM = 1.5;
 export const PWS_CAUTION_NM = 3;
 export const PWS_HALF_WIDTH_NM = 0.25; // across the track, beyond the shear's edge
+export const PWS_SCAN_NM = 5;
+// Below this strength (λ, 1/s) a microburst gives the caution at most
+// (estimate: between the light and the severe drill's).
+export const PWS_WARNING_LAMBDA = 0.1;
 
 export type WindshearDetect = {
   wx: number | null; // the tailwind along the heading, filtered, m/s
@@ -78,6 +85,7 @@ export type DetectOut = {
   windshearOnset: boolean; // it came on at this step: the voice, three times
   pws: WsAhead | null;
   pwsOnset: WsAhead | null; // a new or stronger predictive alert: its voice
+  pwsIcon: boolean; // the windshear on the ND
 };
 
 // The F-factor's step (also outside the reactive window, so it is settled
@@ -101,9 +109,31 @@ export function pwsAlert(
   const edgeNm = (aheadM - mb.radiusM) / NM_TO_M;
   const offNm = (Math.abs(acrossM) - mb.radiusM) / NM_TO_M;
   if (aheadM <= 0 || offNm > PWS_HALF_WIDTH_NM) return null;
-  if (edgeNm <= PWS_WARNING_NM) return i.raFt >= PWS_DOWNGRADE_FT ? "RED" : "AMBER";
+  const severe = mb.lambda >= PWS_WARNING_LAMBDA;
+  if (edgeNm <= PWS_WARNING_NM) return severe && i.raFt >= PWS_DOWNGRADE_FT ? "RED" : "AMBER";
   if (edgeNm <= PWS_CAUTION_NM) return "AMBER";
   return null;
+}
+
+// The radar has the shear in its scan: the ND's icon (below 1,500 ft).
+export function pwsSees(
+  mb: Microburst,
+  i: Pick<DetectInput, "airborne" | "raFt" | "x" | "y" | "trackRad">
+): boolean {
+  if (!i.airborne || i.raFt > PWS_ALERT_FT || i.raFt < PWS_INHIBIT_FT) return false;
+  const { aheadM, acrossM } = microburstAhead(mb, i.x, i.y, i.trackRad);
+  const edgeNm = (aheadM - mb.radiusM) / NM_TO_M;
+  const offNm = (Math.abs(acrossM) - mb.radiusM) / NM_TO_M;
+  return aheadM > 0 && offNm <= PWS_HALF_WIDTH_NM && edgeNm <= PWS_SCAN_NM;
+}
+
+// Where the ND draws the windshear: its true bearing and distance from the
+// aircraft at (x, y) (NED metres), and its radius.
+export function pwsPlot(mb: Microburst, x: number, y: number): { brgDeg: number; distNm: number; radiusNm: number } {
+  const n = mb.x - x;
+  const e = mb.y - y;
+  const deg = (Math.atan2(e, n) * 180) / Math.PI;
+  return { brgDeg: (deg + 360) % 360, distNm: Math.hypot(n, e) / NM_TO_M, radiusNm: mb.radiusM / NM_TO_M };
 }
 
 export function detectStep(d: WindshearDetect, i: DetectInput, mb: Microburst, predictive: boolean): DetectOut {
@@ -126,5 +156,6 @@ export function detectStep(d: WindshearDetect, i: DetectInput, mb: Microburst, p
     windshearOnset: onset,
     pws,
     pwsOnset: stronger ? pws : null,
+    pwsIcon: predictive && pwsSees(mb, i),
   };
 }

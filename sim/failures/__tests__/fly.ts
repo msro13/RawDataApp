@@ -3,13 +3,15 @@
 // and one that carries on with the approach.
 import { DETENT } from "../../aircraft/engines";
 import { ilsAntennaUpM, radioHeightOr } from "../../aircraft/gear";
-import { flightPathAngle } from "../../aircraft/kinematics";
+import { flightPathAngle, verticalSpeed } from "../../aircraft/kinematics";
 import { A320CEO_CFM56 as P } from "../../aircraft/profiles/a320ceo-cfm56";
 import type { AircraftState } from "../../aircraft/state";
+import { AF_CONTROLS } from "../../autoflight/autoflight";
+import type { Command } from "../../content/schema";
 import { RECORD_INIT } from "../../game/landing";
 import { gameTick, type GameControls, type GameWorld } from "../../game/tick";
-import { gameAutoflight, gameStartPlan, gameVappKt, type GameStart } from "../../headless/scenarios";
-import { D2R, M_TO_FT, MS_TO_KT, PHYS, R2D } from "../../units";
+import { gameAutoflight, gameFdCommands, gameStartPlan, gameVappKt, type GameStart } from "../../headless/scenarios";
+import { D2R, M_TO_FT, MS_TO_FPM, MS_TO_KT, PHYS, R2D } from "../../units";
 import { tasToCas } from "../../world/atmosphere";
 import { defaultILS, runwayFrame } from "../../world/ils";
 import { CALM, windInit } from "../../world/wind";
@@ -32,7 +34,7 @@ export type CrewView = {
   fdPitchDeg: number | null;
   world: GameWorld;
 };
-export type CrewAction = { controls: GameControls; taps?: CalloutId[] };
+export type CrewAction = { controls: GameControls; taps?: CalloutId[]; commands?: Command[] };
 export type Crew = (v: CrewView) => CrewAction;
 
 // The approach flown as the twins do (scenarios.ts gameApproach): the glide
@@ -78,34 +80,100 @@ export function approachCrew(start: GameStart): Crew {
 
 // The memory items: after `reactS` the callout and TOGA, then the pitch on
 // the FD's bar (full back stick if it asks for more than the protections
-// give), wings level, the configuration left alone.
-export function memoryItemsCrew(start: GameStart, reactS = 1.5): Crew {
-  const approach = approachCrew(start);
+// give), wings level; with the AP on, hands off: it flies the SRS. The
+// configuration left alone in the shear (WINDSHEAR); ahead of it (W/S
+// AHEAD), the go-around's: flaps one step at once, the gear up at positive
+// climb. Before the alert, the crew `before`. `at` "caution": the same
+// go-around at W/S AHEAD's amber caution, the landing delayed.
+export function memoryItemsCrew(
+  start: GameStart,
+  reactS = 1.5,
+  before: Crew = approachCrew(start),
+  at: "warning" | "caution" = "warning"
+): Crew {
   let alertT: number | null = null;
   let tapped = false;
+  let gaFlaps: number | null = null;
+  let gearUp = false;
   return (v) => {
     const run = v.world.failure;
-    if (alertT === null && run?.onsetT != null) alertT = v.t;
-    if (alertT === null || v.t - alertT < reactS) return approach(v);
+    if (alertT === null && (at === "caution" ? run?.amberT != null : run?.onsetT != null)) alertT = v.t;
+    if (alertT === null || v.t - alertT < reactS) return before(v);
     const { s } = v;
     const taps: CalloutId[] = [];
     if (!tapped && v.out?.chips && run?.onsetBy) {
       taps.push(DRILLS[run.onsetBy].callout);
       tapped = true;
     }
+    const clear = (at === "caution" || run?.onsetBy === "WS_AHEAD") && !run?.shearEntered;
+    if (clear && gaFlaps === null) gaFlaps = Math.max(0, s.flapsLever - 1);
+    if (clear && !gearUp && verticalSpeed(s) * MS_TO_FPM > POSITIVE_CLIMB_FPM) gearUp = true;
+    const af = v.world.af.af;
+    const apOn = af.ap1 || af.ap2;
     const target = v.fdPitchDeg ?? 17.5;
     const err = target - s.theta * R2D;
     const q = (s.pitchRate ?? 0) * R2D;
     return {
       taps,
       controls: {
-        stickX: clamp(-0.06 * s.phi * R2D, -1, 1),
-        stickY: clamp(0.25 * err - 0.12 * q, -1, 1),
+        stickX: apOn ? 0 : clamp(-0.06 * s.phi * R2D, -1, 1),
+        stickY: apOn ? 0 : clamp(0.25 * err - 0.12 * q, -1, 1),
         thrust: 1,
-        flapsLever: s.flapsLever,
-        gearDown: s.gearDown,
+        flapsLever: gaFlaps ?? s.flapsLever,
+        gearDown: gearUp ? false : s.gearDown,
         speedbrakeLever: 0,
         spoilersArmed: s.spoilersArmed,
+      },
+    };
+  };
+}
+
+// A positive climb, for the gear (the PM's "positive climb").
+const POSITIVE_CLIMB_FPM = 200;
+
+// The W/S AHEAD amber's precautions (QRH p.114), `reactS` after it: CONF 3,
+// both FDs on, the A/THR in the levers' CL detent (the managed speed), and
+// the AP, which flies the ILS down to 200 ft; then the approach by hand, as
+// approachCrew lands it. `only` limits them to some (the tests' misses).
+export function precautionsCrew(
+  start: GameStart,
+  reactS = 3,
+  only: readonly ("flaps3" | "athr" | "fds" | "ap")[] = ["flaps3", "athr", "fds", "ap"]
+): Crew {
+  const approach = approachCrew(start);
+  let amberT: number | null = null;
+  let pressed = false;
+  let handFlown = false;
+  const does = (id: (typeof only)[number]) => only.includes(id);
+  return (v) => {
+    const a = approach(v);
+    const run = v.world.failure;
+    if (amberT === null && run?.amberT != null) amberT = v.t;
+    if (amberT === null || v.t - amberT < reactS) return a;
+    const af = v.world.af.af;
+    const commands: Command[] = [];
+    if (!pressed) {
+      pressed = true;
+      if (does("fds") && !(af.fd1 && af.fd2)) commands.push(...gameFdCommands(af));
+      if (does("athr") && af.athr === "OFF") commands.push({ press: AF_CONTROLS.ATHR });
+      if (does("ap") && !(af.ap1 || af.ap2)) commands.push({ press: AF_CONTROLS.AP1 });
+    }
+    const apOn = af.ap1 || af.ap2;
+    const ra = radioHeightOr(P, v.s, 0);
+    if (apOn && !handFlown && ra < 200) {
+      handFlown = true;
+      commands.push({ press: AF_CONTROLS.AP_DISC });
+    }
+    const c = a.controls;
+    return {
+      commands,
+      controls: {
+        ...c,
+        // The levers in CL: the A/THR flies the speed (approachCrew's
+        // retard at 20 ft and reverse on the ground stay).
+        thrust: does("athr") && !v.s.onGround && ra >= 20 ? P.leverCl : c.thrust,
+        flapsLever: does("flaps3") ? Math.min(c.flapsLever, 3) : c.flapsLever,
+        ap: apOn && !handFlown ? undefined : c.ap,
       },
     };
   };
@@ -134,7 +202,7 @@ export function fly(start: GameStart, plan: FailurePlan | null, crew: Crew, seco
   for (let k = 0; k < n; k++) {
     const t = k * DT;
     const a = crew({ t, s: world.s, out, fdPitchDeg, world });
-    const r = gameTick(world, a.controls, [], a.taps ?? [], setup, DT);
+    const r = gameTick(world, a.controls, a.commands ?? [], a.taps ?? [], setup, DT);
     world = r.world;
     out = r.failure;
     fdPitchDeg = world.af.fd ? world.af.fd.pitchDeg : null;
