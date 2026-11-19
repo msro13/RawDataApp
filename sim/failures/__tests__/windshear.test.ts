@@ -187,27 +187,42 @@ describe("memory-item checks", () => {
 });
 
 describe("debrief", () => {
-  it("costs a wrong callout chip", () => {
+  it("takes one call: a wrong chip closes the chips and costs the callout, named", () => {
     const d = DRILLS.WINDSHEAR;
     const plan = drillPlan("WINDSHEAR");
-    let wrongDone = false;
+    let wrongAt: number | null = null;
+    let chipsAfter = false;
     const crew = memoryItemsCrew(d.start);
     const f = fly(
       d.start,
       plan,
       (v) => {
         const a = crew(v);
-        if (!wrongDone && v.out?.chips) {
-          wrongDone = true;
+        if (wrongAt !== null && v.t > wrongAt && v.out?.chips) chipsAfter = true;
+        if (wrongAt === null && v.out?.chips) {
+          wrongAt = v.t;
           return { ...a, taps: ["PULL_UP_TOGA"] };
         }
+        // The crew's right call, after the wrong one, comes too late.
         return a;
       },
       240
     );
+    assert.ok(wrongAt !== null, "the chips came");
+    assert.equal(chipsAfter, false, "the chips went with the first tap");
+    assert.equal(f.run!.called, "PULL_UP_TOGA");
     const callout = f.report!.items.find((i) => i.label === '"WINDSHEAR TOGA"');
-    assert.ok(callout?.value.includes("1 wrong"));
-    assert.ok(callout!.lost >= 5);
+    assert.equal(callout?.value, '"PULL UP TOGA" called');
+    assert.equal(callout?.verdict, "poor");
+    assert.equal(callout?.lost, 10);
+  });
+
+  it("the right call closes the chips and is timed", () => {
+    const d = DRILLS.WS_AHEAD;
+    const f = fly(d.start, drillPlan("WS_AHEAD"), memoryItemsCrew(d.start), 240);
+    assert.equal(f.run!.called, "GO_AROUND_FLAPS");
+    const callout = f.report!.items.find((i) => i.label === '"GO AROUND – FLAPS"');
+    assert.ok(callout && callout.verdict === "good", JSON.stringify(callout));
   });
   it("gives no debrief when the alert never came", () => {
     const plan = drillPlan("WINDSHEAR");

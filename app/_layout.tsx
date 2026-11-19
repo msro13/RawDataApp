@@ -41,7 +41,11 @@ export default function RootLayout() {
         <Stack.Screen name="memoryitems" options={{ presentation: "modal", statusBarStyle: "light" }} />
         <Stack.Screen name="debrief" options={{ presentation: "modal", statusBarStyle: "light" }} />
         <Stack.Screen name="tasksharing" />
-        <Stack.Screen name="flightgame" options={{ gestureEnabled: false }} />
+        {/* The game, full screen over whatever opened it: the tabs, Setup, a
+            debrief, the Memory items sheet. As a plain screen it was shown
+            inside a sheet it was pushed over, with the status bar (19 Nov
+            2026, the user on TestFlight: a drill from Memory items). */}
+        <Stack.Screen name="flightgame" options={{ presentation: "fullScreenModal", gestureEnabled: false }} />
         <Stack.Screen name="session" options={{ gestureEnabled: false, statusBarStyle: "light" }} />
         {/* The App Store listing's privacy policy and support pages. */}
         <Stack.Screen name="privacy" options={{ statusBarStyle: "light" }} />

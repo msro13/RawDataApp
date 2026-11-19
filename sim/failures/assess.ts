@@ -6,7 +6,7 @@ import { beyond, scoreOf, verdict, type ReportItem, type Verdict } from "../game
 import { DRILLS } from "./catalog";
 import type { ItemSpec, ItemState } from "./check";
 import type { FailureRun } from "./engine";
-import type { FailureId } from "./types";
+import { CALLOUT_TEXT, type FailureId } from "./types";
 
 export type FailureReport = {
   failure: FailureId; // the drill whose items were asked for
@@ -16,9 +16,6 @@ export type FailureReport = {
   crashed: boolean;
   items: ReportItem[];
 };
-
-// A wrong chip costs this much, at most twice.
-const WRONG_TAP = 5;
 
 export function failureGrade(score: number): string {
   if (score >= 90) return "Textbook";
@@ -60,15 +57,12 @@ function itemOf(sp: ItemSpec, st: ItemState | undefined, run: FailureRun): Repor
       return info("not checked");
     case "reach":
       if (sp.id === "callout") {
-        const it = reachItem(sp, st, label, "not made");
-        const wrong = Math.min(run.wrongTaps, 2);
-        if (wrong === 0) return it;
-        return {
-          ...it,
-          value: `${it.value}, ${wrong} wrong`,
-          verdict: it.verdict === "good" ? "fair" : it.verdict,
-          lost: Math.min(sp.points ?? 0, it.lost + wrong * WRONG_TAP),
-        };
+        // One call: a wrong one, named, costs the callout's points.
+        const rightCall = run.onsetBy ? DRILLS[run.onsetBy].callout : null;
+        if (run.called !== null && run.called !== rightCall) {
+          return { label, value: `"${CALLOUT_TEXT[run.called]}" called`, verdict: "poor", lost: sp.points ?? 0, ref };
+        }
+        return reachItem(sp, st, label, "not made");
       }
       return reachItem(sp, st, label, sp.id === "toga" ? "not set" : "not done");
     case "keep":
