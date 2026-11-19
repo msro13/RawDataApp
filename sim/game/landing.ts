@@ -20,6 +20,7 @@ import { MS_TO_KT, PHYS, R2D } from "../units";
 import { tasToCas } from "../world/atmosphere";
 import { defaultILS, runwayFrame, type RunwayILS } from "../world/ils";
 import { CALM } from "../world/wind";
+import { beyond, gradeOf, scoreOf, signed, verdict, type ReportItem } from "./score";
 
 // 1.142 NM out the radio altimeter reads 400 ft (the CG is 11 ft higher).
 // The 400 callout is not said: it is said coming down into 400–410 ft.
@@ -121,22 +122,13 @@ export const reportDue = (r: LandingRecord) => r.tdT !== null && r.t - r.tdT >= 
 
 // ---- The report and its score ----
 
-export type Verdict = "good" | "fair" | "poor";
-export type ReportItem = { label: string; value: string; verdict: Verdict; lost: number };
+export type { ReportItem, Verdict } from "./score";
 export type LandingReport = {
   score: number; // 0..100
   grade: string;
   crashed: boolean;
   items: ReportItem[];
 };
-
-const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
-// Points lost past a band: `per` for each unit beyond it, at most `cap`.
-const beyond = (v: number, lo: number, hi: number, per: number, cap: number) =>
-  Math.min(cap, (v < lo ? lo - v : v > hi ? v - hi : 0) * per);
-const verdict = (v: number, good: [number, number], fair: [number, number]): Verdict =>
-  v >= good[0] && v <= good[1] ? "good" : v >= fair[0] && v <= fair[1] ? "fair" : "poor";
-const signed = (v: number, unit: string) => `${v > 0 ? "+" : ""}${Math.round(v)} ${unit}`;
 
 // The bands (estimates, for a game): a firm, safe touchdown in the
 // touchdown zone, on the centreline, at about VAPP − 5 kt after the
@@ -205,14 +197,8 @@ export function landingReport(r: LandingRecord): LandingReport | null {
   if (r.bounced) items.push({ label: "Bounce", value: "bounced", verdict: "poor", lost: 15 });
   if (r.tailStrike) items.push({ label: "Tail strike", value: "tail strike", verdict: "poor", lost: 25 });
   const crashed = td.crashed || r.crashed;
-  const score = crashed ? 0 : clamp(Math.round(100 - items.reduce((a, i) => a + i.lost, 0)), 0, 100);
+  const score = scoreOf(items, crashed);
   return { score, grade: crashed ? "Crash" : gradeOf(score), crashed, items };
 }
 
-export function gradeOf(score: number): string {
-  if (score >= 90) return "Butter";
-  if (score >= 75) return "Smooth";
-  if (score >= 60) return "Firm";
-  if (score >= 40) return "Hard";
-  return "Rough";
-}
+export { gradeOf };

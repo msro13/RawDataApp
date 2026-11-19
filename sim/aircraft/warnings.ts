@@ -1,9 +1,19 @@
 // ECAM warnings the flight game shows.
-import { MS_TO_KT } from "../units";
+import { D2R, MS_TO_KT } from "../units";
 import { isa, tasToCas } from "../world/atmosphere";
 import { configAero } from "./aero";
 import type { AircraftProfile } from "./profile";
 import type { AircraftState } from "./state";
+
+// Why a touchdown counted as a crash, by the integrator's rule (its
+// touchdown): the gear not down and locked, the bank past the profile's
+// limit (a wing strike), or else the sink rate (a hard landing).
+export type CrashCause = "GEAR NOT DOWN" | "WING STRIKE" | "HARD LANDING";
+export function crashCause(p: AircraftProfile, s: AircraftState): CrashCause {
+  if (s.gearPos < 1) return "GEAR NOT DOWN";
+  if (Math.abs(s.phi) > p.crashBankDeg * D2R) return "WING STRIKE";
+  return "HARD LANDING";
+}
 
 // L/G GEAR NOT DOWN: the gear is not down and locked below 750 ft RA with
 // the thrust levers at IDLE or the flaps lever in 3 or FULL. Simplified:

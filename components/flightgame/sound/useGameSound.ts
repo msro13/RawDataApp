@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useRef } from "react";
 import { AppState, Platform } from "react-native";
 
-import { AURAL_INIT, auralStep, type AuralState } from "@/sim/aircraft/aural";
+import { AURAL_INIT, auralStep, type AuralState, type Phrase } from "@/sim/aircraft/aural";
 import type { AircraftProfile } from "@/sim/aircraft/profile";
 import type { AircraftState } from "@/sim/aircraft/state";
 
@@ -42,21 +42,31 @@ export function useGameSound(p: AircraftProfile, muted: boolean) {
     soundRef.current?.setMuted(muted);
   }, [muted]);
 
+  // A failure's warnings (sim/failures), as the game's steps give them;
+  // said with the next update's.
+  const extraRef = useRef<Phrase[]>([]);
+  const say = useCallback((phrases: readonly Phrase[]) => {
+    if (phrases.length > 0) extraRef.current.push(...phrases);
+  }, []);
+
   const update = useCallback(
     (s: AircraftState, dt: number) => {
       const sound = soundRef.current;
+      const extra = extraRef.current;
+      extraRef.current = [];
       if (!sound) return;
       const out = auralStep(p, s, auralRef.current, dt);
       auralRef.current = out.state;
       const events = prevRef.current ? soundEvents(prevRef.current, s) : {};
       prevRef.current = s;
-      sound.update(mixFor(p, s), out.say, out.crc, out.overspeed, events);
+      sound.update(mixFor(p, s), [...extra.map((phrase) => ({ phrase })), ...out.say], out.crc, out.overspeed, events);
     },
     [p]
   );
 
   const reset = useCallback(() => {
     auralRef.current = AURAL_INIT;
+    extraRef.current = [];
     prevRef.current = null;
     soundRef.current?.reset();
   }, []);
@@ -68,5 +78,5 @@ export function useGameSound(p: AircraftProfile, muted: boolean) {
     sound.beep(go);
   }, []);
 
-  return { update, reset, beep };
+  return { update, say, reset, beep };
 }

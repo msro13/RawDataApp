@@ -1,0 +1,43 @@
+// Failures that call for the memory items (FCOM PRO-ABN-01 p.37), flown
+// in the flight game: the aircraft meets the situation, its warnings go
+// off, the pilot acts with the cockpit's controls and a debrief scores the
+// memory items against the QRH (docs/extracts/abnormal/memory-items.md).
+// Decided 18 Nov 2026, the user: the approach and landing failures, from a
+// drill list on Home or as a surprise chosen on the setup screen.
+import type { Microburst } from "../world/microburst";
+
+export type FailureId = "WINDSHEAR" | "WS_AHEAD";
+export const FAILURE_IDS: readonly FailureId[] = ["WINDSHEAR", "WS_AHEAD"];
+export const isFailureId = (v: unknown): v is FailureId => FAILURE_IDS.includes(v as FailureId);
+
+// What will happen on this approach.
+export type FailurePlan = {
+  id: FailureId;
+  seed: number; // the surprise's draw, kept for the record
+  microburst: Microburst;
+  // The weather radar sees the microburst (a wet one): the predictive
+  // windshear system gives W/S AHEAD. A dry one only the FAC's reactive
+  // detection catches (the WINDSHEAR drill).
+  predictive: boolean;
+};
+
+// The callouts the pilot makes by tapping a chip (decided 18 Nov 2026, the
+// user), as FCOM PRO-NOR-SOP-90 prints them.
+export type CalloutId =
+  | "WINDSHEAR_TOGA"
+  | "GO_AROUND_FLAPS"
+  | "PULL_UP_TOGA"
+  | "TCAS_I_HAVE_CONTROL"
+  | "UNRELIABLE_SPEED";
+export const CALLOUT_TEXT: Record<CalloutId, string> = {
+  WINDSHEAR_TOGA: "WINDSHEAR TOGA",
+  GO_AROUND_FLAPS: "GO AROUND – FLAPS",
+  PULL_UP_TOGA: "PULL UP TOGA",
+  TCAS_I_HAVE_CONTROL: "TCAS, I HAVE CONTROL",
+  UNRELIABLE_SPEED: "UNRELIABLE SPEED",
+};
+export const isCalloutId = (v: unknown): v is CalloutId => typeof v === "string" && v in CALLOUT_TEXT;
+
+// The predictive windshear alert on the PFD: red W/S AHEAD (warning) or
+// amber (caution).
+export type WsAhead = "RED" | "AMBER";

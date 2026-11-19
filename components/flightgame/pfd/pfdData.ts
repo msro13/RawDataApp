@@ -8,8 +8,9 @@ import { GAME_DH_FT } from "@/sim/aircraft/aural";
 import { eyeUpM, ilsAntennaUpM, radioHeightFt, tailStrikeLimit } from "@/sim/aircraft/gear";
 import { driftAngle, groundTrack, verticalSpeed } from "@/sim/aircraft/kinematics";
 import { FLAPS_LEVER_CONF, type AircraftProfile } from "@/sim/aircraft/profile";
+import { crashCause } from "@/sim/aircraft/warnings";
 import type { AircraftState } from "@/sim/aircraft/state";
-import { D2R, M_TO_FT, MS_TO_FPM, MS_TO_KT, R2D } from "@/sim/units";
+import { M_TO_FT, MS_TO_FPM, MS_TO_KT, R2D } from "@/sim/units";
 import { tasToCas } from "@/sim/world/atmosphere";
 import { computeILSAndBird, defaultILS, flightPathAngleDeg, type RunwayILS } from "@/sim/world/ils";
 import type { AutoflightOutput } from "@/sim/autoflight/autoflight";
@@ -131,11 +132,7 @@ function a320TapeSpeeds(p: AircraftProfile, s: AircraftState, altFt: number) {
 
 // Why the touchdown counted as a crash (the model does not keep the sink
 // rate).
-function crashReason(p: AircraftProfile, s: AircraftState): string {
-  if (s.gearPos < 1) return "GEAR NOT DOWN";
-  if (Math.abs(s.phi) > p.crashBankDeg * D2R) return "WING STRIKE";
-  return "HARD LANDING";
-}
+const crashReason = (p: AircraftProfile, s: AircraftState): string => crashCause(p, s);
 
 // A newly engaged mode is boxed white on the FMA for 10 s.
 const FMA_BOX_S = 10;

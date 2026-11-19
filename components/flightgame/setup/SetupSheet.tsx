@@ -228,6 +228,20 @@ function ConditionsStep({ c, onChange }: StepProps) {
           {ceilingText(c.ceilingFt)} · {ceilingName(c.ceilingFt)}
         </Text>
       </Field>
+      <Field label="SURPRISE FAILURE" value={c.surprise ? "On" : "Off"}>
+        <Segmented<"off" | "on">
+          value={c.surprise ? "on" : "off"}
+          options={["off", "on"]}
+          label="Surprise failure"
+          onChange={(v) => onChange({ surprise: v === "on" })}
+          labelOf={(v) => (v === "on" ? "On" : "Off")}
+        />
+        <Text style={styles.note}>
+          {c.surprise
+            ? "A windshear may come on the approach, or nothing: act from memory. Debriefed at the end."
+            : "A normal approach."}
+        </Text>
+      </Field>
     </>
   );
 }

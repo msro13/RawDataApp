@@ -44,6 +44,9 @@ const VOICES: Record<Phrase, number> = {
   "PULL UP": require("@/assets/sound/v_pull_up.wav"),
   "TOO LOW GEAR": require("@/assets/sound/v_too_low_gear.wav"),
   "SPEED SPEED SPEED": require("@/assets/sound/v_speed.wav"),
+  WINDSHEAR: require("@/assets/sound/v_windshear.wav"),
+  "GO AROUND WINDSHEAR AHEAD": require("@/assets/sound/v_go_around_windshear_ahead.wav"),
+  "MONITOR RADAR DISPLAY": require("@/assets/sound/v_monitor_radar_display.wav"),
 };
 const TOUCHDOWN = require("@/assets/sound/touchdown.wav");
 const GEAR_LOCK = require("@/assets/sound/gear_lock.wav");
@@ -52,13 +55,18 @@ const COUNT = require("@/assets/sound/count.wav");
 const COUNT_GO = require("@/assets/sound/count_go.wav");
 const CRC = require("@/assets/sound/crc.wav");
 
-// The most urgent first: the EGPWS, low energy, then the FWC's synthetic
-// voice in the A32NX's order (RETARD, the minimum, heights).
+// The most urgent first: the windshear warnings, the EGPWS, low energy,
+// then the FWC's synthetic voice in the A32NX's order (RETARD, the minimum,
+// heights). Windshear before the EGPWS is an estimate (the A32NX's FWC
+// order); the predictive caution after them.
 const PRIORITY: Record<Phrase, number> = {
+  WINDSHEAR: -2,
+  "GO AROUND WINDSHEAR AHEAD": -1,
   "PULL UP": 0,
   "SINK RATE": 1,
   "TOO LOW GEAR": 2,
   "SPEED SPEED SPEED": 3,
+  "MONITOR RADAR DISPLAY": 4,
   "20 RETARD": 6,
   RETARD: 7,
   "HUNDRED ABOVE": 8,

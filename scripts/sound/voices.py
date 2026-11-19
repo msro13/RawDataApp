@@ -38,6 +38,10 @@ PHRASES = {
     "pull_up": ("Pull up.", 0.85),
     "too_low_gear": ("Too low, gear.", 0.85),
     "speed": ("Speed, speed, speed.", 0.8),
+    # The windshear warnings (sim/failures/windshear.ts).
+    "windshear": ("Windshear, windshear, windshear.", 0.85),
+    "go_around_windshear_ahead": ("Go around, windshear ahead.", 0.85),
+    "monitor_radar_display": ("Monitor radar display.", 0.85),
 }
 
 

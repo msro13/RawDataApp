@@ -1,0 +1,270 @@
+// A failure as it runs: the air it adds to the wind, its warnings, the
+// callout chips, the memory items checked step by step (check.ts) and the
+// figures the debrief scores (assess.ts). Pure; the game and the headless
+// tests step it the same way (sim/game/tick.ts).
+import { radioHeightOr } from "../aircraft/gear";
+import { DETENT } from "../aircraft/engines";
+import { groundTrack, verticalSpeed } from "../aircraft/kinematics";
+import type { AircraftProfile } from "../aircraft/profile";
+import type { AircraftState } from "../aircraft/state";
+import type { WindshearPhrase } from "../aircraft/aural";
+import type { AutoflightState } from "../autoflight/types";
+import { MS_TO_FPM, R2D } from "../units";
+import { microburstAir, microburstAhead } from "../world/microburst";
+import type { AirMotion } from "../world/wind";
+import { DRILLS, rng } from "./catalog";
+import { itemsAtOnset, itemsStep, type ItemState, type Vars } from "./check";
+import type { CalloutId, FailureId, FailurePlan, WsAhead } from "./types";
+import { DETECT_INIT, detectStep, F_CLEAR, type WindshearDetect } from "./windshear";
+
+// The chips stay this long after the alert, or until the right one is
+// tapped (estimate).
+export const CHIPS_S = 8;
+// SRS ORDERS FOLLOW is judged over this long from TOGA.
+export const SRS_WINDOW_S = 20;
+// Out of the windshear: the F-factor below F_CLEAR and the flag off for
+// this long.
+const OUT_QUIET_S = 3;
+// After a touchdown, the debrief comes as the landing report's would.
+const AFTER_TOUCHDOWN_S = 8;
+// At the latest, this long after the alert.
+const MAX_RUN_S = 120;
+// Full back stick (the windshear's "if necessary the sidestick may be
+// pulled fully back").
+const FULL_BACK = 0.9;
+// Following SRS without FD bars: towards 17.5° of pitch (QRH p.112 note).
+export const NO_FD_PITCH_DEG = 17.5;
+
+export type FailureRun = {
+  plan: FailurePlan;
+  t: number;
+  detect: WindshearDetect;
+  onsetT: number | null; // when the memory items' alert came
+  onsetBy: FailureId | null; // which drill's items the alert calls for
+  onsetRaFt: number;
+  onsetConfig: { flapsLever: number; gearDown: boolean } | null;
+  items: Record<string, ItemState>;
+  events: string[]; // the right callout, once tapped: "callout:<id>"
+  chips: CalloutId[]; // their order on the screen
+  wrongTaps: number;
+  apWas: boolean;
+  apDroppedByPilot: boolean;
+  togaT: number | null; // since the alert
+  srsErrSum: number; // |pitch − FD pitch| summed over SRS_WINDOW_S
+  srsN: number;
+  minRaFt: number;
+  alphaProtS: number;
+  shearEntered: boolean; // the reactive WINDSHEAR came on
+  maxF: number;
+  quietS: number;
+  outT: number | null; // out of the windshear, since the alert
+  tdT: number | null; // a touchdown after the alert, since it
+  vsFpm: number;
+  crashed: boolean;
+  done: boolean;
+};
+
+export function failureInit(plan: FailurePlan): FailureRun {
+  return {
+    plan,
+    t: 0,
+    detect: DETECT_INIT,
+    onsetT: null,
+    onsetBy: null,
+    onsetRaFt: 0,
+    onsetConfig: null,
+    items: {},
+    events: [],
+    chips: [],
+    wrongTaps: 0,
+    apWas: false,
+    apDroppedByPilot: false,
+    togaT: null,
+    srsErrSum: 0,
+    srsN: 0,
+    minRaFt: Infinity,
+    alphaProtS: 0,
+    shearEntered: false,
+    maxF: 0,
+    quietS: 0,
+    outT: null,
+    tdT: null,
+    vsFpm: 0,
+    crashed: false,
+    done: false,
+  };
+}
+
+// The air the failure adds at the aircraft for the next step.
+export function failureAir(plan: FailurePlan, s: AircraftState, groundElevM: number): AirMotion {
+  return microburstAir(plan.microburst, s.x, s.y, -s.z - groundElevM);
+}
+
+// What the game gives the failure after a step.
+export type FailureView = {
+  p: AircraftProfile;
+  s: AircraftState;
+  af: AutoflightState;
+  fdPitchDeg: number | null; // the FD's pitch order, if its bars show
+  lever: number;
+  stickY: number;
+  taps: readonly CalloutId[]; // chips tapped since the last step
+  groundElevM: number;
+  dt: number;
+};
+
+export type FailureOut = {
+  run: FailureRun;
+  windshear: boolean; // red WINDSHEAR on the PFD
+  wsAhead: WsAhead | null; // W/S AHEAD on the PFD
+  say: WindshearPhrase[]; // voices to start now
+  chips: CalloutId[] | null; // the callout chips on the screen
+};
+
+const shuffled = (ids: CalloutId[], seed: number): CalloutId[] => {
+  const r = rng(seed ^ 0x5bd1e995);
+  const out = [...ids];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(r() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+};
+
+export function failureStep(run0: FailureRun, v: FailureView): FailureOut {
+  const { s, af, dt } = v;
+  let run: FailureRun = { ...run0, t: run0.t + dt };
+  const say: WindshearPhrase[] = [];
+  const raFt = radioHeightOr(v.p, s, v.groundElevM);
+  const ap = af.ap1 || af.ap2;
+  const det = detectStep(
+    run.detect,
+    {
+      t: run.t,
+      dt,
+      airborne: !s.onGround,
+      raFt,
+      flapsLever: s.flapsLever,
+      tasMs: s.vTAS,
+      headingRad: s.psi,
+      trackRad: groundTrack(s),
+      x: s.x,
+      y: s.y,
+      windN: s.windN,
+      windE: s.windE,
+      windU: s.windU,
+    },
+    run.plan.microburst,
+    run.plan.predictive
+  );
+  run.detect = det.state;
+  if (det.windshearOnset) say.push("WINDSHEAR");
+  if (det.pwsOnset === "RED") say.push("GO AROUND WINDSHEAR AHEAD");
+  else if (det.pwsOnset === "AMBER") say.push("MONITOR RADAR DISPLAY");
+  run.maxF = Math.max(run.maxF, det.state.f);
+  run.crashed = run.crashed || s.crashed;
+  run.vsFpm = verticalSpeed(s) * MS_TO_FPM;
+  // The AP dropped by the pilot, not by α-prot (which disconnects it, as
+  // the QRH notes).
+  if (run.apWas && !ap && !s.alphaProt) run.apDroppedByPilot = true;
+  run.apWas = ap;
+
+  // The alert that calls for the memory items: the reactive WINDSHEAR, or a
+  // red W/S AHEAD.
+  if (run.onsetT === null && !run.done) {
+    const by: FailureId | null = det.windshearOnset ? "WINDSHEAR" : det.pws === "RED" ? "WS_AHEAD" : null;
+    if (by) {
+      const drill = DRILLS[by];
+      run = {
+        ...run,
+        onsetT: run.t,
+        onsetBy: by,
+        onsetRaFt: raFt,
+        onsetConfig: { flapsLever: s.flapsLever, gearDown: s.gearDown },
+        chips: shuffled([drill.callout, ...drill.distractors], run.plan.seed + Math.round(run.t)),
+      };
+      run.items = itemsAtOnset(drill.items, varsOf(run, v, ap));
+    }
+  }
+  if (det.windshearOnset && run.onsetT !== null && !run.shearEntered) {
+    run.shearEntered = true;
+    run.quietS = 0;
+  }
+
+  let chips: CalloutId[] | null = null;
+  if (run.onsetT !== null && run.onsetBy !== null && !run.done) {
+    const since = run.t - run.onsetT;
+    const drill = DRILLS[run.onsetBy];
+    const right = `callout:${drill.callout}`;
+    const tapped = run.events.includes(right);
+    // The chips: the right one once, a wrong one costs (assess.ts).
+    if (!tapped && since <= CHIPS_S) {
+      chips = run.chips;
+      for (const id of v.taps) {
+        if (id === drill.callout) run.events = [...run.events, right];
+        else run.wrongTaps += 1;
+      }
+    }
+    const toga = v.lever >= 1 - DETENT;
+    if (run.togaT === null && toga) run.togaT = since;
+    // SRS ORDERS FOLLOW, from TOGA over SRS_WINDOW_S in the air: the pitch
+    // on the FD's, or full back stick in α-prot, or without bars towards
+    // 17.5°.
+    if (run.togaT !== null && since - run.togaT <= SRS_WINDOW_S && !s.onGround) {
+      const pitchDeg = s.theta * R2D;
+      const err =
+        s.alphaProt && v.stickY >= FULL_BACK
+          ? 0
+          : v.fdPitchDeg !== null
+            ? Math.abs(pitchDeg - v.fdPitchDeg)
+            : Math.max(0, NO_FD_PITCH_DEG - pitchDeg);
+      run.srsErrSum += err * dt;
+      run.srsN += dt;
+    }
+    if (!s.onGround) run.minRaFt = Math.min(run.minRaFt, raFt);
+    if (s.alphaProt) run.alphaProtS += dt;
+    // Out of the windshear, once in it: settled for OUT_QUIET_S.
+    if (run.outT === null && run.shearEntered) {
+      run.quietS = det.state.f < F_CLEAR && !det.windshear ? run.quietS + dt : 0;
+      if (run.quietS >= OUT_QUIET_S) run.outT = since;
+    }
+    if (run.tdT === null && s.onGround) run.tdT = since;
+    run.items = itemsStep(drill.items, run.items, varsOf(run, v, ap), run.events, since, run.outT === null);
+    run.done = endOf(run, raFt, since);
+  }
+  return { run, windshear: det.windshear, wsAhead: det.pws, say, chips };
+}
+
+// The variables the memory items' conditions read.
+function varsOf(run: FailureRun, v: FailureView, ap: boolean): Vars {
+  const c = run.onsetConfig;
+  return {
+    toga: v.lever >= 1 - DETENT,
+    lever: v.lever,
+    ap,
+    apDroppedByPilot: run.apDroppedByPilot,
+    fd: v.af.fd1 || v.af.fd2,
+    athr: v.af.athr,
+    configSame: c === null || (v.s.flapsLever === c.flapsLever && v.s.gearDown === c.gearDown),
+    pitchDeg: v.s.theta * R2D,
+    stickY: v.stickY,
+    alphaProt: v.s.alphaProt,
+  };
+}
+
+// When the debrief is due.
+function endOf(run: FailureRun, raFt: number, since: number): boolean {
+  if (run.crashed) return true;
+  if (run.tdT !== null) return since - run.tdT >= AFTER_TOUCHDOWN_S;
+  if (since >= MAX_RUN_S) return true;
+  const climbing = run.vsFpm > 0;
+  if (run.onsetBy === "WS_AHEAD" && !run.shearEntered) {
+    return since >= 15 && climbing && raFt >= Math.max(1500, run.onsetRaFt + 300);
+  }
+  // Out of the windshear and climbing for 10 s, or well clear above it.
+  return (run.outT !== null && since - run.outT >= 10 && climbing) || (climbing && raFt >= 2000 && run.outT !== null);
+}
+
+// Where the microburst is from the aircraft (the ND's and the tests').
+export const shearAhead = (run: FailureRun, s: AircraftState) =>
+  microburstAhead(run.plan.microburst, s.x, s.y, groundTrack(s));
