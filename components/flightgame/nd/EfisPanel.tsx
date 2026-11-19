@@ -7,9 +7,11 @@
 // positions the game's ND draws are there (the user's choice), at the
 // aircraft's angles (LS and ARC where they are, VOR and PLAN left out;
 // the range's five over the aircraft's ten-to-160 sweep). A tap on a knob
-// turns it to the next position, a tap on a legend turns it there. After
-// the buttons, `children` (the game's buttons in landscape, where there is
-// no top bar).
+// turns it to the next position, a tap on a legend turns it there. Under
+// FD and LS, when given, two of the FCU's pushbuttons, the game having no
+// FCU: AP1 and A/THR (decided 19 Nov 2026, the user: the W/S AHEAD
+// precautions ask for the AP and the A/THR). After the buttons, `children`
+// (the game's buttons in landscape, where there is no top bar).
 import React, { useEffect } from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
@@ -280,6 +282,10 @@ export default function EfisPanel<M extends string>({
   onFd,
   lsOn,
   onLs,
+  apOn,
+  onAp,
+  athrOn,
+  onAthr,
   children,
 }: {
   height: number;
@@ -294,12 +300,21 @@ export default function EfisPanel<M extends string>({
   onFd: () => void;
   lsOn: boolean;
   onLs: () => void;
+  apOn?: boolean;
+  onAp?: () => void;
+  athrOn?: boolean;
+  onAthr?: () => void;
   children?: React.ReactNode;
 }) {
   // The knob with its arc, legends and the ROSE bracket over them fills
   // the height.
   const d = Math.round(Math.max(22, Math.min(46, (height - 5) / 1.72)));
-  const pb = Math.round(Math.min(d * 0.95, height * 0.55));
+  // With the FCU's buttons, two rows of them in the height.
+  const fcu = onAp !== undefined && onAthr !== undefined;
+  const pb = fcu
+    ? Math.round(Math.min(d * 0.82, (height - 3 - 2 - ROW_GAP) / 2))
+    : Math.round(Math.min(d * 0.95, height * 0.55));
+  const block = fcu ? 2 * pb + ROW_GAP : pb;
   const rose = (["LS", "NAV"] as const).map((m) => modes.indexOf(m as unknown as M));
   const modeAngles = modes.map((_, i) => MODE_ANGLES[i] ?? MODE_ANGLES[MODE_ANGLES.length - 1]);
   const rangeAngles = ranges.map((_, i) =>
@@ -318,10 +333,18 @@ export default function EfisPanel<M extends string>({
         rose={rose[0] >= 0 && rose[1] >= 0 ? (rose as [number, number]) : undefined}
       />
       {/* The pushbuttons level with the knobs' centres. */}
-      <View style={[styles.middle, { marginBottom: 3 + d / 2 - pb / 2 }]}>
-        <View style={styles.buttons}>
-          <PushButton label="FD" on={fdOn} height={pb} onPress={onFd} />
-          <PushButton label="LS" on={lsOn} height={pb} onPress={onLs} />
+      <View style={[styles.middle, { marginBottom: Math.max(0, 3 + d / 2 - block / 2) }]}>
+        <View style={{ gap: ROW_GAP }}>
+          <View style={styles.buttons}>
+            <PushButton label="FD" on={fdOn} height={pb} onPress={onFd} />
+            <PushButton label="LS" on={lsOn} height={pb} onPress={onLs} />
+          </View>
+          {fcu && (
+            <View style={styles.buttons}>
+              <PushButton label="AP1" on={apOn ?? false} height={pb} onPress={onAp} />
+              <PushButton label="A/THR" on={athrOn ?? false} height={pb} onPress={onAthr} />
+            </View>
+          )}
         </View>
         {children}
       </View>
@@ -337,6 +360,9 @@ export default function EfisPanel<M extends string>({
     </View>
   );
 }
+
+// Between the two rows of pushbuttons.
+const ROW_GAP = 5;
 
 const styles = StyleSheet.create({
   panel: {

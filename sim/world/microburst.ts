@@ -35,6 +35,11 @@ export type Microburst = {
 // above about 200 ft.
 export const MICROBURST_SIZE = { radiusM: 900, outflowDepthM: 200, boundaryM: 30 } as const;
 export const MICROBURST_LAMBDA = 0.15;
+// A light one, for a W/S AHEAD that stays a caution (estimate): about a
+// quarter of the strength, some 12 kt of outflow either side, a shear an
+// approach flies through with the FAC's F-factor about a quarter below its
+// warning (sim/failures/__tests__).
+export const MICROBURST_LAMBDA_LIGHT = 0.04;
 
 // A microburst whose core is on the extended centreline, coreNm from the
 // threshold.

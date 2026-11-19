@@ -19,6 +19,10 @@ export type FailurePlan = {
   // windshear system gives W/S AHEAD. A dry one only the FAC's reactive
   // detection catches (the WINDSHEAR drill).
   predictive: boolean;
+  // W/S AHEAD: a severe microburst, whose amber caution turns into the red
+  // warning (a go-around), or a light one that stays a caution (the
+  // precautions, then a landing through a light shear).
+  escalates: boolean;
 };
 
 // The callouts the pilot makes by tapping a chip (decided 18 Nov 2026, the

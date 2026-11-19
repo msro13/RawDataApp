@@ -9,12 +9,22 @@ import { describe, it } from "node:test";
 
 import { NM_TO_M } from "../../units";
 import { defaultILS } from "../../world/ils";
-import { microburstAir, microburstOnFinal } from "../../world/microburst";
+import { MICROBURST_LAMBDA, MICROBURST_LAMBDA_LIGHT, microburstAir, microburstOnFinal } from "../../world/microburst";
 import { failureReport } from "../assess";
 import { itemsAtOnset, itemsStep, type ItemSpec } from "../check";
-import { DRILLS, drillPlan, rng, surprisePlan } from "../catalog";
-import { pwsAlert, REACTIVE_BOTTOM_FT, REACTIVE_TOP_FT, WINDSHEAR_FLAG_MIN_S } from "../windshear";
-import { approachCrew, fly, memoryItemsCrew } from "./fly";
+import {
+  DRILLS,
+  drillPlan,
+  PRECAUTION_GATE_FT,
+  precautionMiss,
+  precautionsDone,
+  rng,
+  surprisePlan,
+  WS_AHEAD_PRECAUTIONS,
+} from "../catalog";
+import { failureAlerted } from "../engine";
+import { F_ALERT, pwsAlert, REACTIVE_BOTTOM_FT, REACTIVE_TOP_FT, WINDSHEAR_FLAG_MIN_S } from "../windshear";
+import { approachCrew, fly, memoryItemsCrew, precautionsCrew, type Crew, type Flight } from "./fly";
 
 describe("microburst", () => {
   const mb = microburstOnFinal(defaultILS, 2);
@@ -120,21 +130,133 @@ describe("WINDSHEAR AHEAD drill", () => {
   const d = DRILLS.WS_AHEAD;
   const plan = drillPlan("WS_AHEAD");
   const good = fly(d.start, plan, memoryItemsCrew(d.start), 300);
+  const careful = fly(d.start, plan, memoryItemsCrew(d.start, 1.5, precautionsCrew(d.start)), 300);
   const ignored = fly(d.start, plan, approachCrew(d.start), 300);
+  const item = (f: Flight, label: string) => f.report!.items.find((i) => i.label.startsWith(label));
   it("gives amber, then red W/S AHEAD with GO AROUND, WINDSHEAR AHEAD, before the shear", () => {
     const says = good.samples.flatMap((x) => x.out?.say ?? []);
     assert.deepEqual(says.slice(0, 2), ["MONITOR RADAR DISPLAY", "GO AROUND WINDSHEAR AHEAD"]);
     assert.equal(good.run!.onsetBy, "WS_AHEAD");
+    assert.ok(good.run!.amberT !== null && good.run!.amberT < good.run!.onsetT!);
     assert.ok(good.run!.onsetRaFt > 370);
   });
-  it("a go-around at once avoids the shear and scores well", () => {
+  it("a go-around at once avoids the shear and scores well, the configuration as in any go-around", () => {
     assert.equal(good.run!.shearEntered, false);
     assert.ok(good.report!.score >= 85, `score ${good.report!.score}`);
-    assert.equal(good.report!.items.find((i) => i.label.startsWith("WINDSHEAR"))?.value, "avoided");
+    assert.equal(item(good, "WINDSHEAR")?.value, "avoided");
+    assert.equal(item(good, "FLAPS .... RETRACT")?.verdict, "good");
+    assert.equal(item(good, "L/G")?.verdict, "good");
+    assert.equal(good.run!.gearUp?.climbing, true);
+  });
+  it("judges the caution's precautions at the warning: missed, they cost a little, and say what was set", () => {
+    for (const p of WS_AHEAD_PRECAUTIONS) {
+      const it = item(good, `${p.item} .... ${p.value}`);
+      assert.equal(it?.verdict, "poor");
+      assert.equal(it?.lost, p.points);
+    }
+    assert.equal(item(good, "FLAPS .... 3")?.value, "FLAPS FULL at the warning");
+    assert.equal(item(good, "SPEED")?.value, "A/THR off at the warning");
+    assert.equal(item(good, "FDs")?.value, "FDs off at the warning");
+    assert.equal(item(good, "AP .... ENGAGE")?.value, "AP off at the warning");
+  });
+  it("with the precautions, the AP flies the go-around out of α-prot and stays on", () => {
+    assert.deepEqual(precautionsDone(careful.run!.gate!), { flaps3: true, athr: true, fds: true, ap: true });
+    assert.equal(careful.run!.alphaProtS, 0);
+    assert.equal(item(careful, "AP .... KEEP ON")?.value, "kept on");
+    assert.ok(careful.report!.score >= 95, `score ${careful.report!.score}`);
+  });
+  it("marks the gear raised before positive climb and the flaps retracted two steps", () => {
+    const base = memoryItemsCrew(d.start);
+    const hasty: Crew = (v) => {
+      const a = base(v);
+      const c = v.world.failure?.onsetConfig;
+      if (!c || v.t - v.world.failure!.onsetT! < 1.5) return a;
+      return { ...a, controls: { ...a.controls, gearDown: false, flapsLever: c.flapsLever - 2 } };
+    };
+    const f = fly(d.start, plan, hasty, 300);
+    assert.equal(item(f, "L/G")?.value, "raised before positive climb");
+    assert.equal(item(f, "FLAPS .... RETRACT")?.verdict, "fair");
   });
   it("ignored, flies into the shear and the reactive warning", () => {
     assert.equal(ignored.run!.shearEntered, true);
     assert.equal(ignored.report!.score, 0);
+  });
+});
+
+describe("WINDSHEAR AHEAD that stays a caution", () => {
+  const d = DRILLS.WS_AHEAD;
+  const plan = drillPlan("WS_AHEAD", { escalates: false });
+  const careful = fly(d.start, plan, precautionsCrew(d.start), 300);
+  const none = fly(d.start, plan, approachCrew(d.start), 300);
+  const delayed = fly(d.start, plan, memoryItemsCrew(d.start, 3, approachCrew(d.start), "caution"), 300);
+  it("gives the amber caution and MONITOR RADAR DISPLAY, never the warning nor the FAC's", () => {
+    for (const f of [careful, none]) {
+      assert.deepEqual(
+        f.samples.flatMap((x) => x.out?.say ?? []),
+        ["MONITOR RADAR DISPLAY"]
+      );
+      assert.ok(f.samples.some((x) => x.out?.wsAhead === "AMBER"));
+      assert.ok(!f.samples.some((x) => x.out?.wsAhead === "RED" || x.out?.windshear));
+      assert.equal(f.run!.onsetT, null);
+      assert.ok(failureAlerted(f.run));
+      assert.ok(f.run!.maxF < 0.85 * F_ALERT, `F ${f.run!.maxF.toFixed(3)}`);
+    }
+  });
+  it("flown with the precautions, lands through the light shear and scores them", () => {
+    assert.ok(careful.world.record.touchdown, "landed");
+    assert.ok(Math.abs(careful.run!.gateRaFt - PRECAUTION_GATE_FT) < 5, `gate ${careful.run!.gateRaFt}`);
+    assert.deepEqual(precautionsDone(careful.run!.gate!), { flaps3: true, athr: true, fds: true, ap: true });
+    assert.equal(careful.report!.title, "WINDSHEAR AHEAD (caution)");
+    assert.ok(careful.report!.score >= 95, `score ${careful.report!.score}`);
+    assert.equal(careful.report!.items.at(-1)?.label, "Touchdown");
+  });
+  it("without them, lands but loses their points", () => {
+    assert.ok(none.world.record.touchdown, "landed");
+    const lost = WS_AHEAD_PRECAUTIONS.reduce((a, p) => a + p.pointsCaution, 0);
+    assert.equal(none.report!.score, 100 - lost);
+  });
+  it("delaying the landing with a go-around ends the run, and is good", () => {
+    assert.equal(delayed.world.record.touchdown, null);
+    assert.ok(delayed.run!.done);
+    assert.equal(delayed.report!.items.find((i) => i.label.startsWith("GO-AROUND"))?.verdict, "good");
+    assert.equal(delayed.report!.score, 100);
+  });
+  it("counts the A/THR only with the levers in CL, and names what was set", () => {
+    const g = { flapsLever: 4, athr: "ACTIVE" as const, leversInCl: false, fdsOn: 1, ap: false };
+    assert.deepEqual(precautionsDone(g), { flaps3: false, athr: false, fds: false, ap: false });
+    assert.equal(precautionMiss("athr", g), "levers below CL");
+    assert.equal(precautionMiss("athr", { ...g, athr: "ARMED" }), "A/THR armed, levers above CL");
+    assert.equal(precautionMiss("fds", g), "one FD off");
+    assert.equal(precautionMiss("flaps3", { ...g, flapsLever: 2 }), "FLAPS 2");
+  });
+  it("shows the windshear on the ND with the alert, until it is behind", () => {
+    const icon = careful.samples.findIndex((x) => x.out?.pwsIcon);
+    const amber = careful.samples.findIndex((x) => x.out?.wsAhead === "AMBER");
+    assert.ok(icon >= 0 && icon <= amber);
+    assert.equal(careful.samples.at(-1)!.out?.pwsIcon, false);
+  });
+});
+
+describe("W/S AHEAD's escalation", () => {
+  it("is drawn from the seed: a warning in about 60% of the drills, over a severe microburst", () => {
+    const plans = Array.from({ length: 400 }, (_, k) => drillPlan("WS_AHEAD", { seed: k + 1 }));
+    assert.deepEqual(plans[7], drillPlan("WS_AHEAD", { seed: 8 }));
+    const share = plans.filter((p) => p.escalates).length / plans.length;
+    assert.ok(share > 0.5 && share < 0.7, `${share}`);
+    for (const p of plans) assert.equal(p.microburst.lambda, p.escalates ? MICROBURST_LAMBDA : MICROBURST_LAMBDA_LIGHT);
+    assert.equal(drillPlan("WS_AHEAD").escalates, true);
+    assert.equal(drillPlan("WINDSHEAR", { seed: 3 }).escalates, true);
+  });
+  it("and in a surprise", () => {
+    const plans = Array.from({ length: 400 }, (_, k) => surprisePlan({ distNm: 10, angleDeg: 0, side: "R" }, k + 1));
+    const ahead = plans.filter((p) => p?.id === "WS_AHEAD");
+    assert.ok(ahead.some((p) => p!.escalates) && ahead.some((p) => !p!.escalates));
+    assert.ok(plans.every((p) => p === null || p.id === "WS_AHEAD" || p.escalates));
+  });
+  it("gives no ND icon for a dry microburst", () => {
+    const d = DRILLS.WINDSHEAR;
+    const f = fly(d.start, drillPlan("WINDSHEAR"), memoryItemsCrew(d.start), 120);
+    assert.ok(!f.samples.some((x) => x.out?.pwsIcon));
   });
 });
 

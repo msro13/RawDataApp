@@ -3,7 +3,7 @@
 // is (sim/game/score.ts: 100 less the points lost; a crash is 0). The bands
 // are the game's estimates.
 import { beyond, scoreOf, verdict, type ReportItem, type Verdict } from "../game/score";
-import { DRILLS } from "./catalog";
+import { DRILLS, precautionMiss, precautionsDone, WS_AHEAD_NOT_FLOWN, WS_AHEAD_PRECAUTIONS } from "./catalog";
 import type { ItemSpec, ItemState } from "./check";
 import type { FailureRun } from "./engine";
 import { CALLOUT_TEXT, type FailureId } from "./types";
@@ -105,6 +105,30 @@ function measureItem(sp: ItemSpec, label: string, run: FailureRun): ReportItem {
       return run.shearEntered
         ? { label, value: "flown into the shear", verdict: "poor", lost: pts, ref }
         : { label, value: "avoided", verdict: "good", lost: 0, ref };
+    // The go-around's configuration, provided the shear is not entered
+    // (PRO-ABN-80 p.408): in it, the configuration stays.
+    case "flaps": {
+      const f = run.flapsStep;
+      if (f === null) {
+        return run.shearEntered
+          ? { label, value: "kept (in the shear)", verdict: "info", lost: 0, ref }
+          : { label, value: "not retracted", verdict: "poor", lost: pts, ref };
+      }
+      if (f.inShear) return { label, value: "retracted in the shear", verdict: "poor", lost: pts, ref };
+      if (f.steps > 1) return { label, value: `${f.steps} steps at ${secs(f.t)}`, verdict: "fair", lost: pts / 2, ref };
+      return { label, value: `one step at ${secs(f.t)}`, verdict: "good", lost: 0, ref };
+    }
+    case "gear": {
+      const g = run.gearUp;
+      if (g === null) {
+        return run.shearEntered
+          ? { label, value: "kept (in the shear)", verdict: "info", lost: 0, ref }
+          : { label, value: "not raised", verdict: "poor", lost: pts, ref };
+      }
+      if (g.inShear) return { label, value: "raised in the shear", verdict: "poor", lost: pts, ref };
+      if (!g.climbing) return { label, value: "raised before positive climb", verdict: "poor", lost: pts, ref };
+      return { label, value: `up at ${secs(g.t)}`, verdict: "good", lost: 0, ref };
+    }
     default:
       return { label, value: "–", verdict: "info", lost: 0, ref };
   }
@@ -132,10 +156,60 @@ function heightItem(run: FailureRun): ReportItem {
   };
 }
 
+// The W/S AHEAD amber precautions as they stood at the gate (QRH p.114):
+// in a run that turned red they weigh little, in one that stayed a caution
+// they are the drill.
+function precautionItems(run: FailureRun, caution: boolean): ReportItem[] {
+  const g = run.gate;
+  if (g === null) return [];
+  const at = run.onsetT !== null ? "at the warning" : `at ${ft(run.gateRaFt)}`;
+  const done = precautionsDone(g);
+  const items: ReportItem[] = WS_AHEAD_PRECAUTIONS.map((p) => {
+    const pts = caution ? p.pointsCaution : p.points;
+    const label = `${p.item} .... ${p.value}`;
+    return done[p.id]
+      ? { label, value: `done ${at}`, verdict: "good", lost: 0, ref: p.ref }
+      : { label, value: `${precautionMiss(p.id, g)} ${at}`, verdict: "poor", lost: pts, ref: p.ref };
+  });
+  return caution
+    ? [...WS_AHEAD_NOT_FLOWN.map((n): ReportItem => ({ label: `${n.item} .... ${n.value}`, value: "not flown here", verdict: "info", lost: 0, ref: n.ref })), ...items]
+    : items;
+}
+
+// A W/S AHEAD that stayed amber: the precautions, then the landing or the
+// go-around flown instead (delaying the landing, as the QRH allows).
+function cautionReport(run: FailureRun): FailureReport {
+  const items: ReportItem[] = precautionItems(run, true);
+  if (run.cautionTogaT !== null && run.tdT === null) {
+    items.push({ label: "GO-AROUND (delay the landing)", value: "flown", verdict: "good", lost: 0, ref: "QRH p.114" });
+  } else if (run.tdSinkFpm !== null) {
+    const sink = run.tdSinkFpm;
+    items.push({
+      label: "Touchdown",
+      value: `${Math.round(sink)} fpm`,
+      verdict: verdict(sink, [0, 240], [0, 400]),
+      lost: beyond(sink, 0, 240, 40 / 360, 30),
+    });
+  } else {
+    items.push({ label: "Landing", value: "not made", verdict: "info", lost: 0 });
+  }
+  const crashed = run.crashed;
+  if (crashed) items.push({ label: "Ground contact", value: "crash", verdict: "poor", lost: 100 });
+  const score = scoreOf(items, crashed);
+  return {
+    failure: "WS_AHEAD",
+    title: "WINDSHEAR AHEAD (caution)",
+    score,
+    grade: crashed ? "Crash" : failureGrade(score),
+    crashed,
+    items,
+  };
+}
+
 export function failureReport(run: FailureRun): FailureReport | null {
-  if (run.onsetBy === null) return null;
+  if (run.onsetBy === null) return run.amberT !== null && run.done ? cautionReport(run) : null;
   const drill = DRILLS[run.onsetBy];
-  const items: ReportItem[] = [];
+  const items: ReportItem[] = precautionItems(run, false);
   for (const sp of drill.items) {
     const it = itemOf(sp, run.items[sp.id], run);
     if (it) items.push(it);

@@ -94,12 +94,13 @@ import type { AutobrakeMode } from "@/sim/aircraft/profile";
 import { A320CEO_CFM56 } from "@/sim/aircraft/profiles/a320ceo-cfm56";
 import type { AircraftState } from "@/sim/aircraft/state";
 import { overspeedWarning, type OverspeedLimit } from "@/sim/aircraft/warnings";
-import type { AutoflightContext, AutoflightOutput } from "@/sim/autoflight/autoflight";
+import { AF_CONTROLS, type AutoflightContext, type AutoflightOutput } from "@/sim/autoflight/autoflight";
 import type { Command } from "@/sim/content/schema";
 import { failureReport, type FailureReport } from "@/sim/failures/assess";
 import { DRILLS, drillPlan, surprisePlan } from "@/sim/failures/catalog";
-import { failureInit, type FailureRun } from "@/sim/failures/engine";
+import { failureAlerted, failureInit, type FailureRun } from "@/sim/failures/engine";
 import { isFailureId, type CalloutId, type WsAhead } from "@/sim/failures/types";
+import { pwsPlot } from "@/sim/failures/windshear";
 import { gameTick, type GameSetup } from "@/sim/game/tick";
 import { flightGameStart, gameAutoflight, gameFdCommands, gameStartPlan, type GameStart } from "@/sim/headless/scenarios";
 import { MS_TO_KT, R2D } from "@/sim/units";
@@ -124,7 +125,8 @@ const RUNWAY_ID = String(Math.round((defaultILS.runwayCourseRad * R2D) / 10)).pa
 const ND_WIND_TAU_S = 3;
 const ND_MODE_NAME: Record<NdMode, string> = { LS: "LS", NAV: "NAV", ARC: "ARC" };
 
-type Hud = { pfd: PFDData; panel: PanelData; nd: NdData; fdOn: boolean };
+// fdOn, apOn, athrOn: the EFIS and FCU pushbuttons' lights.
+type Hud = { pfd: PFDData; panel: PanelData; nd: NdData; fdOn: boolean; apOn: boolean; athrOn: boolean };
 // What the displays show at time t (s), with the heading unwrapped (see
 // pfd/live.ts); returns the FMA's memory of its modes too (a new one is
 // boxed for 10 s).
@@ -147,6 +149,8 @@ function hudOf(
     hud: {
       pfd,
       fdOn: af.af.fd1 || af.af.fd2,
+      apOn: af.af.ap1 || af.af.ap2,
+      athrOn: af.af.athr !== "OFF",
       panel: panelData(AIRCRAFT, s, overspeed),
       nd: {
         gsKt: groundSpeed(s) * MS_TO_KT,
@@ -347,8 +351,8 @@ const newWeather = (): WindState => windInit(Math.floor(Math.random() * 2 ** 32)
 // A surprise on the game's default start (no setup): 12 NM out.
 const DEFAULT_SURPRISE_START: GameStart = { distNm: 12, angleDeg: 0, side: "R" };
 // The callout chips' and the windshear messages' state, as last given.
-type FailureShow = { windshear: boolean; wsAhead: WsAhead | null };
-const NO_FAILURE_SHOW: FailureShow = { windshear: false, wsAhead: null };
+type FailureShow = { windshear: boolean; wsAhead: WsAhead | null; pwsIcon: boolean };
+const NO_FAILURE_SHOW: FailureShow = { windshear: false, wsAhead: null, pwsIcon: false };
 
 export default function FlightGameScreen() {
   const router = useRouter();
@@ -437,10 +441,11 @@ export default function FlightGameScreen() {
     [start, ceilingFt]
   );
   const afRef = useRef<AutoflightOutput>({ af: autoflight.af });
-  // The failure on this approach, if any (sim/failures): a drill's, or a
-  // surprise drawn for each approach (none at all a quarter of the time).
+  // The failure on this approach, if any (sim/failures): a drill's (W/S
+  // AHEAD's caution drawn to turn into the warning or not), or a surprise
+  // drawn for each approach (none at all a quarter of the time).
   const newFailure = useCallback((): FailureRun | null => {
-    if (drillId) return failureInit(drillPlan(drillId));
+    if (drillId) return failureInit(drillPlan(drillId, { seed: Math.floor(Math.random() * 2 ** 31) }));
     if (!surprise) return null;
     const plan = surprisePlan(start ?? DEFAULT_SURPRISE_START, Math.floor(Math.random() * 2 ** 31));
     return plan ? failureInit(plan) : null;
@@ -473,12 +478,19 @@ export default function FlightGameScreen() {
   );
   const flying =
     (landing ? (count === null || count === 0) && report === null : debrief === null) && failureDebrief === null;
-  // The EFIS panel's FD pushbutton's presses, for the next step; its LS
-  // pushbutton (the PFD's LS scales, on at the start, raw data).
+  // The EFIS panel's FD pushbutton's presses, and the FCU's AP1 and A/THR
+  // under it, for the next step; its LS pushbutton (the PFD's LS scales,
+  // on at the start, raw data).
   const commandsRef = useRef<Command[]>([]);
   const [lsOn, setLsOn] = useState(true);
   const onFd = useCallback(() => {
     commandsRef.current.push(...gameFdCommands(afRef.current.af));
+  }, []);
+  const onAp = useCallback(() => {
+    commandsRef.current.push({ press: AF_CONTROLS.AP1 });
+  }, []);
+  const onAthr = useCallback(() => {
+    commandsRef.current.push({ press: AF_CONTROLS.ATHR });
   }, []);
   const onLs = useCallback(() => setLsOn((v) => !v), []);
   const fmaRef = useRef<FmaMemory | null>(null);
@@ -643,7 +655,7 @@ export default function FlightGameScreen() {
       // stops there, as in the Challenge.
       const fo = r.failure;
       if (fo) {
-        failureShowRef.current = { windshear: fo.windshear, wsAhead: fo.wsAhead };
+        failureShowRef.current = { windshear: fo.windshear, wsAhead: fo.wsAhead, pwsIcon: fo.pwsIcon };
         sayFailure(fo.say);
         const key = fo.chips ? fo.chips.join() : "";
         if (key !== chipsKeyRef.current) {
@@ -666,8 +678,8 @@ export default function FlightGameScreen() {
       // The approach's debrief (sim/game/approach.ts): once the approach
       // has ended it shows over the cockpit, the simulation and its sounds
       // stop, and it is kept in the Approach tab's log. After a failure's
-      // alert the failure's debrief takes its place.
-      if (!landing && !debriefedRef.current && failureRef.current?.onsetT == null) {
+      // alert (a W/S AHEAD caution too) the failure's debrief takes its place.
+      if (!landing && !debriefedRef.current && !failureAlerted(failureRef.current)) {
         const ar = approachStep(approachRef.current, before, stateRef.current, af, dt, approachContext);
         approachRef.current = ar;
         const facts = approachFacts(ar);
@@ -684,7 +696,7 @@ export default function FlightGameScreen() {
       const rec = recordRef.current;
       if (reportDue(rec) && !reportedRef.current) {
         reportedRef.current = true;
-        const rep = failureRef.current?.onsetT != null ? null : landingReport(rec);
+        const rep = failureAlerted(failureRef.current) ? null : landingReport(rec);
         if (rep) {
           noteLanding({ ...historyLabel, report: rep });
           if (landing) {
@@ -730,8 +742,13 @@ export default function FlightGameScreen() {
         );
         dhSinceRef.current = dh.since;
         h.hud.pfd.dhShow = dh.show;
-        h.hud.pfd.windshear = failureShowRef.current.windshear;
-        h.hud.pfd.wsAhead = failureShowRef.current.wsAhead;
+        const show = failureShowRef.current;
+        h.hud.pfd.windshear = show.windshear;
+        h.hud.pfd.wsAhead = show.wsAhead;
+        const run = failureRef.current;
+        if (show.pwsIcon && run) {
+          h.hud.nd.pws = { ...pwsPlot(run.plan.microburst, stateRef.current.x, stateRef.current.y), level: show.wsAhead };
+        }
         setHud(h.hud);
       }
       soundCountRef.current = (soundCountRef.current + 1) % SOUND_EVERY_N_FRAMES;
@@ -768,7 +785,7 @@ export default function FlightGameScreen() {
 
   // A landing left before its report was due is kept all the same.
   const keepLanding = useCallback(() => {
-    if (reportedRef.current || !recordRef.current.touchdown || failureRef.current?.onsetT != null) return;
+    if (reportedRef.current || !recordRef.current.touchdown || failureAlerted(failureRef.current)) return;
     reportedRef.current = true;
     const rep = landingReport(recordRef.current);
     if (rep) noteLanding({ ...historyLabel, report: rep });
@@ -776,7 +793,7 @@ export default function FlightGameScreen() {
   // So is an approach left before its debrief was due, as it was ending (a
   // touchdown, a go-around, a crash; not one left on final).
   const keepApproach = useCallback(() => {
-    if (landing || debriefedRef.current || failureRef.current?.onsetT != null) return;
+    if (landing || debriefedRef.current || failureAlerted(failureRef.current)) return;
     debriefedRef.current = true;
     const facts = approachFactsSoFar(approachRef.current);
     if (facts) noteApproach(facts);
@@ -1207,6 +1224,10 @@ export default function FlightGameScreen() {
         onFd={onFd}
         lsOn={lsOn}
         onLs={onLs}
+        apOn={hud.apOn}
+        onAp={onAp}
+        athrOn={hud.athrOn}
+        onAthr={onAthr}
       />
     </View>
   );

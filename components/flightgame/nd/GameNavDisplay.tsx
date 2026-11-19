@@ -13,6 +13,8 @@
 //   distance bottom left.
 // Top left the ground speed, true airspeed and wind, with its arrow; in ARC
 // and ROSE NAV top right the TO waypoint, its bearing, distance and ETA.
+// A windshear the predictive system sees (sim/failures, W/S AHEAD): its
+// icon at a range of 10 NM or less, else "W/S SET RNG 10 NM".
 //
 // The compass, the map and the course pointer are drawn once and turned and
 // slid on the UI thread with the aircraft (the live values, see
@@ -25,7 +27,9 @@ import Animated, { useAnimatedStyle } from "react-native-reanimated";
 
 import { MOVING, type PfdLiveValue } from "@/components/flightgame/pfd/live";
 import { Poly, Seg } from "@/components/flightgame/pfd/prims";
-import { D2R } from "@/sim/units";
+import { COLORS } from "@/components/flightgame/theme";
+import type { WsAhead } from "@/sim/failures/types";
+import { D2R, NM_TO_M, R2D } from "@/sim/units";
 
 import {
   Aircraft,
@@ -66,6 +70,9 @@ export type NdData = {
   gsValid: boolean;
   dmeNm: number;
   selTrackDeg?: number; // the FCU's selected heading or track
+  // The windshear the predictive system sees: its true bearing and
+  // distance from the aircraft, its radius, and the PFD's alert.
+  pws?: { brgDeg: number; distNm: number; radiusNm: number; level: WsAhead | null };
 };
 
 type Props = {
@@ -91,6 +98,9 @@ const LINE_Y = [46, 88, 130]; // the top lines
 const EDGE_L = 28;
 const EDGE_R = 18;
 const ROSE_AC = 0.75; // the aircraft symbol at the rose's centre
+// The predictive windshear's icon is shown at this range or less
+// (FCOM DSC-31-45).
+const PWS_MAX_RANGE_NM = 10;
 const LOC_DOT = 0.17; // of the rose's radius
 const GS_DOT = 0.2;
 const GS_X = 948;
@@ -353,6 +363,57 @@ const Rings = React.memo(function Rings({ k, cx, cy, R, rangeNm, rose }: { k: nu
   return <>{parts}</>;
 });
 
+// ---- The predictive windshear ----
+
+// The icon (FCOM DSC-31-45; DSC-34-60-30): the shear's extent in red and
+// black bands, five across it, between the two bearings that bound it, and
+// a yellow radial along each of them from the icon out to the compass, to
+// find it by; north up round (S, S), turned heading up by the caller.
+// s: design units a metre.
+const PWS_BANDS = 5;
+const PwsIcon = React.memo(function PwsIcon({
+  k,
+  R,
+  s,
+  brgDeg,
+  distNm,
+  radiusNm,
+}: {
+  k: number;
+  R: number;
+  s: number;
+  brgDeg: number;
+  distNm: number;
+  radiusNm: number;
+}) {
+  const S = R + 80;
+  const d = distNm * NM_TO_M * s;
+  const rr = radiusNm * NM_TO_M * s;
+  if (d <= rr * 1.05) return null; // in it
+  const half = Math.asin(rr / d) * R2D;
+  const band = (2 * rr) / PWS_BANDS;
+  const parts: React.ReactNode[] = [];
+  // The red bands (the black ones between are the display's).
+  for (let i = 0; i < PWS_BANDS; i += 2) {
+    const r = d - rr + (i + 0.5) * band;
+    const n = Math.max(3, Math.ceil(half));
+    for (let j = 0; j < n; j++) {
+      const a = polar(S, S, r, brgDeg - half + ((2 * half) / n) * j);
+      const b = polar(S, S, r, brgDeg - half + ((2 * half) / n) * (j + 1));
+      parts.push(<Seg key={`b${i}-${j}`} k={k} x1={a.x} y1={a.y} x2={b.x} y2={b.y} w={band + 0.6} color={COLORS.red} />);
+    }
+  }
+  const out = d + rr;
+  if (out < R) {
+    for (const side of [-1, 1]) {
+      const a = polar(S, S, out, brgDeg + side * half);
+      const b = polar(S, S, R, brgDeg + side * half);
+      parts.push(<Seg key={`r${side}`} k={k} x1={a.x} y1={a.y} x2={b.x} y2={b.y} w={4} color={C.yellow} />);
+    }
+  }
+  return <>{parts}</>;
+});
+
 // ---- The text ----
 
 function TopLines({
@@ -475,21 +536,31 @@ export default function GameNavDisplay({ width, height, mode, rangeNm, live, dat
   // ARC: the compass only where it is the arc, above the arc's ends.
   const arcEndY = cy - R * Math.cos(ARC_HALF * D2R);
 
+  const pws = data.pws;
+  const pwsIcon = pws !== undefined && rangeNm <= PWS_MAX_RANGE_NM;
+
   return (
     <View pointerEvents="none" style={{ width, height, backgroundColor: "#000", overflow: "hidden" }}>
       <View style={{ position: "absolute", left: L.left * k, top: 0, width: w * k, height: h * k }}>
-        {mode !== "LS" && (
+        {(mode !== "LS" || pwsIcon) && (
           <View style={{ position: "absolute", left: 0, top: MAP_TOP * k, width: w * k, height: (h - MAP_TOP) * k, overflow: "hidden" }}>
             <View style={{ position: "absolute", left: 0, top: -MAP_TOP * k, width: w * k, height: h * k }}>
-              <Rings k={k} cx={cx} cy={cy} R={R} rangeNm={rangeNm} rose={rose} />
+              {mode !== "LS" && <Rings k={k} cx={cx} cy={cy} R={R} rangeNm={rangeNm} rose={rose} />}
               {/* Inside the compass circle only: at a short range the route
                   beyond it would cross the compass's numbers. */}
               <View
                 style={{ position: "absolute", left: (cx - R) * k, top: (cy - R) * k, width: 2 * R * k, height: 2 * R * k, borderRadius: R * k, overflow: "hidden" }}
               >
-                <MapSlide k={k} cx={R} cy={R} s={s} origin={route.threshold} live={live}>
-                  <MapLayer k={k} route={route} s={s} toId={data.to?.id} live={live} />
-                </MapSlide>
+                {mode !== "LS" && (
+                  <MapSlide k={k} cx={R} cy={R} s={s} origin={route.threshold} live={live}>
+                    <MapLayer k={k} route={route} s={s} toId={data.to?.id} live={live} />
+                  </MapSlide>
+                )}
+                {pwsIcon && (
+                  <Turning k={k} cx={R} cy={R} half={S} live={live} by="heading">
+                    <PwsIcon k={k} R={R} s={s} brgDeg={pws.brgDeg} distNm={pws.distNm} radiusNm={pws.radiusNm} />
+                  </Turning>
+                )}
               </View>
             </View>
           </View>
@@ -515,6 +586,17 @@ export default function GameNavDisplay({ width, height, mode, rangeNm, live, dat
         <Seg k={k} x1={cx} y1={cy - R - 32} x2={cx} y2={cy - R + 28} w={6} color={C.yellow} />
         <Aircraft k={k} x={cx} y={cy} scale={rose ? ROSE_AC : 1} />
         <TopLines k={k} w={w} h={h} mode={mode} courseDeg={route.courseDeg} data={data} live={live} />
+        {/* Bottom right, clear of the aircraft symbol, the rose and the
+            DME distance. */}
+        {pws !== undefined && !pwsIcon && (
+          <Label
+            k={k}
+            x={w - EDGE_R}
+            y={h - 38}
+            align="right"
+            spans={[["W/S SET RNG 10 NM", pws.level === "RED" ? COLORS.red : COLORS.amber, 32]]}
+          />
+        )}
       </View>
     </View>
   );
