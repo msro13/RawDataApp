@@ -1,0 +1,21 @@
+# Publishes the JavaScript as an over-the-air update to the iOS store
+# builds (TestFlight and the App Store) on the production channel, for the
+# runtime of app.json's "version" (runtimeVersion policy appVersion), with
+# the production environment's variables. The update's message is the
+# commit's. Manual only: start it with
+# `eas workflow:run .eas/workflows/publish-update-ios.yml`, from the Expo
+# dashboard, or with a git ref from the Expo connector. Native changes need
+# a new build and a new "version", as in publish-update.yml.
+name: Publish iOS update
+
+on:
+  workflow_dispatch: {}
+
+jobs:
+  publish_update:
+    name: Publish update to the production channel (iOS)
+    type: update
+    environment: production
+    params:
+      channel: production
+      platform: ios

@@ -57,6 +57,8 @@ import { lerpLive, unwrapDeg, type PfdLive } from "@/components/flightgame/pfd/l
 import PFD, { PFD_SILL, pfdFrame, type PFDData } from "@/components/flightgame/pfd/PFD";
 import { useGameLoop } from "@/components/flightgame/useGameLoop";
 import { detent, gearFeel } from "@/components/flightgame/haptics";
+import { DebriefOverlay } from "@/components/flightgame/debrief/DebriefCard";
+import { logApproach } from "@/components/flightgame/debrief/logStore";
 import { landingBestStore, noteLandingScore } from "@/components/flightgame/landing/best";
 import type { LandingKind } from "@/components/flightgame/landing/history";
 import { noteLanding } from "@/components/flightgame/landing/historyStore";
@@ -75,6 +77,15 @@ import {
   type LandingRecord,
   type LandingReport,
 } from "@/sim/game/landing";
+import {
+  approachFacts,
+  approachFactsSoFar,
+  approachInit,
+  approachStep,
+  debriefOf,
+  type ApproachFacts,
+  type ApproachRecord,
+} from "@/sim/game/approach";
 import { autoflightData, dhFlag, pfdData, pfdLive, type FmaMemory } from "@/components/flightgame/pfd/pfdData";
 import { useGameSound } from "@/components/flightgame/sound/useGameSound";
 import { COLORS } from "@/components/flightgame/theme";
@@ -403,6 +414,28 @@ export default function FlightGameScreen() {
   const recordRef = useRef<LandingRecord>(RECORD_INIT);
   const reportedRef = useRef(false); // steps can run on until the screen stops them
   const [report, setReport] = useState<{ report: LandingReport; best: number | null; newBest: boolean } | null>(null);
+  // An approach (not the landing game): its recorder from the start, and
+  // the debrief once it has ended (sim/game/approach.ts), kept in the
+  // Approach tab's log.
+  const ceilingFt = outsideWeather.cloudBaseFt ?? null;
+  const approachContext = useMemo(() => ({ p: AIRCRAFT, vappKt: autoflight.ctx.perf.vappKt }), [autoflight]);
+  const [firstApproach] = useState(() => approachInit(approachContext, first, { ceilingFt }));
+  const approachRef = useRef<ApproachRecord>(firstApproach);
+  const [debrief, setDebrief] = useState<ApproachFacts | null>(null);
+  const debriefShown = useMemo(() => (debrief ? debriefOf(debrief) : null), [debrief]);
+  // Shown, or kept on leaving: the landing's report (reportedRef, for
+  // Statistics) comes at its own time.
+  const debriefedRef = useRef(false);
+  // Into the log with the setup it was flown in (a start from Setup; the
+  // game's address without one has nothing to fly again).
+  const noteApproach = useCallback(
+    (facts: ApproachFacts) => {
+      if (!start) return;
+      const { turbulence = "NONE", ...wind } = start.wind ?? CALM;
+      logApproach({ dist: start.distNm, angle: start.angleDeg, side: start.side, wind, turbulence, ceilingFt }, facts);
+    },
+    [start, ceilingFt]
+  );
   const afRef = useRef<AutoflightOutput>({ af: autoflight.af });
   // The failure on this approach, if any (sim/failures): a drill's, or a
   // surprise drawn for each approach (none at all a quarter of the time).
@@ -424,13 +457,18 @@ export default function FlightGameScreen() {
   }, []);
   // The failure's debrief, the drill's best before it.
   const failureReportedRef = useRef(false);
-  const [debrief, setDebrief] = useState<{ report: FailureReport; best: number | null; newBest: boolean } | null>(null);
+  const [failureDebrief, setFailureDebrief] = useState<{
+    report: FailureReport;
+    best: number | null;
+    newBest: boolean;
+  } | null>(null);
   const failureMode: FailureMode = drillId ? "drill" : "surprise";
   const gameSetup = useMemo(
     (): GameSetup => ({ p: AIRCRAFT, wind: start?.wind ?? CALM, ctx: autoflight.ctx, vappKt: autoflight.ctx.perf.vappKt }),
     [start, autoflight]
   );
-  const flying = (!landing || ((count === null || count === 0) && report === null)) && debrief === null;
+  const flying =
+    (landing ? (count === null || count === 0) && report === null : debrief === null) && failureDebrief === null;
   // The EFIS panel's FD pushbutton's presses, for the next step; its LS
   // pushbutton (the PFD's LS scales, on at the start, raw data).
   const commandsRef = useRef<Command[]>([]);
@@ -614,11 +652,26 @@ export default function FlightGameScreen() {
           if (rep) {
             const best = bestByFailure(failureHistoryStore.get())[rep.failure] ?? null;
             noteFailure({ mode: failureMode, title: rep.title, detail: historyLabel.title, report: rep });
-            setDebrief({ report: rep, best, newBest: best !== null && rep.score > best });
+            setFailureDebrief({ report: rep, best, newBest: best !== null && rep.score > best });
             chipsKeyRef.current = "";
             setChips(null);
             resetSound();
           }
+        }
+      }
+      // The approach's debrief (sim/game/approach.ts): once the approach
+      // has ended it shows over the cockpit, the simulation and its sounds
+      // stop, and it is kept in the Approach tab's log. After a failure's
+      // alert the failure's debrief takes its place.
+      if (!landing && !debriefedRef.current && failureRef.current?.onsetT == null) {
+        const ar = approachStep(approachRef.current, before, stateRef.current, af, dt, approachContext);
+        approachRef.current = ar;
+        const facts = approachFacts(ar);
+        if (facts) {
+          debriefedRef.current = true;
+          setDebrief(facts);
+          resetSound();
+          noteApproach(facts);
         }
       }
       // Every landing is scored and kept for Statistics; the Challenge
@@ -681,7 +734,19 @@ export default function FlightGameScreen() {
       if (soundCountRef.current === 0) {
         updateSound(stateRef.current, SOUND_EVERY_N_FRAMES * dt);
       }
-    }, [autoflight, route, updateSound, landing, resetSound, historyLabel, gameSetup, sayFailure, failureMode]),
+    }, [
+      autoflight,
+      route,
+      updateSound,
+      landing,
+      resetSound,
+      historyLabel,
+      gameSetup,
+      sayFailure,
+      failureMode,
+      approachContext,
+      noteApproach,
+    ]),
     useCallback(
       (alpha: number) => {
         const l = liveRef.current;
@@ -704,9 +769,18 @@ export default function FlightGameScreen() {
     const rep = landingReport(recordRef.current);
     if (rep) noteLanding({ ...historyLabel, report: rep });
   }, [historyLabel]);
+  // So is an approach left before its debrief was due, as it was ending (a
+  // touchdown, a go-around, a crash; not one left on final).
+  const keepApproach = useCallback(() => {
+    if (landing || debriefedRef.current || failureRef.current?.onsetT != null) return;
+    debriefedRef.current = true;
+    const facts = approachFactsSoFar(approachRef.current);
+    if (facts) noteApproach(facts);
+  }, [landing, noteApproach]);
 
   const onReset = useCallback(() => {
     keepLanding();
+    keepApproach();
     const s = startState();
     recordRef.current = RECORD_INIT;
     reportedRef.current = false;
@@ -718,10 +792,14 @@ export default function FlightGameScreen() {
     tapsRef.current = [];
     chipsKeyRef.current = "";
     setChips(null);
-    setDebrief(null);
+    setFailureDebrief(null);
     if (landing) {
       setReport(null);
       setCount(3);
+    } else {
+      approachRef.current = approachInit(approachContext, s, { ceilingFt });
+      debriefedRef.current = false;
+      setDebrief(null);
     }
     stateRef.current = s;
     headingRef.current = s.psi * R2D;
@@ -748,15 +826,29 @@ export default function FlightGameScreen() {
     setHud(hudOf(s, headingRef.current, 0, windRef.current, route, afRef.current, autoflight.ctx, null, null, 0).hud);
     resetSound();
     centreTilt();
-  }, [keepLanding, startState, landing, autoflight, route, resetSound, live, centreTilt, newFailure]);
+  }, [
+    keepLanding,
+    keepApproach,
+    startState,
+    landing,
+    autoflight,
+    route,
+    resetSound,
+    live,
+    centreTilt,
+    approachContext,
+    ceilingFt,
+    newFailure,
+  ]);
 
   // Back to where the game was opened from; opened by its address (the
   // web), to the Approach tab.
   const onClose = useCallback(() => {
     keepLanding();
+    keepApproach();
     if (router.canGoBack()) router.back();
     else router.replace(landing || drillId ? "/home" : "/approach");
-  }, [router, landing, drillId, keepLanding]);
+  }, [router, landing, drillId, keepLanding, keepApproach]);
   const onToggleSound = useCallback(() => setMuted((m) => !m), []);
   // The web's button waiting for its second tap (CONFIRM_MS).
   const [asking, setAsking] = useState<keyof typeof ASKING | null>(null);
@@ -1328,12 +1420,12 @@ export default function FlightGameScreen() {
             />
           </View>
         )}
-        {debrief && (
+        {failureDebrief && (
           <ReportCard
-            report={debrief.report}
-            kicker={`${debrief.report.title} · memory items`}
-            best={debrief.best}
-            newBest={debrief.newBest}
+            report={failureDebrief.report}
+            kicker={`${failureDebrief.report.title} · memory items`}
+            best={failureDebrief.best}
+            newBest={failureDebrief.newBest}
             actions={[
               { label: "Exit", onPress: onClose },
               { label: "Fly again", onPress: onReset, primary: true },
@@ -1351,6 +1443,7 @@ export default function FlightGameScreen() {
             ]}
           />
         )}
+        {!landing && debriefShown && <DebriefOverlay debrief={debriefShown} onAgain={onReset} onExit={onClose} />}
       </View>
     </View>
   );

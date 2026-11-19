@@ -2,6 +2,8 @@ import React, { useCallback, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 
+import { debriefOfEntry, sameSetup, shortResult } from "@/components/flightgame/debrief/log";
+import { useApproachLog } from "@/components/flightgame/debrief/logStore";
 import { HOME, HOME_CARD, SPACING } from "@/components/flightgame/theme";
 import { landingBestStore } from "@/components/flightgame/landing/best";
 import { historySummary } from "@/components/flightgame/landing/history";
@@ -42,6 +44,13 @@ export default function HomeTab() {
   const [saved, setSaved] = useState<SetupChoices | null>(null);
   // Setup may have changed the choices meanwhile.
   useFocusEffect(useCallback(() => setSaved(savedChoices()), []));
+  // How the card's approach went the last time, if it was the last flown.
+  const log = useApproachLog();
+  const lastFlown = log.length > 0 ? log[log.length - 1] : null;
+  const last =
+    saved && lastFlown && sameSetup(lastFlown.setup, saved)
+      ? { text: shortResult(lastFlown), tone: debriefOfEntry(lastFlown).tone }
+      : null;
 
   return (
     <DetentSheet
@@ -62,6 +71,7 @@ export default function HomeTab() {
     >
       <ApproachCard
         saved={saved}
+        last={last}
         onFly={() => {
           // The first time, the defaults: saved, so the card shows them as
           // the last approach from then on.
