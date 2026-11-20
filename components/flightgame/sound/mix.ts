@@ -1,7 +1,8 @@
 // The flight game's continuous sound: how loud and how fast each loop plays
 // for the flight state, and the moments that sound once (touchdown, gear
 // locks). A loop's rate scales its pitch. The engine is the user's A320
-// cabin recording at approach thrust (N1 about 53 %): its pitch moves only a
+// cabin recording (since 20 Nov 2026 the engines' low rumble,
+// scripts/sound/engine.py), taken as approach thrust (N1 about 53 %): its pitch moves only a
 // few per cent with N1 and its level a few dB, as heard in the cabin. It
 // follows the simulated N1, which spools a few seconds behind the levers
 // (sim/aircraft/engines.ts), so the engines wind up and down with that lag.
