@@ -55,7 +55,8 @@ import {
 } from "three/tsl";
 
 import { OUTSIDE as C } from "@/components/flightgame/theme";
-import { defaultILS, type RunwayILS } from "@/sim/world/ils";
+import { type RunwayILS } from "@/sim/world/ils";
+import { GAME_ILS } from "@/sim/world/runways";
 
 import { cloudOf, FT, H_FOV_DEG, papiLights, RWY_LEN, type OutsidePose, type OutsideWeather } from "../scene";
 import { buildAirport, LAYER } from "./airport";
@@ -141,7 +142,7 @@ export class Windshield3D {
   private uFogColour = uniform(new Color());
   private uFogDensity = uniform(3 / 10_000);
 
-  private constructor(canvas: HTMLCanvasElement, { ils = defaultILS, forceWebGL = false, onLost }: Windshield3DOptions = {}) {
+  private constructor(canvas: HTMLCanvasElement, { ils = GAME_ILS, forceWebGL = false, onLost }: Windshield3DOptions = {}) {
     this.ils = ils;
     this.renderer = new WebGPURenderer({ canvas, antialias: true, alpha: false, powerPreference: "high-performance", forceWebGL });
     this.renderer.setClearColor(new Color(C.skyHorizon));

@@ -9,7 +9,17 @@ export type RunwayILS = {
   thresholdElevation_m: number;
   glidePathDeg: number; // usually 3.0
   tch_m: number; // threshold crossing height
+  // The ground's height (m above the datum) at a point north and east, where
+  // the airport has terrain (runways.ts: Gatwick); without it the ground is
+  // flat at the threshold's elevation.
+  ground?: (northM: number, eastM: number) => number;
 };
+
+// The ground's height under a point: the runway's terrain, or its
+// threshold's elevation where it has none.
+export function groundElevAt(ils: RunwayILS, northM: number, eastM: number): number {
+  return ils.ground ? ils.ground(northM, eastM) : ils.thresholdElevation_m;
+}
 
 export const defaultILS: RunwayILS = {
   thresholdX_m: 0,

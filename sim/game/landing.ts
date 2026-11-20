@@ -18,7 +18,8 @@ import type { AutoflightState } from "../autoflight/types";
 import { gameAutoflight, gameStartPlan, type GameStart } from "../headless/scenarios";
 import { MS_TO_KT, PHYS, R2D } from "../units";
 import { tasToCas } from "../world/atmosphere";
-import { defaultILS, runwayFrame, type RunwayILS } from "../world/ils";
+import { groundElevAt, runwayFrame, type RunwayILS } from "../world/ils";
+import { GAME_ILS } from "../world/runways";
 import { CALM } from "../world/wind";
 import { beyond, gradeOf, scoreOf, signed, verdict, type ReportItem } from "./score";
 
@@ -87,11 +88,11 @@ export function recordStep(
   dt: number,
   c: { p: AircraftProfile; vappKt: number; ils?: RunwayILS }
 ): LandingRecord {
-  const ils = c.ils ?? defaultILS;
+  const ils = c.ils ?? GAME_ILS;
   const t = r.t + dt;
   const next: LandingRecord = { ...r, t, tailStrike: r.tailStrike || !!s.gear?.tailStrike, crashed: r.crashed || s.crashed };
   if (r.touchdown === null) {
-    if (r.at50 === null && !s.onGround && radioHeightOr(c.p, s, ils.thresholdElevation_m) <= 50) next.at50 = t;
+    if (r.at50 === null && !s.onGround && radioHeightOr(c.p, s, groundElevAt(ils, s.x, s.y)) <= 50) next.at50 = t;
     if (!prev.onGround && !prev.crashed && (s.onGround || s.crashed)) {
       const f = runwayFrame(s, ils);
       next.touchdown = {

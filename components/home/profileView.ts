@@ -7,7 +7,7 @@
 import { A320CEO_CFM56 } from "@/sim/aircraft/profiles/a320ceo-cfm56";
 import { gameStartPlan, type GameStart } from "@/sim/headless/scenarios";
 import { M_TO_FT, NM_TO_M } from "@/sim/units";
-import { defaultILS } from "@/sim/world/ils";
+import { GAME_ILS } from "@/sim/world/runways";
 import type { WindSetting } from "@/sim/world/wind";
 
 export type Pt = { x: number; y: number };
@@ -25,20 +25,23 @@ export type ProfileView = {
 export const RANGE_NM = 16; // the picture's width: Setup goes to 15 NM
 export const TOP_FT = 3500; // and its height, above the runway
 export const TICKS_NM = [5, 10, 15];
-export const LEVELS_FT = [1000, 2000, 3000]; // the 3,000 ft line runs under the level flight
+// Altitudes, as the charts and the FCU give them (above the sea, the
+// runway 196 ft up): the 3,000 ft line runs under the level flight.
+export const LEVELS_FT = [1000, 2000, 3000];
 
 // What the box keeps clear: the header's line at the top, the distances
 // under the ground, the runway beyond the threshold.
 export const PAD = { left: 16, right: 44, top: 38, bottom: 26 };
 
-const LEVEL_FT = A320CEO_CFM56.initAltFt - defaultILS.thresholdElevation_m * M_TO_FT;
-const SLOPE = Math.tan((defaultILS.glidePathDeg * Math.PI) / 180);
+const RUNWAY_FT = GAME_ILS.thresholdElevation_m * M_TO_FT;
+const LEVEL_FT = A320CEO_CFM56.initAltFt - RUNWAY_FT;
+const SLOPE = Math.tan((GAME_ILS.glidePathDeg * Math.PI) / 180);
 
 // The glideslope's height above the runway, in feet, at a distance.
-export const glideslopeFt = (nm: number) => (nm * NM_TO_M * SLOPE + defaultILS.tch_m) * M_TO_FT;
+export const glideslopeFt = (nm: number) => (nm * NM_TO_M * SLOPE + GAME_ILS.tch_m) * M_TO_FT;
 
 // Where the glideslope meets the level flight, NM from the threshold.
-export const INTERCEPT_NM = (LEVEL_FT / M_TO_FT - defaultILS.tch_m) / SLOPE / NM_TO_M;
+export const INTERCEPT_NM = (LEVEL_FT / M_TO_FT - GAME_ILS.tch_m) / SLOPE / NM_TO_M;
 
 // The height the approach is flown at, at a distance: level, then down the
 // glideslope.
@@ -75,6 +78,6 @@ export function profileView(
     thresholdX: x(0),
     ticks: TICKS_NM.map((nm) => ({ x: x(nm), nm })),
     cloudY: c.ceilingFt !== null && c.ceilingFt < TOP_FT ? y(c.ceilingFt) : null,
-    levels: LEVELS_FT.map((ft) => ({ ft, y: y(ft) })),
+    levels: LEVELS_FT.map((ft) => ({ ft, y: y(ft - RUNWAY_FT) })),
   };
 }

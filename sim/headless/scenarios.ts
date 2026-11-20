@@ -15,7 +15,8 @@ import { vappTargetKt } from "../autoflight/laws";
 import type { AutoflightState, PerfData } from "../autoflight/types";
 import { D2R, FT_TO_M, M_TO_FT, MS_TO_FPM, MS_TO_KT, NM_TO_M, PHYS, R2D } from "../units";
 import { casToTas, tasToCas } from "../world/atmosphere";
-import { computeILSAndBird, defaultILS, runwayFrame } from "../world/ils";
+import { computeILSAndBird, defaultILS, groundElevAt, runwayFrame } from "../world/ils";
+import { GAME_ILS } from "../world/runways";
 import { meanWind, windComponents, windVector, type WindSetting } from "../world/wind";
 import type { Scenario } from "./runner";
 
@@ -145,7 +146,7 @@ export type GameStartPlan = {
 // stronger wind aloft).
 export function gameStartPlan(start: GameStart): GameStartPlan {
   const p = A320CEO_CFM56;
-  const ils = defaultILS;
+  const ils = GAME_ILS;
   const course = ils.runwayCourseRad;
   // From the right of the course (seen inbound) the aircraft turns left
   // onto it, so it tracks to the left of the course; and the other way round.
@@ -224,17 +225,15 @@ export function gameStartPlan(start: GameStart): GameStartPlan {
   };
 }
 
+// The flight game's start with no choice made: straight in, 12 NM out.
+export const DEFAULT_GAME_START: GameStart = { distNm: 12, angleDeg: 0, side: "R" };
+
 // The flight game's start. With no choice made: the A320 level at 3,000 ft
 // on the localizer, 12 NM out, clean with the gear up and autobrake LO (as
 // after the approach checklist); the ground spoilers are armed with the
 // gear.
 export function flightGameStart(start?: GameStart): AircraftState {
-  if (start) return gameStartPlan(start).state;
-  return {
-    ...initialState(A320CEO_CFM56),
-    autobrake: "LO",
-    autobrakeSel: "LO",
-  };
+  return gameStartPlan(start ?? DEFAULT_GAME_START).state;
 }
 
 // VLS in CONF FULL with the gear down at the game's weight, CAS (the same
@@ -255,7 +254,7 @@ const vappForHeadwindKt = (towerHeadKt: number) => Math.round(gameVlsFullKt() + 
 
 // VAPP for the game's weight and the tower's wind.
 export function gameVappKt(wind?: WindSetting): number {
-  return vappForHeadwindKt(wind ? windComponents(wind.fromDeg, wind.speedKt, defaultILS.runwayCourseRad * R2D).headKt : 0);
+  return vappForHeadwindKt(wind ? windComponents(wind.fromDeg, wind.speedKt, GAME_ILS.runwayCourseRad * R2D).headKt : 0);
 }
 
 // The flight game's autoflight: a raw-data approach flown by hand (FCTM
@@ -290,13 +289,13 @@ export function gameAutoflight(start?: GameStart): { af: AutoflightState; ctx: A
   const af = activateApproach(
     initialAutoflight({
       trkFpa: true,
-      headingDeg: Math.round(defaultILS.runwayCourseRad * R2D),
+      headingDeg: Math.round(GAME_ILS.runwayCourseRad * R2D),
       altitudeFt: GAME_GA_ALT_FT,
     })
   );
   return {
     af: { ...af, fd1: false, fd2: false },
-    ctx: { perf, env: { groundElevM: defaultILS.thresholdElevation_m }, ils: defaultILS },
+    ctx: { perf, env: { groundElevM: GAME_ILS.thresholdElevation_m }, ils: GAME_ILS },
   };
 }
 
@@ -371,8 +370,10 @@ const a350IlsHandsOff: Scenario = (() => {
 // and stays so), and VAPP carries the wind correction.
 function gameApproach(o: { id: string; title: string; wind?: WindSetting; seed?: number }): Scenario {
   const P = A320CEO_CFM56;
+  const ILS = GAME_ILS;
+  const THR_FT = ILS.thresholdElevation_m * M_TO_FT;
   const wind = o.wind;
-  const headwindKt = wind ? windComponents(wind.fromDeg, wind.speedKt, defaultILS.runwayCourseRad * R2D).headKt : 0;
+  const headwindKt = wind ? windComponents(wind.fromDeg, wind.speedKt, ILS.runwayCourseRad * R2D).headKt : 0;
   const VAPP = 131 + apprCorKt(headwindKt); // VLS CONF FULL at 64 t + the correction
   // Lever position → target speed (flaps lever 0, 1, 2, 3, FULL).
   const TARGET_KT = [210, 190, 170, 155, VAPP];
@@ -389,23 +390,23 @@ function gameApproach(o: { id: string; title: string; wind?: WindSetting; seed?:
   let gate = false;
   let landed = false;
   let lastVsFpm = 0;
-  let tdY = 0;
+  let tdAlong = 0;
   let reversed = false;
   let decel = false;
   let stopped = false;
-  const heightFt = (s: AircraftState) => -s.z * M_TO_FT; // the CG's, runway at sea level
-  const raFt = (s: AircraftState) => radioHeightOr(P, s, 0);
+  const heightFt = (s: AircraftState) => -s.z * M_TO_FT - THR_FT; // the CG's, over the threshold
+  const raFt = (s: AircraftState) => radioHeightOr(P, s, groundElevAt(ILS, s.x, s.y));
   const casOf = (s: AircraftState) => tasToCas(s.vTAS, -s.z) * MS_TO_KT;
   const pathFt = (s: AircraftState) =>
-    (Math.tan(defaultILS.glidePathDeg * D2R) * Math.max(runwayFrame(s, defaultILS).along_m, 0) +
-      defaultILS.tch_m) *
+    (Math.tan(ILS.glidePathDeg * D2R) * Math.max(runwayFrame(s, ILS).along_m, 0) +
+      ILS.tch_m) *
     M_TO_FT;
   // Roll rate that tracks the localizer: the course, turned toward the
   // centreline by 1° for each 10 m off (at most 10°), banking up to 20°
   // (5° below 100 ft) to fly that track over the ground.
   const tracking = (s: AircraftState) => {
-    const offM = runwayFrame(s, defaultILS).cross_m; // positive: the runway is to the right
-    const trackCmd = defaultILS.runwayCourseRad + clamp(offM * 0.0017, -0.17, 0.17);
+    const offM = runwayFrame(s, ILS).cross_m; // positive: the runway is to the right
+    const trackCmd = ILS.runwayCourseRad + clamp(offM * 0.0017, -0.17, 0.17);
     const maxBank = (raFt(s) < 100 ? 5 : 20) * D2R;
     const bankCmd = clamp(3 * wrapPi(trackCmd - groundTrack(s)), -maxBank, maxBank);
     return clamp(1.5 * (bankCmd - s.phi), -0.15, 0.15);
@@ -416,6 +417,7 @@ function gameApproach(o: { id: string; title: string; wind?: WindSetting; seed?:
     profile: P,
     wind,
     seed: o.seed,
+    ground: ILS.ground,
     initial: () => {
       const s = wind ? gameStartPlan({ distNm: 12, angleDeg: 0, side: "R", wind }).state : flightGameStart();
       lastCrabDeg = 0;
@@ -468,8 +470,8 @@ function gameApproach(o: { id: string; title: string; wind?: WindSetting; seed?:
       // at idle would leave the aircraft floating towards α-max (FCTM
       // NO-170 p.209-210).
       let gammaCmd = onPath
-        ? -defaultILS.glidePathDeg * D2R + clamp((path - h) * 0.0004, -0.035, 0.035)
-        : clamp((3_000 - h) * 0.0003, -0.05, 0.05);
+        ? -ILS.glidePathDeg * D2R + clamp((path - h) * 0.0004, -0.035, 0.035)
+        : clamp((P.initAltFt - THR_FT - h) * 0.0003, -0.05, 0.05);
       if (ra < 30) gammaCmd = (wind ? -1.2 : -0.8) * D2R;
       const nz = Math.cos(s.gamma) + (s.vTAS / PHYS.g) * 0.6 * (gammaCmd - flightPathAngle(s));
       return {
@@ -499,7 +501,7 @@ function gameApproach(o: { id: string; title: string; wind?: WindSetting; seed?:
       }
       if (!pathEvent && onPath) {
         pathEvent = true;
-        const ils = computeILSAndBird(s, defaultILS, defaultILS.runwayCourseRad * R2D);
+        const ils = computeILSAndBird(s, ILS, ILS.runwayCourseRad * R2D);
         emit("glideslope", { dmeNm: Math.round(ils.ilsDmeNm * 10) / 10 });
       }
       if (!gate && !s.onGround && raFt(s) < 1_000) {
@@ -514,16 +516,16 @@ function gameApproach(o: { id: string; title: string; wind?: WindSetting; seed?:
       }
       if (!landed && (s.onGround || s.crashed)) {
         landed = true;
-        tdY = s.y;
+        tdAlong = runwayFrame(s, ILS).along_m;
         emit(s.crashed ? "crash" : "touchdown", {
           casKt: cas,
           sinkFpm: Math.round(s.gear ? s.gear.sinkFpm : -lastVsFpm),
-          fromThresholdM: Math.round(s.y - defaultILS.thresholdY_m),
+          fromThresholdM: Math.round(-runwayFrame(s, ILS).along_m),
           ...(wind
             ? {
                 // From the centreline, positive right of it; the crab the
                 // aircraft touched down with.
-                offCentrelineM: Math.round(-runwayFrame(s, defaultILS).cross_m * 10) / 10,
+                offCentrelineM: Math.round(-runwayFrame(s, ILS).cross_m * 10) / 10,
                 crabDeg: Math.round(lastCrabDeg * 10) / 10,
               }
             : {}),
@@ -543,7 +545,7 @@ function gameApproach(o: { id: string; title: string; wind?: WindSetting; seed?:
       }
       if (landed && !stopped && s.onGround && groundSpeed(s) < 0.1) {
         stopped = true;
-        emit("stopped", { rollM: Math.round(s.y - tdY) });
+        emit("stopped", { rollM: Math.round(tdAlong - runwayFrame(s, ILS).along_m) });
       }
     },
   };
@@ -556,11 +558,12 @@ const a320GameApproach = gameApproach({
 
 // The same in a gusty crosswind from the right with light turbulence: the
 // localizer has to be tracked with the wind correction angle, the gusts
-// and the gradient near the ground move the speed.
+// and the gradient near the ground move the speed. From 40° right of the
+// course (130 on runway 09, about 300 on 26L).
 const a320GameCrosswind = gameApproach({
   id: "a320-game-crosswind",
-  title: "A320 game start flown to a stop in a gusty crosswind (130/15G25) with light turbulence",
-  wind: { fromDeg: 130, speedKt: 15, gustKt: 25, turbulence: "LIGHT" },
+  title: "A320 game start flown to a stop in a gusty crosswind (40° right, 15G25) with light turbulence",
+  wind: { fromDeg: GAME_ILS.runwayCourseRad * R2D + 40, speedKt: 15, gustKt: 25, turbulence: "LIGHT" },
   seed: 7,
 });
 

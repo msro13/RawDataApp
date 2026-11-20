@@ -14,10 +14,10 @@ const W = 353;
 const H = 162;
 
 describe("Home's approach profile", () => {
-  it("meets the glideslope at 3,000 ft a little over 9 NM out", () => {
-    assert.ok(INTERCEPT_NM > 9 && INTERCEPT_NM < 9.6);
-    assert.ok(Math.abs(glideslopeFt(INTERCEPT_NM) - 3000) < 1);
-    assert.equal(profileFt(15), 3000);
+  it("meets the glideslope at 3,000 ft (2,804 ft over 26L's threshold) 8.6 NM out", () => {
+    assert.ok(INTERCEPT_NM > 8.5 && INTERCEPT_NM < 8.8, `${INTERCEPT_NM} NM`);
+    assert.ok(Math.abs(glideslopeFt(INTERCEPT_NM) - 2804) < 1);
+    assert.ok(Math.abs(profileFt(15) - 2804) < 1);
     assert.ok(profileFt(2) < 700);
   });
 

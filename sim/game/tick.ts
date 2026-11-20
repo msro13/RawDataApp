@@ -59,8 +59,14 @@ export function gameTick(
   setup: GameSetup,
   dt: number
 ): GameTickOut {
-  const { p, ctx } = setup;
-  const groundElevM = ctx.env.groundElevM;
+  const { p } = setup;
+  // The ground under the aircraft: the runway's terrain where it has some
+  // (Gatwick), flat at its threshold otherwise; the autoflight's heights
+  // and the flight model's ground on it.
+  const ground = setup.ctx.ils?.ground;
+  const groundElevM = ground ? ground(w.s.x, w.s.y) : setup.ctx.env.groundElevM;
+  const ctx =
+    groundElevM === setup.ctx.env.groundElevM ? setup.ctx : { ...setup.ctx, env: { ...setup.ctx.env, groundElevM } };
   const air = windAt(setup.wind, w.weather, w.s, dt, groundElevM);
   const wind = w.failure ? addAir(air.air, failureAir(w.failure.plan, w.s, groundElevM)) : air.air;
   let af0 = w.af.af;

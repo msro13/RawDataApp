@@ -16,7 +16,8 @@
 // TEN and FIVE.
 import { MS_TO_FPM, MS_TO_KT } from "../units";
 import { tasToCas } from "../world/atmosphere";
-import { defaultILS, type RunwayILS } from "../world/ils";
+import { groundElevAt, type RunwayILS } from "../world/ils";
+import { GAME_ILS } from "../world/runways";
 import { radioHeightFt } from "./gear";
 import type { AircraftProfile } from "./profile";
 import type { AircraftState } from "./state";
@@ -114,10 +115,10 @@ export function auralStep(
   s: AircraftState,
   a: AuralState,
   dt: number,
-  ils: RunwayILS = defaultILS,
+  ils: RunwayILS = GAME_ILS,
   dhFt: number = GAME_DH_FT
 ): AuralOut {
-  const ra = radioHeightFt(p, s, ils.thresholdElevation_m);
+  const ra = radioHeightFt(p, s, groundElevAt(ils, s.x, s.y));
   if (s.crashed) return { state: { ...a, raFt: ra, next: {}, overspeed: false }, say: [], crc: false, overspeed: false };
   const say: Say[] = [];
   const first = a.raFt === null;

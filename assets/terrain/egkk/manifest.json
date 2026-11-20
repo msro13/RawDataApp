@@ -1,0 +1,303 @@
+{
+ "about": "Gatwick's terrain for the flight game's windshield: scripts/terrain/bake.py",
+ "threshold": {
+  "runway": "26L",
+  "lat": 51.15067048,
+  "lon": -0.17194879,
+  "elevationM": 59.74
+ },
+ "runway": {
+  "courseDeg": 257.62,
+  "lengthM": 3320.5,
+  "displacedM": 426.7
+ },
+ "frame": "metres east (x) and north (y) of the threshold, transverse Mercator centred there",
+ "tilePx": 1024,
+ "levels": [
+  {
+   "level": 0,
+   "res": 10,
+   "tileM": 10240,
+   "heightN": 257
+  },
+  {
+   "level": 1,
+   "res": 20,
+   "tileM": 20480,
+   "heightN": 129
+  },
+  {
+   "level": 2,
+   "res": 40,
+   "tileM": 40960,
+   "heightN": 129
+  }
+ ],
+ "tiles": [
+  [
+   0,
+   -2,
+   -3
+  ],
+  [
+   0,
+   -2,
+   -2
+  ],
+  [
+   0,
+   -2,
+   -1
+  ],
+  [
+   0,
+   -2,
+   0
+  ],
+  [
+   0,
+   -2,
+   1
+  ],
+  [
+   0,
+   -2,
+   2
+  ],
+  [
+   0,
+   -1,
+   -3
+  ],
+  [
+   0,
+   -1,
+   -2
+  ],
+  [
+   0,
+   -1,
+   -1
+  ],
+  [
+   0,
+   -1,
+   0
+  ],
+  [
+   0,
+   -1,
+   1
+  ],
+  [
+   0,
+   -1,
+   2
+  ],
+  [
+   0,
+   0,
+   -3
+  ],
+  [
+   0,
+   0,
+   -2
+  ],
+  [
+   0,
+   0,
+   -1
+  ],
+  [
+   0,
+   0,
+   0
+  ],
+  [
+   0,
+   0,
+   1
+  ],
+  [
+   0,
+   0,
+   2
+  ],
+  [
+   0,
+   1,
+   -3
+  ],
+  [
+   0,
+   1,
+   -2
+  ],
+  [
+   0,
+   1,
+   -1
+  ],
+  [
+   0,
+   1,
+   0
+  ],
+  [
+   0,
+   1,
+   1
+  ],
+  [
+   0,
+   1,
+   2
+  ],
+  [
+   0,
+   2,
+   -3
+  ],
+  [
+   0,
+   2,
+   -2
+  ],
+  [
+   0,
+   2,
+   -1
+  ],
+  [
+   0,
+   2,
+   0
+  ],
+  [
+   0,
+   2,
+   1
+  ],
+  [
+   0,
+   2,
+   2
+  ],
+  [
+   1,
+   -2,
+   -2
+  ],
+  [
+   1,
+   -2,
+   -1
+  ],
+  [
+   1,
+   -2,
+   0
+  ],
+  [
+   1,
+   -2,
+   1
+  ],
+  [
+   1,
+   -1,
+   -2
+  ],
+  [
+   1,
+   -1,
+   -1
+  ],
+  [
+   1,
+   -1,
+   0
+  ],
+  [
+   1,
+   -1,
+   1
+  ],
+  [
+   1,
+   0,
+   -2
+  ],
+  [
+   1,
+   0,
+   -1
+  ],
+  [
+   1,
+   0,
+   0
+  ],
+  [
+   1,
+   0,
+   1
+  ],
+  [
+   1,
+   1,
+   -2
+  ],
+  [
+   1,
+   1,
+   -1
+  ],
+  [
+   1,
+   1,
+   0
+  ],
+  [
+   1,
+   1,
+   1
+  ],
+  [
+   2,
+   -1,
+   -1
+  ],
+  [
+   2,
+   -1,
+   0
+  ],
+  [
+   2,
+   0,
+   -1
+  ],
+  [
+   2,
+   0,
+   0
+  ]
+ ],
+ "far": {
+  "res": 160,
+  "x0": -81920,
+  "y0": -81920,
+  "sizeM": 163840,
+  "heightN": 129
+ },
+ "heightEncoding": "h = (red * 256 + green) / 10 - 100 m, on a grid of corners, rows from the north",
+ "cover": "level 0 only, 512 px: red woods, green fields, blue buildings, the rest water",
+ "attribution": [
+  "Contains modified Copernicus Sentinel data 2024-2025",
+  "Copernicus DEM, (c) DLR e.V. 2010-2014 and (c) Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA",
+  "(c) ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium",
+  "Runway ends: OurAirports (public domain)"
+ ]
+}
