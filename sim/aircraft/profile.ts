@@ -281,6 +281,12 @@ export interface FlareSpec {
   blendInS: number;
   blendOutS: number;
   stickDeg: number; // attitude added by full aft stick
+  // The flare's own stick gearing, as stickExpo (0 = linear); absent, the
+  // pitch law's.
+  stickExpo?: number;
+  // s: the attitude error is taken from where the attitude will be this
+  // long ahead at its pitch rate, the law's pitch-rate damping; absent, 0.
+  rateDampS?: number;
   cmdLagS: number; // s, lag on the commanded attitude
   cmdRateDegS: number; // its rate limit
   // Load factor per degree of attitude error, by true airspeed (kt).

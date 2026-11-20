@@ -177,7 +177,10 @@ function flareLawStep(
   return {
     law: { mode, thetaFilt, rampDegS, weight, refDeg, cmdDeg },
     reference: mode === "FLARE" && !c.ap ? refDeg * D2R : null,
-    nz: weight > 0 ? c.nRef + interp(fl.gainGPerDeg, c.tasKt) * (cmdDeg - thetaDeg) : null,
+    nz:
+      weight > 0
+        ? c.nRef + interp(fl.gainGPerDeg, c.tasKt) * (cmdDeg - thetaDeg - (s.pitchRate ?? 0) * R2D * (fl.rateDampS ?? 0))
+        : null,
   };
 }
 
@@ -526,7 +529,14 @@ function airStep(
   // sinks toward targetDeg, so a neutral stick lowers the nose.
   const fl = p.flare;
   const flare = fl
-    ? flareLawStep(fl, s, { raFt, stickY, nRef, tasKt: v * MS_TO_KT, ap: !!i.ap, dt })
+    ? flareLawStep(fl, s, {
+        raFt,
+        stickY: fl.stickExpo === undefined ? stickY : shapeStick(p, stickPos.stickY, fl.stickExpo),
+        nRef,
+        tasKt: v * MS_TO_KT,
+        ap: !!i.ap,
+        dt,
+      })
     : null;
   const flareTheta = flare ? flare.reference : s.flareTheta;
   let gammaRef: number;

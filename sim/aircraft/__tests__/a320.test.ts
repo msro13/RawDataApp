@@ -678,7 +678,9 @@ describe("A320 landing", () => {
     const refDrop = deg(trace[k50].s.flareTheta! - trace[td - 1].s.flareTheta!);
     const lowered = pitchDeg(trace[k50].s) - pitchDeg(trace[td - 1].s);
     assert.ok(refDrop > 1.2, `reference down ${refDrop.toFixed(1)}° by touchdown`);
-    assert.ok(lowered > 0.7, `nose lowered ${lowered.toFixed(1)}° with the stick released`);
+    // The nose follows the sinking reference gently (the pitch-rate damping),
+    // not all the way before the wheels touch.
+    assert.ok(lowered > 0.4, `nose lowered ${lowered.toFixed(1)}° with the stick released`);
   });
 
   it("pulling in the flare softens the touchdown", () => {
@@ -687,8 +689,9 @@ describe("A320 landing", () => {
       return trace[td].s.gear!.sinkFpm;
     };
     const released = sinkAt(0);
-    const pulled = sinkAt(0.5);
-    assert.ok(released > 700, `stick released: ${released.toFixed(0)} fpm`);
+    // Linear in the flare: 0.4 is about 8° (half stick, held, balloons).
+    const pulled = sinkAt(0.4);
+    assert.ok(released > 600, `stick released: ${released.toFixed(0)} fpm`);
     assert.ok(pulled < 350, `pulled: ${pulled.toFixed(0)} fpm`);
   });
 

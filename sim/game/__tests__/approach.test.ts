@@ -180,7 +180,11 @@ describe("approach debrief: flown", () => {
   });
 
   it("bounced back into the air with no go-around: landed all the same, the bounce scored", () => {
-    const { facts, s } = fly({ distNm: 3.5, ceilingFt: 500, athr: false, lever: 0.62 });
+    // Too much thrust, the nose down and fast; the flare's pull bounces it.
+    // (Lever 0.62 dived at 1,400 fpm and −11°: since the flare law's
+    // retuning of 20 Nov 2026, with its pitch-rate damping, the pull comes
+    // too late from there, and that crashes.)
+    const { facts, s } = fly({ distNm: 3.5, ceilingFt: 500, athr: false, lever: 0.5 });
     assert.ok(!s.onGround, "flying away");
     assert.equal(facts?.outcome, "landed");
     assert.ok(facts!.landing!.bounced);
