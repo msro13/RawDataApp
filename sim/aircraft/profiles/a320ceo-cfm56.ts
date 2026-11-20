@@ -227,10 +227,16 @@ export const A320CEO_CFM56: AircraftProfile = {
     n1Max: 0.72, // estimate
     deployS: 2, // estimate
   },
+  // Firmer than the aircraft's (decided 20 Nov 2026, the user: LO should
+  // stop the way MAX did): LO 4.4 m/s² after 1 s, about what MAX gave on
+  // the 0.45 grip before; MED 5.2 after 0.5 s; MAX all the grip there is,
+  // 0.62 (about 6 m/s²), at once. From 129 kt at idle: LO stops in about
+  // 16 s and 550 m, MED 13 s and 460 m, MAX 11 s and 370 m. The A320's own
+  // (FCOM DSC-32-30): LO 1.7 m/s² after 4 s, MED 3 after 2 s.
   brakes: {
-    muMax: 0.45, // dry runway with anti-skid (estimate)
-    autobrakeDecel: { LO: 1.7, MED: 3 }, // m/s²
-    autobrakeDelayS: { LO: 4, MED: 2 },
+    muMax: 0.62, // dry runway with anti-skid, for the game (0.45 before)
+    autobrakeDecel: { LO: 4.4, MED: 5.2 }, // m/s²
+    autobrakeDelayS: { LO: 1, MED: 0.5 },
     pedalDisarm: 0.3, // estimate
   },
   // The rudder pedals' nose-wheel steering, ±6° (FCOM DSC-32-20); the side

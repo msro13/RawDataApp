@@ -1,7 +1,9 @@
 // The Feedback tab's form: a few quick taps (stars, chips) and two short
 // texts, then Send, which opens Mail with everything filled in (the share
 // sheet where there is no Mail). What was sent is kept on the device for
-// the database to come.
+// the database to come. The quiz questions the tester flagged as possibly
+// incorrect (components/tasksharing/flags.ts) are listed above Send and go
+// with it, then are cleared; with some waiting, Send needs no answers.
 import React, { useState } from "react";
 import { Linking, Platform, Pressable, Share, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import Constants from "expo-constants";
@@ -9,6 +11,7 @@ import { MaterialIcons } from "@expo/vector-icons";
 
 import { HOME, SPACING } from "@/components/flightgame/theme";
 import { createStore } from "@/components/storage/store";
+import { flagsStore } from "@/components/tasksharing/stores";
 import { Card, SectionLabel } from "@/components/tester/Cards";
 import { seatLine } from "@/components/tester/profile";
 import { useTesterProfile } from "@/components/tester/store";
@@ -35,27 +38,34 @@ const sentStore = createStore<SentFeedback[]>("feedback-sent.json", parseSent, [
 export default function FeedbackForm() {
   const profile = useTesterProfile();
   const sent = sentStore.use() ?? [];
+  const flags = flagsStore.use() ?? [];
   const [f, setF] = useState<Feedback>(EMPTY_FEEDBACK);
+  const canSend = hasAnswers(f) || flags.length > 0;
   const [justSent, setJustSent] = useState(false);
   const set = (patch: Partial<Feedback>) => setF((x) => ({ ...x, ...patch }));
   const toggle = (key: "improve" | "features", id: string) =>
     setF((x) => ({ ...x, [key]: x[key].includes(id) ? x[key].filter((v) => v !== id) : [...x[key], id] }));
 
   const send = async () => {
-    const { subject, body } = feedbackEmail(f, {
+    const { subject, body } = feedbackEmail(
+      f,
+      {
       username: profile?.username ?? "tester",
       seat: (profile && seatLine(profile)) ?? "–",
       appVersion: Constants.expoConfig?.version ?? "?",
       platform: `${Platform.OS} ${Platform.Version ?? ""}`.trim(),
       date: new Date(),
-    });
+      },
+      flags
+    );
     try {
       await Linking.openURL(mailtoUrl(FEEDBACK_EMAIL, subject, body));
     } catch {
       // No Mail: the share sheet, with the address in the text.
       await Share.share({ title: subject, message: `To: ${FEEDBACK_EMAIL}\n${subject}\n\n${body}` }).catch(() => {});
     }
-    sentStore.set([...sentStore.get(), { at: new Date().toISOString(), feedback: f }]);
+    sentStore.set([...sentStore.get(), { at: new Date().toISOString(), feedback: f, ...(flags.length > 0 ? { flags } : {}) }]);
+    flagsStore.set([]);
     setF(EMPTY_FEEDBACK);
     setJustSent(true);
   };
@@ -136,6 +146,38 @@ export default function FeedbackForm() {
         accessibilityLabel="Anything else"
       />
 
+      {flags.length > 0 ? (
+        <>
+          <SectionLabel>Quiz questions you flagged</SectionLabel>
+          <Card>
+            {flags.map((fl, i) => (
+              <View key={fl.id} style={[styles.flag, i > 0 && styles.flagSeparator]}>
+                <View style={styles.flagText}>
+                  <Text style={styles.flagAction}>
+                    {fl.action}
+                    {fl.value ? <Text style={styles.flagValue}>{`  ${fl.value}`}</Text> : null}
+                  </Text>
+                  <Text style={styles.flagMeta}>
+                    {fl.phase} · the app says {fl.answer}
+                  </Text>
+                  {fl.note ? <Text style={styles.flagNote}>{`“${fl.note}”`}</Text> : null}
+                </View>
+                <Pressable
+                  onPress={() => flagsStore.set(flags.filter((x) => x.id !== fl.id))}
+                  hitSlop={10}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Remove the flag on ${fl.action}`}
+                  style={styles.flagRemove}
+                >
+                  <MaterialIcons name="close" size={18} color={HOME.text2} />
+                </Pressable>
+              </View>
+            ))}
+          </Card>
+          <Text style={styles.small}>They go with this feedback, with your notes.</Text>
+        </>
+      ) : null}
+
       <Card style={[styles.pad, styles.contact]}>
         <Text style={styles.contactText}>You may write back to me about this</Text>
         <Switch value={f.contact} onValueChange={(contact) => set({ contact })} trackColor={{ true: HOME.green }} />
@@ -143,10 +185,10 @@ export default function FeedbackForm() {
 
       <Pressable
         onPress={send}
-        disabled={!hasAnswers(f)}
+        disabled={!canSend}
         accessibilityRole="button"
-        accessibilityState={{ disabled: !hasAnswers(f) }}
-        style={({ pressed }) => [styles.button, !hasAnswers(f) && styles.buttonOff, pressed && styles.buttonPressed]}
+        accessibilityState={{ disabled: !canSend }}
+        style={({ pressed }) => [styles.button, !canSend && styles.buttonOff, pressed && styles.buttonPressed]}
       >
         <MaterialIcons name="send" size={20} color={HOME.onAccent} />
         <Text style={styles.buttonText}>Send feedback</Text>
@@ -237,6 +279,45 @@ const styles = StyleSheet.create({
     fontSize: 16,
     lineHeight: 21,
     textAlignVertical: "top",
+  },
+  flag: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: SPACING.md,
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: SPACING.md,
+  },
+  flagSeparator: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: HOME.edge,
+  },
+  flagText: {
+    flex: 1,
+    gap: 2,
+  },
+  flagAction: {
+    color: HOME.text,
+    fontSize: 15,
+    fontWeight: "600",
+  },
+  flagValue: {
+    color: HOME.accent,
+    fontWeight: "500",
+  },
+  flagMeta: {
+    color: HOME.text2,
+    fontSize: 13,
+  },
+  flagNote: {
+    color: HOME.text2,
+    fontSize: 13,
+    fontStyle: "italic",
+  },
+  flagRemove: {
+    minWidth: 28,
+    minHeight: 28,
+    alignItems: "center",
+    justifyContent: "center",
   },
   contact: {
     flexDirection: "row",

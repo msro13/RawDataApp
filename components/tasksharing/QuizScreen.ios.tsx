@@ -4,9 +4,13 @@
 // feedback. The questions come from the user's procedures (stores.ts), over
 // every phase or one; each answer is noted at once and a finished quiz is
 // saved to the history, its end card listing the questions missed, as in
-// QuizScreen.tsx.
+// QuizScreen.tsx. The flag at the card's top right marks a question as
+// possibly incorrect (a note for the next feedback email) or as done
+// otherwise in the tester's airline (who does it there, saved to their
+// procedures), in the system's action sheets; either way it leaves the
+// quiz's score (flags.ts; decided 20 Nov 2026, the user).
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActionSheetIOS, Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
 import { SymbolView } from "expo-symbols";
@@ -16,8 +20,9 @@ import type { CrewRole, RoleLabeling } from "@/data/tasksharing";
 
 import { pickQuiz } from "./deck";
 import { summarize } from "./history";
+import { airlineChoices, flagStatus, ROLE_CHOICE, type QuizFlag as Flag } from "./flags";
 import { quizItems } from "./procedures";
-import { quizMemoryStore, recordAnswer, recordQuiz, useHistory, useProcedures } from "./stores";
+import { flagIncorrect, quizMemoryStore, recordAnswer, recordQuiz, setAirlineRole, useHistory, useProcedures } from "./stores";
 
 type QuizItem = ReturnType<typeof quizItems>[number];
 type Missed = { item: QuizItem; answer: CrewRole };
@@ -29,6 +34,7 @@ const ROLE_NAME: Record<string, string> = {
   PF: "Pilot Flying",
   PM: "Pilot Monitoring",
 };
+
 
 export default function QuizScreen({ phaseId }: { phaseId?: string }) {
   const p = usePalette();
@@ -47,6 +53,8 @@ export default function QuizScreen({ phaseId }: { phaseId?: string }) {
   const [selectedAnswer, setSelectedAnswer] = useState<CrewRole | null>(null);
   const [score, setScore] = useState({ correct: 0, incorrect: 0 });
   const [showResult, setShowResult] = useState(false);
+  const [flag, setFlag] = useState<Flag | null>(null);
+  const [withdrawn, setWithdrawn] = useState(0); // questions flagged: out of the score
   const startedAt = useRef(0); // the first answer starts the clock
   const savedRef = useRef(false);
 
@@ -58,13 +66,13 @@ export default function QuizScreen({ phaseId }: { phaseId?: string }) {
   useEffect(() => {
     if (isFinished && !savedRef.current && count > 0) {
       savedRef.current = true;
-      recordQuiz(phaseId ?? null, score.correct, count, startedAt.current);
+      recordQuiz(phaseId ?? null, score.correct, count - withdrawn, startedAt.current);
     }
-  }, [isFinished, count, phaseId, score.correct]);
+  }, [isFinished, count, phaseId, score.correct, withdrawn]);
 
   const handleAnswer = useCallback(
     (answer: CrewRole) => {
-      if (showResult || !currentItem) return;
+      if (showResult || flag || !currentItem) return;
       if (!startedAt.current) startedAt.current = Date.now();
       const right = answer === currentItem.role;
       Haptics.notificationAsync(
@@ -76,14 +84,81 @@ export default function QuizScreen({ phaseId }: { phaseId?: string }) {
       setScore((prev) => (right ? { ...prev, correct: prev.correct + 1 } : { ...prev, incorrect: prev.incorrect + 1 }));
       if (!right) setMissed((prev) => [...prev, { item: currentItem, answer }]);
     },
-    [showResult, currentItem]
+    [showResult, flag, currentItem]
   );
 
   const handleNext = useCallback(() => {
     setCurrentIdx((i) => i + 1);
     setSelectedAnswer(null);
     setShowResult(false);
+    setFlag(null);
   }, []);
+
+  // The question flagged: out of the score, its answer if it had one.
+  const withdraw = useCallback(
+    (f: Flag) => {
+      if (!currentItem) return;
+      if (showResult && selectedAnswer) {
+        if (selectedAnswer === currentItem.role) {
+          setScore((prev) => ({ ...prev, correct: prev.correct - 1 }));
+        } else {
+          setScore((prev) => ({ ...prev, incorrect: prev.incorrect - 1 }));
+          setMissed((prev) => prev.filter((m) => m.item.id !== currentItem.id));
+        }
+      }
+      setWithdrawn((n) => n + 1);
+      setFlag(f);
+      Haptics.selectionAsync().catch(() => {});
+    },
+    [currentItem, showResult, selectedAnswer]
+  );
+
+  const onFlag = useCallback(() => {
+    if (!currentItem || flag) return;
+    const item = currentItem;
+    ActionSheetIOS.showActionSheetWithOptions(
+      {
+        title: "Flag this question",
+        message: "It won't count in this quiz.",
+        options: ["Possibly incorrect", "Different in my airline", "Cancel"],
+        cancelButtonIndex: 2,
+      },
+      (i) => {
+        if (i === 0) {
+          Alert.prompt(
+            "Possibly incorrect",
+            "It goes to the developer with your next feedback. What looks wrong? (optional)",
+            [
+              { text: "Cancel", style: "cancel" },
+              {
+                text: "Flag",
+                onPress: (note?: string) => {
+                  flagIncorrect(item, note ?? "");
+                  withdraw({ kind: "incorrect" });
+                },
+              },
+            ],
+            "plain-text"
+          );
+        } else if (i === 1) {
+          const others = airlineChoices(item.roleLabeling, item.role);
+          ActionSheetIOS.showActionSheetWithOptions(
+            {
+              title: "Who does it in your airline?",
+              message: "Saved to your procedures: your quizzes ask it your way.",
+              options: [...others.map((r) => ROLE_CHOICE[r]), "Cancel"],
+              cancelButtonIndex: others.length,
+            },
+            (j) => {
+              if (j >= others.length) return;
+              setAirlineRole(item, others[j]);
+              withdraw({ kind: "airline", role: others[j] });
+            }
+          );
+        }
+      }
+    );
+  }, [currentItem, flag, withdraw]);
 
   // The next quiz, from what is saved now: this one's misses come back.
   const handleRestart = useCallback(() => {
@@ -93,6 +168,8 @@ export default function QuizScreen({ phaseId }: { phaseId?: string }) {
     setSelectedAnswer(null);
     setShowResult(false);
     setScore({ correct: 0, incorrect: 0 });
+    setFlag(null);
+    setWithdrawn(0);
     startedAt.current = 0;
     savedRef.current = false;
   }, [pool]);
@@ -126,6 +203,7 @@ export default function QuizScreen({ phaseId }: { phaseId?: string }) {
           <Text style={[styles.finishedPct, { color: p.secondary }]}>
             {pct}% correct
             {sofar && sofar.count > 1 ? ` · best ${sofar.bestPct}% over ${sofar.count} quizzes` : " · saved to your progress"}
+            {withdrawn > 0 ? ` · ${withdrawn} flagged, not counted` : ""}
           </Text>
           <View style={[styles.track, styles.finishedTrack, { backgroundColor: p.fill }]}>
             <View style={[styles.trackFill, { backgroundColor: p.green, width: `${pct}%` }]} />
@@ -215,12 +293,24 @@ export default function QuizScreen({ phaseId }: { phaseId?: string }) {
       <Glass radius={30} style={styles.card}>
         <View style={styles.phaseRow}>
           <Text style={[styles.phase, { color: p.secondary }]}>{currentItem.phaseName}</Text>
-          {isReview && (
-            <View style={[styles.reviewBadge, { backgroundColor: p.fill }]}>
-              <SymbolView name="arrow.uturn.backward" size={11} tintColor={p.blue} weight="bold" />
-              <Text style={[styles.reviewText, { color: p.blue }]}>Missed before</Text>
-            </View>
-          )}
+          <View style={styles.phaseEnd}>
+            {isReview && (
+              <View style={[styles.reviewBadge, { backgroundColor: p.fill }]}>
+                <SymbolView name="arrow.uturn.backward" size={11} tintColor={p.blue} weight="bold" />
+                <Text style={[styles.reviewText, { color: p.blue }]}>Missed before</Text>
+              </View>
+            )}
+            <Pressable
+              onPress={onFlag}
+              disabled={flag !== null}
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel={flag ? "Flagged" : "Flag this question: possibly incorrect, or different in my airline"}
+              style={({ pressed }) => [styles.flagButton, { backgroundColor: p.fill }, pressed && styles.flagPressed]}
+            >
+              <SymbolView name={flag ? "flag.fill" : "flag"} size={15} tintColor={flag ? p.yellow : p.secondary} weight="semibold" />
+            </Pressable>
+          </View>
         </View>
         <Text style={[styles.action, { color: p.text }]}>{currentItem.action}</Text>
         {currentItem.value ? <Text style={[styles.value, { color: p.blue }]}>{currentItem.value}</Text> : null}
@@ -241,7 +331,7 @@ export default function QuizScreen({ phaseId }: { phaseId?: string }) {
               <GlassButton
                 key={option}
                 onPress={() => handleAnswer(option)}
-                disabled={showResult && !onTint}
+                disabled={(showResult || flag !== null) && !onTint}
                 tint={tint}
                 radius={18}
                 style={styles.option}
@@ -259,10 +349,10 @@ export default function QuizScreen({ phaseId }: { phaseId?: string }) {
           })}
         </View>
 
-        {showResult && (
+        {(showResult || flag) && (
           <View style={styles.result}>
-            <Text style={[styles.resultText, { color: right ? p.green : p.red }]}>
-              {right ? "Correct!" : `Incorrect — the answer is ${currentItem.role}`}
+            <Text style={[styles.resultText, { color: flag ? p.secondary : right ? p.green : p.red }]}>
+              {flag ? flagStatus(flag) : right ? "Correct!" : `Incorrect — the answer is ${currentItem.role}`}
             </Text>
             <GlassButton
               onPress={handleNext}
@@ -332,6 +422,21 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     gap: 8,
     marginBottom: 12,
+  },
+  phaseEnd: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  flagButton: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  flagPressed: {
+    opacity: 0.6,
   },
   phase: {
     flexShrink: 1,

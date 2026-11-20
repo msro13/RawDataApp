@@ -139,6 +139,12 @@ export function quizItems(phases: FlightPhase[]) {
   return out;
 }
 
+// Who does an item in the Airbus default (undefined for the user's own).
+export function defaultRoleOf(base: FlightPhase[], itemId: string): CrewRole | undefined {
+  for (const phase of base) for (const section of phase.sections) for (const item of section.items) if (item.id === itemId) return item.role;
+  return undefined;
+}
+
 // The roles an item in a section can take, in the order the editor shows.
 export const roleOptions = (labeling: "CM1_CM2" | "PF_PM"): CrewRole[] =>
   labeling === "CM1_CM2" ? ["CM1", "BOTH", "CM2"] : ["PF", "BOTH", "PM"];

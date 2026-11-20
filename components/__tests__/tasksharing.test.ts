@@ -1,6 +1,6 @@
 // The user's Task Sharing procedures (components/tasksharing/procedures.ts),
-// history (history.ts) and the quiz's choice of questions (deck.ts): pure
-// functions over the Airbus default.
+// history (history.ts), the quiz's choice of questions (deck.ts) and its
+// flags (flags.ts): pure functions over the Airbus default.
 //
 // Run with: npm run test:app
 //
@@ -8,11 +8,13 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { flightPhases, type FlightPhase } from "../../data/tasksharing";
-import { EMPTY_MEMORY, noteAnswer, parseMemory, pickQuiz, QUIZ_LENGTH, serializeMemory, toReview, type QuizMemory } from "../tasksharing/deck";
+import { EMPTY_MEMORY, forgetMiss, noteAnswer, parseMemory, pickQuiz, QUIZ_LENGTH, serializeMemory, toReview, type QuizMemory } from "../tasksharing/deck";
+import { airlineChoices, flagLines, flagStatus, MAX_FLAGS, NOTE_MAX, parseFlags, serializeFlags, withFlag } from "../tasksharing/flags";
 import { newRun, parseRuns, pct, serializeRuns, summarize, untouched, whenText } from "../tasksharing/history";
 import {
   applyOverrides,
   changeCount,
+  defaultRoleOf,
   EMPTY_OVERRIDES,
   isDefault,
   parseOverrides,
@@ -281,5 +283,73 @@ describe("the quiz's questions", () => {
     assert.equal(parseMemory("not json"), null);
     assert.equal(parseMemory('{"v":2}'), null);
     assert.deepEqual(parseMemory('{"v":1,"asked":["a",3,"a",""],"missed":"x"}'), { asked: ["a"], missed: [] });
+  });
+});
+
+describe("the quiz's flags", () => {
+  const q = (id: string) => quizItems(BASE).find((i) => i.id === id)!;
+  const AT = new Date("2026-11-20T15:00:00Z");
+
+  it("a question flagged as possibly incorrect: kept with the note, once a question, the newest last", () => {
+    let flags = withFlag([], q("a"), "  CM2 does it in the FCOM  ", AT);
+    assert.deepEqual(flags, [
+      { at: AT.toISOString(), id: "a", phase: "Taxi", section: "Taxi", action: "PARKING BRAKE", value: "OFF", answer: "CM1", note: "CM2 does it in the FCOM" },
+    ]);
+    flags = withFlag(flags, q("d"), "", AT);
+    flags = withFlag(flags, q("a"), "x".repeat(NOTE_MAX + 50), AT); // flagged again: replaces the first
+    assert.deepEqual(
+      flags.map((f) => f.id),
+      ["d", "a"]
+    );
+    assert.equal(flags[1].note.length, NOTE_MAX);
+    // Only the newest are kept.
+    let many: ReturnType<typeof withFlag> = [];
+    for (let k = 0; k < MAX_FLAGS + 5; k++) many = withFlag(many, { ...q("a"), id: `i${k}` }, "", AT);
+    assert.equal(many.length, MAX_FLAGS);
+    assert.equal(many[0].id, "i5");
+  });
+
+  it("survive the round trip through text, and drop what is malformed", () => {
+    const flags = withFlag(withFlag([], q("a"), "note", AT), q("d"), "", AT);
+    assert.deepEqual(parseFlags(serializeFlags(flags)), flags);
+    assert.equal(parseFlags(null), null);
+    assert.equal(parseFlags("not json"), null);
+    assert.equal(parseFlags('{"v":2,"flags":[]}'), null);
+    assert.deepEqual(parseFlags(JSON.stringify({ v: 1, flags: [{ id: "x", at: "t", answer: "FO" }, flags[0]] })), [flags[0]]);
+  });
+
+  it("go into the feedback email as lines: the question, the app's answer, the note", () => {
+    const flags = withFlag(withFlag([], q("a"), "CM2 in my FCOM", AT), q("d"), "", AT);
+    assert.deepEqual(flagLines(flags), [
+      "- Taxi / Taxi: PARKING BRAKE OFF (the app says CM1; a)",
+      '  "CM2 in my FCOM"',
+      "- Climb / Climb: CLIMB THRUST SET (the app says PF; d)",
+    ]);
+  });
+
+  it("a flagged question's miss is forgotten, and it stays asked", () => {
+    const m = noteAnswer(noteAnswer(EMPTY_MEMORY, "a", false), "b", false);
+    assert.deepEqual(forgetMiss(m, "a"), { asked: ["a", "b"], missed: ["b"] });
+  });
+
+  it("different in the tester's airline: the quiz asks it their way, or no longer when both pilots do it", () => {
+    assert.deepEqual(airlineChoices("CM1_CM2", "CM1"), ["CM2", "BOTH"]);
+    assert.deepEqual(airlineChoices("PF_PM", "PM"), ["PF", "BOTH"]);
+    assert.equal(defaultRoleOf(BASE, "a"), "CM1");
+    assert.equal(defaultRoleOf(BASE, "nope"), undefined);
+    const mine = withRole(EMPTY_OVERRIDES, q("a"), defaultRoleOf(BASE, "a")!, "CM2");
+    const asked = quizItems(applyOverrides(BASE, mine).phases).find((i) => i.id === "a")!;
+    assert.equal(asked.role, "CM2");
+    const both = withRole(EMPTY_OVERRIDES, q("a"), "CM1", "BOTH");
+    assert.equal(
+      quizItems(applyOverrides(BASE, both).phases).some((i) => i.id === "a"),
+      false
+    );
+    // Flagged again with the Airbus answer, the change goes.
+    const back = withRole(mine, { ...asked }, "CM1", "CM1");
+    assert.ok(isDefault(back));
+    assert.match(flagStatus({ kind: "airline", role: "CM2" }), /CM2 in your airline/);
+    assert.match(flagStatus({ kind: "airline", role: "BOTH" }), /not asked again/);
+    assert.match(flagStatus({ kind: "incorrect" }), /next feedback/);
   });
 });
