@@ -10,19 +10,19 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { drawScene, lightShown, noseLine, projector, type OutsidePose } from "../flightgame/outside/scene";
-import { sillFall, type Sill } from "../flightgame/outside/sill";
+import { SHOULDER, sillFall, type Sill } from "../flightgame/outside/sill";
 import { ceilingWeather } from "../flightgame/setup/weather";
 import { gameStartPlan } from "../../sim/headless/scenarios";
 import { defaultILS } from "../../sim/world/ils";
 
 // A phone in portrait (393 pt wide, a 59 pt status bar): the window runs
-// from under the game's bar to the top of the glareshield's arch (the
-// layout of 18 Nov 2026: the cockpit shorter, the window taller, the arch
-// the user drew).
+// from under the game's bar to the glareshield's edge (the layout of 18 Nov
+// 2026: the cockpit shorter, the window taller; the edge level over the FMA
+// since 20 Nov 2026).
 const W = 393;
 const H = 330;
 const TOP = 99;
-const SILL: Sill = { y: 264.6, cx: 196.5, flat: 0, k: 0.333, drop: 133.2 };
+const SILL: Sill = { y: 260.3, cx: 196.5, flat: 119.9, k: 0.333, drop: 133.2, shoulder: SHOULDER.portrait };
 const NOSE = noseLine(W, TOP, SILL.y);
 
 type Rect = { x: number; y: number; half: number; alpha: number };
@@ -148,7 +148,7 @@ describe("a light's brightness on the display", () => {
 // the top of the glareshield's arch over the PFD, 5° deep.
 const WINDOWS: { name: string; w: number; top: number; sill: Sill }[] = [
   { name: "portrait", w: W, top: TOP, sill: SILL },
-  { name: "landscape", w: 852, top: 40, sill: { y: 119.5, cx: 426.5, flat: 0, k: 0.265, drop: 40.5 } },
+  { name: "landscape", w: 852, top: 40, sill: { y: 116.1, cx: 426.5, flat: 95.4, k: 0.265, drop: 44, shoulder: SHOULDER.landscape } },
 ];
 
 // Where the runway's threshold and its aiming point show from a pose: in
