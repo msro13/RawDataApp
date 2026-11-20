@@ -8,6 +8,7 @@ import { applyCommand, autoflightStep } from "../../autoflight/autoflight";
 import { fma } from "../../autoflight/fma";
 import type { AutoflightState } from "../../autoflight/types";
 import { A320CEO_CFM56 as P } from "../../aircraft/profiles/a320ceo-cfm56";
+import { D2R } from "../../units";
 import { flightGameStart, gameAutoflight, gameFdCommands } from "../scenarios";
 
 const s = flightGameStart({ distNm: 10, angleDeg: 30, side: "R" });
@@ -45,5 +46,22 @@ describe("game FD pushbutton", () => {
     assert.equal(out.af.vertical, null);
     assert.equal(out.af.lateral, null);
     assert.equal(out.fd, undefined);
+  });
+});
+
+describe("the glideslope's capture", () => {
+  it("on the beam, captures G/S whichever way the aircraft is going (V/S, a little above it and shallower, no longer stays V/S)", () => {
+    const start = { distNm: 3, angleDeg: 0, side: "R" as const };
+    const onBeam = flightGameStart(start);
+    // 2 m above the beam (about 0.02°) and 0.3° shallower than it: going
+    // away from it, which the converging test alone never captured.
+    const above = { ...onBeam, z: onBeam.z - 2, gamma: onBeam.gamma + 0.3 * D2R };
+    const g = gameAutoflight(start);
+    let af = gameFdCommands(g.af).reduce((a, c) => applyCommand(P, a, above, c, g.ctx), g.af);
+    af = applyCommand(P, af, above, { fcu: "VS", action: "set", value: -600 }, g.ctx);
+    const out = autoflightStep(P, af, above, { lever: above.thrustCmd, stickX: 0, stickY: 0 }, g.ctx, 1 / 60);
+    assert.match(out.af.lateral ?? "", /^LOC/);
+    assert.match(out.af.vertical ?? "", /^G\/S/);
+    assert.equal(out.af.gsArmed, false);
   });
 });

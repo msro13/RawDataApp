@@ -251,6 +251,7 @@ A dev-only **calibration page** (`/dev/panels`) is used to place hotspots by cli
       - AP/FD/A/THR engagement and disconnection, flight phases and managed speed (in approach the ground speed mini), FMA text.
     - The autopilot sends load-factor and roll-rate orders into the normal law, so the protections stay active; the A/THR sends a thrust demand that the lever limits.
     - `sim/autoflight/__tests__` flies the scenarios headless: FLEX take-off to level-off, HDG turns, V/S and OP DES with captures and the ALT* reversion, speed changes, ILS LOC/G/S capture and tracking, go-around at 200 ft.
+    - G/S capture on the beam (20 Nov 2026, the user: the FMA stayed in V/S on the glideslope): within 0.1° of the beam G/S* engages whichever way the aircraft is going, as LOC* does within 30 m of the centreline. FD or AP engaged on the glideslope hold the moment's V/S in the basic mode; a little shallower than the beam and above it the aircraft drifted away and never converged, so G/S stayed armed. Tested in `sim/headless/__tests__/game-fd.test.ts`.
     - Still to come with the FMS: NAV, managed descent (DES), FINAL APP / APP NAV, altitude constraints; the MCDU's ACTIVATE APPR is a function call until then.
   - First 3D outside view; take-off callouts with subtitles.
 - **M2 Slice "Arrival, NPA, go-around, ILS, landing".**
