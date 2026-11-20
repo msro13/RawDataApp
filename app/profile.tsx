@@ -4,7 +4,6 @@ import Constants from "expo-constants";
 import { useRouter } from "expo-router";
 
 import { STICK_SENSITIVITIES, type StickSensitivity } from "@/components/flightgame/controls/sensitivity";
-import { sceneryStore, type Scenery } from "@/components/flightgame/outside/scenery";
 import { DEFAULT_CHOICES } from "@/components/flightgame/setup/choices";
 import { savedChoices, saveChoices } from "@/components/flightgame/setup/saved";
 import { HOME, SPACING } from "@/components/flightgame/theme";
@@ -16,9 +15,7 @@ import { initialsOf } from "@/components/tester/CircleButton.types";
 import { AIRCRAFT, ROLE_NAME, ROLES, USERNAME_MAX, USERNAME_MIN, usernameProblem, type Aircraft, type TesterProfile } from "@/components/tester/profile";
 import Sheet from "@/components/tester/Sheet";
 import { resetProfile, saveProfile, useTesterProfile } from "@/components/tester/store";
-import { flyoverAvailable } from "@/modules/apple-flyover";
 
-const SCENERIES: readonly Scenery[] = ["game", "appleMaps"];
 const AIRCRAFT_LABEL = (a: Aircraft) => (a === "None" ? "None right now" : a === "Others" ? "Other aircraft" : `Airbus ${a}`);
 
 // The tester's profile, a modal sheet from the avatar on Home (decided 13
@@ -30,7 +27,6 @@ export default function ProfileScreen() {
   const router = useRouter();
   const profile = useTesterProfile();
   const [sens, setSens] = useState<StickSensitivity>(() => (savedChoices() ?? DEFAULT_CHOICES).sens);
-  const scenery = sceneryStore.use() ?? "appleMaps";
   const done = (
     <Pressable onPress={() => router.back()} hitSlop={10} accessibilityRole="button" style={styles.done}>
       <Text style={styles.doneText}>Done</Text>
@@ -78,22 +74,6 @@ export default function ProfileScreen() {
         }}
         labelOf={(v) => STICK_SENSITIVITIES.find((s) => s.value === v)?.label ?? v}
       />
-
-      {/* Apple Maps in the windshield, a test (outside/scenery.ts): on the
-          iOS builds that have it. */}
-      {flyoverAvailable ? (
-        <>
-          <SectionLabel>Windshield</SectionLabel>
-          <Segmented<Scenery>
-            value={scenery}
-            options={SCENERIES}
-            label="Windshield"
-            onChange={sceneryStore.set}
-            labelOf={(v) => (v === "appleMaps" ? "Apple Maps" : "The game's")}
-          />
-          <Text style={styles.note}>Apple Maps: satellite 3D at London Heathrow 27L, a test.</Text>
-        </>
-      ) : null}
 
       <SectionLabel>About</SectionLabel>
       <Card>
@@ -186,13 +166,6 @@ const styles = StyleSheet.create({
   },
   problem: {
     color: HOME.red,
-  },
-  note: {
-    color: HOME.text2,
-    fontSize: 13,
-    lineHeight: 18,
-    marginTop: -SPACING.xs,
-    paddingHorizontal: SPACING.xs,
   },
   done: {
     minHeight: 44,

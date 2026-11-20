@@ -63,8 +63,6 @@ import GameNavDisplay, {
 } from "@/components/flightgame/nd/GameNavDisplay";
 import { ndRoute, toWaypoint, type NdRoute } from "@/components/flightgame/nd/route";
 import OutsideView from "@/components/flightgame/outside/OutsideView";
-import OutsideMapView from "@/components/flightgame/outside/OutsideMapView";
-import { useAppleMapsWindshield } from "@/components/flightgame/outside/scenery";
 import { SHOULDER, sillDepth, sillFall, type Sill } from "@/components/flightgame/outside/sill";
 import SwipeHint, { Notice } from "@/components/flightgame/SwipeHint";
 import { noteSwipeHintShown, noteSwiped, swipeHintDue } from "@/components/flightgame/hints";
@@ -654,8 +652,6 @@ export default function FlightGameScreen() {
   const onAutobrake = useCallback((mode: Exclude<AutobrakeMode, "OFF">) => {
     autobrakePbRef.current = mode;
   }, []);
-
-  const appleMaps = useAppleMapsWindshield();
 
   // The window's shape (the layout below works from these too).
   const isLandscape = layout.w > layout.h;
@@ -1399,15 +1395,9 @@ export default function FlightGameScreen() {
   // The windshield from the top of the screen, lying over the top of the
   // displays down to the glareshield's edge (it takes no touches: the swipe
   // is the display's); the bar over its sky, under the status bar's place.
-  // Apple Maps' satellite 3D at Heathrow 27L instead, where the build has it
-  // and Profile has not turned it off (a test: outside/scenery.ts).
   const view = (
     <View pointerEvents="none" style={[styles.view, { height: viewCanvasH }]}>
-      {appleMaps ? (
-        <OutsideMapView width={viewW} height={viewCanvasH} live={live} topInset={insets.top + barH} sill={sill} />
-      ) : (
-        <OutsideView width={viewW} height={viewCanvasH} live={live} weather={outsideWeather} topInset={insets.top + barH} sill={sill} />
-      )}
+      <OutsideView width={viewW} height={viewCanvasH} live={live} weather={outsideWeather} topInset={insets.top + barH} sill={sill} />
     </View>
   );
   const barOver = (
