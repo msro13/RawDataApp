@@ -53,10 +53,19 @@ export function placeCamera(
   const cx = w / 2;
   const cy = nose + f * Math.tan(LOOK_DOWN_DEG * D2R);
   const n = camera.near;
-  // For the renderer's depth range (the camera's coordinate system, set
-  // when the renderer starts).
+  // For the renderer's depth range and its direction (the camera's
+  // coordinate system and reversed depth, set when the renderer starts).
   camera.projectionMatrix.copy(
-    m.makePerspective((-n * cx) / f, (n * (w - cx)) / f, (n * cy) / f, (-n * (h - cy)) / f, n, camera.far, camera.coordinateSystem)
+    m.makePerspective(
+      (-n * cx) / f,
+      (n * (w - cx)) / f,
+      (n * cy) / f,
+      (-n * (h - cy)) / f,
+      n,
+      camera.far,
+      camera.coordinateSystem,
+      camera.reversedDepth
+    )
   );
   camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
   camera.updateMatrixWorld(true);

@@ -290,7 +290,16 @@ export type Airport = {
   lights: Light[]; // the lights that do not change (the PAPI does: Windshield3D)
 };
 
-export function buildAirport(courseRad: number): Airport {
+export type AirportOptions = {
+  // The made-up airport round the runway (aprons, taxiways, buildings,
+  // aircraft, woods): only where the real ground is not drawn (terrain.ts
+  // shows the real airport from above).
+  generic?: boolean;
+  // The designators at the threshold and the far end, number then letter.
+  ends?: [string, string];
+};
+
+export function buildAirport(courseRad: number, { generic = true, ends = ["09", "27"] }: AirportOptions = {}): Airport {
   const group = new Group();
   group.rotation.y = Math.PI / 2 - courseRad;
 
@@ -298,11 +307,13 @@ export function buildAirport(courseRad: number): Airport {
   const concrete = concreteTexture();
 
   // The paving, layer on layer.
-  group.add(layer(flat([APRON, HANGAR_APRON, rect(300, 480, -520, -440)]), lambert("#ffffff", concrete), LAYER.apron));
-  const taxi: P[][] = [rect(-60, RWY_LEN + 60, TWY_R - TWY_HALF, TWY_R + TWY_HALF), RAPID];
-  for (const c of CONNECTORS) taxi.push(rect(c - 12, c + 12, TWY_R, -RWY_HALF + 1));
-  for (const a of STANDS) taxi.push(rect(a - 6, a + 6, -230, TWY_R));
-  group.add(layer(flat(taxi), lambert("#c4c4c0", asphalt), LAYER.taxiway));
+  if (generic) {
+    group.add(layer(flat([APRON, HANGAR_APRON, rect(300, 480, -520, -440)]), lambert("#ffffff", concrete), LAYER.apron));
+    const taxi: P[][] = [rect(-60, RWY_LEN + 60, TWY_R - TWY_HALF, TWY_R + TWY_HALF), RAPID];
+    for (const c of CONNECTORS) taxi.push(rect(c - 12, c + 12, TWY_R, -RWY_HALF + 1));
+    for (const a of STANDS) taxi.push(rect(a - 6, a + 6, -230, TWY_R));
+    group.add(layer(flat(taxi), lambert("#c4c4c0", asphalt), LAYER.taxiway));
+  }
   group.add(layer(flat([rect(0, RWY_LEN, -RWY_HALF, RWY_HALF)]), lambert("#ffffff", asphalt), LAYER.runway));
 
   // Rubber in both touchdown zones.
@@ -337,7 +348,17 @@ export function buildAirport(courseRad: number): Airport {
     const mat = new MeshLambertMaterial({ map: designatorTexture(text), color: new Color(C.marking), alphaTest: 0.5 });
     return layer(g, mat, LAYER.marking);
   };
-  group.add(digits("09", 48, 66, false), digits("27", RWY_LEN - 66, RWY_LEN - 48, true));
+  // The number, then its letter beyond it (26L: "L" past the "26").
+  const end = (name: string, turned: boolean) => {
+    const number = name.slice(0, 2);
+    const letter = name.slice(2);
+    const at = (a0: number, a1: number) => (turned ? [RWY_LEN - a1, RWY_LEN - a0] : [a0, a1]) as [number, number];
+    group.add(digits(number, ...at(48, 66), turned));
+    if (letter) group.add(digits(letter, ...at(70, 88), turned));
+  };
+  end(ends[0], false);
+  end(ends[1], true);
+  if (!generic) return { group, lights: [...LIGHTS, ...farEndLights()] };
   group.add(layer(flat(yellowLines()), lambert("#d9b43a"), LAYER.marking));
 
   // The terminal, its roof, the tower, the hangars, a fuel farm, a fire
@@ -403,8 +424,12 @@ export function buildAirport(courseRad: number): Airport {
 
   for (const tr of trees()) group.add(tr);
 
-  // The red lights across the far end, besides the 2D scene's.
-  const lights: Light[] = [...LIGHTS];
+  return { group, lights: [...LIGHTS, ...farEndLights()] };
+}
+
+// The red lights across the far end, besides the 2D scene's.
+function farEndLights(): Light[] {
+  const lights: Light[] = [];
   for (let r = -RWY_HALF; r <= RWY_HALF + 0.1; r += 3 * WIDE) lights.push([RWY_LEN, r, "red"]);
-  return { group, lights };
+  return lights;
 }

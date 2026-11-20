@@ -11,6 +11,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { drawScene, drawSillEdge, noseLine, viewOutline, type OutsidePose, type OutsideWeather } from "./scene";
 import { FramePacer } from "./poseTrack";
 import type { Sill } from "./sill";
+import { EGKK_TERRAIN } from "./three/egkk";
 import { Windshield3D } from "./three/Windshield3D";
 
 export type WindshieldCanvasProps = {
@@ -67,7 +68,7 @@ export default function WindshieldCanvas({ width, height, poseAt, weather, topIn
     const toFlat = () => {
       if (!gone) setFlat(true);
     };
-    Windshield3D.create(canvas, { forceWebGL: forceWebGL(), onLost: toFlat }).then((v) => {
+    Windshield3D.create(canvas, { terrain: EGKK_TERRAIN, forceWebGL: forceWebGL(), onLost: toFlat }).then((v) => {
       if (gone) return v.dispose();
       view = v;
       engine.current = v;

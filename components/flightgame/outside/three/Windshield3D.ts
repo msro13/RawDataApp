@@ -62,6 +62,7 @@ import { cloudOf, FT, H_FOV_DEG, papiLights, RWY_LEN, type OutsidePose, type Out
 import { buildAirport, LAYER } from "./airport";
 import { newCamera, onRunway, placeCamera } from "./camera";
 import { LightPoints, lightUniforms } from "./lights";
+import { Terrain3D, type TerrainSource } from "./terrain";
 import { cloudTexture, grassTexture, landTexture } from "./textures";
 
 const D2R = Math.PI / 180;
@@ -79,6 +80,10 @@ const mixHex = (a: string, b: string, t: number) => new Color(a).lerp(new Color(
 
 export type Windshield3DOptions = {
   ils?: RunwayILS;
+  // The real ground round the runway (terrain.ts: Gatwick's), drawn once
+  // it is loaded; the plain ground and the made-up airport without it.
+  terrain?: TerrainSource;
+  runwayEnds?: [string, string];
   forceWebGL?: boolean; // WebGL 2 even where WebGPU is had (a test)
   onLost?: () => void; // the GPU device was lost: the 2D scene instead
 };
@@ -131,6 +136,7 @@ export class Windshield3D {
   private hemi: HemisphereLight;
   private sun: DirectionalLight;
   private papi: LightPoints;
+  private terrain: Terrain3D | null = null;
   private lightU = lightUniforms();
   private textures: Texture[] = [];
   // The sky's colours and the fog's.
@@ -142,9 +148,21 @@ export class Windshield3D {
   private uFogColour = uniform(new Color());
   private uFogDensity = uniform(3 / 10_000);
 
-  private constructor(canvas: HTMLCanvasElement, { ils = GAME_ILS, forceWebGL = false, onLost }: Windshield3DOptions = {}) {
+  private constructor(
+    canvas: HTMLCanvasElement,
+    { ils = GAME_ILS, terrain, runwayEnds = ["26L", "08R"], forceWebGL = false, onLost }: Windshield3DOptions = {}
+  ) {
     this.ils = ils;
-    this.renderer = new WebGPURenderer({ canvas, antialias: true, alpha: false, powerPreference: "high-performance", forceWebGL });
+    // The depth reversed (1 near, 0 far, in floating point): the ground
+    // keeps its order from the eye's 0.3 m to the haze 80 km off.
+    this.renderer = new WebGPURenderer({
+      canvas,
+      antialias: true,
+      alpha: false,
+      powerPreference: "high-performance",
+      forceWebGL,
+      reversedDepthBuffer: true,
+    });
     this.renderer.setClearColor(new Color(C.skyHorizon));
     this.renderer.onDeviceLost = () => {
       this.ok = false;
@@ -154,6 +172,10 @@ export class Windshield3D {
       // The camera's projection is set by placeCamera, for the renderer's
       // depth range (WebGPU's 0 to 1, WebGL's −1 to 1).
       this.camera.coordinateSystem = this.renderer.coordinateSystem;
+      // As the renderer would set it on the first frame, before placeCamera
+      // builds that frame's projection (WebGL without EXT_clip_control
+      // keeps the depth the usual way round).
+      (this.camera as unknown as { _reversedDepth: boolean })._reversedDepth = this.renderer.reversedDepthBuffer;
       this.ok = true;
     });
     const scene = this.scene;
@@ -211,7 +233,12 @@ export class Windshield3D {
     const cloudTex = cloudTexture();
     cloudTex.repeat.set((2 * CLOUD_HALF) / CLOUD_TILE, (2 * CLOUD_HALF) / CLOUD_TILE);
     this.textures.push(cloudTex);
-    const cloudMat = new MeshBasicMaterial({ map: cloudTex, color: new Color(C.overcast).multiplyScalar(2), depthTest: false });
+    const cloudMat = new MeshBasicMaterial({
+      map: cloudTex,
+      color: new Color(C.overcast).multiplyScalar(2),
+      depthTest: false,
+      depthWrite: false,
+    });
     const cloudGeom = new PlaneGeometry(2 * CLOUD_HALF, 2 * CLOUD_HALF);
     cloudGeom.rotateX(Math.PI / 2); // facing down
     this.cloud = new Mesh(cloudGeom, cloudMat);
@@ -219,8 +246,15 @@ export class Windshield3D {
     this.cloud.frustumCulled = false;
     scene.add(this.cloud);
 
-    // The airport.
-    const airport = buildAirport(ils.runwayCourseRad);
+    // The real ground, under the airport's runway.
+    if (terrain) {
+      this.terrain = new Terrain3D(terrain);
+      scene.add(this.terrain.group);
+    }
+
+    // The airport: with the real ground, only the runway (the rest is in
+    // the ground's picture).
+    const airport = buildAirport(ils.runwayCourseRad, { generic: !terrain, ends: runwayEnds });
     airport.group.position.copy(onRunway(0, 0, 0, ils));
     scene.add(airport.group);
 
@@ -287,6 +321,10 @@ export class Windshield3D {
     this.ground.position.set(snap(cam.position.x, 1000), 0, snap(cam.position.z, 1000));
     this.cloud.position.x = snap(cam.position.x, CLOUD_TILE);
     this.cloud.position.z = snap(cam.position.z, CLOUD_TILE);
+    if (this.terrain) {
+      this.terrain.update(cam.position);
+      this.ground.visible = !this.terrain.ready;
+    }
     const thick = cloudOf(pose, this.weather);
     this.inCloud.visible = thick > 0;
     this.inCloudMat.opacity = thick;
@@ -298,6 +336,7 @@ export class Windshield3D {
 
   dispose() {
     this.ok = false;
+    this.terrain?.dispose();
     const seen = new Set<Material | BufferGeometry | Texture>();
     this.scene.traverse((o: Object3D) => {
       const m = o as Mesh;
