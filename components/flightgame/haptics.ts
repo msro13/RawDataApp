@@ -24,6 +24,12 @@ export function detent(stop = false) {
   impact(stop ? Heavy : Medium);
 }
 
+// An FCU knob's click as it turns: the selection tick, light enough for a
+// quick turn of many clicks.
+export function knobTick() {
+  Haptics.selectionAsync().catch(() => {});
+}
+
 // The main gear's touchdown, by the main wheels' sink rate (ft/min): a
 // light tap for a greaser, up to three heavy blows for a hard landing
 // (Airbus's 10 ft/s, 600 fpm, design sink rate), four for a crash.

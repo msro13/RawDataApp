@@ -91,6 +91,13 @@ const STICK_OVERRIDE = 0.5;
 // The autopilot engages from this long after lift-off and above this height.
 const AP_AFTER_LIFTOFF_S = 5;
 const AP_MIN_HEIGHT_FT = 100;
+// G/S* engages on the beam, within this of it, whichever way the aircraft
+// is going (decided 20 Nov 2026, the user: the FMA stayed in V/S on the
+// glideslope). Flown parallel to the beam a little above or below it, as
+// the basic V/S mode holds the moment's rate, the aircraft never converges
+// on it, so the converging test alone never captured it; the localizer has
+// the same rule within 30 m of the centreline.
+const GS_ON_BEAM_DEG = 0.1;
 
 export function initialAutoflight(fcu: Partial<Fcu> = {}): AutoflightState {
   return {
@@ -538,7 +545,7 @@ export function autoflightStep(
     if (af.gsArmed && locOn && g.alongM > 0 && Math.abs(g.gsDeg) < 0.7) {
       const gammaGs = gammaForGlideslope(s, g, ctx.ils.glidePathDeg);
       const below = g.heightErrM > 0;
-      if ((below && gammaGs <= s.gamma) || (!below && gammaGs >= s.gamma)) {
+      if ((below && gammaGs <= s.gamma) || (!below && gammaGs >= s.gamma) || Math.abs(g.gsDeg) < GS_ON_BEAM_DEG) {
         af.vertical = "G/S*";
         af.gsArmed = false;
       }

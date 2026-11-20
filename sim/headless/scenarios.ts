@@ -300,12 +300,25 @@ export function gameAutoflight(start?: GameStart): { af: AutoflightState; ctx: A
   };
 }
 
-// The game's FD pushbutton (EFIS control panel, decided 15 Nov 2026, the
-// user: FD and LS pushbuttons that work). The game has no FCU, so it pushes
-// for the pilot what the FCU would: on, the flight directors in HDG-V/S
-// (their bars; the bird gives way to them, as in a go-around), the basic
-// modes, and APPR armed for the ILS; off, both FDs off and back to TRK-FPA
-// and the bird, flown raw data.
+// The game's EFIS FD pushbutton (decided 20 Nov 2026, the user, with the
+// FCU: as in the aircraft): it switches the flight directors, both
+// together, and nothing more. Switched on with no AP or FD engaged, the
+// FDs come on in the basic modes, HDG-V/S or TRK-FPA as the FCU has it
+// (applyCommand); APPR, LOC and HDG-V/S are the pilot's, on the FCU.
+export function efisFdCommands(af: AutoflightState): Command[] {
+  const on = !(af.fd1 || af.fd2);
+  return [
+    ...(af.fd1 !== on ? [{ press: AF_CONTROLS.FD1 } as Command] : []),
+    ...(af.fd2 !== on ? [{ press: AF_CONTROLS.FD2 } as Command] : []),
+  ];
+}
+
+// The FDs switched on with HDG-V/S and APPR armed, as a crew would on the
+// FCU (the game's FD pushbutton did this for the pilot from 15 Nov 2026
+// until the game had an FCU; the headless crews still use it): on, the
+// flight directors in HDG-V/S (their bars; the bird gives way to them, as
+// in a go-around), the basic modes, and APPR armed for the ILS; off, both
+// FDs off and back to TRK-FPA and the bird, flown raw data.
 export function gameFdCommands(af: AutoflightState): Command[] {
   const on = af.fd1 || af.fd2;
   const fds: Command[] = [];

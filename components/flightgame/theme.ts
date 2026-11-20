@@ -65,6 +65,32 @@ export const EFIS = {
   barOff: "#8f959d",
 };
 
+// The FCU (components/flightgame/fcu), as on the user's picture of 20 Nov
+// 2026: a blue-grey panel, orange legends and rings, black windows with
+// orange seven-segment digits, grey knobs, black pushbuttons whose three
+// bars light green.
+export const FCU = {
+  panel: "#5d7a96",
+  panelEdge: "#47617b",
+  screw: "#c9d1d8",
+  legend: "#f0a061",
+  ring: "#d98a4e",
+  lcd: "#0a0a0b",
+  lcdEdge: "#26292e",
+  digit: "#ffab4a",
+  unlit: 0.08, // the opacity of an unlit segment or label
+  knob: "#cfd3d7",
+  knobShade: "#8c939a",
+  knobGrip: "#6f777f",
+  hdgMark: "#1f4fbf", // the HDG knob's blue triangle
+  roundFace: "#0d0e10",
+  face: "#121417",
+  faceEdge: "#2b3138",
+  barOn: "#7cf06a",
+  barOff: "#59606a",
+  text: "#f4f6f8", // the square pushbuttons' legends
+};
+
 // The AUTO BRK pushbuttons in the ECAM strip, as on the user's picture of
 // the A320's panel (18 Nov 2026): yellow legends and frames, black faces,
 // DECEL light green and ON light blue when lit, the same faint when not.
