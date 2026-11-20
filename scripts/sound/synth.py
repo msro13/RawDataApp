@@ -1,7 +1,7 @@
 # Synthesises the flight game's generated sounds: the loops the game mixes
 # from the flight state (airflow, buffet, runway, reverse, hydraulics; the
-# engine is the user's recording, scripts/sound/engine.py), the touchdown and gear-lock one-shots and the
-# continuous repetitive chime. Loops are seamless: their noise is periodic
+# engine is the user's recording, scripts/sound/engine.py), the touchdown and gear-lock one-shots, the
+# continuous repetitive chime and the autopilot disconnection's cavalry charge. Loops are seamless: their noise is periodic
 # (random-phase spectra) and their tones make whole cycles.
 #
 # Usage: python3 -I scripts/sound/synth.py <dir with numpy, or ""> assets/sound [name,name...]
@@ -149,6 +149,24 @@ def crc(period=0.3, strikes=3):
     return x / np.abs(x).max() * 10 ** (-3 / 20)
 
 
+def cavalry(L=1.5):
+    # The autopilot disconnection's "cavalry charge": a brassy rising call,
+    # four notes and the last held (the A320's, from memory: an estimate).
+    t_all = np.arange(n_of(L)) / SR
+    x = np.zeros(len(t_all))
+    notes = [(392.0, 0.0, 0.13), (523.3, 0.13, 0.13), (659.3, 0.26, 0.13), (784.0, 0.39, L - 0.39)]
+    for f, at, dur in notes:
+        n = n_of(dur)
+        t = np.arange(n) / SR
+        env = np.minimum(1, t / 0.012) * np.minimum(1, (dur - t) / 0.05)
+        # A brass-like tone: odd and even partials falling off, a little vibrato late in the held note.
+        vib = 1 + 0.004 * np.sin(2 * np.pi * 5.5 * t) * np.minimum(1, t / 0.4)
+        tone = sum(a * np.sin(2 * np.pi * f * k * vib * t) for k, a in [(1, 1), (2, 0.55), (3, 0.4), (4, 0.22), (5, 0.12)])
+        i = n_of(at)
+        x[i : i + n] += (tone * env)[: len(x) - i]
+    return x / np.abs(x).max() * 10 ** (-4 / 20)
+
+
 def beep(freq, L):
     # The landing game's countdown: a clean tone with a soft start and end.
     t = np.arange(n_of(L)) / SR
@@ -176,6 +194,7 @@ def main():
         # Last: they draw nothing from the random stream.
         "count": beep(880, 0.16),
         "count_go": beep(1320, 0.45),
+        "cavalry": cavalry(),
     }
     for name, x in sounds.items():
         if only is not None and name not in only:

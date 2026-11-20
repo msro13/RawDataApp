@@ -1,6 +1,6 @@
 # Flight game sounds
 
-- **Voices** (`v_*.wav`: height callouts, RETARD and the alerts). Generated with
+- **Voices** (`v_*.wav`: height callouts, RETARD, the alerts and the TCAS). Generated with
   [Piper](https://github.com/OHF-Voice/piper1-gpl) text to speech and its LibriTTS
   voice (en-us-libritts-high, speaker 72). The voice is trained on
   [LibriTTS](https://www.openslr.org/60/) (Zen et al., 2019), licensed
@@ -12,5 +12,6 @@
   owner's first recording (`a320_engine.m4a`, fan whine and hiss) is kept; the
   same script weaves it into a loop with `weave`.
 - **Everything else** (airflow, buffet, runway, reverse and hydraulic
-  loops; touchdown, gear lock; the repetitive chime) is synthesised by
+  loops; touchdown, gear lock; the repetitive chime; the autopilot's cavalry
+  charge, `cavalry.wav`) is synthesised by
   `scripts/sound/synth.py`.

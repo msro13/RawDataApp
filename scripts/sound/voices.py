@@ -42,6 +42,11 @@ PHRASES = {
     "windshear": ("Windshear, windshear, windshear.", 0.85),
     "go_around_windshear_ahead": ("Go around, windshear ahead.", 0.85),
     "monitor_radar_display": ("Monitor radar display.", 0.85),
+    # The TCAS (sim/world/traffic.ts, the TCAS drill).
+    "traffic_traffic": ("Traffic, traffic.", 0.85),
+    "climb_climb": ("Climb, climb.", 0.85),
+    "descend_descend": ("Descend, descend.", 0.85),
+    "clear_of_conflict": ("Clear of conflict.", 0.85),
 }
 
 

@@ -77,6 +77,8 @@ export type PFDData = {
   // WINDSHEAR, and the predictive system's W/S AHEAD, red or amber.
   windshear?: boolean;
   wsAhead?: "RED" | "AMBER" | null;
+  // A TCAS RA's sectors on the vertical speed scale (sim/world/traffic.ts).
+  raSectors?: { red: [number, number]; green: [number, number] } | null;
 };
 
 type Props = {
@@ -274,7 +276,7 @@ export default function PFD({ width, height, data, live, ls = true, leverMct = A
           y1={732 + 2 * dy}
           groundRef={data.raFt !== undefined}
         />
-        <VSI k={k} live={lv} vsFpm={data.vsFpm} altFt={data.altFt} cy={cy} y0={185} y1={815 + 2 * dy} />
+        <VSI k={k} live={lv} vsFpm={data.vsFpm} altFt={data.altFt} raSectors={data.raSectors} cy={cy} y0={185} y1={815 + 2 * dy} />
         <Shift k={k} dy={hdgShift}>
           <HeadingTape
             k={k}

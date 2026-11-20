@@ -6,6 +6,8 @@ import { beyond, scoreOf, verdict, type ReportItem, type Verdict } from "../game
 import { DRILLS, precautionMiss, precautionsDone, WS_AHEAD_NOT_FLOWN, WS_AHEAD_PRECAUTIONS } from "./catalog";
 import type { ItemSpec, ItemState } from "./check";
 import type { FailureRun } from "./engine";
+import { ALIM_FT, EXCESS_FPM, TA_MANOEUVRE_FPM, type TcasRun } from "./tcas";
+import { RA_GREEN_TOP_FPM } from "../world/traffic";
 import { CALLOUT_TEXT, type FailureId } from "./types";
 
 export type FailureReport = {
@@ -208,7 +210,119 @@ function cautionReport(run: FailureRun): FailureReport {
 
 const crashValue = (run: FailureRun) => (run.shortOfRunway ? "short of the runway" : "crash");
 
+// ---- The TCAS drill ----
+
+const fpm = (v: number) => `${(Math.round(v / 100) * 100).toLocaleString("en-GB")} fpm`;
+
+// A time since the RA: good within goodS, fair within fairS, else poor, as
+// a reach item; done before the RA (the AP off at the TA) counts as at once.
+function sinceRa(sp: ItemSpec, t: number | null, label: string, none: string): ReportItem {
+  return reachItem(sp, { applies: true, doneT: t, broken: false }, label, none);
+}
+
+function tcasItem(sp: ItemSpec, st: ItemState | undefined, tc: TcasRun, run: FailureRun): ReportItem | null {
+  const label = sp.id === "callout" ? `"${sp.value}"` : `${sp.item} .... ${sp.value}`;
+  const ref = sp.ref;
+  const pts = sp.points ?? 0;
+  const info = (value: string): ReportItem => ({ label, value, verdict: "info", lost: 0, ref });
+  const ra = tc.raT !== null;
+  switch (sp.id) {
+    case "callout":
+      return itemOf(sp, st, run);
+    case "taNoManoeuvre": {
+      const moved = tc.togaBeforeRa || tc.taDevFpm > TA_MANOEUVRE_FPM;
+      if (!moved) return { label, value: "none", verdict: "good", lost: 0, ref };
+      return {
+        label,
+        value: tc.togaBeforeRa ? "TOGA set on the TA" : `V/S changed ${fpm(tc.taDevFpm)} on the TA`,
+        verdict: "poor",
+        lost: pts,
+        ref,
+      };
+    }
+    case "apOff":
+      if (!ra) return info("no RA");
+      if (!tc.apAtRa) return info(tc.apOffT === 0 ? "off before the RA" : "not engaged");
+      return sinceRa(sp, tc.apOffT, label, "kept on");
+    case "fdsOff":
+      if (!ra) return info("no RA");
+      if (!tc.fdsAtRa) return info("off before the RA");
+      return sinceRa(sp, tc.fdsOffT, label, "kept on");
+    case "green":
+      if (!ra) return info("no RA");
+      return sinceRa(sp, tc.greenT, label, "not reached");
+    case "red": {
+      if (!ra) return info("no RA");
+      const over = tc.maxVsFpm - RA_GREEN_TOP_FPM;
+      const excessive = over > EXCESS_FPM;
+      const red = tc.redS;
+      if (red < 1 && !excessive) return { label, value: "in the green", verdict: "good", lost: 0, ref };
+      const value = [red >= 1 ? `${red.toFixed(0)} s in the red` : "", excessive ? `up to ${fpm(tc.maxVsFpm)}` : ""]
+        .filter(Boolean)
+        .join(", ");
+      const fair = red < 4 && over <= 2 * EXCESS_FPM;
+      return { label, value, verdict: fair ? "fair" : "poor", lost: fair ? pts / 2 : pts, ref };
+    }
+    case "warnings":
+      if (tc.alphaProtS > 0) return { label, value: `α-prot ${secs(tc.alphaProtS)}`, verdict: "fair", lost: 0, ref };
+      return { label, value: "none", verdict: "good", lost: 0, ref };
+    case "atc":
+      return info("not flown here");
+    case "goAround":
+      if (!ra) return info("no RA");
+      if (tc.sense !== "CLIMB") return info("DESCEND RA");
+      return sinceRa(sp, tc.togaT, label, "not flown");
+    case "resume":
+      return info(tc.clearT !== null ? "clear of conflict" : "not reached");
+    default:
+      return info("–");
+  }
+}
+
+// The separation at the closest point, against the RA's aim (ALIM): good at
+// or above it, fair from half of it; a collision is a crash.
+function separationItem(tc: TcasRun): ReportItem {
+  const sep = Number.isFinite(tc.sepAtCpaFt) ? tc.sepAtCpaFt : 0;
+  const range = Number.isFinite(tc.minRangeM) ? tc.minRangeM : 0;
+  return {
+    label: "Vertical separation at the closest point",
+    value: `${ft(sep)}, ${(range / 1852).toFixed(2)} NM apart`,
+    verdict: verdict(sep, [ALIM_FT, Infinity], [ALIM_FT / 2, Infinity]),
+    lost: beyond(sep, ALIM_FT, Infinity, 20 / ALIM_FT, 20),
+    ref: "FCTM SI-060 p.332",
+  };
+}
+
+function tcasReport(run: FailureRun): FailureReport {
+  const drill = DRILLS.TCAS_RA;
+  const tc = run.tcas!;
+  const items: ReportItem[] = [];
+  for (const sp of drill.items) {
+    const it = tcasItem(sp, run.items[sp.id], tc, run);
+    if (it) items.push(it);
+  }
+  if (tc.raT !== null || Number.isFinite(tc.sepAtCpaFt)) items.push(separationItem(tc));
+  const crashed = run.crashed;
+  if (crashed) {
+    items.push(
+      tc.collided
+        ? { label: "Collision", value: "with the traffic", verdict: "poor", lost: 100 }
+        : { label: "Ground contact", value: crashValue(run), verdict: "poor", lost: 100 }
+    );
+  }
+  const score = scoreOf(items, crashed);
+  return {
+    failure: "TCAS_RA",
+    title: tc.sense === "DESCEND" ? "TCAS RA (DESCEND)" : tc.raT !== null ? "TCAS RA (CLIMB)" : "TCAS TA",
+    score,
+    grade: crashed ? (tc.collided ? "Collision" : "Crash") : failureGrade(score),
+    crashed,
+    items,
+  };
+}
+
 export function failureReport(run: FailureRun): FailureReport | null {
+  if (run.onsetBy === "TCAS_RA") return run.tcas ? tcasReport(run) : null;
   if (run.onsetBy === null) return run.amberT !== null && run.done ? cautionReport(run) : null;
   const drill = DRILLS[run.onsetBy];
   const items: ReportItem[] = precautionItems(run, false);
