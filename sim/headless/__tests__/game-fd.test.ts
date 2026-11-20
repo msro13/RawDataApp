@@ -1,6 +1,8 @@
-// The game's FD pushbutton (EFIS control panel): on, the flight directors
-// in HDG-V/S with the basic modes and APPR armed; off, raw data with the
-// bird again. Run with: npm run test:sim
+// The game's EFIS FD pushbutton, as in the aircraft since the game has an
+// FCU (20 Nov 2026): it switches both flight directors and nothing more.
+// And the headless crews' FD with HDG-V/S and APPR (gameFdCommands): on,
+// the flight directors in HDG-V/S with the basic modes and APPR armed; off,
+// raw data with the bird again. Run with: npm run test:sim
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
@@ -9,14 +11,33 @@ import { fma } from "../../autoflight/fma";
 import type { AutoflightState } from "../../autoflight/types";
 import { A320CEO_CFM56 as P } from "../../aircraft/profiles/a320ceo-cfm56";
 import { D2R } from "../../units";
-import { flightGameStart, gameAutoflight, gameFdCommands } from "../scenarios";
+import { efisFdCommands, flightGameStart, gameAutoflight, gameFdCommands } from "../scenarios";
 
 const s = flightGameStart({ distNm: 10, angleDeg: 30, side: "R" });
 const { af: af0, ctx } = gameAutoflight();
 const press = (af: AutoflightState) => gameFdCommands(af).reduce((a, c) => applyCommand(P, a, s, c, ctx), af);
 const settle = (af: AutoflightState) => autoflightStep(P, af, s, { lever: s.thrustCmd, stickX: 0, stickY: 0 }, ctx, 1 / 60);
 
-describe("game FD pushbutton", () => {
+describe("the EFIS FD pushbutton", () => {
+  const pb = (af: AutoflightState) => efisFdCommands(af).reduce((a, c) => applyCommand(P, a, s, c, ctx), af);
+  it("switches both FDs on, in the basic modes the FCU has (TRK-FPA at the start: no bars, the bird), APPR not armed", () => {
+    const out = settle(pb(af0));
+    assert.ok(out.af.fd1 && out.af.fd2);
+    assert.equal(out.af.fcu.trkFpa, true);
+    assert.equal(out.af.lateral, "TRK");
+    assert.equal(out.af.vertical, "FPA");
+    assert.equal(out.af.locArmed || out.af.gsArmed, false);
+  });
+  it("switches both off again; with one on alone, off first", () => {
+    const off = settle(pb(settle(pb(af0)).af)).af;
+    assert.equal(off.fd1 || off.fd2, false);
+    const both = pb({ ...off, fd1: true });
+    assert.equal(both.fd1 || both.fd2, false, "one on: the press switches it off");
+    assert.ok(pb(both).fd1 && pb(both).fd2);
+  });
+});
+
+describe("the crews' FD with HDG-V/S and APPR", () => {
   it("starts raw data: FDs off, TRK-FPA with the bird, no modes", () => {
     assert.equal(af0.fd1 || af0.fd2, false);
     assert.equal(af0.fcu.trkFpa, true);

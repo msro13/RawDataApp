@@ -5,13 +5,23 @@ import {
   BackHandler,
   LayoutChangeEvent,
   Platform,
+  Pressable,
   StyleSheet,
+  Text,
   View,
   type ViewStyle,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import Animated, { SlideInLeft, SlideInRight, SlideOutLeft, SlideOutRight, useSharedValue } from "react-native-reanimated";
+import Animated, {
+  SlideInLeft,
+  SlideInRight,
+  SlideInUp,
+  SlideOutLeft,
+  SlideOutRight,
+  SlideOutUp,
+  useSharedValue,
+} from "react-native-reanimated";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 
 import { CAPTION_H } from "@/components/flightgame/controls/Caption";
@@ -31,6 +41,17 @@ import TiltPanel from "@/components/flightgame/controls/TiltPanel";
 import { useTilt } from "@/components/flightgame/controls/useTilt";
 import ThrustLever from "@/components/flightgame/controls/ThrustLever";
 import { EcamStrip, panelData, type PanelData } from "@/components/flightgame/Ecam";
+import {
+  fcuPress,
+  fcuPull,
+  fcuPush,
+  fcuTurn,
+  fcuView,
+  type FcuButton,
+  type FcuKnob,
+  type FcuPresets,
+} from "@/components/flightgame/fcu/display";
+import FcuPanel, { FCU_H } from "@/components/flightgame/fcu/FcuPanel";
 import EfisPanel from "@/components/flightgame/nd/EfisPanel";
 import GameNavDisplay, {
   ND_DEFAULT_RANGE,
@@ -88,13 +109,14 @@ import {
 } from "@/sim/game/approach";
 import { autoflightData, dhFlag, pfdData, pfdLive, type FmaMemory } from "@/components/flightgame/pfd/pfdData";
 import { useGameSound } from "@/components/flightgame/sound/useGameSound";
-import { COLORS } from "@/components/flightgame/theme";
-import { groundSpeed } from "@/sim/aircraft/kinematics";
+import { COLORS, UI } from "@/components/flightgame/theme";
+import { flightPathAngle, groundSpeed, verticalSpeed } from "@/sim/aircraft/kinematics";
 import type { AutobrakeMode } from "@/sim/aircraft/profile";
 import { A320CEO_CFM56 } from "@/sim/aircraft/profiles/a320ceo-cfm56";
 import type { AircraftState } from "@/sim/aircraft/state";
 import { overspeedWarning, type OverspeedLimit } from "@/sim/aircraft/warnings";
-import { AF_CONTROLS, type AutoflightContext, type AutoflightOutput } from "@/sim/autoflight/autoflight";
+import type { AutoflightContext, AutoflightOutput } from "@/sim/autoflight/autoflight";
+import type { AutoflightState } from "@/sim/autoflight/types";
 import type { Command } from "@/sim/content/schema";
 import { failureReport, type FailureReport } from "@/sim/failures/assess";
 import { DRILLS, drillPlan, surprisePlan } from "@/sim/failures/catalog";
@@ -102,8 +124,9 @@ import { failureAlerted, failureInit, type FailureRun } from "@/sim/failures/eng
 import { isFailureId, type CalloutId, type WsAhead } from "@/sim/failures/types";
 import { pwsPlot } from "@/sim/failures/windshear";
 import { gameTick, type GameSetup } from "@/sim/game/tick";
-import { flightGameStart, gameAutoflight, gameFdCommands, gameStartPlan, type GameStart } from "@/sim/headless/scenarios";
-import { MS_TO_KT, R2D } from "@/sim/units";
+import { efisFdCommands, flightGameStart, gameAutoflight, gameStartPlan, type GameStart } from "@/sim/headless/scenarios";
+import { MS_TO_FPM, MS_TO_KT, R2D } from "@/sim/units";
+import { isa, tasToCas } from "@/sim/world/atmosphere";
 import { defaultILS } from "@/sim/world/ils";
 import { CALM, parseWindText, windFrom, windInit, type Turbulence, type WindState } from "@/sim/world/wind";
 
@@ -125,8 +148,9 @@ const RUNWAY_ID = String(Math.round((defaultILS.runwayCourseRad * R2D) / 10)).pa
 const ND_WIND_TAU_S = 3;
 const ND_MODE_NAME: Record<NdMode, string> = { LS: "LS", NAV: "NAV", ARC: "ARC" };
 
-// fdOn, apOn, athrOn: the EFIS and FCU pushbuttons' lights.
-type Hud = { pfd: PFDData; panel: PanelData; nd: NdData; fdOn: boolean; apOn: boolean; athrOn: boolean };
+// fdOn: the EFIS FD pushbutton's light; af and t: the autoflight's state
+// and the game's time, for the FCU's windows.
+type Hud = { pfd: PFDData; panel: PanelData; nd: NdData; fdOn: boolean; af: AutoflightState; t: number };
 // What the displays show at time t (s), with the heading unwrapped (see
 // pfd/live.ts); returns the FMA's memory of its modes too (a new one is
 // boxed for 10 s).
@@ -149,8 +173,8 @@ function hudOf(
     hud: {
       pfd,
       fdOn: af.af.fd1 || af.af.fd2,
-      apOn: af.af.ap1 || af.af.ap2,
-      athrOn: af.af.athr !== "OFF",
+      af: af.af,
+      t,
       panel: panelData(AIRCRAFT, s, overspeed),
       nd: {
         gsKt: groundSpeed(s) * MS_TO_KT,
@@ -269,6 +293,10 @@ const HINT_AFTER_MS = 1500;
 const HINT_FOR_MS = 5000;
 const HINT_BACK_FOR_MS = 5000;
 const NOTICE_GAP = 6; // under the bar
+// The FCU over the windshield: its gap under the bar and over the
+// glareshield and the screen's sides, and its slide.
+const FCU_GAP = 6;
+const FCU_SLIDE_MS = 220;
 // Reset and close end the approach. In flight each asks first (decided 14
 // Nov 2026, from the design critique: the two sit side by side and a slip
 // of the thumb ended the approach); on the ground and after a crash they
@@ -478,25 +506,75 @@ export default function FlightGameScreen() {
   );
   const flying =
     (landing ? (count === null || count === 0) && report === null : debrief === null) && failureDebrief === null;
-  // The EFIS panel's FD pushbutton's presses, and the FCU's AP1 and A/THR
-  // under it, for the next step; its LS pushbutton (the PFD's LS scales,
-  // on at the start, raw data).
+  // The presses, for the next step: the EFIS panel's FD pushbutton (both
+  // FDs, as in the aircraft) and the FCU's knobs and pushbuttons; the LS
+  // pushbutton (the PFD's LS scales, on at the start, raw data).
   const commandsRef = useRef<Command[]>([]);
   const [lsOn, setLsOn] = useState(true);
   const onFd = useCallback(() => {
-    commandsRef.current.push(...gameFdCommands(afRef.current.af));
-  }, []);
-  const onAp = useCallback(() => {
-    commandsRef.current.push({ press: AF_CONTROLS.AP1 });
-  }, []);
-  const onAthr = useCallback(() => {
-    commandsRef.current.push({ press: AF_CONTROLS.ATHR });
+    commandsRef.current.push(...efisFdCommands(afRef.current.af));
   }, []);
   const onLs = useCallback(() => setLsOn((v) => !v), []);
   const fmaRef = useRef<FmaMemory | null>(null);
   const dhSinceRef = useRef<number | null>(null);
   const overspeedRef = useRef<OverspeedLimit | null>(null);
   const timeRef = useRef(0);
+  // The FCU (fcu/; decided 20 Nov 2026, the user): open over the
+  // windshield or not, its altitude knob's steps, and the values its knobs
+  // pre-select, shown in its windows until they lapse (fcu/display.ts).
+  const [fcuOpen, setFcuOpen] = useState(false);
+  const onFcuToggle = useCallback(() => {
+    detent();
+    setFcuOpen((v) => !v);
+  }, []);
+  const [altStep, setAltStep] = useState<100 | 1000>(100);
+  const [presets, setPresets] = useState<FcuPresets>({});
+  const presetsRef = useRef<FcuPresets>({});
+  const putPresets = useCallback((next: FcuPresets) => {
+    presetsRef.current = next;
+    setPresets(next);
+  }, []);
+  const onFcuTurn = useCallback(
+    (knob: FcuKnob, clicks: number) => {
+      const s = stateRef.current;
+      const now = {
+        t: timeRef.current,
+        speedTargetKt: afRef.current.speed?.kt ?? tasToCas(s.vTAS, -s.z) * MS_TO_KT,
+        machNow: s.vTAS / isa(-s.z).a,
+        vsFpm: verticalSpeed(s) * MS_TO_FPM,
+        fpaDeg: flightPathAngle(s) * R2D,
+      };
+      const r = fcuTurn(knob, afRef.current.af, presetsRef.current, clicks, now, altStep);
+      if (r.command) commandsRef.current.push(r.command);
+      putPresets({ ...presetsRef.current, [knob]: r.preset });
+    },
+    [altStep, putPresets]
+  );
+  // A push or a pull takes the knob's pre-selection with it.
+  const spend = useCallback(
+    (knob: FcuKnob) => {
+      const { [knob]: _gone, ...rest } = presetsRef.current;
+      putPresets(rest);
+    },
+    [putPresets]
+  );
+  const onFcuPush = useCallback(
+    (knob: FcuKnob) => {
+      commandsRef.current.push(...fcuPush(knob, afRef.current.af));
+      spend(knob);
+    },
+    [spend]
+  );
+  const onFcuPull = useCallback(
+    (knob: FcuKnob) => {
+      commandsRef.current.push(...fcuPull(knob, afRef.current.af, presetsRef.current, timeRef.current));
+      spend(knob);
+    },
+    [spend]
+  );
+  const onFcuPress = useCallback((pb: FcuButton) => {
+    commandsRef.current.push(...fcuPress(pb));
+  }, []);
   const [firstWeather] = useState(newWeather);
   const weatherRef = useRef<WindState>(firstWeather);
   const trendRef = useRef(0); // the speed trend's smoothed rate, m/s²
@@ -814,6 +892,7 @@ export default function FlightGameScreen() {
     chipsKeyRef.current = "";
     setChips(null);
     setFailureDebrief(null);
+    putPresets({});
     if (landing) {
       setReport(null);
       setCount(3);
@@ -860,6 +939,7 @@ export default function FlightGameScreen() {
     approachContext,
     ceilingFt,
     newFailure,
+    putPresets,
   ]);
 
   // Back to where the game was opened from; opened by its address (the
@@ -1068,6 +1148,15 @@ export default function FlightGameScreen() {
     [sillY, sillCx, sillFlat, sillK, sillDrop, isLandscape]
   );
   const viewCanvasH = Math.ceil(sillY + sillDepth(viewW, sill));
+  // The FCU, when open: over the windshield from under the bar down to the
+  // glareshield, as wide as its proportions let it be there, centred over
+  // the displays (in phone landscape, clear of the stick's panel on the
+  // windshield's right).
+  const fcuTop = insets.top + barH + FCU_GAP;
+  const fcuMinX = isLandscape ? insets.left + LAND_GAP : FCU_GAP;
+  const fcuMaxX = isLandscape ? (!tablet && !tiltOn ? lX0 + lRowW : layout.w - insets.right - LAND_GAP) : W - FCU_GAP;
+  const fcuW = Math.floor(Math.max(0, Math.min(fcuMaxX - fcuMinX, ((sillY - FCU_GAP - fcuTop) * 1000) / FCU_H)));
+  const fcuLeft = Math.round(clamp((isLandscape ? lX0 + lRowW / 2 : boxLeft + rowW / 2) - fcuW / 2, fcuMinX, fcuMaxX - fcuW));
 
   // The game's buttons in the bar over the windshield's sky; the page dots
   // between them on a phone.
@@ -1090,9 +1179,46 @@ export default function FlightGameScreen() {
   // The dots at the screen's centre, between two sides of equal width: the
   // left one empty (the runway and the wind were there until 18 Nov 2026,
   // when the user crossed them out on a screenshot).
+  // On the bar's left (empty since the runway and the wind left it), the
+  // FCU's: it drops the FCU down over the windshield, and lifts it again.
+  const fcuToggle = (
+    <BarCapsule height={btn}>
+      <Pressable
+        onPress={onFcuToggle}
+        hitSlop={6}
+        accessibilityRole="button"
+        accessibilityLabel={fcuOpen ? "Close the FCU" : "Open the FCU"}
+        accessibilityState={{ expanded: fcuOpen }}
+        style={[styles.fcuToggle, { paddingHorizontal: btn * 0.4 }]}
+      >
+        <Text allowFontScaling={false} style={[styles.fcuToggleText, { fontSize: btn * 0.42 }]}>
+          {fcuOpen ? "FCU ▴" : "FCU ▾"}
+        </Text>
+      </Pressable>
+    </BarCapsule>
+  );
+  const fcu =
+    fcuOpen && fcuW > 0 ? (
+      <Animated.View
+        entering={SlideInUp.duration(FCU_SLIDE_MS)}
+        exiting={SlideOutUp.duration(FCU_SLIDE_MS)}
+        style={[styles.at, { left: fcuLeft, top: fcuTop }]}
+      >
+        <FcuPanel
+          width={fcuW}
+          view={fcuView(hud.af, presets, hud.t)}
+          altStep={altStep}
+          onAltStep={setAltStep}
+          onTurn={onFcuTurn}
+          onPush={onFcuPush}
+          onPull={onFcuPull}
+          onPress={onFcuPress}
+        />
+      </Animated.View>
+    ) : null;
   const bar = (
     <View style={[styles.bar, { height: barH }]}>
-      <View style={styles.barSide} />
+      <View style={styles.barSide}>{fcuToggle}</View>
       {dots && <BarCapsule height={btn}>{dots}</BarCapsule>}
       <View style={[styles.barSide, styles.barEnd]}>{buttons}</View>
     </View>
@@ -1231,10 +1357,6 @@ export default function FlightGameScreen() {
         onFd={onFd}
         lsOn={lsOn}
         onLs={onLs}
-        apOn={hud.apOn}
-        onAp={onAp}
-        athrOn={hud.athrOn}
-        onAthr={onAthr}
       />
     </View>
   );
@@ -1289,6 +1411,7 @@ export default function FlightGameScreen() {
       {pedestal}
       {view}
       {barOver}
+      {fcu}
       <View pointerEvents="none" style={[styles.notice, { top: top + barH + NOTICE_GAP }]}>
         {notice}
       </View>
@@ -1395,6 +1518,7 @@ export default function FlightGameScreen() {
       )}
       {view}
       {barOver}
+      {fcu}
       {/* A phone's stick panel over the windshield's right side, above the
           levers (flown by tilt, none). */}
       {!tablet && !tiltOn && (
@@ -1571,5 +1695,14 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     alignItems: "center",
+  },
+  fcuToggle: {
+    height: "100%",
+    justifyContent: "center",
+  },
+  fcuToggleText: {
+    color: UI.text,
+    fontWeight: "700",
+    letterSpacing: 0.5,
   },
 });
