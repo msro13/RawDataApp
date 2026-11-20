@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { NM_TO_M } from "../../units";
+import { MS_TO_FPM, MS_TO_KT, NM_TO_M } from "../../units";
 import { defaultILS } from "../../world/ils";
 import { MICROBURST_LAMBDA, MICROBURST_LAMBDA_LIGHT, microburstAir, microburstOnFinal } from "../../world/microburst";
 import { failureReport } from "../assess";
@@ -28,9 +28,27 @@ import { approachCrew, fly, memoryItemsCrew, precautionsCrew, type Crew, type Fl
 
 describe("microburst", () => {
   const mb = microburstOnFinal(defaultILS, 2);
+  it("on the 3° path, more speed change than sink: about 30 kt of headwind, 50 of tailwind, 1,200 fpm down", () => {
+    const c = defaultILS.runwayCourseRad;
+    let head = 0;
+    let tail = 0;
+    let down = 0;
+    for (let d = 4; d >= 0; d -= 0.02) {
+      const m = d * NM_TO_M;
+      const h = Math.tan(3 * (Math.PI / 180)) * m + 15;
+      const a = microburstAir(mb, defaultILS.thresholdX_m - Math.cos(c) * m, defaultILS.thresholdY_m - Math.sin(c) * m, h);
+      const along = (a.n * Math.cos(c) + a.e * Math.sin(c)) * MS_TO_KT;
+      head = Math.max(head, -along);
+      tail = Math.max(tail, along);
+      down = Math.max(down, -a.u * MS_TO_FPM);
+    }
+    assert.ok(head > 25 && head < 40, `headwind ${head.toFixed(0)} kt`);
+    assert.ok(tail > 45 && tail < 60, `tailwind ${tail.toFixed(0)} kt`);
+    assert.ok(down > 900 && down < 1500, `downdraft ${down.toFixed(0)} fpm`);
+  });
   it("blows down at the core and out from it, still at the ground", () => {
     const core = microburstAir(mb, mb.x, mb.y, 250);
-    assert.ok(core.u < -10, `downdraft ${core.u.toFixed(1)} m/s`);
+    assert.ok(core.u < -5, `downdraft ${core.u.toFixed(1)} m/s`);
     assert.ok(Math.abs(core.n) < 1e-9 && Math.abs(core.e) < 1e-9);
     const ground = microburstAir(mb, mb.x, mb.y - 1000, 0);
     assert.ok(Math.abs(ground.e) < 1e-12 && Math.abs(ground.u) < 1e-12);
@@ -39,7 +57,8 @@ describe("microburst", () => {
     assert.ok(microburstAir(mb, mb.x, mb.y - 1000, 100).e < -5);
     assert.ok(microburstAir(mb, mb.x, mb.y + 1000, 100).e > 5);
   });
-  it("keeps the mass: the outflow's divergence matches the downdraft's change with height", () => {
+  it("unbalanced, keeps the mass: the outflow's divergence matches the downdraft's change with height", () => {
+    const mb = { ...microburstOnFinal(defaultILS, 2), outflowK: 1, downdraftK: 1 };
     const h = 1;
     const r = 700;
     const z = 120;
@@ -112,7 +131,7 @@ describe("WINDSHEAR drill", () => {
     }
     assert.ok(good.report!.score >= slow.report!.score);
   });
-  it("carried on as an approach, meets the ground short of the runway and scores 0", () => {
+  it("carried on as an approach, meets the ground short of the runway: a crash, scored 0", () => {
     assert.ok(ignored.world.s.crashed || (ignored.world.record.touchdown?.distM ?? 0) < 0);
     assert.equal(ignored.report!.score, 0);
     assert.equal(ignored.report!.grade, "Crash");

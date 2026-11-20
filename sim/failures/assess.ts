@@ -194,7 +194,7 @@ function cautionReport(run: FailureRun): FailureReport {
     items.push({ label: "Landing", value: "not made", verdict: "info", lost: 0 });
   }
   const crashed = run.crashed;
-  if (crashed) items.push({ label: "Ground contact", value: "crash", verdict: "poor", lost: 100 });
+  if (crashed) items.push({ label: "Ground contact", value: crashValue(run), verdict: "poor", lost: 100 });
   const score = scoreOf(items, crashed);
   return {
     failure: "WS_AHEAD",
@@ -205,6 +205,8 @@ function cautionReport(run: FailureRun): FailureReport {
     items,
   };
 }
+
+const crashValue = (run: FailureRun) => (run.shortOfRunway ? "short of the runway" : "crash");
 
 export function failureReport(run: FailureRun): FailureReport | null {
   if (run.onsetBy === null) return run.amberT !== null && run.done ? cautionReport(run) : null;
@@ -219,7 +221,7 @@ export function failureReport(run: FailureRun): FailureReport | null {
     items.push({ label: "In α-prot", value: secs(run.alphaProtS), verdict: "info", lost: 0 });
   }
   const crashed = run.crashed;
-  if (crashed) items.push({ label: "Ground contact", value: "crash", verdict: "poor", lost: 100 });
+  if (crashed) items.push({ label: "Ground contact", value: crashValue(run), verdict: "poor", lost: 100 });
   const score = scoreOf(items, crashed);
   return {
     failure: run.onsetBy,

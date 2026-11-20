@@ -24,16 +24,26 @@ export type Microburst = {
   outflowDepthM: number; // z*: the outflow's depth
   boundaryM: number; // ε: the boundary layer under it
   lambda: number; // 1/s: its strength
+  // The game's balance, a departure from the model's continuity (decided
+  // 20 Nov 2026, the user: the downdraft made a crash too hard to avoid;
+  // more speed change, less sink): the outflow and the downdraft scaled.
+  outflowK: number;
+  downdraftK: number;
 };
 
-// A severe, low microburst (estimates): R 900 m, z* 200 m, ε 30 m; with
-// λ 0.15/s the downdraft is about 3,000 ft/min at 800 ft over the core and
-// the outflow up to about 50 kt either side near 200 ft. Calibrated with
-// the game's A320 (sim/failures/__tests__): flown on the glideslope through
-// it, thrust no more than CL, it meets the ground short of the runway;
-// TOGA and the SRS's pitch within a few seconds of the warning keep it
-// above about 200 ft.
+const OUTFLOW_K = 1.35;
+const DOWNDRAFT_K = 0.4;
+// A severe, low microburst (estimates): R 900 m, z* 200 m, ε 30 m, λ
+// 0.15/s, the outflow ×1.35 and the downdraft ×0.4 (MICROBURST_BALANCE).
+// On the 3° path: about 30 kt of headwind, then 50 kt of tailwind, and
+// 1,200 ft/min down at the core (it was 23 kt, 39 kt and 3,000 ft/min
+// before the balance). Calibrated with the game's A320
+// (sim/failures/__tests__): flown on the glideslope through it, thrust no
+// more than CL, it meets the ground short of the runway; TOGA and the
+// SRS's pitch within a few seconds of the warning keep it above about
+// 300 ft.
 export const MICROBURST_SIZE = { radiusM: 900, outflowDepthM: 200, boundaryM: 30 } as const;
+export const MICROBURST_BALANCE = { outflowK: OUTFLOW_K, downdraftK: DOWNDRAFT_K } as const;
 export const MICROBURST_LAMBDA = 0.15;
 // A light one, for a W/S AHEAD that stays a caution (estimate): about a
 // quarter of the strength, some 12 kt of outflow either side, a shear an
@@ -49,6 +59,7 @@ export function microburstOnFinal(ils: RunwayILS, coreNm: number, lambda = MICRO
     x: ils.thresholdX_m - Math.cos(c) * coreNm * NM_TO_M,
     y: ils.thresholdY_m - Math.sin(c) * coreNm * NM_TO_M,
     ...MICROBURST_SIZE,
+    ...MICROBURST_BALANCE,
     lambda,
   };
 }
@@ -66,8 +77,8 @@ export function microburstAir(mb: Microburst, x: number, y: number, heightM: num
   const g = Math.exp(-(r * r) / (R * R));
   const shape = Math.exp(-z / zs) - Math.exp(-z / eps);
   // Outflow: λR²/(2r)(1 − g); its limit at the core is 0.
-  const radial = r < 1e-6 ? 0 : ((mb.lambda * R * R) / (2 * r)) * (1 - g) * shape;
-  const u = -mb.lambda * g * (zs * (1 - Math.exp(-z / zs)) - eps * (1 - Math.exp(-z / eps)));
+  const radial = r < 1e-6 ? 0 : ((mb.outflowK * mb.lambda * R * R) / (2 * r)) * (1 - g) * shape;
+  const u = -mb.downdraftK * mb.lambda * g * (zs * (1 - Math.exp(-z / zs)) - eps * (1 - Math.exp(-z / eps)));
   return {
     n: r < 1e-6 ? 0 : (radial * dx) / r,
     e: r < 1e-6 ? 0 : (radial * dy) / r,

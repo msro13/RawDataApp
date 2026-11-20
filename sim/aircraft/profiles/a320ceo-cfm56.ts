@@ -242,11 +242,18 @@ export const A320CEO_CFM56: AircraftProfile = {
   // attitude, lag-filtered over 20 s, is memorised at 50 ft RA; from 30 ft
   // it ramps to −2° in 8 s ((θ + 2)/8 °/s, ≈0.7 °/s for a 3.5° approach
   // attitude); the law fades in over 1 s and out over 5 s; the commanded
-  // attitude lags 0.2 s and moves at most 12 °/s; 0.1 g per degree of
-  // attitude error up to 150 kt TAS, 0.15 at 200 kt. FBW's stick adds 20°
-  // at full deflection on a linear stick; here it goes through the pitch
-  // gearing (pitchRateLaw.stickExpo), so 38° keeps the manual flare's
-  // authority of the earlier law.
+  // attitude lags 0.2 s and moves at most 12 °/s. Retuned 20 Nov 2026 (the
+  // user: the flare oscillated up and down; FCOM DSC-27-20-10-20 "essentially
+  // a direct stick-to-elevator relationship, with some damping from load
+  // factor and pitch-rate feedbacks"): the stick linear, 20° of attitude at
+  // full deflection as FBW's, not through the in-flight law's curve (a small
+  // pull did nothing, half stick 5°); FBW's 0.1 g per degree of attitude
+  // error up to 150 kt TAS, now taken from where the attitude will be 1.2 s
+  // ahead at its pitch rate (the pitch-rate damping), so the nose stops
+  // where it is asked to instead of overshooting into a balloon, and a
+  // release lowers it at about 2°/s (was 5°/s). From 30 ft at 700 fpm, a
+  // pull held at 0.2, 0.3 or 0.4 touches down at about 550, 420 or 220 fpm
+  // after a 4.5–5 s float (headless, sim/aircraft/__tests__).
   flare: {
     memAltFt: 50,
     rampAltFt: 30,
@@ -255,7 +262,9 @@ export const A320CEO_CFM56: AircraftProfile = {
     memFilterS: 20,
     blendInS: 1,
     blendOutS: 5,
-    stickDeg: 38,
+    stickDeg: 20,
+    stickExpo: 0,
+    rateDampS: 1.2,
     cmdLagS: 0.2,
     cmdRateDegS: 12,
     gainGPerDeg: [

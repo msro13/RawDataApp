@@ -100,6 +100,7 @@ export function gameTick(
         stickY: c.stickY,
         taps,
         groundElevM,
+        shortOfRunway: record.touchdown !== null && record.touchdown.distM < 0,
         dt,
       })
     : null;

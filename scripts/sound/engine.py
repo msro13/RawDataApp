@@ -1,11 +1,15 @@
-# Makes the flight game's engine loop from the user's A320 cabin recording
-# (scripts/sound/recordings/a320_engine.m4a, 1.6 s at approach thrust). The
-# recording is too short to loop as it is without the repeat showing, so the
-# loop is woven from short stretches of it taken at random places, joined by
-# equal-power crossfades (the sound is steady broadband noise and fan tones,
-# so the joins do not show), the last one wrapping into the first.
+# Makes the flight game's engine loop from the user's A320 cabin recordings.
 #
-# Usage: python3 -I scripts/sound/engine.py <dir with numpy, or ""> scripts/sound/recordings/a320_engine.m4a assets/sound
+# - scripts/sound/recordings/a320_engine_cabin.m4a (20 Nov 2026, the user's
+#   second recording, 5 s, the engines' low rumble): long enough to loop as
+#   it is, its end crossfaded into its start ("whole", the default).
+# - scripts/sound/recordings/a320_engine.m4a (the first, 1.6 s at approach
+#   thrust, fan whine and hiss): too short to loop without the repeat
+#   showing, so the loop is woven from short stretches of it taken at random
+#   places, joined by equal-power crossfades, the last one wrapping into the
+#   first ("weave").
+#
+# Usage: python3 -I scripts/sound/engine.py <dir with numpy, or ""> <recording> assets/sound [whole|weave]
 # (needs ffmpeg to decode the recording)
 import subprocess
 import sys
@@ -52,6 +56,20 @@ def weave(src):
     return out
 
 
+# The whole recording as a loop: its last WHOLE_FADE_S faded out over its
+# first faded in (equal power), so the end runs on into the start.
+WHOLE_FADE_S = 0.5
+
+
+def whole(src):
+    fade = int(WHOLE_FADE_S * SR)
+    n = len(src) - fade
+    t = (np.arange(fade) + 0.5) / fade
+    out = src[:n].copy()
+    out[:fade] = src[:fade] * np.sin(0.5 * np.pi * t) + src[n:] * np.cos(0.5 * np.pi * t)
+    return out
+
+
 def level(x, rms_db=-20.0, peak_db=-1.0):
     rms = np.sqrt(np.mean(x**2))
     return x * min(10 ** (rms_db / 20) / rms, 10 ** (peak_db / 20) / np.abs(x).max())
@@ -66,7 +84,8 @@ def write(path, x):
 
 
 def main():
-    x = level(weave(decode(sys.argv[2])))
+    mode = sys.argv[4] if len(sys.argv) > 4 else "whole"
+    x = level((weave if mode == "weave" else whole)(decode(sys.argv[2])))
     write(f"{sys.argv[3]}/engine.wav", x)
     print(f"engine.wav {len(x) / SR:.2f} s")
 
