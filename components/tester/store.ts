@@ -2,12 +2,22 @@
 // read: undefined during the web's static render, null before the
 // onboarding, the profile after it.
 import { createStore } from "@/components/storage/store";
+import { writeText } from "@/components/storage/textStore";
 
-import { parseProfile, type TesterProfile } from "./profile";
+import { parseProfile, profileText, type TesterProfile } from "./profile";
 
-export const profileStore = createStore<TesterProfile | null>("tester-profile.json", parseProfile, null, (p) =>
-  p ? JSON.stringify(p) : ""
-);
+const NAME = "tester-profile.json";
+
+// Read once. A profile saved in another form (one with a PIN's salt and
+// hash, before 20 Nov 2026) is written again as it now reads, so the hash
+// leaves the device.
+function read(text: string | null): TesterProfile | null {
+  const p = parseProfile(text);
+  if (p && text !== profileText(p)) writeText(NAME, profileText(p));
+  return p;
+}
+
+export const profileStore = createStore<TesterProfile | null>(NAME, read, null, profileText);
 
 export const useTesterProfile = profileStore.use;
 

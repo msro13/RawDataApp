@@ -1,54 +1,95 @@
 // The beta tester's profile (components/tester/profile.ts): the
-// onboarding's checks, the PIN's salted hash, and the saved text.
+// onboarding's checks, a skipped onboarding's profile, the saved text, and
+// a profile saved with a PIN before 20 Nov 2026 read without it.
 //
 // Run with: npm run test:app
 //
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { checkPin, hashPin, isPin, newProfile, parseProfile, seatLine, usernameProblem } from "../tester/profile";
+import { DEFAULT_USERNAME, newProfile, parseProfile, profileText, seatLine, skippedProfile, usernameProblem } from "../tester/profile";
 
-const INPUT = { username: "  ana.pilot ", pin: "0420", aircraft: "A320", role: "FO" } as const;
+const INPUT = { username: "  ana.pilot ", aircraft: "A320", role: "FO" } as const;
+const NOW = new Date("2026-11-20T09:00:00Z");
 
 describe("the tester profile", () => {
-  it("checks the username and the PIN", () => {
+  it("checks the username", () => {
     assert.equal(usernameProblem("ana.pilot"), null);
     assert.equal(usernameProblem(" ana_01 "), null);
     assert.match(usernameProblem("ab") ?? "", /At least 3/);
     assert.match(usernameProblem("x".repeat(21)) ?? "", /At most 20/);
     assert.match(usernameProblem("ana pilot") ?? "", /Letters/);
-    assert.ok(isPin("0420"));
-    for (const bad of ["042", "04201", "04a0", " 042", ""]) assert.ok(!isPin(bad), bad);
+    assert.equal(usernameProblem(DEFAULT_USERNAME), null);
   });
 
-  it("keeps a salted hash of the PIN, never the PIN", () => {
-    const p = newProfile(INPUT, new Date("2026-11-12T20:00:00Z"), "salt-1");
-    assert.equal(p.username, "ana.pilot");
-    assert.equal(p.pinHash, hashPin("salt-1", "0420"));
-    assert.ok(!JSON.stringify(p).includes("0420"));
-    assert.ok(checkPin(p, "0420"));
-    assert.ok(!checkPin(p, "0421"));
-    // Another salt, another hash for the same PIN.
-    assert.notEqual(newProfile(INPUT).pinHash, newProfile(INPUT).pinHash);
-    assert.throws(() => newProfile({ ...INPUT, pin: "42" }));
+  it("keeps the answers and no PIN", () => {
+    const p = newProfile(INPUT, NOW);
+    assert.deepEqual(p, { v: 1, username: "ana.pilot", aircraft: "A320", role: "FO", createdAt: "2026-11-20T09:00:00.000Z" });
+    assert.ok(!/pin/i.test(profileText(p)));
     assert.throws(() => newProfile({ ...INPUT, username: "a" }));
   });
 
+  it("skipped: what is answered so far, the rest unanswered, Pilot for a username that cannot be used", () => {
+    // From the welcome screen: nothing answered.
+    assert.deepEqual(skippedProfile({ username: "", aircraft: null, role: null }, NOW), {
+      v: 1,
+      username: DEFAULT_USERNAME,
+      aircraft: null,
+      role: null,
+      createdAt: NOW.toISOString(),
+    });
+    // Half-typed: still the default.
+    assert.equal(skippedProfile({ username: "an", aircraft: null, role: null }, NOW).username, DEFAULT_USERNAME);
+    // From the last question, the username and the aircraft given.
+    const p = skippedProfile({ username: "ana.pilot", aircraft: "A350", role: null }, NOW);
+    assert.equal(p.username, "ana.pilot");
+    assert.equal(p.aircraft, "A350");
+    assert.equal(p.role, null);
+  });
+
   it("round-trips through its saved text, and reads anything else as none", () => {
+    for (const p of [newProfile(INPUT), skippedProfile({ username: "", aircraft: null, role: null })]) {
+      assert.deepEqual(parseProfile(profileText(p)), p);
+      assert.equal(profileText(parseProfile(profileText(p))), profileText(p));
+    }
     const p = newProfile(INPUT);
-    assert.deepEqual(parseProfile(JSON.stringify(p)), p);
     assert.equal(parseProfile(null), null);
     assert.equal(parseProfile(""), null);
     assert.equal(parseProfile("{not json"), null);
+    assert.equal(parseProfile("null"), null);
     assert.equal(parseProfile(JSON.stringify({ ...p, aircraft: "B737" })), null);
     assert.equal(parseProfile(JSON.stringify({ ...p, role: "Purser" })), null);
     assert.equal(parseProfile(JSON.stringify({ ...p, v: 2 })), null);
-    assert.equal(parseProfile(JSON.stringify({ ...p, pinHash: "0420" })), null);
+    assert.equal(parseProfile(JSON.stringify({ ...p, username: "a" })), null);
+    // A missing answer is not an unanswered one.
+    const { aircraft: _aircraft, ...noAircraft } = p;
+    assert.equal(parseProfile(JSON.stringify(noAircraft)), null);
+    assert.equal(profileText(null), "");
   });
 
-  it("describes the seat", () => {
+  it("reads a profile saved with a PIN, without it, so the store writes it again", () => {
+    const saved = JSON.stringify({
+      v: 1,
+      username: "ana.pilot",
+      pinSalt: "0a1b2c3d4e5f60718293a4b5c6d7e8f9",
+      pinHash: "f".repeat(64),
+      aircraft: "A320",
+      role: "Captain",
+      createdAt: "2026-11-12T20:00:00.000Z",
+    });
+    const p = parseProfile(saved);
+    assert.deepEqual(p, { v: 1, username: "ana.pilot", aircraft: "A320", role: "Captain", createdAt: "2026-11-12T20:00:00.000Z" });
+    // The text the store compares with: not the saved one, so it is rewritten.
+    assert.notEqual(profileText(p), saved);
+    assert.ok(!/pin/i.test(profileText(p)));
+  });
+
+  it("describes the seat, as far as it is answered", () => {
     assert.equal(seatLine({ aircraft: "A350", role: "Captain" }), "A350 · Captain");
     assert.equal(seatLine({ aircraft: "None", role: "Others" }), "Not flying now · Other");
     assert.equal(seatLine({ aircraft: "Others", role: "FO" }), "Other aircraft · First Officer");
+    assert.equal(seatLine({ aircraft: "A320", role: null }), "A320");
+    assert.equal(seatLine({ aircraft: null, role: "FO" }), "First Officer");
+    assert.equal(seatLine({ aircraft: null, role: null }), null);
   });
 });

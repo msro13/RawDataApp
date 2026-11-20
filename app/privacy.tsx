@@ -1,8 +1,9 @@
 // The privacy policy the App Store listing links to
 // (raw-data.expo.app/privacy). Every statement is checked against the code
-// (version 1.6.0, 14 Nov 2026): no ads, analytics or tracking, and no
-// account anywhere but on the device; kept on the device, the tester's
-// profile (components/tester: the PIN as a salted hash), the approach setup
+// (version 1.6.0, 14 Nov 2026; the PIN gone on 20 Nov 2026): no ads,
+// analytics or tracking, and no account anywhere but on the device; kept
+// on the device, the tester's profile (components/tester: the username,
+// and the aircraft and seat if answered), the approach setup
 // (components/flightgame/setup/store.ts), their procedures and results
 // (components/tasksharing/stores.ts), the hints seen
 // (components/flightgame/hints.ts) and the feedback sent
@@ -34,7 +35,7 @@ const SECTIONS: Section[] = [
     heading: "What stays on your device",
     paragraphs: [
       [
-        "Your tester profile: the username you chose, the aircraft you fly, your seat, and your 4-digit PIN, kept as a salted hash rather than as the digits you typed.",
+        "Your tester profile: your username, and the aircraft you fly and your seat if you gave them.",
       ],
       [
         "Your approach setup (distance, intercept, wind, turbulence, ceiling and stick sensitivity), your changes to the procedures, your practice and quiz results, which first-time hints you have seen, and a copy of the feedback you sent.",
