@@ -64,7 +64,7 @@ export default function HomeTab() {
         profile ? (
           <View style={styles.hello}>
             <Text style={styles.name}>Hi, {profile.username}</Text>
-            <Text style={styles.seat}>{seatLine(profile)} · Beta tester</Text>
+            <Text style={styles.seat}>{[seatLine(profile), "Beta tester"].filter(Boolean).join(" · ")}</Text>
           </View>
         ) : null
       }

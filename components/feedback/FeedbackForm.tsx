@@ -44,7 +44,7 @@ export default function FeedbackForm() {
   const send = async () => {
     const { subject, body } = feedbackEmail(f, {
       username: profile?.username ?? "tester",
-      seat: profile ? seatLine(profile) : "–",
+      seat: (profile && seatLine(profile)) ?? "–",
       appVersion: Constants.expoConfig?.version ?? "?",
       platform: `${Platform.OS} ${Platform.Version ?? ""}`.trim(),
       date: new Date(),

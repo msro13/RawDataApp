@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import Constants from "expo-constants";
 import { useRouter } from "expo-router";
 
@@ -12,16 +12,17 @@ import { Card, Row, SectionLabel } from "@/components/tester/Cards";
 import { Dropdown, Segmented } from "@/components/tester/Choice";
 import CircleButton from "@/components/tester/CircleButton";
 import { initialsOf } from "@/components/tester/CircleButton.types";
-import { AIRCRAFT, ROLE_NAME, ROLES, type Aircraft } from "@/components/tester/profile";
+import { AIRCRAFT, ROLE_NAME, ROLES, USERNAME_MAX, USERNAME_MIN, usernameProblem, type Aircraft, type TesterProfile } from "@/components/tester/profile";
 import Sheet from "@/components/tester/Sheet";
 import { resetProfile, saveProfile, useTesterProfile } from "@/components/tester/store";
 
 const AIRCRAFT_LABEL = (a: Aircraft) => (a === "None" ? "None right now" : a === "Others" ? "Other aircraft" : `Airbus ${a}`);
 
 // The tester's profile, a modal sheet from the avatar on Home (decided 13
-// Nov 2026, the user: four tabs, Profile behind the avatar): what they fly
-// (editable), the sidestick's sensitivity, the PIN kept for the account to
-// come, the app's pages, and a reset back to the onboarding.
+// Nov 2026, the user: four tabs, Profile behind the avatar): their
+// username and what they fly, all editable, as the onboarding can be
+// skipped (20 Nov 2026), the sidestick's sensitivity, the app's pages, and
+// a reset back to the onboarding.
 export default function ProfileScreen() {
   const router = useRouter();
   const profile = useTesterProfile();
@@ -42,6 +43,8 @@ export default function ProfileScreen() {
         <Text style={styles.since}>Beta tester since {since}</Text>
       </View>
 
+      <SectionLabel>Username</SectionLabel>
+      <UsernameField profile={profile} />
       <SectionLabel>Current aircraft</SectionLabel>
       <Dropdown
         value={profile.aircraft}
@@ -49,6 +52,7 @@ export default function ProfileScreen() {
         label="Current aircraft"
         onChange={(aircraft) => saveProfile({ ...profile, aircraft })}
         labelOf={AIRCRAFT_LABEL}
+        placeholder="Choose your aircraft"
       />
       <SectionLabel>Seat</SectionLabel>
       <Segmented
@@ -71,17 +75,6 @@ export default function ProfileScreen() {
         labelOf={(v) => STICK_SENSITIVITIES.find((s) => s.value === v)?.label ?? v}
       />
 
-      <SectionLabel>Account</SectionLabel>
-      <Card>
-        <Row
-          first
-          icon="lock"
-          tint={HOME.green}
-          title="PIN set"
-          detail="With your username, it will restore your profile once accounts arrive. Kept on this iPhone as a hash."
-        />
-      </Card>
-
       <SectionLabel>About</SectionLabel>
       <Card>
         <Row first icon="privacy-tip" tint="#8E8E93" title="Privacy policy" onPress={() => router.push("/privacy")} />
@@ -98,7 +91,7 @@ export default function ProfileScreen() {
           onPress={() =>
             confirmAction(
               "Reset your tester profile?",
-              "Your username, PIN, aircraft and seat are removed from this iPhone and the onboarding starts again. Your procedures and practice history stay.",
+              "Your username, aircraft and seat are removed from this iPhone and the onboarding starts again. Your procedures and practice history stay.",
               "Reset",
               () => {
                 resetProfile();
@@ -112,7 +105,68 @@ export default function ProfileScreen() {
   );
 }
 
+// The username, changed in place: saved on leaving the field with one that
+// can be used, else back to the saved one. While typing, the rule; what is
+// wrong once it is more than too short (as in the onboarding).
+function UsernameField({ profile }: { profile: TesterProfile }) {
+  const [name, setName] = useState(profile.username);
+  const [editing, setEditing] = useState(false);
+  const problem = usernameProblem(name);
+  const showProblem = problem !== null && name.trim().length >= USERNAME_MIN;
+  const leave = () => {
+    setEditing(false);
+    const n = name.trim();
+    if (problem === null && n !== profile.username) saveProfile({ ...profile, username: n });
+    setName(problem === null ? n : profile.username);
+  };
+  return (
+    <View style={styles.usernameBox}>
+      <TextInput
+        value={name}
+        onChangeText={setName}
+        onFocus={() => setEditing(true)}
+        onBlur={leave}
+        autoCapitalize="none"
+        autoCorrect={false}
+        autoComplete="username-new"
+        textContentType="username"
+        maxLength={USERNAME_MAX}
+        returnKeyType="done"
+        style={styles.username}
+        accessibilityLabel="Username"
+      />
+      {editing ? (
+        <Text style={[styles.rule, showProblem && styles.problem]} accessibilityLiveRegion="polite">
+          {showProblem ? problem : `${USERNAME_MIN} to ${USERNAME_MAX} letters, numbers, dots, dashes or underscores`}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  usernameBox: {
+    gap: SPACING.sm,
+  },
+  username: {
+    minHeight: 52,
+    paddingHorizontal: SPACING.lg,
+    borderRadius: 14,
+    borderCurve: "continuous",
+    backgroundColor: HOME.field,
+    color: HOME.text,
+    fontSize: 17,
+    fontWeight: "600",
+  },
+  rule: {
+    color: HOME.text2,
+    fontSize: 14,
+    lineHeight: 19,
+    paddingHorizontal: SPACING.xs,
+  },
+  problem: {
+    color: HOME.red,
+  },
   done: {
     minHeight: 44,
     justifyContent: "center",

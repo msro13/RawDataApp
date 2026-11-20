@@ -1,12 +1,16 @@
 // The beta tester's onboarding (decided 12 Nov 2026, the user): a thank
 // you, then only what is needed, one question a screen: the username they
-// want, a 4-digit PIN (twice), and the aircraft they fly now with their
-// seat. It ends on the dashboard, which slides up as a sheet. Dark, like
-// the dashboard; everything stays on the iPhone for now (profile.ts).
+// want, and the aircraft they fly now with their seat. It ends on the
+// dashboard, which slides up as a sheet. Dark, like the dashboard;
+// everything stays on the iPhone for now (profile.ts).
+// Skip, at the top right of every screen, goes straight to the dashboard
+// with what is answered so far, the rest left for Profile; the 4-digit PIN
+// it asked for between the two questions is gone (decided 20 Nov 2026, the
+// user).
 // The aircraft and the seat start unanswered (decided 14 Nov 2026, from
 // the design critique: with A320 and FO preselected, a tester tapping
 // straight through was recorded as that).
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Keyboard, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, { FadeIn, FadeInRight, FadeOutLeft } from "react-native-reanimated";
@@ -15,60 +19,38 @@ import { MaterialIcons } from "@expo/vector-icons";
 import { HOME, SPACING } from "@/components/flightgame/theme";
 
 import { Dropdown, Segmented } from "./Choice";
-import { AIRCRAFT, isPin, newProfile, ROLE_NAME, ROLES, USERNAME_MIN, usernameProblem, type Aircraft, type Role } from "./profile";
+import { AIRCRAFT, newProfile, ROLE_NAME, ROLES, skippedProfile, USERNAME_MIN, usernameProblem, type Aircraft, type Role, type TesterProfile } from "./profile";
 
-type Step = "welcome" | "username" | "pin" | "confirm" | "flying";
-const ORDER: Step[] = ["welcome", "username", "pin", "confirm", "flying"];
-const QUESTIONS = 3; // the dots: username, PIN, flying
+type Step = "welcome" | "username" | "flying";
+const ORDER: Step[] = ["welcome", "username", "flying"];
+const QUESTIONS = 2; // the dots: username, flying
 
 const AIRCRAFT_LABEL = (a: Aircraft) => (a === "None" ? "None right now" : a === "Others" ? "Other aircraft" : `Airbus ${a}`);
 
-export default function Onboarding({ onDone }: { onDone: (p: ReturnType<typeof newProfile>) => void }) {
+export default function Onboarding({ onDone }: { onDone: (p: TesterProfile) => void }) {
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardShown();
   const [step, setStep] = useState<Step>("welcome");
   const [username, setUsername] = useState("");
-  const [pin, setPin] = useState("");
-  const [again, setAgain] = useState("");
-  const [mismatch, setMismatch] = useState(false);
   const [aircraft, setAircraft] = useState<Aircraft | null>(null);
   const [role, setRole] = useState<Role | null>(null);
   const [tried, setTried] = useState(false); // to go on with a username that cannot be used
-  const pinInput = useRef<React.ComponentRef<typeof TextInput>>(null);
 
   const index = ORDER.indexOf(step);
-  const back = () => {
-    if (step === "confirm") setAgain("");
-    setStep(ORDER[Math.max(0, index - 1)]);
-  };
+  const back = () => setStep(ORDER[Math.max(0, index - 1)]);
   const problem = usernameProblem(username);
   // While it is only too short, the tester is still typing: the rule stays
   // a hint until they try to go on. Anything else wrong shows at once.
   const tooShort = username.trim().length < USERNAME_MIN;
   const showProblem = problem !== null && username.length > 0 && (!tooShort || tried);
 
-  const onPin = (v: string) => {
-    const digits = v.replace(/\D/g, "").slice(0, 4);
-    setPin(digits);
-    setMismatch(false);
-    if (digits.length === 4) setTimeout(() => setStep("confirm"), 150);
-  };
-  const onAgain = (v: string) => {
-    const digits = v.replace(/\D/g, "").slice(0, 4);
-    setAgain(digits);
-    if (digits.length < 4) return;
-    if (digits === pin) {
-      setTimeout(() => setStep("flying"), 150);
-    } else {
-      // Start the PIN over.
-      setMismatch(true);
-      setPin("");
-      setAgain("");
-      setTimeout(() => setStep("pin"), 350);
-    }
-  };
   const finish = () => {
-    if (aircraft && role) onDone(newProfile({ username, pin, aircraft, role }));
+    if (aircraft && role) onDone(newProfile({ username, aircraft, role }));
+  };
+  // Straight to the dashboard with what is answered.
+  const skip = () => {
+    Keyboard.dismiss();
+    onDone(skippedProfile({ username, aircraft, role }));
   };
 
   let body: React.ReactNode;
@@ -84,7 +66,7 @@ export default function Onboarding({ onDone }: { onDone: (p: ReturnType<typeof n
           <Text style={styles.lead}>
             You are one of the first pilots to fly it. Your flights and feedback shape what it becomes.
           </Text>
-          <Text style={styles.small}>Three quick questions and you are in. Everything stays on this iPhone.</Text>
+          <Text style={styles.small}>Two quick questions and you are in, or skip them. Everything stays on this iPhone.</Text>
         </View>
       );
       action = { title: "Get started", enabled: true, onPress: () => setStep("username") };
@@ -109,7 +91,7 @@ export default function Onboarding({ onDone }: { onDone: (p: ReturnType<typeof n
             maxLength={20}
             autoFocus
             returnKeyType="next"
-            onSubmitEditing={() => (problem ? setTried(true) : setStep("pin"))}
+            onSubmitEditing={() => (problem ? setTried(true) : setStep("flying"))}
             style={styles.input}
             accessibilityLabel="Username"
           />
@@ -118,42 +100,8 @@ export default function Onboarding({ onDone }: { onDone: (p: ReturnType<typeof n
           </Text>
         </View>
       );
-      action = { title: "Continue", enabled: !problem, onPress: () => setStep("pin") };
+      action = { title: "Continue", enabled: !problem, onPress: () => setStep("flying") };
       break;
-    case "pin":
-    case "confirm": {
-      const value = step === "pin" ? pin : again;
-      body = (
-        <View style={styles.question}>
-          <Text style={styles.big}>{step === "pin" ? "Create a 4-digit PIN" : "Enter it again"}</Text>
-          <Text style={[styles.lead, mismatch && step === "pin" ? styles.error : null]}>
-            {mismatch && step === "pin"
-              ? "The PINs did not match. Choose one again."
-              : "With your username, it will bring your profile back on another iPhone once accounts arrive."}
-          </Text>
-          <Pressable onPress={() => pinInput.current?.focus()} style={styles.pinRow} accessibilityLabel={`PIN, ${value.length} of 4 digits`}>
-            {[0, 1, 2, 3].map((i) => (
-              <View key={i} style={[styles.pinBox, i === value.length && styles.pinBoxNext]}>
-                {i < value.length ? <View style={styles.pinDot} /> : null}
-              </View>
-            ))}
-          </Pressable>
-          <TextInput
-            key={step} // a fresh, focused field for each entry
-            ref={pinInput}
-            value={value}
-            onChangeText={step === "pin" ? onPin : onAgain}
-            keyboardType="number-pad"
-            textContentType="oneTimeCode"
-            maxLength={4}
-            autoFocus
-            caretHidden
-            style={styles.hiddenInput}
-          />
-        </View>
-      );
-      break;
-    }
     case "flying":
       body = (
         <View style={styles.question}>
@@ -172,11 +120,11 @@ export default function Onboarding({ onDone }: { onDone: (p: ReturnType<typeof n
           <Segmented value={role} options={ROLES} label="Seat" onChange={setRole} labelOf={(r) => (r === "FO" ? "FO" : ROLE_NAME[r])} />
         </View>
       );
-      action = { title: "Finish", enabled: isPin(pin) && !problem && aircraft !== null && role !== null, onPress: finish };
+      action = { title: "Finish", enabled: !problem && aircraft !== null && role !== null, onPress: finish };
       break;
   }
 
-  const question = step === "welcome" ? -1 : step === "username" ? 0 : step === "flying" ? 2 : 1;
+  const question = index - 1; // the welcome: none
   return (
     // The bottom padding is the inner view's: on iOS the keyboard-avoiding
     // view sets its own to the keyboard's height, 0 without a keyboard, so
@@ -203,7 +151,15 @@ export default function Onboarding({ onDone }: { onDone: (p: ReturnType<typeof n
               ))}
             </View>
           )}
-          <View style={styles.back} />
+          <Pressable
+            onPress={skip}
+            hitSlop={12}
+            accessibilityRole="button"
+            accessibilityHint="Goes straight to Home. You can answer in Profile later."
+            style={styles.skip}
+          >
+            {({ pressed }) => <Text style={[styles.skipText, pressed && styles.skipPressed]}>Skip</Text>}
+          </Pressable>
         </View>
         <Animated.View key={step} entering={step === "welcome" ? FadeIn.duration(400) : FadeInRight.duration(260)} exiting={FadeOutLeft.duration(160)} style={styles.body}>
           {body}
@@ -257,6 +213,20 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     justifyContent: "center",
+  },
+  skip: {
+    minWidth: 44,
+    height: 44,
+    alignItems: "flex-end",
+    justifyContent: "center",
+  },
+  skipText: {
+    color: HOME.accent,
+    fontSize: 17,
+    fontWeight: "600",
+  },
+  skipPressed: {
+    opacity: 0.5,
   },
   dots: {
     flexDirection: "row",
@@ -332,38 +302,6 @@ const styles = StyleSheet.create({
     color: HOME.text,
     fontSize: 20,
     fontWeight: "600",
-  },
-  pinRow: {
-    flexDirection: "row",
-    gap: 14,
-    marginTop: SPACING.xl,
-    alignSelf: "center",
-  },
-  pinBox: {
-    width: 58,
-    height: 66,
-    borderRadius: 16,
-    borderCurve: "continuous",
-    backgroundColor: HOME.field,
-    borderWidth: 2,
-    borderColor: "transparent",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  pinBoxNext: {
-    borderColor: HOME.accent,
-  },
-  pinDot: {
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-    backgroundColor: HOME.text,
-  },
-  hiddenInput: {
-    position: "absolute",
-    opacity: 0,
-    width: 1,
-    height: 1,
   },
   button: {
     width: "100%",
