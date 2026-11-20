@@ -41,7 +41,7 @@ import GameNavDisplay, {
 } from "@/components/flightgame/nd/GameNavDisplay";
 import { ndRoute, toWaypoint, type NdRoute } from "@/components/flightgame/nd/route";
 import OutsideView from "@/components/flightgame/outside/OutsideView";
-import { sillDepth, sillFall, type Sill } from "@/components/flightgame/outside/sill";
+import { SHOULDER, sillDepth, sillFall, type Sill } from "@/components/flightgame/outside/sill";
 import SwipeHint, { Notice } from "@/components/flightgame/SwipeHint";
 import { noteSwipeHintShown, noteSwiped, swipeHintDue } from "@/components/flightgame/hints";
 import { whereShort } from "@/components/flightgame/setup/describe";
@@ -243,7 +243,7 @@ const SLIDE_MS = 220;
 // the black round the top of the PFD and the black bars at the top and the
 // bottom of the screen should be outside view): the view runs from the top
 // edge of the screen, under the status bar's place and the game's bar, down
-// to the glareshield's arch over the displays (PFD_SILL, outside/sill.ts).
+// to the glareshield's edge over the displays (PFD_SILL, outside/sill.ts).
 // It is one canvas lying over the top of the displays' row, clear below
 // that edge, so the PFD and the ND both slide under it. The instruments and
 // the controls sit lower by the home indicator's inset, less HOME_RESERVE.
@@ -256,11 +256,11 @@ const HOME_RESERVE = 14;
 // The ND's first line of text starts this far (its design units) inside
 // its left and right edges: kept below the glareshield's fall.
 const ND_TEXT_INSET = 28;
-// Over a pair of displays the arch runs level to this far (design units)
+// Over a pair of displays the edge runs level to this far (design units)
 // inside their outer edges, so the ND's top lines stay in view.
 const PAIR_FALL_INSET = ND_TEXT_INSET;
-// In portrait the arch is never this deep (design units below its top) on
-// the screen: it falls on to the screen's sides.
+// In portrait the edge is never this deep (design units below its top) on
+// the screen: its shoulders fall on to the screen's sides.
 const PORTRAIT_DROP = 400;
 // The first time (hints.ts): how to reach the ND, then the way back. Under
 // the bar, over the windshield (in landscape, at its top), clear of the
@@ -968,12 +968,12 @@ export default function FlightGameScreen() {
   };
 
   // The layouts. Portrait (a phone: PHONE_PFD_SHARE): the windshield from
-  // the top of the screen down to the glareshield's arch over the displays,
+  // the top of the screen down to the glareshield's edge over the displays,
   // the pedestal under them (the thrust quadrant on the left, the stick's
   // panel over the speedbrake, flaps and gear levers on the right), the
   // ECAM strip at the foot. Landscape (a phone: LAND_VIEW_SHARE): the
   // windshield across the top, the displays in the middle on the ECAM
-  // strip, the controls either side under the arch's fall, the stick's
+  // strip, the controls either side under the edge's fall, the stick's
   // panel over the windshield's right side. An iPad shows the PFD and the
   // ND side by side in both (PAD_*); a phone one at a time, a swipe apart.
   // Portrait keeps clear of the safe area's sides only and runs to the top
@@ -1007,10 +1007,10 @@ export default function FlightGameScreen() {
   // indicator's inset less its reserve.
   const viewH = top + barH + winH + bottom - reserve;
 
-  // Landscape: the displays as wide (lS) as puts the arch's top where the
+  // Landscape: the displays as wide (lS) as puts the edge's top where the
   // view under the bar ends, in the share of the width they may take; a
   // phone shows the part of its PFD above the strip, laid out a square
-  // (lShown). The controls start at the foot of the arch's fall.
+  // (lShown). The controls start at the foot of the edge's fall.
   const lBottom = layout.h - insets.bottom;
   const lStripH = Math.round(tablet ? clamp(layout.h * 0.08, 60, 84) : clamp(layout.h * 0.135, 48, 60));
   const lShown = tablet ? 1 : PHONE_PFD_SHARE / PFD_SHARE;
@@ -1047,18 +1047,25 @@ export default function FlightGameScreen() {
   const boxTop = isLandscape ? lY0 : viewH;
   const boxLeft = isLandscape ? lX0 : Math.round((W - rowW) / 2);
   const viewW = isLandscape ? layout.w : W; // the windshield's canvas
-  // The glareshield's arch over the row (PFD_SILL, outside/sill.ts): its top
-  // over the PFD's middle, or over a pair level to near their outer edges;
-  // in landscape it comes down to the controls' top. The canvas reaches
-  // down to its deepest point.
+  // The glareshield's edge over the row (PFD_SILL, outside/sill.ts): level
+  // over the PFD's FMA, or over a pair to near their outer edges, then its
+  // shoulders, gentle in portrait; in landscape they come down to the
+  // controls' top. The canvas reaches down to its deepest point.
   const sillK = frame.k;
   const sillY = boxTop + PFD_SILL.crown * sillK;
   const sillCx = pair ? boxLeft + rowW / 2 : boxLeft + frame.left + 500 * sillK;
-  const sillFlat = pair ? Math.max(0, rowW / 2 - PAIR_FALL_INSET * sillK) : 0;
+  const sillFlat = pair ? Math.max(0, rowW / 2 - PAIR_FALL_INSET * sillK) : PFD_SILL.flat * sillK;
   const sillDrop = (isLandscape ? PFD_SILL.bottom - PFD_SILL.crown : PORTRAIT_DROP) * sillK;
   const sill = useMemo<Sill>(
-    () => ({ y: sillY, cx: sillCx, flat: sillFlat, k: sillK, drop: sillDrop }),
-    [sillY, sillCx, sillFlat, sillK, sillDrop]
+    () => ({
+      y: sillY,
+      cx: sillCx,
+      flat: sillFlat,
+      k: sillK,
+      drop: sillDrop,
+      shoulder: isLandscape ? SHOULDER.landscape : SHOULDER.portrait,
+    }),
+    [sillY, sillCx, sillFlat, sillK, sillDrop, isLandscape]
   );
   const viewCanvasH = Math.ceil(sillY + sillDepth(viewW, sill));
 
@@ -1184,11 +1191,11 @@ export default function FlightGameScreen() {
   );
   // The ND, its EFIS knobs under it (room for its knobs at a size to turn:
   // decided 15 Nov 2026, with the aircraft's knobs and the FD and LS
-  // pushbuttons). It starts below the arch's top, and lower still where its
-  // top lines of text would be under the arch's fall either side.
+  // pushbuttons). It starts below the edge's top, and lower still where its
+  // top lines of text would be under the edge's fall either side.
   const efisH = Math.round(clamp(pfdH * 0.2, 70, 92));
   // The lower it starts, the smaller and narrower it is, and the less the
-  // arch's fall over its narrower top lines: a few rounds settle it, either
+  // edge's fall over its narrower top lines: a few rounds settle it, either
   // side of where it settles; the lower of the last two is kept.
   const ndLeft = boxLeft + (pair ? pfdW : 0);
   const ndUnder = Math.ceil(sillY - boxTop) + 3;
@@ -1253,7 +1260,7 @@ export default function FlightGameScreen() {
   );
 
   // The windshield from the top of the screen, lying over the top of the
-  // displays down to the glareshield's arch (it takes no touches: the swipe
+  // displays down to the glareshield's edge (it takes no touches: the swipe
   // is the display's); the bar over its sky, under the status bar's place.
   const view = (
     <View pointerEvents="none" style={[styles.view, { height: viewCanvasH }]}>

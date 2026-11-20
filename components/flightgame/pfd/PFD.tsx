@@ -102,13 +102,15 @@ type Props = {
 };
 
 // The glareshield's edge over the display, in its design units: where the
-// game's windshield, lying over the top of the display, stops. An arch
-// (outside/sill.ts; decided 18 Nov 2026, the user, from a curve drawn on a
-// screenshot): its top `crown` down, just above the compact FMA's middle
-// column (the FMA's outer columns, and the vertical speed scale's top, are
-// behind it, as drawn), clear of the speed scale's top. In landscape it
-// comes down no lower than `bottom`, where the controls either side begin.
-export const PFD_SILL = { crown: 119, bottom: 272 };
+// game's windshield, lying over the top of the display, stops
+// (outside/sill.ts; decided 20 Nov 2026, the user: "A320 glareshield"). It
+// runs level `crown` down, just above the compact FMA's top (its dividers
+// from 114, its boxed modes from about 117), for `flat` either side of the
+// display's middle, past the FMA's 150 to 850, then eases down at the sides
+// clear of the speed and altitude scales' tops and the vertical speed
+// scale's. In landscape it comes down no lower than `bottom`, where the
+// controls either side begin.
+export const PFD_SILL = { crown: 106, flat: 360, bottom: 272 };
 
 // How the display sits in a box: its scale (pixels a design unit) and the
 // canvas's left edge.
