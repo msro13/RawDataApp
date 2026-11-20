@@ -42,9 +42,9 @@ export type SystemsContext = {
 };
 
 // The DECEL light in the armed mode's pushbutton: on the ground after the
-// touchdown, decelerating at 80 % of the mode's rate or more (LO 1.7 and
-// MED 3 m/s²; MAX all the friction there is), whatever does the braking.
-// General A320 knowledge (FCOM DSC-32-30), to check.
+// touchdown, decelerating at 80 % of the mode's rate or more (the profile's
+// LO and MED rates; MAX all the friction there is), whatever does the
+// braking. General A320 knowledge (FCOM DSC-32-30), to check.
 export const DECEL_SHARE = 0.8;
 export function autobrakeDecelLit(p: AircraftProfile, s: AircraftState): boolean {
   const br = p.brakes;

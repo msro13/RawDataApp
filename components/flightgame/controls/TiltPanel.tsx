@@ -1,8 +1,9 @@
-// The tilt control's buttons, beside the thrust quadrant in phone
-// landscape (tilt.ts): which control flies (TILT, or STICK for the
-// on-screen sidestick; a tap changes it), CENTRE to take neutral from how
-// the phone is held now, and a small square showing the input, a dot
-// round its crosshair (pulled, it goes down, as the PFD's stick indicator).
+// The tilt control's buttons, beside the thrust quadrant in landscape on a
+// phone or an iPad (tilt.ts): which control flies (TILT, or STICK for the
+// on-screen sidestick; a tap changes it, and the choice is kept for the
+// next flight, landscapeControl.ts), CENTRE to take neutral from how the
+// device is held now, and a small square showing the input, a dot round
+// its crosshair (pulled, it goes down, as the PFD's stick indicator).
 import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
@@ -42,7 +43,7 @@ export default function TiltPanel({ width, tilt, stick, onMode, onCentre }: Prop
           <Pressable
             onPress={onCentre}
             accessibilityRole="button"
-            accessibilityLabel="Centre the tilt: neutral is how you hold the phone now"
+            accessibilityLabel="Centre the tilt: neutral is how you hold the device now"
             style={({ pressed }) => [styles.button, pressed && styles.pressed]}
           >
             <Text style={styles.label}>CENTRE</Text>

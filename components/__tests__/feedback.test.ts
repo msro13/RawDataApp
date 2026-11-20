@@ -35,6 +35,16 @@ describe("the feedback", () => {
     assert.ok(!url.includes("\n"));
   });
 
+  it("carries the quiz questions flagged as possibly incorrect, when there are any", () => {
+    const flag = { at: "2026-11-20T15:00:00Z", id: "pre-12", phase: "Preliminary cockpit preparation", section: "Overhead", action: "All IR MODE selectors", value: "OFF then NAV", answer: "CM1" as const, note: "CM2 in our SOP" };
+    const { body } = feedbackEmail({ ...EMPTY_FEEDBACK }, CTX, [flag]);
+    assert.match(
+      body,
+      /QUIZ QUESTIONS THAT MAY BE WRONG\n- Preliminary cockpit preparation \/ Overhead: All IR MODE selectors OFF then NAV \(the app says CM1; pre-12\)\n  "CM2 in our SOP"\n/
+    );
+    assert.doesNotMatch(feedbackEmail({ ...EMPTY_FEEDBACK, rating: 3 }, CTX).body, /QUIZ QUESTIONS/);
+  });
+
   it("keeps what was sent, and reads anything else as none", () => {
     const sent = [{ at: "2026-11-13T10:00:00Z", feedback: { ...EMPTY_FEEDBACK, rating: 5 } }];
     assert.deepEqual(parseSent(serializeSent(sent)), sent);

@@ -3,24 +3,32 @@
 // questions a quiz, the ones missed before first (deck.ts); each answer is
 // noted at once, a finished quiz is saved to the history, and the end card
 // shows the score, the best so far and the questions missed, which come
-// back in the next quiz. The iOS twin is QuizScreen.ios.tsx.
+// back in the next quiz. The flag at the card's top right marks a question
+// as possibly incorrect (a note for the next feedback email) or as done
+// otherwise in the tester's airline (who does it there, saved to their
+// procedures), its choices in the card; either way it leaves the quiz's
+// score (flags.ts; decided 20 Nov 2026, the user). The iOS twin is
+// QuizScreen.ios.tsx.
 import React, { useState, useMemo, useCallback, useEffect, useRef, useSyncExternalStore } from "react";
 import {
   ScrollView,
   View,
   Text,
+  TextInput,
   TouchableOpacity,
   StyleSheet,
 } from "react-native";
 import { useRouter } from "expo-router";
+import { MaterialIcons } from "@expo/vector-icons";
 
 import { useColorScheme } from "@/components/ui/scheme";
 import type { CrewRole, RoleLabeling } from "@/data/tasksharing";
 
 import { pickQuiz } from "./deck";
+import { airlineChoices, flagStatus, NOTE_MAX, ROLE_CHOICE, type QuizFlag } from "./flags";
 import { summarize } from "./history";
 import { quizItems } from "./procedures";
-import { quizMemoryStore, recordAnswer, recordQuiz, useHistory, useProcedures } from "./stores";
+import { flagIncorrect, quizMemoryStore, recordAnswer, recordQuiz, setAirlineRole, useHistory, useProcedures } from "./stores";
 
 type QuizItem = ReturnType<typeof quizItems>[number];
 type Missed = { item: QuizItem; answer: CrewRole };
@@ -53,6 +61,11 @@ function QuizRun({ phaseId, pool }: { phaseId?: string; pool: QuizItem[] }) {
   const [selectedAnswer, setSelectedAnswer] = useState<CrewRole | null>(null);
   const [score, setScore] = useState({ correct: 0, incorrect: 0 });
   const [showResult, setShowResult] = useState(false);
+  const [flag, setFlag] = useState<QuizFlag | null>(null);
+  const [withdrawn, setWithdrawn] = useState(0); // questions flagged: out of the score
+  // The flag's choices in the card: what kind, then the note or the role.
+  const [flagStep, setFlagStep] = useState<null | "menu" | "note" | "role">(null);
+  const [note, setNote] = useState("");
   const startedAt = useRef(0); // the first answer starts the clock
   const savedRef = useRef(false);
 
@@ -64,9 +77,9 @@ function QuizRun({ phaseId, pool }: { phaseId?: string; pool: QuizItem[] }) {
   useEffect(() => {
     if (isFinished && !savedRef.current && count > 0) {
       savedRef.current = true;
-      recordQuiz(phaseId ?? null, score.correct, count, startedAt.current);
+      recordQuiz(phaseId ?? null, score.correct, count - withdrawn, startedAt.current);
     }
-  }, [isFinished, count, phaseId, score.correct]);
+  }, [isFinished, count, phaseId, score.correct, withdrawn]);
 
   const getOptions = useCallback(
     (labeling: RoleLabeling): CrewRole[] => {
@@ -77,7 +90,7 @@ function QuizRun({ phaseId, pool }: { phaseId?: string; pool: QuizItem[] }) {
 
   const handleAnswer = useCallback(
     (answer: CrewRole) => {
-      if (showResult || !currentItem) return;
+      if (showResult || flag || !currentItem) return;
       if (!startedAt.current) startedAt.current = Date.now();
       const right = answer === currentItem.role;
       recordAnswer(currentItem.id, right);
@@ -90,14 +103,36 @@ function QuizRun({ phaseId, pool }: { phaseId?: string; pool: QuizItem[] }) {
         setMissed((prev) => [...prev, { item: currentItem, answer }]);
       }
     },
-    [showResult, currentItem]
+    [showResult, flag, currentItem]
   );
 
   const handleNext = useCallback(() => {
     setCurrentIdx((i) => i + 1);
     setSelectedAnswer(null);
     setShowResult(false);
+    setFlag(null);
+    setFlagStep(null);
+    setNote("");
   }, []);
+
+  // The question flagged: out of the score, its answer if it had one.
+  const withdraw = useCallback(
+    (f: QuizFlag) => {
+      if (!currentItem) return;
+      if (showResult && selectedAnswer) {
+        if (selectedAnswer === currentItem.role) {
+          setScore((prev) => ({ ...prev, correct: prev.correct - 1 }));
+        } else {
+          setScore((prev) => ({ ...prev, incorrect: prev.incorrect - 1 }));
+          setMissed((prev) => prev.filter((m) => m.item.id !== currentItem.id));
+        }
+      }
+      setWithdrawn((n) => n + 1);
+      setFlag(f);
+      setFlagStep(null);
+    },
+    [currentItem, showResult, selectedAnswer]
+  );
 
   // The next quiz, from what is saved now: this one's misses come back.
   const handleRestart = useCallback(() => {
@@ -107,6 +142,10 @@ function QuizRun({ phaseId, pool }: { phaseId?: string; pool: QuizItem[] }) {
     setSelectedAnswer(null);
     setShowResult(false);
     setScore({ correct: 0, incorrect: 0 });
+    setFlag(null);
+    setWithdrawn(0);
+    setFlagStep(null);
+    setNote("");
     startedAt.current = 0;
     savedRef.current = false;
   }, [pool]);
@@ -120,9 +159,8 @@ function QuizRun({ phaseId, pool }: { phaseId?: string; pool: QuizItem[] }) {
   }
 
   if (isFinished || !currentItem) {
-    const pct = Math.round(
-      (score.correct / (score.correct + score.incorrect)) * 100
-    );
+    const answered = score.correct + score.incorrect;
+    const pct = answered > 0 ? Math.round((score.correct / answered) * 100) : 0;
     const sofar = summarize(history, "quiz", phaseId ?? null);
     return (
       <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={[styles.centered, styles.finishedScroll]}>
@@ -135,6 +173,7 @@ function QuizRun({ phaseId, pool }: { phaseId?: string; pool: QuizItem[] }) {
         <Text style={[styles.finishedPct, { color: colors.secondaryText }]}>
           {pct}% correct
           {sofar && sofar.count > 1 ? ` · best ${sofar.bestPct}% over ${sofar.count} quizzes` : " · saved to your progress"}
+          {withdrawn > 0 ? ` · ${withdrawn} flagged, not counted` : ""}
         </Text>
         <View style={styles.finishedBar}>
           <View
@@ -225,17 +264,29 @@ function QuizRun({ phaseId, pool }: { phaseId?: string; pool: QuizItem[] }) {
       </View>
 
       {/* Question card */}
-      <View style={styles.cardContainer}>
+      <ScrollView contentContainerStyle={styles.cardContainer} keyboardShouldPersistTaps="handled">
         <View style={[styles.questionCard, { backgroundColor: colors.card }]}>
           <View style={styles.phaseRow}>
             <Text style={[styles.phaseLabel, { color: colors.secondaryText }]}>
               {currentItem.phaseName}
             </Text>
-            {isReview && (
-              <Text style={[styles.reviewBadge, { color: colors.accent, backgroundColor: colors.reviewBg }]}>
-                Missed before
-              </Text>
-            )}
+            <View style={styles.phaseEnd}>
+              {isReview && (
+                <Text style={[styles.reviewBadge, { color: colors.accent, backgroundColor: colors.reviewBg }]}>
+                  Missed before
+                </Text>
+              )}
+              <TouchableOpacity
+                onPress={() => setFlagStep((v) => (v ? null : "menu"))}
+                disabled={flag !== null}
+                hitSlop={10}
+                accessibilityRole="button"
+                accessibilityLabel={flag ? "Flagged" : "Flag this question: possibly incorrect, or different in my airline"}
+                style={[styles.flagButton, { backgroundColor: flagStep ? colors.reviewBg : colors.optionBg }]}
+              >
+                <MaterialIcons name={flag ? "flag" : "outlined-flag"} size={18} color={flag ? colors.conditionText : flagStep ? colors.accent : colors.secondaryText} />
+              </TouchableOpacity>
+            </View>
           </View>
 
           <Text style={[styles.questionAction, { color: colors.text }]}>
@@ -304,7 +355,7 @@ function QuizRun({ phaseId, pool }: { phaseId?: string; pool: QuizItem[] }) {
                     },
                   ]}
                   onPress={() => handleAnswer(option)}
-                  disabled={showResult}
+                  disabled={showResult || flag !== null}
                   activeOpacity={0.7}
                 >
                   <Text style={[styles.optionText, { color: textColor }]}>
@@ -326,23 +377,95 @@ function QuizRun({ phaseId, pool }: { phaseId?: string; pool: QuizItem[] }) {
             })}
           </View>
 
+          {/* The flag's choices */}
+          {flagStep && !flag && (
+            <View style={[styles.flagPanel, { borderColor: colors.optionBorder }]}>
+              {flagStep === "menu" && (
+                <>
+                  <Text style={[styles.flagTitle, { color: colors.text }]}>Flag this question</Text>
+                  <Text style={[styles.flagLead, { color: colors.secondaryText }]}>It won&apos;t count in this quiz.</Text>
+                  <View style={styles.flagChoices}>
+                    <FlagChoice label="Possibly incorrect" colors={colors} onPress={() => setFlagStep("note")} />
+                    <FlagChoice label="Different in my airline" colors={colors} onPress={() => setFlagStep("role")} />
+                  </View>
+                </>
+              )}
+              {flagStep === "note" && (
+                <>
+                  <Text style={[styles.flagTitle, { color: colors.text }]}>Possibly incorrect</Text>
+                  <Text style={[styles.flagLead, { color: colors.secondaryText }]}>
+                    It goes to the developer with your next feedback.
+                  </Text>
+                  <TextInput
+                    value={note}
+                    onChangeText={setNote}
+                    placeholder="What looks wrong? (optional)"
+                    placeholderTextColor={colors.secondaryText}
+                    multiline
+                    maxLength={NOTE_MAX}
+                    style={[styles.flagNote, { color: colors.text, backgroundColor: colors.optionBg, borderColor: colors.optionBorder }]}
+                    accessibilityLabel="What looks wrong"
+                  />
+                  <View style={styles.flagChoices}>
+                    <FlagChoice
+                      label="Flag it"
+                      strong
+                      colors={colors}
+                      onPress={() => {
+                        flagIncorrect(currentItem, note);
+                        withdraw({ kind: "incorrect" });
+                      }}
+                    />
+                  </View>
+                </>
+              )}
+              {flagStep === "role" && (
+                <>
+                  <Text style={[styles.flagTitle, { color: colors.text }]}>Who does it in your airline?</Text>
+                  <Text style={[styles.flagLead, { color: colors.secondaryText }]}>
+                    Saved to your procedures: your quizzes ask it your way.
+                  </Text>
+                  <View style={styles.flagChoices}>
+                    {airlineChoices(currentItem.roleLabeling, currentItem.role).map((r) => (
+                        <FlagChoice
+                          key={r}
+                          label={ROLE_CHOICE[r]}
+                          colors={colors}
+                          onPress={() => {
+                            setAirlineRole(currentItem, r);
+                            withdraw({ kind: "airline", role: r });
+                          }}
+                        />
+                    ))}
+                  </View>
+                </>
+              )}
+              <TouchableOpacity onPress={() => setFlagStep(null)} accessibilityRole="button" style={styles.flagCancel}>
+                <Text style={[styles.flagCancelText, { color: colors.accent }]}>Cancel</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+
           {/* Result feedback */}
-          {showResult && (
+          {(showResult || flag) && (
             <View style={styles.resultContainer}>
               <Text
                 style={[
                   styles.resultText,
                   {
-                    color:
-                      selectedAnswer === currentItem.role
+                    color: flag
+                      ? colors.secondaryText
+                      : selectedAnswer === currentItem.role
                         ? colors.correctBtn
                         : colors.incorrectBtn,
                   },
                 ]}
               >
-                {selectedAnswer === currentItem.role
-                  ? "Correct!"
-                  : `Incorrect — the answer is ${currentItem.role}`}
+                {flag
+                  ? flagStatus(flag)
+                  : selectedAnswer === currentItem.role
+                    ? "Correct!"
+                    : `Incorrect — the answer is ${currentItem.role}`}
               </Text>
               <TouchableOpacity
                 style={[styles.nextBtn, { backgroundColor: colors.accent }]}
@@ -353,8 +476,36 @@ function QuizRun({ phaseId, pool }: { phaseId?: string; pool: QuizItem[] }) {
             </View>
           )}
         </View>
-      </View>
+      </ScrollView>
     </View>
+  );
+}
+
+// One of the flag's choices: a full-width button, the last step's in the
+// accent colour.
+function FlagChoice({
+  label,
+  strong,
+  colors,
+  onPress,
+}: {
+  label: string;
+  strong?: boolean;
+  colors: typeof darkColors;
+  onPress: () => void;
+}) {
+  return (
+    <TouchableOpacity
+      onPress={onPress}
+      accessibilityRole="button"
+      activeOpacity={0.7}
+      style={[
+        styles.flagChoice,
+        strong ? { backgroundColor: colors.accent, borderColor: colors.accent } : { backgroundColor: colors.optionBg, borderColor: colors.optionBorder },
+      ]}
+    >
+      <Text style={[styles.flagChoiceText, { color: strong ? "#ffffff" : colors.text }]}>{label}</Text>
+    </TouchableOpacity>
   );
 }
 
@@ -432,7 +583,7 @@ const styles = StyleSheet.create({
     borderRadius: 2,
   },
   cardContainer: {
-    flex: 1,
+    flexGrow: 1,
     justifyContent: "center",
     paddingHorizontal: 16,
     paddingBottom: 40,
@@ -454,6 +605,67 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     textTransform: "uppercase",
     letterSpacing: 0.5,
+  },
+  phaseEnd: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  flagButton: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  flagPanel: {
+    marginTop: 20,
+    paddingTop: 16,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    gap: 8,
+  },
+  flagTitle: {
+    fontSize: 17,
+    fontWeight: "600",
+  },
+  flagLead: {
+    fontSize: 14,
+    lineHeight: 19,
+  },
+  flagChoices: {
+    gap: 8,
+    marginTop: 4,
+  },
+  flagChoice: {
+    minHeight: 46,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  flagChoiceText: {
+    fontSize: 16,
+    fontWeight: "600",
+  },
+  flagNote: {
+    minHeight: 72,
+    marginTop: 4,
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    fontSize: 16,
+    textAlignVertical: "top",
+  },
+  flagCancel: {
+    alignSelf: "center",
+    minHeight: 44,
+    justifyContent: "center",
+    paddingHorizontal: 16,
+  },
+  flagCancelText: {
+    fontSize: 16,
+    fontWeight: "600",
   },
   reviewBadge: {
     fontSize: 12,

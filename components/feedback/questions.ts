@@ -3,6 +3,8 @@
 // will help decide what comes next). The questions, and the email they
 // make: sent with the iPhone's Mail to the user's address (the user chose
 // it), and kept on the device for the database once the server is online.
+import { flagLines, type QuestionFlag } from "@/components/tasksharing/flags";
+
 export const FEEDBACK_EMAIL = "antonmaseromiguel@gmail.com";
 
 export type Option = { id: string; label: string };
@@ -94,7 +96,9 @@ const one = (id: string | null, options: Option[]) => options.find((o) => o.id =
 
 // The email: a subject that sorts in an inbox, and a plain body a person
 // (or a script, later) can read.
-export function feedbackEmail(f: Feedback, ctx: FeedbackContext): { subject: string; body: string } {
+// The quiz questions the tester flagged as possibly incorrect
+// (components/tasksharing/flags.ts) go with it, when there are any.
+export function feedbackEmail(f: Feedback, ctx: FeedbackContext, flags: QuestionFlag[] = []): { subject: string; body: string } {
   const lines: string[] = [];
   const section = (title: string, body: string[]) => {
     lines.push(title.toUpperCase(), ...(body.length ? body : ["–"]), "");
@@ -106,6 +110,7 @@ export function feedbackEmail(f: Feedback, ctx: FeedbackContext): { subject: str
   section("How I use it", [one(f.usage, USAGE)]);
   section("Would recommend", [one(f.recommend, RECOMMEND)]);
   section("Anything else", f.other.trim() ? [f.other.trim()] : []);
+  if (flags.length > 0) section("Quiz questions that may be wrong", flagLines(flags));
   lines.push(
     "--",
     `Tester: ${ctx.username} (${ctx.seat})`,
@@ -120,7 +125,7 @@ export const mailtoUrl = (to: string, subject: string, body: string) =>
   `mailto:${to}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 
 // What was sent, kept on the device for the database to come.
-export type SentFeedback = { at: string; feedback: Feedback };
+export type SentFeedback = { at: string; feedback: Feedback; flags?: QuestionFlag[] };
 
 export function parseSent(text: string | null): SentFeedback[] | null {
   if (!text) return null;

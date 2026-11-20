@@ -112,11 +112,15 @@ describe("the DECEL light", () => {
   it("lights on the ground at 80 % of the armed mode's rate, not before the touchdown", () => {
     const { state } = final(60, true);
     const ground = { ...state, onGround: true, landed: true, z: -0 * FT_TO_M };
-    assert.equal(autobrakeDecelLit(P, { ...ground, vDot: -1.2 }), false); // LO: 1.7 m/s²
-    assert.equal(autobrakeDecelLit(P, { ...ground, vDot: -1.4 }), true);
-    assert.equal(autobrakeDecelLit(P, { ...ground, autobrake: "MED", vDot: -1.4 }), false); // MED: 3 m/s²
-    assert.equal(autobrakeDecelLit(P, { ...ground, autobrake: "MED", vDot: -2.5 }), true);
-    assert.equal(autobrakeDecelLit(P, { ...ground, autobrake: "OFF", vDot: -3 }), false);
-    assert.equal(autobrakeDecelLit(P, { ...state, vDot: -3 }), false, "in flight");
+    const { LO, MED } = P.brakes!.autobrakeDecel; // 4.4 and 5.2 m/s²
+    assert.equal(autobrakeDecelLit(P, { ...ground, vDot: -0.75 * LO }), false);
+    assert.equal(autobrakeDecelLit(P, { ...ground, vDot: -0.85 * LO }), true);
+    assert.equal(autobrakeDecelLit(P, { ...ground, autobrake: "MED", vDot: -0.75 * MED }), false);
+    assert.equal(autobrakeDecelLit(P, { ...ground, autobrake: "MED", vDot: -0.85 * MED }), true);
+    // MAX: all the friction there is.
+    assert.equal(autobrakeDecelLit(P, { ...ground, autobrake: "MAX", vDot: -0.85 * MED }), false);
+    assert.equal(autobrakeDecelLit(P, { ...ground, autobrake: "MAX", vDot: -0.85 * P.brakes!.muMax * 9.80665 }), true);
+    assert.equal(autobrakeDecelLit(P, { ...ground, autobrake: "OFF", vDot: -6 }), false);
+    assert.equal(autobrakeDecelLit(P, { ...state, vDot: -6 }), false, "in flight");
   });
 });

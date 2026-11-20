@@ -58,8 +58,9 @@ describe("flight game: A320 approach from the game start", () => {
     assert.ok(num(td.fromThresholdM) > 150 && num(td.fromThresholdM) < 900, `${td.fromThresholdM} m past the threshold`);
     first("reverse-deployed");
     first("autobrake-decel");
+    // The game's LO, firmer than the aircraft's (20 Nov 2026): 4.4 m/s².
     const roll = num(first("stopped").rollM);
-    assert.ok(roll > 900 && roll < 1_800, `stopped in ${roll} m`);
+    assert.ok(roll > 350 && roll < 800, `stopped in ${roll} m`);
   });
 });
 

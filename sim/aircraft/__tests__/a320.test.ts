@@ -567,7 +567,9 @@ describe("A320 take-off", () => {
 });
 
 describe("A320 landing", () => {
-  it("a flared landing with autobrake MED stops about 900 m after touchdown", () => {
+  // The game's autobrake is firmer than the aircraft's (the profile's
+  // brakes, 20 Nov 2026): MED 5.2 m/s², LO 4.4.
+  it("a flared landing with autobrake MED stops within about 500 m of the touchdown", () => {
     const { trace, td, stop } = land(300, (lever) => landingPilot(lever, { flareStick: 0.4 }));
     assert.ok(td > 0 && !trace[td].s.crashed, "landed");
     const sink = trace[td].s.gear!.sinkFpm;
@@ -577,21 +579,22 @@ describe("A320 landing", () => {
     assert.ok(air > 200 && air < 500, `touchdown ${air.toFixed(0)} m past 50 ft`);
     const tTd = trace[td].t;
     assert.ok(at(trace, tTd + 1.5).s.groundSpoilerPos === 1, "ground spoilers out");
-    const braking = window(trace, tTd + 4, tTd + 12);
+    const braking = window(trace, tTd + 3, tTd + 9);
     const a = meanOf(braking, (p) => -p.s.vDot);
-    assert.ok(Math.abs(a - 3) < 0.2, `MED holds ${a.toFixed(2)} m/s²`);
+    assert.ok(Math.abs(a - P.brakes!.autobrakeDecel.MED) < 0.2, `MED holds ${a.toFixed(2)} m/s²`);
     assert.ok(stop > 0, "stopped");
     const roll = distanceM(trace[td].s, trace[stop].s);
-    assert.ok(roll > 700 && roll < 1_100, `landing roll ${roll.toFixed(0)} m`);
+    assert.ok(roll > 350 && roll < 650, `landing roll ${roll.toFixed(0)} m`);
   });
 
-  it("autobrake LO waits 4 s after the spoilers, then holds 1.7 m/s²", () => {
+  it("autobrake LO waits its delay after the spoilers, then holds its rate", () => {
     const { trace, td } = land(300, (lever) => landingPilot(lever, { flareStick: 0.4, reverse: false }), "LO");
     const tTd = trace[td].t;
-    assert.ok(!at(trace, tTd + 3.5).s.autobrakeActive, "not braking yet");
-    assert.ok(at(trace, tTd + 4.5).s.autobrakeActive, "braking");
-    const a = meanOf(window(trace, tTd + 6, tTd + 16), (p) => -p.s.vDot);
-    assert.ok(Math.abs(a - 1.7) < 0.15, `LO holds ${a.toFixed(2)} m/s²`);
+    const delay = P.brakes!.autobrakeDelayS.LO;
+    assert.ok(!at(trace, tTd + delay - 0.5).s.autobrakeActive, "not braking yet");
+    assert.ok(at(trace, tTd + delay + 0.5).s.autobrakeActive, "braking");
+    const a = meanOf(window(trace, tTd + 3, tTd + 10), (p) => -p.s.vDot);
+    assert.ok(Math.abs(a - P.brakes!.autobrakeDecel.LO) < 0.15, `LO holds ${a.toFixed(2)} m/s²`);
   });
 
   it("pressing the brake pedals disarms the autobrake", () => {

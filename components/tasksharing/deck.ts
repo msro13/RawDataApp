@@ -47,6 +47,10 @@ export function noteAnswer(m: QuizMemory, id: string, right: boolean): QuizMemor
   return { asked: [...m.asked.filter((x) => x !== id), id], missed };
 }
 
+// A flagged question (flags.ts): a miss on it is forgotten, so it does not
+// come back first; it stays asked.
+export const forgetMiss = (m: QuizMemory, id: string): QuizMemory => ({ asked: m.asked, missed: m.missed.filter((x) => x !== id) });
+
 type Random = () => number;
 
 function shuffle<T>(arr: T[], random: Random): T[] {

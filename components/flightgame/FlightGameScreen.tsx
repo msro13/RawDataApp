@@ -36,6 +36,7 @@ import Sidestick, {
   type SidestickValue,
 } from "@/components/flightgame/controls/Sidestick";
 import SpeedbrakeLever, { speedbrakeLeverHeight } from "@/components/flightgame/controls/SpeedbrakeLever";
+import { landscapeControlStore } from "@/components/flightgame/controls/landscapeControl";
 import { lockLandscape } from "@/components/flightgame/controls/orientationLock";
 import TiltPanel from "@/components/flightgame/controls/TiltPanel";
 import { useTilt } from "@/components/flightgame/controls/useTilt";
@@ -231,9 +232,11 @@ const LAND_GAP = 8;
 // ECAM strip, PAD_STRIP_SHARE. Landscape: the displays at most
 // PAD_LAND_SHARE of the width each, with PAD_LAND_SIDE_MIN or more left
 // either side for the controls and PAD_LAND_VIEW of the height in view
-// under the bar; no tilt: on the right the levers in a row at their own
-// height (PAD_LEVERS_SHARE of the column at most), the stick's panel under
-// them, by the right thumb.
+// under the bar; on the right the levers in a row at their own height
+// (PAD_LEVERS_SHARE of the column at most), the stick's panel under them,
+// by the right thumb, unless tilt flies: its buttons beside the thrust
+// quadrant as on a phone (decided 20 Nov 2026, the user: tilt or the stick
+// on the iPad too).
 // Narrower windows (Split View) and other platforms have a phone's layout.
 const TABLET_MIN = 600;
 const PAD_VIEW_SHARE = 0.17;
@@ -663,17 +666,25 @@ export default function FlightGameScreen() {
   const tablet = (Platform.OS === "ios" || (Platform.OS === "web" && ipad === "1")) && Math.min(W, safeH) >= TABLET_MIN;
   const wideL = isLandscape && !tablet; // phone landscape: LAND_VIEW_SHARE
   const phone = !isLandscape && !tablet; // phone portrait: PHONE_PFD_SHARE
-  // Tilt in phone landscape, unless the stick was chosen; until readings
-  // come (a computer's browser has none), the stick.
-  const [stickChosen, setStickChosen] = useState(false);
-  const tilt = useTilt({ active: wideL && !stickChosen, landscape: true, scale: travelScale, onStick: onStickChange });
-  const tiltOn = wideL && !stickChosen && tilt.ready;
+  // Tilt in landscape, on a phone or an iPad, unless the stick was chosen
+  // (the choice kept for the next flight: landscapeControl.ts); until
+  // readings come (a computer's browser has none), the stick.
+  const control = landscapeControlStore.use() ?? "tilt";
+  const wantTilt = isLandscape && control === "tilt";
+  const tilt = useTilt({ active: wantTilt, landscape: true, scale: travelScale, onStick: onStickChange });
+  const tiltOn = wantTilt && tilt.ready;
   const centreTilt = tilt.centre;
+  // The button changes what it shows: TILT to the stick; STICK to tilt,
+  // asking for the sensor first if it has not answered yet.
   const onTiltMode = useCallback(() => {
-    if (!tilt.ready) tilt.request();
-    setStickChosen((v) => !v);
+    if (tiltOn) {
+      landscapeControlStore.set("stick");
+    } else {
+      if (!tilt.ready) tilt.request();
+      landscapeControlStore.set("tilt");
+    }
     detent(true);
-  }, [tilt]);
+  }, [tilt, tiltOn]);
   // Landscape kept while tilt flies; free again with the stick or on leaving.
   useEffect(() => {
     lockLandscape(tiltOn);
@@ -1106,7 +1117,7 @@ export default function FlightGameScreen() {
   const lCH = lBottom - lCtop;
   const lSideW = Math.floor((W - lRowW) / 2);
   const lColW = Math.floor((lSideW - PAD) / 3);
-  const lThrW = lSideW - (tablet ? 0 : LAND_TILT_W) - 2 * PAD;
+  const lThrW = lSideW - LAND_TILT_W - 2 * PAD;
   // iPad landscape: the right column's levers, at their own height, and the
   // stick's panel under them.
   const rColW = lSideW - 2 * PAD;
@@ -1444,7 +1455,7 @@ export default function FlightGameScreen() {
             stretch
           />
         </View>
-        {!tablet && <TiltPanel width={LAND_TILT_W} tilt={tiltOn} stick={tilt.stick} onMode={onTiltMode} onCentre={centreTilt} />}
+        <TiltPanel width={LAND_TILT_W} tilt={tiltOn} stick={tilt.stick} onMode={onTiltMode} onCentre={centreTilt} />
       </View>
       {tablet ? (
         <View style={[styles.at, { left: lX0 + lRowW + PAD, top: lCtop + PAD, width: rColW }]}>
@@ -1475,6 +1486,8 @@ export default function FlightGameScreen() {
               caption
             />
           </View>
+          {/* The stick under the levers, unless tilt flies. */}
+          {!tiltOn && (
           <View style={{ marginTop: STICK_MARGIN }}>
             <Sidestick
               size={Math.max(80, Math.min(rColW, rStickH))}
@@ -1486,6 +1499,7 @@ export default function FlightGameScreen() {
               panel
             />
           </View>
+          )}
         </View>
       ) : (
         <View style={[styles.at, styles.row, { left: lX0 + lRowW + PAD, top: lCtop + PAD, width: lSideW - PAD, height: lCH - PAD }]}>
