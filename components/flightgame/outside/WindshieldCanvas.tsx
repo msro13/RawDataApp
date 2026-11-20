@@ -1,7 +1,7 @@
 // The windshield's canvases, in a web page: the web's own (OutsideView.web)
-// and the app's web view (OutsideCanvas). The view in 3D (Windshield3D),
-// drawn every animation frame from `poseAt`; where WebGL 2 cannot be had,
-// the 2D scene (scene.ts) instead.
+// and the app's web view (OutsideCanvas). The view in 3D (Windshield3D, on
+// WebGPU or WebGL 2), drawn every animation frame from `poseAt`; where
+// neither can be had, the 2D scene (scene.ts) instead.
 //
 // With a sill the 3D canvas is cut along the glareshield's edge (a CSS
 // clip-path), so the displays under it show below the edge, and the edge's
@@ -37,6 +37,12 @@ function noWebGL2(): boolean {
   }
 }
 
+// WebGL 2 even where WebGPU is had: `gl=webgl` on the web's address (to
+// compare the two).
+function forceWebGL(): boolean {
+  return typeof location !== "undefined" && /[?&]gl=webgl\b/.test(location.search);
+}
+
 const full = { position: "absolute", left: 0, top: 0, display: "block", pointerEvents: "none" } as const;
 
 export default function WindshieldCanvas({ width, height, poseAt, weather, topInset, sill }: WindshieldCanvasProps) {
@@ -50,18 +56,28 @@ export default function WindshieldCanvas({ width, height, poseAt, weather, topIn
     latest.current = { width, height, poseAt, weather, topInset, sill };
   });
 
-  // The 3D view, once.
+  // The 3D view, once it is ready. Where it fails all the same (no GPU
+  // device, out of memory, a shader refused, the device lost later): the
+  // 2D scene.
   useEffect(() => {
-    if (flat || !glRef.current) return;
-    try {
-      engine.current = new Windshield3D(glRef.current);
-    } catch {
-      // It failed all the same (out of memory, a shader refused): 2D.
-      const id = requestAnimationFrame(() => setFlat(true));
-      return () => cancelAnimationFrame(id);
-    }
+    const canvas = glRef.current;
+    if (flat || !canvas) return;
+    let gone = false;
+    let view: Windshield3D | null = null;
+    const toFlat = () => {
+      if (!gone) setFlat(true);
+    };
+    Windshield3D.create(canvas, { forceWebGL: forceWebGL(), onLost: toFlat }).then((v) => {
+      if (gone) return v.dispose();
+      view = v;
+      engine.current = v;
+      const p = latest.current;
+      if (p.width > 0 && p.height > 0) v.setSize(p.width, p.height, Math.min(window.devicePixelRatio || 1, MAX_DPR_3D));
+      v.setWeather(p.weather);
+    }, toFlat);
     return () => {
-      engine.current?.dispose();
+      gone = true;
+      view?.dispose();
       engine.current = null;
     };
   }, [flat]);
