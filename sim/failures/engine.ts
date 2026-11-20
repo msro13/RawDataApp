@@ -64,7 +64,8 @@ export type FailureRun = {
   outT: number | null; // out of the windshear, since the alert
   tdT: number | null; // a touchdown after the alert, since it
   vsFpm: number;
-  crashed: boolean;
+  crashed: boolean; // a crash, or a touchdown short of the runway
+  shortOfRunway: boolean;
   done: boolean;
   // W/S AHEAD: the amber caution before any warning, and the QRH's
   // precautions as they stood at the gate (the red warning, or 500 ft RA).
@@ -109,6 +110,7 @@ export function failureInit(plan: FailurePlan): FailureRun {
     tdT: null,
     vsFpm: 0,
     crashed: false,
+    shortOfRunway: false,
     done: false,
     amberT: null,
     amberRaFt: 0,
@@ -140,6 +142,7 @@ export type FailureView = {
   stickY: number;
   taps: readonly CalloutId[]; // chips tapped since the last step
   groundElevM: number;
+  shortOfRunway?: boolean; // the wheels met the ground before the threshold
   dt: number;
 };
 
@@ -193,7 +196,9 @@ export function failureStep(run0: FailureRun, v: FailureView): FailureOut {
   if (det.pwsOnset === "RED") say.push("GO AROUND WINDSHEAR AHEAD");
   else if (det.pwsOnset === "AMBER") say.push("MONITOR RADAR DISPLAY");
   run.maxF = Math.max(run.maxF, det.state.f);
-  run.crashed = run.crashed || s.crashed;
+  // Short of the runway is an accident too, however gently it touched.
+  run.shortOfRunway = run.shortOfRunway || v.shortOfRunway === true;
+  run.crashed = run.crashed || s.crashed || run.shortOfRunway;
   run.vsFpm = verticalSpeed(s) * MS_TO_FPM;
   // The AP dropped by the pilot, not by α-prot (which disconnects it, as
   // the QRH notes).
