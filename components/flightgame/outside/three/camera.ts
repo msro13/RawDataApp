@@ -8,7 +8,8 @@
 // the GPU's single precision holds to the millimetre round the airport.
 import { Euler, Matrix4, PerspectiveCamera, Quaternion, Vector3 } from "three";
 
-import { defaultILS, type RunwayILS } from "@/sim/world/ils";
+import { type RunwayILS } from "@/sim/world/ils";
+import { GAME_ILS } from "@/sim/world/runways";
 
 import { eyeHeightM, focalOf, LOOK_DOWN_DEG, type OutsidePose } from "../scene";
 
@@ -17,13 +18,13 @@ export const NEAR_M = 0.3;
 export const FAR_M = 120_000;
 
 // A point m north, east and up, in the frame.
-export function toFrame(n: number, e: number, up: number, ils: RunwayILS = defaultILS, out = new Vector3()): Vector3 {
+export function toFrame(n: number, e: number, up: number, ils: RunwayILS = GAME_ILS, out = new Vector3()): Vector3 {
   return out.set(e - ils.thresholdY_m, up, -(n - ils.thresholdX_m));
 }
 
 // A point a m along the runway from its threshold, r m right of its
 // centreline and u m up, in the frame.
-export function onRunway(a: number, r: number, u = 0, ils: RunwayILS = defaultILS, out = new Vector3()): Vector3 {
+export function onRunway(a: number, r: number, u = 0, ils: RunwayILS = GAME_ILS, out = new Vector3()): Vector3 {
   const dn = Math.cos(ils.runwayCourseRad);
   const de = Math.sin(ils.runwayCourseRad);
   return out.set(a * de + r * dn, u, -(a * dn - r * de));
@@ -43,7 +44,7 @@ export function placeCamera(
   h: number,
   nose: number,
   pose: OutsidePose,
-  ils: RunwayILS = defaultILS
+  ils: RunwayILS = GAME_ILS
 ) {
   toFrame(pose.northM, pose.eastM, eyeHeightM(pose), ils, camera.position);
   euler.set(pose.pitchDeg * D2R, -pose.headingDeg * D2R, -pose.bankDeg * D2R, "YXZ");
@@ -52,8 +53,19 @@ export function placeCamera(
   const cx = w / 2;
   const cy = nose + f * Math.tan(LOOK_DOWN_DEG * D2R);
   const n = camera.near;
+  // For the renderer's depth range and its direction (the camera's
+  // coordinate system and reversed depth, set when the renderer starts).
   camera.projectionMatrix.copy(
-    m.makePerspective((-n * cx) / f, (n * (w - cx)) / f, (n * cy) / f, (-n * (h - cy)) / f, n, camera.far)
+    m.makePerspective(
+      (-n * cx) / f,
+      (n * (w - cx)) / f,
+      (n * cy) / f,
+      (-n * (h - cy)) / f,
+      n,
+      camera.far,
+      camera.coordinateSystem,
+      camera.reversedDepth
+    )
   );
   camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
   camera.updateMatrixWorld(true);

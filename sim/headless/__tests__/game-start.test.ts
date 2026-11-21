@@ -11,7 +11,8 @@ import { step } from "../../aircraft/integrator";
 import { flightPathAngle, groundSpeed, groundTrack } from "../../aircraft/kinematics";
 import { A320CEO_CFM56 as P } from "../../aircraft/profiles/a320ceo-cfm56";
 import { MS_TO_KT, NM_TO_M, R2D } from "../../units";
-import { computeILSAndBird, defaultILS, runwayFrame } from "../../world/ils";
+import { computeILSAndBird, runwayFrame } from "../../world/ils";
+import { GAME_ILS } from "../../world/runways";
 import { windAt, windComponents, windInit, type WindSetting } from "../../world/wind";
 import { autoflightStep } from "../../autoflight/autoflight";
 import { fma } from "../../autoflight/fma";
@@ -22,17 +23,24 @@ const plan = (distNm: number, angleDeg = 0, side: GameStart["side"] = "R", wind?
   gameStartPlan({ distNm, angleDeg, side, wind });
 const near = (actual: number, expected: number, tol: number, what = "") =>
   assert.ok(Math.abs(actual - expected) <= tol, `${what} ${actual} vs ${expected} (±${tol})`);
+// The game's runway, Malé's 36: its course (true), its threshold's
+// height (ft), and a wind from `rel`° right of the course.
+const RWY = GAME_ILS.runwayCourseRad * R2D;
+const THR_FT = GAME_ILS.thresholdElevation_m / 0.3048;
+const fromRel = (rel: number) => (RWY + rel + 360) % 360;
+// A heading in whole degrees as the plan gives it, 0 to 359.
+const deg = (d: number) => ((Math.round(d) % 360) + 360) % 360;
 const ilsOf = (s: ReturnType<typeof plan>["state"]) =>
-  computeILSAndBird(s, defaultILS, defaultILS.runwayCourseRad * R2D);
+  computeILSAndBird(s, GAME_ILS, GAME_ILS.runwayCourseRad * R2D);
 
 describe("flight game start", () => {
   it("established: on the localizer at the chosen distance, heading the course", () => {
     for (const d of [2, 7, 10, 20]) {
       const p = plan(d);
-      const f = runwayFrame(p.state, defaultILS);
+      const f = runwayFrame(p.state, GAME_ILS);
       assert.ok(Math.abs(f.along_m / NM_TO_M - d) < 1e-6, `${d} NM: ${f.along_m / NM_TO_M}`);
       assert.ok(Math.abs(f.cross_m) < 1e-6);
-      assert.equal(p.headingDeg, 90);
+      assert.equal(p.headingDeg, deg(RWY));
     }
   });
 
@@ -41,7 +49,7 @@ describe("flight game start", () => {
     assert.equal(far.altFt, 3000);
     assert.equal(far.onGlideslope, false);
     const near = plan(3);
-    assert.ok(near.altFt < 1100 && near.altFt > 900, `${near.altFt} ft`);
+    assert.ok(near.altFt - THR_FT < 1100 && near.altFt - THR_FT > 900, `${near.altFt} ft`);
     assert.equal(near.onGlideslope, true);
     assert.ok(Math.abs(ilsOf(near.state).gsNorm) < 0.05, `G/S ${ilsOf(near.state).gsNorm}`);
     assert.ok(Math.abs(near.state.gamma * R2D + 3) < 0.01, `path ${near.state.gamma * R2D}°`);
@@ -50,8 +58,8 @@ describe("flight game start", () => {
   it("joining at an angle: starts at the chosen distance, on a track that joins the localizer the lead ahead", () => {
     for (const side of ["L", "R"] as const) {
       const p = plan(10, 30, side);
-      assert.equal(p.headingDeg, side === "R" ? 60 : 120);
-      const f = runwayFrame(p.state, defaultILS);
+      assert.equal(p.headingDeg, deg(RWY + (side === "R" ? -30 : 30)));
+      const f = runwayFrame(p.state, GAME_ILS);
       // 10 NM from the threshold, as chosen (the DME reads it).
       const out = Math.hypot(f.along_m, f.cross_m) / NM_TO_M;
       assert.ok(Math.abs(out - 10) < 1e-6, `starts ${out} NM out`);
@@ -64,8 +72,8 @@ describe("flight game start", () => {
       assert.ok(Math.abs(along - p.joinNm) < 1e-6, `joins ${along} NM out`);
       assert.ok(p.joinNm > 7.2 && p.joinNm < 7.5, `joins ${p.joinNm} NM out`);
       // Level to the intercept, under the glideslope: at its height 10 s
-      // inside the join (2,365 ft at the join itself).
-      assert.ok(Math.abs(p.altFt - 2200) < 30, `${p.altFt} ft`);
+      // inside the join (2,365 ft over the threshold at the join itself).
+      assert.ok(Math.abs(p.altFt - THR_FT - 2200) < 30, `${p.altFt} ft`);
       assert.ok(Math.abs(p.state.gamma) < 1e-9, "level to the intercept");
     }
   });
@@ -88,25 +96,25 @@ describe("flight game start", () => {
       const s = ((p.joinNm - p.captureNm) * 3600) / p.groundSpeedKt;
       near(s, 10, 0.5, `${what}: seconds from the localizer to the glideslope`);
       // At the join it is under the glideslope, which comes down to it.
-      const atJoin = { ...p.state, x: defaultILS.thresholdX_m - Math.cos(defaultILS.runwayCourseRad) * p.joinNm * NM_TO_M, y: defaultILS.thresholdY_m - Math.sin(defaultILS.runwayCourseRad) * p.joinNm * NM_TO_M };
+      const atJoin = { ...p.state, x: GAME_ILS.thresholdX_m - Math.cos(GAME_ILS.runwayCourseRad) * p.joinNm * NM_TO_M, y: GAME_ILS.thresholdY_m - Math.sin(GAME_ILS.runwayCourseRad) * p.joinNm * NM_TO_M };
       const ils = ilsOf(atJoin);
       assert.ok(ils.gsNorm > 0.1, `${what}: G/S ${ils.gsNorm} at the join (fly up)`);
     }
     // Into a headwind the ground speed along the course is lower: the
     // glideslope is met nearer the join.
     const calm = plan(8, 20);
-    const head = plan(8, 20, "R", { fromDeg: 90, speedKt: 20 });
+    const head = plan(8, 20, "R", { fromDeg: fromRel(0), speedKt: 20 });
     assert.ok(calm.joinNm - calm.captureNm > head.joinNm - head.captureNm);
     // Straight in, nothing changes: it starts on the glideslope or meets it
-    // from 3,000 ft.
+    // from 3,000 ft (2,995 ft over Malé's threshold).
     assert.equal(plan(5).captureNm, 5);
-    assert.ok(plan(12).captureNm > 9.2 && plan(12).captureNm < 9.35, `${plan(12).captureNm} NM`);
+    assert.ok(plan(12).captureNm > 9.15 && plan(12).captureNm < 9.35, `${plan(12).captureNm} NM`);
   });
 
   it("a short final joins on the approach: the lead is 40 % of the distance under 7.5 NM", () => {
     // The user's setup: 5 NM, 20° from the right; it started at 7.7 NM.
     const five = plan(5, 20, "R");
-    const f = runwayFrame(five.state, defaultILS);
+    const f = runwayFrame(five.state, GAME_ILS);
     assert.ok(Math.abs(Math.hypot(f.along_m, f.cross_m) / NM_TO_M - 5) < 1e-6);
     assert.ok(Math.abs(five.leadNm - 2) < 1e-9);
     assert.ok(five.joinNm > 3 && five.joinNm < 3.2, `joins ${five.joinNm} NM out`);
@@ -152,7 +160,7 @@ describe("flight game start", () => {
   it("autoflight: a raw-data approach with the runway track selected; TOGA with the flaps out goes around", () => {
     const { af, ctx } = gameAutoflight();
     assert.deepEqual([af.ap1, af.ap2, af.fd1, af.fd2, af.athr], [false, false, false, false, "OFF"]);
-    assert.deepEqual([af.fcu.trkFpa, af.fcu.headingDeg, af.fcu.altitudeFt], [true, 90, 3000]);
+    assert.deepEqual([af.fcu.trkFpa, af.fcu.headingDeg, af.fcu.altitudeFt], [true, Math.round(RWY), 3000]);
     const crew = (lever: number) => ({ lever, stickX: 0, stickY: 0 });
     const s = plan(3).state;
     const flying = autoflightStep(P, af, s, crew(s.thrustCmd), ctx, 1 / 60);
@@ -166,9 +174,9 @@ describe("flight game start", () => {
     );
     assert.equal(ga.af.fcu.trkFpa, false, "HDG-V/S: FD bars, no FPV");
     assert.ok(ga.fd && ga.fd.pitchDeg > s.theta * R2D + 3, `FD pitch ${ga.fd?.pitchDeg}° (nose up)`);
-    // SRS whatever the height: on the glideslope at 2,600 ft and level at
+    // SRS whatever the height: on the glideslope at 2,330 ft and level at
     // 3,000 ft (CONF 1), and it holds.
-    for (const d of [8, 10]) {
+    for (const d of [7, 10]) {
       const high = plan(d).state;
       let o = autoflightStep(P, af, high, crew(1), ctx, 1 / 60);
       for (let k = 0; k < 60; k++) o = autoflightStep(P, o.af, high, crew(1), ctx, 1 / 60);
@@ -186,23 +194,23 @@ describe("flight game start", () => {
     assert.equal(apprCorKt(60), 15);
     const calm = plan(3);
     assert.equal(calm.casKt, calm.vappKt, "still air: at VAPP");
-    const nose = plan(3, 0, "R", { fromDeg: 90, speedKt: 30 });
+    const nose = plan(3, 0, "R", { fromDeg: fromRel(0), speedKt: 30 });
     assert.equal(nose.vappKt, calm.vappKt + 5, "30 kt on the nose: +10 instead of +5");
-    assert.equal(plan(3, 0, "R", { fromDeg: 180, speedKt: 30 }).vappKt, calm.vappKt, "a pure crosswind: +5");
+    assert.equal(plan(3, 0, "R", { fromDeg: fromRel(90), speedKt: 30 }).vappKt, calm.vappKt, "a pure crosswind: +5");
     // Ground speed mini: at 1,000 ft the wind is stronger than the tower's,
     // and the start is at VAPP plus the difference.
-    const aloft = windComponents(nose.windFromDeg, nose.windKt, 90).headKt;
+    const aloft = windComponents(nose.windFromDeg, nose.windKt, RWY).headKt;
     assert.ok(aloft > 40, `${aloft.toFixed(1)} kt aloft`);
     near(nose.casKt, nose.vappKt + aloft - 30, 1, "VAPP TARGET");
   });
 
   it("in a wind: heading into it, the track and the glideslope over the ground as planned", () => {
-    const wind: WindSetting = { fromDeg: 130, speedKt: 15, gustKt: 25 };
+    const wind: WindSetting = { fromDeg: fromRel(40), speedKt: 15, gustKt: 25 };
     for (const [d, angle] of [[3, 0], [10, 0], [10, 30]] as const) {
       const p = plan(d, angle, "R", wind);
       const s = p.state;
-      near(groundTrack(s) * R2D, 90 - angle, 1e-6, `${d} NM track`);
-      assert.equal(p.trackDeg, 90 - angle);
+      near(((groundTrack(s) * R2D - (RWY - angle) + 540) % 360) - 180, 0, 1e-6, `${d} NM track`);
+      assert.equal(p.trackDeg, deg(RWY - angle));
       // From the right of the course: the nose to the right of the track.
       assert.ok(p.driftDeg < -2 && p.driftDeg > -12, `${d} NM drift ${p.driftDeg}°`);
       near(groundSpeed(s) * MS_TO_KT, p.groundSpeedKt, 1e-9);
@@ -216,14 +224,17 @@ describe("flight game start", () => {
   });
 
   it("in a steady wind the start flies on as planned for its first seconds", () => {
-    const wind: WindSetting = { fromDeg: 130, speedKt: 15 };
+    const wind: WindSetting = { fromDeg: fromRel(40), speedKt: 15 };
     const p = plan(8, 0, "R", wind);
     let s = p.state;
     let ws = windInit(1);
     for (let k = 0; k < 10 * 60; k++) {
-      const w = windAt(wind, ws, s, 1 / 60);
+      const w = windAt(wind, ws, s, 1 / 60, GAME_ILS.thresholdElevation_m);
       ws = w.state;
-      s = step(P, s, { stickX: 0, stickY: 0, thrust: p.state.thrustCmd }, 1 / 60, { groundElevM: 0, wind: w.air });
+      s = step(P, s, { stickX: 0, stickY: 0, thrust: p.state.thrustCmd }, 1 / 60, {
+        groundElevM: GAME_ILS.thresholdElevation_m,
+        wind: w.air,
+      });
     }
     assert.ok(Math.abs(ilsOf(s).locNorm) < 0.01, `LOC ${ilsOf(s).locNorm}`);
     assert.ok(Math.abs(ilsOf(s).gsNorm) < 0.05, `G/S ${ilsOf(s).gsNorm}`);

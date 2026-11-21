@@ -13,7 +13,8 @@ import { gameTick, type GameControls, type GameWorld } from "../../game/tick";
 import { gameAutoflight, gameFdCommands, gameStartPlan, gameVappKt, type GameStart } from "../../headless/scenarios";
 import { D2R, M_TO_FT, MS_TO_FPM, MS_TO_KT, PHYS, R2D } from "../../units";
 import { tasToCas } from "../../world/atmosphere";
-import { defaultILS, runwayFrame } from "../../world/ils";
+import { groundElevAt, runwayFrame } from "../../world/ils";
+import { GAME_ILS } from "../../world/runways";
 import { CALM, windInit } from "../../world/wind";
 import { failureReport, type FailureReport } from "../assess";
 import { DRILLS } from "../catalog";
@@ -56,11 +57,12 @@ export function approachCrew(start: GameStart): Crew {
     if (s.confPos === s.confTarget && flaps < 4 && cas < targetKt[flaps] + 5) flaps += 1;
     const target = targetKt[flaps];
     lever = clamp((lever ?? s.thrustCmd) + DT * (0.02 * (target - cas) - 0.08 * rate), 0, P.leverCl);
-    const along = Math.max(runwayFrame(s, defaultILS).along_m, 0);
-    const pathFt = (Math.tan(defaultILS.glidePathDeg * D2R) * along + defaultILS.tch_m) * M_TO_FT;
-    const h = -s.z * M_TO_FT + ilsAntennaUpM(P, s) * M_TO_FT;
-    const ra = radioHeightOr(P, s, 0);
-    let gammaCmd = -defaultILS.glidePathDeg * D2R + clamp((pathFt - h) * 0.0004, -0.035, 0.035);
+    const along = Math.max(runwayFrame(s, GAME_ILS).along_m, 0);
+    const pathFt = (Math.tan(GAME_ILS.glidePathDeg * D2R) * along + GAME_ILS.tch_m) * M_TO_FT;
+    // Over the threshold, the ILS antenna's (the path is its).
+    const h = (-s.z - GAME_ILS.thresholdElevation_m + ilsAntennaUpM(P, s)) * M_TO_FT;
+    const ra = radioHeightOr(P, s, groundElevAt(GAME_ILS, s.x, s.y));
+    let gammaCmd = -GAME_ILS.glidePathDeg * D2R + clamp((pathFt - h) * 0.0004, -0.035, 0.035);
     if (ra < 30) gammaCmd = -0.8 * D2R;
     const nz = Math.cos(s.gamma) + (s.vTAS / PHYS.g) * 0.6 * (gammaCmd - flightPathAngle(s));
     return {
@@ -159,7 +161,7 @@ export function precautionsCrew(
       if (does("ap") && !(af.ap1 || af.ap2)) commands.push({ press: AF_CONTROLS.AP1 });
     }
     const apOn = af.ap1 || af.ap2;
-    const ra = radioHeightOr(P, v.s, 0);
+    const ra = radioHeightOr(P, v.s, groundElevAt(GAME_ILS, v.s.x, v.s.y));
     if (apOn && !handFlown && ra < 200) {
       handFlown = true;
       commands.push({ press: AF_CONTROLS.AP_DISC });

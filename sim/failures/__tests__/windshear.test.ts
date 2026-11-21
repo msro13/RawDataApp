@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { MS_TO_FPM, MS_TO_KT, NM_TO_M } from "../../units";
-import { defaultILS } from "../../world/ils";
+import { GAME_ILS } from "../../world/runways";
 import { MICROBURST_LAMBDA, MICROBURST_LAMBDA_LIGHT, microburstAir, microburstOnFinal } from "../../world/microburst";
 import { failureReport } from "../assess";
 import { itemsAtOnset, itemsStep, type ItemSpec } from "../check";
@@ -27,16 +27,16 @@ import { F_ALERT, pwsAlert, REACTIVE_BOTTOM_FT, REACTIVE_TOP_FT, WINDSHEAR_FLAG_
 import { approachCrew, fly, memoryItemsCrew, precautionsCrew, type Crew, type Flight } from "./fly";
 
 describe("microburst", () => {
-  const mb = microburstOnFinal(defaultILS, 2);
+  const mb = microburstOnFinal(GAME_ILS, 2);
   it("on the 3° path, more speed change than sink: about 30 kt of headwind, 50 of tailwind, 1,200 fpm down", () => {
-    const c = defaultILS.runwayCourseRad;
+    const c = GAME_ILS.runwayCourseRad;
     let head = 0;
     let tail = 0;
     let down = 0;
     for (let d = 4; d >= 0; d -= 0.02) {
       const m = d * NM_TO_M;
       const h = Math.tan(3 * (Math.PI / 180)) * m + 15;
-      const a = microburstAir(mb, defaultILS.thresholdX_m - Math.cos(c) * m, defaultILS.thresholdY_m - Math.sin(c) * m, h);
+      const a = microburstAir(mb, GAME_ILS.thresholdX_m - Math.cos(c) * m, GAME_ILS.thresholdY_m - Math.sin(c) * m, h);
       const along = (a.n * Math.cos(c) + a.e * Math.sin(c)) * MS_TO_KT;
       head = Math.max(head, -along);
       tail = Math.max(tail, along);
@@ -58,7 +58,7 @@ describe("microburst", () => {
     assert.ok(microburstAir(mb, mb.x, mb.y + 1000, 100).e > 5);
   });
   it("unbalanced, keeps the mass: the outflow's divergence matches the downdraft's change with height", () => {
-    const mb = { ...microburstOnFinal(defaultILS, 2), outflowK: 1, downdraftK: 1 };
+    const mb = { ...microburstOnFinal(GAME_ILS, 2), outflowK: 1, downdraftK: 1 };
     const h = 1;
     const r = 700;
     const z = 120;
@@ -72,7 +72,7 @@ describe("microburst", () => {
 });
 
 describe("windshear detection", () => {
-  const mb = microburstOnFinal(defaultILS, 2);
+  const mb = microburstOnFinal(GAME_ILS, 2);
   // An aircraft on the final course (east), 1,000 ft, ahead of the shear.
   const at = (distFromCoreNm: number, raFt: number) => ({
     airborne: true,
@@ -385,7 +385,7 @@ describe("surprise failures", () => {
       assert.deepEqual(a, surprisePlan(start, seed));
       if (!a) continue;
       const coreNm =
-        Math.hypot(a.microburst.x - defaultILS.thresholdX_m, a.microburst.y - defaultILS.thresholdY_m) / NM_TO_M;
+        Math.hypot(a.microburst.x - GAME_ILS.thresholdX_m, a.microburst.y - GAME_ILS.thresholdY_m) / NM_TO_M;
       assert.ok(start.distNm >= coreNm + 1.2, `seed ${seed}: core ${coreNm.toFixed(2)} NM, start ${start.distNm} NM`);
       assert.equal(a.predictive, a.id === "WS_AHEAD");
     }
@@ -411,7 +411,7 @@ describe("surprise failures", () => {
     };
     // The microburst far beyond the runway: the approach through the
     // reactive window to the touchdown meets only the gusts.
-    const plan = { ...drillPlan("WINDSHEAR"), microburst: microburstOnFinal(defaultILS, -30) };
+    const plan = { ...drillPlan("WINDSHEAR"), microburst: microburstOnFinal(GAME_ILS, -30) };
     const f = fly(start, plan, approachCrew(start), 330, 7);
     assert.ok(f.world.record.touchdown, "landed");
     assert.equal(f.run!.onsetT, null);

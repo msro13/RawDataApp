@@ -25,7 +25,8 @@
 // Pure TypeScript: the web draws it every frame (OutsideView.web.tsx), the
 // app in a web view (OutsideCanvas.tsx).
 import { OUTSIDE as C } from "@/components/flightgame/theme";
-import { defaultILS, type RunwayILS } from "@/sim/world/ils";
+import { type RunwayILS } from "@/sim/world/ils";
+import { GAME_ILS } from "@/sim/world/runways";
 
 import { sillOutline, type Sill } from "./sill";
 
@@ -61,7 +62,9 @@ export const RUNWAY_FAR_DEG = 9;
 // lower over the glareshield (a third until 18 Nov 2026, when the user found
 // too much ground and too little sky on the glideslope; then a half, and
 // the same day "the camera a tiny bit lower": 0.58, the most that still
-// shows ten rows of approach lights at the CAT I minima).
+// shows ten rows of approach lights at the CAT I minima; 0.56 by that rule
+// on Gatwick's 26L and its 52 ft TCH, 20 Nov 2026, 0.58 again on Malé's 36,
+// 21 Nov).
 export const RUNWAY_AT = 0.58;
 const EDGE_PT = 4; // the band's ends at least this far inside the window's top and foot
 const EYE_M = 4; // the pilots' eyes above heightFt without the aircraft's geometry (estimate)
@@ -183,7 +186,7 @@ export function cloudOf(pose: OutsidePose, weather: OutsideWeather): number {
 }
 
 // The PAPI, left of the runway: each light white seen from above its angle.
-export function papiLights(pose: OutsidePose, ils: RunwayILS = defaultILS): Light[] {
+export function papiLights(pose: OutsidePose, ils: RunwayILS = GAME_ILS): Light[] {
   const dn = Math.cos(ils.runwayCourseRad);
   const de = Math.sin(ils.runwayCourseRad);
   const eyeH = eyeHeightM(pose);
@@ -261,7 +264,7 @@ export function drawScene(
   weather: OutsideWeather,
   nose = 0, // where the nose points, px from the top (noseLine)
   sill?: Sill, // the glareshield's edge: the view is what is above it
-  ils: RunwayILS = defaultILS
+  ils: RunwayILS = GAME_ILS
 ) {
   if (!sill) {
     paintScene(ctx, w, h, pose, weather, nose, ils);

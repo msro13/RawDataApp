@@ -13,7 +13,7 @@ import { drawScene, lightShown, noseLine, projector, type OutsidePose } from "..
 import { SHOULDER, sillFall, type Sill } from "../flightgame/outside/sill";
 import { ceilingWeather } from "../flightgame/setup/weather";
 import { gameStartPlan } from "../../sim/headless/scenarios";
-import { defaultILS } from "../../sim/world/ils";
+import { GAME_ILS } from "../../sim/world/runways";
 
 // A phone in portrait (393 pt wide, a 59 pt status bar): the window runs
 // from under the game's bar to the glareshield's edge (the layout of 18 Nov
@@ -64,7 +64,7 @@ function recorder() {
 
 // On the glide path at a height above the runway, in the approach's attitude.
 function onGlidePath(heightFt: number): OutsidePose {
-  const ils = defaultILS;
+  const ils = GAME_ILS;
   const d = (heightFt * 0.3048 - ils.tch_m) / Math.tan((ils.glidePathDeg * Math.PI) / 180);
   return {
     northM: ils.thresholdX_m - d * Math.cos(ils.runwayCourseRad),
@@ -154,7 +154,7 @@ const WINDOWS: { name: string; w: number; top: number; sill: Sill }[] = [
 // Where the runway's threshold and its aiming point show from a pose: in
 // the window, or why not.
 function runwayIn(win: (typeof WINDOWS)[number], pose: OutsidePose): string | null {
-  const ils = defaultILS;
+  const ils = GAME_ILS;
   const { cam, proj } = projector(win.w, noseLine(win.w, win.top, win.sill.y), pose);
   for (const a of [0, 300]) {
     const p = proj(cam(ils.thresholdX_m + a * Math.cos(ils.runwayCourseRad), ils.thresholdY_m + a * Math.sin(ils.runwayCourseRad), 0));
@@ -187,7 +187,7 @@ describe("the windshield's framing", () => {
         const pose: OutsidePose = {
           northM: s.x,
           eastM: s.y,
-          heightFt: -s.z / 0.3048,
+          heightFt: (-s.z - GAME_ILS.thresholdElevation_m) / 0.3048, // above the runway
           headingDeg: (s.psi * 180) / Math.PI,
           pitchDeg: (s.theta * 180) / Math.PI,
           bankDeg: 0,

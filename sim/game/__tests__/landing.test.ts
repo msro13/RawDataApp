@@ -11,7 +11,8 @@ import type { AircraftState } from "../../aircraft/state";
 import { autoflightStep } from "../../autoflight/autoflight";
 import { MS_TO_KT } from "../../units";
 import { tasToCas } from "../../world/atmosphere";
-import { computeILSAndBird, defaultILS } from "../../world/ils";
+import { computeILSAndBird, groundElevAt } from "../../world/ils";
+import { GAME_ILS } from "../../world/runways";
 import {
   LANDING_START_RA_FT,
   RECORD_INIT,
@@ -31,6 +32,11 @@ const DT = 1 / 60;
 
 // Flies the game from its start: hands off down the glideslope, a pull of
 // `flare` from 30 ft RA, the levers to idle at 20 ft (or never).
+// The ground under the aircraft (Malé's terrain, flat at the threshold
+// under the approach and the runway).
+const groundOf = (s: AircraftState) => groundElevAt(GAME_ILS, s.x, s.y);
+const RWY_DEG = (GAME_ILS.runwayCourseRad * 180) / Math.PI;
+
 function fly(o: { flare: number; retard?: boolean; seconds?: number }) {
   let s: AircraftState = landingGameStart();
   let { af } = landingGameAutoflight();
@@ -40,7 +46,7 @@ function fly(o: { flare: number; retard?: boolean; seconds?: number }) {
   let t = 0;
   let maxCasErr = 0;
   for (let k = 0; k < (o.seconds ?? 70) / DT; k++, t += DT) {
-    const ra = radioHeightOr(P, s, 0);
+    const ra = radioHeightOr(P, s, groundOf(s));
     let stickY = 0;
     if (!s.onGround && ra <= 30 && o.flare > 0) {
       flareT ??= t;
@@ -52,7 +58,7 @@ function fly(o: { flare: number; retard?: boolean; seconds?: number }) {
     if (!s.onGround && ra > 100) maxCasErr = Math.max(maxCasErr, Math.abs(tasToCas(s.vTAS, -s.z) * MS_TO_KT - ctx.perf.vappKt));
     const prev = s;
     // As the game: the autobrake brakes after every touchdown.
-    s = step(P, s, { stickX: 0, stickY, thrust: lever, ap: out.ap, athr: out.athr, autobrakeAtTouchdown: true }, DT, { groundElevM: 0 });
+    s = step(P, s, { stickX: 0, stickY, thrust: lever, ap: out.ap, athr: out.athr, autobrakeAtTouchdown: true }, DT, { groundElevM: groundOf(s) });
     r = recordStep(r, prev, s, DT, { p: P, vappKt: ctx.perf.vappKt });
     if (reportDue(r)) break;
   }
@@ -62,9 +68,12 @@ function fly(o: { flare: number; retard?: boolean; seconds?: number }) {
 describe("landing game", () => {
   it("starts at 400 ft RA on the glideslope in CONF FULL, gear down, calm, the A/THR holding VAPP", () => {
     const s = landingGameStart();
-    const ra = radioHeightOr(P, s, 0);
-    assert.ok(Math.abs(ra - LANDING_START_RA_FT) < 1.5, `${ra.toFixed(1)} ft RA`);
-    const g = computeILSAndBird(s, defaultILS, 90);
+    // 400 ft over the threshold, on the glideslope; the radio altimeter
+    // reads the sea under it, 5 ft lower.
+    const ra = radioHeightOr(P, s, groundOf(s));
+    const under = (GAME_ILS.thresholdElevation_m - groundOf(s)) / 0.3048;
+    assert.ok(Math.abs(ra - under - LANDING_START_RA_FT) < 1.5, `${ra.toFixed(1)} ft RA`);
+    const g = computeILSAndBird(s, GAME_ILS, RWY_DEG);
     assert.ok(Math.abs(g.gsNorm) < 0.15, `glideslope ${g.gsNorm}`);
     assert.equal(s.flapsLever, 4);
     assert.ok(s.gearDown && s.spoilersArmed);
