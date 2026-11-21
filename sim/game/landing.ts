@@ -121,6 +121,32 @@ export function recordStep(
 
 export const reportDue = (r: LandingRecord) => r.tdT !== null && r.t - r.tdT >= REPORT_AFTER_S;
 
+// ---- The ranking's figure ----
+
+// The Challenge's ranking (decided 21 Nov 2026, the user): the touchdown's
+// load factor, the softest first, to the hundredth the report shows. A
+// landing counts when it is one: no crash, bounce or tail strike, the
+// wheels on the runway (past the threshold, on its length, within its
+// width as the windshield draws it: components/flightgame/outside/scene.ts,
+// RWY_LEN and RWY_HALF), and flown until its report (left sooner, the
+// peak and a bounce may not be in yet).
+export const RANKED_RUNWAY = { lengthM: 3000, halfWidthM: 45 };
+
+export type RankingCheck = { g: number; why: null } | { g: null; why: string };
+
+export function rankingCheck(r: LandingRecord): RankingCheck {
+  const td = r.touchdown;
+  const no = (why: string): RankingCheck => ({ g: null, why });
+  if (!td) return no("no touchdown");
+  if (td.crashed || r.crashed) return no("a crash");
+  if (r.bounced) return no("it bounced");
+  if (r.tailStrike) return no("a tail strike");
+  if (td.distM < 0) return no("short of the runway");
+  if (td.distM > RANKED_RUNWAY.lengthM || Math.abs(td.centreM) > RANKED_RUNWAY.halfWidthM) return no("off the runway");
+  if (!reportDue(r)) return no("left before its report");
+  return { g: Math.round(r.peakG * 100) / 100, why: null };
+}
+
 // ---- The report and its score ----
 
 export type { ReportItem, Verdict } from "./score";

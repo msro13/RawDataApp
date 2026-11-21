@@ -86,3 +86,21 @@ CREATE TABLE IF NOT EXISTS quiz_results (
 );
 CREATE INDEX IF NOT EXISTS quiz_results_device ON quiz_results (device_id, created_at);
 CREATE INDEX IF NOT EXISTS devices_account ON devices (account_id);
+
+-- The Challenge's ranking (decided 21 Nov 2026, the user): each signed-in
+-- pilot's best Challenge landing, ranked by its touchdown's load factor,
+-- the softest first; a tie goes to whoever reached it first. One row per
+-- account, kept only while it is beaten: the app sends its best and the
+-- server keeps the lower. Deleting the account deletes it.
+CREATE TABLE IF NOT EXISTS challenge_ranking (
+  account_id TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+  display_name TEXT NOT NULL,         -- the username the pilot chose in the app (Profile), shown to the others
+  g_x100 INTEGER NOT NULL,            -- the touchdown's load factor in hundredths of a g, as the app shows it (104 = 1.04 g)
+  score INTEGER,                      -- that landing's score out of 100
+  landed_at TEXT NOT NULL,            -- when it was flown, by the app's clock
+  client_id TEXT NOT NULL,            -- the app's ID for that landing
+  app_version TEXT,
+  achieved_at TEXT NOT NULL,          -- when the server took it as the best: the tie-break
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS challenge_ranking_order ON challenge_ranking (g_x100, achieved_at);

@@ -20,6 +20,8 @@ import {
   landingGameAutoflight,
   landingGameStart,
   landingReport,
+  RANKED_RUNWAY,
+  rankingCheck,
   recordStep,
   REPORT_AFTER_S,
   reportDue,
@@ -157,5 +159,54 @@ describe("landing game score", () => {
     const rep = landingReport(record({ crashed: true, sinkFpm: 1200 }))!;
     assert.equal(rep.score, 0);
     assert.equal(rep.grade, "Crash");
+  });
+});
+
+describe("the ranking's figure", () => {
+  const record = (td: Partial<NonNullable<LandingRecord["touchdown"]>> = {}, extra: Partial<LandingRecord> = {}): LandingRecord => ({
+    ...RECORD_INIT,
+    t: 4 + REPORT_AFTER_S,
+    tdT: 4,
+    peakG: 1.0649,
+    touchdown: {
+      sinkFpm: 90,
+      distM: 400,
+      centreM: 1,
+      casKt: 132,
+      vappKt: 136,
+      pitchDeg: 5,
+      bankDeg: 0,
+      floatS: 7,
+      leversIdle: true,
+      crashed: false,
+      ...td,
+    },
+    ...extra,
+  });
+
+  it("is the touchdown's load factor, to the hundredth the report shows", () => {
+    assert.deepEqual(rankingCheck(record()), { g: 1.06, why: null });
+    assert.equal(landingReport(record())!.items.find((i) => i.label === "Load factor")!.value, "1.06 g");
+  });
+
+  it("counts only a landing: no crash, bounce or tail strike, on the runway, flown until its report", () => {
+    const why = (td: Parameters<typeof record>[0], extra?: Partial<LandingRecord>) => rankingCheck(record(td, extra)).why;
+    assert.equal(why({ crashed: true }), "a crash");
+    assert.equal(why({}, { crashed: true }), "a crash");
+    assert.equal(why({}, { bounced: true }), "it bounced");
+    assert.equal(why({}, { tailStrike: true }), "a tail strike");
+    assert.equal(why({ distM: -5 }), "short of the runway");
+    assert.equal(why({ distM: RANKED_RUNWAY.lengthM + 1 }), "off the runway");
+    assert.equal(why({ centreM: -(RANKED_RUNWAY.halfWidthM + 1) }), "off the runway");
+    assert.equal(why({}, { t: 5 }), "left before its report");
+    assert.equal(rankingCheck({ ...RECORD_INIT }).why, "no touchdown");
+    assert.equal(why({ distM: 2900, centreM: 40 }), null);
+  });
+
+  it("a flown, flared landing counts, with its peak", () => {
+    const { r } = fly({ flare: 0.4 });
+    const c = rankingCheck(r);
+    assert.ok(c.g !== null && c.g >= 1 && c.g < 1.5, JSON.stringify(c));
+    assert.equal(c.g, Math.round(r.peakG * 100) / 100);
   });
 });

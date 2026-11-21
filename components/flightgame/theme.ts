@@ -125,6 +125,10 @@ export const HOME = {
   orange: "#FF9F0A",
   red: "#FF453A",
   indigo: "#5E5CE6",
+  // The ranking's first three places (app/ranking.tsx).
+  gold: "#C99A06",
+  silver: "#8E8E93",
+  bronze: "#A2845E",
   grabber: "rgba(235, 235, 245, 0.3)", // the sheet's handle (Home)
   glass: "rgba(255, 255, 255, 0.12)", // round buttons off iOS
   glassEdge: "rgba(255, 255, 255, 0.16)",
@@ -179,6 +183,14 @@ export const HOME_CARD = {
     gradient: "linear-gradient(135deg, #9a5410 0%, #6b3a07 55%, #43240a 100%)",
     text: "#ffffff",
     text2: "rgba(255, 228, 196, 0.88)",
+  },
+  // The Challenge's ranking (21 Nov 2026), beside Memory items: violet.
+  // Text2 on its lightest 5.3:1 (WCAG).
+  ranking: {
+    color: "#3b1d7a",
+    gradient: "linear-gradient(135deg, #5a2fb0 0%, #3b1d7a 55%, #241050 100%)",
+    text: "#ffffff",
+    text2: "rgba(232, 222, 255, 0.86)",
   },
   button: "rgba(255, 255, 255, 0.12)",
   buttonPressed: "rgba(255, 255, 255, 0.24)",

@@ -47,6 +47,7 @@ export function ReportCard({
   newBest = false,
   subtitle,
   kicker = "Landing report",
+  footnote,
   actions,
 }: {
   report: ScoredReport;
@@ -54,6 +55,7 @@ export function ReportCard({
   newBest?: boolean;
   subtitle?: string; // in place of the best: Statistics' date and setup
   kicker?: string; // the card's title
+  footnote?: string; // under the figures: the Challenge's line for the ranking
   actions: ReportAction[];
 }) {
   const accent = report.crashed ? HOME.red : report.score >= 75 ? HOME.green : report.score >= 40 ? HOME.orange : HOME.red;
@@ -90,6 +92,7 @@ export function ReportCard({
               </View>
             ))}
           </View>
+          {footnote ? <Text style={styles.footnote}>{footnote}</Text> : null}
           <View style={styles.buttons}>
             {actions.map((a) => (
               <Pressable
@@ -230,6 +233,12 @@ const styles = StyleSheet.create({
   ref: {
     color: HOME.text3,
     fontSize: 12,
+  },
+  footnote: {
+    color: HOME.text2,
+    fontSize: 14,
+    marginTop: SPACING.sm,
+    textAlign: "center",
   },
   buttons: {
     flexDirection: "row",

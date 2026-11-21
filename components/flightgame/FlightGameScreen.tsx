@@ -83,7 +83,8 @@ import { DebriefOverlay } from "@/components/flightgame/debrief/DebriefCard";
 import { logApproach } from "@/components/flightgame/debrief/logStore";
 import { landingBestStore, noteLandingScore } from "@/components/flightgame/landing/best";
 import type { LandingKind } from "@/components/flightgame/landing/history";
-import { noteLanding } from "@/components/flightgame/landing/historyStore";
+import { landingHistoryStore, noteLanding } from "@/components/flightgame/landing/historyStore";
+import { bestRanked, rankingNote } from "@/components/ranking/ranking";
 import { Countdown, ReportCard } from "@/components/flightgame/landing/LandingOverlay";
 import CalloutChips from "@/components/flightgame/failures/CalloutChips";
 import { bestByFailure, type FailureMode } from "@/components/flightgame/failures/history";
@@ -95,6 +96,7 @@ import {
   landingGameAutoflight,
   landingGameStart,
   landingReport,
+  rankingCheck,
   reportDue,
   type LandingRecord,
   type LandingReport,
@@ -448,7 +450,7 @@ export default function FlightGameScreen() {
   const [count, setCount] = useState<number | null>(landing ? 3 : null);
   const recordRef = useRef<LandingRecord>(RECORD_INIT);
   const reportedRef = useRef(false); // steps can run on until the screen stops them
-  const [report, setReport] = useState<{ report: LandingReport; best: number | null; newBest: boolean } | null>(null);
+  const [report, setReport] = useState<{ report: LandingReport; best: number | null; newBest: boolean; ranking: string } | null>(null);
   // An approach (not the landing game): its recorder from the start, and
   // the debrief once it has ended (sim/game/approach.ts), kept in the
   // Approach tab's log.
@@ -787,11 +789,14 @@ export default function FlightGameScreen() {
         reportedRef.current = true;
         const rep = failureAlerted(failureRef.current) ? null : landingReport(rec);
         if (rep) {
-          noteLanding({ ...historyLabel, report: rep });
+          // The Challenge's figure for the ranking (components/ranking).
+          const check = landing ? rankingCheck(rec) : null;
+          const rankedBefore = check ? (bestRanked(landingHistoryStore.get())?.rankingG ?? null) : null;
+          noteLanding({ ...historyLabel, report: rep, ...(check ? { rankingG: check.g } : {}) });
           if (landing) {
             const best = landingBestStore.get()?.score ?? null;
             const newBest = noteLandingScore(rep.score, rep.grade);
-            setReport({ report: rep, best, newBest });
+            setReport({ report: rep, best, newBest, ranking: check ? rankingNote(check, rankedBefore) : "" });
             resetSound(); // the simulation stops: so do its sounds
           }
         }
@@ -877,8 +882,8 @@ export default function FlightGameScreen() {
     if (reportedRef.current || !recordRef.current.touchdown || failureAlerted(failureRef.current)) return;
     reportedRef.current = true;
     const rep = landingReport(recordRef.current);
-    if (rep) noteLanding({ ...historyLabel, report: rep });
-  }, [historyLabel]);
+    if (rep) noteLanding({ ...historyLabel, report: rep, ...(landing ? { rankingG: rankingCheck(recordRef.current).g } : {}) });
+  }, [historyLabel, landing]);
   // So is an approach left before its debrief was due, as it was ending (a
   // touchdown, a go-around, a crash; not one left on final).
   const keepApproach = useCallback(() => {
@@ -1607,6 +1612,7 @@ export default function FlightGameScreen() {
             report={report.report}
             best={report.best}
             newBest={report.newBest}
+            footnote={report.ranking}
             actions={[
               { label: "Exit", onPress: onClose },
               { label: "Fly again", onPress: onReset, primary: true },
