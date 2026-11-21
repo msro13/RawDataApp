@@ -290,7 +290,18 @@ export type Airport = {
   lights: Light[]; // the lights that do not change (the PAPI does: Windshield3D)
 };
 
-export function buildAirport(courseRad: number): Airport {
+export type AirportOptions = {
+  // The made-up airport round the runway (aprons, taxiways, buildings,
+  // aircraft, woods): only where the real ground is not drawn (terrain.ts
+  // shows the real airport from above).
+  generic?: boolean;
+  // The designators at the threshold and the far end, number then letter.
+  ends?: [string, string];
+  // The real airport's shapes over its picture (maleShapes: Velana's).
+  site?: "male";
+};
+
+export function buildAirport(courseRad: number, { generic = true, ends = ["09", "27"], site }: AirportOptions = {}): Airport {
   const group = new Group();
   group.rotation.y = Math.PI / 2 - courseRad;
 
@@ -298,11 +309,13 @@ export function buildAirport(courseRad: number): Airport {
   const concrete = concreteTexture();
 
   // The paving, layer on layer.
-  group.add(layer(flat([APRON, HANGAR_APRON, rect(300, 480, -520, -440)]), lambert("#ffffff", concrete), LAYER.apron));
-  const taxi: P[][] = [rect(-60, RWY_LEN + 60, TWY_R - TWY_HALF, TWY_R + TWY_HALF), RAPID];
-  for (const c of CONNECTORS) taxi.push(rect(c - 12, c + 12, TWY_R, -RWY_HALF + 1));
-  for (const a of STANDS) taxi.push(rect(a - 6, a + 6, -230, TWY_R));
-  group.add(layer(flat(taxi), lambert("#c4c4c0", asphalt), LAYER.taxiway));
+  if (generic) {
+    group.add(layer(flat([APRON, HANGAR_APRON, rect(300, 480, -520, -440)]), lambert("#ffffff", concrete), LAYER.apron));
+    const taxi: P[][] = [rect(-60, RWY_LEN + 60, TWY_R - TWY_HALF, TWY_R + TWY_HALF), RAPID];
+    for (const c of CONNECTORS) taxi.push(rect(c - 12, c + 12, TWY_R, -RWY_HALF + 1));
+    for (const a of STANDS) taxi.push(rect(a - 6, a + 6, -230, TWY_R));
+    group.add(layer(flat(taxi), lambert("#c4c4c0", asphalt), LAYER.taxiway));
+  }
   group.add(layer(flat([rect(0, RWY_LEN, -RWY_HALF, RWY_HALF)]), lambert("#ffffff", asphalt), LAYER.runway));
 
   // Rubber in both touchdown zones.
@@ -337,7 +350,20 @@ export function buildAirport(courseRad: number): Airport {
     const mat = new MeshLambertMaterial({ map: designatorTexture(text), color: new Color(C.marking), alphaTest: 0.5 });
     return layer(g, mat, LAYER.marking);
   };
-  group.add(digits("09", 48, 66, false), digits("27", RWY_LEN - 66, RWY_LEN - 48, true));
+  // The number, then its letter beyond it (26L: "L" past the "26"; Malé's 36 and 18 have none).
+  const end = (name: string, turned: boolean) => {
+    const number = name.slice(0, 2);
+    const letter = name.slice(2);
+    const at = (a0: number, a1: number) => (turned ? [RWY_LEN - a1, RWY_LEN - a0] : [a0, a1]) as [number, number];
+    group.add(digits(number, ...at(48, 66), turned));
+    if (letter) group.add(digits(letter, ...at(70, 88), turned));
+  };
+  end(ends[0], false);
+  end(ends[1], true);
+  if (!generic) {
+    if (site === "male") maleShapes(group, asphalt, concrete);
+    return { group, lights: [...LIGHTS, ...farEndLights()] };
+  }
   group.add(layer(flat(yellowLines()), lambert("#d9b43a"), LAYER.marking));
 
   // The terminal, its roof, the tower, the hangars, a fuel farm, a fire
@@ -403,8 +429,107 @@ export function buildAirport(courseRad: number): Airport {
 
   for (const tr of trees()) group.add(tr);
 
-  // The red lights across the far end, besides the 2D scene's.
-  const lights: Light[] = [...LIGHTS];
+  return { group, lights: [...LIGHTS, ...farEndLights()] };
+}
+
+// The red lights across the far end, besides the 2D scene's.
+function farEndLights(): Light[] {
+  const lights: Light[] = [];
   for (let r = -RWY_HALF; r <= RWY_HALF + 0.1; r += 3 * WIDE) lights.push([RWY_LEN, r, "red"]);
-  return { group, lights };
+  return lights;
+}
+
+// ---- Malé's Velana (VRMM), round runway 36 ----
+
+// Its shapes over the satellite's picture (decided 21 Nov 2026, the user:
+// "as similar as possible" to their pictures of it; the picture is soft at
+// 10 m a pixel, so the paving and the buildings are drawn sharp over it).
+// Measured from the user's pictures (the runway's 60 m for the scale), in
+// the runway's axes: a metres north of 36's threshold, r metres east of the
+// centreline (the terminal side, west, negative). Approximate, to a few
+// metres.
+const MALE = {
+  // The old runway, now the parallel taxiway, 180 m west; its links.
+  taxiway: { r: -180, half: 20, a0: -420, a1: 3310 },
+  connectors: [-265, 15, 395, 830, 1215, 1630, 2060, 2480, 2900, 3100],
+  // The main apron before the terminal, and the cargo apron north of it.
+  aprons: [rect(-280, 440, -370, -205), rect(440, 1000, -310, -205), rect(-75, 215, 160, 300)],
+  // The east apron's link and the east taxiway's.
+  eastTaxi: [rect(-38, -12, RWY_HALF - 1, 160), rect(225, 830, 90, 110), rect(810, 832, RWY_HALF - 1, 110)],
+  // Buildings: a0, a1, r0, r1, height, colour.
+  buildings: [
+    [-235, 165, -460, -370, 20, "#5d6f80"], // the terminal, its long grey roof
+    [165, 355, -445, -375, 10, "#4f78b8"], // the old terminal's blue roofs
+    [845, 930, -370, -310, 18, "#d9dde2"], // the hangar
+    [405, 475, 265, 345, 8, "#eef0f2"], // the seaplane terminal
+    [805, 875, 110, 165, 8, "#e6e8ea"], // the building on the east jetty
+    [1300, 1340, -410, -380, 30, "#d5d7d9"], // the tower
+  ] as const,
+  // Fuel tanks: a, r, radius.
+  tanks: [
+    [1100, -330, 12],
+    [1070, -330, 12],
+    [1040, -330, 12],
+    [675, -355, 10],
+    [675, -325, 10],
+    [675, -295, 10],
+    [645, -355, 10],
+    [645, -325, 10],
+    [615, -340, 10],
+  ] as const,
+  // The seaplane jetties: piers across, a spine along (a0, a1, r0, r1).
+  jetties: [rect(622, 626, 165, 365), rect(542, 546, 165, 365), rect(472, 476, 165, 265), rect(472, 625, 263, 267), rect(472, 625, 333, 337)],
+  // Airliners at the stands: a, r, heading (radians from north, the nose).
+  stands: [
+    [125, -315, -Math.PI / 2],
+    [55, -315, -Math.PI / 2],
+    [-15, -315, -Math.PI / 2],
+    [-85, -315, -Math.PI / 2],
+    [-155, -315, -Math.PI / 2],
+    [-225, -315, -Math.PI / 2],
+    [155, 235, Math.PI / 2],
+    [95, 235, Math.PI / 2],
+    [35, 235, Math.PI / 2],
+    [-25, 235, Math.PI / 2],
+  ] as const,
+};
+
+function maleShapes(group: Group, asphalt: Texture, concrete: Texture) {
+  const M = MALE;
+  group.add(layer(flat(M.aprons), lambert("#ffffff", concrete), LAYER.apron));
+  // The runway before the displaced threshold, to the blast pad.
+  const taxi: P[][] = [rect(M.taxiway.a0, M.taxiway.a1, M.taxiway.r - M.taxiway.half, M.taxiway.r + M.taxiway.half), ...M.eastTaxi];
+  for (const c of M.connectors) taxi.push(rect(c - 13, c + 13, M.taxiway.r, -RWY_HALF + 1));
+  taxi.push(rect(-290, 0, -RWY_HALF, RWY_HALF));
+  group.add(layer(flat(taxi), lambert("#c4c4c0", asphalt), LAYER.taxiway));
+  // The displaced threshold's arrows, and the taxiways' yellow lines.
+  const arrows: P[][] = [];
+  for (let a = -250; a < -20; a += 60) arrows.push(rect(a, a + 25, -0.45, 0.45), [[a + 25, -3], [a + 33, 0], [a + 25, 3]]);
+  group.add(layer(flat(arrows), lambert(C.marking), LAYER.marking));
+  const yl: P[][] = [rect(M.taxiway.a0, M.taxiway.a1, M.taxiway.r - 0.3, M.taxiway.r + 0.3)];
+  for (const c of M.connectors) yl.push(rect(c - 0.3, c + 0.3, M.taxiway.r, -RWY_HALF));
+  group.add(layer(flat(yl), lambert("#d9b43a"), LAYER.marking));
+
+  for (const [a0, a1, r0, r1, h, colour] of M.buildings) group.add(standing(new Mesh(box(a0, a1, r0, r1, h), lambert(colour))));
+  const tanks = M.tanks.map(([a, r, radius]) => {
+    const g = new CylinderGeometry(radius, radius, 12, 20);
+    g.translate(a, 6, r);
+    return g;
+  });
+  group.add(standing(new Mesh(mergeGeometries(tanks)!, lambert("#eceef0"))));
+  group.add(standing(new Mesh(mergeGeometries(M.jetties.map(([[a0, r0], , [a1, r1]]) => box(Math.min(a0, a1), Math.max(a0, a1), Math.min(r0, r1), Math.max(r0, r1), 1.2)))!, lambert("#d8d2c4"))));
+
+  // The airliners, noses to the terminals (the geometry's nose along −z).
+  const fleet = new InstancedMesh(airlinerGeometry(), new MeshLambertMaterial({ vertexColors: true }), M.stands.length);
+  const m = new Matrix4();
+  const q = new Quaternion();
+  const one = new Vector3(1, 1, 1);
+  M.stands.forEach(([a, r, heading], i) => {
+    // In the runway's axes x is along (north), z right (east): a nose
+    // `heading` from north points along (cos, sin); −z must turn onto it.
+    q.setFromAxisAngle(new Vector3(0, 1, 0), -heading - Math.PI / 2);
+    m.compose(new Vector3(a, 0, r), q, one);
+    fleet.setMatrixAt(i, m);
+  });
+  group.add(standing(fleet));
 }

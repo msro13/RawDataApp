@@ -9,13 +9,13 @@ import { Vector3 } from "three";
 
 import { projector, type OutsidePose } from "../flightgame/outside/scene";
 import { newCamera, onRunway, placeCamera, toFrame } from "../flightgame/outside/three/camera";
-import { defaultILS } from "../../sim/world/ils";
+import { GAME_ILS } from "../../sim/world/runways";
 
 const W = 393;
 const H = 289;
 const TOP = 99;
 
-const ils = defaultILS;
+const ils = GAME_ILS;
 const dn = Math.cos(ils.runwayCourseRad);
 const de = Math.sin(ils.runwayCourseRad);
 // Points along the runway and off it, as metres north, east and up.

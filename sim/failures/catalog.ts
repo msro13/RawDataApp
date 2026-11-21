@@ -4,7 +4,8 @@
 // where a surprise puts them on the chosen approach (the setup screen).
 // The times and points are the game's estimates.
 import type { GameStart } from "../headless/scenarios";
-import { defaultILS, type RunwayILS } from "../world/ils";
+import { type RunwayILS } from "../world/ils";
+import { GAME_ILS } from "../world/runways";
 import { MICROBURST_LAMBDA, MICROBURST_LAMBDA_LIGHT, microburstOnFinal } from "../world/microburst";
 import { CALM } from "../world/wind";
 import type { AthrState } from "../autoflight/types";
@@ -267,7 +268,7 @@ export const DRILLS: Record<FailureId, Drill> = {
 export function drillPlan(
   id: FailureId,
   o: { seed?: number; escalates?: boolean } = {},
-  ils: RunwayILS = defaultILS
+  ils: RunwayILS = GAME_ILS
 ): FailurePlan {
   const d = DRILLS[id];
   const seed = o.seed ?? 0;
@@ -309,7 +310,7 @@ const PREDICTIVE_LEAD_NM = 2.6;
 
 // What a surprise approach holds: a failure that suits the start (its
 // distance out), at a place drawn from the seed, or nothing.
-export function surprisePlan(start: GameStart, seed: number, ils: RunwayILS = defaultILS): FailurePlan | null {
+export function surprisePlan(start: GameStart, seed: number, ils: RunwayILS = GAME_ILS): FailurePlan | null {
   const r = rng(seed);
   if (r() < SURPRISE_NONE) return null;
   const coreNm = CORE_NM[0] + r() * (CORE_NM[1] - CORE_NM[0]);

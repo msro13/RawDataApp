@@ -12,7 +12,8 @@ import { crashCause } from "@/sim/aircraft/warnings";
 import type { AircraftState } from "@/sim/aircraft/state";
 import { M_TO_FT, MS_TO_FPM, MS_TO_KT, R2D } from "@/sim/units";
 import { tasToCas } from "@/sim/world/atmosphere";
-import { computeILSAndBird, defaultILS, flightPathAngleDeg, type RunwayILS } from "@/sim/world/ils";
+import { computeILSAndBird, flightPathAngleDeg, type RunwayILS, groundElevAt } from "@/sim/world/ils";
+import { GAME_ILS } from "@/sim/world/runways";
 import type { AutoflightOutput } from "@/sim/autoflight/autoflight";
 import { fma } from "@/sim/autoflight/fma";
 import type { PerfData } from "@/sim/autoflight/types";
@@ -28,7 +29,7 @@ export { dhFlag, raReadout } from "./raReadout";
 export function pfdData(
   p: AircraftProfile,
   s: AircraftState,
-  ils: RunwayILS = defaultILS,
+  ils: RunwayILS = GAME_ILS,
   accelMs2: number = s.vDot
 ): PFDData {
   const altM = -s.z;
@@ -73,7 +74,7 @@ export function pfdData(
 function radioAltimeterData(p: AircraftProfile, s: AircraftState, ils: RunwayILS, casKt: number) {
   const g = p.landingGear;
   if (!g) return {};
-  const raFt = radioHeightFt(p, s, ils.thresholdElevation_m);
+  const raFt = radioHeightFt(p, s, groundElevAt(ils, s.x, s.y));
   const tailStrike = raFt !== null && raFt <= 400 && casKt >= 50 && s.thrustCmd < p.leverMct - 0.05;
   return {
     raFt,
@@ -85,9 +86,17 @@ function radioAltimeterData(p: AircraftProfile, s: AircraftState, ils: RunwayILS
 // The PFD's moving parts (see live.ts), as pfdData and autoflightData give
 // them, cheap enough for every frame; headingDeg is the state's heading
 // unwrapped by the caller.
-export function pfdLive(s: AircraftState, headingDeg: number, out?: AutoflightOutput, p?: AircraftProfile): PfdLive {
+// The radio height over the ground under the aircraft, the eyes' height
+// over the runway (the windshield's frame), on the game's runway.
+export function pfdLive(
+  s: AircraftState,
+  headingDeg: number,
+  out?: AutoflightOutput,
+  p?: AircraftProfile,
+  ils: RunwayILS = GAME_ILS
+): PfdLive {
   const bars = out && fdBars(out);
-  const raFt = p?.landingGear ? radioHeightFt(p, s, 0) : null;
+  const raFt = p?.landingGear ? radioHeightFt(p, s, groundElevAt(ils, s.x, s.y)) : null;
   const eyeM = p ? eyeUpM(p, s) : null;
   return {
     pitchDeg: s.theta * R2D,
@@ -103,7 +112,7 @@ export function pfdLive(s: AircraftState, headingDeg: number, out?: AutoflightOu
     northM: s.x,
     eastM: s.y,
     raFt: raFt ?? NO_RA,
-    eyeFt: eyeM === null ? NO_EYE : (-s.z + eyeM) * M_TO_FT,
+    eyeFt: eyeM === null ? NO_EYE : (-s.z - ils.thresholdElevation_m + eyeM) * M_TO_FT,
   };
 }
 

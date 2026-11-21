@@ -32,9 +32,12 @@ export type Microburst = {
 };
 
 const OUTFLOW_K = 1.35;
-const DOWNDRAFT_K = 0.4;
+const DOWNDRAFT_K = 0.42;
 // A severe, low microburst (estimates): R 900 m, z* 200 m, ε 30 m, λ
-// 0.15/s, the outflow ×1.35 and the downdraft ×0.4 (MICROBURST_BALANCE).
+// 0.15/s, the outflow ×1.35 and the downdraft ×0.42 (MICROBURST_BALANCE;
+// ×0.4 until 21 Nov 2026, when Malé's approach over the sea, 1.5 m under
+// the threshold, left the aircraft flown through it half a metre clear of
+// the water instead of on the ground).
 // On the 3° path: about 30 kt of headwind, then 50 kt of tailwind, and
 // 1,200 ft/min down at the core (it was 23 kt, 39 kt and 3,000 ft/min
 // before the balance). Calibrated with the game's A320

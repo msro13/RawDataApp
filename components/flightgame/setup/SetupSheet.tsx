@@ -23,7 +23,7 @@ import { Segmented } from "@/components/tester/Choice";
 import Slider from "@/components/ui/Slider";
 import { gameStartPlan, type GameStart } from "@/sim/headless/scenarios";
 import { M_TO_FT } from "@/sim/units";
-import { defaultILS } from "@/sim/world/ils";
+import { GAME_ILS } from "@/sim/world/runways";
 import { windComponents, windText, type Turbulence } from "@/sim/world/wind";
 
 import { ANGLE_STEP, clampWind, DIST_MAX, DIST_MIN, type SetupChoices } from "./choices";
@@ -291,12 +291,12 @@ function BreakOutPreview({ ceilingFt }: { ceilingFt: number | null }) {
   // view there is what the tester will see as it breaks.
   const heightFt = ceilingFt ?? 600;
   const live = useMemo(() => {
-    const ils = defaultILS;
+    const ils = GAME_ILS;
     const d = (heightFt / M_TO_FT - ils.tch_m) / Math.tan((ils.glidePathDeg * Math.PI) / 180);
     const pose = {
       northM: ils.thresholdX_m - d * Math.cos(ils.runwayCourseRad),
       eastM: ils.thresholdY_m - d * Math.sin(ils.runwayCourseRad),
-      altFt: heightFt,
+      altFt: heightFt + ils.thresholdElevation_m * M_TO_FT, // an altitude, as the PFD's
       headingDeg: RUNWAY_COURSE_DEG,
       pitchDeg: 2.5,
       bankDeg: 0,

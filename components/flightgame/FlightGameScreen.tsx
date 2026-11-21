@@ -127,7 +127,7 @@ import { gameTick, type GameSetup } from "@/sim/game/tick";
 import { efisFdCommands, flightGameStart, gameAutoflight, gameStartPlan, type GameStart } from "@/sim/headless/scenarios";
 import { MS_TO_FPM, MS_TO_KT, R2D } from "@/sim/units";
 import { isa, tasToCas } from "@/sim/world/atmosphere";
-import { defaultILS } from "@/sim/world/ils";
+import { GAME_RUNWAY_ID } from "@/sim/world/runways";
 import { CALM, parseWindText, windFrom, windInit, type Turbulence, type WindState } from "@/sim/world/wind";
 
 // The free-flight game flies the A320 of the training session: slats and
@@ -142,7 +142,7 @@ const SOUND_EVERY_N_FRAMES = 3; // 20 Hz sound updates
 // long, so it does not flick with every gust (estimate).
 const TREND_TAU_S = 1.5;
 // The runway, as on the setup screen.
-const RUNWAY_ID = String(Math.round((defaultILS.runwayCourseRad * R2D) / 10)).padStart(2, "0");
+const RUNWAY_ID = GAME_RUNWAY_ID;
 // The ND's wind, smoothed as the ADIRS's over about this long (estimate),
 // so the gusts and turbulence do not flick its figures.
 const ND_WIND_TAU_S = 3;

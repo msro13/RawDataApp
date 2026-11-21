@@ -28,7 +28,8 @@ import { crashCause, type CrashCause } from "../aircraft/warnings";
 import type { AutoflightOutput } from "../autoflight/autoflight";
 import { MS_TO_FPM, MS_TO_KT, R2D } from "../units";
 import { tasToCas } from "../world/atmosphere";
-import { computeILSAndBird, defaultILS, type RunwayILS } from "../world/ils";
+import { computeILSAndBird, groundElevAt, type RunwayILS } from "../world/ils";
+import { GAME_ILS } from "../world/runways";
 
 import { landingReport, RECORD_INIT, recordStep, type LandingRecord, type LandingReport, type Touchdown, type Verdict } from "./landing";
 
@@ -180,8 +181,8 @@ export function approachInit(
   s0: AircraftState,
   weather: { ceilingFt: number | null; dhFt?: number }
 ): ApproachRecord {
-  const ils = c.ils ?? defaultILS;
-  const raFt = radioHeightOr(c.p, s0, ils.thresholdElevation_m);
+  const ils = c.ils ?? GAME_ILS;
+  const raFt = radioHeightOr(c.p, s0, groundElevAt(ils, s0.x, s0.y));
   return {
     t: 0,
     gateFt: gateFor(weather.ceilingFt),
@@ -286,9 +287,9 @@ export function approachStep(
   c: ApproachContext
 ): ApproachRecord {
   if (r.due) return r;
-  const ils = c.ils ?? defaultILS;
+  const ils = c.ils ?? GAME_ILS;
   const t = r.t + dt;
-  const raFt = radioHeightOr(c.p, s, ils.thresholdElevation_m);
+  const raFt = radioHeightOr(c.p, s, groundElevAt(ils, s.x, s.y));
   const landing = recordStep(r.landing, prev, s, dt, { p: c.p, vappKt: c.vappKt, ils });
   const next: ApproachRecord = { ...r, t, raFt, landing };
   if (s.crashed && r.crashT === null) {
