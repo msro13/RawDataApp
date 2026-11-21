@@ -39,6 +39,8 @@ export const UI = {
   glassEdge: "rgba(255, 255, 255, 0.18)",
   caption: "rgba(0, 0, 0, 0.45)", // behind a lever's caption on the pedestal
   stickGuide: "rgba(255, 255, 255, 0.14)", // the sidestick panel's crosshair
+  takeover: "#c4231b", // the sidestick's takeover pushbutton (red, as on the stick)
+  takeoverRim: "rgba(0, 0, 0, 0.45)",
   // The game's top bar lies over the windshield's sky: what is read there
   // (the runway and the wind, the page dots, the buttons off iOS) sits on
   // this. Over the fog, the palest the sky gets: the text 7.5:1, the

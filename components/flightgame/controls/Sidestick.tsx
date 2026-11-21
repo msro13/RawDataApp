@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo } from "react";
-import { Image, Platform, StyleSheet, View, type ViewStyle } from "react-native";
+import { Image, Platform, Pressable, StyleSheet, View, type ViewStyle } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, { useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
@@ -26,7 +26,16 @@ type Props = {
   // The sensitivity setting: the thumb travel to the stop, as a multiple
   // of the normal one (controls/sensitivity.ts).
   travelScale?: number;
+  // The sidestick's takeover pushbutton (the autopilot's instinctive
+  // disconnect, red on the stick's top), drawn in the panel's top left
+  // corner, out of the stick's touch area so a tap on it never moves the
+  // stick.
+  onTakeover?: () => void;
 };
+
+// The takeover pushbutton: its size and its inset from the panel's corner.
+const TAKEOVER = 30;
+const TAKEOVER_INSET = 8;
 
 // Thumb travel (dp) from neutral to the stop on each axis, measured from
 // where the thumb lands. It is fixed, not a share of the touch area: with a
@@ -52,7 +61,7 @@ function follow(origin: number, at: number, travel: number): number {
   return Math.max(at - travel, Math.min(at + travel, origin));
 }
 
-function Sidestick({ size, zoneWidth, zoneHeight, onChange, knobMax = 88, panel = false, travelScale = 1 }: Props) {
+function Sidestick({ size, zoneWidth, zoneHeight, onChange, knobMax = 88, panel = false, travelScale = 1, onTakeover }: Props) {
   // The stick moves on the UI thread, so the knob follows the thumb even
   // while the JS thread runs the simulation and draws the displays; the
   // model gets each new deflection. Released, it springs back to neutral.
@@ -109,7 +118,7 @@ function Sidestick({ size, zoneWidth, zoneHeight, onChange, knobMax = 88, panel 
     transform: [{ translateX: x.get() * offX }, { translateY: y.get() * offY }],
   }));
 
-  return (
+  const stick = (
     <GestureDetector gesture={pan}>
       <View style={[styles.zone, { width: zoneWidth ?? size, height: zoneHeight ?? size }]}>
         {panel ? (
@@ -130,6 +139,21 @@ function Sidestick({ size, zoneWidth, zoneHeight, onChange, knobMax = 88, panel 
         </Animated.View>
       </View>
     </GestureDetector>
+  );
+  if (!onTakeover) return stick;
+  // A sibling over the stick's area, not inside it: its touches never reach
+  // the stick's pan.
+  return (
+    <View>
+      {stick}
+      <Pressable
+        onPress={onTakeover}
+        hitSlop={8}
+        accessibilityRole="button"
+        accessibilityLabel="Autopilot disconnect"
+        style={({ pressed }) => [styles.takeover, pressed && styles.takeoverPressed]}
+      />
+    </View>
   );
 }
 
@@ -177,6 +201,22 @@ const styles = StyleSheet.create({
   knob: {
     alignItems: "center",
     justifyContent: "center",
+  },
+  takeover: {
+    position: "absolute",
+    top: TAKEOVER_INSET,
+    left: TAKEOVER_INSET,
+    width: TAKEOVER,
+    height: TAKEOVER,
+    borderRadius: TAKEOVER / 2,
+    backgroundColor: UI.takeover,
+    borderWidth: 2,
+    borderColor: UI.takeoverRim,
+    boxShadow: "0px 2px 3px rgba(0, 0, 0, 0.5)",
+  },
+  takeoverPressed: {
+    transform: [{ scale: 0.92 }],
+    opacity: 0.8,
   },
 });
 

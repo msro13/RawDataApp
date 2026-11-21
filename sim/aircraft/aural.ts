@@ -40,7 +40,11 @@ type Alert = "SINK RATE" | "PULL UP" | "TOO LOW GEAR" | "SPEED SPEED SPEED";
 // approach, red and amber (FCOM PRO-ABN-80 p.407-409; the amber's words
 // after the FCTM SI-010 p.312).
 export type WindshearPhrase = "WINDSHEAR" | "GO AROUND WINDSHEAR AHEAD" | "MONITOR RADAR DISPLAY";
-export type Phrase = Callout | Alert | WindshearPhrase;
+// The TCAS's voices (sim/world/traffic.ts, the TCAS drill): the TA, the
+// corrective RA, its end.
+export type TcasPhrase = "TRAFFIC TRAFFIC" | "CLIMB CLIMB" | "DESCEND DESCEND" | "CLEAR OF CONFLICT";
+export type FailurePhrase = WindshearPhrase | TcasPhrase;
+export type Phrase = Callout | Alert | FailurePhrase;
 export type Say = { phrase: Phrase };
 
 export type AuralState = {

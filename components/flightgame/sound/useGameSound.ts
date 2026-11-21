@@ -78,5 +78,8 @@ export function useGameSound(p: AircraftProfile, muted: boolean) {
     sound.beep(go);
   }, []);
 
-  return { update, say, reset, beep };
+  // The autopilot disconnected (the game's AP1 or AP2 going off).
+  const cavalry = useCallback(() => soundRef.current?.cavalry(), []);
+
+  return { update, say, reset, beep, cavalry };
 }

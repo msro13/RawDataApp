@@ -47,6 +47,10 @@ const VOICES: Record<Phrase, number> = {
   WINDSHEAR: require("@/assets/sound/v_windshear.wav"),
   "GO AROUND WINDSHEAR AHEAD": require("@/assets/sound/v_go_around_windshear_ahead.wav"),
   "MONITOR RADAR DISPLAY": require("@/assets/sound/v_monitor_radar_display.wav"),
+  "TRAFFIC TRAFFIC": require("@/assets/sound/v_traffic_traffic.wav"),
+  "CLIMB CLIMB": require("@/assets/sound/v_climb_climb.wav"),
+  "DESCEND DESCEND": require("@/assets/sound/v_descend_descend.wav"),
+  "CLEAR OF CONFLICT": require("@/assets/sound/v_clear_of_conflict.wav"),
 };
 const TOUCHDOWN = require("@/assets/sound/touchdown.wav");
 const GEAR_LOCK = require("@/assets/sound/gear_lock.wav");
@@ -54,11 +58,14 @@ const GEAR_LOCK = require("@/assets/sound/gear_lock.wav");
 const COUNT = require("@/assets/sound/count.wav");
 const COUNT_GO = require("@/assets/sound/count_go.wav");
 const CRC = require("@/assets/sound/crc.wav");
+// The autopilot's disconnection.
+const CAVALRY = require("@/assets/sound/cavalry.wav");
 
 // The most urgent first: the windshear warnings, the EGPWS, low energy,
 // then the FWC's synthetic voice in the A32NX's order (RETARD, the minimum,
 // heights). Windshear before the EGPWS is an estimate (the A32NX's FWC
-// order); the predictive caution after them.
+// order); the TCAS after the EGPWS (TCAS II: the GPWS and windshear
+// inhibit its aural), the predictive caution after them.
 const PRIORITY: Record<Phrase, number> = {
   WINDSHEAR: -2,
   "GO AROUND WINDSHEAR AHEAD": -1,
@@ -66,7 +73,11 @@ const PRIORITY: Record<Phrase, number> = {
   "SINK RATE": 1,
   "TOO LOW GEAR": 2,
   "SPEED SPEED SPEED": 3,
+  "CLIMB CLIMB": 3.5,
+  "DESCEND DESCEND": 3.5,
   "MONITOR RADAR DISPLAY": 4,
+  "TRAFFIC TRAFFIC": 5,
+  "CLEAR OF CONFLICT": 5,
   "20 RETARD": 6,
   RETARD: 7,
   "HUNDRED ABOVE": 8,
@@ -122,7 +133,7 @@ export class GameSound {
 
   // Decodes every sound, then starts the loops silent.
   async load(): Promise<void> {
-    const all = [...Object.values(LOOPS), ...Object.values(VOICES), TOUCHDOWN, GEAR_LOCK, CRC, COUNT, COUNT_GO];
+    const all = [...Object.values(LOOPS), ...Object.values(VOICES), TOUCHDOWN, GEAR_LOCK, CRC, CAVALRY, COUNT, COUNT_GO];
     await Promise.all(
       all.map(async (mod) => {
         // The phone's decoder reads the bundled asset; the browser fetches its URL.
@@ -167,6 +178,12 @@ export class GameSound {
   beep(go: boolean): void {
     if (this.closed) return;
     this.play(go ? COUNT_GO : COUNT, this.gearBus, this.ctx.currentTime);
+  }
+
+  // The autopilot disconnected: the cavalry charge, once.
+  cavalry(): void {
+    if (this.closed) return;
+    this.play(CAVALRY, this.chime, this.ctx.currentTime);
   }
 
   // After the game's reset: nothing left to say, the chime off, the loops

@@ -299,6 +299,36 @@ export function gameAutoflight(start?: GameStart): { af: AutoflightState; ctx: A
   };
 }
 
+// A drill that starts coupled on the ILS (the TCAS drill; decided 18 Nov
+// 2026, the user): the game's autoflight with AP1 and both FDs on in LOC
+// and G/S, the FD bars (HDG-V/S), the A/THR active in SPEED with the
+// levers in the CL detent, as a crew has it on a coupled ILS. The start
+// must be established on the localizer and the glideslope (straight in,
+// below 3,000 ft).
+export function gameCoupledAutoflight(start: GameStart): { af: AutoflightState; ctx: AutoflightContext } {
+  const { af, ctx } = gameAutoflight(start);
+  return {
+    af: {
+      ...af,
+      fcu: { ...af.fcu, trkFpa: false },
+      ap1: true,
+      fd1: true,
+      fd2: true,
+      athr: "ACTIVE",
+      thrustMode: "SPEED",
+      vertical: "G/S",
+      lateral: "LOC",
+      locArmed: false,
+      gsArmed: false,
+    },
+    ctx,
+  };
+}
+// Its aircraft: the levers in CL.
+export function gameCoupledStart(start: GameStart): AircraftState {
+  return { ...gameStartPlan(start).state, thrustCmd: A320CEO_CFM56.leverCl };
+}
+
 // The game's EFIS FD pushbutton (decided 20 Nov 2026, the user, with the
 // FCU: as in the aircraft): it switches the flight directors, both
 // together, and nothing more. Switched on with no AP or FD engaged, the

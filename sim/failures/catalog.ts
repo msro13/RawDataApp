@@ -10,7 +10,7 @@ import { MICROBURST_LAMBDA, MICROBURST_LAMBDA_LIGHT, microburstOnFinal } from ".
 import { CALM } from "../world/wind";
 import type { AthrState } from "../autoflight/types";
 import type { ItemSpec } from "./check";
-import type { CalloutId, FailureId, FailurePlan } from "./types";
+import type { CalloutId, FailureId, FailurePlan, TrafficPlan } from "./types";
 
 export type Drill = {
   id: FailureId;
@@ -19,7 +19,11 @@ export type Drill = {
   ref: string;
   start: GameStart;
   ceilingFt: number | null; // the cloud base the windshield shows; null: none
-  coreNm: number; // the microburst's core, from the threshold
+  coreNm: number; // the microburst's core, from the threshold (the windshear drills)
+  // The drill starts coupled on the ILS: AP1, both FDs, the A/THR active
+  // with the levers in CL, LOC and G/S engaged (decided 18 Nov 2026, the
+  // user: the TCAS and unreliable-speed drills).
+  coupled?: boolean;
   callout: CalloutId; // the one to tap
   distractors: [CalloutId, CalloutId];
   items: ItemSpec[];
@@ -235,6 +239,143 @@ export function precautionMiss(id: PrecautionId, g: PrecautionGate): string {
 // 19 Nov 2026, the user: mixed); the others stay amber over a light shear.
 export const WS_AHEAD_ESCALATES = 0.6;
 
+
+// TCAS WARNINGS (PRO-ABN-34 p.302; QRH p.80; the actors and times from the
+// FCTM SI-060 p.332-333): the TA's callout and no manoeuvre on it alone;
+// at the RA, AP OFF, both FDs OFF (the PM, at the PF's request), the
+// pitch to the VSI's green within 5 s, kept out of the red without excess,
+// a go-around for a CLIMB RA on final, ATC told. Then the separation the
+// TCAS asked for (ALIM, sim/world/traffic.ts). The points and the bands are
+// the game's estimates.
+const TCAS_ITEMS: ItemSpec[] = [
+  {
+    id: "callout",
+    item: "Callout",
+    value: "TCAS, I HAVE CONTROL",
+    actor: "PF",
+    ref: "PRO-NOR-SOP-90 p.583; FCTM SI-060 p.332",
+    kind: "reach",
+    expect: { event: "callout:TCAS_I_HAVE_CONTROL" },
+    goodS: 4,
+    fairS: 8,
+    points: 10,
+  },
+  {
+    id: "taNoManoeuvre",
+    item: "TA",
+    value: "NO MANOEUVRE ON IT ALONE",
+    actor: "PF",
+    ref: "PRO-ABN-34 p.302; QRH p.80",
+    kind: "measure",
+    points: 5,
+  },
+  {
+    id: "apOff",
+    item: "AP (if engaged)",
+    value: "OFF",
+    actor: "PF",
+    ref: "PRO-ABN-34 p.302; QRH p.80",
+    kind: "measure",
+    goodS: 3,
+    fairS: 6,
+    points: 15,
+  },
+  {
+    id: "fdsOff",
+    item: "BOTH FDs",
+    value: "OFF",
+    actor: "PM",
+    ref: "PRO-ABN-34 p.302; QRH p.80; FCTM SI-060 p.333",
+    kind: "measure",
+    goodS: 5,
+    fairS: 10,
+    points: 10,
+  },
+  {
+    id: "green",
+    item: "PITCH",
+    value: "V/S TO THE GREEN SECTOR",
+    actor: "PF",
+    ref: "PRO-ABN-34 p.302; QRH p.80; FCTM SI-060 p.332",
+    kind: "measure",
+    goodS: 5,
+    fairS: 8,
+    points: 25,
+  },
+  {
+    id: "red",
+    item: "V/S",
+    value: "OUT OF THE RED, NOT EXCESSIVE",
+    actor: "PF",
+    ref: "PRO-ABN-34 p.302; QRH p.80",
+    kind: "measure",
+    points: 10,
+  },
+  {
+    id: "warnings",
+    item: "STALL, GPWS, WINDSHEAR WARNINGS",
+    value: "RESPECT",
+    actor: "PF",
+    ref: "PRO-ABN-34 p.302; QRH p.80",
+    kind: "measure",
+  },
+  {
+    id: "atc",
+    item: "ATC",
+    value: "NOTIFY",
+    actor: "PM",
+    ref: "PRO-ABN-34 p.302; QRH p.80",
+    kind: "info",
+  },
+  {
+    id: "goAround",
+    item: "GO AROUND (CLIMB RA ON FINAL)",
+    value: "PERFORM",
+    actor: "PF",
+    ref: "PRO-ABN-34 p.302; QRH p.80; FCTM SI-060 p.333",
+    kind: "measure",
+    goodS: 10,
+    fairS: 20,
+    points: 10,
+  },
+  {
+    id: "resume",
+    item: "CLEAR OF CONFLICT",
+    value: "RESUME NORMAL NAVIGATION",
+    actor: "PF",
+    ref: "PRO-ABN-34 p.302; QRH p.80",
+    kind: "info",
+  },
+];
+
+// The TCAS drill's intruder: where it meets the final, from the threshold
+// (NM; at the glideslope's 1,350 to 1,600 ft, above the 900 ft where RAs
+// stop), its crossing angle, speed and vertical speed (a light aircraft
+// crossing the final, not talking to ATC). Estimates.
+const TCAS_CPA_NM: [number, number] = [4.3, 5.0];
+const TCAS_CROSS_DEG: [number, number] = [60, 120];
+const TCAS_SPEED_KT: [number, number] = [100, 130];
+const TCAS_VS_FPM: readonly number[] = [0, 0, 300, -300];
+// It flies a little below the aircraft's path: carrying on meets it, the
+// RA flown promptly keeps the TCAS's 300 ft from it.
+const TCAS_BELOW_FT: [number, number] = [30, 70];
+// A surprise TCAS needs the aircraft to join the final this far beyond the
+// meeting point (sim/failures/tcas.ts puts the intruder on its line about a
+// minute ahead).
+const TCAS_LEAD_NM = 2.2;
+
+export function trafficPlanOf(r: () => number): TrafficPlan {
+  const between = ([lo, hi]: [number, number]) => lo + r() * (hi - lo);
+  return {
+    cpaNm: between(TCAS_CPA_NM),
+    side: r() < 0.5 ? "L" : "R",
+    crossDeg: between(TCAS_CROSS_DEG),
+    speedKt: between(TCAS_SPEED_KT),
+    vsFpm: TCAS_VS_FPM[Math.floor(r() * TCAS_VS_FPM.length)],
+    belowFt: between(TCAS_BELOW_FT),
+  };
+}
+
 export const DRILLS: Record<FailureId, Drill> = {
   WINDSHEAR: {
     id: "WINDSHEAR",
@@ -260,6 +401,19 @@ export const DRILLS: Record<FailureId, Drill> = {
     distractors: ["WINDSHEAR_TOGA", "PULL_UP_TOGA"],
     items: WS_AHEAD_ITEMS,
   },
+  TCAS_RA: {
+    id: "TCAS_RA",
+    title: "TCAS WARNINGS",
+    situation: "Coupled on the ILS, traffic crosses the final at your height: a TA, then a CLIMB RA",
+    ref: "FCOM PRO-ABN-34 p.302 · QRH 34.07A",
+    start: { distNm: 7.5, angleDeg: 0, side: "R", wind: CALM },
+    ceilingFt: null,
+    coreNm: 0,
+    coupled: true,
+    callout: "TCAS_I_HAVE_CONTROL",
+    distractors: ["GO_AROUND_FLAPS", "PULL_UP_TOGA"],
+    items: TCAS_ITEMS,
+  },
 };
 
 // The plan for a drill. W/S AHEAD draws from the seed whether the caution
@@ -272,6 +426,7 @@ export function drillPlan(
 ): FailurePlan {
   const d = DRILLS[id];
   const seed = o.seed ?? 0;
+  if (id === "TCAS_RA") return { id, seed, microburst: null, predictive: false, escalates: true, traffic: trafficPlanOf(rng(seed)) };
   const escalates = id !== "WS_AHEAD" || (o.escalates ?? (o.seed === undefined || rng(seed)() < WS_AHEAD_ESCALATES));
   return planOf(id, seed, d.coreNm, escalates, ils);
 }
@@ -282,6 +437,7 @@ const planOf = (id: FailureId, seed: number, coreNm: number, escalates: boolean,
   microburst: microburstOnFinal(ils, coreNm, escalates ? MICROBURST_LAMBDA : MICROBURST_LAMBDA_LIGHT),
   predictive: id === "WS_AHEAD",
   escalates,
+  traffic: null,
 });
 
 // ---- The surprise ----
@@ -317,8 +473,10 @@ export function surprisePlan(start: GameStart, seed: number, ils: RunwayILS = GA
   const fits: FailureId[] = [];
   if (start.distNm >= coreNm + PREDICTIVE_LEAD_NM) fits.push("WS_AHEAD");
   if (start.distNm >= coreNm + REACTIVE_LEAD_NM) fits.push("WINDSHEAR");
+  if (start.distNm >= TCAS_CPA_NM[1] + TCAS_LEAD_NM) fits.push("TCAS_RA");
   if (fits.length === 0) return null;
   const id = fits[Math.floor(r() * fits.length)];
+  if (id === "TCAS_RA") return { id, seed, microburst: null, predictive: false, escalates: true, traffic: trafficPlanOf(r) };
   const escalates = id !== "WS_AHEAD" || r() < WS_AHEAD_ESCALATES;
   return planOf(id, seed, coreNm, escalates, ils);
 }

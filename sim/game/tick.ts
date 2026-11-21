@@ -1,7 +1,7 @@
 // One step of the flight game, as the screen runs it 60 times a second and
 // the headless tests fly it: the wind (and a failure's microburst), the
 // crew's pushbutton presses, the autoflight, the flight model, the landing
-// recorder and the failure's memory items. Pure: the screen keeps the
+// recorder and the failure's memory items (a TCAS drill's intruder too). Pure: the screen keeps the
 // world in refs and draws it; the tests script the crew.
 import { step } from "../aircraft/integrator";
 import type { AutobrakeMode, AircraftProfile } from "../aircraft/profile";
@@ -107,6 +107,7 @@ export function gameTick(
         taps,
         groundElevM,
         shortOfRunway: record.touchdown !== null && record.touchdown.distM < 0,
+        ils: ctx.ils,
         dt,
       })
     : null;

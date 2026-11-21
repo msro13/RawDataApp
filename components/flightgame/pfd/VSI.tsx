@@ -14,6 +14,9 @@ type Props = {
   live: PfdLiveValue; // the needle and the readout move with its vertical speed
   vsFpm: number; // the readout's value and the colour
   altFt: number; // height above the runway, for the amber thresholds
+  // A TCAS RA's sectors (sim/world/traffic.ts): the vertical speeds to fly
+  // in (green) and to stay out of (red), fpm.
+  raSectors?: { red: [number, number]; green: [number, number] } | null;
   // Zero line and scale ends; a taller PFD lengthens the scale.
   cy?: number;
   y0?: number;
@@ -126,10 +129,49 @@ const Scale = React.memo(function Scale({ k, cy, Y0, Y1, HALF }: { k: number; cy
   );
 });
 
+// A TCAS RA's red and green sectors, as bands beside the scale's marks,
+// under the needle, clear of the figures (FCOM DSC-34-80: the vertical
+// speed scale's red and green areas).
+const SECTOR_X0 = 951;
+const SECTOR_W = 13;
+const RaSectorBands = React.memo(function RaSectorBands({
+  k,
+  cy,
+  HALF,
+  red,
+  green,
+}: {
+  k: number;
+  cy: number;
+  HALF: number;
+  red: [number, number];
+  green: [number, number];
+}) {
+  const band = ([lo, hi]: [number, number], color: string) => {
+    const top = cy - fpmToUnit(hi) * HALF;
+    const bottom = cy - fpmToUnit(lo) * HALF;
+    return <Box k={k} x={SECTOR_X0} y={top} w={SECTOR_W} h={bottom - top} fill={color} />;
+  };
+  return (
+    <>
+      {band(red, COLORS.red)}
+      {band(green, COLORS.green)}
+    </>
+  );
+});
+
 // Redrawn only when the readout or the colour changes.
-export default function VSI({ vsFpm, altFt, ...rest }: Props) {
+export default function VSI({ vsFpm, altFt, raSectors, ...rest }: Props) {
   const readout = Math.abs(vsFpm) >= 200 ? String(Math.min(99, Math.round(Math.abs(vsFpm) / 100))).padStart(2, "0") : undefined;
-  return <Needle {...rest} readoutText={readout} up={vsFpm > 0} color={isAmber(vsFpm, altFt) ? COLORS.amber : COLORS.green} />;
+  return (
+    <Needle
+      {...rest}
+      readoutText={readout}
+      up={vsFpm > 0}
+      color={isAmber(vsFpm, altFt) ? COLORS.amber : COLORS.green}
+      ra={raSectors ?? null}
+    />
+  );
 }
 
 const Needle = React.memo(function Needle({
@@ -141,7 +183,13 @@ const Needle = React.memo(function Needle({
   cy = CY,
   y0: Y0 = 185,
   y1: Y1 = 815,
-}: Omit<Props, "vsFpm" | "altFt"> & { readoutText?: string; up: boolean; color: string }) {
+  ra,
+}: Omit<Props, "vsFpm" | "altFt" | "raSectors"> & {
+  readoutText?: string;
+  up: boolean;
+  color: string;
+  ra: { red: [number, number]; green: [number, number] } | null;
+}) {
   const HALF = Math.min(cy - Y0, Y1 - cy) - END_MARGIN; // ±6,000 fpm
   const needle = useAnimatedStyle(() => {
     const rise = fpmToUnit(live.get().vsFpm) * HALF; // tip above the zero line
@@ -157,6 +205,7 @@ const Needle = React.memo(function Needle({
   return (
     <>
       <Scale k={k} cy={cy} Y0={Y0} Y1={Y1} HALF={HALF} />
+      {ra && <RaSectorBands k={k} cy={cy} HALF={HALF} red={ra.red} green={ra.green} />}
 
       {/* Needle, visible only over the scale. */}
       <View

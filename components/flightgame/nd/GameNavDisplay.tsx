@@ -14,7 +14,9 @@
 // Top left the ground speed, true airspeed and wind, with its arrow; in ARC
 // and ROSE NAV top right the TO waypoint, its bearing, distance and ETA.
 // A windshear the predictive system sees (sim/failures, W/S AHEAD): its
-// icon at a range of 10 NM or less, else "W/S SET RNG 10 NM".
+// icon at a range of 10 NM or less, else "W/S SET RNG 10 NM". The TCAS
+// drill's traffic (sim/world/traffic.ts): its symbol in every mode, with
+// its relative altitude and its climb or descent arrow.
 //
 // The compass, the map and the course pointer are drawn once and turned and
 // slid on the UI thread with the aircraft (the live values, see
@@ -73,6 +75,17 @@ export type NdData = {
   // The windshear the predictive system sees: its true bearing and
   // distance from the aircraft, its radius, and the PFD's alert.
   pws?: { brgDeg: number; distNm: number; radiusNm: number; level: WsAhead | null };
+  // The TCAS's traffic: its bearing from the heading (deg), its distance,
+  // its altitude relative to the aircraft in hundreds of feet, its arrow.
+  traffic?: TrafficShow;
+};
+
+export type TrafficShow = {
+  relBrgDeg: number;
+  distNm: number;
+  relAltHundreds: number;
+  arrow: "UP" | "DOWN" | null;
+  level: "RA" | "TA" | "PROX" | "OTHER";
 };
 
 type Props = {
@@ -414,6 +427,61 @@ const PwsIcon = React.memo(function PwsIcon({
   return <>{parts}</>;
 });
 
+// The TCAS's traffic symbol (FCOM DSC-34-80): a red square for an RA, an
+// amber disc for a TA, a white diamond, filled when proximate; its relative
+// altitude in hundreds of feet above it ("+05") or below it ("-03"), and an
+// arrow beside it when it climbs or descends. Placed from the aircraft at
+// (ax, ay), heading up; drawn upright.
+const TRAFFIC_R = 15;
+const TrafficSymbol = React.memo(function TrafficSymbol({
+  k,
+  ax,
+  ay,
+  s,
+  t,
+}: {
+  k: number;
+  ax: number;
+  ay: number;
+  s: number;
+  t: TrafficShow;
+}) {
+  const p = polar(ax, ay, t.distNm * NM_TO_M * s, t.relBrgDeg);
+  const color = t.level === "RA" ? COLORS.red : t.level === "TA" ? COLORS.amber : C.white;
+  const r = TRAFFIC_R;
+  const symbol =
+    t.level === "RA" ? (
+      <View style={{ position: "absolute", left: (p.x - r * 0.85) * k, top: (p.y - r * 0.85) * k, width: 1.7 * r * k, height: 1.7 * r * k, backgroundColor: color }} />
+    ) : t.level === "TA" ? (
+      <View style={{ position: "absolute", left: (p.x - r) * k, top: (p.y - r) * k, width: 2 * r * k, height: 2 * r * k, borderRadius: r * k, backgroundColor: color }} />
+    ) : t.level === "PROX" ? (
+      <View
+        style={{
+          position: "absolute",
+          left: (p.x - r * 0.7) * k,
+          top: (p.y - r * 0.7) * k,
+          width: 1.4 * r * k,
+          height: 1.4 * r * k,
+          backgroundColor: color,
+          transform: [{ rotate: "45deg" }],
+        }}
+      />
+    ) : (
+      <Diamond k={k} x={p.x} y={p.y} r={r} w={3.5} color={color} />
+    );
+  const above = t.relAltHundreds > 0;
+  const alt = `${above ? "+" : t.relAltHundreds < 0 ? "-" : ""}${String(Math.min(99, Math.abs(t.relAltHundreds))).padStart(2, "0")}`;
+  return (
+    <>
+      {symbol}
+      <Label k={k} x={p.x} y={above ? p.y - r - 18 : p.y + r + 18} align="center" spans={[[alt, color, 28]]} />
+      {t.arrow && (
+        <Label k={k} x={p.x + r + 14} y={p.y} align="center" spans={[[t.arrow === "UP" ? "↑" : "↓", color, 34]]} />
+      )}
+    </>
+  );
+});
+
 // ---- The text ----
 
 function TopLines({
@@ -538,11 +606,12 @@ export default function GameNavDisplay({ width, height, mode, rangeNm, live, dat
 
   const pws = data.pws;
   const pwsIcon = pws !== undefined && rangeNm <= PWS_MAX_RANGE_NM;
+  const traffic = data.traffic;
 
   return (
     <View pointerEvents="none" style={{ width, height, backgroundColor: "#000", overflow: "hidden" }}>
       <View style={{ position: "absolute", left: L.left * k, top: 0, width: w * k, height: h * k }}>
-        {(mode !== "LS" || pwsIcon) && (
+        {(mode !== "LS" || pwsIcon || traffic) && (
           <View style={{ position: "absolute", left: 0, top: MAP_TOP * k, width: w * k, height: (h - MAP_TOP) * k, overflow: "hidden" }}>
             <View style={{ position: "absolute", left: 0, top: -MAP_TOP * k, width: w * k, height: h * k }}>
               {mode !== "LS" && <Rings k={k} cx={cx} cy={cy} R={R} rangeNm={rangeNm} rose={rose} />}
@@ -561,6 +630,7 @@ export default function GameNavDisplay({ width, height, mode, rangeNm, live, dat
                     <PwsIcon k={k} R={R} s={s} brgDeg={pws.brgDeg} distNm={pws.distNm} radiusNm={pws.radiusNm} />
                   </Turning>
                 )}
+                {traffic && <TrafficSymbol k={k} ax={R} ay={R} s={s} t={traffic} />}
               </View>
             </View>
           </View>

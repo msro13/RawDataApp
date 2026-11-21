@@ -4,17 +4,21 @@
 // tests step it the same way (sim/game/tick.ts).
 import { radioHeightOr } from "../aircraft/gear";
 import { DETENT } from "../aircraft/engines";
-import { groundTrack, verticalSpeed } from "../aircraft/kinematics";
+import { groundSpeed, groundTrack, verticalSpeed } from "../aircraft/kinematics";
 import type { AircraftProfile } from "../aircraft/profile";
 import type { AircraftState } from "../aircraft/state";
-import type { WindshearPhrase } from "../aircraft/aural";
+import type { FailurePhrase } from "../aircraft/aural";
 import type { AutoflightState } from "../autoflight/types";
 import { MS_TO_FPM, R2D } from "../units";
 import { microburstAir, microburstAhead } from "../world/microburst";
-import type { AirMotion } from "../world/wind";
+import type { RunwayILS } from "../world/ils";
+import { GAME_ILS } from "../world/runways";
+import type { RaSectors, TrafficPlot } from "../world/traffic";
+import { STILL_AIR, type AirMotion } from "../world/wind";
 import { DRILLS, PRECAUTION_GATE_FT, rng, type PrecautionGate } from "./catalog";
 import { itemsAtOnset, itemsStep, type ItemState, type Vars } from "./check";
 import type { CalloutId, FailureId, FailurePlan, WsAhead } from "./types";
+import { TCAS_RUN_INIT, tcasRunStep, type TcasRun } from "./tcas";
 import { DETECT_INIT, detectStep, F_CLEAR, type WindshearDetect } from "./windshear";
 
 // The chips stay this long after the alert, or until one is tapped
@@ -81,6 +85,8 @@ export type FailureRun = {
   // up, since the alert, and whether in the shear or climbing then.
   flapsStep: { t: number; steps: number; inShear: boolean } | null;
   gearUp: { t: number; climbing: boolean; inShear: boolean } | null;
+  // The TCAS drill: its intruder, TA and RA, and what was done (tcas.ts).
+  tcas: TcasRun | null;
 };
 
 export function failureInit(plan: FailurePlan): FailureRun {
@@ -120,6 +126,7 @@ export function failureInit(plan: FailurePlan): FailureRun {
     tdSinkFpm: null,
     flapsStep: null,
     gearUp: null,
+    tcas: plan.traffic ? TCAS_RUN_INIT : null,
   };
 }
 
@@ -129,7 +136,7 @@ export const failureAlerted = (run: FailureRun | null) => run !== null && (run.o
 
 // The air the failure adds at the aircraft for the next step.
 export function failureAir(plan: FailurePlan, s: AircraftState, groundElevM: number): AirMotion {
-  return microburstAir(plan.microburst, s.x, s.y, -s.z - groundElevM);
+  return plan.microburst ? microburstAir(plan.microburst, s.x, s.y, -s.z - groundElevM) : STILL_AIR;
 }
 
 // What the game gives the failure after a step.
@@ -143,6 +150,7 @@ export type FailureView = {
   taps: readonly CalloutId[]; // chips tapped since the last step
   groundElevM: number;
   shortOfRunway?: boolean; // the wheels met the ground before the threshold
+  ils?: RunwayILS; // the final the TCAS drill's intruder crosses
   dt: number;
 };
 
@@ -151,8 +159,12 @@ export type FailureOut = {
   windshear: boolean; // red WINDSHEAR on the PFD
   wsAhead: WsAhead | null; // W/S AHEAD on the PFD
   pwsIcon: boolean; // the windshear on the ND
-  say: WindshearPhrase[]; // voices to start now
+  say: FailurePhrase[]; // voices to start now
   chips: CalloutId[] | null; // the callout chips on the screen
+  // The TCAS drill: the intruder on the ND, and the RA's sectors on the
+  // PFD's vertical speed scale.
+  traffic: TrafficPlot | null;
+  raSectors: RaSectors | null;
 };
 
 const shuffled = (ids: CalloutId[], seed: number): CalloutId[] => {
@@ -166,9 +178,11 @@ const shuffled = (ids: CalloutId[], seed: number): CalloutId[] => {
 };
 
 export function failureStep(run0: FailureRun, v: FailureView): FailureOut {
+  if (run0.tcas !== null && run0.plan.traffic !== null) return tcasFailureStep(run0, v);
   const { s, af, dt } = v;
   let run: FailureRun = { ...run0, t: run0.t + dt };
-  const say: WindshearPhrase[] = [];
+  const say: FailurePhrase[] = [];
+  const mb = run.plan.microburst!;
   const raFt = radioHeightOr(v.p, s, v.groundElevM);
   const ap = af.ap1 || af.ap2;
   const det = detectStep(
@@ -188,7 +202,7 @@ export function failureStep(run0: FailureRun, v: FailureView): FailureOut {
       windE: s.windE,
       windU: s.windU,
     },
-    run.plan.microburst,
+    mb,
     run.plan.predictive
   );
   run.detect = det.state;
@@ -312,7 +326,7 @@ export function failureStep(run0: FailureRun, v: FailureView): FailureOut {
     }
     run.done = cautionEndOf(run, raFt, since);
   }
-  return { run, windshear: det.windshear, wsAhead: det.pws, pwsIcon: det.pwsIcon, say, chips };
+  return { run, windshear: det.windshear, wsAhead: det.pws, pwsIcon: det.pwsIcon, say, chips, traffic: null, raSectors: null };
 }
 
 // When a caution's debrief is due: after the landing, the go-around's
@@ -359,4 +373,99 @@ function endOf(run: FailureRun, raFt: number, since: number): boolean {
 
 // Where the microburst is from the aircraft (the ND's and the tests').
 export const shearAhead = (run: FailureRun, s: AircraftState) =>
-  microburstAhead(run.plan.microburst, s.x, s.y, groundTrack(s));
+  microburstAhead(run.plan.microburst!, s.x, s.y, groundTrack(s));
+
+// ---- The TCAS drill ----
+
+// After "CLEAR OF CONFLICT", the debrief comes this long after (the
+// go-around's climb under way); a TA with no RA ends this long after the
+// range opens.
+const AFTER_CLEAR_S = 10;
+// At the latest, this long after the TA.
+const TCAS_MAX_RUN_S = 150;
+
+// The TCAS drill's step: the intruder and the TCAS (tcas.ts), the voices,
+// the chips at the TA, the callout, the end of the run.
+function tcasFailureStep(run0: FailureRun, v: FailureView): FailureOut {
+  const { s, af, dt } = v;
+  let run: FailureRun = { ...run0, t: run0.t + dt };
+  const say: FailurePhrase[] = [];
+  const raFt = radioHeightOr(v.p, s, v.groundElevM);
+  const ap = af.ap1 || af.ap2;
+  const vs = verticalSpeed(s);
+  const trk = groundTrack(s);
+  const gs = groundSpeed(s);
+  const o = tcasRunStep(run.tcas!, run.plan.traffic!, {
+    t: run.t,
+    dt,
+    x: s.x,
+    y: s.y,
+    altM: -s.z,
+    vn: Math.cos(trk) * gs,
+    ve: Math.sin(trk) * gs,
+    vu: vs,
+    trackRad: trk,
+    raFt,
+    airborne: !s.onGround,
+    ap,
+    fds: af.fd1 || af.fd2,
+    toga: v.lever >= 1 - DETENT,
+    alphaProt: s.alphaProt,
+    ils: v.ils ?? GAME_ILS,
+  });
+  run.tcas = o.run;
+  if (o.taOnset) say.push("TRAFFIC TRAFFIC");
+  if (o.raOnset) say.push(o.raOnset === "CLIMB" ? "CLIMB CLIMB" : "DESCEND DESCEND");
+  if (o.clearOnset) say.push("CLEAR OF CONFLICT");
+  run.shortOfRunway = run.shortOfRunway || v.shortOfRunway === true;
+  run.crashed = run.crashed || s.crashed || run.shortOfRunway || o.run.collided;
+  run.vsFpm = vs * MS_TO_FPM;
+  // The alert that calls for the memory items: the TA (its callout), then
+  // the RA.
+  if (run.onsetT === null && !run.done && o.run.taT !== null) {
+    const drill = DRILLS.TCAS_RA;
+    run = {
+      ...run,
+      onsetT: run.t,
+      onsetBy: "TCAS_RA",
+      onsetRaFt: raFt,
+      onsetConfig: { flapsLever: s.flapsLever, gearDown: s.gearDown },
+      chips: shuffled([drill.callout, ...drill.distractors], run.plan.seed + Math.round(run.t)),
+    };
+    run.items = itemsAtOnset(drill.items, varsOf(run, v, ap));
+  }
+  let chips: CalloutId[] | null = null;
+  if (run.onsetT !== null && !run.done) {
+    const since = run.t - run.onsetT;
+    const drill = DRILLS.TCAS_RA;
+    if (run.called === null && since <= CHIPS_S) {
+      const call = v.taps[0];
+      if (call !== undefined) {
+        run.called = call;
+        if (call === drill.callout) run.events = [...run.events, `callout:${drill.callout}`];
+      } else chips = run.chips;
+    }
+    if (!s.onGround) run.minRaFt = Math.min(run.minRaFt, raFt);
+    if (run.tdT === null && s.onGround) run.tdT = since;
+    run.items = itemsStep(drill.items, run.items, varsOf(run, v, ap), run.events, since, true);
+    const tc = run.tcas!;
+    const opened = tc.raT === null && tc.taT !== null && !tc.tcas.ta;
+    run.done =
+      run.crashed ||
+      (run.tdT !== null && since - run.tdT >= AFTER_TOUCHDOWN_S) ||
+      (tc.clearT !== null && run.t - tc.clearT >= AFTER_CLEAR_S) ||
+      (opened && since >= AFTER_CLEAR_S) ||
+      since >= TCAS_MAX_RUN_S;
+  }
+  return {
+    run,
+    windshear: false,
+    wsAhead: null,
+    pwsIcon: false,
+    say,
+    chips,
+    traffic: o.plot,
+    raSectors: o.run.sectors,
+  };
+}
+

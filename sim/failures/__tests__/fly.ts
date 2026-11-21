@@ -10,7 +10,15 @@ import { AF_CONTROLS } from "../../autoflight/autoflight";
 import type { Command } from "../../content/schema";
 import { RECORD_INIT } from "../../game/landing";
 import { gameTick, type GameControls, type GameWorld } from "../../game/tick";
-import { gameAutoflight, gameFdCommands, gameStartPlan, gameVappKt, type GameStart } from "../../headless/scenarios";
+import {
+  gameAutoflight,
+  gameCoupledAutoflight,
+  gameCoupledStart,
+  gameFdCommands,
+  gameStartPlan,
+  gameVappKt,
+  type GameStart,
+} from "../../headless/scenarios";
 import { D2R, M_TO_FT, MS_TO_FPM, MS_TO_KT, PHYS, R2D } from "../../units";
 import { tasToCas } from "../../world/atmosphere";
 import { groundElevAt, runwayFrame } from "../../world/ils";
@@ -181,13 +189,16 @@ export function precautionsCrew(
   };
 }
 
+// A drill that starts coupled on the ILS (the TCAS drill) starts so here
+// too, as on the game's screen.
 export function startWorld(
   start: GameStart,
   plan: FailurePlan | null,
   seed = 1
 ): { world: GameWorld; setup: Parameters<typeof gameTick>[4] } {
-  const s = gameStartPlan(start).state;
-  const { af, ctx } = gameAutoflight(start);
+  const coupled = plan !== null && DRILLS[plan.id].coupled === true;
+  const s = coupled ? gameCoupledStart(start) : gameStartPlan(start).state;
+  const { af, ctx } = coupled ? gameCoupledAutoflight(start) : gameAutoflight(start);
   return {
     world: { s, af: { af }, weather: windInit(seed), record: RECORD_INIT, failure: plan ? failureInit(plan) : null },
     setup: { p: P, wind: start.wind ?? CALM, ctx, vappKt: ctx.perf.vappKt },

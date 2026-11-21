@@ -6,15 +6,16 @@
 // drill list on Home or as a surprise chosen on the setup screen.
 import type { Microburst } from "../world/microburst";
 
-export type FailureId = "WINDSHEAR" | "WS_AHEAD";
-export const FAILURE_IDS: readonly FailureId[] = ["WINDSHEAR", "WS_AHEAD"];
+export type FailureId = "WINDSHEAR" | "WS_AHEAD" | "TCAS_RA";
+export const FAILURE_IDS: readonly FailureId[] = ["WINDSHEAR", "WS_AHEAD", "TCAS_RA"];
 export const isFailureId = (v: unknown): v is FailureId => FAILURE_IDS.includes(v as FailureId);
 
 // What will happen on this approach.
 export type FailurePlan = {
   id: FailureId;
   seed: number; // the surprise's draw, kept for the record
-  microburst: Microburst;
+  // The windshear drills' microburst; null for the others.
+  microburst: Microburst | null;
   // The weather radar sees the microburst (a wet one): the predictive
   // windshear system gives W/S AHEAD. A dry one only the FAC's reactive
   // detection catches (the WINDSHEAR drill).
@@ -23,6 +24,23 @@ export type FailurePlan = {
   // warning (a go-around), or a light one that stays a caution (the
   // precautions, then a landing through a light shear).
   escalates: boolean;
+  // The TCAS drill's intruder, crossing the final (null for the others).
+  traffic: TrafficPlan | null;
+};
+
+// Where the TCAS drill's intruder meets the aircraft: on the final course
+// cpaNm from the threshold, belowFt under the height the aircraft will
+// have there,
+// crossing from the left or the right at crossDeg to the course, level or
+// climbing or descending slowly. It is put on its line once the aircraft is
+// established on the localizer (sim/failures/tcas.ts).
+export type TrafficPlan = {
+  cpaNm: number;
+  side: "L" | "R"; // where it comes from, seen inbound
+  crossDeg: number; // its track's angle to the final course
+  speedKt: number; // its ground speed
+  vsFpm: number;
+  belowFt: number;
 };
 
 // The callouts the pilot makes by tapping a chip (decided 18 Nov 2026, the

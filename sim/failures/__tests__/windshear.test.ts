@@ -262,7 +262,7 @@ describe("W/S AHEAD's escalation", () => {
     assert.deepEqual(plans[7], drillPlan("WS_AHEAD", { seed: 8 }));
     const share = plans.filter((p) => p.escalates).length / plans.length;
     assert.ok(share > 0.5 && share < 0.7, `${share}`);
-    for (const p of plans) assert.equal(p.microburst.lambda, p.escalates ? MICROBURST_LAMBDA : MICROBURST_LAMBDA_LIGHT);
+    for (const p of plans) assert.equal(p.microburst!.lambda, p.escalates ? MICROBURST_LAMBDA : MICROBURST_LAMBDA_LIGHT);
     assert.equal(drillPlan("WS_AHEAD").escalates, true);
     assert.equal(drillPlan("WINDSHEAR", { seed: 3 }).escalates, true);
   });
@@ -384,8 +384,14 @@ describe("surprise failures", () => {
       const a = surprisePlan(start, seed);
       assert.deepEqual(a, surprisePlan(start, seed));
       if (!a) continue;
+      if (a.id === "TCAS_RA") {
+        // The TCAS drill's meeting point, with room to join the final first.
+        assert.equal(a.microburst, null);
+        assert.ok(start.distNm >= a.traffic!.cpaNm + 2, `seed ${seed}: TCAS at ${a.traffic!.cpaNm.toFixed(2)} NM, start ${start.distNm} NM`);
+        continue;
+      }
       const coreNm =
-        Math.hypot(a.microburst.x - GAME_ILS.thresholdX_m, a.microburst.y - GAME_ILS.thresholdY_m) / NM_TO_M;
+        Math.hypot(a.microburst!.x - GAME_ILS.thresholdX_m, a.microburst!.y - GAME_ILS.thresholdY_m) / NM_TO_M;
       assert.ok(start.distNm >= coreNm + 1.2, `seed ${seed}: core ${coreNm.toFixed(2)} NM, start ${start.distNm} NM`);
       assert.equal(a.predictive, a.id === "WS_AHEAD");
     }
@@ -395,6 +401,7 @@ describe("surprise failures", () => {
     const none = plans.filter((p) => p === null).length / plans.length;
     assert.ok(none > 0.15 && none < 0.35, `${none}`);
     assert.ok(plans.some((p) => p?.id === "WINDSHEAR") && plans.some((p) => p?.id === "WS_AHEAD"));
+    assert.ok(plans.some((p) => p?.id === "TCAS_RA"));
     assert.equal(surprisePlan({ distNm: 2, angleDeg: 0, side: "R" }, 3), null);
   });
   it("draw from a seeded generator", () => {
