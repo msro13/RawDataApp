@@ -5,11 +5,13 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { HOME, SPACING } from "@/components/flightgame/theme";
 
-export default function AccountSheet({ onDone, skipLabel }: { onDone: () => void; skipLabel: string }) {
+import type { AccountSheetProps } from "./AccountSheet.types";
+
+export default function AccountSheet({ onDone, skipLabel }: AccountSheetProps) {
   return (
     <View style={styles.root}>
       <Text style={styles.lead}>Accounts are on iPhone and iPad for now. Everything you do here stays on this device.</Text>
-      <Pressable onPress={onDone} accessibilityRole="button" style={styles.button}>
+      <Pressable onPress={() => onDone(null)} accessibilityRole="button" style={styles.button}>
         <Text style={styles.buttonText}>{skipLabel}</Text>
       </Pressable>
     </View>
