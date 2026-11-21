@@ -21,9 +21,6 @@ export type WindshieldCanvasProps = {
   weather: OutsideWeather;
   topInset: number;
   sill?: Sill;
-  // WebGL 2 even where WebGPU is had: the app's web view (OutsideCanvas),
-  // where WebGPU drew a black windshield on an iPhone (TestFlight 3.0 (37)).
-  webgl?: boolean;
 };
 
 // The 3D view's pixels a CSS pixel, at most; the 2D scene's.
@@ -49,7 +46,7 @@ function forceWebGL(): boolean {
 
 const full = { position: "absolute", left: 0, top: 0, display: "block", pointerEvents: "none" } as const;
 
-export default function WindshieldCanvas({ width, height, poseAt, weather, topInset, sill, webgl = false }: WindshieldCanvasProps) {
+export default function WindshieldCanvas({ width, height, poseAt, weather, topInset, sill }: WindshieldCanvasProps) {
   const glRef = useRef<HTMLCanvasElement | null>(null);
   const edgeRef = useRef<HTMLCanvasElement | null>(null);
   const flatRef = useRef<HTMLCanvasElement | null>(null);
@@ -71,7 +68,7 @@ export default function WindshieldCanvas({ width, height, poseAt, weather, topIn
     const toFlat = () => {
       if (!gone) setFlat(true);
     };
-    Windshield3D.create(canvas, { terrain: VRMM_TERRAIN, forceWebGL: webgl || forceWebGL(), onLost: toFlat }).then((v) => {
+    Windshield3D.create(canvas, { terrain: VRMM_TERRAIN, forceWebGL: forceWebGL(), onLost: toFlat }).then((v) => {
       if (gone) return v.dispose();
       view = v;
       engine.current = v;
@@ -84,7 +81,7 @@ export default function WindshieldCanvas({ width, height, poseAt, weather, topIn
       view?.dispose();
       engine.current = null;
     };
-  }, [flat, webgl]);
+  }, [flat]);
 
   useEffect(() => {
     const e = engine.current;
