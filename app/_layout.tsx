@@ -5,6 +5,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 import AccountProvider from "@/components/account/AccountProvider";
 import { HOME } from "@/components/flightgame/theme";
+import RankingSync from "@/components/ranking/RankingSync";
 
 // Always dark (decided 13 Nov 2026, the user): on a phone the whole app,
 // native headers, alerts, menus and the keyboard included, whatever the
@@ -29,6 +30,8 @@ export default function RootLayout() {
   // clock on TestFlight 1.5.0). Light everywhere: the app is always dark.
   return (
     <AccountProvider>
+    {/* The Challenge's best, sent to the ranking while signed in. */}
+    <RankingSync />
     <GestureHandlerRootView style={{ flex: 1 }}>
       <ThemeProvider value={THEME}>
       <Stack screenOptions={{ headerShown: false }}>
@@ -36,10 +39,11 @@ export default function RootLayout() {
         {/* The tester's first launch, then the dashboard sliding up as a sheet. */}
         <Stack.Screen name="onboarding" options={{ statusBarStyle: "light", gestureEnabled: false, animation: "fade" }} />
         <Stack.Screen name="(tabs)" options={{ statusBarStyle: "light", animation: "slide_from_bottom", gestureEnabled: false }} />
-        {/* Modal sheets over the tabs: Setup (three steps, then the approach), Profile, Statistics, and a logged approach's debrief. */}
+        {/* Modal sheets over the tabs: Setup (three steps, then the approach), Profile, Statistics, the Challenge's ranking, and a logged approach's debrief. */}
         <Stack.Screen name="setup" options={{ presentation: "modal", statusBarStyle: "light" }} />
         <Stack.Screen name="profile" options={{ presentation: "modal", statusBarStyle: "light" }} />
         <Stack.Screen name="statistics" options={{ presentation: "modal", statusBarStyle: "light" }} />
+        <Stack.Screen name="ranking" options={{ presentation: "modal", statusBarStyle: "light" }} />
         <Stack.Screen name="memoryitems" options={{ presentation: "modal", statusBarStyle: "light" }} />
         <Stack.Screen name="debrief" options={{ presentation: "modal", statusBarStyle: "light" }} />
         {/* Signing in from Profile, a modal (the onboarding shows the same sheet itself). */}

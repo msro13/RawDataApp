@@ -1,0 +1,223 @@
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { useFocusEffect, useRouter } from "expo-router";
+
+import { useAccount } from "@/components/account/useAccount";
+import { landingHistoryStore } from "@/components/flightgame/landing/historyStore";
+import { HOME, SPACING } from "@/components/flightgame/theme";
+import { fetchRanking, rankingAvailable } from "@/components/ranking/api";
+import { bestRanked, formatG, ordinal, type RankingBoard, type RankingEntry } from "@/components/ranking/ranking";
+import { syncRanking } from "@/components/ranking/sync";
+import { Card, Row, SectionLabel } from "@/components/tester/Cards";
+import Sheet from "@/components/tester/Sheet";
+import { useTesterProfile } from "@/components/tester/store";
+
+const MEDAL = [HOME.gold, HOME.silver, HOME.bronze];
+
+const day = (at: string) => {
+  const d = new Date(at);
+  return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+};
+
+function EntryRow({ e, first }: { e: RankingEntry; first: boolean }) {
+  return (
+    <Row
+      first={first}
+      icon={e.position <= 3 ? "emoji-events" : e.me ? "person" : "flight-land"}
+      tint={e.position <= 3 ? MEDAL[e.position - 1] : e.me ? HOME.accent : HOME.field}
+      title={`${e.position}. ${e.name}${e.me ? " (you)" : ""}`}
+      detail={[day(e.landedAt), e.score === null ? null : `Score ${e.score}`].filter(Boolean).join(" · ")}
+      value={formatG(e.g)}
+    />
+  );
+}
+
+// The Challenge's ranking, a modal sheet from Home's tile and the
+// Challenge's report (decided 21 Nov 2026, the user): every signed-in
+// pilot's best Challenge landing, the softest touchdown first, under the
+// pilot's own place. Anyone may look; signing in (iPhone and iPad) puts
+// the pilot on it. Opening it sends this device's best if the server has
+// yet to hear of it, then loads the board.
+export default function RankingScreen() {
+  const router = useRouter();
+  const account = useAccount();
+  const name = useTesterProfile()?.username ?? null;
+  const localBest = bestRanked(landingHistoryStore.use() ?? []);
+  const [board, setBoard] = useState<RankingBoard | null>(null);
+  const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
+  // Clerk hands a new getToken each render: the latest is used, not watched.
+  const getToken = useRef(account.getToken);
+  useEffect(() => {
+    getToken.current = account.getToken;
+  });
+  const { userId, signedIn } = account;
+
+  const load = useCallback(async () => {
+    if (!rankingAvailable()) return;
+    setState((s) => (s === "ready" ? s : "loading"));
+    const token = () => getToken.current();
+    try {
+      await syncRanking({ userId, name, getToken: token });
+      setBoard(await fetchRanking(userId ? token : null));
+      setState("ready");
+    } catch {
+      setState("failed");
+    }
+  }, [userId, name]);
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load])
+  );
+
+  const done = (
+    <Pressable onPress={() => router.back()} hitSlop={10} accessibilityRole="button" style={styles.done}>
+      <Text style={styles.doneText}>Done</Text>
+    </Pressable>
+  );
+  const flyChallenge = () => router.push({ pathname: "/flightgame/play", params: { mode: "landing" } });
+  const me = board?.me ?? null;
+  const meShown = !!me && board!.entries.some((e) => e.me);
+
+  // The pilot's place, or what it takes to have one.
+  let you: React.ReactNode;
+  if (me) {
+    you = (
+      <View style={styles.summary}>
+        {[
+          { value: ordinal(me.position), label: `of ${board!.total}` },
+          { value: formatG(me.g), label: "Your best" },
+        ].map((x) => (
+          <View key={x.label} style={styles.stat}>
+            <Text style={styles.statValue}>{x.value}</Text>
+            <Text style={styles.statLabel}>{x.label}</Text>
+          </View>
+        ))}
+      </View>
+    );
+  } else if (signedIn) {
+    you = (
+      <Card>
+        <Row
+          first
+          icon="emoji-events"
+          tint={HOME.red}
+          title={localBest ? `Your best: ${formatG(localBest.rankingG)}` : "Fly the Challenge"}
+          detail={localBest ? "It goes on the ranking as soon as the server takes it." : "Your softest touchdown goes on the ranking."}
+          onPress={flyChallenge}
+        />
+      </Card>
+    );
+  } else if (account.available) {
+    you = (
+      <Card>
+        <Row
+          first
+          icon="person"
+          title="Sign in to be ranked"
+          detail="With Apple or Google. Your username is the name others see."
+          onPress={() => router.push("/account")}
+        />
+      </Card>
+    );
+  } else {
+    you = (
+      <Card>
+        <Row first icon="phone-iphone" title="Ranked on iPhone and iPad" detail="Pilots signed in on an iPhone or iPad are ranked; here you can look." />
+      </Card>
+    );
+  }
+
+  return (
+    <View style={styles.fill}>
+      <Sheet title="Ranking" modal right={done}>
+        <Text style={styles.lead}>{"The Challenge's softest touchdowns: each pilot's best landing, the lowest load factor first."}</Text>
+        {!rankingAvailable() ? (
+          <Card>
+            <Row first icon="schedule" title="The ranking opens soon" detail="This version of the app is not connected to it yet." />
+          </Card>
+        ) : (
+          <>
+            {you}
+            <SectionLabel>Challenge</SectionLabel>
+            {state === "loading" && !board ? (
+              <ActivityIndicator color={HOME.text2} style={styles.spinner} />
+            ) : state === "failed" && !board ? (
+              <Card>
+                <Row first icon="wifi-off" tint={HOME.orange} title="The ranking did not load" detail="Check the connection, then tap to try again." onPress={() => void load()} />
+              </Card>
+            ) : board && board.entries.length === 0 ? (
+              <Card>
+                <Row first icon="flight-land" title="No one yet" detail="Be the first: fly the Challenge." onPress={flyChallenge} />
+              </Card>
+            ) : board ? (
+              <Card>
+                {board.entries.map((e, i) => (
+                  <EntryRow key={`${e.position}-${e.name}`} e={e} first={i === 0} />
+                ))}
+                {me && !meShown ? <EntryRow e={me} first={false} /> : null}
+              </Card>
+            ) : null}
+            <Text style={styles.rules}>
+              A landing counts with no crash, bounce or tail strike, on the runway, flown until its report. Of two as soft, the one
+              ranked first is the one that got there first.
+            </Text>
+          </>
+        )}
+      </Sheet>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  fill: {
+    flex: 1,
+  },
+  done: {
+    minHeight: 44,
+    justifyContent: "center",
+    paddingHorizontal: SPACING.sm,
+  },
+  doneText: {
+    color: HOME.accent,
+    fontSize: 17,
+    fontWeight: "600",
+  },
+  lead: {
+    color: HOME.text2,
+    fontSize: 15,
+    lineHeight: 20,
+  },
+  summary: {
+    flexDirection: "row",
+    gap: SPACING.md,
+  },
+  stat: {
+    flex: 1,
+    alignItems: "center",
+    paddingVertical: SPACING.md,
+    borderRadius: HOME.cardRadius,
+    borderCurve: "continuous",
+    backgroundColor: HOME.card,
+  },
+  statValue: {
+    color: HOME.text,
+    fontSize: 26,
+    fontWeight: "700",
+    fontVariant: ["tabular-nums"],
+  },
+  statLabel: {
+    color: HOME.text2,
+    fontSize: 13,
+    marginTop: 2,
+  },
+  spinner: {
+    marginVertical: SPACING.lg,
+  },
+  rules: {
+    color: HOME.text2,
+    fontSize: 13,
+    lineHeight: 18,
+    paddingHorizontal: SPACING.sm,
+  },
+});

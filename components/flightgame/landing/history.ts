@@ -13,6 +13,11 @@ export type LandingEntry = {
   title: string; // "3 NM, 20° from the right"; "Challenge"
   detail: string; // "Calm · no turbulence · no ceiling"
   report: LandingReport;
+  // The Challenge's figure for the ranking, its touchdown's load factor
+  // (sim/game/landing.ts, rankingCheck): null when the landing does not
+  // count; absent on the approaches and on Challenges flown before the
+  // ranking (21 Nov 2026), which kept no figure.
+  rankingG?: number | null;
 };
 
 // The newest this many are kept (about 1 kB each).
@@ -42,7 +47,9 @@ function parseEntry(o: unknown): LandingEntry | null {
   const e = o as Record<string, unknown>;
   const report = parseReport(e.report);
   if (!report || !isText(e.id) || !isText(e.at) || (e.kind !== "approach" && e.kind !== "challenge")) return null;
-  return { id: e.id, at: e.at, kind: e.kind, title: isText(e.title) ? e.title : "", detail: isText(e.detail) ? e.detail : "", report };
+  const entry: LandingEntry = { id: e.id, at: e.at, kind: e.kind, title: isText(e.title) ? e.title : "", detail: isText(e.detail) ? e.detail : "", report };
+  if (e.kind === "challenge" && (e.rankingG === null || (isNumber(e.rankingG) && e.rankingG >= 1))) entry.rankingG = e.rankingG;
+  return entry;
 }
 
 // The saved text's landings, or null when it does not read; a landing that

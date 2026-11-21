@@ -5,9 +5,11 @@
 // Nov 2026); the Worker checks Clerk's session tokens against the
 // instance's public keys (CLERK_ISSUER, a var). Its one secret, set on the
 // Worker and never in the repo: CLERK_SECRET_KEY (sk_…, Clerk's Backend
-// API: the user's email and name, and deleting the user).
+// API: the user's email and name, and deleting the user). The Challenge's
+// ranking is server/ranking.
 import { handleAuth, type AuthConfig } from "../auth/handlers";
 import { fromD1, type D1Like } from "../db";
+import { handleRanking } from "../ranking/handlers";
 
 export type Env = {
   DB: D1Like;
@@ -30,6 +32,8 @@ export default {
       return json(200, { ok: true, clerkIssuer: !!env.CLERK_ISSUER, clerkSecret: !!env.CLERK_SECRET_KEY });
     }
     if (!env.CLERK_ISSUER) return json(503, { error: "not_configured", message: "The server has no Clerk instance yet" });
-    return (await handleAuth(request, fromD1(env.DB), authConfig(env))) ?? json(404, { error: "not_found" });
+    const db = fromD1(env.DB);
+    const cfg = authConfig(env);
+    return (await handleRanking(request, db, cfg)) ?? (await handleAuth(request, db, cfg)) ?? json(404, { error: "not_found" });
   },
 };
