@@ -1,7 +1,9 @@
 // The server, as a Cloudflare Worker in the user's account (decided 12 Nov
 // 2026, the user: a Worker rather than Expo's API routes), with the beta
 // database bound as `DB`: no Cloudflare token anywhere. Deployed from
-// server/worker/wrangler.jsonc. People sign in through Clerk (decided 18
+// server/worker/wrangler.jsonc (`wrangler deploy`), at
+// https://raw-data-api.raw-data-flight.workers.dev since 21 Nov 2026
+// (components/account/config.ts). People sign in through Clerk (decided 18
 // Nov 2026); the Worker checks Clerk's session tokens against the
 // instance's public keys (CLERK_ISSUER, a var). Its one secret, set on the
 // Worker and never in the repo: CLERK_SECRET_KEY (sk_…, Clerk's Backend
