@@ -14,6 +14,7 @@
 // Signing in is optional: everyone starts anonymous, by device; an account
 // keeps the progress across reinstalls and devices. iOS only, so far.
 import type { Db } from "../db";
+import { BadRequest, failure, json, readJson, text } from "../http";
 import { AuthError, clerkUserOf, deleteClerkUser, fetchClerkUser, type ClerkConfig } from "./clerk";
 
 export type AuthConfig = ClerkConfig & { now?: () => Date };
@@ -26,38 +27,7 @@ export type AccountView = {
   createdAt: string;
 };
 
-const MAX_BODY = 16 * 1024;
 const DEVICE_ID = /^[A-Za-z0-9-]{1,128}$/;
-
-const json = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
-const failure = (status: number, code: string, message: string) => json(status, { error: code, message });
-
-class BadRequest extends Error {}
-
-function text(v: unknown, field: string, max: number, required: true): string;
-function text(v: unknown, field: string, max: number, required?: false): string | null;
-function text(v: unknown, field: string, max: number, required = false): string | null {
-  if (v === undefined || v === null || v === "") {
-    if (required) throw new BadRequest(`${field} is required`);
-    return null;
-  }
-  if (typeof v !== "string" || v.length > max) throw new BadRequest(`${field} must be text of at most ${max} characters`);
-  return v.trim() || null;
-}
-
-async function readJson(request: Request): Promise<Record<string, unknown>> {
-  const raw = await request.text();
-  if (raw.length > MAX_BODY) throw new BadRequest("The request is too large");
-  let body: unknown;
-  try {
-    body = JSON.parse(raw);
-  } catch {
-    throw new BadRequest("The request is not JSON");
-  }
-  if (typeof body !== "object" || body === null || Array.isArray(body)) throw new BadRequest("The request must be a JSON object");
-  return body as Record<string, unknown>;
-}
 
 type AccountRow = {
   id: string;
@@ -75,12 +45,9 @@ const view = (r: AccountRow): AccountView => ({
 });
 const ACCOUNT_COLUMNS = "id, email, given_name, family_name, created_at";
 
-async function linkAccount(request: Request, db: Db, cfg: AuthConfig): Promise<Response> {
-  const userId = await clerkUserOf(request, cfg, cfg.now?.());
-  const body = await readJson(request);
-  const deviceId = text(body.deviceId, "deviceId", 128);
-  if (deviceId !== null && !DEVICE_ID.test(deviceId)) throw new BadRequest("deviceId is not a device ID");
-
+// The Clerk user's account, made the first time (the ranking makes it too,
+// should the link at sign-in have failed).
+export async function ensureAccount(db: Db, cfg: AuthConfig, userId: string): Promise<AccountRow> {
   const now = (cfg.now?.() ?? new Date()).toISOString();
   // Best effort: without the secret key, or if Clerk is slow, the account
   // is made without its email and name, and gets them at the next link.
@@ -99,6 +66,16 @@ async function linkAccount(request: Request, db: Db, cfg: AuthConfig): Promise<R
   );
   const account = await db.first<AccountRow>(`SELECT ${ACCOUNT_COLUMNS} FROM accounts WHERE clerk_user_id = ?`, [userId]);
   if (!account) throw new Error("The account was not saved");
+  return account;
+}
+
+async function linkAccount(request: Request, db: Db, cfg: AuthConfig): Promise<Response> {
+  const userId = await clerkUserOf(request, cfg, cfg.now?.());
+  const body = await readJson(request);
+  const deviceId = text(body.deviceId, "deviceId", 128);
+  if (deviceId !== null && !DEVICE_ID.test(deviceId)) throw new BadRequest("deviceId is not a device ID");
+  const account = await ensureAccount(db, cfg, userId);
+  const now = (cfg.now?.() ?? new Date()).toISOString();
 
   // This device's results join the account, unless the device already
   // belongs to another one (someone else signed in on it before): those
@@ -132,7 +109,7 @@ async function deleteAccount(request: Request, db: Db, cfg: AuthConfig): Promise
   if (!cfg.secretKey) return failure(503, "not_configured", "The server cannot delete accounts yet");
   const gone = await deleteClerkUser(cfg, userId).catch(() => false);
   if (!gone) return failure(502, "clerk_failed", "The account could not be deleted; try again");
-  await db.run("DELETE FROM accounts WHERE clerk_user_id = ?", [userId]); // its devices and their results follow
+  await db.run("DELETE FROM accounts WHERE clerk_user_id = ?", [userId]); // its devices, their results and its ranking follow
   return json(200, { deleted: true });
 }
 

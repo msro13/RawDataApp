@@ -12,6 +12,7 @@ import { failureHistoryStore } from "@/components/flightgame/failures/historySto
 import { DEFAULT_CHOICES, startParams, type SetupChoices } from "@/components/flightgame/setup/choices";
 import { savedChoices, saveChoices } from "@/components/flightgame/setup/saved";
 import ApproachCard from "@/components/home/ApproachCard";
+import { bestRanked, formatG } from "@/components/ranking/ranking";
 import DetentSheet from "@/components/home/DetentSheet";
 import { QUIZ_LENGTH } from "@/components/tasksharing/deck";
 import { pct } from "@/components/tasksharing/history";
@@ -28,7 +29,8 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
 // drawn on its card and flown in one tap, the two short games (a landing,
 // the Task Sharing quiz) side by side, Statistics and Flight phases under
 // them (18 Nov 2026, the user), the Memory items drills (the failures,
-// 18 Nov 2026), then the procedures and the feedback.
+// 18 Nov 2026) beside the Challenge's ranking (21 Nov 2026), then the
+// procedures and the feedback.
 // A sheet over the airport, dragged between three heights, its cards in
 // Flighty's colours (18 Nov 2026, the user).
 export default function HomeTab() {
@@ -39,7 +41,9 @@ export default function HomeTab() {
   const practices = runs.length - quizzes.length;
   const bestQuiz = quizzes.length ? Math.max(...quizzes.map(pct)) : null;
   const landingBest = landingBestStore.use();
-  const landings = historySummary(landingHistoryStore.use() ?? []);
+  const landingHistory = landingHistoryStore.use() ?? [];
+  const landings = historySummary(landingHistory);
+  const rankedBest = bestRanked(landingHistory);
   const debriefs = failureHistoryStore.use() ?? [];
   const [saved, setSaved] = useState<SetupChoices | null>(null);
   // Setup may have changed the choices meanwhile.
@@ -129,6 +133,13 @@ export default function HomeTab() {
               : "Windshear on the approach: act from memory"
           }
           onPress={() => router.push("/memoryitems")}
+        />
+        <Tile
+          icon="leaderboard"
+          look={HOME_CARD.ranking}
+          title="Ranking"
+          detail={rankedBest ? `Your softest ${formatG(rankedBest.rankingG)}` : "The Challenge's softest touchdowns"}
+          onPress={() => router.push("/ranking")}
         />
       </Tiles>
 
