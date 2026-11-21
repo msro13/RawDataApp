@@ -3,7 +3,8 @@
 // first line (after the user's screenshot of a dark app, 12 Nov 2026).
 // It scrolls inside the sheet and keeps clear of the floating tab bar.
 // `modal`: the same page in a modal sheet (Profile), which brings its own
-// rounded edge.
+// rounded edge. `fill`: the content grows to the sheet's height, so a child
+// with flex can place things down it (the sign-in sheet's buttons).
 import React from "react";
 import { Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -17,11 +18,13 @@ export default function Sheet({
   title,
   right,
   modal,
+  fill,
   children,
 }: {
   title: string;
   right?: React.ReactNode;
   modal?: boolean;
+  fill?: boolean;
   children: React.ReactNode;
 }) {
   const insets = useSafeAreaInsets();
@@ -36,7 +39,7 @@ export default function Sheet({
           automaticallyAdjustKeyboardInsets
           keyboardDismissMode="interactive"
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + (modal ? SPACING.xl : TAB_BAR_ROOM) }]}>
+          contentContainerStyle={[styles.content, fill && styles.fill, { paddingBottom: insets.bottom + (modal ? SPACING.xl : TAB_BAR_ROOM) }]}>
           <SheetHeader title={title} right={hydrated ? right : null} />
           {hydrated ? children : null}
         </ScrollView>
@@ -94,6 +97,9 @@ const styles = StyleSheet.create({
     width: "100%",
     maxWidth: 720,
     alignSelf: "center",
+  },
+  fill: {
+    flexGrow: 1,
   },
   header: {
     flexDirection: "row",

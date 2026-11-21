@@ -103,7 +103,7 @@ export default function ProfileScreen() {
             first
             icon="account-circle"
             title="Sign in"
-            detail="Optional: keeps your progress across reinstalls and devices. Apple, Google or email."
+            detail="Optional: keeps your progress across reinstalls and devices. Apple or Google."
             onPress={() => router.push("/account")}
           />
         </Card>

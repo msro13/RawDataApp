@@ -1,16 +1,15 @@
 // The beta tester's profile, made by the onboarding (app/onboarding.tsx)
-// and kept on the device: the username they want, the aircraft they fly
-// now and their seat. Nothing leaves the phone yet (decided 12 Nov 2026,
-// the user: the Cloudflare server is not reachable, so a seamless
-// onboarding for testers instead).
+// and kept on the device: their username, the aircraft they fly now and
+// their seat (decided 12 Nov 2026, the user).
 //
-// The onboarding can be skipped, and it asks for no PIN (decided 20 Nov
-// 2026, the user: a Skip button straight to Home, and no PIN). Skipped, the
-// username is DEFAULT_USERNAME unless a usable one was typed, and the
-// aircraft and the seat stay unanswered (null) until Profile sets them:
-// nothing the tester did not choose is recorded as their answer (the design
-// critique of 14 Nov 2026). Profiles saved before then carried a salted
-// hash of a 4-digit PIN, kept for accounts that never came: it is left out
+// The onboarding asks nothing (21 Nov 2026, the user): the username is the
+// first name of the Apple or Google account signed in with
+// (usernameFromName), else DEFAULT_USERNAME (Skip, Not now, or no name); it
+// and the aircraft and the seat are changed in Profile. Unanswered, the
+// aircraft and the seat stay null: nothing the tester did not choose is
+// recorded as their answer (the design critique of 14 Nov 2026). It asks
+// for no PIN (20 Nov 2026): profiles saved before then carried a salted
+// hash of a 4-digit PIN, kept for accounts that never came; it is left out
 // when read, and the store writes the profile again without it (store.ts).
 
 export const AIRCRAFT = ["A320", "A330", "A340", "A350", "A380", "None", "Others"] as const;
@@ -57,10 +56,12 @@ export function newProfile(input: ProfileInput, now = new Date()): TesterProfile
   };
 }
 
-// The onboarding skipped wherever the tester is in it: what they have
-// answered, and the default name for a username that cannot be used.
-export function skippedProfile(input: ProfileInput, now = new Date()): TesterProfile {
-  return newProfile({ ...input, username: usernameProblem(input.username) === null ? input.username : DEFAULT_USERNAME }, now);
+// A username from the first name an Apple or Google account gives: its
+// letters, without accents, at most USERNAME_MAX of them; DEFAULT_USERNAME
+// when that leaves fewer than USERNAME_MIN (or there is no name).
+export function usernameFromName(name: string | null | undefined): string {
+  const letters = (name ?? "").normalize("NFD").replace(/[^A-Za-z]/g, "").slice(0, USERNAME_MAX);
+  return letters.length >= USERNAME_MIN ? letters : DEFAULT_USERNAME;
 }
 
 const oneOf = <T extends string>(list: readonly T[], v: unknown): v is T => typeof v === "string" && (list as readonly string[]).includes(v);
