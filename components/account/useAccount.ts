@@ -5,8 +5,10 @@ const ANONYMOUS: Account = {
   available: false,
   loaded: true,
   signedIn: false,
+  userId: null,
   email: null,
   name: null,
+  getToken: async () => null,
   signOut: async () => {},
   deleteAccount: async () => {},
 };
