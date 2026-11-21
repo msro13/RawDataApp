@@ -11,16 +11,20 @@ import React, { useEffect, useState } from "react";
 import { View } from "react-native";
 
 import type { PfdLive } from "@/components/flightgame/pfd/live";
+import { GAME_ILS } from "@/sim/world/runways";
 
 import OutsideCanvas from "./OutsideCanvas";
 import { SEND_MS } from "./poseTrack";
 import type { OutsidePose } from "./scene";
 import type { OutsideViewProps } from "./OutsideView.web";
 
+// The game's runway's height: the PFD's altitude is above the sea.
+const RUNWAY_FT = GAME_ILS.thresholdElevation_m / 0.3048;
+
 const poseOf = (v: PfdLive): OutsidePose => ({
   northM: v.northM,
   eastM: v.eastM,
-  heightFt: v.altFt,
+  heightFt: v.altFt - RUNWAY_FT, // above the runway, as the view's frame
   eyeFt: v.eyeFt >= 0 ? v.eyeFt : undefined,
   headingDeg: v.headingDeg,
   pitchDeg: v.pitchDeg,

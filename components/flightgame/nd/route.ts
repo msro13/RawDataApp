@@ -6,7 +6,8 @@
 // point. The TO waypoint is the first one the aircraft is not yet abeam of.
 import type { AircraftState } from "@/sim/aircraft/state";
 import { D2R, M_TO_FT, NM_TO_M, PHYS, R2D } from "@/sim/units";
-import { defaultILS, runwayFrame, type RunwayILS } from "@/sim/world/ils";
+import { runwayFrame, type RunwayILS } from "@/sim/world/ils";
+import { GAME_ILS } from "@/sim/world/runways";
 
 export type GroundPt = { n: number; e: number }; // metres north and east
 
@@ -44,7 +45,7 @@ const glideslopeNm = (ils: RunwayILS, altFt: number) =>
 // The route from the start state; joinNm is where it joins the localizer
 // (the start's distance on final; established, the start itself) and gsKt
 // the ground speed of the turn onto it.
-export function ndRoute(s0: AircraftState, joinNm: number | undefined, gsKt: number, runwayId: string, ils: RunwayILS = defaultILS): NdRoute {
+export function ndRoute(s0: AircraftState, joinNm: number | undefined, gsKt: number, runwayId: string, ils: RunwayILS = GAME_ILS): NdRoute {
   const start = { n: s0.x, e: s0.y };
   const { along_m, cross_m } = runwayFrame(s0, ils);
   const startOut = along_m / NM_TO_M;
@@ -113,7 +114,7 @@ export type ToWaypoint = { id: string; brgDeg: number; distNm: number };
 
 // The TO waypoint: the first the aircraft is not yet abeam of, with its
 // bearing and distance from the aircraft; none past the threshold.
-export function toWaypoint(route: NdRoute, s: AircraftState, ils: RunwayILS = defaultILS): ToWaypoint | undefined {
+export function toWaypoint(route: NdRoute, s: AircraftState, ils: RunwayILS = GAME_ILS): ToWaypoint | undefined {
   const outNm = runwayFrame(s, ils).along_m / NM_TO_M;
   const wp = route.waypoints.find((w) => w.outNm < outNm);
   if (!wp) return undefined;

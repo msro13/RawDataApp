@@ -5,6 +5,8 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { radioHeightOr } from "../../aircraft/gear";
+import { GAME_ILS } from "../../world/runways";
+import { groundElevAt } from "../../world/ils";
 import { step } from "../../aircraft/integrator";
 import { A320CEO_CFM56 as P } from "../../aircraft/profiles/a320ceo-cfm56";
 import type { AircraftState } from "../../aircraft/state";
@@ -44,6 +46,10 @@ type Fly = {
 // and on the runway, autobrake LO. Or a go-around: TOGA and the flaps a
 // step up, then the AP in SRS, the gear up with a positive climb and the
 // levers to CL at LVR CLB.
+// The ground under the aircraft (Malé's terrain, flat at the threshold
+// under the approach and the runway).
+const groundOf = (s: AircraftState) => groundElevAt(GAME_ILS, s.x, s.y);
+
 function fly(o: Fly) {
   const start: GameStart = { distNm: o.distNm, angleDeg: 0, side: "R", wind: CALM };
   const plan = gameStartPlan(start);
@@ -59,7 +65,7 @@ function fly(o: Fly) {
   let flareT: number | null = null;
   let out: AutoflightOutput = { af };
   for (let t = 0; t < (o.seconds ?? 240); t += DT) {
-    const ra = radioHeightOr(P, s, 0);
+    const ra = radioHeightOr(P, s, groundOf(s));
     let lever = o.athr === false ? (o.lever ?? P.leverCl) : P.leverCl;
     let stickY = 0;
     if (o.goAroundAtFt !== undefined && !ga && !s.onGround && ra <= o.goAroundAtFt) {
@@ -80,7 +86,7 @@ function fly(o: Fly) {
     out = autoflightStep(P, af, s, { lever, stickX: 0, stickY }, ctx, DT);
     af = out.af;
     const prev = s;
-    s = step(P, s, { stickX: 0, stickY, thrust: lever, flapsLever: flaps, gearDown: gear, ap: out.ap, athr: out.athr }, DT, { groundElevM: 0 });
+    s = step(P, s, { stickX: 0, stickY, thrust: lever, flapsLever: flaps, gearDown: gear, ap: out.ap, athr: out.athr }, DT, { groundElevM: groundOf(s) });
     r = approachStep(r, prev, s, out, DT, c);
     if (r.due) break;
   }
@@ -199,7 +205,7 @@ describe("approach debrief: flown", () => {
     assert.ok(ga.fromFt <= 200 && ga.fromFt > 190, `from ${ga.fromFt} ft`);
     assert.ok(ga.lowestFt < ga.fromFt && ga.lowestFt > 100, `lowest ${ga.lowestFt} ft`);
     assert.ok(ga.captured);
-    assert.ok(-s.z * 3.28084 > 2500, "near the go-around altitude");
+    assert.ok(-s.z * 3.28084 > 2500, "near the go-around altitude (3,000 ft)");
     assert.equal(facts!.landing, null);
     const d = debriefOf(facts!);
     assert.equal(d.headline, "Go-around at the minimum");

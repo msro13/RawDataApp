@@ -41,7 +41,7 @@ import {
 import { Box, Poly, Seg } from "@/components/flightgame/pfd/prims";
 import { type GameStart, type GameStartPlan } from "@/sim/headless/scenarios";
 import { D2R, KT_TO_MS, M_TO_FT, MS_TO_KT, NM_TO_M, PHYS, R2D } from "@/sim/units";
-import { defaultILS } from "@/sim/world/ils";
+import { GAME_ILS } from "@/sim/world/runways";
 
 type Props = {
   width: number;
@@ -107,7 +107,7 @@ type Route = {
 // gameStartPlan): u is the distance out from the threshold along the final
 // approach course. Built along the track, then turned heading up.
 function planRoute(start: GameStart, plan: GameStartPlan, runwayId: string, gsInterceptNm: number): Route {
-  const ils = defaultILS;
+  const ils = GAME_ILS;
   const theta = start.angleDeg * D2R;
   const lead = plan.leadNm;
   const joinNm = plan.joinNm;

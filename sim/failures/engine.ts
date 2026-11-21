@@ -11,7 +11,8 @@ import type { FailurePhrase } from "../aircraft/aural";
 import type { AutoflightState } from "../autoflight/types";
 import { MS_TO_FPM, R2D } from "../units";
 import { microburstAir, microburstAhead } from "../world/microburst";
-import { defaultILS, type RunwayILS } from "../world/ils";
+import type { RunwayILS } from "../world/ils";
+import { GAME_ILS } from "../world/runways";
 import type { RaSectors, TrafficPlot } from "../world/traffic";
 import { STILL_AIR, type AirMotion } from "../world/wind";
 import { DRILLS, PRECAUTION_GATE_FT, rng, type PrecautionGate } from "./catalog";
@@ -410,7 +411,7 @@ function tcasFailureStep(run0: FailureRun, v: FailureView): FailureOut {
     fds: af.fd1 || af.fd2,
     toga: v.lever >= 1 - DETENT,
     alphaProt: s.alphaProt,
-    ils: v.ils ?? defaultILS,
+    ils: v.ils ?? GAME_ILS,
   });
   run.tcas = o.run;
   if (o.taOnset) say.push("TRAFFIC TRAFFIC");

@@ -14,7 +14,7 @@ import { AF_CONTROLS } from "../../autoflight/autoflight";
 import type { Command } from "../../content/schema";
 import { efisFdCommands } from "../../headless/scenarios";
 import { MS_TO_FPM, NM_TO_M, R2D } from "../../units";
-import { defaultILS } from "../../world/ils";
+import { GAME_ILS } from "../../world/runways";
 import {
   modifiedTauS,
   raSectors,
@@ -141,12 +141,12 @@ describe("TCAS logic", () => {
 describe("the TCAS drill's intruder", () => {
   it("is put on its line only once established, the meeting about a minute ahead", () => {
     const plan = drillPlan("TCAS_RA", { seed: 7 }).traffic!;
-    const c = defaultILS.runwayCourseRad;
+    const c = GAME_ILS.runwayCourseRad;
     const at = (distNm: number, crossM = 0) => ({
       t: 0,
       dt: 1 / 60,
-      x: defaultILS.thresholdX_m - Math.cos(c) * distNm * NM_TO_M - Math.sin(c) * crossM,
-      y: defaultILS.thresholdY_m - Math.sin(c) * distNm * NM_TO_M + Math.cos(c) * crossM,
+      x: GAME_ILS.thresholdX_m - Math.cos(c) * distNm * NM_TO_M - Math.sin(c) * crossM,
+      y: GAME_ILS.thresholdY_m - Math.sin(c) * distNm * NM_TO_M + Math.cos(c) * crossM,
       altM: 700,
       vn: Math.cos(c) * 75,
       ve: Math.sin(c) * 75,
@@ -158,7 +158,7 @@ describe("the TCAS drill's intruder", () => {
       fds: true,
       toga: false,
       alphaProt: false,
-      ils: defaultILS,
+      ils: GAME_ILS,
     });
     const lead = (TCAS_LEAD_S * 75) / NM_TO_M;
     assert.equal(placeIntruder(plan, at(plan.cpaNm + lead + 0.5)), null);

@@ -24,6 +24,9 @@ export interface Scenario {
   // The weather, and the seed of its gusts and turbulence; still air if absent.
   wind?: WindSetting;
   seed?: number;
+  // The ground's height under a point north and east (the runway's
+  // terrain: runways.ts); at sea level if absent.
+  ground?: (northM: number, eastM: number) => number;
   // Called after every step; emits the scenario's events.
   observe?: (t: number, s: AircraftState, emit: Emit) => void;
 }
@@ -79,11 +82,12 @@ export function runScenario(sc: Scenario, { sampleEveryS = 0.5 } = {}): RunResul
   let weather = windInit(sc.seed ?? 1);
   clock.run(steps, (dt, t) => {
     const inputs = sc.pilot(t, s);
-    let env: Env = SEA_LEVEL;
+    const groundElevM = sc.ground ? sc.ground(s.x, s.y) : 0;
+    let env: Env = groundElevM === 0 ? SEA_LEVEL : { groundElevM };
     if (sc.wind) {
-      const w = windAt(sc.wind, weather, s, dt);
+      const w = windAt(sc.wind, weather, s, dt, groundElevM);
       weather = w.state;
-      env = { groundElevM: 0, wind: w.air };
+      env = { groundElevM, wind: w.air };
     }
     s = step(sc.profile, s, inputs, dt, env);
     const now = t + dt;
