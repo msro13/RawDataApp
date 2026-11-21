@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { DEFAULT_USERNAME, newProfile, parseProfile, profileText, seatLine, skippedProfile, usernameProblem } from "../tester/profile";
+import { DEFAULT_USERNAME, newProfile, parseProfile, profileText, seatLine, usernameFromName, usernameProblem } from "../tester/profile";
 
 const INPUT = { username: "  ana.pilot ", aircraft: "A320", role: "FO" } as const;
 const NOW = new Date("2026-11-20T09:00:00Z");
@@ -29,26 +29,28 @@ describe("the tester profile", () => {
     assert.throws(() => newProfile({ ...INPUT, username: "a" }));
   });
 
-  it("skipped: what is answered so far, the rest unanswered, Pilot for a username that cannot be used", () => {
-    // From the welcome screen: nothing answered.
-    assert.deepEqual(skippedProfile({ username: "", aircraft: null, role: null }, NOW), {
+  it("takes the username from the account's first name, else Pilot", () => {
+    assert.equal(usernameFromName("Miguel"), "Miguel");
+    assert.equal(usernameFromName("José"), "Jose");
+    assert.equal(usernameFromName("Anne-Marie"), "AnneMarie");
+    assert.equal(usernameFromName("Al"), DEFAULT_USERNAME); // too short
+    assert.equal(usernameFromName("李"), DEFAULT_USERNAME); // no Latin letters
+    assert.equal(usernameFromName(null), DEFAULT_USERNAME);
+    assert.equal(usernameFromName(""), DEFAULT_USERNAME);
+    assert.equal(usernameFromName("Bartholomewmaximilian Long"), "BartholomewmaximilianLong".slice(0, 20));
+    for (const n of ["Miguel", "José", "Anne-Marie", "Al", null, "Bartholomewmaximilian Long"]) assert.equal(usernameProblem(usernameFromName(n)), null, String(n));
+    // A profile with no answers: what Skip and Not now give.
+    assert.deepEqual(newProfile({ username: usernameFromName(null), aircraft: null, role: null }, NOW), {
       v: 1,
       username: DEFAULT_USERNAME,
       aircraft: null,
       role: null,
       createdAt: NOW.toISOString(),
     });
-    // Half-typed: still the default.
-    assert.equal(skippedProfile({ username: "an", aircraft: null, role: null }, NOW).username, DEFAULT_USERNAME);
-    // From the last question, the username and the aircraft given.
-    const p = skippedProfile({ username: "ana.pilot", aircraft: "A350", role: null }, NOW);
-    assert.equal(p.username, "ana.pilot");
-    assert.equal(p.aircraft, "A350");
-    assert.equal(p.role, null);
   });
 
   it("round-trips through its saved text, and reads anything else as none", () => {
-    for (const p of [newProfile(INPUT), skippedProfile({ username: "", aircraft: null, role: null })]) {
+    for (const p of [newProfile(INPUT), newProfile({ username: DEFAULT_USERNAME, aircraft: null, role: null })]) {
       assert.deepEqual(parseProfile(profileText(p)), p);
       assert.equal(profileText(parseProfile(profileText(p))), profileText(p));
     }

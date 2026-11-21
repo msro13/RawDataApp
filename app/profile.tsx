@@ -1,7 +1,9 @@
 import React, { useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import Constants from "expo-constants";
 import { useRouter } from "expo-router";
+
+import { useAccount } from "@/components/account/useAccount";
 
 import { STICK_SENSITIVITIES, type StickSensitivity } from "@/components/flightgame/controls/sensitivity";
 import { DEFAULT_CHOICES } from "@/components/flightgame/setup/choices";
@@ -26,6 +28,7 @@ const AIRCRAFT_LABEL = (a: Aircraft) => (a === "None" ? "None right now" : a ===
 export default function ProfileScreen() {
   const router = useRouter();
   const profile = useTesterProfile();
+  const account = useAccount();
   const [sens, setSens] = useState<StickSensitivity>(() => (savedChoices() ?? DEFAULT_CHOICES).sens);
   const done = (
     <Pressable onPress={() => router.back()} hitSlop={10} accessibilityRole="button" style={styles.done}>
@@ -74,6 +77,37 @@ export default function ProfileScreen() {
         }}
         labelOf={(v) => STICK_SENSITIVITIES.find((s) => s.value === v)?.label ?? v}
       />
+
+      {account.available && <SectionLabel>Account</SectionLabel>}
+      {account.available && account.signedIn ? (
+        <Card>
+          <Row first icon="account-circle" tint={HOME.green} title={account.name ?? "Signed in"} detail={account.email ?? undefined} />
+          <Row icon="logout" tint="#8E8E93" title="Sign out" onPress={() => void account.signOut()} />
+          <Row
+            destructive
+            icon="delete"
+            title="Delete account"
+            onPress={() =>
+              confirmAction(
+                "Delete your account?",
+                "Your account and the results saved with it are deleted for good. What is on this iPhone stays.",
+                "Delete",
+                () => void account.deleteAccount().catch((e: Error) => Alert.alert("Not deleted", e.message))
+              )
+            }
+          />
+        </Card>
+      ) : account.available ? (
+        <Card>
+          <Row
+            first
+            icon="account-circle"
+            title="Sign in"
+            detail="Optional: keeps your progress across reinstalls and devices. Apple or Google."
+            onPress={() => router.push("/account")}
+          />
+        </Card>
+      ) : null}
 
       <SectionLabel>About</SectionLabel>
       <Card>

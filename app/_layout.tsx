@@ -3,6 +3,7 @@ import { DarkTheme, Stack, ThemeProvider } from "expo-router";
 import { Appearance, Platform } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
+import AccountProvider from "@/components/account/AccountProvider";
 import { HOME } from "@/components/flightgame/theme";
 
 // Always dark (decided 13 Nov 2026, the user): on a phone the whole app,
@@ -27,6 +28,7 @@ export default function RootLayout() {
   // StatusBar component did not hide it on iOS 26 (the game showed the
   // clock on TestFlight 1.5.0). Light everywhere: the app is always dark.
   return (
+    <AccountProvider>
     <GestureHandlerRootView style={{ flex: 1 }}>
       <ThemeProvider value={THEME}>
       <Stack screenOptions={{ headerShown: false }}>
@@ -40,6 +42,8 @@ export default function RootLayout() {
         <Stack.Screen name="statistics" options={{ presentation: "modal", statusBarStyle: "light" }} />
         <Stack.Screen name="memoryitems" options={{ presentation: "modal", statusBarStyle: "light" }} />
         <Stack.Screen name="debrief" options={{ presentation: "modal", statusBarStyle: "light" }} />
+        {/* Signing in from Profile, a modal (the onboarding shows the same sheet itself). */}
+        <Stack.Screen name="account" options={{ presentation: "modal", statusBarStyle: "light" }} />
         <Stack.Screen name="tasksharing" />
         {/* The game, full screen over whatever opened it: the tabs, Setup, a
             debrief, the Memory items sheet. As a plain screen it was shown
@@ -53,5 +57,6 @@ export default function RootLayout() {
       </Stack>
       </ThemeProvider>
     </GestureHandlerRootView>
+    </AccountProvider>
   );
 }
