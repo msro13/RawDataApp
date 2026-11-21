@@ -1,26 +1,24 @@
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import { Pressable, StyleSheet, Text } from "react-native";
 
 import AccountSheet from "@/components/account/AccountSheet";
 import { HOME, SPACING } from "@/components/flightgame/theme";
 import Sheet from "@/components/tester/Sheet";
 
-// Signing in (decided 18 Nov 2026, the user: Clerk, iPhone and iPad only,
-// never required): a modal sheet from Profile, and the onboarding's last
-// page (`?from=onboarding`), where skipping goes on to the dashboard.
+// Signing in from Profile (decided 18 Nov 2026, the user: Clerk, iPhone and
+// iPad only, never required), a modal sheet. The onboarding shows the same
+// sheet itself after its welcome (components/tester/Onboarding.tsx).
 export default function AccountRoute() {
   const router = useRouter();
-  const { from } = useLocalSearchParams<{ from?: string }>();
-  const onboarding = from === "onboarding";
-  const done = () => (onboarding ? router.replace("/home") : router.back());
-  const close = onboarding ? null : (
+  const done = () => router.back();
+  const close = (
     <Pressable onPress={done} hitSlop={10} accessibilityRole="button" style={styles.close}>
       <Text style={styles.closeText}>Cancel</Text>
     </Pressable>
   );
   return (
-    <Sheet title="Account" modal={!onboarding} right={close}>
-      <AccountSheet onDone={done} skipLabel={onboarding ? "Continue without account" : "Not now"} />
+    <Sheet title="Account" modal fill right={close}>
+      <AccountSheet onDone={done} skipLabel="Not now" />
     </Sheet>
   );
 }

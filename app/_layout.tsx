@@ -42,15 +42,8 @@ export default function RootLayout() {
         <Stack.Screen name="statistics" options={{ presentation: "modal", statusBarStyle: "light" }} />
         <Stack.Screen name="memoryitems" options={{ presentation: "modal", statusBarStyle: "light" }} />
         <Stack.Screen name="debrief" options={{ presentation: "modal", statusBarStyle: "light" }} />
-        {/* Signing in: a modal from Profile, or the onboarding's optional last page. */}
-        <Stack.Screen
-          name="account"
-          options={({ route }) =>
-            (route.params as { from?: string } | undefined)?.from === "onboarding"
-              ? { statusBarStyle: "light", gestureEnabled: false, animation: "fade" }
-              : { presentation: "modal", statusBarStyle: "light" }
-          }
-        />
+        {/* Signing in from Profile, a modal (the onboarding shows the same sheet itself). */}
+        <Stack.Screen name="account" options={{ presentation: "modal", statusBarStyle: "light" }} />
         <Stack.Screen name="tasksharing" />
         {/* The game, full screen over whatever opened it: the tabs, Setup, a
             debrief, the Memory items sheet. As a plain screen it was shown
