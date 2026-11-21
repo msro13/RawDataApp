@@ -37,5 +37,5 @@ export default function OutsideCanvas({
     (track.current ??= new PoseTrack()).push(pose, poseT, performance.now());
   }, [pose, poseT]);
   const poseAt = useCallback((): OutsidePose => track.current?.at(performance.now()) ?? latest.current, []);
-  return <WindshieldCanvas width={width} height={height} poseAt={poseAt} weather={weather} topInset={topInset} sill={sill} />;
+  return <WindshieldCanvas width={width} height={height} poseAt={poseAt} weather={weather} topInset={topInset} sill={sill} webgl />;
 }
