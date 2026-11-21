@@ -5,9 +5,7 @@ import {
   BackHandler,
   LayoutChangeEvent,
   Platform,
-  Pressable,
   StyleSheet,
-  Text,
   View,
   type ViewStyle,
 } from "react-native";
@@ -16,10 +14,8 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import Animated, {
   SlideInLeft,
   SlideInRight,
-  SlideInUp,
   SlideOutLeft,
   SlideOutRight,
-  SlideOutUp,
   useSharedValue,
 } from "react-native-reanimated";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
@@ -52,7 +48,8 @@ import {
   type FcuKnob,
   type FcuPresets,
 } from "@/components/flightgame/fcu/display";
-import FcuPanel, { FCU_H } from "@/components/flightgame/fcu/FcuPanel";
+import GlareshieldFcu, { GlareshieldStrip } from "@/components/flightgame/fcu/GlareshieldFcu";
+import { GS_CAP, GS_MAX_SHARE, gsScale, partWidth, STRIP_PAD, stripHeight } from "@/components/flightgame/fcu/glareshield";
 import EfisPanel from "@/components/flightgame/nd/EfisPanel";
 import GameNavDisplay, {
   ND_DEFAULT_RANGE,
@@ -63,7 +60,7 @@ import GameNavDisplay, {
 } from "@/components/flightgame/nd/GameNavDisplay";
 import { ndRoute, toWaypoint, type NdRoute } from "@/components/flightgame/nd/route";
 import OutsideView from "@/components/flightgame/outside/OutsideView";
-import { SHOULDER, sillDepth, sillFall, type Sill } from "@/components/flightgame/outside/sill";
+import { SHOULDER, shoulderReach, sillDepth, sillFall, type Sill } from "@/components/flightgame/outside/sill";
 import SwipeHint, { Notice } from "@/components/flightgame/SwipeHint";
 import { noteSwipeHintShown, noteSwiped, swipeHintDue } from "@/components/flightgame/hints";
 import { whereShort } from "@/components/flightgame/setup/describe";
@@ -112,7 +109,7 @@ import {
 } from "@/sim/game/approach";
 import { autoflightData, dhFlag, pfdData, pfdLive, type FmaMemory } from "@/components/flightgame/pfd/pfdData";
 import { useGameSound } from "@/components/flightgame/sound/useGameSound";
-import { COLORS, UI } from "@/components/flightgame/theme";
+import { COLORS } from "@/components/flightgame/theme";
 import { flightPathAngle, groundSpeed, verticalSpeed } from "@/sim/aircraft/kinematics";
 import type { AutobrakeMode } from "@/sim/aircraft/profile";
 import { A320CEO_CFM56 } from "@/sim/aircraft/profiles/a320ceo-cfm56";
@@ -307,10 +304,15 @@ const HINT_AFTER_MS = 1500;
 const HINT_FOR_MS = 5000;
 const HINT_BACK_FOR_MS = 5000;
 const NOTICE_GAP = 6; // under the bar
-// The FCU over the windshield: its gap under the bar and over the
-// glareshield and the screen's sides, and its slide.
-const FCU_GAP = 6;
-const FCU_SLIDE_MS = 220;
+// The FCU on the glareshield (fcu/glareshield.ts; decided 21 Nov 2026, the
+// user, from three sketches: "A, Airbus glareshield"), never over the
+// windshield. Portrait: whole, on a strip under the windshield's edge, the
+// displays lower by the strip and the pedestal shorter by it; it keeps
+// GS_SIDE clear of the screen's sides. Landscape: its halves either side of
+// the PFD, GS_GAP from it and the screen's sides, on the strip across the
+// top of the side plates, the controls lower by it.
+const GS_SIDE = 12;
+const GS_GAP = 8;
 // Reset and close end the approach. In flight each asks first (decided 14
 // Nov 2026, from the design critique: the two sit side by side and a slip
 // of the thumb ended the approach); on the ground and after a crash they
@@ -554,14 +556,9 @@ export default function FlightGameScreen() {
   const dhSinceRef = useRef<number | null>(null);
   const overspeedRef = useRef<OverspeedLimit | null>(null);
   const timeRef = useRef(0);
-  // The FCU (fcu/; decided 20 Nov 2026, the user): open over the
-  // windshield or not, its altitude knob's steps, and the values its knobs
-  // pre-select, shown in its windows until they lapse (fcu/display.ts).
-  const [fcuOpen, setFcuOpen] = useState(false);
-  const onFcuToggle = useCallback(() => {
-    detent();
-    setFcuOpen((v) => !v);
-  }, []);
+  // The FCU (fcu/; decided 20 Nov 2026, the user): its altitude knob's
+  // steps, and the values its knobs pre-select, shown in its windows until
+  // they lapse (fcu/display.ts).
   const [altStep, setAltStep] = useState<100 | 1000>(100);
   const [presets, setPresets] = useState<FcuPresets>({});
   const presetsRef = useRef<FcuPresets>({});
@@ -1148,10 +1145,25 @@ export default function FlightGameScreen() {
   // the width (smaller in a short window).
   const pStripH = Math.round(clamp(H * PAD_STRIP_SHARE, 64, 84));
   const pWin = Math.round(H * PAD_VIEW_SHARE);
-  const pD = Math.max(0, Math.floor(Math.min(W / 2, H - pWin - pStripH - H * PAD_PED_MIN)));
   const winH = phone ? winPart + gain : pWin;
   const bandH = phone ? Math.round(cockpitH * PFD_SHARE) - baseH : pStripH; // the ECAM strip's
-  const pedH = phone ? cockpitH - baseH - bandH : H - pWin - pD - pStripH;
+  // The FCU's scale (points a design unit) and its strip's height. In
+  // portrait the panel is no wider than the glareshield's level part and
+  // the first of its shoulders, where the edge is still under the strip's
+  // padding (on a phone; over an iPad's pair the edge runs level nearly
+  // across), so the windshield never cuts its corners.
+  const gsCap = tablet ? GS_CAP.tablet : GS_CAP.phone;
+  const gsPadH = STRIP_PAD.top + STRIP_PAD.bottom;
+  const pK = phone ? pfdFrame(W, baseH - winPart, baseH - winPart + bandH).k : 0;
+  const pGsW = phone
+    ? pK > 0
+      ? Math.min(W - 2 * GS_SIDE, 2 * (PFD_SILL.flat + shoulderReach((STRIP_PAD.top - 1) / pK, SHOULDER.portrait)) * pK)
+      : 0
+    : W * 0.62;
+  const pGsS = isLandscape ? 0 : gsScale("all", pGsW, H * GS_MAX_SHARE.portrait - gsPadH, gsCap);
+  const pGsH = stripHeight(pGsS);
+  const pD = Math.max(0, Math.floor(Math.min(W / 2, H - pWin - pStripH - pGsH - H * PAD_PED_MIN)));
+  const pedH = phone ? cockpitH - baseH - bandH - pGsH : H - pWin - pD - pStripH - pGsH;
   // The view above the displays' row, which sits lower by the home
   // indicator's inset less its reserve.
   const viewH = top + barH + winH + bottom - reserve;
@@ -1171,9 +1183,14 @@ export default function FlightGameScreen() {
   const lRowW = (pair ? 2 : 1) * lS;
   const lY0 = lBottom - lStripH - lPfdH; // the displays' top
   const lX0 = Math.round(insets.left + (W - lRowW) / 2);
-  const lCtop = Math.round(lY0 + (PFD_SILL.bottom * lS) / 1000);
-  const lCH = lBottom - lCtop;
+  const lCtop = Math.round(lY0 + (PFD_SILL.bottom * lS) / 1000); // the edge's foot
   const lSideW = Math.floor((W - lRowW) / 2);
+  // The FCU's halves on the strip across the side plates' tops, the larger
+  // (left) half fitting its plate; the controls start under the strip.
+  const lGsS = isLandscape ? gsScale("left", lSideW - 2 * GS_GAP, layout.h * GS_MAX_SHARE.landscape - gsPadH, gsCap) : 0;
+  const lGsH = stripHeight(lGsS);
+  const lCt = lCtop + lGsH; // the controls' top
+  const lCH = lBottom - lCt;
   const lColW = Math.floor((lSideW - PAD) / 3);
   const lThrW = lSideW - LAND_TILT_W - 2 * PAD;
   // iPad landscape: the right column's levers, at their own height, and the
@@ -1192,8 +1209,9 @@ export default function FlightGameScreen() {
   const rowW = (pair ? 2 : 1) * pfdW;
   const pfdLayoutH = phone ? pfdH + bandH : wideL ? lS : undefined;
   const frame = pfdFrame(pfdW, pfdH, pfdLayoutH);
-  // The row's top and left on the screen (portrait: in the safe area's width).
-  const boxTop = isLandscape ? lY0 : viewH;
+  // The row's top and left on the screen (portrait: in the safe area's width,
+  // under the FCU's strip).
+  const boxTop = isLandscape ? lY0 : viewH + pGsH;
   const boxLeft = isLandscape ? lX0 : Math.round((W - rowW) / 2);
   const viewW = isLandscape ? layout.w : W; // the windshield's canvas
   // The glareshield's edge over the row (PFD_SILL, outside/sill.ts): level
@@ -1201,7 +1219,9 @@ export default function FlightGameScreen() {
   // shoulders, gentle in portrait; in landscape they come down to the
   // controls' top. The canvas reaches down to its deepest point.
   const sillK = frame.k;
-  const sillY = boxTop + PFD_SILL.crown * sillK;
+  // The windshield's edge stays where it was without the strip, the strip
+  // lying under it over the displays' top.
+  const sillY = boxTop - pGsH + PFD_SILL.crown * sillK;
   const sillCx = pair ? boxLeft + rowW / 2 : boxLeft + frame.left + 500 * sillK;
   const sillFlat = pair ? Math.max(0, rowW / 2 - PAIR_FALL_INSET * sillK) : PFD_SILL.flat * sillK;
   const sillDrop = (isLandscape ? PFD_SILL.bottom - PFD_SILL.crown : PORTRAIT_DROP) * sillK;
@@ -1217,16 +1237,6 @@ export default function FlightGameScreen() {
     [sillY, sillCx, sillFlat, sillK, sillDrop, isLandscape]
   );
   const viewCanvasH = Math.ceil(sillY + sillDepth(viewW, sill));
-  // The FCU, when open: over the windshield from under the bar down to the
-  // glareshield, as wide as its proportions let it be there, centred over
-  // the displays (in phone landscape, clear of the stick's panel on the
-  // windshield's right).
-  const fcuTop = insets.top + barH + FCU_GAP;
-  const fcuMinX = isLandscape ? insets.left + LAND_GAP : FCU_GAP;
-  const fcuMaxX = isLandscape ? (!tablet && !tiltOn ? lX0 + lRowW : layout.w - insets.right - LAND_GAP) : W - FCU_GAP;
-  const fcuW = Math.floor(Math.max(0, Math.min(fcuMaxX - fcuMinX, ((sillY - FCU_GAP - fcuTop) * 1000) / FCU_H)));
-  const fcuLeft = Math.round(clamp((isLandscape ? lX0 + lRowW / 2 : boxLeft + rowW / 2) - fcuW / 2, fcuMinX, fcuMaxX - fcuW));
-
   // The game's buttons in the bar over the windshield's sky; the page dots
   // between them on a phone.
   const btn = tablet ? BAR_BUTTON_TABLET : BAR_BUTTON;
@@ -1248,46 +1258,44 @@ export default function FlightGameScreen() {
   // The dots at the screen's centre, between two sides of equal width: the
   // left one empty (the runway and the wind were there until 18 Nov 2026,
   // when the user crossed them out on a screenshot).
-  // On the bar's left (empty since the runway and the wind left it), the
-  // FCU's: it drops the FCU down over the windshield, and lifts it again.
-  const fcuToggle = (
-    <BarCapsule height={btn}>
-      <Pressable
-        onPress={onFcuToggle}
-        hitSlop={6}
-        accessibilityRole="button"
-        accessibilityLabel={fcuOpen ? "Close the FCU" : "Open the FCU"}
-        accessibilityState={{ expanded: fcuOpen }}
-        style={[styles.fcuToggle, { paddingHorizontal: btn * 0.4 }]}
-      >
-        <Text allowFontScaling={false} style={[styles.fcuToggleText, { fontSize: btn * 0.42 }]}>
-          {fcuOpen ? "FCU ▴" : "FCU ▾"}
-        </Text>
-      </Pressable>
-    </BarCapsule>
+  // The FCU on the glareshield: whole in portrait, centred under the
+  // windshield's edge; in landscape its halves either side of the PFD.
+  const fcuShown = fcuView(hud.af, presets, hud.t);
+  const fcuPanel = (part: "all" | "left" | "right", scale: number) => (
+    <GlareshieldFcu
+      part={part}
+      s={scale}
+      view={fcuShown}
+      altStep={altStep}
+      onAltStep={setAltStep}
+      onTurn={onFcuTurn}
+      onPush={onFcuPush}
+      onPull={onFcuPull}
+      onPress={onFcuPress}
+    />
   );
-  const fcu =
-    fcuOpen && fcuW > 0 ? (
-      <Animated.View
-        entering={SlideInUp.duration(FCU_SLIDE_MS)}
-        exiting={SlideOutUp.duration(FCU_SLIDE_MS)}
-        style={[styles.at, { left: fcuLeft, top: fcuTop }]}
-      >
-        <FcuPanel
-          width={fcuW}
-          view={fcuView(hud.af, presets, hud.t)}
-          altStep={altStep}
-          onAltStep={setAltStep}
-          onTurn={onFcuTurn}
-          onPush={onFcuPush}
-          onPull={onFcuPull}
-          onPress={onFcuPress}
-        />
-      </Animated.View>
+  const gsPortrait =
+    pGsH > 0 ? (
+      <GlareshieldStrip style={{ left: 0, top: sillY, width: W, height: pGsH }}>
+        <View style={[styles.at, { left: Math.round(sillCx - (partWidth("all") * pGsS) / 2), top: STRIP_PAD.top }]}>{fcuPanel("all", pGsS)}</View>
+      </GlareshieldStrip>
+    ) : null;
+  const gsLandscape =
+    lGsH > 0 ? (
+      <>
+        <GlareshieldStrip style={{ left: 0, top: lCtop, width: lX0, height: lGsH }}>
+          <View style={[styles.at, { left: Math.round(lX0 - GS_GAP - partWidth("left") * lGsS), top: STRIP_PAD.top }]}>
+            {fcuPanel("left", lGsS)}
+          </View>
+        </GlareshieldStrip>
+        <GlareshieldStrip style={{ left: lX0 + lRowW, top: lCtop, right: 0, height: lGsH }}>
+          <View style={[styles.at, { left: GS_GAP, top: STRIP_PAD.top }]}>{fcuPanel("right", lGsS)}</View>
+        </GlareshieldStrip>
+      </>
     ) : null;
   const bar = (
     <View style={[styles.bar, { height: barH }]}>
-      <View style={styles.barSide}>{fcuToggle}</View>
+      <View style={styles.barSide} />
       {dots && <BarCapsule height={btn}>{dots}</BarCapsule>}
       <View style={[styles.barSide, styles.barEnd]}>{buttons}</View>
     </View>
@@ -1394,11 +1402,11 @@ export default function FlightGameScreen() {
   // edge's fall over its narrower top lines: a few rounds settle it, either
   // side of where it settles; the lower of the last two is kept.
   const ndLeft = boxLeft + (pair ? pfdW : 0);
-  const ndUnder = Math.ceil(sillY - boxTop) + 3;
+  const ndUnder = Math.ceil(sillY + pGsH - boxTop) + 3;
   const ndTopFor = (top: number) => {
     const kNd = Math.max(0, Math.min(pfdW / 1000, (pfdH - efisH - top) / 820));
     const text = (pfdW - 1000 * kNd) / 2 + ND_TEXT_INSET * kNd;
-    return ndUnder + Math.ceil(Math.max(sillFall(ndLeft + text, sill), sillFall(ndLeft + pfdW - text, sill)));
+    return ndUnder + Math.ceil(Math.max(0, sillFall(ndLeft + text, sill) - pGsH, sillFall(ndLeft + pfdW - text, sill) - pGsH));
   };
   let ndTop = ndUnder;
   for (let i = 0; i < 6; i++) ndTop = ndTopFor(ndTop);
@@ -1476,12 +1484,12 @@ export default function FlightGameScreen() {
   // the windshield and its bar over them.
   const portrait = (
     <View style={styles.column}>
-      <View style={{ height: viewH }} />
+      <View style={{ height: viewH + pGsH }} />
       <View style={[styles.rowCentre, { height: pfdH }]}>{displays}</View>
       {pedestal}
+      {gsPortrait}
       {view}
       {barOver}
-      {fcu}
       <View pointerEvents="none" style={[styles.notice, { top: top + barH + NOTICE_GAP }]}>
         {notice}
       </View>
@@ -1492,7 +1500,7 @@ export default function FlightGameScreen() {
   // either side under the windshield, the windshield and its bar over all.
   const landscape = (
     <View style={styles.fill}>
-      <View style={[styles.plate, styles.divider, { top: lCtop }]}>
+      <View style={[styles.plate, { top: lCt }]}>
         <View pointerEvents="none" style={[styles.shade, SHADE]} />
       </View>
       <View style={[styles.at, { left: lX0, top: lY0 }]}>
@@ -1501,7 +1509,7 @@ export default function FlightGameScreen() {
           <EcamStrip width={lRowW - 2 * BEZEL} height={lStripH - 2 * BEZEL} data={hud.panel} gearLights memos={false} onAutobrake={onAutobrake} />
         </View>
       </View>
-      <View style={[styles.at, styles.row, { left: insets.left, top: lCtop, width: lSideW, height: lCH }]}>
+      <View style={[styles.at, styles.row, { left: insets.left, top: lCt, width: lSideW, height: lCH }]}>
         <View style={{ width: lThrW + 2 * PAD, padding: PAD }}>
           <ThrustLever
             key={`thr${controlsKey}`}
@@ -1517,7 +1525,7 @@ export default function FlightGameScreen() {
         <TiltPanel width={LAND_TILT_W} tilt={tiltOn} stick={tilt.stick} onMode={onTiltMode} onCentre={centreTilt} />
       </View>
       {tablet ? (
-        <View style={[styles.at, { left: lX0 + lRowW + PAD, top: lCtop + PAD, width: rColW }]}>
+        <View style={[styles.at, { left: lX0 + lRowW + PAD, top: lCt + PAD, width: rColW }]}>
           <View style={[styles.row, { height: rLeversH, gap: PAD }]}>
             <SpeedbrakeLever
               key={`sb${controlsKey}`}
@@ -1562,7 +1570,7 @@ export default function FlightGameScreen() {
           )}
         </View>
       ) : (
-        <View style={[styles.at, styles.row, { left: lX0 + lRowW + PAD, top: lCtop + PAD, width: lSideW - PAD, height: lCH - PAD }]}>
+        <View style={[styles.at, styles.row, { left: lX0 + lRowW + PAD, top: lCt + PAD, width: lSideW - PAD, height: lCH - PAD }]}>
           <SpeedbrakeLever
             key={`sb${controlsKey}`}
             width={lColW}
@@ -1590,9 +1598,9 @@ export default function FlightGameScreen() {
           />
         </View>
       )}
+      {gsLandscape}
       {view}
       {barOver}
-      {fcu}
       {/* A phone's stick panel over the windshield's right side, above the
           levers (flown by tilt, none). */}
       {!tablet && !tiltOn && (
@@ -1771,14 +1779,5 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     alignItems: "center",
-  },
-  fcuToggle: {
-    height: "100%",
-    justifyContent: "center",
-  },
-  fcuToggleText: {
-    color: UI.text,
-    fontWeight: "700",
-    letterSpacing: 0.5,
   },
 });

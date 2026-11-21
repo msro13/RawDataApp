@@ -9,7 +9,7 @@
 // the range's five over the aircraft's ten-to-160 sweep). A tap on a knob
 // turns it to the next position, a tap on a legend turns it there. (AP1 and
 // A/THR sat under FD and LS from 19 Nov 2026 until the game had its FCU,
-// fcu/FcuPanel.tsx.) After the buttons, `children` (the game's buttons in
+// now on the glareshield, fcu/GlareshieldFcu.tsx.) After the buttons, `children` (the game's buttons in
 // landscape, where there is no top bar).
 import React, { useEffect } from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";

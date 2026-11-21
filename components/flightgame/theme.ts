@@ -91,6 +91,18 @@ export const FCU = {
   barOn: "#7cf06a",
   barOff: "#59606a",
   text: "#f4f6f8", // the square pushbuttons' legends
+  lcdActive: "#16130f", // a window while a finger turns its knob
+  sheen: "rgba(255, 255, 255, 0.16)", // the panel's lit top edge
+};
+
+// The glareshield the FCU lies on (fcu/glareshield.ts; decided 21 Nov 2026):
+// the coaming under the windshield's edge (OUTSIDE.frame), darker than it,
+// shading down to its lip, which catches the light over the displays.
+export const GLARESHIELD = {
+  top: "#20262d",
+  bottom: "#15191e",
+  lip: "#3a444f",
+  lipShade: "rgba(0, 0, 0, 0.55)",
 };
 
 // The AUTO BRK pushbuttons in the ECAM strip, as on the user's picture of

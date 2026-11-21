@@ -70,3 +70,8 @@ export function sillOutline(w: number, s: Sill): [number, number][] {
   // No repeated points.
   return pts.filter((p, i) => i === 0 || p[0] !== pts[i - 1][0]);
 }
+
+// How far beyond its level end the shoulder stays within `f` (design
+// units) of the level: shoulderFall's inverse.
+export const shoulderReach = (f: number, sh: Shoulder) =>
+  f <= 0 ? 0 : sh.round * Math.sqrt((f / (sh.slope * sh.round) + 1) ** 2 - 1);
