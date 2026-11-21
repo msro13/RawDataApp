@@ -120,6 +120,8 @@ export class Windshield3D {
   // Settles once the renderer has its device.
   readonly ready: Promise<void>;
   private ok = false;
+  private failures = 0; // frames in a row whose drawing threw
+  private onLost?: () => void;
   private renderer: WebGPURenderer;
   private scene = new Scene();
   private camera = newCamera();
@@ -153,6 +155,7 @@ export class Windshield3D {
     { ils = GAME_ILS, terrain, runwayEnds = GAME_RUNWAY_ENDS, forceWebGL = false, onLost }: Windshield3DOptions = {}
   ) {
     this.ils = ils;
+    this.onLost = onLost;
     // The depth reversed (1 near, 0 far, in floating point): the ground
     // keeps its order from the eye's 0.3 m to the haze 80 km off.
     this.renderer = new WebGPURenderer({
@@ -331,7 +334,18 @@ export class Windshield3D {
     this.lightU.focal.value = this.w / 2 / Math.tan((H_FOV_DEG / 2) * D2R);
     this.lightU.dpr.value = this.dpr;
     this.papi.setColours(papiLights(pose, this.ils).map(([, , colour]) => colour));
-    this.renderer.render(this.scene, cam);
+    // A frame that throws leaves the canvas blank: a few in a row, and the
+    // view gives way to the 2D scene (onLost), rather than stay black.
+    try {
+      this.renderer.render(this.scene, cam);
+      this.failures = 0;
+    } catch (e) {
+      console.warn("windshield: frame failed", e);
+      if (++this.failures >= 3) {
+        this.ok = false;
+        this.onLost?.();
+      }
+    }
   }
 
   dispose() {
