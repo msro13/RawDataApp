@@ -26,7 +26,7 @@ export const RANGE_NM = 16; // the picture's width: Setup goes to 15 NM
 export const TOP_FT = 3500; // and its height, above the runway
 export const TICKS_NM = [5, 10, 15];
 // Altitudes, as the charts and the FCU give them (above the sea, the
-// runway 196 ft up): the 3,000 ft line runs under the level flight.
+// runway 5 ft up at Malé): the 3,000 ft line runs under the level flight.
 export const LEVELS_FT = [1000, 2000, 3000];
 
 // What the box keeps clear: the header's line at the top, the distances

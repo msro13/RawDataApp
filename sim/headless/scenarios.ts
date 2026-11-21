@@ -559,7 +559,7 @@ const a320GameApproach = gameApproach({
 // The same in a gusty crosswind from the right with light turbulence: the
 // localizer has to be tracked with the wind correction angle, the gusts
 // and the gradient near the ground move the speed. From 40° right of the
-// course (130 on runway 09, about 300 on 26L).
+// course (130 on runway 09, about 040 on 36).
 const a320GameCrosswind = gameApproach({
   id: "a320-game-crosswind",
   title: "A320 game start flown to a stop in a gusty crosswind (40° right, 15G25) with light turbulence",

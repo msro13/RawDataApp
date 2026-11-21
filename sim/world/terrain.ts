@@ -3,7 +3,7 @@
 // point first, bilinear between its corners. Pure: no files, no platform.
 //
 // A grid's frame is the airport's: x metres east and y north of its
-// reference (Gatwick: runway 26L's threshold), rows from the south.
+// reference (Malé: runway 36's threshold), rows from the south.
 
 export type TerrainGrid = {
   readonly name: string;

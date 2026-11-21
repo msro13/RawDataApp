@@ -46,7 +46,7 @@ type Fly = {
 // and on the runway, autobrake LO. Or a go-around: TOGA and the flaps a
 // step up, then the AP in SRS, the gear up with a positive climb and the
 // levers to CL at LVR CLB.
-// The ground under the aircraft (26L's terrain, flat at the threshold
+// The ground under the aircraft (Malé's terrain, flat at the threshold
 // under the approach and the runway).
 const groundOf = (s: AircraftState) => groundElevAt(GAME_ILS, s.x, s.y);
 

@@ -61,7 +61,7 @@ export function gameTick(
 ): GameTickOut {
   const { p } = setup;
   // The ground under the aircraft: the runway's terrain where it has some
-  // (Gatwick), flat at its threshold otherwise; the autoflight's heights
+  // (Malé), flat at its threshold otherwise; the autoflight's heights
   // and the flight model's ground on it.
   const ground = setup.ctx.ils?.ground;
   const groundElevM = ground ? ground(w.s.x, w.s.y) : setup.ctx.env.groundElevM;

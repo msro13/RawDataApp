@@ -23,11 +23,13 @@ const plan = (distNm: number, angleDeg = 0, side: GameStart["side"] = "R", wind?
   gameStartPlan({ distNm, angleDeg, side, wind });
 const near = (actual: number, expected: number, tol: number, what = "") =>
   assert.ok(Math.abs(actual - expected) <= tol, `${what} ${actual} vs ${expected} (±${tol})`);
-// The game's runway, Gatwick's 26L: its course (true), its threshold's
+// The game's runway, Malé's 36: its course (true), its threshold's
 // height (ft), and a wind from `rel`° right of the course.
 const RWY = GAME_ILS.runwayCourseRad * R2D;
 const THR_FT = GAME_ILS.thresholdElevation_m / 0.3048;
 const fromRel = (rel: number) => (RWY + rel + 360) % 360;
+// A heading in whole degrees as the plan gives it, 0 to 359.
+const deg = (d: number) => ((Math.round(d) % 360) + 360) % 360;
 const ilsOf = (s: ReturnType<typeof plan>["state"]) =>
   computeILSAndBird(s, GAME_ILS, GAME_ILS.runwayCourseRad * R2D);
 
@@ -38,7 +40,7 @@ describe("flight game start", () => {
       const f = runwayFrame(p.state, GAME_ILS);
       assert.ok(Math.abs(f.along_m / NM_TO_M - d) < 1e-6, `${d} NM: ${f.along_m / NM_TO_M}`);
       assert.ok(Math.abs(f.cross_m) < 1e-6);
-      assert.equal(p.headingDeg, Math.round(RWY));
+      assert.equal(p.headingDeg, deg(RWY));
     }
   });
 
@@ -56,7 +58,7 @@ describe("flight game start", () => {
   it("joining at an angle: starts at the chosen distance, on a track that joins the localizer the lead ahead", () => {
     for (const side of ["L", "R"] as const) {
       const p = plan(10, 30, side);
-      assert.equal(p.headingDeg, Math.round(RWY + (side === "R" ? -30 : 30)));
+      assert.equal(p.headingDeg, deg(RWY + (side === "R" ? -30 : 30)));
       const f = runwayFrame(p.state, GAME_ILS);
       // 10 NM from the threshold, as chosen (the DME reads it).
       const out = Math.hypot(f.along_m, f.cross_m) / NM_TO_M;
@@ -104,10 +106,9 @@ describe("flight game start", () => {
     const head = plan(8, 20, "R", { fromDeg: fromRel(0), speedKt: 20 });
     assert.ok(calm.joinNm - calm.captureNm > head.joinNm - head.captureNm);
     // Straight in, nothing changes: it starts on the glideslope or meets it
-    // from 3,000 ft (2,804 ft over the threshold: 8.6 NM, as the RNP 26L's
-    // FAF at 3,000 ft is).
+    // from 3,000 ft (2,995 ft over Malé's threshold).
     assert.equal(plan(5).captureNm, 5);
-    assert.ok(plan(12).captureNm > 8.55 && plan(12).captureNm < 8.75, `${plan(12).captureNm} NM`);
+    assert.ok(plan(12).captureNm > 9.15 && plan(12).captureNm < 9.35, `${plan(12).captureNm} NM`);
   });
 
   it("a short final joins on the approach: the lead is 40 % of the distance under 7.5 NM", () => {
@@ -173,9 +174,8 @@ describe("flight game start", () => {
     );
     assert.equal(ga.af.fcu.trkFpa, false, "HDG-V/S: FD bars, no FPV");
     assert.ok(ga.fd && ga.fd.pitchDeg > s.theta * R2D + 3, `FD pitch ${ga.fd?.pitchDeg}° (nose up)`);
-    // SRS whatever the height: on the glideslope at 2,480 ft and level at
-    // 3,000 ft (CONF 1), and it holds. (At 8 NM, 2,780 ft on 26L's
-    // glideslope, it captures the go-around's 3,000 ft at once: ALT*.)
+    // SRS whatever the height: on the glideslope at 2,330 ft and level at
+    // 3,000 ft (CONF 1), and it holds.
     for (const d of [7, 10]) {
       const high = plan(d).state;
       let o = autoflightStep(P, af, high, crew(1), ctx, 1 / 60);
@@ -209,8 +209,8 @@ describe("flight game start", () => {
     for (const [d, angle] of [[3, 0], [10, 0], [10, 30]] as const) {
       const p = plan(d, angle, "R", wind);
       const s = p.state;
-      near(groundTrack(s) * R2D, RWY - angle, 1e-6, `${d} NM track`);
-      assert.equal(p.trackDeg, Math.round(RWY - angle));
+      near(((groundTrack(s) * R2D - (RWY - angle) + 540) % 360) - 180, 0, 1e-6, `${d} NM track`);
+      assert.equal(p.trackDeg, deg(RWY - angle));
       // From the right of the course: the nose to the right of the track.
       assert.ok(p.driftDeg < -2 && p.driftDeg > -12, `${d} NM drift ${p.driftDeg}°`);
       near(groundSpeed(s) * MS_TO_KT, p.groundSpeedKt, 1e-9);

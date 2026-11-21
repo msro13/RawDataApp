@@ -30,7 +30,7 @@ const DT = 1 / 60;
 
 // Flies the game from its start: hands off down the glideslope, a pull of
 // `flare` from 30 ft RA, the levers to idle at 20 ft (or never).
-// The ground under the aircraft (26L's terrain, flat at the threshold
+// The ground under the aircraft (Malé's terrain, flat at the threshold
 // under the approach and the runway).
 const groundOf = (s: AircraftState) => groundElevAt(GAME_ILS, s.x, s.y);
 const RWY_DEG = (GAME_ILS.runwayCourseRad * 180) / Math.PI;
@@ -66,8 +66,11 @@ function fly(o: { flare: number; retard?: boolean; seconds?: number }) {
 describe("landing game", () => {
   it("starts at 400 ft RA on the glideslope in CONF FULL, gear down, calm, the A/THR holding VAPP", () => {
     const s = landingGameStart();
+    // 400 ft over the threshold, on the glideslope; the radio altimeter
+    // reads the sea under it, 5 ft lower.
     const ra = radioHeightOr(P, s, groundOf(s));
-    assert.ok(Math.abs(ra - LANDING_START_RA_FT) < 1.5, `${ra.toFixed(1)} ft RA`);
+    const under = (GAME_ILS.thresholdElevation_m - groundOf(s)) / 0.3048;
+    assert.ok(Math.abs(ra - under - LANDING_START_RA_FT) < 1.5, `${ra.toFixed(1)} ft RA`);
     const g = computeILSAndBird(s, GAME_ILS, RWY_DEG);
     assert.ok(Math.abs(g.gsNorm) < 0.15, `glideslope ${g.gsNorm}`);
     assert.equal(s.flapsLever, 4);

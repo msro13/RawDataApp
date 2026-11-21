@@ -1,17 +1,17 @@
-// Gatwick's terrain for the flight game's radio altimeter (runways.ts,
+// Malé's terrain for the flight game's radio altimeter (runways.ts,
 // terrain.ts, the grids baked by scripts/terrain/bake.py).
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { groundElevAt, defaultILS } from "../ils";
-import { GATWICK_26L } from "../runways";
+import { MALE_36 } from "../runways";
 import { base64Bytes, gridTerrain } from "../terrain";
 
 const FT = 0.3048;
-// A point a m along 26L's course from its threshold (negative: before it,
+// A point a m along 36's course from its threshold (negative: before it,
 // on the approach) and r m right of the centreline, north and east.
 function onCourse(a: number, r = 0): [number, number] {
-  const c = GATWICK_26L.runwayCourseRad;
+  const c = MALE_36.runwayCourseRad;
   return [a * Math.cos(c) - r * Math.sin(c), a * Math.sin(c) + r * Math.cos(c)];
 }
 
@@ -33,30 +33,29 @@ describe("terrain grids", () => {
   });
 });
 
-describe("Gatwick 26L", () => {
-  const ground = (a: number, r = 0) => groundElevAt(GATWICK_26L, ...onCourse(a, r));
+describe("Malé 36", () => {
+  const ground = (a: number, r = 0) => groundElevAt(MALE_36, ...onCourse(a, r));
 
-  it("is flat at the threshold's 196 ft along the runway and the last 850 m of its approach", () => {
-    for (const a of [-850, -500, 0, 500, 1500, 2800]) {
+  it("is flat at the threshold's 5 ft along the runway and the last 850 m of its approach", () => {
+    for (const a of [-850, -500, 0, 500, 1500, 3000]) {
       for (const r of [-60, 0, 60]) {
-        assert.ok(Math.abs(ground(a, r) - 196 * FT) < 0.05, `${a} m along, ${r} m right: ${ground(a, r)} m`);
+        assert.ok(Math.abs(ground(a, r) - 5 * FT) < 0.05, `${a} m along, ${r} m right: ${ground(a, r)} m`);
       }
     }
   });
 
-  it("has the real ground round it: the Weald's 40 to 300 m", () => {
+  it("has the sea round it and the islands above it: Malé's buildings up to some tens of metres", () => {
     const hs: number[] = [];
-    for (let n = -25_000; n <= 25_000; n += 2500) for (let e = -18_000; e <= 28_000; e += 2500) hs.push(groundElevAt(GATWICK_26L, n, e));
-    const lo = Math.min(...hs);
+    for (let n = -28_000; n <= 8_000; n += 500) for (let e = -28_000; e <= 18_000; e += 500) hs.push(groundElevAt(MALE_36, n, e));
+    const sea = hs.filter((h) => Math.abs(h) < 0.5).length / hs.length;
+    assert.ok(sea > 0.8, `${(sea * 100).toFixed(0)} % sea`);
     const hi = Math.max(...hs);
-    assert.ok(lo > 0 && lo < 60, `lowest ${lo} m`);
-    assert.ok(hi > 150 && hi < 320, `highest ${hi} m`);
-    // Not the threshold's height everywhere.
-    assert.ok(new Set(hs.map((h) => Math.round(h))).size > 50);
+    assert.ok(hi > 5 && hi < 80, `highest ${hi} m`);
+    assert.ok(Math.min(...hs) > -5);
   });
 
-  it("is the threshold's height far beyond the grids", () => {
-    assert.equal(groundElevAt(GATWICK_26L, 200_000, 0), 196 * FT);
+  it("is the sea beyond the grids", () => {
+    assert.equal(groundElevAt(MALE_36, 200_000, 0), 0);
   });
 
   it("leaves the default runway flat, at its threshold", () => {

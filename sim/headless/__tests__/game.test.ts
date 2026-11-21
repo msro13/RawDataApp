@@ -28,7 +28,7 @@ const firstOf = (evs: readonly ScenarioEvent[]) => (type: string) => {
 };
 const first = firstOf(events);
 const num = (v: unknown) => v as number;
-// The game's runway, Gatwick's 26L: its course (true), its threshold's
+// The game's runway, Malé's 36: its course (true), its threshold's
 // height (ft), and a wind from `rel`° right of the course.
 const RWY = GAME_ILS.runwayCourseRad * R2D;
 const THR_FT = GAME_ILS.thresholdElevation_m * M_TO_FT;
@@ -96,7 +96,7 @@ describe("flight game: A320 approach in a gusty crosswind with light turbulence"
       const f = frameOf(r);
       if (h >= 200) maxLoc = Math.max(maxLoc, Math.abs(Math.atan2(f.cross_m, f.along_m) * (180 / Math.PI)) / 1.25);
       else maxOffM = Math.max(maxOffM, Math.abs(f.cross_m));
-      maxCrab = Math.max(maxCrab, Math.abs(r.headingDeg - r.trackDeg));
+      maxCrab = Math.max(maxCrab, Math.abs(((r.headingDeg - r.trackDeg + 540) % 360) - 180));
     }
     assert.ok(maxLoc < 0.5, `LOC ${maxLoc.toFixed(2)} dot`);
     assert.ok(maxOffM < 6, `${maxOffM.toFixed(1)} m off the centreline below 200 ft`);
@@ -112,7 +112,7 @@ describe("flight game: A320 approach in a gusty crosswind with light turbulence"
     assert.ok(num(td.crabDeg) > 0 && num(td.crabDeg) < 8, `crab ${td.crabDeg}°`);
     const off = Math.atan2(Math.sin(run.final.psi - GAME_ILS.runwayCourseRad), Math.cos(run.final.psi - GAME_ILS.runwayCourseRad));
     // Within a third of a degree: seeds 1 to 8 stop between 0.28° left and
-    // 0.04° right of 26L's course (the gusts' field turned with the runway,
+    // 0.04° right of the course (the gusts' field turned with the runway,
     // so 09's 0.2° was one draw's).
     assert.ok(Math.abs(off) < 0.35 * (Math.PI / 180), `rolling along the runway: ${(off * R2D).toFixed(2)}° off`);
     get("stopped");

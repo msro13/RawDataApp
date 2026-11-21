@@ -42,7 +42,7 @@ function at(
     ...BASE,
     x,
     y,
-    // Over the ground there (26L's terrain), as the radio altimeter reads.
+    // Over the ground there (Malé's terrain), as the radio altimeter reads.
     z: -(h + groundElevAt(GAME_ILS, x, y) + mainFreeHeight(P.landingGear!, rest.theta ?? BASE.theta, 0)),
     vTAS,
     gamma: Math.asin(vsFpm / MS_TO_FPM / vTAS),

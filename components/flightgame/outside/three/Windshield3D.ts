@@ -7,7 +7,7 @@
 // same camera (camera.ts).
 //
 // Drawn by Three.js's WebGPU renderer (decided 20 Nov 2026, the user: the
-// windshield on Metal; the plan's "Flight game world on Metal: Gatwick"
+// windshield on Metal; the plan's "Flight game world on Metal"
 // row): WebGPU where the browser has it (iOS 26's web views draw it on
 // Metal), WebGL 2 where it does not, the same shaders either way, written
 // in TSL (lights.ts). On a canvas: the web's (OutsideView.web.tsx) and the
@@ -56,7 +56,7 @@ import {
 
 import { OUTSIDE as C } from "@/components/flightgame/theme";
 import { type RunwayILS } from "@/sim/world/ils";
-import { GAME_ILS } from "@/sim/world/runways";
+import { GAME_ILS, GAME_RUNWAY_ENDS } from "@/sim/world/runways";
 
 import { cloudOf, FT, H_FOV_DEG, papiLights, RWY_LEN, type OutsidePose, type OutsideWeather } from "../scene";
 import { buildAirport, LAYER } from "./airport";
@@ -80,7 +80,7 @@ const mixHex = (a: string, b: string, t: number) => new Color(a).lerp(new Color(
 
 export type Windshield3DOptions = {
   ils?: RunwayILS;
-  // The real ground round the runway (terrain.ts: Gatwick's), drawn once
+  // The real ground round the runway (terrain.ts: Malé's), drawn once
   // it is loaded; the plain ground and the made-up airport without it.
   terrain?: TerrainSource;
   runwayEnds?: [string, string];
@@ -150,7 +150,7 @@ export class Windshield3D {
 
   private constructor(
     canvas: HTMLCanvasElement,
-    { ils = GAME_ILS, terrain, runwayEnds = ["26L", "08R"], forceWebGL = false, onLost }: Windshield3DOptions = {}
+    { ils = GAME_ILS, terrain, runwayEnds = GAME_RUNWAY_ENDS, forceWebGL = false, onLost }: Windshield3DOptions = {}
   ) {
     this.ils = ils;
     // The depth reversed (1 near, 0 far, in floating point): the ground
@@ -254,7 +254,7 @@ export class Windshield3D {
 
     // The airport: with the real ground, only the runway (the rest is in
     // the ground's picture).
-    const airport = buildAirport(ils.runwayCourseRad, { generic: !terrain, ends: runwayEnds });
+    const airport = buildAirport(ils.runwayCourseRad, { generic: !terrain, ends: runwayEnds, site: terrain ? "male" : undefined });
     airport.group.position.copy(onRunway(0, 0, 0, ils));
     scene.add(airport.group);
 

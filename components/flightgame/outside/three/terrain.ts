@@ -1,6 +1,7 @@
-// Gatwick's ground in the windshield (the plan's "Flight game world on Metal:
-// Gatwick" row, step 4): the tiles scripts/terrain/bake.py baked from the
-// open data (assets/terrain/egkk), drawn as a quadtree round the eye.
+// The airport's ground in the windshield (the plan's "Flight game world on
+// Metal" row, step 4; Malé's since 21 Nov 2026): the tiles
+// scripts/terrain/bake.py baked from the open data (assets/terrain/vrmm),
+// drawn as a quadtree round the eye.
 //
 // The quadtree's nodes are squares from the threshold, 40.96 km (level 2,
 // the roots, over 81.92 km square) halving to 2.56 km (level −2) near the

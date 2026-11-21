@@ -63,9 +63,9 @@ export const RUNWAY_FAR_DEG = 9;
 // too much ground and too little sky on the glideslope; then a half, and
 // the same day "the camera a tiny bit lower": 0.58, the most that still
 // shows ten rows of approach lights at the CAT I minima; 0.56 by that rule
-// on Gatwick's 26L, 20 Nov 2026, its 52 ft threshold crossing height
-// putting the aircraft 15 m nearer in at 200 ft).
-export const RUNWAY_AT = 0.56;
+// on Gatwick's 26L and its 52 ft TCH, 20 Nov 2026, 0.58 again on Malé's 36,
+// 21 Nov).
+export const RUNWAY_AT = 0.58;
 const EDGE_PT = 4; // the band's ends at least this far inside the window's top and foot
 const EYE_M = 4; // the pilots' eyes above heightFt without the aircraft's geometry (estimate)
 const NEAR_M = 1;
