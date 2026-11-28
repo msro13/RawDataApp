@@ -3,6 +3,7 @@ import { DarkTheme, Stack, ThemeProvider } from "expo-router";
 import { Appearance, Platform } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
+import AccountNameSync from "@/components/account/AccountNameSync";
 import AccountProvider from "@/components/account/AccountProvider";
 import { HOME } from "@/components/flightgame/theme";
 import RankingSync from "@/components/ranking/RankingSync";
@@ -30,8 +31,10 @@ export default function RootLayout() {
   // clock on TestFlight 1.5.0). Light everywhere: the app is always dark.
   return (
     <AccountProvider>
-    {/* The Challenge's best, sent to the ranking while signed in. */}
+    {/* The Challenge's best, sent to the ranking while signed in; the
+        username and the account's name kept in step. */}
     <RankingSync />
+    <AccountNameSync />
     <GestureHandlerRootView style={{ flex: 1 }}>
       <ThemeProvider value={THEME}>
       <Stack screenOptions={{ headerShown: false }}>

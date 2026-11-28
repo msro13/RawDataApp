@@ -3,9 +3,10 @@
 // optional sign-in sheet (Apple, Google or Not now: components/account),
 // worded as joining the ranking, then the Challenge over the dashboard
 // (28 Nov 2026, the user: the Challenge first, the game that brings pilots
-// in). No questions: the username is the account's first name, else
-// "Pilot" (profile.ts, usernameFromName), and the aircraft and the seat are
-// set in Profile. Skip, at the top right, goes straight to the dashboard
+// in). No questions: the username is the account's name (profile.ts,
+// accountUsername), or the one the sheet asks for when the account has
+// none (28 Nov 2026), else "Pilot"; the aircraft and the seat are set in
+// Profile. Skip, at the top right, goes straight to the dashboard
 // (20 Nov 2026, the user). Dark, like the dashboard.
 import React, { useRef, useState } from "react";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
@@ -18,7 +19,7 @@ import type { SignedIn } from "@/components/account/AccountSheet.types";
 import { useAccount } from "@/components/account/useAccount";
 import { HOME, SPACING } from "@/components/flightgame/theme";
 
-import { DEFAULT_USERNAME, newProfile, usernameFromName, type TesterProfile } from "./profile";
+import { DEFAULT_USERNAME, newProfile, type TesterProfile } from "./profile";
 
 const SHEET_GONE_MS = 800; // longer than the sheet's slide down
 
@@ -32,7 +33,7 @@ export default function Onboarding({ onDone }: { onDone: (p: TesterProfile, chal
   const ended = useRef<SignedIn | null | undefined>(undefined);
 
   const finish = (signedIn: SignedIn | null, challenge = true) =>
-    onDone(newProfile({ username: signedIn ? usernameFromName(signedIn.firstName) : DEFAULT_USERNAME, aircraft: null, role: null }), challenge);
+    onDone(newProfile({ username: signedIn?.name ?? DEFAULT_USERNAME, aircraft: null, role: null }), challenge);
   const fromSheet = (signedIn: SignedIn | null) => {
     ended.current = signedIn;
     setSignIn(false);

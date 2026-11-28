@@ -27,10 +27,10 @@ export const saveProfile = (p: TesterProfile) => profileStore.set(p);
 export const resetProfile = () => profileStore.set(null);
 
 // Signed in after the onboarding: the default username takes the
-// account's first name (profile.ts, nameAfterSignIn).
-export function adoptAccountName(firstName: string | null) {
+// account's name (profile.ts, nameAfterSignIn).
+export function adoptAccountName(accountName: string | null) {
   const p = profileStore.get();
   if (!p) return;
-  const username = nameAfterSignIn(p.username, firstName);
+  const username = nameAfterSignIn(p.username, accountName);
   if (username !== p.username) profileStore.set({ ...p, username });
 }

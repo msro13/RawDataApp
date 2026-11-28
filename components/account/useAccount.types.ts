@@ -5,6 +5,13 @@ export type Account = {
   userId: string | null; // Clerk's user ID (user_…) while signed in
   email: string | null;
   name: string | null;
+  // The account's username (tester/profile.ts, accountUsername): the one
+  // chosen in the app and kept on the account, else its first name; null
+  // when it has none (an Apple account made after Apple's first sign-in).
+  accountName: string | null;
+  keptName: string | null; // the one kept on the account, if any
+  // Keeps a username on the account, for the pilot's other devices.
+  saveAccountName: (name: string) => Promise<void>;
   getToken: () => Promise<string | null>; // Clerk's session token, for our server
   signOut: () => Promise<void>;
   deleteAccount: () => Promise<void>;

@@ -139,25 +139,31 @@ export default function ProfileScreen() {
   );
 }
 
-// The username, changed in place: saved on leaving the field with one that
-// can be used, else back to the saved one. While typing, the rule; what is
-// wrong once it is more than too short (as in the onboarding).
+// The username, changed in place: saved as it is typed, whenever it can be
+// used, so Home, the avatar and the ranking have it at once (28 Nov 2026,
+// the user: saved only on leaving the field, a name typed then left with
+// Done was lost, and it stayed "Pilot"); on leaving the field, one that
+// cannot be used goes back to the saved one. While typing, the rule; what
+// is wrong once it is more than too short (as in the onboarding).
 function UsernameField({ profile }: { profile: TesterProfile }) {
   const [name, setName] = useState(profile.username);
   const [editing, setEditing] = useState(false);
   const problem = usernameProblem(name);
   const showProblem = problem !== null && name.trim().length >= USERNAME_MIN;
+  const change = (text: string) => {
+    setName(text);
+    const n = text.trim();
+    if (usernameProblem(n) === null && n !== profile.username) saveProfile({ ...profile, username: n });
+  };
   const leave = () => {
     setEditing(false);
-    const n = name.trim();
-    if (problem === null && n !== profile.username) saveProfile({ ...profile, username: n });
-    setName(problem === null ? n : profile.username);
+    setName(problem === null ? name.trim() : profile.username);
   };
   return (
     <View style={styles.usernameBox}>
       <TextInput
         value={name}
-        onChangeText={setName}
+        onChangeText={change}
         onFocus={() => setEditing(true)}
         onBlur={leave}
         autoCapitalize="none"

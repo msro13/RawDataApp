@@ -8,6 +8,8 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import {
+  accountUsername,
+  asksForName,
   DEFAULT_USERNAME,
   nameAfterSignIn,
   newProfile,
@@ -48,7 +50,7 @@ describe("the tester profile", () => {
     assert.equal(usernameFromName(""), DEFAULT_USERNAME);
     assert.equal(usernameFromName("Bartholomewmaximilian Long"), "BartholomewmaximilianLong".slice(0, 20));
     for (const n of ["Miguel", "José", "Anne-Marie", "Al", null, "Bartholomewmaximilian Long"]) assert.equal(usernameProblem(usernameFromName(n)), null, String(n));
-    // Signed in after a skip: "Pilot" takes the first name; a name the
+    // Signed in after a skip: "Pilot" takes the account's name; a name the
     // tester chose stays.
     assert.equal(nameAfterSignIn(DEFAULT_USERNAME, "Miguel"), "Miguel");
     assert.equal(nameAfterSignIn(DEFAULT_USERNAME, null), DEFAULT_USERNAME);
@@ -98,6 +100,22 @@ describe("the tester profile", () => {
     // The text the store compares with: not the saved one, so it is rewritten.
     assert.notEqual(profileText(p), saved);
     assert.ok(!/pin/i.test(profileText(p)));
+  });
+
+  it("takes an account's name: the one chosen in the app, else its first name, else none", () => {
+    // Kept on the account (another device chose it) wins over the first name.
+    assert.equal(accountUsername({ username: "ana.pilot" }, "Ana"), "ana.pilot");
+    assert.equal(accountUsername({}, "Miguel"), "Miguel");
+    assert.equal(accountUsername(null, "José"), "Jose");
+    // An Apple account made after the first sign-in: no name at all.
+    assert.equal(accountUsername(undefined, null), null);
+    assert.equal(accountUsername({ username: "x" }, null), null); // not a username
+    assert.equal(accountUsername({ username: 42 }, "Al"), null);
+    // Signed in still "Pilot" to an account with no name: the sheet asks;
+    // a name already chosen, or an account with one, asks nothing.
+    assert.equal(asksForName(DEFAULT_USERNAME, null), true);
+    assert.equal(asksForName(DEFAULT_USERNAME, "Miguel"), false);
+    assert.equal(asksForName("ana.pilot", null), false);
   });
 
   it("describes the seat, as far as it is answered", () => {

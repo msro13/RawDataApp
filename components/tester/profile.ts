@@ -64,12 +64,34 @@ export function usernameFromName(name: string | null | undefined): string {
   return letters.length >= USERNAME_MIN ? letters : DEFAULT_USERNAME;
 }
 
-// The username after signing in later, from Profile or the Ranking (28 Nov
-// 2026: it stayed "Pilot" on the ranking): the default gives way to the
-// account's first name; a name the pilot chose stays.
-export function nameAfterSignIn(current: string, firstName: string | null | undefined): string {
-  return current === DEFAULT_USERNAME ? usernameFromName(firstName) : current;
+// The name an account carries (28 Nov 2026, the user: the name should be
+// right the moment one signs in, on every device): the one the pilot chose
+// in the app, kept on the account (Clerk's unsafe metadata, ACCOUNT_NAME_KEY),
+// else the account's first name, else none. Google always gives a first
+// name; Apple only the first time an Apple ID signs in to the app, so an
+// account made later has none.
+export const ACCOUNT_NAME_KEY = "username";
+export function keptAccountName(meta: unknown): string | null {
+  const kept = meta && typeof meta === "object" ? (meta as Record<string, unknown>)[ACCOUNT_NAME_KEY] : undefined;
+  return typeof kept === "string" && usernameProblem(kept) === null ? kept.trim() : null;
 }
+export function accountUsername(meta: unknown, firstName: string | null | undefined): string | null {
+  const kept = keptAccountName(meta);
+  if (kept) return kept;
+  const fromName = usernameFromName(firstName);
+  return fromName === DEFAULT_USERNAME ? null : fromName;
+}
+
+// The username once signed in (28 Nov 2026: it stayed "Pilot" on the
+// ranking): the default gives way to the account's name; a name the pilot
+// chose stays (the user's choice of that day).
+export function nameAfterSignIn(current: string, accountName: string | null): string {
+  return current === DEFAULT_USERNAME && accountName ? accountName : current;
+}
+
+// Signed in still "Pilot", to an account with no name: the sign-in sheet
+// asks for one (the user's choice of 28 Nov 2026).
+export const asksForName = (current: string, accountName: string | null) => current === DEFAULT_USERNAME && accountName === null;
 
 const oneOf = <T extends string>(list: readonly T[], v: unknown): v is T => typeof v === "string" && (list as readonly string[]).includes(v);
 

@@ -9,7 +9,11 @@
 -- an email code (decided 18 Nov 2026, in place of our own Sign in with
 -- Apple). Deleting it deletes its devices and, with them, their results.
 -- Migration of 18 Nov 2026 (no account existed yet): DROP TABLE accounts,
--- then this statement.
+-- then this statement. Applied to raw-data-beta only on 28 Nov 2026: until
+-- then its accounts table was still Sign in with Apple's (apple_sub, no
+-- clerk_user_id), which `IF NOT EXISTS` kept, and every signed-in request
+-- failed with a server error. Compare a live table with this file's
+-- (pragma_table_info) before trusting `IF NOT EXISTS`.
 CREATE TABLE IF NOT EXISTS accounts (
   id TEXT PRIMARY KEY,                -- ours, random
   clerk_user_id TEXT NOT NULL UNIQUE, -- Clerk's user ID (user_…): the same across reinstalls, devices and sign-in methods
