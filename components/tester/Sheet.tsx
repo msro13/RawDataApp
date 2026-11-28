@@ -13,6 +13,10 @@ import { HOME, SPACING } from "@/components/flightgame/theme";
 import { useHydrated } from "@/components/ui/useHydrated";
 
 const TAB_BAR_ROOM = 110; // under the last card: the Liquid Glass tab bar floats there
+// The web's floating tab bar (app/(tabs)/_layout.web.tsx): 20 pt up from
+// the foot, 66 pt high. iOS counts its own tab bar in the safe area's
+// bottom inset; the web's is drawn over the page.
+export const WEB_TAB_BAR = 86;
 
 export default function Sheet({
   title,

@@ -11,6 +11,9 @@
 // is VoiceOver's way to move it). The gesture runs on the UI thread: every
 // function its callbacks call is a worklet.
 //
+// Low, the body's place holds `low` instead (Home's next approach, with its
+// Fly button; 28 Nov 2026, the user), faded in as the body fades out.
+//
 // It moves on a transform, never on layout (18 Nov 2026, the user found
 // the motion abrupt): the sheet keeps one size and slides; only a plain
 // background shape under the content draws the inset and the corners, so
@@ -33,7 +36,7 @@ import { scheduleOnRN } from "react-native-worklets";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { HOME } from "@/components/flightgame/theme";
-import { SHEET_CONTENT, SheetHeader } from "@/components/tester/Sheet";
+import { SHEET_CONTENT, SheetHeader, WEB_TAB_BAR } from "@/components/tester/Sheet";
 import { useHydrated } from "@/components/ui/useHydrated";
 
 import { DETENTS, detentTops, NAMES, rubberBand, snapIndex } from "./detents";
@@ -52,11 +55,13 @@ export default function DetentSheet({
   title,
   right,
   peek,
+  low,
   children,
 }: {
   title: string;
   right?: React.ReactNode;
   peek?: React.ReactNode; // under the title, shown low too (Home's greeting)
+  low?: React.ReactNode; // in the body's place, shown only low
   children: React.ReactNode; // faded out as the sheet goes low
 }) {
   const insets = useSafeAreaInsets();
@@ -64,7 +69,9 @@ export default function DetentSheet({
   const [pageH, setPageH] = useState(0);
   const [index, setIndex] = useState(Math.min(remembered, DETENTS.length - 1));
   const last = DETENTS.length - 1;
-  const { tops: restTops, full: fullTop } = detentTops(Math.max(pageH, 1), insets.top, insets.bottom);
+  // Low, the sheet shows as much above the tab bar on the web as on iOS.
+  const footInset = insets.bottom + (Platform.OS === "web" ? WEB_TAB_BAR : 0);
+  const { tops: restTops, full: fullTop } = detentTops(Math.max(pageH, 1), insets.top, footInset);
   const tops = useSharedValue<number[]>(restTops);
   const page = useSharedValue(pageH);
   const pos = useSharedValue(-1); // the sheet's top; −1 before the page is measured
@@ -112,13 +119,13 @@ export default function DetentSheet({
   // Measured (or turned): at rest where it was.
   useEffect(() => {
     if (pageH <= 0) return;
-    const t = detentTops(pageH, insets.top, insets.bottom).tops;
+    const t = detentTops(pageH, insets.top, footInset).tops;
     tops.set(t);
     page.set(pageH);
     if (!moving.get()) pos.set(t[index]);
     // The index's own changes are animated by goTo and the gesture.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pageH, insets.top, insets.bottom, tops, page, pos, moving]);
+  }, [pageH, insets.top, footInset, tops, page, pos, moving]);
 
   const goTo = useCallback(
     (i: number) => {
@@ -203,12 +210,22 @@ export default function DetentSheet({
     const end = t[0] + 0.6 * (t[t.length - 1] - t[0]);
     return { opacity: t.length > 1 ? interpolate(y, [t[0], end], [1, 0], Extrapolation.CLAMP) : 1 };
   });
+  // What shows low fades in over the last of the way down, once the body
+  // has gone.
+  const lowStyle = useAnimatedStyle(() => {
+    const t = tops.get();
+    const y = Math.max(0, pos.get());
+    if (t.length < 2) return { opacity: 0 };
+    const from = t[0] + 0.6 * (t[t.length - 1] - t[0]);
+    return { opacity: interpolate(y, [from, t[t.length - 1]], [0, 1], Extrapolation.CLAMP) };
+  });
   const clipStyle = useAnimatedStyle(() => {
     const y = Math.max(0, pos.get());
     return { height: Math.max(0, page.get() - y - insetAt(tops.get(), y)) };
   });
 
   const step = (dir: 1 | -1) => goTo(Math.max(0, Math.min(last, index + dir)));
+  const lowNow = index === last && last > 0;
   // At a highest height below full, the sheet runs on below the page's foot
   // by that much: the content's foot is padded so it can still be scrolled
   // into view.
@@ -239,9 +256,21 @@ export default function DetentSheet({
               >
                 <SheetHeader title={title} right={hydrated ? right : null} />
                 {hydrated ? peek : null}
-                <Animated.View style={[styles.body, bodyStyle]} pointerEvents={index === last && last > 0 ? "none" : "auto"}>
-                  {hydrated ? children : null}
-                </Animated.View>
+                <View>
+                  <Animated.View style={[styles.body, bodyStyle]} pointerEvents={lowNow ? "none" : "auto"}>
+                    {hydrated ? children : null}
+                  </Animated.View>
+                  {hydrated && low ? (
+                    <Animated.View
+                      style={[styles.low, lowStyle]}
+                      pointerEvents={lowNow ? "box-none" : "none"}
+                      accessibilityElementsHidden={!lowNow}
+                      importantForAccessibility={lowNow ? "auto" : "no-hide-descendants"}
+                    >
+                      {low}
+                    </Animated.View>
+                  ) : null}
+                </View>
               </Animated.ScrollView>
             </GestureDetector>
           </Animated.View>
@@ -319,6 +348,12 @@ const styles = StyleSheet.create({
   },
   body: {
     gap: SHEET_CONTENT.gap,
+  },
+  low: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
   },
   grabberHit: {
     position: "absolute",

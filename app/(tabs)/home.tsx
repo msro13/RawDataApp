@@ -12,6 +12,7 @@ import { failureHistoryStore } from "@/components/flightgame/failures/historySto
 import { DEFAULT_CHOICES, startParams, type SetupChoices } from "@/components/flightgame/setup/choices";
 import { savedChoices, saveChoices } from "@/components/flightgame/setup/saved";
 import ApproachCard from "@/components/home/ApproachCard";
+import ApproachPeek from "@/components/home/ApproachPeek";
 import { bestRanked, formatG } from "@/components/ranking/ranking";
 import DetentSheet from "@/components/home/DetentSheet";
 import { QUIZ_LENGTH } from "@/components/tasksharing/deck";
@@ -31,8 +32,9 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
 // them (18 Nov 2026, the user), the Memory items drills (the failures,
 // 18 Nov 2026) beside the Challenge's ranking (21 Nov 2026), then the
 // procedures and the feedback.
-// A sheet over the airport, dragged between three heights, its cards in
-// Flighty's colours (18 Nov 2026, the user).
+// A sheet over the airport, dragged between two heights, its cards in
+// Flighty's colours (18 Nov 2026, the user); low, the next approach in one
+// line with its Fly button (28 Nov 2026, the user).
 export default function HomeTab() {
   const router = useRouter();
   const profile = useTesterProfile();
@@ -55,6 +57,13 @@ export default function HomeTab() {
     saved && lastFlown && sameSetup(lastFlown.setup, saved)
       ? { text: shortResult(lastFlown), tone: debriefOfEntry(lastFlown).tone }
       : null;
+  const fly = () => {
+    // The first time, the defaults: saved, so the card shows them as the
+    // last approach from then on.
+    const c = saved ?? DEFAULT_CHOICES;
+    if (!saved) saveChoices(c);
+    router.push({ pathname: "/flightgame/play", params: startParams(c) });
+  };
 
   return (
     <DetentSheet
@@ -72,19 +81,9 @@ export default function HomeTab() {
           </View>
         ) : null
       }
+      low={<ApproachPeek saved={saved} onFly={fly} />}
     >
-      <ApproachCard
-        saved={saved}
-        last={last}
-        onFly={() => {
-          // The first time, the defaults: saved, so the card shows them as
-          // the last approach from then on.
-          const c = saved ?? DEFAULT_CHOICES;
-          if (!saved) saveChoices(c);
-          router.push({ pathname: "/flightgame/play", params: startParams(c) });
-        }}
-        onSetup={() => router.push("/setup")}
-      />
+      <ApproachCard saved={saved} last={last} onFly={fly} onSetup={() => router.push("/setup")} />
 
       <Tiles>
         <Tile
