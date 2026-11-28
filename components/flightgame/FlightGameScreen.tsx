@@ -1542,7 +1542,7 @@ export default function FlightGameScreen() {
             stretch
           />
         </View>
-        <TiltPanel width={LAND_TILT_W} tilt={tiltOn} stick={tilt.stick} onMode={onTiltMode} onCentre={centreTilt} />
+        <TiltPanel width={LAND_TILT_W} height={lCH - 2 * PAD} tilt={tiltOn} stick={tilt.stick} onMode={onTiltMode} onCentre={centreTilt} />
       </View>
       {tablet ? (
         <View style={[styles.at, { left: lX0 + lRowW + PAD, top: lCt + PAD, width: rColW }]}>

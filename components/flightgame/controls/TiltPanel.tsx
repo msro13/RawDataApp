@@ -3,7 +3,11 @@
 // on-screen sidestick; a tap changes it, and the choice is kept for the
 // next flight, landscapeControl.ts), CENTRE to take neutral from how the
 // device is held now, and a small square showing the input, a dot round
-// its crosshair (pulled, it goes down, as the PFD's stick indicator).
+// its crosshair (pulled, it goes down, as the PFD's stick indicator). In a
+// short column (a phone's landscape, under the FCU's strip) the square is
+// smaller, and left out where even its smallest would not fit: the buttons
+// come first (28 Nov 2026: taller than the column, the panel ran up under
+// the FCU's strip and hid TILT).
 import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
@@ -13,17 +17,23 @@ import { COLORS, PFD_FONT, UI } from "@/components/flightgame/theme";
 import type { SidestickValue } from "./Sidestick";
 
 const DOT = 10;
+const BUTTON_H = 34;
+const GAP = 8;
+const MIN_BOX = 28;
 
 type Props = {
   width: number;
+  height?: number; // the most it may take; unset, the square is the width's
   tilt: boolean; // tilt flies (else the stick)
   stick: SharedValue<SidestickValue>;
   onMode: () => void;
   onCentre: () => void;
 };
 
-export default function TiltPanel({ width, tilt, stick, onMode, onCentre }: Props) {
-  const box = width - 12;
+export default function TiltPanel({ width, height, tilt, stick, onMode, onCentre }: Props) {
+  const room = height === undefined ? Infinity : height - 2 * BUTTON_H - 2 * GAP;
+  const box = Math.max(MIN_BOX, Math.min(width - 12, room));
+  const showBox = room >= MIN_BOX;
   const reach = (box - DOT) / 2 - 2;
   const dot = useAnimatedStyle(() => ({
     transform: [{ translateX: stick.value.x * reach }, { translateY: stick.value.y * reach }],
@@ -48,11 +58,13 @@ export default function TiltPanel({ width, tilt, stick, onMode, onCentre }: Prop
           >
             <Text style={styles.label}>CENTRE</Text>
           </Pressable>
-          <View style={[styles.box, { width: box, height: box }]} accessible={false}>
-            <View style={[styles.cross, { width: box - 8, height: 1 }]} />
-            <View style={[styles.cross, { width: 1, height: box - 8 }]} />
-            <Animated.View style={[styles.dot, dot]} />
-          </View>
+          {showBox && (
+            <View style={[styles.box, { width: box, height: box }]} accessible={false}>
+              <View style={[styles.cross, { width: box - 8, height: 1 }]} />
+              <View style={[styles.cross, { width: 1, height: box - 8 }]} />
+              <Animated.View style={[styles.dot, dot]} />
+            </View>
+          )}
         </>
       )}
     </View>
@@ -63,13 +75,13 @@ const styles = StyleSheet.create({
   column: {
     justifyContent: "center",
     alignItems: "center",
-    gap: 8,
+    gap: GAP,
   },
   button: {
     alignSelf: "stretch",
     marginHorizontal: 6,
-    height: 34,
-    borderRadius: 17,
+    height: BUTTON_H,
+    borderRadius: BUTTON_H / 2,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: UI.barGlass,
