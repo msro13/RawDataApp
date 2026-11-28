@@ -1,54 +1,104 @@
 {
-  "fill" : {
-    "linear-gradient" : [
-      "display-p3:0.00000,0.34118,0.67451,1.00000",
-      "display-p3:0.27843,0.14902,0.03922,1.00000"
-    ]
-  },
-  "groups" : [
+  "fill-specializations": [
     {
-      "blur-material" : null,
-      "layers" : [
-        {
-          "glass" : true,
-          "image-name" : "instruments.png",
-          "name" : "instruments"
-        }
-      ],
-      "shadow" : {
-        "kind" : "neutral",
-        "opacity" : 0.5
-      },
-      "specular" : true,
-      "translucency" : {
-        "enabled" : false,
-        "value" : 0.5
+      "value": {
+        "automatic-gradient": "srgb:0.04314,0.48235,0.90196,1.00000"
       }
     },
     {
-      "blur-material" : null,
-      "layers" : [
-        {
-          "glass" : false,
-          "image-name" : "background.png",
-          "name" : "background"
-        }
-      ],
-      "shadow" : {
-        "kind" : "neutral",
-        "opacity" : 0.5
-      },
-      "specular" : false,
-      "translucency" : {
-        "enabled" : false,
-        "value" : 0.5
+      "appearance": "dark",
+      "value": {
+        "automatic-gradient": "srgb:0.03922,0.30980,0.61961,1.00000"
       }
     }
   ],
-  "supported-platforms" : {
-    "circles" : [
+  "groups": [
+    {
+      "layers": [
+        {
+          "glass": true,
+          "image-name": "bird.svg",
+          "name": "bird"
+        },
+        {
+          "glass": true,
+          "image-name": "track.svg",
+          "name": "track"
+        }
+      ],
+      "name": "flight path",
+      "shadow": {
+        "kind": "layer-color",
+        "opacity": 0.6
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
+    },
+    {
+      "layers": [
+        {
+          "glass": true,
+          "image-name": "symbol.svg",
+          "name": "symbol"
+        }
+      ],
+      "name": "aircraft symbol",
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.5
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
+    },
+    {
+      "layers": [
+        {
+          "glass": true,
+          "image-name": "scales.svg",
+          "name": "scales"
+        }
+      ],
+      "name": "scales",
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.3
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": true,
+        "value": 0.25
+      }
+    },
+    {
+      "layers": [
+        {
+          "glass": true,
+          "image-name": "ground.svg",
+          "name": "ground"
+        }
+      ],
+      "name": "ground",
+      "shadow": {
+        "kind": "none",
+        "opacity": 0.5
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
+    }
+  ],
+  "supported-platforms": {
+    "circles": [
       "watchOS"
     ],
-    "squares" : "shared"
+    "squares": "shared"
   }
 }
