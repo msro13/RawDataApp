@@ -103,6 +103,23 @@ describe("the Challenge's ranking", () => {
     assert.equal((await look(db, cfg, "user_new")).me, null);
   });
 
+  it("ranks a landing for one account only: another sending it is refused", async () => {
+    // One phone signed in with Google, then Apple (28 Nov 2026): the same
+    // landing was first and second.
+    const { db } = sqlite();
+    const cfg = config();
+    const landing = best("Pilot", 1.24);
+    assert.equal((await send(db, cfg, "user_google", landing)).status, 200);
+    const again = await send(db, cfg, "user_apple", landing);
+    assert.deepEqual([again.status, again.body.error], [409, "landing_ranked"]);
+    assert.deepEqual(names(await look(db, cfg)), ["1. Pilot 1.24"]);
+    // Its own account may send it again (the name changed), and the other
+    // account's own landings still rank.
+    assert.equal((await send(db, cfg, "user_google", { ...landing, name: "Ada" })).status, 200);
+    assert.equal((await send(db, cfg, "user_apple", best("Bea", 1.3))).status, 200);
+    assert.deepEqual(names(await look(db, cfg)), ["1. Ada 1.24", "2. Bea 1.30"]);
+  });
+
   it("makes the account if the link at sign-in did not", async () => {
     const { db, raw } = sqlite();
     const cfg = config();

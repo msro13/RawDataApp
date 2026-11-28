@@ -9,7 +9,8 @@
 //                                pilot's own place too, wherever it is
 //   POST /api/ranking/challenge  the pilot's best landing: kept if it beats
 //                                the one already there; the name shown is
-//                                updated either way
+//                                updated either way; refused (409) when
+//                                another account has that landing ranked
 //
 // The app decides which landings count (no crash, bounce or tail strike,
 // on the runway: components/ranking/ranking.ts) and sends the best; the
@@ -127,6 +128,15 @@ async function submit(request: Request, db: Db, cfg: AuthConfig): Promise<Respon
   const appVersion = text(body.appVersion, "appVersion", 40);
 
   const account = await ensureAccount(db, cfg, userId);
+  // One landing, one pilot (28 Nov 2026, the user): a landing ranked under
+  // one account is not ranked again under another (one phone signed in
+  // with Google, then with Apple, had sent its best for each, and the same
+  // landing held first and second place).
+  const taken = await db.first<{ n: number }>("SELECT COUNT(*) AS n FROM challenge_ranking WHERE client_id = ? AND account_id <> ?", [
+    clientId,
+    account.id,
+  ]);
+  if ((taken?.n ?? 0) > 0) return failure(409, "landing_ranked", "This landing is already ranked under another account");
   const at = now.toISOString();
   const before = await db.first<{ g_x100: number }>("SELECT g_x100 FROM challenge_ranking WHERE account_id = ?", [account.id]);
   // The best stays unless this one is lower: the same landing sent again,
