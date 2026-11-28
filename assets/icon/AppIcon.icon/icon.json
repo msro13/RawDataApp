@@ -2,13 +2,39 @@
   "fill-specializations": [
     {
       "value": {
-        "automatic-gradient": "srgb:0.04314,0.48235,0.90196,1.00000"
+        "linear-gradient": [
+          "srgb:0.03922,0.36863,0.76863,1.00000",
+          "srgb:0.04314,0.48235,0.90196,1.00000"
+        ],
+        "orientation": {
+          "start": {
+            "x": 0.5,
+            "y": 0
+          },
+          "stop": {
+            "x": 0.5,
+            "y": 0.5239
+          }
+        }
       }
     },
     {
       "appearance": "dark",
       "value": {
-        "automatic-gradient": "srgb:0.03922,0.30980,0.61961,1.00000"
+        "linear-gradient": [
+          "srgb:0.02353,0.21961,0.47843,1.00000",
+          "srgb:0.03922,0.33333,0.65882,1.00000"
+        ],
+        "orientation": {
+          "start": {
+            "x": 0.5,
+            "y": 0
+          },
+          "stop": {
+            "x": 0.5,
+            "y": 0.5239
+          }
+        }
       }
     }
   ],
@@ -72,7 +98,7 @@
       "specular": true,
       "translucency": {
         "enabled": true,
-        "value": 0.25
+        "value": 0.4
       }
     },
     {
@@ -80,7 +106,20 @@
         {
           "glass": true,
           "image-name": "ground.svg",
-          "name": "ground"
+          "name": "ground",
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "srgb:0.47843,0.18431,0.12157,1.00000"
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "srgb:0.30588,0.11373,0.07843,1.00000"
+              }
+            }
+          ]
         }
       ],
       "name": "ground",

@@ -14,7 +14,9 @@
 # - assets/icon/AppIcon.icon: the Icon Composer file for iOS (icon.json and
 #   one SVG per layer). Its four groups, front to back: the bird and the
 #   track index, the aircraft symbol, the scales (horizon line, heading
-#   marks, pitch scale), the ground; the sky is the icon's fill.
+#   marks, pitch scale), the ground; the sky is the icon's fill. Dark has a
+#   deeper sky and ground; the pitch scale is translucent glass. Needs
+#   Icon Composer 27 (Xcode 27) for the *-specializations keys.
 # - assets/images/icon.png (1024, flat), adaptive-icon.png and
 #   adaptive-icon-background.png (Android, 1024 on the 108 dp canvas),
 #   splash-icon.png (the icon's rounded square), favicon.png (48) and the
@@ -209,6 +211,14 @@ def p3(hex_color, alpha=1.0):
     return f"srgb:{r:.5f},{g:.5f},{b:.5f},{alpha:.5f}"
 
 
+def sky_fill(top, horizon):
+    hy = (ICON_CY + u(HORIZON_U)) / SIZE
+    return {
+        "linear-gradient": [p3(top), p3(horizon)],
+        "orientation": {"start": {"x": 0.5, "y": 0}, "stop": {"x": 0.5, "y": round(hy, 4)}},
+    }
+
+
 def icon_json():
     def layer(name, glass=True, **extra):
         return {"glass": glass, "image-name": f"{name}.svg", "name": name, **extra}
@@ -225,11 +235,11 @@ def icon_json():
         return g
 
     return {
-        # The sky: Icon Composer's automatic gradient from the PFD's blue,
-        # deeper in the dark look.
+        # The sky: the PFD's blue at the horizon, deeper above, darker in
+        # the dark look. (An automatic gradient renders too pale a blue.)
         "fill-specializations": [
-            {"value": {"automatic-gradient": p3(SKY)}},
-            {"appearance": "dark", "value": {"automatic-gradient": p3("#0a4f9e")}},
+            {"value": sky_fill("#0a5ec4", SKY)},
+            {"appearance": "dark", "value": sky_fill("#06387a", "#0a55a8")},
         ],
         # Front to back, as Icon Composer lists them.
         "groups": [
@@ -247,11 +257,22 @@ def icon_json():
                 "scales",
                 [layer("scales")],
                 {"kind": "neutral", "opacity": 0.3},
-                translucency={"enabled": True, "value": 0.25},
+                translucency={"enabled": True, "value": 0.4},
             ),
             group(
                 "ground",
-                [layer("ground", glass=True)],
+                # Brown, darker in dark (the SVG keeps its gradient for the PNGs).
+                [
+                    layer(
+                        "ground",
+                        **{
+                            "fill-specializations": [
+                                {"value": {"solid": p3("#7a2f1f")}},
+                                {"appearance": "dark", "value": {"solid": p3("#4e1d14")}},
+                            ]
+                        },
+                    )
+                ],
                 {"kind": "none", "opacity": 0.5},
             ),
         ],
