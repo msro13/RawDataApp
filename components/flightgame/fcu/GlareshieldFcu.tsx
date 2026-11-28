@@ -1,9 +1,11 @@
 // The FCU on the glareshield (fcu/glareshield.ts has the layout and the
 // decision): a compact A320 FCU, whole or one of its halves, at s points a
-// design unit. The windows are the knobs: an orange ring round each says
-// so, brighter while a finger is on it. What it shows comes from
-// fcu/display.ts; what it does goes out through the callbacks. EXPED is
-// drawn but does nothing yet (the user's choice of 20 Nov 2026).
+// design unit, its pushbuttons, legends and windows' labels the aircraft's
+// (28 Nov 2026, the user). The windows are the knobs: an orange ring round
+// each says so, brighter while a finger is on it. What it shows comes from
+// fcu/display.ts; what it does goes out through the callbacks. EXPED and
+// METRIC ALT are drawn but do nothing yet (the user's choice of 20 Nov
+// 2026).
 import React from "react";
 import { Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from "react-native";
 import { GestureDetector } from "react-native-gesture-handler";
@@ -19,16 +21,17 @@ import {
   DIGITS,
   DOT_R,
   GS_H,
+  METRIC_LEGEND,
   MID_TOP,
   PART,
   PART_BUTTONS,
   PART_KNOBS,
   partWidth,
   pbRect,
-  ROW,
   SEPARATOR_Y,
   SEPARATORS,
   SPD_MACH_LEGEND,
+  touchSlop,
   WIN,
   WINDOWS,
   type GsButton,
@@ -63,7 +66,10 @@ const LABELS: Record<GsButton, string> = {
   ATHR: "A/THR",
   EXPED: "EXPED",
   APPR: "APPR",
+  METRIC: "METRIC ALT",
 };
+// The square pushbuttons' names, in design units.
+const PB_TEXT = 18;
 const KNOB_NAMES: Record<GsKnob, string> = { SPD: "Speed", HDG: "Heading", ALT: "Altitude", VS: "Vertical speed" };
 
 function GlareshieldFcu({ part, s, view, altStep, onAltStep, onTurn, onPush, onPull, onPress }: Props) {
@@ -71,9 +77,14 @@ function GlareshieldFcu({ part, s, view, altStep, onAltStep, onTurn, onPush, onP
   const X = (x: number) => (x - x0) * s; // a unit across, in points from the part's left
   const hdgV = !view.trkFpa;
   const lit = (on: boolean) => (on ? 1 : FCU.unlit);
-  // The touches round the controls reach halfway to their neighbours.
-  const pbGap = (BUTTONS.AP2.cx - BUTTONS.AP1.cx - ROW.pb.w) * s;
-  const pbSlop = { top: 1, bottom: (GS_H - (ROW.pb.cy + ROW.pb.h / 2)) * s + 4, left: pbGap / 2, right: pbGap / 2 };
+  // The touches round a control reach halfway to its neighbours, and on
+  // past the panel's foot.
+  const slop = (name: GsButton | "ALT_STEP") => {
+    const u = touchSlop(part, name);
+    const r = name === "ALT_STEP" ? ALT_STEP : pbRect(name);
+    const atFoot = r.y + r.h + u.bottom >= GS_H - 0.5;
+    return { top: u.top * s, bottom: u.bottom * s + (atFoot ? 4 : 0), left: u.left * s, right: u.right * s };
+  };
 
   const legend = (key: string, cx: number, cy: number, text: string, size = 19) => {
     const lines = text.split("\n").length;
@@ -102,7 +113,7 @@ function GlareshieldFcu({ part, s, view, altStep, onAltStep, onTurn, onPush, onP
           detent();
           onPress(b);
         }}
-        hitSlop={round ? 6 : pbSlop}
+        hitSlop={slop(b)}
         accessibilityRole="button"
         accessibilityLabel={LABELS[b]}
         accessibilityState={round ? undefined : { selected: on }}
@@ -121,20 +132,28 @@ function GlareshieldFcu({ part, s, view, altStep, onAltStep, onTurn, onPush, onP
       >
         {!round && (
           <>
-            <View style={{ marginTop: 8 * s, gap: 3.6 * s }}>
+            <View style={{ gap: 3 * s }}>
               {[0, 1, 2].map((i) => (
                 <View
                   key={i}
                   style={{
-                    width: r.w * 0.5 * s,
-                    height: Math.max(1, 3 * s),
+                    width: r.w * 0.46 * s,
+                    height: Math.max(1, 2.6 * s),
                     borderRadius: 1,
                     backgroundColor: on ? FCU.barOn : FCU.barOff,
                   }}
                 />
               ))}
             </View>
-            <Text allowFontScaling={false} numberOfLines={1} style={[styles.pbText, { fontSize: 21 * s, marginTop: 6 * s }]}>
+            {/* Its whole name, as engraved on the aircraft's: smaller
+                rather than cut where the phone's font runs wide. */}
+            <Text
+              allowFontScaling={false}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.5}
+              style={[styles.pbText, { width: (r.w - 10) * s, fontSize: PB_TEXT * s, lineHeight: PB_TEXT * 1.15 * s, marginTop: 4 * s }]}
+            >
               {LABELS[b]}
             </Text>
           </>
@@ -161,6 +180,7 @@ function GlareshieldFcu({ part, s, view, altStep, onAltStep, onTurn, onPush, onP
         labels = [
           ["HDG", hdgV],
           ["TRK", !hdgV],
+          ["LAT", true],
         ];
         text = view.hdg.text;
         dot = view.hdg.dot;
@@ -249,6 +269,7 @@ function GlareshieldFcu({ part, s, view, altStep, onAltStep, onTurn, onPush, onP
         </>
       )}
       {has("SPD_MACH") && legend("spdMach", SPD_MACH_LEGEND.cx, SPD_MACH_LEGEND.cy, "SPD\nMACH", 18)}
+      {has("METRIC") && legend("metric", METRIC_LEGEND.cx, METRIC_LEGEND.cy, "METRIC\nALT", 18)}
       {PART_BUTTONS[part].map(button)}
       {/* The altitude's 100/1000 selector: a tap moves it to the other. */}
       {part !== "left" && (
@@ -257,7 +278,7 @@ function GlareshieldFcu({ part, s, view, altStep, onAltStep, onTurn, onPush, onP
             detent();
             onAltStep(altStep === 100 ? 1000 : 100);
           }}
-          hitSlop={{ top: 1, bottom: pbSlop.bottom, left: 4, right: 2 }}
+          hitSlop={slop("ALT_STEP")}
           accessibilityRole="button"
           accessibilityLabel={`Altitude steps of ${altStep} feet`}
           accessibilityHint={`Tap for steps of ${altStep === 100 ? 1000 : 100} feet`}
@@ -387,6 +408,7 @@ const styles = StyleSheet.create({
   face: {
     position: "absolute",
     alignItems: "center",
+    justifyContent: "center",
     backgroundColor: FCU.face,
     borderColor: FCU.faceEdge,
   },
@@ -398,6 +420,7 @@ const styles = StyleSheet.create({
   pbText: {
     color: FCU.text,
     fontWeight: "700",
+    textAlign: "center",
     includeFontPadding: false,
   },
   line: {
