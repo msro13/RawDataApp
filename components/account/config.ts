@@ -8,7 +8,11 @@
 export const CLERK_PUBLISHABLE_KEY =
   process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY ?? "pk_test_aGVscGluZy1iYXNpbGlzay0zMDE1LmNsZXJrLmFjY291bnRzLmRldiQ";
 
-// Our server (the Cloudflare Worker raw-data-api, server/worker), e.g.
-// https://raw-data-api.<subdomain>.workers.dev. Unset, signing in still
-// works; only the link to the beta database waits.
-export const API_URL: string | null = process.env.EXPO_PUBLIC_API_URL?.replace(/\/$/, "") || null;
+// Our server (the Cloudflare Worker raw-data-api, server/worker), live on
+// workers.dev since 21 Nov 2026; its address is public, as the publishable
+// key is. Builds before 28 Nov 2026 had none, so their Ranking said it
+// opened soon and signing in saved nothing (28 Nov 2026, the user: "the
+// ranking is still not working"). EXPO_PUBLIC_API_URL overrides it; set
+// empty, the app works without the server.
+export const DEFAULT_API_URL = "https://raw-data-api.raw-data-flight.workers.dev";
+export const API_URL: string | null = (process.env.EXPO_PUBLIC_API_URL ?? DEFAULT_API_URL).replace(/\/$/, "") || null;

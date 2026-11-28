@@ -1,6 +1,8 @@
 // A round button on the dashboard's sheet: an icon, or the tester's
 // initials (the avatar). Translucent off iOS; Liquid Glass on iOS
-// (CircleButton.ios.tsx), same props.
+// (CircleButton.ios.tsx), same props. The avatar is a solid azure circle
+// with dark initials on both (28 Nov 2026, the user: a glass circle all but
+// vanished on the dark sheet, leaving the letters alone).
 import React from "react";
 import { Pressable, StyleSheet, Text } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
@@ -30,7 +32,9 @@ export default function CircleButton({ icon, initials, label, onPress, size = 52
       ]}
     >
       {initials ? (
-        <Text style={[styles.initials, { fontSize: size * 0.38 }]}>{initials}</Text>
+        <Text allowFontScaling={false} style={[styles.initials, { fontSize: size * 0.38 }]}>
+          {initials}
+        </Text>
       ) : icon ? (
         <MaterialIcons name={MATERIAL[icon]} size={size * 0.46} color={HOME.text} />
       ) : null}
@@ -47,13 +51,14 @@ const styles = StyleSheet.create({
     borderColor: HOME.glassEdge,
   },
   avatar: {
-    backgroundColor: HOME.fieldEdge,
+    backgroundColor: HOME.accent,
+    borderColor: HOME.accent,
   },
   pressed: {
     opacity: 0.7,
   },
   initials: {
-    color: HOME.text,
+    color: HOME.onAccent,
     fontWeight: "700",
   },
 });

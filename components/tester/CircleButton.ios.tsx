@@ -1,7 +1,11 @@
 // The dashboard's round buttons on iOS: Liquid Glass circles with SF
 // Symbols (a solid circle with Reduce Transparency; components/ios/Glass).
+// The avatar is a solid azure circle with dark initials, as iOS draws an
+// account's (28 Nov 2026, the user: its tinted glass all but vanished on
+// the dark sheet, leaving the letters alone).
 import React from "react";
-import { StyleSheet, Text } from "react-native";
+import { Pressable, StyleSheet, Text } from "react-native";
+import * as Haptics from "expo-haptics";
 import { SymbolView, type SFSymbol } from "expo-symbols";
 
 import { HOME } from "@/components/flightgame/theme";
@@ -16,6 +20,24 @@ const SYMBOL: Record<NonNullable<CircleButtonProps["icon"]>, SFSymbol> = {
 };
 
 export default function CircleButton({ icon, initials, label, onPress, size = 52 }: CircleButtonProps) {
+  if (initials) {
+    return (
+      <Pressable
+        onPress={() => {
+          Haptics.selectionAsync().catch(() => {});
+          onPress();
+        }}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        hitSlop={6}
+        style={({ pressed }) => [styles.button, styles.avatar, { width: size, height: size, borderRadius: size / 2 }, pressed && styles.pressed]}
+      >
+        <Text allowFontScaling={false} style={[styles.initials, { fontSize: size * 0.38 }]}>
+          {initials}
+        </Text>
+      </Pressable>
+    );
+  }
   return (
     <GlassButton
       onPress={onPress}
@@ -23,12 +45,9 @@ export default function CircleButton({ icon, initials, label, onPress, size = 52
       hitSlop={6}
       scheme="dark"
       radius={size / 2}
-      tint={initials ? "rgba(142, 142, 147, 0.55)" : undefined}
       style={[styles.button, { width: size, height: size }]}
     >
-      {initials ? (
-        <Text style={[styles.initials, { fontSize: size * 0.38 }]}>{initials}</Text>
-      ) : icon ? (
+      {icon ? (
         <SymbolView name={SYMBOL[icon]} size={size * 0.44} tintColor={HOME.text} weight="medium" />
       ) : null}
     </GlassButton>
@@ -40,8 +59,14 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  avatar: {
+    backgroundColor: HOME.accent,
+  },
+  pressed: {
+    opacity: 0.75,
+  },
   initials: {
-    color: HOME.text,
+    color: HOME.onAccent,
     fontWeight: "700",
   },
 });
