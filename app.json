@@ -2,7 +2,7 @@
   "expo": {
     "name": "Raw Data Flight",
     "slug": "raw-data",
-    "owner": "peewy",
+    "owner": "midsommars",
     "version": "3.0",
     "runtimeVersion": {
       "policy": "appVersion"
