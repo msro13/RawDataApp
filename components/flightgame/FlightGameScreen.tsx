@@ -62,7 +62,7 @@ import { ndRoute, toWaypoint, type NdRoute } from "@/components/flightgame/nd/ro
 import OutsideView from "@/components/flightgame/outside/OutsideView";
 import { SHOULDER, shoulderReach, sillDepth, sillFall, type Sill } from "@/components/flightgame/outside/sill";
 import SwipeHint, { Notice } from "@/components/flightgame/SwipeHint";
-import { noteSwipeHintShown, noteSwiped, swipeHintDue } from "@/components/flightgame/hints";
+import { howToLandDue, noteHowToLandSeen, noteSwipeHintShown, noteSwiped, swipeHintDue } from "@/components/flightgame/hints";
 import { whereShort } from "@/components/flightgame/setup/describe";
 import {
   ceilingWeather,
@@ -78,11 +78,11 @@ import { useGameLoop } from "@/components/flightgame/useGameLoop";
 import { detent, gearFeel } from "@/components/flightgame/haptics";
 import { DebriefOverlay } from "@/components/flightgame/debrief/DebriefCard";
 import { logApproach } from "@/components/flightgame/debrief/logStore";
-import { landingBestStore, noteLandingScore } from "@/components/flightgame/landing/best";
 import type { LandingKind } from "@/components/flightgame/landing/history";
 import { landingHistoryStore, noteLanding } from "@/components/flightgame/landing/historyStore";
-import { bestRanked, rankingNote } from "@/components/ranking/ranking";
-import { Countdown, ReportCard } from "@/components/flightgame/landing/LandingOverlay";
+import { bestRanked, challengeSubtitle } from "@/components/ranking/ranking";
+import { useReportRanking } from "@/components/ranking/useReportRanking";
+import { Countdown, HowToLand, ReportCard } from "@/components/flightgame/landing/LandingOverlay";
 import CalloutChips from "@/components/flightgame/failures/CalloutChips";
 import { bestByFailure, type FailureMode } from "@/components/flightgame/failures/history";
 import { failureHistoryStore, noteFailure } from "@/components/flightgame/failures/historyStore";
@@ -472,12 +472,22 @@ export default function FlightGameScreen() {
     () => (landing ? landingGameAutoflight() : coupled && start ? gameCoupledAutoflight(start) : gameAutoflight(start)),
     [landing, coupled, start]
   );
-  // The landing game: the countdown (3, 2, 1, then 0 for GO; null when
-  // done), the touchdown's record, the report and the best before it.
-  const [count, setCount] = useState<number | null>(landing ? 3 : null);
+  // The landing game: the first time, how to land, until Start; the
+  // countdown (3, 2, 1, then 0 for GO; null when done), the touchdown's
+  // record, the report, the line under its grade and the figure for the
+  // ranking (one figure, the load factor, for "New best" and Home since
+  // 28 Nov 2026), with the best before it.
+  const [howTo, setHowTo] = useState(() => landing && howToLandDue());
+  const [count, setCount] = useState<number | null>(landing && !howTo ? 3 : null);
   const recordRef = useRef<LandingRecord>(RECORD_INIT);
   const reportedRef = useRef(false); // steps can run on until the screen stops them
-  const [report, setReport] = useState<{ report: LandingReport; best: number | null; newBest: boolean; ranking: string } | null>(null);
+  const [report, setReport] = useState<{
+    report: LandingReport;
+    subtitle: string;
+    check: { g: number | null; why: string | null };
+    bestBefore: number | null;
+  } | null>(null);
+  const ranking = useReportRanking(report);
   // An approach (not the landing game): its recorder from the start, and
   // the debrief once it has ended (sim/game/approach.ts), kept in the
   // Approach tab's log.
@@ -538,7 +548,7 @@ export default function FlightGameScreen() {
     [start, autoflight]
   );
   const flying =
-    (landing ? (count === null || count === 0) && report === null : debrief === null) && failureDebrief === null;
+    (landing ? !howTo && (count === null || count === 0) && report === null : debrief === null) && failureDebrief === null;
   // The presses, for the next step: the EFIS panel's FD pushbutton (both
   // FDs, as in the aircraft) and the FCU's knobs and pushbuttons; the LS
   // pushbutton (the PFD's LS scales, on at the start, raw data).
@@ -828,12 +838,13 @@ export default function FlightGameScreen() {
         if (rep) {
           // The Challenge's figure for the ranking (components/ranking).
           const check = landing ? rankingCheck(rec) : null;
-          const rankedBefore = check ? (bestRanked(landingHistoryStore.get())?.rankingG ?? null) : null;
+          const before = landingHistoryStore.get() ?? [];
+          const rankedBefore = check ? (bestRanked(before)?.rankingG ?? null) : null;
+          const first = !before.some((e) => e.kind === "challenge");
           noteLanding({ ...historyLabel, report: rep, ...(check ? { rankingG: check.g } : {}) });
-          if (landing) {
-            const best = landingBestStore.get()?.score ?? null;
-            const newBest = noteLandingScore(rep.score, rep.grade);
-            setReport({ report: rep, best, newBest, ranking: check ? rankingNote(check, rankedBefore) : "" });
+          if (check) {
+            const subtitle = challengeSubtitle({ g: check.g, bestBefore: rankedBefore, first });
+            setReport({ report: rep, subtitle, check, bestBefore: rankedBefore });
             resetSound(); // the simulation stops: so do its sounds
           }
         }
@@ -960,6 +971,7 @@ export default function FlightGameScreen() {
     putPresets({});
     if (landing) {
       setReport(null);
+      setHowTo(false); // reset over How to land: Start
       setCount(3);
     } else {
       approachRef.current = approachInit(approachContext, s, { ceilingFt });
@@ -1017,6 +1029,14 @@ export default function FlightGameScreen() {
     else router.replace(landing || drillId ? "/home" : "/approach");
   }, [router, landing, drillId, keepLanding, keepApproach]);
   const onToggleSound = useCallback(() => setMuted((m) => !m), []);
+  // The Challenge: How to land's Start, the first time; the report's
+  // Ranking, over the game.
+  const onStartChallenge = useCallback(() => {
+    noteHowToLandSeen();
+    setHowTo(false);
+    setCount(3);
+  }, []);
+  const onRanking = useCallback(() => router.push("/ranking"), [router]);
   // The web's button waiting for its second tap (CONFIRM_MS).
   const [asking, setAsking] = useState<keyof typeof ASKING | null>(null);
   useEffect(() => {
@@ -1073,14 +1093,14 @@ export default function FlightGameScreen() {
     return () => clearTimeout(t);
   }, [hint]);
   useEffect(() => {
-    if (!swipeHintDue()) return;
+    if (landing || !swipeHintDue()) return; // the Challenge is flown on the PFD
     const t = setTimeout(() => {
       if (!swipeHintDue()) return; // the page was turned meanwhile
       noteSwipeHintShown();
       setHint({ to: "ND", forMs: HINT_FOR_MS });
     }, HINT_AFTER_MS);
     return () => clearTimeout(t);
-  }, []);
+  }, [landing]);
   // The way the pages slide is set a frame before the page turns, so the
   // page leaving has it too.
   const turnPage = useCallback((to: DisplayPage, dir: "left" | "right") => {
@@ -1671,14 +1691,16 @@ export default function FlightGameScreen() {
             ]}
           />
         )}
+        {landing && howTo && <HowToLand onStart={onStartChallenge} />}
         {landing && report && (
           <ReportCard
             report={report.report}
-            best={report.best}
-            newBest={report.newBest}
-            footnote={report.ranking}
+            subtitle={report.subtitle}
+            footnote={ranking.line}
+            onFootnote={ranking.onPress}
             actions={[
               { label: "Exit", onPress: onClose },
+              { label: "Ranking", onPress: onRanking },
               { label: "Fly again", onPress: onReset, primary: true },
             ]}
           />

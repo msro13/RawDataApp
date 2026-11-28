@@ -64,6 +64,13 @@ export function usernameFromName(name: string | null | undefined): string {
   return letters.length >= USERNAME_MIN ? letters : DEFAULT_USERNAME;
 }
 
+// The username after signing in later, from Profile or the Ranking (28 Nov
+// 2026: it stayed "Pilot" on the ranking): the default gives way to the
+// account's first name; a name the pilot chose stays.
+export function nameAfterSignIn(current: string, firstName: string | null | undefined): string {
+  return current === DEFAULT_USERNAME ? usernameFromName(firstName) : current;
+}
+
 const oneOf = <T extends string>(list: readonly T[], v: unknown): v is T => typeof v === "string" && (list as readonly string[]).includes(v);
 
 // The saved text, or null when there is none or it cannot be read (the

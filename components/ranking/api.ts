@@ -10,14 +10,32 @@ const PATH = "/api/ranking/challenge";
 
 export const rankingAvailable = () => API_URL !== null;
 
-export async function fetchRanking(getToken: GetToken | null): Promise<RankingBoard> {
+// The server's reason for an answer that is not OK, as the pilot reads it:
+// a refused sign-in in words, else its message when it gave one, else the
+// status.
+async function reasonOf(res: Response): Promise<string> {
+  const body = (await res.json().catch(() => null)) as { error?: unknown; message?: unknown } | null;
+  if (body?.error === "invalid_session" || body?.error === "no_session") return "your sign-in could not be checked (sign out and in again, in Profile)";
+  return typeof body?.message === "string" && body.message ? body.message : `the server answered ${res.status}`;
+}
+
+// The board, and whether the session token was refused: a refused token
+// (expired, or from another Clerk instance) still shows the board, only
+// without the pilot's own place (28 Nov 2026: it took the whole board down
+// as "Check the connection").
+export type FetchedBoard = RankingBoard & { tokenRefused: boolean };
+
+export async function fetchRanking(getToken: GetToken | null): Promise<FetchedBoard> {
   if (!API_URL) throw new Error("The ranking is not open yet");
   const token = getToken ? await getToken().catch(() => null) : null;
-  const res = await fetch(`${API_URL}${PATH}`, { headers: token ? { authorization: `Bearer ${token}` } : {} });
-  if (!res.ok) throw new Error(`The ranking did not load (${res.status})`);
+  const get = (t: string | null) => fetch(`${API_URL}${PATH}`, { headers: t ? { authorization: `Bearer ${t}` } : {} });
+  let res = await get(token);
+  const tokenRefused = token !== null && res.status === 401;
+  if (tokenRefused) res = await get(null);
+  if (!res.ok) throw new Error(`The ranking did not load: ${await reasonOf(res)}`);
   const board = parseBoard(await res.json());
   if (!board) throw new Error("The ranking did not read");
-  return board;
+  return { ...board, tokenRefused };
 }
 
 // The pilot's place once the server has the best.
@@ -30,7 +48,7 @@ export async function sendBest(getToken: GetToken, s: Submission): Promise<{ me:
     headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
     body: JSON.stringify(s),
   });
-  if (!res.ok) throw new Error(`The best was not taken (${res.status})`);
+  if (!res.ok) throw new Error(await reasonOf(res));
   const o = (await res.json()) as { me?: unknown; total?: unknown };
   const me = parseEntry(o.me);
   if (!me) throw new Error("The answer did not read");

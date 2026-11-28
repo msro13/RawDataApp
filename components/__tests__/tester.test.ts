@@ -7,7 +7,16 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { DEFAULT_USERNAME, newProfile, parseProfile, profileText, seatLine, usernameFromName, usernameProblem } from "../tester/profile";
+import {
+  DEFAULT_USERNAME,
+  nameAfterSignIn,
+  newProfile,
+  parseProfile,
+  profileText,
+  seatLine,
+  usernameFromName,
+  usernameProblem,
+} from "../tester/profile";
 
 const INPUT = { username: "  ana.pilot ", aircraft: "A320", role: "FO" } as const;
 const NOW = new Date("2026-11-20T09:00:00Z");
@@ -39,6 +48,11 @@ describe("the tester profile", () => {
     assert.equal(usernameFromName(""), DEFAULT_USERNAME);
     assert.equal(usernameFromName("Bartholomewmaximilian Long"), "BartholomewmaximilianLong".slice(0, 20));
     for (const n of ["Miguel", "José", "Anne-Marie", "Al", null, "Bartholomewmaximilian Long"]) assert.equal(usernameProblem(usernameFromName(n)), null, String(n));
+    // Signed in after a skip: "Pilot" takes the first name; a name the
+    // tester chose stays.
+    assert.equal(nameAfterSignIn(DEFAULT_USERNAME, "Miguel"), "Miguel");
+    assert.equal(nameAfterSignIn(DEFAULT_USERNAME, null), DEFAULT_USERNAME);
+    assert.equal(nameAfterSignIn("ana.pilot", "Ana"), "ana.pilot");
     // A profile with no answers: what Skip and Not now give.
     assert.deepEqual(newProfile({ username: usernameFromName(null), aircraft: null, role: null }, NOW), {
       v: 1,

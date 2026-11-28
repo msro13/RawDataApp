@@ -1,9 +1,13 @@
-// The landing game over the cockpit: the 3, 2, 1, GO countdown while the
-// aircraft holds still on the glideslope, and 8 s after the touchdown the
-// report: the grade and score, the best so far, each touchdown figure with
-// how it went, and Fly again or Exit. Statistics opens a past landing's
-// report on the same card, with its date and setup, and Close. A failure's
-// memory-item debrief uses the same card, with each item's reference.
+// The landing game over the cockpit: the first time, how to land (28 Nov
+// 2026, the user: the Challenge first, so a new pilot is told what to do);
+// the 3, 2, 1, GO countdown while the aircraft holds still on the
+// glideslope, and 8 s after the touchdown the report: the grade and score,
+// the best so far, each touchdown figure with how it went, the Challenge's
+// line for the ranking, and Fly again, Ranking or Exit, held at the card's
+// foot while the rest scrolls (in landscape they were below the fold).
+// Statistics opens a past landing's report on the same card, with its date
+// and setup, and Close. A failure's memory-item debrief uses the same
+// card, with each item's reference.
 import React from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
@@ -48,6 +52,7 @@ export function ReportCard({
   subtitle,
   kicker = "Landing report",
   footnote,
+  onFootnote,
   actions,
 }: {
   report: ScoredReport;
@@ -56,13 +61,14 @@ export function ReportCard({
   subtitle?: string; // in place of the best: Statistics' date and setup
   kicker?: string; // the card's title
   footnote?: string; // under the figures: the Challenge's line for the ranking
+  onFootnote?: () => void; // the line tapped: sign in, or send again
   actions: ReportAction[];
 }) {
   const accent = report.crashed ? HOME.red : report.score >= 75 ? HOME.green : report.score >= 40 ? HOME.orange : HOME.red;
   return (
     <View style={[styles.fill, styles.dim]}>
       <View style={styles.card} accessibilityViewIsModal>
-        <ScrollView contentContainerStyle={styles.cardBody} bounces={false}>
+        <ScrollView style={styles.scroll} contentContainerStyle={styles.cardBody} bounces={false}>
           <Text style={styles.kicker}>{kicker}</Text>
           <Text style={[styles.grade, { color: accent }]}>{report.grade}</Text>
           <Text style={styles.score}>
@@ -92,25 +98,77 @@ export function ReportCard({
               </View>
             ))}
           </View>
-          {footnote ? <Text style={styles.footnote}>{footnote}</Text> : null}
-          <View style={styles.buttons}>
-            {actions.map((a) => (
-              <Pressable
-                key={a.label}
-                onPress={a.onPress}
-                accessibilityRole="button"
-                style={({ pressed }) =>
-                  a.primary
-                    ? [styles.button, styles.primary, pressed && styles.pressedPrimary]
-                    : [styles.button, styles.secondary, pressed && styles.pressed]
-                }
-              >
-                <Text style={[styles.buttonText, !a.primary && styles.buttonTextSecondary]}>{a.label}</Text>
+          {footnote ? (
+            onFootnote ? (
+              <Pressable onPress={onFootnote} hitSlop={8} accessibilityRole="button">
+                {({ pressed }) => <Text style={[styles.footnote, styles.footnoteLink, pressed && styles.footnotePressed]}>{footnote}</Text>}
               </Pressable>
+            ) : (
+              <Text style={styles.footnote}>{footnote}</Text>
+            )
+          ) : null}
+        </ScrollView>
+        <Buttons actions={actions} />
+      </View>
+    </View>
+  );
+}
+
+// Before the first Challenge's countdown: what to do, in four steps, and
+// Start.
+const HOW_TO_LAND: { title: string; text: string }[] = [
+  { title: "Stay on the glideslope", text: "You start at 400 ft on the ILS, the speed held for you. Small, gentle stick inputs keep you on it." },
+  { title: "Flare at 30 ft", text: "Pull back gently as the callouts reach 30, to raise the nose and slow the descent." },
+  { title: "Retard", text: "At “RETARD”, pull the thrust levers to idle." },
+  { title: "Touch down softly", text: "In the touchdown zone, on the centreline. The softest touchdown, the lowest g, tops the ranking." },
+];
+
+export function HowToLand({ onStart }: { onStart: () => void }) {
+  return (
+    <View style={[styles.fill, styles.dim]}>
+      <View style={styles.card} accessibilityViewIsModal>
+        <ScrollView style={styles.scroll} contentContainerStyle={styles.cardBody} bounces={false}>
+          <Text style={styles.kicker}>The Challenge</Text>
+          <Text style={styles.howTitle}>How to land</Text>
+          <View style={styles.steps}>
+            {HOW_TO_LAND.map((s, k) => (
+              <View key={s.title} style={styles.step}>
+                <View style={styles.stepNumber}>
+                  <Text style={styles.stepNumberText}>{k + 1}</Text>
+                </View>
+                <View style={styles.stepWords}>
+                  <Text style={styles.stepTitle}>{s.title}</Text>
+                  <Text style={styles.stepText}>{s.text}</Text>
+                </View>
+              </View>
             ))}
           </View>
         </ScrollView>
+        <Buttons actions={[{ label: "Start", onPress: onStart, primary: true }]} />
       </View>
+    </View>
+  );
+}
+
+function Buttons({ actions }: { actions: ReportAction[] }) {
+  return (
+    <View style={styles.buttons}>
+      {actions.map((a) => (
+        <Pressable
+          key={a.label}
+          onPress={a.onPress}
+          accessibilityRole="button"
+          style={({ pressed }) =>
+            a.primary
+              ? [styles.button, styles.primary, pressed && styles.pressedPrimary]
+              : [styles.button, styles.secondary, pressed && styles.pressed]
+          }
+        >
+          <Text style={[styles.buttonText, !a.primary && styles.buttonTextSecondary]} numberOfLines={1} adjustsFontSizeToFit>
+            {a.label}
+          </Text>
+        </Pressable>
+      ))}
     </View>
   );
 }
@@ -155,8 +213,14 @@ const styles = StyleSheet.create({
     borderColor: HOME.edge,
     overflow: "hidden",
   },
+  // The body scrolls in what the buttons leave of the card's height.
+  scroll: {
+    flexGrow: 0,
+    flexShrink: 1,
+  },
   cardBody: {
     padding: SPACING.lg,
+    paddingBottom: SPACING.sm,
     alignItems: "center",
   },
   kicker: {
@@ -240,11 +304,61 @@ const styles = StyleSheet.create({
     marginTop: SPACING.sm,
     textAlign: "center",
   },
+  footnoteLink: {
+    color: HOME.accent,
+    fontWeight: "600",
+  },
+  footnotePressed: {
+    opacity: 0.6,
+  },
+  howTitle: {
+    color: HOME.text,
+    fontSize: 28,
+    fontWeight: "700",
+    marginTop: 4,
+  },
+  steps: {
+    alignSelf: "stretch",
+    gap: SPACING.md,
+    marginTop: SPACING.lg,
+  },
+  step: {
+    flexDirection: "row",
+    gap: SPACING.md,
+  },
+  stepNumber: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: HOME.accent,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  stepNumberText: {
+    color: HOME.onAccent,
+    fontSize: 15,
+    fontWeight: "700",
+  },
+  stepWords: {
+    flex: 1,
+    gap: 2,
+  },
+  stepTitle: {
+    color: HOME.text,
+    fontSize: 16,
+    fontWeight: "600",
+  },
+  stepText: {
+    color: HOME.text2,
+    fontSize: 15,
+    lineHeight: 20,
+  },
+  // Held at the card's foot, under the scrolling body.
   buttons: {
     flexDirection: "row",
-    alignSelf: "stretch",
     gap: SPACING.sm,
-    marginTop: SPACING.lg,
+    padding: SPACING.lg,
+    paddingTop: SPACING.md,
   },
   button: {
     flex: 1,
