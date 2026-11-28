@@ -43,7 +43,9 @@ export function syncRanking(a: { userId: string | null; getToken: () => Promise<
   const { userId, name } = a;
   const best = bestRanked(landingHistoryStore.get());
   if (!best || !needsSending(rankingSentStore.get(), userId, best, name)) return Promise.resolve(null);
-  if (inFlight) return inFlight;
+  // One send at a time; this one looked at again once that is done (a
+  // name changed meanwhile still goes, 28 Nov 2026).
+  if (inFlight) return inFlight.then(() => syncRanking(a));
   inFlight = sendBest(a.getToken, submissionOf(best, name, Constants.expoConfig?.version ?? null))
     .then(({ me, total }) => {
       rankingSentStore.set({ userId, landingId: best.id, name });

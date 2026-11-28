@@ -5,13 +5,29 @@
 // button carries on without an account (App Review 5.1.1, no login wall).
 // It fills the space it is given: the text at the top, the buttons and the
 // skip in the middle of the rest.
+//
+// Signed in, it reports the account's name, read fresh (28 Nov 2026, the
+// user: the name should be right at once). Still "Pilot", to an account
+// with no name (Apple shares one only the first time an Apple ID signs in
+// to the app), it asks for the name the ranking shows and keeps it on the
+// account, for the pilot's other devices (the user's choice of that day).
 import React, { useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import * as AppleAuthentication from "expo-apple-authentication";
 import { isClerkAPIResponseError, useAuth, useClerk, useSSO } from "@clerk/expo";
 import { useSignInWithApple } from "@clerk/expo/apple";
 
 import { HOME, SPACING } from "@/components/flightgame/theme";
+import {
+  ACCOUNT_NAME_KEY,
+  accountUsername,
+  asksForName,
+  DEFAULT_USERNAME,
+  keptAccountName,
+  USERNAME_MAX,
+  USERNAME_MIN,
+  usernameProblem,
+} from "@/components/tester/profile";
 
 import type { AccountSheetProps } from "./AccountSheet.types";
 import { linkAccount } from "./api";
@@ -20,19 +36,40 @@ const messageOf = (e: unknown) =>
   isClerkAPIResponseError(e) ? (e.errors[0]?.longMessage ?? e.errors[0]?.message ?? "Something went wrong") : (e as Error)?.message ?? "Something went wrong";
 const cancelled = (e: unknown) => (e as { code?: string })?.code === "ERR_REQUEST_CANCELED";
 
-export default function AccountSheet({ onDone, skipLabel }: AccountSheetProps) {
+export default function AccountSheet({ onDone, skipLabel, currentName }: AccountSheetProps) {
   const { getToken } = useAuth();
   const clerk = useClerk();
   const { startAppleAuthenticationFlow } = useSignInWithApple();
   const { startSSOFlow } = useSSO();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [asking, setAsking] = useState(false); // the name step
+  const [name, setName] = useState("");
+  const current = currentName ?? DEFAULT_USERNAME;
 
-  // Signed in: the account linked to this device's results, and its first
-  // name passed on (the onboarding's username).
+  // A username kept on the account; best effort (offline, the root's
+  // AccountNameSync tries again with the next change).
+  const keepOnAccount = async (n: string) => {
+    const u = clerk.user;
+    if (!u || keptAccountName(u.unsafeMetadata) === n) return;
+    await u.update({ unsafeMetadata: { ...u.unsafeMetadata, [ACCOUNT_NAME_KEY]: n } }).catch(() => {});
+  };
+
+  // Signed in: the account linked to this device's results, and its name
+  // passed on, read fresh (a new session's user can lag behind); asked for
+  // when there is none and the pilot is still "Pilot".
   const finish = async () => {
     await linkAccount(getToken);
-    onDone({ firstName: clerk.user?.firstName ?? null });
+    await clerk.user?.reload().catch(() => {});
+    const u = clerk.user;
+    const accountName = accountUsername(u?.unsafeMetadata, u?.firstName);
+    if (asksForName(current, accountName)) {
+      setAsking(true);
+      return;
+    }
+    // A name chosen on this device, for an account with none kept yet.
+    if (current !== DEFAULT_USERNAME && keptAccountName(u?.unsafeMetadata) === null) await keepOnAccount(current);
+    onDone({ name: accountName });
   };
   const run = (f: () => Promise<void>) => async () => {
     setBusy(true);
@@ -60,6 +97,50 @@ export default function AccountSheet({ onDone, skipLabel }: AccountSheetProps) {
       await finish();
     }
   });
+
+  // The name step: the one typed, kept on the account, becomes the username.
+  const problem = usernameProblem(name);
+  const confirmName = run(async () => {
+    const n = name.trim();
+    if (usernameProblem(n) !== null) return;
+    await keepOnAccount(n);
+    onDone({ name: n });
+  });
+  if (asking) {
+    const showProblem = problem !== null && name.trim().length >= USERNAME_MIN;
+    return (
+      <View style={styles.root}>
+        <Text style={styles.big}>Your name on the ranking</Text>
+        <Text style={styles.lead}>Your account has no name the app can use. Choose the one other pilots see; you can change it in Profile.</Text>
+        <View style={styles.space} />
+        <View style={styles.buttons}>
+          <TextInput
+            value={name}
+            onChangeText={setName}
+            onSubmitEditing={() => void confirmName()}
+            autoFocus
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="username-new"
+            textContentType="username"
+            maxLength={USERNAME_MAX}
+            returnKeyType="done"
+            placeholder="Your name"
+            placeholderTextColor={HOME.text3}
+            style={styles.field}
+            accessibilityLabel="Your name on the ranking"
+          />
+          <Text style={[styles.rule, showProblem && styles.error]} accessibilityLiveRegion="polite">
+            {showProblem ? problem : `${USERNAME_MIN} to ${USERNAME_MAX} letters, numbers, dots, dashes or underscores`}
+          </Text>
+          <Button title="Continue" onPress={() => void confirmName()} disabled={busy || problem !== null} />
+          {error ? <Text style={styles.error}>{error}</Text> : null}
+          <Button title="Not now" plain onPress={() => onDone({ name: null })} disabled={busy} />
+        </View>
+        <View style={styles.space} />
+      </View>
+    );
+  }
 
   return (
     <View style={styles.root}>
@@ -115,4 +196,15 @@ const styles = StyleSheet.create({
   disabled: { opacity: 0.4 },
   buttonText: { color: HOME.text, fontSize: 17, fontWeight: "600" },
   error: { color: HOME.red, fontSize: 15, lineHeight: 20 },
+  field: {
+    minHeight: 52,
+    paddingHorizontal: SPACING.lg,
+    borderRadius: 14,
+    borderCurve: "continuous",
+    backgroundColor: HOME.field,
+    color: HOME.text,
+    fontSize: 17,
+    fontWeight: "600",
+  },
+  rule: { color: HOME.text2, fontSize: 14, lineHeight: 19, paddingHorizontal: SPACING.xs },
 });
