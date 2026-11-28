@@ -6,7 +6,9 @@
 // stands still (Setup's preview, the countdown) is sent once more, then
 // not again. With a sill it lies over the top of the displays: the web
 // view is clear where the canvas is (a DOM component's is, unless given a
-// background) and takes no touches.
+// background) and takes no touches. The web view is react-native-webview,
+// allowed to read the app's own files, so Malé's terrain loads
+// (webView.ts).
 import React, { useEffect, useState } from "react";
 import { View } from "react-native";
 
@@ -17,6 +19,7 @@ import OutsideCanvas from "./OutsideCanvas";
 import { SEND_MS } from "./poseTrack";
 import type { OutsidePose } from "./scene";
 import type { OutsideViewProps } from "./OutsideView.web";
+import { WINDSHIELD_WEB_VIEW } from "./webView";
 
 // The game's runway's height: the PFD's altitude is above the sea.
 const RUNWAY_FT = GAME_ILS.thresholdElevation_m / 0.3048;
@@ -73,7 +76,7 @@ export default function OutsideView({ width, height, live, weather, topInset = 0
         weather={weather}
         topInset={topInset}
         sill={sill}
-        dom={{ scrollEnabled: false, style: { width, height, backgroundColor: "transparent" } }}
+        dom={{ ...WINDSHIELD_WEB_VIEW, style: { width, height, backgroundColor: "transparent" } }}
       />
     </View>
   );
