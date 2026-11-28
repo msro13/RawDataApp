@@ -128,7 +128,7 @@ const styles = StyleSheet.create({
     borderCurve: "continuous",
   },
   segmentOn: {
-    backgroundColor: "#636366",
+    backgroundColor: HOME.fieldEdge,
   },
   segmentText: {
     color: HOME.text2,

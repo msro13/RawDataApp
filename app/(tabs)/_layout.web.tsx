@@ -69,7 +69,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     padding: 5,
     borderRadius: 34,
-    backgroundColor: "rgba(44, 44, 46, 0.72)",
+    backgroundColor: HOME.tabBar,
     borderWidth: 1,
     borderColor: HOME.glassEdge,
     backdropFilter: "blur(24px) saturate(160%)",

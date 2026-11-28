@@ -90,7 +90,7 @@ export function DebriefButton({ label, onPress, primary }: { label: string; onPr
         pressed && (primary ? styles.primaryPressed : styles.secondaryPressed),
       ]}
     >
-      <Text style={styles.buttonText}>{label}</Text>
+      <Text style={[styles.buttonText, !primary && styles.buttonTextSecondary]}>{label}</Text>
     </Pressable>
   );
 }
@@ -225,6 +225,10 @@ const styles = StyleSheet.create({
   },
   primaryPressed: {
     backgroundColor: HOME.accentPressed,
+  },
+  // On the accent, dark; on the secondary button's dark field, white.
+  buttonTextSecondary: {
+    color: HOME.text,
   },
   buttonText: {
     color: HOME.onAccent,

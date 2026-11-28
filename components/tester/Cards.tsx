@@ -4,7 +4,7 @@ import React from "react";
 import { Platform, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
 
-import { HOME, HOME_CARD, SPACING } from "@/components/flightgame/theme";
+import { alpha, HOME, HOME_CARD, SPACING } from "@/components/flightgame/theme";
 
 type Icon = keyof typeof MaterialIcons.glyphMap;
 
@@ -43,7 +43,7 @@ export function Row({
       style={({ pressed }) => [styles.row, !first && styles.separator, pressed && styles.pressed]}
     >
       <View style={[styles.icon, { backgroundColor: destructive ? HOME.red : tint }]}>
-        <MaterialIcons name={icon} size={19} color={HOME.text} />
+        <MaterialIcons name={icon} size={19} color={HOME.onAccent} />
       </View>
       <View style={styles.rowText}>
         <Text style={[styles.rowTitle, destructive && { color: HOME.red }]}>{title}</Text>
@@ -233,7 +233,7 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   actionDetail: {
-    color: "rgba(255, 255, 255, 0.85)",
+    color: alpha(HOME.onAccent, 0.78),
     fontSize: 14,
     lineHeight: 19,
   },

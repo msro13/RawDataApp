@@ -23,6 +23,7 @@ import { summarize } from "./history";
 import { airlineChoices, flagStatus, ROLE_CHOICE, type QuizFlag as Flag } from "./flags";
 import { quizItems } from "./procedures";
 import { flagIncorrect, quizMemoryStore, recordAnswer, recordQuiz, setAirlineRole, useHistory, useProcedures } from "./stores";
+import { alpha, HOME } from "@/components/flightgame/theme";
 
 type QuizItem = ReturnType<typeof quizItems>[number];
 type Missed = { item: QuizItem; answer: CrewRole };
@@ -252,7 +253,7 @@ export default function QuizScreen({ phaseId }: { phaseId?: string }) {
               containerStyle={styles.endButton}
               accessibilityLabel="Next quiz"
             >
-              <SymbolView name="arrow.counterclockwise" size={16} tintColor="#fff" weight="semibold" />
+              <SymbolView name="arrow.counterclockwise" size={16} tintColor={HOME.onAccent} weight="semibold" />
               <Text style={styles.prominentText}>Next quiz</Text>
             </GlassButton>
           </View>
@@ -337,12 +338,12 @@ export default function QuizScreen({ phaseId }: { phaseId?: string }) {
                 style={styles.option}
                 accessibilityLabel={`${option}, ${ROLE_NAME[option]}`}
               >
-                <Text style={[styles.optionRole, { color: onTint ? "#fff" : p.text }]}>{option}</Text>
-                <Text style={[styles.optionName, { color: onTint ? "rgba(255,255,255,0.85)" : p.secondary }]}>
+                <Text style={[styles.optionRole, { color: onTint ? HOME.onAccent : p.text }]}>{option}</Text>
+                <Text style={[styles.optionName, { color: onTint ? alpha(HOME.onAccent, 0.85) : p.secondary }]}>
                   {ROLE_NAME[option]}
                 </Text>
                 {showResult && (isCorrect || wrongPick) && (
-                  <SymbolView name={isCorrect ? "checkmark.circle.fill" : "xmark.circle.fill"} size={22} tintColor="#fff" />
+                  <SymbolView name={isCorrect ? "checkmark.circle.fill" : "xmark.circle.fill"} size={22} tintColor={HOME.onAccent} />
                 )}
               </GlassButton>
             );
@@ -362,7 +363,7 @@ export default function QuizScreen({ phaseId }: { phaseId?: string }) {
               accessibilityLabel={isLast ? "Finish quiz" : "Next question"}
             >
               <Text style={styles.prominentText}>{isLast ? "Finish Quiz" : "Next Question"}</Text>
-              <SymbolView name={isLast ? "checkmark" : "arrow.right"} size={16} tintColor="#fff" weight="semibold" />
+              <SymbolView name={isLast ? "checkmark" : "arrow.right"} size={16} tintColor={HOME.onAccent} weight="semibold" />
             </GlassButton>
           </View>
         )}
@@ -522,7 +523,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 28,
   },
   prominentText: {
-    color: "#fff",
+    color: HOME.onAccent,
     fontSize: 17,
     fontWeight: "600",
   },

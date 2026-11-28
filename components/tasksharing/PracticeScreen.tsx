@@ -14,6 +14,7 @@ import {
 import { useColorScheme } from "@/components/ui/scheme";
 
 import { recordPractice, useProcedures } from "./stores";
+import { alpha, HOME } from "@/components/flightgame/theme";
 
 type Grade = "correct" | "incorrect";
 
@@ -323,27 +324,27 @@ const lightColors = {
   scoreIncorrect: "#FF3B30",
 };
 
-const darkColors = {
-  bg: "#000000",
-  card: "#1c1c1e",
-  text: "#ffffff",
-  secondaryText: "#8e8e93",
-  separator: "#38383a",
-  accent: "#0A84FF",
-  leftBadge: "#0A84FF",
-  rightBadge: "#FF9F0A",
-  bothBadge: "#30D158",
-  valueText: "#0A84FF",
-  correctBg: "rgba(48, 209, 88, 0.15)",
-  incorrectBg: "rgba(255, 69, 58, 0.15)",
-  correctBtn: "#30D158",
-  incorrectBtn: "#FF453A",
-  conditionBg: "#3a3000",
-  conditionText: "#FFD60A",
-  scorePending: "#38383a",
-  scoreRevealed: "#48484a",
-  scoreCorrect: "#30D158",
-  scoreIncorrect: "#FF453A",
+const darkColors: typeof lightColors = {
+  bg: HOME.backdrop,
+  card: HOME.sheet,
+  text: HOME.text,
+  secondaryText: HOME.text2,
+  separator: HOME.field,
+  accent: HOME.accent,
+  leftBadge: HOME.accent,
+  rightBadge: HOME.orange,
+  bothBadge: HOME.green,
+  valueText: HOME.accent,
+  correctBg: alpha(HOME.green, 0.15),
+  incorrectBg: alpha(HOME.red, 0.15),
+  correctBtn: HOME.green,
+  incorrectBtn: HOME.red,
+  conditionBg: alpha(HOME.orange, 0.16),
+  conditionText: HOME.orange,
+  scorePending: HOME.field,
+  scoreRevealed: HOME.fieldEdge,
+  scoreCorrect: HOME.green,
+  scoreIncorrect: HOME.red,
 };
 
 const styles = StyleSheet.create({
@@ -428,7 +429,7 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   roleBadgeText: {
-    color: "#ffffff",
+    color: HOME.onAccent,
     fontSize: 13,
     fontWeight: "700",
   },
@@ -449,7 +450,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   gradeBtnText: {
-    color: "#ffffff",
+    color: HOME.onAccent,
     fontSize: 14,
     fontWeight: "600",
   },

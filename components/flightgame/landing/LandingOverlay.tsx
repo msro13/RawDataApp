@@ -105,7 +105,7 @@ export function ReportCard({
                     : [styles.button, styles.secondary, pressed && styles.pressed]
                 }
               >
-                <Text style={styles.buttonText}>{a.label}</Text>
+                <Text style={[styles.buttonText, !a.primary && styles.buttonTextSecondary]}>{a.label}</Text>
               </Pressable>
             ))}
           </View>
@@ -264,6 +264,10 @@ const styles = StyleSheet.create({
   },
   pressedPrimary: {
     backgroundColor: HOME.accentPressed,
+  },
+  // On the accent, dark; on the secondary button's dark field, white.
+  buttonTextSecondary: {
+    color: HOME.text,
   },
   buttonText: {
     color: HOME.onAccent,

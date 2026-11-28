@@ -29,6 +29,7 @@ import { airlineChoices, flagStatus, NOTE_MAX, ROLE_CHOICE, type QuizFlag } from
 import { summarize } from "./history";
 import { quizItems } from "./procedures";
 import { flagIncorrect, quizMemoryStore, recordAnswer, recordQuiz, setAirlineRole, useHistory, useProcedures } from "./stores";
+import { alpha, HOME } from "@/components/flightgame/theme";
 
 type QuizItem = ReturnType<typeof quizItems>[number];
 type Missed = { item: QuizItem; answer: CrewRole };
@@ -504,7 +505,7 @@ function FlagChoice({
         strong ? { backgroundColor: colors.accent, borderColor: colors.accent } : { backgroundColor: colors.optionBg, borderColor: colors.optionBorder },
       ]}
     >
-      <Text style={[styles.flagChoiceText, { color: strong ? "#ffffff" : colors.text }]}>{label}</Text>
+      <Text style={[styles.flagChoiceText, { color: strong ? HOME.onAccent : colors.text }]}>{label}</Text>
     </TouchableOpacity>
   );
 }
@@ -528,23 +529,23 @@ const lightColors = {
   reviewBg: "rgba(0, 122, 255, 0.12)",
 };
 
-const darkColors = {
-  bg: "#000000",
-  card: "#1c1c1e",
-  text: "#ffffff",
-  secondaryText: "#8e8e93",
-  accent: "#0A84FF",
-  valueText: "#0A84FF",
-  correctBg: "rgba(48, 209, 88, 0.2)",
-  incorrectBg: "rgba(255, 69, 58, 0.2)",
-  correctBtn: "#30D158",
-  incorrectBtn: "#FF453A",
-  optionBg: "#2c2c2e",
-  optionBorder: "#48484a",
-  progressBg: "#38383a",
-  conditionBg: "#3a3000",
-  conditionText: "#FFD60A",
-  reviewBg: "rgba(10, 132, 255, 0.2)",
+const darkColors: typeof lightColors = {
+  bg: HOME.backdrop,
+  card: HOME.sheet,
+  text: HOME.text,
+  secondaryText: HOME.text2,
+  accent: HOME.accent,
+  valueText: HOME.accent,
+  correctBg: alpha(HOME.green, 0.2),
+  incorrectBg: alpha(HOME.red, 0.2),
+  correctBtn: HOME.green,
+  incorrectBtn: HOME.red,
+  optionBg: HOME.card,
+  optionBorder: HOME.fieldEdge,
+  progressBg: HOME.field,
+  conditionBg: alpha(HOME.orange, 0.16),
+  conditionText: HOME.orange,
+  reviewBg: alpha(HOME.accent, 0.2),
 };
 
 const styles = StyleSheet.create({
@@ -737,7 +738,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   nextBtnText: {
-    color: "#ffffff",
+    color: HOME.onAccent,
     fontSize: 16,
     fontWeight: "600",
   },
@@ -827,7 +828,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   restartBtnText: {
-    color: "#ffffff",
+    color: HOME.onAccent,
     fontSize: 17,
     fontWeight: "600",
   },

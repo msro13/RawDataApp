@@ -58,7 +58,7 @@ export default function Onboarding({ onDone }: { onDone: (p: TesterProfile) => v
       </View>
       <Animated.View entering={FadeIn.duration(400)} style={styles.body}>
         <View style={styles.badge}>
-          <MaterialIcons name="flight-takeoff" size={44} color={HOME.text} />
+          <MaterialIcons name="flight-takeoff" size={44} color={HOME.onAccent} />
         </View>
         <Text style={styles.big}>Thank you</Text>
         <Text style={styles.lead}>for testing Raw Data Flight. Your feedback shapes what it becomes.</Text>

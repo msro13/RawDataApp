@@ -11,7 +11,7 @@ import { ScrollViewStyleReset, useServerDocumentContext } from "expo-router/html
 // No pull-to-refresh or rubber-band of the whole page, no tap flash, no
 // long-press callout, and no double-tap zoom while flying.
 const PAGE_CSS = `
-html, body, #root { background-color: #000; }
+html, body, #root { background-color: #04121A; }
 html { -webkit-text-size-adjust: 100%; touch-action: manipulation; }
 /* The setup screens' pickers are light, on paper, whatever the page's scheme. */
 select { color-scheme: dark; }
@@ -31,7 +31,7 @@ export default function Root({ children }: PropsWithChildren) {
         <meta charSet="utf-8" />
         <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <meta name="theme-color" content="#000000" />
+        <meta name="theme-color" content="#04121A" />
         <meta name="color-scheme" content="dark" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="mobile-web-app-capable" content="yes" />

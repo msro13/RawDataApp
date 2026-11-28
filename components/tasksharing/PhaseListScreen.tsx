@@ -16,6 +16,7 @@ import { confirmAction } from "./confirm";
 import { summarize } from "./history";
 import { changeCount, EMPTY_OVERRIDES, isDefault, withPhaseRestored } from "./procedures";
 import { useHistory, useProcedures } from "./stores";
+import { alpha, HOME } from "@/components/flightgame/theme";
 
 export default function PhaseListScreen() {
   const router = useRouter();
@@ -36,22 +37,22 @@ export default function PhaseListScreen() {
           style={[styles.modeButton, { backgroundColor: colors.accent }]}
           onPress={() => router.push({ pathname: "/tasksharing/practice" })}
         >
-          <MaterialIcons name="touch-app" size={22} color="#fff" />
-          <Text style={[styles.modeButtonText, { color: "#fff" }]}>Practice</Text>
-          <Text style={[styles.modeButtonSub, { color: "rgba(255,255,255,0.7)" }]}>Tap to reveal</Text>
+          <MaterialIcons name="touch-app" size={22} color={HOME.onAccent} />
+          <Text style={[styles.modeButtonText, { color: HOME.onAccent }]}>Practice</Text>
+          <Text style={[styles.modeButtonSub, { color: alpha(HOME.onAccent, 0.7) }]}>Tap to reveal</Text>
         </TouchableOpacity>
         <TouchableOpacity style={[styles.modeButton, { backgroundColor: colors.quiz }]} onPress={() => router.push({ pathname: "/tasksharing/quiz" })}>
-          <MaterialIcons name="quiz" size={22} color="#fff" />
-          <Text style={[styles.modeButtonText, { color: "#fff" }]}>Quiz</Text>
-          <Text style={[styles.modeButtonSub, { color: "rgba(255,255,255,0.7)" }]}>Test yourself</Text>
+          <MaterialIcons name="quiz" size={22} color={HOME.onAccent} />
+          <Text style={[styles.modeButtonText, { color: HOME.onAccent }]}>Quiz</Text>
+          <Text style={[styles.modeButtonSub, { color: alpha(HOME.onAccent, 0.7) }]}>Test yourself</Text>
         </TouchableOpacity>
         <TouchableOpacity
           style={[styles.modeButton, { backgroundColor: colors.progress }]}
           onPress={() => router.push({ pathname: "/tasksharing/progress" })}
         >
-          <MaterialIcons name="insights" size={22} color="#fff" />
-          <Text style={[styles.modeButtonText, { color: "#fff" }]}>Progress</Text>
-          <Text style={[styles.modeButtonSub, { color: "rgba(255,255,255,0.7)" }]}>Your results</Text>
+          <MaterialIcons name="insights" size={22} color={HOME.onAccent} />
+          <Text style={[styles.modeButtonText, { color: HOME.onAccent }]}>Progress</Text>
+          <Text style={[styles.modeButtonSub, { color: alpha(HOME.onAccent, 0.7) }]}>Your results</Text>
         </TouchableOpacity>
       </View>
 
@@ -149,19 +150,19 @@ const lightColors = {
   poor: "#FF3B30",
 };
 
-const darkColors = {
-  bg: "#000000",
-  card: "#1c1c1e",
-  text: "#ffffff",
-  secondaryText: "#8e8e93",
-  separator: "#38383a",
-  accent: "#0A84FF",
-  quiz: "#FF9F0A",
-  progress: "#30D158",
-  iconBg: "#2c2c2e",
-  good: "#30D158",
-  fair: "#FF9F0A",
-  poor: "#FF453A",
+const darkColors: typeof lightColors = {
+  bg: HOME.backdrop,
+  card: HOME.sheet,
+  text: HOME.text,
+  secondaryText: HOME.text2,
+  separator: HOME.field,
+  accent: HOME.accent,
+  quiz: HOME.orange,
+  progress: HOME.green,
+  iconBg: HOME.card,
+  good: HOME.green,
+  fair: HOME.orange,
+  poor: HOME.red,
 };
 
 const styles = StyleSheet.create({
@@ -239,7 +240,7 @@ const styles = StyleSheet.create({
     marginLeft: 8,
   },
   bestText: {
-    color: "#fff",
+    color: HOME.onAccent,
     fontSize: 12,
     fontWeight: "700",
   },
