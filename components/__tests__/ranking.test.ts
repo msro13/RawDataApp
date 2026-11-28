@@ -1,6 +1,7 @@
 // The Challenge's ranking, the app's half (components/ranking/ranking.ts):
 // which landing is the device's best, when it is sent, the report card's
-// line, and what the server's answers read as.
+// lines, Home's Challenge card, the standing kept on the device, and what
+// the server's answers read as.
 //
 // Run with: npm run test:app
 //
@@ -10,13 +11,20 @@ import { describe, it } from "node:test";
 import { parseHistory, serializeHistory, type LandingEntry } from "../flightgame/landing/history";
 import {
   bestRanked,
+  challengeFigures,
+  challengeLine,
+  challengeSubtitle,
   formatG,
   needsSending,
   ordinal,
   parseBoard,
   parseSent,
+  parseStanding,
   rankingNote,
+  reportRankingLine,
+  standingOf,
   submissionOf,
+  type RankingEntry,
 } from "../ranking/ranking";
 
 const REPORT = { score: 92, grade: "Butter", crashed: false, items: [] };
@@ -81,6 +89,97 @@ describe("the report card's line", () => {
     assert.equal(rankingNote({ g: 1.04, why: null }, 1.06), "Ranking: 1.04 g, your best");
     assert.equal(rankingNote({ g: 1.06, why: null }, 1.06), "Ranking: 1.06 g · your best 1.06 g");
     assert.equal(rankingNote({ g: null, why: "it bounced" }, 1.06), "Not for the ranking: it bounced");
+  });
+});
+
+describe("the report card's lines, signed in or not", () => {
+  const me = (position: number, g: number): RankingEntry => ({ position, name: "Ada", g, score: 90, landedAt: "2026-11-28T09:00:00Z", me: true });
+  const base = { check: { g: 1.04, why: null }, bestBefore: 1.06, accounts: true, signedIn: true, pending: false, failed: null, me: null, total: 0 };
+
+  it("say under the grade the first Challenge, a new best by its g, or the best before", () => {
+    assert.equal(challengeSubtitle({ g: 1.2, bestBefore: null, first: true }), "Your first Challenge");
+    assert.equal(challengeSubtitle({ g: null, bestBefore: null, first: true }), "Your first Challenge");
+    assert.equal(challengeSubtitle({ g: 1.04, bestBefore: 1.06, first: false }), "New best!");
+    assert.equal(challengeSubtitle({ g: 1.04, bestBefore: null, first: false }), "New best!"); // the earlier ones did not count
+    assert.equal(challengeSubtitle({ g: 1.06, bestBefore: 1.06, first: false }), "Your best 1.06 g");
+    assert.equal(challengeSubtitle({ g: null, bestBefore: 1.06, first: false }), "Your best 1.06 g");
+    assert.equal(challengeSubtitle({ g: null, bestBefore: null, first: false }), "");
+  });
+
+  it("give the place once the server has the best, or the way onto the board", () => {
+    assert.equal(reportRankingLine({ ...base, signedIn: false }), "Ranking: 1.04 g · sign in to be ranked");
+    assert.equal(reportRankingLine({ ...base, pending: true }), "Ranking: 1.04 g · sending…");
+    assert.equal(
+      reportRankingLine({ ...base, pending: true, failed: "the server answered 500" }),
+      "Ranking: 1.04 g · not sent: the server answered 500. Tap to send again"
+    );
+    assert.equal(reportRankingLine({ ...base, me: me(3, 1.04), total: 12 }), "Ranking: 1.04 g · 3rd of 12");
+    // Not this pilot's best: the best's place.
+    assert.equal(reportRankingLine({ ...base, check: { g: 1.1, why: null }, me: me(3, 1.04), total: 12 }), "Ranking: 1.10 g · your best 1.04 g, 3rd of 12");
+    // A place read before this best was taken is not shown while it is sent.
+    assert.equal(reportRankingLine({ ...base, pending: true, me: me(5, 1.08), total: 12 }), "Ranking: 1.04 g · sending…");
+  });
+
+  it("fall back on the device's line without a place, without accounts, or when it does not count", () => {
+    assert.equal(reportRankingLine(base), "Ranking: 1.04 g, your best");
+    assert.equal(reportRankingLine({ ...base, accounts: false, signedIn: false }), "Ranking: 1.04 g, your best");
+    assert.equal(reportRankingLine({ ...base, check: { g: null, why: "it bounced" }, signedIn: false }), "Not for the ranking: it bounced");
+  });
+});
+
+describe("Home's Challenge card", () => {
+  const top: RankingEntry = { position: 1, name: "Bea", g: 1.02, score: 98, landedAt: "2026-11-21T09:00:00Z", me: false };
+  const mine: RankingEntry = { position: 12, name: "Ada", g: 1.05, score: 90, landedAt: "2026-11-21T09:30:00Z", me: true };
+  const standing = (userId: string | null, me: RankingEntry | null) => ({ userId, me, total: 48, top, at: "2026-11-28T09:00:00.000Z" });
+
+  it("shows the best on the device and the place, for the pilot it was asked for", () => {
+    const f = challengeFigures({ localBestG: 1.05, standing: standing("user_a", mine), userId: "user_a" });
+    assert.deepEqual(f, [
+      { value: "1.05 g", label: "Your best", kind: "best" },
+      { value: "12th", label: "of 48", kind: "place" },
+    ]);
+    assert.equal(challengeLine(f), "Best 1.05 g · 12th of 48");
+  });
+
+  it("shows the softest to beat when there is no place, signed out or for another pilot", () => {
+    for (const userId of [null, "user_b"]) {
+      const f = challengeFigures({ localBestG: null, standing: standing("user_a", mine), userId });
+      assert.deepEqual(f[1], { value: "1.02 g", label: "To beat · Bea", kind: "toBeat" }, String(userId));
+      assert.deepEqual(f[0], { value: "–", label: "Your best", kind: "none" });
+    }
+    assert.equal(challengeLine(challengeFigures({ localBestG: null, standing: standing(null, null), userId: null })), "To beat 1.02 g");
+    assert.equal(challengeLine(challengeFigures({ localBestG: 1.05, standing: standing(null, null), userId: null })), "Best 1.05 g · to beat 1.02 g");
+  });
+
+  it("says what the Challenge is before anything is known", () => {
+    const f = challengeFigures({ localBestG: null, standing: null, userId: null });
+    assert.deepEqual(f[1], { value: "–", label: "Not ranked yet", kind: "none" });
+    assert.equal(challengeLine(f), "From 400 ft, as softly as you can");
+  });
+});
+
+describe("the standing kept on the device", () => {
+  const board = parseBoard({
+    entries: [{ position: 1, name: "Bea", g: 1.02, score: 98, landedAt: "2026-11-21T09:00:00Z", me: false }],
+    total: 7,
+    me: { position: 4, name: "Ada", g: 1.07, score: 80, landedAt: "2026-11-21T09:30:00Z", me: true },
+  })!;
+  const at = new Date("2026-11-28T09:00:00Z");
+
+  it("is the place, the size of the board and its first, read back as it was kept", () => {
+    const s = standingOf(board, "user_a", at);
+    assert.equal(s.me?.position, 4);
+    assert.equal(s.top?.name, "Bea");
+    assert.equal(s.total, 7);
+    assert.deepEqual(parseStanding(JSON.stringify(s)), s);
+  });
+
+  it("has no place without a pilot, and reads nothing it cannot", () => {
+    assert.equal(standingOf(board, null, at).me, null);
+    assert.equal(parseStanding(null), null);
+    assert.equal(parseStanding("{"), null);
+    assert.equal(parseStanding(JSON.stringify({ total: "7", at: "x" })), null);
+    assert.equal(parseStanding(JSON.stringify({ total: 0, at: "x", me: { odd: 1 } }))?.me, null);
   });
 });
 

@@ -63,8 +63,9 @@ export default function AccountSheet({ onDone, skipLabel }: AccountSheetProps) {
 
   return (
     <View style={styles.root}>
-      <Text style={styles.big}>Save your progress</Text>
-      <Text style={styles.lead}>Keep your results on any iPhone or iPad.</Text>
+      {/* The ranking is the reason to sign in (28 Nov 2026, the user: the Challenge first). */}
+      <Text style={styles.big}>Join the ranking</Text>
+      <Text style={styles.lead}>Put your softest Challenge on the board, and keep your results on any iPhone or iPad.</Text>
 
       <View style={styles.space} />
       <View style={styles.buttons}>

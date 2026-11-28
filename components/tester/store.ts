@@ -4,7 +4,7 @@
 import { createStore } from "@/components/storage/store";
 import { writeText } from "@/components/storage/textStore";
 
-import { parseProfile, profileText, type TesterProfile } from "./profile";
+import { nameAfterSignIn, parseProfile, profileText, type TesterProfile } from "./profile";
 
 const NAME = "tester-profile.json";
 
@@ -25,3 +25,12 @@ export const saveProfile = (p: TesterProfile) => profileStore.set(p);
 
 // Back to the onboarding (the Task Sharing history and the setup choices stay).
 export const resetProfile = () => profileStore.set(null);
+
+// Signed in after the onboarding: the default username takes the
+// account's first name (profile.ts, nameAfterSignIn).
+export function adoptAccountName(firstName: string | null) {
+  const p = profileStore.get();
+  if (!p) return;
+  const username = nameAfterSignIn(p.username, firstName);
+  if (username !== p.username) profileStore.set({ ...p, username });
+}

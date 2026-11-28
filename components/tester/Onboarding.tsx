@@ -1,11 +1,12 @@
 // The beta tester's first launch (decided 12 Nov 2026, the user; made short
 // on 21 Nov 2026, the user): a thank you, then, on iPhone and iPad, the
 // optional sign-in sheet (Apple, Google or Not now: components/account),
-// then the dashboard, which slides up as a sheet. No questions: the
-// username is the account's first name, else "Pilot" (profile.ts,
-// usernameFromName), and the aircraft and the seat are set in Profile.
-// Skip, at the top right, goes straight to the dashboard (20 Nov 2026, the
-// user). Dark, like the dashboard.
+// worded as joining the ranking, then the Challenge over the dashboard
+// (28 Nov 2026, the user: the Challenge first, the game that brings pilots
+// in). No questions: the username is the account's first name, else
+// "Pilot" (profile.ts, usernameFromName), and the aircraft and the seat are
+// set in Profile. Skip, at the top right, goes straight to the dashboard
+// (20 Nov 2026, the user). Dark, like the dashboard.
 import React, { useRef, useState } from "react";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -21,15 +22,17 @@ import { DEFAULT_USERNAME, newProfile, usernameFromName, type TesterProfile } fr
 
 const SHEET_GONE_MS = 800; // longer than the sheet's slide down
 
-export default function Onboarding({ onDone }: { onDone: (p: TesterProfile) => void }) {
+// `challenge`: Get started was pressed, so the Challenge opens next; Skip
+// stops at the dashboard.
+export default function Onboarding({ onDone }: { onDone: (p: TesterProfile, challenge: boolean) => void }) {
   const insets = useSafeAreaInsets();
   const account = useAccount();
   const [signIn, setSignIn] = useState(false);
   // What the sheet ended with, acted on once it has slid away.
   const ended = useRef<SignedIn | null | undefined>(undefined);
 
-  const finish = (signedIn: SignedIn | null) =>
-    onDone(newProfile({ username: signedIn ? usernameFromName(signedIn.firstName) : DEFAULT_USERNAME, aircraft: null, role: null }));
+  const finish = (signedIn: SignedIn | null, challenge = true) =>
+    onDone(newProfile({ username: signedIn ? usernameFromName(signedIn.firstName) : DEFAULT_USERNAME, aircraft: null, role: null }), challenge);
   const fromSheet = (signedIn: SignedIn | null) => {
     ended.current = signedIn;
     setSignIn(false);
@@ -47,7 +50,7 @@ export default function Onboarding({ onDone }: { onDone: (p: TesterProfile) => v
     <View style={[styles.root, { paddingTop: insets.top + SPACING.sm, paddingBottom: Math.max(insets.bottom, SPACING.lg) + SPACING.sm }]}>
       <View style={styles.top}>
         <Pressable
-          onPress={() => finish(null)}
+          onPress={() => finish(null, false)}
           hitSlop={12}
           accessibilityRole="button"
           accessibilityHint="Goes straight to Home"
