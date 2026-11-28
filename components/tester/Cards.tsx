@@ -85,7 +85,7 @@ export const gradientOf = (look: CardLook) =>
   }) as ViewStyle;
 
 // Half the page's width: one thing to do, with its icon, name and a line
-// about it (Home's Challenge, Task Sharing, Statistics and Flight phases),
+// about it (Home's Task Sharing, Statistics, Flight phases and Memory items),
 // on a card in one of Flighty's looks. Two go in a `Tiles` row.
 export function Tile({
   icon,
@@ -122,18 +122,22 @@ export function Tile({
 
 // A button on a Flighty-style card, as its "All Flight Stats": translucent
 // white with a fine edge, the label on the left, a chevron on the right.
-// `strong`: the card's main action, a little brighter.
+// `strong`: the card's main action, a little brighter; `filled`: the
+// page's main action, white with dark text (the Challenge's Fly).
 export function CardButton({
   icon,
   label,
   onPress,
   strong,
+  filled,
 }: {
   icon?: Icon;
   label: string;
   onPress: () => void;
   strong?: boolean;
+  filled?: boolean;
 }) {
+  const ink = filled ? HOME.onAccent : HOME.text;
   return (
     <Pressable
       onPress={onPress}
@@ -142,14 +146,15 @@ export function CardButton({
       style={({ pressed }) => [
         styles.cardButton,
         strong && styles.cardButtonStrong,
-        pressed && { backgroundColor: HOME_CARD.buttonPressed },
+        filled && styles.cardButtonFilled,
+        pressed && { backgroundColor: filled ? HOME_CARD.buttonFilledPressed : HOME_CARD.buttonPressed },
       ]}
     >
-      {icon ? <MaterialIcons name={icon} size={20} color={HOME.text} /> : null}
-      <Text style={styles.cardButtonText} numberOfLines={1}>
+      {icon ? <MaterialIcons name={icon} size={20} color={ink} /> : null}
+      <Text style={[styles.cardButtonText, { color: ink }]} numberOfLines={1}>
         {label}
       </Text>
-      <MaterialIcons name="chevron-right" size={24} color={HOME.text} />
+      <MaterialIcons name="chevron-right" size={24} color={ink} />
     </Pressable>
   );
 }
@@ -272,6 +277,10 @@ const styles = StyleSheet.create({
   },
   cardButtonStrong: {
     backgroundColor: HOME_CARD.buttonPressed,
+  },
+  cardButtonFilled: {
+    backgroundColor: HOME_CARD.buttonFilled,
+    borderColor: HOME_CARD.buttonFilled,
   },
   cardButtonText: {
     flex: 1,

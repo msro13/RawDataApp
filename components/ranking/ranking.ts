@@ -53,6 +53,85 @@ export function rankingNote(check: { g: number | null; why: string | null }, bes
   return `Ranking: ${formatG(check.g)} · your best ${formatG(bestBefore)}`;
 }
 
+// ---- The pilot's standing, as last heard (standing.ts keeps it) ----
+
+// The board's summary for Home's Challenge card and the report: the
+// pilot's own place (for whom it was asked), the size of the board and its
+// first place, the one to beat.
+export type Standing = { userId: string | null; me: RankingEntry | null; total: number; top: RankingEntry | null; at: string };
+
+export function standingOf(board: RankingBoard, userId: string | null, now = new Date()): Standing {
+  return { userId, me: userId ? board.me : null, total: board.total, top: board.entries[0] ?? null, at: now.toISOString() };
+}
+
+export function parseStanding(text: string | null): Standing | null {
+  if (!text) return null;
+  try {
+    const o = JSON.parse(text);
+    if (!o || typeof o !== "object" || !isNumber(o.total) || !isText(o.at)) return null;
+    return { userId: isText(o.userId) ? o.userId : null, me: parseEntry(o.me), total: o.total, top: parseEntry(o.top), at: o.at };
+  } catch {
+    return null;
+  }
+}
+
+// One of the Challenge card's two figures: a value over its label; what it
+// is, for the low sheet's line.
+export type Figure = { value: string; label: string; kind: "best" | "place" | "toBeat" | "none" };
+
+// Home's Challenge card (decided 28 Nov 2026, the user: the Challenge
+// first): the pilot's best on this device, and their place on the board
+// (only for the account it was asked for), else the softest to beat.
+export function challengeFigures(a: { localBestG: number | null; standing: Standing | null; userId: string | null }): [Figure, Figure] {
+  const best: Figure =
+    a.localBestG === null ? { value: "–", label: "Your best", kind: "none" } : { value: formatG(a.localBestG), label: "Your best", kind: "best" };
+  const s = a.standing;
+  if (s && a.userId && s.userId === a.userId && s.me) return [best, { value: ordinal(s.me.position), label: `of ${s.total}`, kind: "place" }];
+  if (s?.top) return [best, { value: formatG(s.top.g), label: `To beat · ${s.top.name}`, kind: "toBeat" }];
+  return [best, { value: "–", label: "Not ranked yet", kind: "none" }];
+}
+
+// The low sheet's line: the two figures, or what the Challenge is.
+export function challengeLine([best, place]: [Figure, Figure]): string {
+  const parts = [
+    best.kind === "best" ? `Best ${best.value}` : null,
+    place.kind === "place" ? `${place.value} ${place.label}` : place.kind === "toBeat" ? `${best.kind === "best" ? "to beat" : "To beat"} ${place.value}` : null,
+  ];
+  return parts.filter(Boolean).join(" · ") || "From 400 ft, as softly as you can";
+}
+
+// The report's line under the grade: new best, the best before, or the
+// first Challenge. `g` is this landing's figure, null when it does not count.
+export function challengeSubtitle(a: { g: number | null; bestBefore: number | null; first: boolean }): string {
+  if (a.first) return "Your first Challenge";
+  if (a.g !== null && (a.bestBefore === null || a.g < a.bestBefore)) return "New best!";
+  return a.bestBefore === null ? "" : `Your best ${formatG(a.bestBefore)}`;
+}
+
+// The report's ranking line: why it does not count, or where it stands:
+// a sign-in off the board, the best on its way to the server, the reason
+// it was not sent, the place once the server has it; else, as off iPhone
+// and iPad (no accounts), the device's own line.
+export function reportRankingLine(a: {
+  check: { g: number | null; why: string | null };
+  bestBefore: number | null;
+  accounts: boolean;
+  signedIn: boolean;
+  pending: boolean; // the best on this device not yet taken by the server
+  failed: string | null; // why the last send failed
+  me: RankingEntry | null; // the place, once nothing is pending
+  total: number;
+}): string {
+  const g = a.check.g;
+  if (g === null || !a.accounts) return rankingNote(a.check, a.bestBefore);
+  const head = `Ranking: ${formatG(g)}`;
+  if (!a.signedIn) return `${head} · sign in to be ranked`;
+  if (a.pending) return a.failed ? `${head} · not sent: ${a.failed}. Tap to send again` : `${head} · sending…`;
+  if (!a.me) return rankingNote(a.check, a.bestBefore);
+  const place = `${ordinal(a.me.position)} of ${a.total}`;
+  return a.me.g < g ? `${head} · your best ${formatG(a.me.g)}, ${place}` : `${head} · ${place}`;
+}
+
 // ---- What the server says ----
 
 const isText = (v: unknown): v is string => typeof v === "string";

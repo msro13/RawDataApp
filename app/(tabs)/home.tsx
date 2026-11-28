@@ -1,20 +1,22 @@
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 
 import { debriefOfEntry, sameSetup, shortResult } from "@/components/flightgame/debrief/log";
 import { useApproachLog } from "@/components/flightgame/debrief/logStore";
 import { HOME, HOME_CARD, SPACING } from "@/components/flightgame/theme";
-import { landingBestStore } from "@/components/flightgame/landing/best";
+import { useAccount } from "@/components/account/useAccount";
 import { historySummary } from "@/components/flightgame/landing/history";
 import { landingHistoryStore } from "@/components/flightgame/landing/historyStore";
 import { failureHistoryStore } from "@/components/flightgame/failures/historyStore";
 import { DEFAULT_CHOICES, startParams, type SetupChoices } from "@/components/flightgame/setup/choices";
 import { savedChoices, saveChoices } from "@/components/flightgame/setup/saved";
 import ApproachCard from "@/components/home/ApproachCard";
-import ApproachPeek from "@/components/home/ApproachPeek";
-import { bestRanked, formatG } from "@/components/ranking/ranking";
+import ChallengeCard from "@/components/home/ChallengeCard";
+import ChallengePeek from "@/components/home/ChallengePeek";
 import DetentSheet from "@/components/home/DetentSheet";
+import { bestRanked, challengeFigures } from "@/components/ranking/ranking";
+import { refreshStanding, standingStore } from "@/components/ranking/standing";
 import { QUIZ_LENGTH } from "@/components/tasksharing/deck";
 import { pct } from "@/components/tasksharing/history";
 import { useHistory } from "@/components/tasksharing/stores";
@@ -26,14 +28,15 @@ import { useTesterProfile } from "@/components/tester/store";
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-// The dashboard's first page (redesigned 16 Nov 2026): the next approach
-// drawn on its card and flown in one tap, the two short games (a landing,
-// the Task Sharing quiz) side by side, Statistics and Flight phases under
-// them (18 Nov 2026, the user), the Memory items drills (the failures,
-// 18 Nov 2026) beside the Challenge's ranking (21 Nov 2026), then the
-// procedures and the feedback.
+// The dashboard's first page (redesigned 16 Nov 2026): the Challenge first,
+// with the pilot's best, their place on the ranking and its Fly button
+// (28 Nov 2026, the user: the game that brings pilots in, the easiest
+// choice), then the next approach drawn on its card and flown in one tap,
+// the Task Sharing quiz beside Statistics, Flight phases beside the Memory
+// items drills (the failures, 18 Nov 2026), then the procedures and the
+// feedback.
 // A sheet over the airport, dragged between two heights, its cards in
-// Flighty's colours (18 Nov 2026, the user); low, the next approach in one
+// Flighty's colours (18 Nov 2026, the user); low, the Challenge in one
 // line with its Fly button (28 Nov 2026, the user).
 export default function HomeTab() {
   const router = useRouter();
@@ -42,10 +45,28 @@ export default function HomeTab() {
   const quizzes = runs.filter((r) => r.kind === "quiz");
   const practices = runs.length - quizzes.length;
   const bestQuiz = quizzes.length ? Math.max(...quizzes.map(pct)) : null;
-  const landingBest = landingBestStore.use();
   const landingHistory = landingHistoryStore.use() ?? [];
   const landings = historySummary(landingHistory);
-  const rankedBest = bestRanked(landingHistory);
+  const account = useAccount();
+  const standing = standingStore.use() ?? null;
+  const figures = challengeFigures({
+    localBestG: bestRanked(landingHistory)?.rankingG ?? null,
+    standing,
+    userId: account.userId,
+  });
+  // The place read again as Home comes into view, at most once a minute;
+  // offline, the one kept. Clerk hands a new getToken each render: the
+  // latest is used, not watched.
+  const getToken = useRef(account.getToken);
+  useEffect(() => {
+    getToken.current = account.getToken;
+  });
+  const { userId } = account;
+  useFocusEffect(
+    useCallback(() => {
+      refreshStanding({ userId, getToken: () => getToken.current() }).catch(() => {});
+    }, [userId]),
+  );
   const debriefs = failureHistoryStore.use() ?? [];
   const [saved, setSaved] = useState<SetupChoices | null>(null);
   // Setup may have changed the choices meanwhile.
@@ -64,6 +85,14 @@ export default function HomeTab() {
     if (!saved) saveChoices(c);
     router.push({ pathname: "/flightgame/play", params: startParams(c) });
   };
+  const flyChallenge = () => router.push({ pathname: "/flightgame/play", params: { mode: "landing" } });
+  // The onboarding ends in the Challenge, over Home (app/onboarding.tsx).
+  const { start } = useLocalSearchParams<{ start?: string }>();
+  useEffect(() => {
+    if (start !== "challenge") return;
+    router.setParams({ start: undefined });
+    router.push({ pathname: "/flightgame/play", params: { mode: "landing" } });
+  }, [start, router]);
 
   return (
     <DetentSheet
@@ -81,18 +110,12 @@ export default function HomeTab() {
           </View>
         ) : null
       }
-      low={<ApproachPeek saved={saved} onFly={fly} />}
+      low={<ChallengePeek figures={figures} onFly={flyChallenge} />}
     >
+      <ChallengeCard figures={figures} onFly={flyChallenge} onRanking={() => router.push("/ranking")} />
       <ApproachCard saved={saved} last={last} onFly={fly} onSetup={() => router.push("/setup")} />
 
       <Tiles>
-        <Tile
-          icon="emoji-events"
-          look={HOME_CARD.challenge}
-          title="Challenge"
-          detail={landingBest ? `Best ${landingBest.score} · ${landingBest.grade}` : "From 400 ft, calm and clear"}
-          onPress={() => router.push({ pathname: "/flightgame/play", params: { mode: "landing" } })}
-        />
         <Tile
           icon="quiz"
           look={HOME_CARD.taskSharing}
@@ -100,8 +123,6 @@ export default function HomeTab() {
           detail={bestQuiz === null ? `${QUIZ_LENGTH} questions on who does what` : `${QUIZ_LENGTH} questions · Best ${bestQuiz}%`}
           onPress={() => router.push("/tasksharing/quiz")}
         />
-      </Tiles>
-      <Tiles>
         <Tile
           icon="bar-chart"
           look={HOME_CARD.statistics}
@@ -113,6 +134,8 @@ export default function HomeTab() {
           }
           onPress={() => router.push("/statistics")}
         />
+      </Tiles>
+      <Tiles>
         <Tile
           icon="groups"
           look={HOME_CARD.flightPhases}
@@ -120,8 +143,6 @@ export default function HomeTab() {
           detail="Who does what, as CM1 and CM2"
           onPress={() => router.push("/tasksharing")}
         />
-      </Tiles>
-      <Tiles>
         <Tile
           icon="warning"
           look={HOME_CARD.memoryItems}
@@ -132,13 +153,6 @@ export default function HomeTab() {
               : "Windshear on the approach: act from memory"
           }
           onPress={() => router.push("/memoryitems")}
-        />
-        <Tile
-          icon="leaderboard"
-          look={HOME_CARD.ranking}
-          title="Ranking"
-          detail={rankedBest ? `Your softest ${formatG(rankedBest.rankingG)}` : "The Challenge's softest touchdowns"}
-          onPress={() => router.push("/ranking")}
         />
       </Tiles>
 

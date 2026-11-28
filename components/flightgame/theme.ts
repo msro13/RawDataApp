@@ -176,11 +176,16 @@ export const HOME_CARD = {
     text: "#ffffff",
     text2: "rgba(220, 242, 255, 0.86)",
   },
+  // The Challenge, Home's first card since 28 Nov 2026 (the user: the game
+  // that brings pilots in comes first), with its ranking on it: the coral
+  // of the icon's ground into the ranking's pink and a deep plum, so it
+  // reads as the game rather than a warning's red. Its lightest end takes
+  // white at 5:1.
   challenge: {
-    color: "#a82e33",
-    gradient: "linear-gradient(135deg, #c73f3a 0%, #a82e33 55%, #6e1a26 100%)",
+    color: "#a8285a",
+    gradient: "linear-gradient(135deg, #c73f3a 0%, #a8285a 55%, #55123d 100%)",
     text: "#ffffff",
-    text2: "rgba(255, 220, 214, 0.9)",
+    text2: "rgba(255, 222, 232, 0.9)",
   },
   taskSharing: {
     color: "#c6f4ef",
@@ -211,17 +216,14 @@ export const HOME_CARD = {
     text: "#ffffff",
     text2: "rgba(255, 228, 196, 0.88)",
   },
-  // The Challenge's ranking (21 Nov 2026), beside Memory items: pink
-  // (violet until 28 Nov 2026).
-  ranking: {
-    color: "#8a1f5c",
-    gradient: "linear-gradient(135deg, #c7307c 0%, #8a1f5c 55%, #55123d 100%)",
-    text: "#ffffff",
-    text2: "rgba(255, 222, 238, 0.9)",
-  },
   button: "rgba(255, 255, 255, 0.12)",
   buttonPressed: "rgba(255, 255, 255, 0.24)",
   buttonEdge: "rgba(255, 255, 255, 0.26)",
+  // A card's one main action, filled (the Challenge's Fly): white, the
+  // dark text on it 18:1.
+  buttonFilled: "#FFFFFF",
+  buttonFilledPressed: "rgba(255, 255, 255, 0.8)",
+  figure: "rgba(255, 255, 255, 0.12)", // a figure's box on a card (the Challenge's best and place)
   iconWell: "rgba(255, 255, 255, 0.16)", // an icon's square on a dark card
   iconWellLight: "rgba(255, 255, 255, 0.72)", // on the pale one
   instrument: "rgba(2, 16, 28, 0.62)", // the approach's side view, inset in its card

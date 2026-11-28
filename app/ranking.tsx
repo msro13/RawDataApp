@@ -5,9 +5,10 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useAccount } from "@/components/account/useAccount";
 import { landingHistoryStore } from "@/components/flightgame/landing/historyStore";
 import { HOME, SPACING } from "@/components/flightgame/theme";
-import { fetchRanking, rankingAvailable } from "@/components/ranking/api";
-import { bestRanked, formatG, ordinal, type RankingBoard, type RankingEntry } from "@/components/ranking/ranking";
-import { syncRanking } from "@/components/ranking/sync";
+import { fetchRanking, rankingAvailable, type FetchedBoard } from "@/components/ranking/api";
+import { bestRanked, formatG, ordinal, standingOf, type RankingEntry } from "@/components/ranking/ranking";
+import { standingStore } from "@/components/ranking/standing";
+import { syncRanking, useSyncError } from "@/components/ranking/sync";
 import { Card, Row, SectionLabel } from "@/components/tester/Cards";
 import Sheet from "@/components/tester/Sheet";
 import { useTesterProfile } from "@/components/tester/store";
@@ -43,8 +44,10 @@ export default function RankingScreen() {
   const account = useAccount();
   const name = useTesterProfile()?.username ?? null;
   const localBest = bestRanked(landingHistoryStore.use() ?? []);
-  const [board, setBoard] = useState<RankingBoard | null>(null);
+  const [board, setBoard] = useState<FetchedBoard | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
+  const [failure, setFailure] = useState<string | null>(null); // why the board did not load
+  const syncError = useSyncError();
   // Clerk hands a new getToken each render: the latest is used, not watched.
   const getToken = useRef(account.getToken);
   useEffect(() => {
@@ -56,11 +59,18 @@ export default function RankingScreen() {
     if (!rankingAvailable()) return;
     setState((s) => (s === "ready" ? s : "loading"));
     const token = () => getToken.current();
+    // Never throws: a refused best is kept in useSyncError.
+    await syncRanking({ userId, name, getToken: token });
     try {
-      await syncRanking({ userId, name, getToken: token });
-      setBoard(await fetchRanking(userId ? token : null));
+      const b = await fetchRanking(userId ? token : null);
+      standingStore.set(standingOf(b, b.tokenRefused ? null : userId));
+      setBoard(b);
+      setFailure(null);
       setState("ready");
-    } catch {
+    } catch (e) {
+      // The server's reason when it gave one; offline, the connection.
+      const m = (e as Error)?.message ?? "";
+      setFailure(m.startsWith("The ranking did not load: ") ? m.slice("The ranking did not load: ".length) : null);
       setState("failed");
     }
   }, [userId, name]);
@@ -96,15 +106,26 @@ export default function RankingScreen() {
       </View>
     );
   } else if (signedIn) {
+    // Why the pilot is not on it yet: the best refused (with its reason, a
+    // tap tries again), the sign-in refused, or not sent yet.
+    const refused = localBest && syncError?.landingId === localBest.id ? syncError.message : null;
     you = (
       <Card>
         <Row
           first
           icon="emoji-events"
-          tint={HOME.red}
-          title={localBest ? `Your best: ${formatG(localBest.rankingG)}` : "Fly the Challenge"}
-          detail={localBest ? "It goes on the ranking as soon as the server takes it." : "Your softest touchdown goes on the ranking."}
-          onPress={flyChallenge}
+          tint={refused || board?.tokenRefused ? HOME.orange : HOME.red}
+          title={localBest ? `Your best: ${formatG(localBest.rankingG)}${refused ? ", not sent" : ""}` : "Fly the Challenge"}
+          detail={
+            board?.tokenRefused
+              ? "Your sign-in could not be checked. Sign out and in again, in Profile."
+              : refused
+                ? `${refused}. Tap to try again.`
+                : localBest
+                  ? "It goes on the ranking as soon as the server takes it."
+                  : "Your softest touchdown goes on the ranking."
+          }
+          onPress={refused ? () => void load() : flyChallenge}
         />
       </Card>
     );
@@ -144,7 +165,14 @@ export default function RankingScreen() {
               <ActivityIndicator color={HOME.text2} style={styles.spinner} />
             ) : state === "failed" && !board ? (
               <Card>
-                <Row first icon="wifi-off" tint={HOME.orange} title="The ranking did not load" detail="Check the connection, then tap to try again." onPress={() => void load()} />
+                <Row
+                  first
+                  icon="wifi-off"
+                  tint={HOME.orange}
+                  title="The ranking did not load"
+                  detail={failure ? `${failure}. Tap to try again.` : "Check the connection, then tap to try again."}
+                  onPress={() => void load()}
+                />
               </Card>
             ) : board && board.entries.length === 0 ? (
               <Card>
