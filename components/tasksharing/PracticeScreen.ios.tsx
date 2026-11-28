@@ -13,6 +13,7 @@ import { SymbolView } from "expo-symbols";
 import { Glass, GlassButton, HoverPressable, backdrop, usePalette } from "@/components/ios/Glass";
 
 import { recordPractice, useProcedures } from "./stores";
+import { HOME } from "@/components/flightgame/theme";
 
 type Grade = "correct" | "incorrect";
 
@@ -160,7 +161,7 @@ export default function PracticeScreen({ initialPhaseId }: { initialPhaseId?: st
                               style={styles.gradeButton}
                               accessibilityLabel="Knew it"
                             >
-                              <SymbolView name="checkmark" size={14} tintColor="#fff" weight="bold" />
+                              <SymbolView name="checkmark" size={14} tintColor={HOME.onAccent} weight="bold" />
                               <Text style={styles.gradeText}>Knew it</Text>
                             </GlassButton>
                             <GlassButton
@@ -171,7 +172,7 @@ export default function PracticeScreen({ initialPhaseId }: { initialPhaseId?: st
                               style={styles.gradeButton}
                               accessibilityLabel="Missed it"
                             >
-                              <SymbolView name="xmark" size={14} tintColor="#fff" weight="bold" />
+                              <SymbolView name="xmark" size={14} tintColor={HOME.onAccent} weight="bold" />
                               <Text style={styles.gradeText}>Missed it</Text>
                             </GlassButton>
                           </View>
@@ -329,7 +330,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   roleText: {
-    color: "#fff",
+    color: HOME.onAccent,
     fontSize: 13,
     fontWeight: "700",
   },
@@ -351,7 +352,7 @@ const styles = StyleSheet.create({
     height: 38,
   },
   gradeText: {
-    color: "#fff",
+    color: HOME.onAccent,
     fontSize: 14,
     fontWeight: "600",
   },

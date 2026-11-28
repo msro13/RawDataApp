@@ -26,6 +26,7 @@ import {
   withRole,
 } from "./procedures";
 import { useProcedures } from "./stores";
+import { alpha, HOME } from "@/components/flightgame/theme";
 
 interface Props {
   phaseId: string;
@@ -53,7 +54,7 @@ export default function BrowseScreen({ phaseId }: Props) {
     field: colors.bg,
     border: colors.separator,
     accent: colors.leftBadge,
-    onAccent: "#ffffff",
+    onAccent: HOME.onAccent,
   };
 
   if (!phase || !basePhase) {
@@ -117,8 +118,8 @@ export default function BrowseScreen({ phaseId }: Props) {
           }}
           accessibilityRole="button"
         >
-          <MaterialIcons name={editing ? "check" : "edit"} size={16} color={editing ? "#fff" : colors.leftBadge} />
-          <Text style={[styles.toolText, { color: editing ? "#fff" : colors.text }]}>{editing ? "Done" : "Edit"}</Text>
+          <MaterialIcons name={editing ? "check" : "edit"} size={16} color={editing ? HOME.onAccent : colors.leftBadge} />
+          <Text style={[styles.toolText, { color: editing ? HOME.onAccent : colors.text }]}>{editing ? "Done" : "Edit"}</Text>
         </Pressable>
       </View>
 
@@ -300,20 +301,20 @@ const lightColors = {
   conditionText: "#856404",
 };
 
-const darkColors = {
-  bg: "#000000",
-  card: "#1c1c1e",
-  text: "#ffffff",
-  secondaryText: "#8e8e93",
-  separator: "#38383a",
-  headerBg: "#2c2c2e",
-  leftBadge: "#0A84FF",
-  rightBadge: "#FF9F0A",
-  bothBadge: "#30D158",
-  valueText: "#0A84FF",
-  destructive: "#FF453A",
-  conditionBg: "#3a3000",
-  conditionText: "#FFD60A",
+const darkColors: typeof lightColors = {
+  bg: HOME.backdrop,
+  card: HOME.sheet,
+  text: HOME.text,
+  secondaryText: HOME.text2,
+  separator: HOME.field,
+  headerBg: HOME.card,
+  leftBadge: HOME.accent,
+  rightBadge: HOME.orange,
+  bothBadge: HOME.green,
+  valueText: HOME.accent,
+  destructive: HOME.red,
+  conditionBg: alpha(HOME.orange, 0.16),
+  conditionText: HOME.orange,
 };
 
 const styles = StyleSheet.create({
@@ -383,7 +384,7 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   roleBadgeText: {
-    color: "#ffffff",
+    color: HOME.onAccent,
     fontSize: 12,
     fontWeight: "700",
   },

@@ -47,7 +47,7 @@ const styles = StyleSheet.create({
     borderColor: HOME.glassEdge,
   },
   avatar: {
-    backgroundColor: "#636366",
+    backgroundColor: HOME.fieldEdge,
   },
   pressed: {
     opacity: 0.7,

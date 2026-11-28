@@ -23,6 +23,7 @@ import { useColorScheme } from "@/components/ui/scheme";
 import { BlurView } from "expo-blur";
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from "expo-glass-effect";
 import * as Haptics from "expo-haptics";
+import { alpha, HOME } from "@/components/flightgame/theme";
 
 // Both checks: some iOS 26 betas have the look without the API, and crash.
 const LIQUID = isLiquidGlassAvailable() && isGlassEffectAPIAvailable();
@@ -48,20 +49,21 @@ const LIGHT = {
 };
 const DARK: typeof LIGHT = {
   dark: true,
-  text: "#ffffff",
-  secondary: "rgba(235, 235, 245, 0.62)",
-  separator: "rgba(84, 84, 88, 0.55)",
-  fill: "rgba(118, 118, 128, 0.24)",
-  blue: "#0A84FF",
-  orange: "#FF9F0A",
-  green: "#30D158",
-  red: "#FF453A",
-  yellow: "#FFD60A",
-  yellowFill: "rgba(255, 214, 10, 0.16)",
+  // The Tropical lagoon colours of the dashboard (theme.ts, HOME).
+  text: HOME.text,
+  secondary: HOME.text2,
+  separator: HOME.edge,
+  fill: "rgba(140, 205, 225, 0.18)",
+  blue: HOME.accent,
+  orange: HOME.orange,
+  green: HOME.green,
+  red: HOME.red,
+  yellow: HOME.orange,
+  yellowFill: alpha(HOME.orange, 0.16),
   backdrop:
-    "radial-gradient(circle at 12% 0%, rgba(10, 132, 255, 0.34) 0%, rgba(10, 132, 255, 0) 55%), " +
-    "radial-gradient(circle at 100% 40%, rgba(255, 159, 10, 0.14) 0%, rgba(255, 159, 10, 0) 45%), " +
-    "linear-gradient(180deg, #0b1a2d 0%, #05070b 55%, #000000 100%)",
+    `radial-gradient(circle at 12% 0%, ${alpha(HOME.accent, 0.34)} 0%, ${alpha(HOME.accent, 0)} 55%), ` +
+    `radial-gradient(circle at 100% 40%, ${alpha(HOME.red, 0.14)} 0%, ${alpha(HOME.red, 0)} 45%), ` +
+    `linear-gradient(180deg, #0E2A3B 0%, ${HOME.sheet} 55%, ${HOME.backdrop} 100%)`,
 };
 export type Palette = typeof LIGHT;
 
@@ -127,7 +129,7 @@ export function Glass({ style, tint, interactive, clear, scheme, radius = 22, cl
   }
   // Reduce Transparency: neither glass nor blur, a solid surface.
   if (solid) {
-    return <View style={[shape, { backgroundColor: tint ?? (dark ? "#1c1c1e" : "#ffffff") }, outer]}>{content}</View>;
+    return <View style={[shape, { backgroundColor: tint ?? (dark ? HOME.sheet : "#ffffff") }, outer]}>{content}</View>;
   }
   if (LIQUID) {
     return (

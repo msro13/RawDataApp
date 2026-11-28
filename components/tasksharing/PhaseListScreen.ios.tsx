@@ -19,6 +19,7 @@ import { confirmAction } from "./confirm";
 import { summarize } from "./history";
 import { changeCount, EMPTY_OVERRIDES, isDefault, withPhaseRestored } from "./procedures";
 import { useHistory, useProcedures } from "./stores";
+import { alpha, HOME } from "@/components/flightgame/theme";
 
 const SPLIT_MIN = 760;
 const SIDEBAR_W = 360;
@@ -62,7 +63,7 @@ export default function PhaseListScreen() {
       containerStyle={styles.tileBox}
       style={styles.tile}
     >
-      <SymbolView name={symbol} size={24} tintColor="#fff" weight="semibold" />
+      <SymbolView name={symbol} size={24} tintColor={HOME.onAccent} weight="semibold" />
       <Text style={styles.tileTitle}>{title}</Text>
       <Text style={styles.tileSub}>{sub}</Text>
     </GlassButton>
@@ -100,18 +101,18 @@ export default function PhaseListScreen() {
                 on ? { backgroundColor: p.blue } : pressed || hovered ? { backgroundColor: p.fill } : null,
               ]}
             >
-              <View style={[styles.number, { backgroundColor: on ? "#fff" : p.fill }]}>
+              <View style={[styles.number, { backgroundColor: on ? HOME.onAccent : p.fill }]}>
                 <Text style={[styles.numberText, { color: p.blue }]}>{index + 1}</Text>
               </View>
               <View style={styles.info}>
-                <Text style={[styles.name, { color: on ? "#fff" : p.text }]}>{phase.name}</Text>
-                <Text style={[styles.meta, { color: on ? "rgba(255,255,255,0.8)" : p.secondary }]}>
+                <Text style={[styles.name, { color: on ? HOME.onAccent : p.text }]}>{phase.name}</Text>
+                <Text style={[styles.meta, { color: on ? alpha(HOME.onAccent, 0.8) : p.secondary }]}>
                   {stats.total} items · {roleLabel}
                   {edited ? " · edited" : ""}
                 </Text>
               </View>
               {best !== undefined && (
-                <View style={[styles.best, { backgroundColor: on ? "rgba(255,255,255,0.25)" : best >= 90 ? p.green : best >= 70 ? p.orange : p.red }]}>
+                <View style={[styles.best, { backgroundColor: on ? alpha(HOME.onAccent, 0.25) : best >= 90 ? p.green : best >= 70 ? p.orange : p.red }]}>
                   <Text style={styles.bestText}>{best}%</Text>
                 </View>
               )}
@@ -202,13 +203,13 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   tileTitle: {
-    color: "#fff",
+    color: HOME.onAccent,
     fontSize: 16,
     fontWeight: "700",
     marginTop: 4,
   },
   tileSub: {
-    color: "rgba(255, 255, 255, 0.78)",
+    color: alpha(HOME.onAccent, 0.78),
     fontSize: 11,
   },
   sectionHeader: {
@@ -261,7 +262,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   bestText: {
-    color: "#fff",
+    color: HOME.onAccent,
     fontSize: 12,
     fontWeight: "700",
   },

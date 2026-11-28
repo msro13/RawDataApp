@@ -117,63 +117,76 @@ export const AUTOBRK = {
   unlit: 0.13, // the opacity of an unlit legend
 };
 
-// The tester's onboarding and the tabbed dashboard (Home, Fly, Procedures,
-// Profile): iOS's dark system colours, the content on a rounded sheet over
-// black (decided 12 Nov 2026, the user, from a screenshot of a dark app
-// with a Liquid Glass tab bar). Contrast (WCAG): text2 on the sheet 7.6:1,
-// white on the accent 4.0:1 (large text and buttons only).
+// The tester's onboarding and the tabbed dashboard (Home, Approach,
+// Procedures, Feedback), Setup, Profile and the sheets: dark, the content
+// on a rounded sheet over the backdrop (decided 12 Nov 2026, the user),
+// in the Tropical lagoon colours of the app icon (decided 28 Nov 2026, the
+// user: "dark with lagoon accents"): deep-sea surfaces where iOS's greys
+// were, azure for the accent, aqua, yellow and coral where its green,
+// orange and red were (good, fair and poor keep their order), pink for the
+// fourth tint. The displays keep the Airbus colours (COLORS).
+// Legibility (WCAG, 28 Nov 2026, the user: "improve the colours and the
+// text's legibility"): the cards a step lighter than the sheet, so they
+// stand off it; text2 7:1 or better on a card, text3 4.6:1 on a card and
+// 5.6:1 on the sheet; every tint as text 4.7:1 or better on a card and
+// 6.7:1 on the sheet; onAccent on any tint 7.5:1 or better (white on the
+// tints is 1.4–3:1: never white text or icons on a tint).
 export const HOME = {
-  backdrop: "#000000", // around the sheet
-  sheet: "#1C1C1E",
-  card: "#2C2C2E",
-  cardPressed: "#3A3A3C",
-  field: "#3A3A3C", // inputs inside a card
-  edge: "rgba(84, 84, 88, 0.65)",
+  backdrop: "#04121A", // around the sheet; the splash screen's colour too (app.json)
+  sheet: "#0A1E2B",
+  card: "#163A4D",
+  cardPressed: "#1E485D",
+  field: "#1E485D", // inputs inside a card
+  fieldEdge: "#33657D", // a solid edge, a selected segment, a track (white on it 6.4:1)
+  edge: "rgba(140, 205, 225, 0.22)",
   text: "#FFFFFF",
-  text2: "rgba(235, 235, 245, 0.6)",
-  text3: "rgba(235, 235, 245, 0.3)",
-  accent: "#0A84FF",
-  accentPressed: "#0071E3",
-  onAccent: "#FFFFFF",
-  green: "#30D158",
-  orange: "#FF9F0A",
-  red: "#FF453A",
-  indigo: "#5E5CE6",
+  text2: "rgba(226, 244, 248, 0.78)",
+  text3: "rgba(226, 244, 248, 0.58)",
+  accent: "#38BDF8",
+  accentPressed: "#1FA6E3",
+  onAccent: "#04121A",
+  green: "#3DDAD0", // the lagoon's aqua: good, done, on
+  orange: "#FFD93D", // its yellow: fair, a caution
+  red: "#FF7A6E", // its coral: poor, destructive
+  indigo: "#FF70B8", // its pink: the fourth tint
+  neutral: "#8FB3C0", // a row icon's well with no colour of its own (Profile)
   // The ranking's first three places (app/ranking.tsx).
   gold: "#C99A06",
   silver: "#8E8E93",
   bronze: "#A2845E",
-  grabber: "rgba(235, 235, 245, 0.3)", // the sheet's handle (Home)
+  grabber: "rgba(226, 244, 248, 0.4)", // the sheet's handle (Home)
   glass: "rgba(255, 255, 255, 0.12)", // round buttons off iOS
   glassEdge: "rgba(255, 255, 255, 0.16)",
+  tabBar: "rgba(14, 40, 54, 0.82)", // the web's floating tab bar
   sheetRadius: 38,
   cardRadius: 22,
 } as const;
 
 // Home's cards, after Flighty's Passport (decided 18 Nov 2026, the user's
 // screenshot): deep gradients with light text, or a pale one with dark
-// text, and translucent white buttons with a fine edge. `color` is the
-// gradient's mean, for anything that cannot draw one. Contrast (WCAG):
-// text2 on the approach card's darkest 9:1, lightest 5.2:1; on the red
-// 7:1 and 4.6:1; the lavender's text 13:1.
+// text, and translucent white buttons with a fine edge; their colours the
+// Tropical lagoon's since 28 Nov 2026 (azure, coral, aqua, teal, yellow,
+// amber, pink). `color` is the gradient's mean, for anything that cannot
+// draw one. Contrast (WCAG): white on each dark card's lightest end 4.8:1
+// or better, text2 4:1 or better; the pale cards' text 12:1 or better.
 export const HOME_CARD = {
   approach: {
-    color: "#1b2a86",
-    gradient: "linear-gradient(200deg, #12105a 0%, #1b2a86 50%, #2a4dbd 100%)",
+    color: "#075a8a",
+    gradient: "linear-gradient(200deg, #04293f 0%, #075a8a 50%, #0a78b0 100%)",
     text: "#ffffff",
-    text2: "rgba(222, 228, 255, 0.82)",
+    text2: "rgba(220, 242, 255, 0.86)",
   },
   challenge: {
-    color: "#6d1515",
-    gradient: "linear-gradient(135deg, #a3271f 0%, #6d1515 55%, #470d10 100%)",
+    color: "#a82e33",
+    gradient: "linear-gradient(135deg, #c73f3a 0%, #a82e33 55%, #6e1a26 100%)",
     text: "#ffffff",
-    text2: "rgba(255, 210, 204, 0.88)",
+    text2: "rgba(255, 220, 214, 0.9)",
   },
   taskSharing: {
-    color: "#d8d5f4",
-    gradient: "linear-gradient(160deg, #eceafc 0%, #cdc8f0 100%)",
-    text: "#1a1f5c",
-    text2: "rgba(26, 31, 92, 0.75)",
+    color: "#c6f4ef",
+    gradient: "linear-gradient(160deg, #e3fbf8 0%, #a9ede6 100%)",
+    text: "#06303a",
+    text2: "rgba(6, 48, 58, 0.75)",
     light: true, // a pale card: its icon on a white well
   },
   // Home's second row (18 Nov 2026, the user): Statistics and Flight phases.
@@ -184,10 +197,10 @@ export const HOME_CARD = {
     text2: "rgba(204, 245, 238, 0.86)",
   },
   flightPhases: {
-    color: "#f0b544",
-    gradient: "linear-gradient(160deg, #fbd57a 0%, #eea93a 100%)",
-    text: "#3a2304",
-    text2: "rgba(58, 35, 4, 0.78)",
+    color: "#ffe164",
+    gradient: "linear-gradient(160deg, #ffe98a 0%, #ffd93d 100%)",
+    text: "#3a2a04",
+    text2: "rgba(58, 42, 4, 0.78)",
     light: true,
   },
   // Memory items (18 Nov 2026): the failures' drills, amber like a
@@ -198,20 +211,20 @@ export const HOME_CARD = {
     text: "#ffffff",
     text2: "rgba(255, 228, 196, 0.88)",
   },
-  // The Challenge's ranking (21 Nov 2026), beside Memory items: violet.
-  // Text2 on its lightest 5.3:1 (WCAG).
+  // The Challenge's ranking (21 Nov 2026), beside Memory items: pink
+  // (violet until 28 Nov 2026).
   ranking: {
-    color: "#3b1d7a",
-    gradient: "linear-gradient(135deg, #5a2fb0 0%, #3b1d7a 55%, #241050 100%)",
+    color: "#8a1f5c",
+    gradient: "linear-gradient(135deg, #c7307c 0%, #8a1f5c 55%, #55123d 100%)",
     text: "#ffffff",
-    text2: "rgba(232, 222, 255, 0.86)",
+    text2: "rgba(255, 222, 238, 0.9)",
   },
   button: "rgba(255, 255, 255, 0.12)",
   buttonPressed: "rgba(255, 255, 255, 0.24)",
   buttonEdge: "rgba(255, 255, 255, 0.26)",
   iconWell: "rgba(255, 255, 255, 0.16)", // an icon's square on a dark card
   iconWellLight: "rgba(255, 255, 255, 0.72)", // on the pale one
-  instrument: "rgba(3, 6, 28, 0.62)", // the approach's side view, inset in its card
+  instrument: "rgba(2, 16, 28, 0.62)", // the approach's side view, inset in its card
 } as const;
 
 // The windshield's outside view (outside/scene.ts): a day sky, grass, the

@@ -82,7 +82,7 @@ export default function ProfileScreen() {
       {account.available && account.signedIn ? (
         <Card>
           <Row first icon="account-circle" tint={HOME.green} title={account.name ?? "Signed in"} detail={account.email ?? undefined} />
-          <Row icon="logout" tint="#8E8E93" title="Sign out" onPress={() => void account.signOut()} />
+          <Row icon="logout" tint={HOME.neutral} title="Sign out" onPress={() => void account.signOut()} />
           <Row
             destructive
             icon="delete"
@@ -111,9 +111,9 @@ export default function ProfileScreen() {
 
       <SectionLabel>About</SectionLabel>
       <Card>
-        <Row first icon="privacy-tip" tint="#8E8E93" title="Privacy policy" onPress={() => router.push("/privacy")} />
-        <Row icon="help" tint="#8E8E93" title="Support" onPress={() => router.push("/support")} />
-        <Row icon="info" tint="#8E8E93" title="Version" value={Constants.expoConfig?.version ?? "–"} />
+        <Row first icon="privacy-tip" tint={HOME.neutral} title="Privacy policy" onPress={() => router.push("/privacy")} />
+        <Row icon="help" tint={HOME.neutral} title="Support" onPress={() => router.push("/support")} />
+        <Row icon="info" tint={HOME.neutral} title="Version" value={Constants.expoConfig?.version ?? "–"} />
       </Card>
 
       <Card style={{ marginTop: SPACING.md }}>

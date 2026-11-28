@@ -25,6 +25,7 @@ import {
   withRole,
 } from "./procedures";
 import { useProcedures } from "./stores";
+import { HOME } from "@/components/flightgame/theme";
 
 interface Props {
   phaseId: string;
@@ -57,7 +58,7 @@ export default function BrowseScreen({ phaseId, embedded = false, onDeleted }: P
     return m;
   }, [basePhase]);
   const changes = basePhase ? changeCount(overrides, basePhase) : 0;
-  const editorColors: EditorColors = { text: p.text, secondary: p.secondary, field: p.fill, border: p.separator, accent: p.blue, onAccent: "#fff" };
+  const editorColors: EditorColors = { text: p.text, secondary: p.secondary, field: p.fill, border: p.separator, accent: p.blue, onAccent: HOME.onAccent };
 
   if (!phase || !basePhase) {
     return (
@@ -83,8 +84,8 @@ export default function BrowseScreen({ phaseId, embedded = false, onDeleted }: P
     );
   const toolButton = (symbol: React.ComponentProps<typeof SymbolView>["name"], label: string, onPress: () => void, tint?: string) => (
     <GlassButton onPress={onPress} radius={17} tint={tint} style={styles.tool} accessibilityLabel={label}>
-      <SymbolView name={symbol} size={13} tintColor={tint ? "#fff" : p.blue} weight="semibold" />
-      <Text style={[styles.toolText, { color: tint ? "#fff" : p.text }]}>{label}</Text>
+      <SymbolView name={symbol} size={13} tintColor={tint ? HOME.onAccent : p.blue} weight="semibold" />
+      <Text style={[styles.toolText, { color: tint ? HOME.onAccent : p.text }]}>{label}</Text>
     </GlassButton>
   );
 
@@ -288,7 +289,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   roleText: {
-    color: "#fff",
+    color: HOME.onAccent,
     fontSize: 12,
     fontWeight: "700",
   },

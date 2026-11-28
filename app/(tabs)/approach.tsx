@@ -65,7 +65,7 @@ export default function ApproachTab() {
               <FlownRow key={e.id} entry={e} first={i === 0} onPress={() => router.push({ pathname: "/debrief", params: { id: e.id } })} />
             ))}
             {recent.length > shown && (
-              <Row icon="expand-more" tint="#636366" title={`Show ${Math.min(PAGE, recent.length - shown)} more`} onPress={() => setShown((n) => n + PAGE)} />
+              <Row icon="expand-more" tint={HOME.neutral} title={`Show ${Math.min(PAGE, recent.length - shown)} more`} onPress={() => setShown((n) => n + PAGE)} />
             )}
           </Card>
         </>

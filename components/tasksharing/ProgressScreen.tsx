@@ -10,6 +10,7 @@ import { useColorScheme } from "@/components/ui/scheme";
 import { confirmAction } from "./confirm";
 import { pct, summarize, untouched, whenText, type Run, type Summary } from "./history";
 import { clearHistory, useHistory, useProcedures } from "./stores";
+import { HOME } from "@/components/flightgame/theme";
 
 const CHART_RUNS = 20; // the latest quizzes over every phase
 
@@ -137,16 +138,16 @@ const lightColors = {
   destructive: "#FF3B30",
 };
 
-const darkColors = {
-  bg: "#000000",
-  card: "#1c1c1e",
-  text: "#ffffff",
-  secondaryText: "#8e8e93",
-  separator: "#38383a",
-  good: "#30D158",
-  fair: "#FF9F0A",
-  poor: "#FF453A",
-  destructive: "#FF453A",
+const darkColors: typeof lightColors = {
+  bg: HOME.backdrop,
+  card: HOME.sheet,
+  text: HOME.text,
+  secondaryText: HOME.text2,
+  separator: HOME.field,
+  good: HOME.green,
+  fair: HOME.orange,
+  poor: HOME.red,
+  destructive: HOME.red,
 };
 
 const styles = StyleSheet.create({

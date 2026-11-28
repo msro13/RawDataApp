@@ -1,22 +1,23 @@
-# Makes Raw Data Flight's app icon: an Airbus attitude sphere with the flight
-# directors off and the flight path vector ("bird") on, its tail on the blue
-# selected track index, as an aircraft looks on a raw data final.
+# Makes Raw Data Flight's app icon: an Airbus attitude sphere pared down to
+# its horizon, the aircraft symbol and the flight path vector ("bird") under
+# the selected track index, as an aircraft looks on a raw data final, in
+# the Tropical lagoon colours.
 #
-# The picture (the user's request of 28 Nov 2026): wings level, pitch +2.5°,
-# flight path angle -3°, 6° of drift to the right with the selected track
-# set to the track flown, so the bird sits right of the aircraft symbol and
-# under the blue index. The symbols' shapes, sizes and colours are the
-# app's PFD (components/flightgame/pfd/AttitudeIndicator.tsx and its theme),
-# all enlarged by the same factor; the pitch scale stops at 10°, without its
-# figures.
+# The picture (the user's choice of 28 Nov 2026, from three palettes drawn
+# in Figma): the icon of that morning (wings level, pitch +2.5°, flight
+# path angle -3°, 6° of drift to the right, the bird under the track index)
+# without its pitch scale and heading marks; the aircraft symbol solid
+# yellow with rounded corners, heavier lines with round ends; an aqua sky
+# deepening to azure at the horizon, a coral ground, a white bird and a
+# pink track index. These are the icon's own colours: the app's PFD keeps
+# the Airbus ones (components/flightgame/theme.ts, COLORS).
 #
 # Writes:
 # - assets/icon/AppIcon.icon: the Icon Composer file for iOS (icon.json and
 #   one SVG per layer). Its four groups, front to back: the bird and the
-#   track index, the aircraft symbol, the scales (horizon line, heading
-#   marks, pitch scale), the ground; the sky is the icon's fill. Dark has a
-#   deeper sky and ground; the pitch scale is translucent glass. Needs
-#   Icon Composer 27 (Xcode 27) for the *-specializations keys.
+#   track index, the aircraft symbol, the horizon line, the ground; the sky
+#   is the icon's fill. Dark has a deeper sky and ground. Needs Icon
+#   Composer 27 (Xcode 27) for the *-specializations keys.
 # - assets/images/icon.png (1024, flat), adaptive-icon.png and
 #   adaptive-icon-background.png (Android, 1024 on the 108 dp canvas),
 #   splash-icon.png (the icon's rounded square), favicon.png (48) and the
@@ -25,181 +26,114 @@
 # Usage: python3 -I scripts/icon/build.py <dir with cairosvg and pillow, or "">
 # (cairosvg and pillow only render the PNGs; the .icon needs neither)
 import json
-import math
 import os
 import shutil
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-# --- The PFD (components/flightgame/pfd/theme.ts, AttitudeIndicator.tsx) ---
-PITCH_U_PER_DEG = 10.9
-HDG_U_PER_DEG = 8.9
-SKY = "#0b7be6"
-GROUND = "#6e2a1e"
-WHITE = "#ffffff"
-GREEN = "#3fe05c"
-CYAN = "#45d3f7"
-YELLOW = "#f7e03c"
-BLACK = "#000000"
+# --- The colours (Tropical lagoon) ---
+SKY_TOP = "#3ddad0"
+SKY_HORIZON = "#0fa3e6"
+GROUND_TOP = "#ff7f5c"
+GROUND_BOTTOM = "#fa5f5f"
+WHITE = "#ffffff"  # the horizon and the bird
+YELLOW = "#ffd93d"  # the aircraft symbol
+PINK = "#ff4fa3"  # the track index
+# Dark appearance (the .icon only).
+DARK_SKY_TOP = "#1f9a9c"
+DARK_SKY_HORIZON = "#0a6fa8"
+GROUND_SOLID = "#fc6f5e"
+DARK_GROUND_SOLID = "#b8433f"
 
-# --- The picture ---
-PITCH_DEG = 2.5
-FPA_DEG = -3.0
-DRIFT_DEG = 6.0
-# Just past 000, so no heading mark hides under the wings or the bird.
-HEADING_DEG = 1.1
-TRACK_DEG = HEADING_DEG + DRIFT_DEG  # the FCU's selected track: on track
-PITCH_SCALE_TO_DEG = 10.0
-
-# PFD units to icon pixels (1024 canvas), and the aircraft symbol's place.
-SCALE = 3.2
+# --- The picture, in pixels of the 1024 canvas ---
 SIZE = 1024
-
-# Lines a little heavier than the PFD's, so they hold at Home Screen sizes.
-STROKE = 1.25
-
-
-def u(v):
-    return v * SCALE
+HORIZON_Y = 536
+HORIZON_W = 24
+BIRD_X, BIRD_Y, BIRD_R, BIRD_W = 683, 655, 40, 24
+TRACK_TOP, TRACK_BOTTOM, TRACK_W = 350, 496, 26
+# How far the sky, ground, horizon and wings run past the canvas, for the
+# Android icon, which shows the picture smaller inside a larger one.
+BLEED = 600
 
 
 class Frame:
-    """PFD units (origin at the aircraft symbol, y down) to canvas pixels."""
+    """The picture on a canvas: as drawn, or zoomed about the canvas's centre."""
 
-    def __init__(self, size, cx, cy, zoom=1.0):
+    def __init__(self, size, zoom=1.0):
         self.size = size
-        self.cx = cx
-        self.cy = cy
-        self.k = SCALE * zoom
+        self.zoom = zoom
 
-    def x(self, ux):
-        return self.cx + ux * self.k
-
-    def y(self, uy):
-        return self.cy + uy * self.k
-
-    def w(self, uw):
-        return uw * self.k * STROKE
-
-
-HORIZON_U = PITCH_DEG * PITCH_U_PER_DEG  # below the aircraft symbol
-BIRD = (DRIFT_DEG * HDG_U_PER_DEG, HORIZON_U - FPA_DEG * PITCH_U_PER_DEG)
-TRACK_X_U = (TRACK_DEG - HEADING_DEG) * HDG_U_PER_DEG
-TRACK_INDEX_H_U = 60
-BIRD_R_U, BIRD_WING_U, BIRD_TAIL_U = 12, 36, 27
-
-# The aircraft symbol's left wing (an L, black with a yellow outline) and
-# centre square, relative to the symbol (AttitudeIndicator: CX 441, CY 500).
-LEFT_WING_U = [(217, 491), (318, 491), (318, 537), (300, 537), (300, 509), (217, 509)]
-LEFT_WING_U = [(x - 441, y - 500) for x, y in LEFT_WING_U]
-SQUARE_HALF_U = 9
-
-# Centred on the canvas: from the track index's top to the bird's bottom.
-_top = HORIZON_U - TRACK_INDEX_H_U
-_bottom = BIRD[1] + BIRD_R_U
-ICON_CY = SIZE / 2 - u((_top + _bottom) / 2)
+    def wrap(self, body):
+        if self.zoom == 1.0:
+            return body
+        t = self.size / 2 * (1 - self.zoom)
+        return f'<g transform="translate({t:.2f} {t:.2f}) scale({self.zoom:.5f})">{body}</g>'
 
 
 def svg(f, body, defs=""):
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{f.size}" height="{f.size}" '
-        f'viewBox="0 0 {f.size} {f.size}">'
+        f'viewBox="0 0 {f.size} {f.size}" fill="none">'
         + (f"<defs>{defs}</defs>" if defs else "")
-        + body
+        + f.wrap(body)
         + "</svg>\n"
     )
 
 
-def line(f, x1, y1, x2, y2, w, color, cap="butt"):
-    return (
-        f'<line x1="{f.x(x1):.2f}" y1="{f.y(y1):.2f}" x2="{f.x(x2):.2f}" y2="{f.y(y2):.2f}" '
-        f'stroke="{color}" stroke-width="{f.w(w):.2f}" stroke-linecap="{cap}"/>'
-    )
-
-
 def sky_svg(f):
-    # The sky down to the horizon and on under the ground (the .icon's fill).
     defs = (
-        '<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">'
-        '<stop offset="0" stop-color="#0a5ec4"/><stop offset="1" stop-color="#1a92f2"/>'
+        f'<linearGradient id="sky" x1="0" y1="0" x2="0" y2="{HORIZON_Y}" gradientUnits="userSpaceOnUse">'
+        f'<stop offset="0" stop-color="{SKY_TOP}"/><stop offset="1" stop-color="{SKY_HORIZON}"/>'
         "</linearGradient>"
     )
-    hy = f.y(HORIZON_U)
-    return svg(f, f'<rect x="0" y="0" width="{f.size}" height="{hy:.2f}" fill="url(#sky)"/>'
-               f'<rect x="0" y="{hy:.2f}" width="{f.size}" height="{f.size - hy:.2f}" fill="#1a92f2"/>', defs)
+    return svg(f, f'<rect x="{-BLEED}" y="{-BLEED}" width="{SIZE + 2 * BLEED}" height="{HORIZON_Y + BLEED}" fill="url(#sky)"/>', defs)
 
 
 def ground_svg(f):
-    hy = f.y(HORIZON_U)
     defs = (
-        f'<linearGradient id="ground" x1="0" y1="{hy:.2f}" x2="0" y2="{f.size}" gradientUnits="userSpaceOnUse">'
-        f'<stop offset="0" stop-color="#84341f"/><stop offset="1" stop-color="{GROUND}"/>'
+        f'<linearGradient id="ground" x1="0" y1="{HORIZON_Y}" x2="0" y2="{SIZE}" gradientUnits="userSpaceOnUse">'
+        f'<stop offset="0" stop-color="{GROUND_TOP}"/><stop offset="1" stop-color="{GROUND_BOTTOM}"/>'
         "</linearGradient>"
     )
-    return svg(f, f'<rect x="0" y="{hy:.2f}" width="{f.size}" height="{f.size - hy:.2f}" fill="url(#ground)"/>', defs)
+    return svg(f, f'<rect x="{-BLEED}" y="{HORIZON_Y}" width="{SIZE + 2 * BLEED}" height="{SIZE - HORIZON_Y + BLEED}" fill="url(#ground)"/>', defs)
 
 
-def scales_svg(f):
-    h = HORIZON_U
-    half_width_u = f.size / 2 / f.k + 20
-    parts = [line(f, -half_width_u, h, half_width_u, h, 4, WHITE)]
-    # Heading marks under the horizon every 10°.
-    first = math.ceil((HEADING_DEG - 90) / 10) * 10
-    for hd in range(int(first), int(HEADING_DEG + 90) + 1, 10):
-        x = (hd - HEADING_DEG) * HDG_U_PER_DEG
-        if abs(x) > half_width_u:
-            continue
-        parts.append(line(f, x, h, x, h + 14, 3, WHITE))
-    # Pitch scale: 2.5° graduations, half lengths 16, 30 and 56 units.
-    steps = int(PITCH_SCALE_TO_DEG / 2.5)
-    for i in range(-steps, steps + 1):
-        if i == 0:
-            continue
-        d = i * 2.5
-        y = h - d * PITCH_U_PER_DEG
-        half = 56 if abs(d) % 10 == 0 else 30 if abs(d) % 5 == 0 else 16
-        parts.append(line(f, -half, y, half, y, 4, WHITE))
-    return svg(f, "".join(parts))
+def horizon_svg(f):
+    return svg(f, f'<rect x="{-BLEED}" y="{HORIZON_Y - HORIZON_W / 2:g}" width="{SIZE + 2 * BLEED}" height="{HORIZON_W}" fill="{WHITE}"/>')
 
 
 def symbol_svg(f):
-    def poly(pts):
-        return " ".join(f"{f.x(x):.2f},{f.y(y):.2f}" for x, y in pts)
-
-    right = [(-x, y) for x, y in LEFT_WING_U]
-    s = SQUARE_HALF_U
-    sq = [(-s, -s), (s, -s), (s, s), (-s, s)]
-    sw = f.w(4)
-    body = "".join(
-        f'<polygon points="{poly(p)}" fill="{BLACK}" stroke="{YELLOW}" stroke-width="{sw:.2f}" stroke-linejoin="miter"/>'
-        for p in (LEFT_WING_U, right, sq)
+    # The aircraft symbol: two L-shaped wings and the centre square, 64 px
+    # thick with 16 px corners, where the PFD's black-and-yellow ones were.
+    b = BLEED
+    left = f"M{-b} 417H106a16 16 0 0 1 16 16V556a16 16 0 0 1-16 16H74a16 16 0 0 1-16-16V497a16 16 0 0 0-16-16H{-b}Z"
+    right = f"M{SIZE + b} 417H918a16 16 0 0 0-16 16V556a16 16 0 0 0 16 16H950a16 16 0 0 0 16-16V497a16 16 0 0 1 16-16H{SIZE + b}Z"
+    return svg(
+        f,
+        f'<path d="{left}" fill="{YELLOW}"/><path d="{right}" fill="{YELLOW}"/>'
+        f'<rect x="480" y="417" width="64" height="64" rx="16" fill="{YELLOW}"/>',
     )
-    return svg(f, body)
 
 
 def track_svg(f):
-    h = HORIZON_U
-    return svg(f, line(f, TRACK_X_U, h - TRACK_INDEX_H_U, TRACK_X_U, h, 5, CYAN))
+    return svg(f, f'<path d="M{BIRD_X} {TRACK_TOP}V{TRACK_BOTTOM}" stroke="{PINK}" stroke-width="{TRACK_W}" stroke-linecap="round"/>')
 
 
 def bird_svg(f):
-    bx, by = BIRD
-    sw = f.w(4)
-    body = (
-        f'<circle cx="{f.x(bx):.2f}" cy="{f.y(by):.2f}" r="{BIRD_R_U * f.k:.2f}" fill="none" '
-        f'stroke="{GREEN}" stroke-width="{sw:.2f}"/>'
-        + line(f, bx - BIRD_WING_U, by, bx - BIRD_R_U, by, 4, GREEN)
-        + line(f, bx + BIRD_R_U, by, bx + BIRD_WING_U, by, 4, GREEN)
-        + line(f, bx, by - BIRD_R_U, bx, by - BIRD_TAIL_U, 4, GREEN)
+    x, y, r = BIRD_X, BIRD_Y, BIRD_R
+    return svg(
+        f,
+        f'<circle cx="{x}" cy="{y}" r="{r}" fill="none" stroke="{WHITE}" stroke-width="{BIRD_W}"/>'
+        f'<path d="M{x - 117} {y}H{x - r}M{x + r} {y}H{x + 117}M{x} {y - r}V{y - 75}" '
+        f'stroke="{WHITE}" stroke-width="{BIRD_W}" stroke-linecap="round"/>',
     )
-    return svg(f, body)
 
 
 LAYERS = {
     "sky": sky_svg,
     "ground": ground_svg,
-    "scales": scales_svg,
+    "horizon": horizon_svg,
     "symbol": symbol_svg,
     "track": track_svg,
     "bird": bird_svg,
@@ -212,7 +146,7 @@ def p3(hex_color, alpha=1.0):
 
 
 def sky_fill(top, horizon):
-    hy = (ICON_CY + u(HORIZON_U)) / SIZE
+    hy = HORIZON_Y / SIZE
     return {
         "linear-gradient": [p3(top), p3(horizon)],
         "orientation": {"start": {"x": 0.5, "y": 0}, "stop": {"x": 0.5, "y": round(hy, 4)}},
@@ -235,11 +169,11 @@ def icon_json():
         return g
 
     return {
-        # The sky: the PFD's blue at the horizon, deeper above, darker in
-        # the dark look. (An automatic gradient renders too pale a blue.)
+        # The sky: aqua deepening to azure at the horizon, darker in the
+        # dark look.
         "fill-specializations": [
-            {"value": sky_fill("#0a5ec4", SKY)},
-            {"appearance": "dark", "value": sky_fill("#06387a", "#0a55a8")},
+            {"value": sky_fill(SKY_TOP, SKY_HORIZON)},
+            {"appearance": "dark", "value": sky_fill(DARK_SKY_TOP, DARK_SKY_HORIZON)},
         ],
         # Front to back, as Icon Composer lists them.
         "groups": [
@@ -254,21 +188,20 @@ def icon_json():
                 {"kind": "neutral", "opacity": 0.5},
             ),
             group(
-                "scales",
-                [layer("scales")],
+                "horizon",
+                [layer("horizon")],
                 {"kind": "neutral", "opacity": 0.3},
-                translucency={"enabled": True, "value": 0.4},
             ),
             group(
                 "ground",
-                # Brown, darker in dark (the SVG keeps its gradient for the PNGs).
+                # Coral, darker in dark (the SVG keeps its gradient for the PNGs).
                 [
                     layer(
                         "ground",
                         **{
                             "fill-specializations": [
-                                {"value": {"solid": p3("#7a2f1f")}},
-                                {"appearance": "dark", "value": {"solid": p3("#4e1d14")}},
+                                {"value": {"solid": p3(GROUND_SOLID)}},
+                                {"appearance": "dark", "value": {"solid": p3(DARK_GROUND_SOLID)}},
                             ]
                         },
                     )
@@ -285,8 +218,8 @@ def write_icon_bundle():
     if os.path.isdir(bundle):
         shutil.rmtree(bundle)
     os.makedirs(os.path.join(bundle, "Assets"))
-    f = Frame(SIZE, SIZE / 2, ICON_CY)
-    for name in ("ground", "scales", "symbol", "track", "bird"):
+    f = Frame(SIZE)
+    for name in ("ground", "horizon", "symbol", "track", "bird"):
         with open(os.path.join(bundle, "Assets", f"{name}.svg"), "w") as out:
             out.write(LAYERS[name](f))
     with open(os.path.join(bundle, "icon.json"), "w") as out:
@@ -316,8 +249,8 @@ def composite(f, names, png_path, size, mask_radius=None, transparent=False):
 
 
 def write_pngs():
-    ALL = ["sky", "ground", "scales", "track", "symbol", "bird"]
-    f = Frame(SIZE, SIZE / 2, ICON_CY)
+    ALL = ["sky", "ground", "horizon", "symbol", "track", "bird"]
+    f = Frame(SIZE)
     images = os.path.join(ROOT, "assets/images")
     public = os.path.join(ROOT, "public")
     composite(f, ALL, os.path.join(images, "icon.png"), 1024)
@@ -330,9 +263,9 @@ def write_pngs():
     # Android: 108 dp canvas, the 72 dp in view showing what the iOS icon
     # shows, so everything drawn at 2/3; the sky and ground behind, the
     # rest in front.
-    a = Frame(SIZE, SIZE / 2, SIZE / 2 + (ICON_CY - SIZE / 2) * 2 / 3, zoom=2 / 3)
+    a = Frame(SIZE, zoom=2 / 3)
     composite(a, ["sky", "ground"], os.path.join(images, "adaptive-icon-background.png"), 1024)
-    composite(a, ["scales", "track", "symbol", "bird"], os.path.join(images, "adaptive-icon.png"), 1024, transparent=True)
+    composite(a, ["horizon", "symbol", "track", "bird"], os.path.join(images, "adaptive-icon.png"), 1024, transparent=True)
 
 
 if __name__ == "__main__":
