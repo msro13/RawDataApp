@@ -20,6 +20,7 @@ import type { PerfData } from "@/sim/autoflight/types";
 
 import type { FmaBoxes } from "./FMA";
 import { NO_EYE, NO_RA, type PfdLive } from "./live";
+import { lsDisplay } from "./lsDisplay";
 import type { PFDData } from "./PFD";
 
 export { dhFlag, raReadout } from "./raReadout";
@@ -60,6 +61,9 @@ export function pfdData(
     speedTrendKt: s.onGround ? 0 : accelMs2 * 10 * (vCAS / Math.max(s.vTAS, 1)) * MS_TO_KT,
     crashReason: s.crashed ? crashReason(p, s) : undefined,
     ...ilsData,
+    // The deviations as the PFD and the ND show them: on down to the
+    // ground, not given up at 200 ft (lsDisplay.ts).
+    ...lsDisplay(s, ils, ilsAntennaUpM(p, s)),
     ilsCourseDeg: ils.runwayCourseRad * R2D,
     trackDeg: groundTrack(s) * R2D,
     driftDeg: driftAngle(s) * R2D,

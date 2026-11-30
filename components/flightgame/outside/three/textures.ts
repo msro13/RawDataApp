@@ -98,6 +98,37 @@ export function grassTexture(): Texture {
   return texture(c);
 }
 
+// A wood's canopy from above, 64 m a tile: the crowns of its trees, lit
+// from one side, in darker and lighter greens.
+export function canopyTexture(): Texture {
+  const size = 256;
+  const { c, ctx } = painted(size, [46, 64, 40], [[noiseField(size, 4, 3, 71), 0.4]], 0.1, 72);
+  const r = rng(73);
+  for (let i = 0; i < 240; i++) {
+    const x = r() * size;
+    const y = r() * size;
+    const rad = 9 + r() * 12;
+    const g = 0.75 + 0.5 * r();
+    const shade = (k: number, rgb: number[]) => rgb.map((v) => Math.round(v * g * k)).join(", ");
+    // Drawn again across the edges it crosses, so the tile has no seam.
+    for (const dx of [-size, 0, size]) {
+      for (const dy of [-size, 0, size]) {
+        const [cx, cy] = [x + dx, y + dy];
+        if (cx < -rad || cx > size + rad || cy < -rad || cy > size + rad) continue;
+        const grad = ctx.createRadialGradient(cx - rad * 0.3, cy - rad * 0.3, rad * 0.1, cx, cy, rad);
+        grad.addColorStop(0, `rgba(${shade(1, [92, 120, 66])}, 0.95)`);
+        grad.addColorStop(0.7, `rgba(${shade(1, [54, 78, 42])}, 0.9)`);
+        grad.addColorStop(1, "rgba(28, 42, 24, 0)");
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+  return texture(c);
+}
+
 // The land beyond the airport, 8 km a tile, as tints round 1 (grey 128 =
 // no change): fields of different crops and fallow, wooded patches.
 export function landTexture(): Texture {

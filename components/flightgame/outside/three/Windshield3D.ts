@@ -62,6 +62,7 @@ import { cloudOf, FT, H_FOV_DEG, papiLights, RWY_LEN, type OutsidePose, type Out
 import { buildAirport, LAYER } from "./airport";
 import { newCamera, onRunway, placeCamera } from "./camera";
 import { LightPoints, lightUniforms } from "./lights";
+import { hillsGeometry, RADAR_TURN_MS, type Windsock } from "./surroundings";
 import { Terrain3D, type TerrainSource } from "./terrain";
 import { cloudTexture, grassTexture, landTexture } from "./textures";
 
@@ -138,6 +139,8 @@ export class Windshield3D {
   private hemi: HemisphereLight;
   private sun: DirectionalLight;
   private papi: LightPoints;
+  private radar: Object3D | null = null;
+  private windsock: Windsock | null = null;
   private terrain: Terrain3D | null = null;
   private lightU = lightUniforms();
   private textures: Texture[] = [];
@@ -222,8 +225,9 @@ export class Windshield3D {
     const dx = max(max(along.negate().sub(1200), along.sub(RWY_LEN + 700)), 0);
     const dz = max(abs(across).sub(750), 0);
     const k = smoothstep(0, 900, length(vec2(dx, dz)));
+    const landColour = g.mul(mix(vec3(1), fields, k));
     const groundMat = new MeshLambertNodeMaterial({ depthTest: false });
-    groundMat.colorNode = g.mul(mix(vec3(1), fields, k));
+    groundMat.colorNode = landColour;
     // In pieces: a GPU can drop a single triangle this large as it clips it.
     const groundGeom = new PlaneGeometry(2 * GROUND_HALF, 2 * GROUND_HALF, 64, 64);
     groundGeom.rotateX(-Math.PI / 2);
@@ -260,6 +264,18 @@ export class Windshield3D {
     const airport = buildAirport(ils.runwayCourseRad, { generic: !terrain, ends: runwayEnds, site: terrain ? "male" : undefined });
     airport.group.position.copy(onRunway(0, 0, 0, ils));
     scene.add(airport.group);
+    this.radar = airport.radar ?? null;
+    this.windsock = airport.windsock ?? null;
+
+    // The hills round the made-up airport (surroundings.ts), in the land's
+    // own colours, so they rise out of it without a seam.
+    if (!terrain) {
+      const hillMat = new MeshLambertNodeMaterial({ vertexColors: true });
+      hillMat.colorNode = landColour;
+      const hills = new Mesh(hillsGeometry(), hillMat);
+      hills.renderOrder = LAYER.standing;
+      airport.group.add(hills);
+    }
 
     // Sunlight and the light of the sky.
     this.hemi = new HemisphereLight(0xdde6ee, 0x5c5a48, 1.6);
@@ -312,6 +328,7 @@ export class Windshield3D {
     if (overcast) this.cloud.position.y = (weather.cloudBaseFt ?? 0) * FT + this.ils.thresholdElevation_m;
     this.lightU.vis.value = vis;
     this.lightU.glow.value = 0.4 * Math.min(1, Math.max(0, 1 - vis / 3000));
+    this.windsock?.setWind(weather.wind);
   }
 
   // Draws the view for the pose, the nose pointing at `nose` (noseLine).
@@ -334,6 +351,7 @@ export class Windshield3D {
     this.lightU.focal.value = this.w / 2 / Math.tan((H_FOV_DEG / 2) * D2R);
     this.lightU.dpr.value = this.dpr;
     this.papi.setColours(papiLights(pose, this.ils).map(([, , colour]) => colour));
+    if (this.radar) this.radar.rotation.y = ((performance.now() % RADAR_TURN_MS) / RADAR_TURN_MS) * Math.PI * 2;
     // A frame that throws leaves the canvas blank: a few in a row, and the
     // view gives way to the 2D scene (onLost), rather than stay black.
     try {
