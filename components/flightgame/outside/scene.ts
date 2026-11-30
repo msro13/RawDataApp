@@ -41,7 +41,8 @@ export type OutsidePose = {
   pitchDeg: number;
   bankDeg: number;
 };
-export type OutsideWeather = { cloudBaseFt?: number; visibilityM: number };
+// The wind, for the 3D view's windsock (surroundings.ts): from, kt.
+export type OutsideWeather = { cloudBaseFt?: number; visibilityM: number; wind?: { fromDeg: number; speedKt: number } };
 
 const D2R = Math.PI / 180;
 export const FT = 0.3048;

@@ -1,16 +1,15 @@
 // The airport the 3D windshield shows (decided 16 Nov 2026, the user: a
 // Three.js prototype, the airport round the runway): the runway with its
 // markings and its rubber, the taxiways, the apron with a few aircraft at
-// the stands, the terminal, the tower, two hangars, a fuel farm, the
-// localizer, the land round it and woods beyond. The runway's markings
-// and lights are the 2D scene's (scene.ts), so the two agree.
+// the stands, the terminal, the tower, two hangars, a fuel farm, a cargo
+// apron, the land round it and woods beyond; the towns, hills and the
+// airport's small things round it in surroundings.ts. The runway's
+// markings and lights are the 2D scene's (scene.ts), so the two agree.
 //
 // Built in the runway's own axes (x along it from the threshold, z right
-// of its centreline, y up), turned onto the runway's course. The flat
-// things (the land, the paving, the markings) are drawn in layers, each
-// over the last, without the depth test: the depth buffer cannot tell a
-// marking 2 cm above the runway from the runway a few kilometres away.
-// Everything standing on them is drawn after, with the depth test.
+// of its centreline, y up), turned onto the runway's course; the flat
+// things drawn in layers, those standing on them with the depth test
+// (shapes.ts).
 import {
   BoxGeometry,
   BufferAttribute,
@@ -30,7 +29,7 @@ import {
   SphereGeometry,
   SrcAlphaFactor,
   Vector3,
-  type Material,
+  type Object3D,
   type Texture,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -38,8 +37,11 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { OUTSIDE as C } from "@/components/flightgame/theme";
 
 import { LIGHTS, RUNWAY_QUADS, RWY_HALF, RWY_LEN, WIDE, type Light } from "../scene";
+import { box, flat, lambert, layer, LAYER, rect, repeat, standing, type P } from "./shapes";
+import { builtUp, surroundings, type Windsock } from "./surroundings";
 import {
   asphaltTexture,
+  canopyTexture,
   claddingTexture,
   concreteTexture,
   designatorTexture,
@@ -48,64 +50,7 @@ import {
   rubberTexture,
 } from "./textures";
 
-// The layers of flat things, drawn in this order.
-export const LAYER = {
-  sky: -10,
-  cloud: -5,
-  ground: 0,
-  apron: 1,
-  taxiway: 2,
-  runway: 3,
-  rubber: 4,
-  marking: 5,
-  standing: 10, // buildings, aircraft, trees: depth-tested
-  lights: 50,
-  inCloud: 100,
-} as const;
-
-type P = [a: number, r: number];
-
-// Flat polygons (convex, corners in order) at height 0, as one geometry;
-// the texture `tile` m a repeat, in the runway's axes.
-function flat(polys: P[][], tile = 20): BufferGeometry {
-  const pos: number[] = [];
-  const uv: number[] = [];
-  for (const given of polys) {
-    // Wound to face up, whichever way the corners were given.
-    let area = 0;
-    given.forEach(([a, r], i) => {
-      const [a2, r2] = given[(i + 1) % given.length];
-      area += a * r2 - a2 * r;
-    });
-    const poly = area > 0 ? given : [...given].reverse();
-    for (let i = 1; i < poly.length - 1; i++) {
-      for (const [a, r] of [poly[0], poly[i + 1], poly[i]]) {
-        pos.push(a, 0, r);
-        uv.push(r / tile, a / tile);
-      }
-    }
-  }
-  const g = new BufferGeometry();
-  g.setAttribute("position", new BufferAttribute(new Float32Array(pos), 3));
-  g.setAttribute("normal", new BufferAttribute(new Float32Array(pos.length).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
-  g.setAttribute("uv", new BufferAttribute(new Float32Array(uv), 2));
-  return g;
-}
-
-const rect = (a0: number, a1: number, r0: number, r1: number): P[] => [
-  [a0, r0],
-  [a1, r0],
-  [a1, r1],
-  [a0, r1],
-];
-
-function layer(geometry: BufferGeometry, material: Material, order: number): Mesh {
-  material.depthTest = false;
-  const m = new Mesh(geometry, material);
-  m.renderOrder = order;
-  m.frustumCulled = false;
-  return m;
-}
+export { LAYER };
 
 // ---- The plan: where things are, metres along the runway (a) and right
 // of its centreline (r; the terminal side, left, is negative) ----
@@ -124,6 +69,10 @@ const APRON = rect(500, 1600, TWY_R - TWY_HALF, -420);
 const HANGAR_APRON = rect(1760, 2010, TWY_R - TWY_HALF, -262);
 const STANDS = [650, 820, 990, 1160, 1330];
 const TERMINAL = { a0: 520, a1: 1580, r0: -470, r1: -430, h: 14 };
+// The cargo apron past the fuel farm, its shed and its two freighters.
+const CARGO_APRON = rect(2420, 2860, TWY_R - TWY_HALF, -335);
+const CARGO_SHED = { a0: 2440, a1: 2790, r0: -420, r1: -345, h: 17 };
+const FREIGHTERS = [2520, 2700];
 
 // The runway's markings beyond the 2D scene's: the far end's threshold,
 // touchdown zone and aiming point (for runway 27, turned round), and the
@@ -169,28 +118,6 @@ function yellowLines(): P[][] {
 
 // ---- Things standing on the ground ----
 
-function box(a0: number, a1: number, r0: number, r1: number, h: number, y0 = 0): BoxGeometry {
-  const g = new BoxGeometry(a1 - a0, h, r1 - r0);
-  g.translate((a0 + a1) / 2, y0 + h / 2, (r0 + r1) / 2);
-  return g;
-}
-
-function lambert(colour: string, map?: Texture): MeshLambertMaterial {
-  return new MeshLambertMaterial({ color: new Color(colour), map: map ?? null });
-}
-
-function repeat(t: Texture, x: number, y: number): Texture {
-  const c = t.clone();
-  c.repeat.set(x, y);
-  c.needsUpdate = true;
-  return c;
-}
-
-function standing(m: Mesh | InstancedMesh): Mesh | InstancedMesh {
-  m.renderOrder = LAYER.standing;
-  return m;
-}
-
 // An airliner of about the A320's size, its nose along −z (toward the
 // terminal at the stands), on its wheels: white with grey engines, one
 // geometry with vertex colours.
@@ -235,19 +162,31 @@ function airlinerGeometry(): BufferGeometry {
   return mergeGeometries(geoms)!;
 }
 
-// Woods: clusters of trees, conifers and broadleaves, kept off the airport
-// and the approach.
-function trees(): InstancedMesh[] {
+// Woods: clusters of trees, conifers and broadleaves, kept off the airport,
+// the approach, the towns, the roads and the hills.
+function woods(): { trees: InstancedMesh[]; floors: P[][] } {
   const r = rng(77);
   const clear = (a: number, rr: number) =>
-    (a > -1700 && a < RWY_LEN + 600 && rr > -700 && rr < 450) || (a < -1700 && a > -9000 && Math.abs(rr) < 300);
+    (a > -1700 && a < RWY_LEN + 600 && rr > -700 && rr < 450) || (a < -1700 && a > -9000 && Math.abs(rr) < 300) || builtUp(a, rr);
   const spots: { a: number; r: number; h: number; w: number; conifer: boolean; shade: number }[] = [];
+  // A wood clear of everything gets its floor, darker than the fields, so
+  // it reads as a wood from the air and not as trees dotted about.
+  const floors: P[][] = [];
+  const edge = rng(78);
   for (let k = 0; k < 110; k++) {
     const ca = RWY_LEN / 2 + (r() - 0.5) * 16000;
     const cr = (r() - 0.5) * 16000;
     const radius = 60 + r() * 220;
     const n = Math.round(15 + r() * 55);
     const conifers = r() < 0.4;
+    const round: P[] = Array.from({ length: 12 }, (_, i) => {
+      const t = (i / 12) * Math.PI * 2;
+      const d = radius * (0.8 + 0.25 * edge());
+      return [ca + Math.cos(t) * d, cr + Math.sin(t) * d];
+    });
+    if (![[ca, cr] as P, ...round].some(([a, rr]) => clear(a, rr))) {
+      round.forEach((corner, i) => floors.push([[ca, cr], corner, round[(i + 1) % round.length]]));
+    }
     for (let i = 0; i < n; i++) {
       const t = r() * Math.PI * 2;
       const d = Math.sqrt(r()) * radius;
@@ -278,9 +217,9 @@ function trees(): InstancedMesh[] {
       mesh.setColorAt(i, col);
     });
     mesh.frustumCulled = false;
-    return standing(mesh) as InstancedMesh;
+    return standing(mesh);
   };
-  return [make(true), make(false)];
+  return { trees: [make(true), make(false)], floors };
 }
 
 // ---- The airport ----
@@ -288,6 +227,10 @@ function trees(): InstancedMesh[] {
 export type Airport = {
   group: Group;
   lights: Light[]; // the lights that do not change (the PAPI does: Windshield3D)
+  // The made-up airport's: its radar's aerial, turned as time goes by, and
+  // its windsock, shown the wind.
+  radar?: Object3D;
+  windsock?: Windsock;
 };
 
 export type AirportOptions = {
@@ -310,7 +253,7 @@ export function buildAirport(courseRad: number, { generic = true, ends = ["09", 
 
   // The paving, layer on layer.
   if (generic) {
-    group.add(layer(flat([APRON, HANGAR_APRON, rect(300, 480, -520, -440)]), lambert("#ffffff", concrete), LAYER.apron));
+    group.add(layer(flat([APRON, HANGAR_APRON, CARGO_APRON, rect(300, 480, -520, -440)]), lambert("#ffffff", concrete), LAYER.apron));
     const taxi: P[][] = [rect(-60, RWY_LEN + 60, TWY_R - TWY_HALF, TWY_R + TWY_HALF), RAPID];
     for (const c of CONNECTORS) taxi.push(rect(c - 12, c + 12, TWY_R, -RWY_HALF + 1));
     for (const a of STANDS) taxi.push(rect(a - 6, a + 6, -230, TWY_R));
@@ -367,7 +310,7 @@ export function buildAirport(courseRad: number, { generic = true, ends = ["09", 
   group.add(layer(flat(yellowLines()), lambert("#d9b43a"), LAYER.marking));
 
   // The terminal, its roof, the tower, the hangars, a fuel farm, a fire
-  // station, the localizer's antenna.
+  // station, the cargo shed.
   const t = TERMINAL;
   const facade = facadeTexture();
   const roof = lambert("#8d9296");
@@ -415,21 +358,43 @@ export function buildAirport(courseRad: number, { generic = true, ends = ["09", 
   group.add(standing(new Mesh(mergeGeometries(tanks)!, lambert("#e4e6e8"))));
   group.add(standing(new Mesh(box(1380, 1450, 260, 290, 8), lambert("#c7c2b8"))));
   group.add(standing(new Mesh(box(1395, 1440, 259.5, 260, 5), lambert("#b13a32"))));
-  group.add(standing(new Mesh(box(RWY_LEN + 300, RWY_LEN + 302, -24, 24, 2.6), lambert("#9aa0a6"))));
-  group.add(standing(new Mesh(box(300, 303, RWY_HALF + 110, RWY_HALF + 113, 14), lambert("#b8bcc0"))));
+  const shed = CARGO_SHED;
+  const shedLong = lambert("#ffffff", repeat(cladding, (shed.a1 - shed.a0) / 20, 1));
+  const shedShort = lambert("#ffffff", repeat(cladding, (shed.r1 - shed.r0) / 20, 1));
+  group.add(standing(new Mesh(box(shed.a0, shed.a1, shed.r0, shed.r1, shed.h), [shedShort, shedShort, roof, roof, shedLong, shedLong])));
 
-  // Aircraft at the stands, noses to the terminal.
-  const fleet = new InstancedMesh(airlinerGeometry(), new MeshLambertMaterial({ vertexColors: true }), STANDS.length - 1);
+  // Aircraft at the stands, noses to the terminal; two freighters, larger,
+  // at the cargo shed.
+  const parked = STANDS.slice(0, -1);
+  const fleet = new InstancedMesh(airlinerGeometry(), new MeshLambertMaterial({ vertexColors: true }), parked.length + FREIGHTERS.length);
   const m = new Matrix4();
-  STANDS.slice(0, -1).forEach((a, i) => {
+  parked.forEach((a, i) => {
     m.makeTranslation(a, 0, t.r1 + 34);
     fleet.setMatrixAt(i, m);
+    fleet.setColorAt(i, new Color(1, 1, 1));
+  });
+  FREIGHTERS.forEach((a, i) => {
+    m.makeScale(1.3, 1.3, 1.3).setPosition(a, 0, shed.r1 + 52);
+    fleet.setMatrixAt(parked.length + i, m);
+    fleet.setColorAt(parked.length + i, new Color(0.88, 0.9, 0.93));
   });
   group.add(standing(fleet));
 
-  for (const tr of trees()) group.add(tr);
+  const wood = woods();
+  group.add(layer(flat(wood.floors, 64), lambert("#ffffff", canopyTexture()), LAYER.woods));
+  for (const tr of wood.trees) group.add(tr);
 
-  return { group, lights: [...LIGHTS, ...farEndLights()] };
+  // The towns, the city, the roads, the car park and the airport's small
+  // things (surroundings.ts).
+  const around = surroundings(courseRad, {
+    asphalt,
+    stands: parked,
+    standR: t.r1 + 34,
+    connectors: CONNECTORS,
+  });
+  group.add(around.group);
+
+  return { group, lights: [...LIGHTS, ...farEndLights()], radar: around.radar, windsock: around.windsock };
 }
 
 // The red lights across the far end, besides the 2D scene's.

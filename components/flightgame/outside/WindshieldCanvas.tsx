@@ -6,12 +6,17 @@
 // With a sill the 3D canvas is cut along the glareshield's edge (a CSS
 // clip-path), so the displays under it show below the edge, and the edge's
 // shade and line are drawn once over it, on a canvas of their own.
+//
+// The generic airport, not Malé's terrain (30 Nov 2026, the user: with the
+// terrain, which first drew on the iPhone in build 42, the game lagged on
+// older iPhones; the light airport everyone flew before it, with more 3D
+// shapes). The terrain's code stays (three/terrain.ts, three/vrmm.ts) but
+// nothing here loads it, so its files are not in the app either.
 import React, { useEffect, useMemo, useRef, useState } from "react";
 
 import { drawScene, drawSillEdge, noseLine, viewOutline, type OutsidePose, type OutsideWeather } from "./scene";
 import { FramePacer } from "./poseTrack";
 import type { Sill } from "./sill";
-import { VRMM_TERRAIN } from "./three/vrmm";
 import { Windshield3D } from "./three/Windshield3D";
 
 export type WindshieldCanvasProps = {
@@ -68,7 +73,7 @@ export default function WindshieldCanvas({ width, height, poseAt, weather, topIn
     const toFlat = () => {
       if (!gone) setFlat(true);
     };
-    Windshield3D.create(canvas, { terrain: VRMM_TERRAIN, forceWebGL: forceWebGL(), onLost: toFlat }).then((v) => {
+    Windshield3D.create(canvas, { forceWebGL: forceWebGL(), onLost: toFlat }).then((v) => {
       if (gone) return v.dispose();
       view = v;
       engine.current = v;

@@ -437,6 +437,11 @@ export default function FlightGameScreen() {
     () => (landing ? LANDING_GAME : drillId ? DRILLS[drillId].start : parseStart({ dist, angle, side, wind, turb })),
     [landing, drillId, dist, angle, side, wind, turb]
   );
+  // The windshield's weather with the tower's wind, for its windsock.
+  const windshieldWeather = useMemo(() => {
+    const w = start?.wind;
+    return w ? { ...outsideWeather, wind: { fromDeg: w.fromDeg, speedKt: w.speedKt } } : outsideWeather;
+  }, [outsideWeather, start]);
   // A drill that starts coupled on the ILS (the TCAS drill): AP1, the FDs
   // and the A/THR on, the levers in CL.
   const coupled = drillId !== null && DRILLS[drillId].coupled === true;
@@ -1484,7 +1489,7 @@ export default function FlightGameScreen() {
   // is the display's); the bar over its sky, under the status bar's place.
   const view = (
     <View pointerEvents="none" style={[styles.view, { height: viewCanvasH }]}>
-      <OutsideView width={viewW} height={viewCanvasH} live={live} weather={outsideWeather} topInset={insets.top + barH} sill={sill} />
+      <OutsideView width={viewW} height={viewCanvasH} live={live} weather={windshieldWeather} topInset={insets.top + barH} sill={sill} />
     </View>
   );
   const barOver = (
