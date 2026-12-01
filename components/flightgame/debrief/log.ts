@@ -8,6 +8,7 @@ import { whereShort } from "@/components/flightgame/setup/describe";
 import { ceilingText, turbulenceText, windLabel } from "@/components/flightgame/setup/weather";
 import { CALLOUTS, debriefOf, isStable, type ApproachFacts, type Debrief } from "@/sim/game/approach";
 import type { ConfId } from "@/sim/aircraft/profile";
+import type { Capability } from "@/sim/autoflight/types";
 import { parseWindText, windText, type Turbulence, type WindSetting } from "@/sim/world/wind";
 
 // The setup it was flown in: Setup's choices without the stick's
@@ -27,6 +28,7 @@ const CONFS: readonly ConfId[] = ["0", "1", "1+F", "2", "3", "FULL"];
 const TURBULENCES: readonly Turbulence[] = ["NONE", "LIGHT", "MODERATE"];
 const OUTCOMES: readonly ApproachFacts["outcome"][] = ["landed", "go-around", "crash"];
 const CRASHES: readonly NonNullable<ApproachFacts["crash"]>[] = ["GEAR NOT DOWN", "WING STRIKE", "HARD LANDING"];
+const CAPABILITIES: readonly Capability[] = ["CAT 1", "CAT 2", "CAT 3 SINGLE", "CAT 3 DUAL"];
 
 // The facts as saved, or null when they do not read: an entry from a
 // later version, or a damaged one, is left out rather than shown wrong.
@@ -93,6 +95,20 @@ export function parseFacts(o: unknown): ApproachFacts | null {
   if (f.crash !== null && !CRASHES.includes(f.crash as NonNullable<ApproachFacts["crash"]>)) return null;
   const m = f.minimum;
   if (m !== undefined && !(m && (m.ref === "BARO" || m.ref === "RADIO") && num(m.ft))) return null;
+  const ap = f.autopilot;
+  if (
+    ap !== undefined &&
+    !(
+      ap &&
+      num(ap.lowestFt) &&
+      (ap.capability === null || CAPABILITIES.includes(ap.capability)) &&
+      numOrNull(ap.landFt) &&
+      typeof ap.autoland === "boolean" &&
+      (ap.conf === null || CONFS.includes(ap.conf)) &&
+      (ap.windOk === null || typeof ap.windOk === "boolean")
+    )
+  )
+    return null;
   return {
     v: 1,
     outcome: f.outcome as ApproachFacts["outcome"],
@@ -114,6 +130,7 @@ export function parseFacts(o: unknown): ApproachFacts | null {
         }
       : null,
     crash: f.crash ?? null,
+    ...(ap ? { autopilot: { ...ap } } : {}),
   };
 }
 

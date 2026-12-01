@@ -73,11 +73,14 @@ export function gameTick(
   for (const cmd of commands) af0 = applyCommand(p, af0, w.s, cmd, ctx);
   const af = autoflightStep(p, af0, w.s, { lever: c.thrust, stickX: c.stickX, stickY: c.stickY }, ctx, dt);
   const before = w.s;
+  const apOn = af.af.ap1 || af.af.ap2;
   const s = step(
     p,
     w.s,
     {
-      stickX: c.stickX,
+      // In an autoland's ROLL OUT the AP steers the nose wheel (the
+      // stick's left and right on the runway), until the pilot takes over.
+      stickX: af.rollout && apOn ? af.rollout.steer : c.stickX,
       stickY: c.stickY,
       thrust: c.thrust,
       flapsLever: c.flapsLever,
@@ -93,7 +96,7 @@ export function gameTick(
     dt,
     { groundElevM, wind }
   );
-  const record = recordStep(w.record, before, s, dt, { p, vappKt: setup.vappKt, ils: ctx.ils });
+  const record = recordStep(w.record, before, s, dt, { p, vappKt: setup.vappKt, ils: ctx.ils, ap: apOn });
   const failure = w.failure
     ? failureStep(w.failure, {
         p,

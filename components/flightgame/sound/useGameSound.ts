@@ -49,13 +49,14 @@ export function useGameSound(p: AircraftProfile, muted: boolean) {
     if (phrases.length > 0) extraRef.current.push(...phrases);
   }, []);
 
+  // autoland: the AP in FLARE or ROLL OUT (RETARD at 10 ft).
   const update = useCallback(
-    (s: AircraftState, dt: number) => {
+    (s: AircraftState, dt: number, autoland = false) => {
       const sound = soundRef.current;
       const extra = extraRef.current;
       extraRef.current = [];
       if (!sound) return;
-      const out = auralStep(p, s, auralRef.current, dt);
+      const out = auralStep(p, s, auralRef.current, dt, undefined, undefined, autoland);
       auralRef.current = out.state;
       const events = prevRef.current ? soundEvents(prevRef.current, s) : {};
       prevRef.current = s;

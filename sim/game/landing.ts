@@ -59,6 +59,9 @@ export type Touchdown = {
   // The ground spoilers armed as the wheels touched (absent: recorded
   // before 1 Dec 2026).
   spoilersArmed?: boolean;
+  // An autopilot engaged as the wheels touched: an autoland (absent:
+  // recorded before 1 Dec 2026, or no AP).
+  ap?: boolean;
 };
 
 export type LandingRecord = {
@@ -95,7 +98,7 @@ export function recordStep(
   prev: AircraftState,
   s: AircraftState,
   dt: number,
-  c: { p: AircraftProfile; vappKt: number; ils?: RunwayILS }
+  c: { p: AircraftProfile; vappKt: number; ils?: RunwayILS; ap?: boolean }
 ): LandingRecord {
   const ils = c.ils ?? GAME_ILS;
   const t = r.t + dt;
@@ -116,6 +119,7 @@ export function recordStep(
         leversIdle: s.thrustCmd <= c.p.idleLeverMax,
         crashed: s.crashed,
         spoilersArmed: s.spoilersArmed,
+        ...(c.ap ? { ap: true } : {}),
       };
       next.tdT = t;
     }
@@ -140,7 +144,8 @@ export const reportDue = (r: LandingRecord) => r.tdT !== null && r.t - r.tdT >= 
 // wheels on the runway (past the threshold, on its length, within its
 // width as the windshield draws it: components/flightgame/outside/scene.ts,
 // RWY_LEN and RWY_HALF), and flown until its report (left sooner, the
-// peak and a bounce may not be in yet).
+// peak and a bounce may not be in yet); and landed by hand: an autoland
+// (an AP engaged at the touchdown) does not count (since 1 Dec 2026).
 export const RANKED_RUNWAY = { lengthM: 3000, halfWidthM: 45 };
 
 export type RankingCheck = { g: number; why: null } | { g: null; why: string };
@@ -150,6 +155,7 @@ export function rankingCheck(r: LandingRecord): RankingCheck {
   const no = (why: string): RankingCheck => ({ g: null, why });
   if (!td) return no("no touchdown");
   if (td.crashed || r.crashed) return no("a crash");
+  if (td.ap) return no("an autoland");
   if (r.bounced) return no("it bounced");
   if (r.tailStrike) return no("a tail strike");
   if (td.distM < 0) return no("short of the runway");

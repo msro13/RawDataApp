@@ -13,7 +13,7 @@
 // inhibitions (climbing or on the ground, a minimum callout, an EGPWS alert,
 // low energy), and in a manual landing "TWENTY, RETARD" at 20 ft, then
 // RETARD repeating while the thrust levers are above idle, which holds back
-// TEN and FIVE.
+// TEN and FIVE; in an autoland RETARD from 10 ft.
 import { M_TO_FT, MS_TO_FPM, MS_TO_KT } from "../units";
 import { tasToCas } from "../world/atmosphere";
 import { groundElevAt, type RunwayILS } from "../world/ils";
@@ -120,7 +120,10 @@ export function auralStep(
   a: AuralState,
   dt: number,
   ils: RunwayILS = GAME_ILS,
-  minimum: Minima = GAME_MINIMA
+  minimum: Minima = GAME_MINIMA,
+  // An autoland (the AP in FLARE or ROLL OUT): RETARD at 10 ft, TWENTY
+  // alone (FCOM PRO-NOR-SRP-01-70 p.678; 20 ft in a manual landing).
+  autoland = false
 ): AuralOut {
   const ra = radioHeightFt(p, s, groundElevAt(ils, s.x, s.y));
   if (s.crashed) return { state: { ...a, raFt: ra, next: {}, overspeed: false }, say: [], crc: false, overspeed: false };
@@ -219,10 +222,11 @@ export function auralStep(
     }
   }
 
-  // RETARD (manual landing): below 20 ft (for 0.1 s) with the thrust levers
-  // above idle, on the approach or the landing roll; not in a go-around
-  // (levers at FLX/MCT or TOGA) nor while climbing.
-  const below20S = h < 22 && h >= -5 ? a.below20S + dt : 0;
+  // RETARD: below 20 ft in a manual landing, 10 ft in an autoland (for
+  // 0.1 s) with the thrust levers above idle, on the approach or the
+  // landing roll; not in a go-around (levers at FLX/MCT or TOGA) nor while
+  // climbing.
+  const below20S = h < (autoland ? 12 : 22) && h >= -5 ? a.below20S + dt : 0;
   const landing = airborne || s.landed;
   const retardInhibit = ra === null || lowEnergy || goAround || notDecreasing;
   const retardHolds = landing && !leversIdle && below20S >= 0.1;
@@ -238,7 +242,7 @@ export function auralStep(
   callout(30, inhibit2);
   // In a go-around (levers at FLX/MCT or TOGA) there is nothing to retard:
   // TWENTY alone, and TEN and FIVE held back as the levers are not at idle.
-  callout(20, inhibit2, goAround ? "20" : "20 RETARD");
+  callout(20, inhibit2, goAround || autoland ? "20" : "20 RETARD");
   callout(10, inhibit3 || (landing && !leversIdle));
   callout(5, inhibit3 || (landing && !leversIdle));
 

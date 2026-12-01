@@ -426,6 +426,23 @@ describe("approach debrief: in words", () => {
     assert.deepEqual(d.sections.map((x) => x.title), ["The go-around"]);
   });
 
+  it("an autoland within its limits; one outside them; the AP under 160 ft on a CAT 1 (LIM-22-10, 22-20)", () => {
+    const ap = { lowestFt: 0, capability: "CAT 3 DUAL" as const, landFt: 400, autoland: true, conf: "FULL" as const, windOk: true };
+    const good = debriefOf(facts({ autopilot: ap }));
+    assert.deepEqual(good.sections.find((x) => x.title === "The autopilot")!.rows, [{ label: "Autoland", value: "CAT 3 DUAL", tone: "good" }]);
+    assert.equal(good.headline, "Stable approach");
+    const wind = debriefOf(facts({ autopilot: { ...ap, windOk: false } }));
+    assert.equal(wind.headline, "Autoland outside its limits");
+    assert.equal(wind.tone, "poor");
+    assert.ok(debriefOf(facts({ autopilot: { ...ap, conf: "2" } })).sections.some((x) => x.rows.some((r) => r.label === "Configuration")));
+    assert.equal(debriefOf(facts({ autopilot: { ...ap, capability: "CAT 1" } })).headline, "Autoland outside its limits");
+    const cat1 = debriefOf(facts({ autopilot: { ...ap, autoland: false, capability: "CAT 1", lowestFt: 100, conf: null } }));
+    assert.equal(cat1.headline, "Autopilot under its minimum");
+    assert.equal(cat1.sections.find((x) => x.title === "The autopilot")!.rows[0].value, "100 ft: under 160 ft without CAT 2 or 3");
+    const ok = debriefOf(facts({ autopilot: { ...ap, autoland: false, capability: "CAT 1", lowestFt: 400, conf: null } }));
+    assert.equal(ok.headline, "Stable approach");
+  });
+
   it("a crash says why, with the touchdown's figures", () => {
     const td = facts({}).landing!;
     const d = debriefOf(

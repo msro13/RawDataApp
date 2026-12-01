@@ -120,6 +120,7 @@ export function pfdLive(
     fdBankDeg: bars?.bankDeg ?? 0,
     fpdFpaDeg: fpd?.fpaDeg ?? 0,
     fpdBankDeg: fpd?.bankDeg ?? 0,
+    fdYaw: out?.rollout?.steer ?? 0,
     northM: s.x,
     eastM: s.y,
     raFt: raFt ?? NO_RA,
@@ -178,7 +179,11 @@ export function autoflightData(
   t: number
 ): { data: Partial<PFDData>; memory: FmaMemory } {
   const f = fma(out.af, s, perf);
-  const texts: Record<Column, string> = { thrust: f.thrust.join(" "), vertical: f.vertical, lateral: f.lateral };
+  const texts: Record<Column, string> = {
+    thrust: f.thrust.join(" "),
+    vertical: f.common ?? f.vertical,
+    lateral: f.common ?? f.lateral,
+  };
   const next = {} as FmaMemory;
   const fmaBoxes = {} as FmaBoxes;
   for (const c of COLUMNS) {
@@ -199,6 +204,7 @@ export function autoflightData(
       fdBankDeg: bars?.bankDeg,
       fpdFpaDeg: fpd?.fpaDeg,
       fpdBankDeg: fpd?.bankDeg,
+      fdYaw: out.rollout?.steer,
       selTrackDeg: out.af.fcu.headingDeg,
       selAltFt: out.af.fcu.altitudeFt,
       birdOn: trkFpa,

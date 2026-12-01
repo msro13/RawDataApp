@@ -33,6 +33,8 @@ import { M_TO_FT, MS_TO_FPM, MS_TO_KT, R2D } from "../units";
 import { tasToCas } from "../world/atmosphere";
 import { groundElevAt, ilsReceiver, type RunwayILS } from "../world/ils";
 import { GAME_ILS, GAME_MINIMA, minimaHeightFt, type Minima } from "../world/runways";
+import { windComponents } from "../world/wind";
+import type { Capability } from "../autoflight/types";
 
 import { landingReport, RECORD_INIT, recordStep, type LandingRecord, type LandingReport, type Touchdown, type Verdict } from "./landing";
 
@@ -131,6 +133,19 @@ export type GoAroundFacts = {
   toga?: boolean;
 };
 
+// The autopilot on the approach (absent: recorded before 1 Dec 2026, or
+// no AP below 1,000 ft): the lowest radio height it flew to and the landing
+// capability there, LAND's height, an autoland's configuration and the
+// tower's wind (LIM-22-10 and 22-20).
+export type AutopilotFacts = {
+  lowestFt: number;
+  capability: Capability | null;
+  landFt: number | null; // LAND engaged at; null: not
+  autoland: boolean; // engaged at the touchdown
+  conf: ConfId | null; // at the touchdown
+  windOk: boolean | null; // the tower wind within HW 30, TW 10, XW 20 kt; null: none entered
+};
+
 export type LandingFacts = {
   touchdown: Touchdown;
   peakG: number;
@@ -155,6 +170,7 @@ export type ApproachFacts = {
   goAround: GoAroundFacts | null;
   landing: LandingFacts | null;
   crash: CrashCause | null;
+  autopilot?: AutopilotFacts;
 };
 
 // ---- The recorder ----
@@ -185,6 +201,8 @@ export type ApproachRecord = {
   goAround: (GoAroundFacts & { t: number }) | null;
   lowestFt: number; // the lowest radio height on the approach
   climbS: number; // s more than CLIMB_AWAY_FT above it
+  autopilot: { lowestFt: number; capability: Capability | null; landFt: number | null; autoland: boolean; conf: ConfId | null } | null;
+  ctxWind: { headKt: number; crossKt: number } | null; // the tower's along and across the runway
   landing: LandingRecord;
   crashT: number | null;
   crash: CrashCause | null;
@@ -193,7 +211,18 @@ export type ApproachRecord = {
 
 const perCallout = <T>(v: T) => Object.fromEntries(CALLOUTS.map((c) => [c, v])) as Record<Callout, T>;
 
-export type ApproachContext = { p: AircraftProfile; vappKt: number; ils?: RunwayILS };
+// approachWind: PERF APPR's (the tower's, without the gusts), for the
+// autoland's wind limits.
+export type ApproachContext = { p: AircraftProfile; vappKt: number; ils?: RunwayILS; approachWind?: { fromDeg: number; speedKt: number } };
+
+// The autopilot's limits (FCOM LIM-22-10, LIM-22-20 p.1046-1047): not
+// below 160 ft on an ILS without CAT 2 or CAT 3 on the FMA; the autoland
+// in CONF 3 or FULL, within the tower's wind; LAND by 350 ft (PRO-NOR-SRP
+// p.678: the PF announces LAND at 350 ft).
+export const AP_MIN_CAT1_FT = 160;
+export const LAND_BY_FT = 350;
+export const AUTOLAND_WIND = { headKt: 30, tailKt: 10, crossKt: 20 };
+const AP_WATCHED_FT = 1000;
 
 // From the start (its state, and the setup's cloud base).
 export function approachInit(
@@ -220,6 +249,8 @@ export function approachInit(
     goAround: null,
     lowestFt: raFt,
     climbS: 0,
+    autopilot: null,
+    ctxWind: c.approachWind ? windComponents(c.approachWind.fromDeg, c.approachWind.speedKt, ils.runwayCourseRad * R2D) : null,
     landing: RECORD_INIT,
     crashT: null,
     crash: null,
@@ -321,8 +352,21 @@ export function approachStep(
   const ils = c.ils ?? GAME_ILS;
   const t = r.t + dt;
   const raFt = radioHeightOr(c.p, s, groundElevAt(ils, s.x, s.y));
-  const landing = recordStep(r.landing, prev, s, dt, { p: c.p, vappKt: c.vappKt, ils });
+  const apOn = out.af.ap1 || out.af.ap2;
+  const landing = recordStep(r.landing, prev, s, dt, { p: c.p, vappKt: c.vappKt, ils, ap: apOn });
   const next: ApproachRecord = { ...r, t, raFt, landing };
+  // The autopilot below 1,000 ft, until the touchdown.
+  if (!r.goAround && r.landing.touchdown === null) {
+    const ap = r.autopilot;
+    if (apOn && !s.onGround && raFt <= AP_WATCHED_FT && (!ap || raFt < ap.lowestFt)) {
+      next.autopilot = { ...(ap ?? { landFt: null, autoland: false, conf: null }), lowestFt: raFt, capability: out.af.capability ?? null };
+    }
+    const now = next.autopilot;
+    if (now && now.landFt === null && out.af.vertical === "LAND") next.autopilot = { ...now, landFt: raFt };
+    if (now && landing.touchdown !== null) {
+      next.autopilot = { ...(next.autopilot ?? now), autoland: apOn, conf: LADDER[Math.max(0, Math.min(LADDER.length - 1, Math.floor(s.confPos + 1e-6)))] };
+    }
+  }
   if (s.crashed && r.crashT === null) {
     next.crashT = t;
     next.crash = crashCause(c.p, s);
@@ -471,6 +515,21 @@ function factsOf(r: ApproachRecord, outcome: Outcome): ApproachFacts {
       spoilersOut: r.landing.spoilersOut,
     },
     crash: r.crash,
+    ...(r.autopilot ? { autopilot: autopilotFacts(r.autopilot, r.ctxWind) } : {}),
+  };
+}
+
+function autopilotFacts(a: NonNullable<ApproachRecord["autopilot"]>, wind: { headKt: number; crossKt: number } | null): AutopilotFacts {
+  return {
+    lowestFt: Math.round(a.lowestFt),
+    capability: a.capability,
+    landFt: a.landFt === null ? null : Math.round(a.landFt),
+    autoland: a.autoland,
+    conf: a.conf,
+    windOk:
+      wind === null
+        ? null
+        : wind.headKt <= AUTOLAND_WIND.headKt && -wind.headKt <= AUTOLAND_WIND.tailKt && Math.abs(wind.crossKt) <= AUTOLAND_WIND.crossKt,
   };
 }
 
@@ -676,6 +735,34 @@ export function debriefOf(f: ApproachFacts): Debrief {
       headline = "Stable approach";
       tone = "good";
       line = landed;
+    }
+  }
+  // The autopilot's limits.
+  const ap = f.autopilot;
+  if (ap && f.outcome !== "go-around") {
+    const rows: DebriefRow[] = [];
+    const cat2 = ap.capability !== null && ap.capability !== "CAT 1";
+    if (ap.autoland) {
+      rows.push({ label: "Autoland", value: ap.capability ?? "no capability", tone: cat2 ? "good" : "poor" });
+      if (!cat2) rows.push({ label: "Capability", value: "CAT 2 or 3 needed for an autoland", tone: "poor" });
+      if (ap.landFt === null || ap.landFt < LAND_BY_FT) {
+        rows.push({ label: "LAND", value: ap.landFt === null ? "not engaged" : `only at ${ft(ap.landFt)} ft`, tone: "poor" });
+      }
+      if (ap.conf !== "3" && ap.conf !== "FULL") rows.push({ label: "Configuration", value: `CONF ${ap.conf}: CONF 3 or FULL`, tone: "poor" });
+      if (ap.windOk === false) rows.push({ label: "Tower wind", value: "beyond the autoland limits: a CAT I approach, the AP off by 160 ft", tone: "poor" });
+    } else {
+      const low = ap.lowestFt < AP_MIN_CAT1_FT && !cat2;
+      rows.push({
+        label: "AP off at",
+        value: `${ft(ap.lowestFt)} ft${low ? `: under ${AP_MIN_CAT1_FT} ft without CAT 2 or 3` : ""}`,
+        tone: low ? "poor" : "info",
+      });
+    }
+    sections.push({ title: "The autopilot", rows });
+    if (rows.some((row) => row.tone === "poor") && tone !== "poor") {
+      headline = ap.autoland ? "Autoland outside its limits" : "Autopilot under its minimum";
+      tone = "poor";
+      line = ap.autoland ? "FCOM LIM-22-20: CAT 2 or 3, CONF 3 or FULL, the wind" : `FCOM LIM-22-10: ${AP_MIN_CAT1_FT} ft on a CAT 1 ILS`;
     }
   }
   if (landing) {

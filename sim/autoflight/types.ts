@@ -12,9 +12,14 @@ export type VerticalMode =
   | "V/S"
   | "FPA"
   | "G/S*"
-  | "G/S";
+  | "G/S"
+  // The landing modes, common to both columns (FCOM PRO-NOR-SRP-01-70):
+  // LAND from 400 ft RA, FLARE from 50–40 ft, ROLL OUT on the runway.
+  | LandingMode;
 
-export type LateralMode = "RWY" | "RWY TRK" | "HDG" | "TRK" | "LOC*" | "LOC" | "GA TRK";
+export type LandingMode = "LAND" | "FLARE" | "ROLL OUT";
+
+export type LateralMode = "RWY" | "RWY TRK" | "HDG" | "TRK" | "LOC*" | "LOC" | "GA TRK" | LandingMode;
 
 export type ThrustMode =
   | "MAN TOGA"
@@ -23,6 +28,7 @@ export type ThrustMode =
   | "MAN THR"
   | "THR CLB"
   | "THR IDLE"
+  | "IDLE" // in an autoland's flare, about 30 ft RA (PRO-NOR-SRP-01-70 p.678)
   | "SPEED"
   | "MACH"
   | "A.FLOOR"

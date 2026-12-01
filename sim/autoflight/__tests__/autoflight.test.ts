@@ -363,17 +363,19 @@ describe("autoflight: ILS approach and go-around", () => {
     return flyWithAutoflight(P, s0, af0, ctx, crew, seconds);
   }
 
-  it("captures LOC then G/S from below and tracks both to 200 ft at VAPP", () => {
+  it("captures LOC then G/S from below, LAND at 400 ft, and tracks both to 200 ft at VAPP", () => {
     const trace = approach(false, 345);
     const seq: string[] = [];
     for (const p of trace) {
       const f = fmaOf(p);
-      const v = `${f.vertical}/${f.lateral}`;
+      const v = f.common ?? `${f.vertical}/${f.lateral}`;
       if (seq[seq.length - 1] !== v) seq.push(v);
     }
-    assert.deepEqual(seq, ["V/S +0/HDG", "V/S +0/LOC*", "V/S +0/LOC", "G/S*/LOC", "G/S/LOC"]);
+    assert.deepEqual(seq, ["V/S +0/HDG", "V/S +0/LOC*", "V/S +0/LOC", "G/S*/LOC", "G/S/LOC", "LAND"]);
+    const land = first(trace, (p) => p.af.vertical === "LAND")!;
+    assert.ok(Math.abs(radioHeightOr(P, land.s, elevFt * FT_TO_M) - 400) < 2, "LAND at 400 ft RA");
     const g = (p: AfSample) => ilsGeometry(p.s, ils);
-    const tracked = trace.filter((p) => p.af.vertical === "G/S" && altFt(p.s) - elevFt > 200);
+    const tracked = trace.filter((p) => (p.af.vertical === "G/S" || p.af.vertical === "LAND") && altFt(p.s) - elevFt > 200);
     assert.ok(tracked.length > 60 * 60, "a minute and more on the glideslope");
     const loc = maxOf(tracked, (p) => Math.abs(g(p).locDeg));
     const gs = maxOf(tracked, (p) => Math.abs(g(p).gsDeg));

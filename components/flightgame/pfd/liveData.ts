@@ -16,6 +16,8 @@ export type PfdLive = {
   // The flight path director's orders (TRK-FPA), 0 when it is off.
   fpdFpaDeg: number;
   fpdBankDeg: number;
+  // ROLL OUT's yaw bar: the steering order, −1..1 (right +), 0 when off.
+  fdYaw: number;
   // Where the aircraft is, m north and east: the ND's map moves with it.
   northM: number;
   eastM: number;

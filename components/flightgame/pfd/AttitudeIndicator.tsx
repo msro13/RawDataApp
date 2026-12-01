@@ -32,6 +32,7 @@ type Props = {
   bird: boolean; // the flight path vector shows
   fd: boolean; // the flight director bars show
   fpd?: boolean; // the flight path director shows (TRK-FPA)
+  yawBar?: boolean; // ROLL OUT's yaw bar shows
   selTrackDeg?: number; // FCU selected heading or track
   risingGround?: boolean; // the radio height raises the ground (A320)
   tailStrikeDeg?: number; // the tail strike pitch limit, when it shows
@@ -175,6 +176,7 @@ const Sphere = React.memo(function Sphere({
   bird,
   fd,
   fpd = false,
+  yawBar = false,
   selTrackDeg,
   risingGround,
   tailStrikeDeg,
@@ -220,6 +222,11 @@ const Sphere = React.memo(function Sphere({
     };
   });
 
+  // ROLL OUT's yaw bar: under the aircraft symbol, to the side the nose is
+  // to be steered.
+  const yawStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: Math.max(-1, Math.min(1, live.get().fdYaw)) * FD_MAX * k }],
+  }));
   // The flight path director, where the bird is to go: at the flight path
   // angle ordered, across with the bird, turned by the bank still to make.
   const fpdStyle = useAnimatedStyle(() => {
@@ -429,6 +436,12 @@ const Sphere = React.memo(function Sphere({
             <Seg k={k} x1={CX} y1={CY - FD_HALF} x2={CX} y2={CY + FD_HALF} w={6} color={COLORS.green} />
           </Animated.View>
         </>
+      )}
+
+      {yawBar && (
+        <Animated.View pointerEvents="none" style={[MOVING, styles.layer, { width: 1000 * k, height: 1000 * k }, yawStyle]}>
+          <Seg k={k} x1={CX} y1={CY + 40} x2={CX} y2={CY + 110} w={10} color={COLORS.green} />
+        </Animated.View>
       )}
 
       <Box k={k} x={217} y={491} w={101} h={18} fill={COLORS.black} />

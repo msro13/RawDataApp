@@ -74,6 +74,9 @@ export type AutoflightOutput = {
   // Flight director targets: the pitch and bank (HDG-V/S's bars), and the
   // flight path angle (TRK-FPA's flight path director).
   fd?: { pitchDeg: number; bankDeg: number; fpaDeg: number };
+  // ROLL OUT: the nose-wheel steering the AP orders (the stick's −1..1,
+  // right +), and the yaw bar the FDs show for it.
+  rollout?: { steer: number };
   // The PFD's speed target: magenta when managed (SRS too), cyan when
   // selected, where the FMGC and FCU put it (the guidance keeps to VLS–VMAX).
   speed?: { kt: number; managed: boolean };
@@ -103,6 +106,26 @@ const AP_MIN_HEIGHT_FT = 100;
 // on it, so the converging test alone never captured it; the localizer has
 // the same rule within 30 m of the centreline.
 const GS_ON_BEAM_DEG = 0.1;
+// The autoland (FCOM PRO-NOR-SRP-01-70 p.678-681, docs/extracts/systems/
+// fmgs-inflight.md): LAND at 400 ft RA with LOC and G/S engaged; FLARE
+// between 50 and 40 ft, its height the sink rate's over FLARE_TAU_S (an
+// exponential flare: the sink rate eased in proportion to the height, to
+// FLARE_SINK_FPS at the touchdown; estimates, tuned on the headless runs);
+// the A/THR's IDLE about 30 ft; ROLL OUT on the runway, the AP steering the
+// nose wheel to the centreline until it is disconnected, or the heading
+// is 20° off the runway's.
+export const LAND_RA_FT = 400;
+const FLARE_RA_FT: [number, number] = [40, 50];
+const FLARE_TAU_S = 3.75;
+const FLARE_SINK_FPS = 2;
+export const IDLE_RA_FT = 30;
+const ROLLOUT_MAX_OFF_DEG = 20;
+// Nose-wheel steering in ROLL OUT, as the stick's left and right: per
+// metre off the centreline and per degree off its course.
+const ROLLOUT_K_CROSS = 0.03;
+const ROLLOUT_K_HDG = 0.2;
+const LANDING_MODES: readonly VerticalMode[] = ["LAND", "FLARE", "ROLL OUT"];
+export const inLandingMode = (af: AutoflightState) => af.vertical !== null && LANDING_MODES.includes(af.vertical);
 
 export function initialAutoflight(fcu: Partial<Fcu> = {}): AutoflightState {
   return {
@@ -288,7 +311,11 @@ export function applyCommand(
   const af: AutoflightState = { ...af0, fcu: { ...af0.fcu } };
   const d = derive(p, s, ctx);
   const fcu = af.fcu;
+  // LAND, FLARE and ROLL OUT can be left only by GO AROUND (p.681): the
+  // FCU's mode selections are not taken, its windows still change.
+  const landing = inLandingMode(af);
   if ("fcu" in cmd) {
+    if (landing && cmd.action !== "set") return af;
     const { fcu: knob, action, value } = cmd;
     switch (knob) {
       case "SPD":
@@ -383,10 +410,12 @@ export function applyCommand(
         af.athrDisc = true;
         break;
       case AF_CONTROLS.LOC:
+        if (landing) break;
         af.locArmed = !af.locArmed;
         if (!af.locArmed) af.gsArmed = false;
         break;
       case AF_CONTROLS.APPR: {
+        if (landing) break;
         const arm = !(af.locArmed && af.gsArmed);
         af.locArmed = arm && af.lateral !== "LOC" && af.lateral !== "LOC*";
         af.gsArmed = arm && af.vertical !== "G/S" && af.vertical !== "G/S*";
@@ -419,6 +448,7 @@ export function applyCommand(
         fcu.machMode = !fcu.machMode;
         break;
       case AF_CONTROLS.TRK_FPA:
+        if (landing) break;
         fcu.trkFpa = !fcu.trkFpa;
         if (af.lateral === "HDG" || af.lateral === "TRK") af.lateral = fcu.trkFpa ? "TRK" : "HDG";
         if (af.vertical === "V/S" || af.vertical === "FPA") {
@@ -513,13 +543,18 @@ export function autoflightStep(
     af.srsTargetKt = Math.max(d.casKt, apprEntries(af, d, perf).vappKt);
   }
 
-  // --- Autopilot disconnection ---
+  // --- Autopilot disconnection (on the runway too, but in an autoland's
+  // FLARE and ROLL OUT; and in ROLL OUT 20° off the runway's heading) ---
+  const autoland = af.vertical === "FLARE" || af.vertical === "ROLL OUT";
+  const offRunway =
+    af.vertical === "ROLL OUT" && d.ils !== undefined && Math.abs(wrap180(d.headingDeg - d.ils.courseDeg)) >= ROLLOUT_MAX_OFF_DEG;
   if (
     apEngaged(af) &&
     (Math.abs(crew.stickX) > STICK_OVERRIDE ||
       Math.abs(crew.stickY) > STICK_OVERRIDE ||
       s.alphaProt ||
-      s.onGround)
+      (s.onGround && !autoland) ||
+      offRunway)
   ) {
     af.ap1 = false;
     af.ap2 = false;
@@ -575,6 +610,23 @@ export function autoflightStep(
     }
     if (af.vertical === "G/S*" && Math.abs(g.gsDeg) < 0.1) af.vertical = "G/S";
   }
+  // --- The landing modes ---
+  if (af.vertical === "G/S" && af.lateral === "LOC" && !s.onGround && d.raFt <= LAND_RA_FT && (apEngaged(af) || fdOn(af))) {
+    af.vertical = "LAND";
+    af.lateral = "LAND";
+  }
+  if (af.vertical === "LAND" && !s.onGround) {
+    const sinkFps = Math.max(0, -d.vsFpm / 60);
+    const flareFt = Math.min(FLARE_RA_FT[1], Math.max(FLARE_RA_FT[0], sinkFps * FLARE_TAU_S));
+    if (d.raFt <= flareFt) {
+      af.vertical = "FLARE";
+      af.lateral = "FLARE";
+    }
+  }
+  if ((af.vertical === "LAND" || af.vertical === "FLARE") && s.onGround) {
+    af.vertical = "ROLL OUT";
+    af.lateral = "ROLL OUT";
+  }
 
   // --- Autothrust ---
   const shown = shownTarget(af, s, d, perf);
@@ -598,11 +650,15 @@ export function autoflightStep(
   if (fdOn(af) && gammaT !== null) {
     out.fd = { pitchDeg: (gammaT + s.alpha) * R2D, bankDeg: (bankT ?? 0) * R2D, fpaDeg: gammaT * R2D };
   }
+  if (af.vertical === "ROLL OUT" && d.ils && (apEngaged(af) || fdOn(af))) {
+    const toCourse = wrap180(d.ils.courseDeg - d.headingDeg);
+    out.rollout = { steer: Math.max(-1, Math.min(1, ROLLOUT_K_CROSS * d.ils.crossM + ROLLOUT_K_HDG * toCourse)) };
+  }
   if (af.athr === "ACTIVE" && s.thrustLock === "NONE") {
     out.athr =
       af.thrustMode === "THR CLB"
         ? 1
-        : af.thrustMode === "THR IDLE"
+        : af.thrustMode === "THR IDLE" || af.thrustMode === "IDLE"
           ? 0
           : athrForSpeed(p, s, d.casKt, target.kt);
   }
@@ -668,7 +724,9 @@ function athrLogic(
         ? "THR CLB"
         : v === "OP DES"
           ? "THR IDLE"
-          : machTarget
+          : v === "FLARE" && d.raFt <= IDLE_RA_FT
+            ? "IDLE"
+            : machTarget
             ? "MACH"
             : "SPEED";
   }
@@ -714,7 +772,13 @@ function verticalLaw(
       return af.fcu.fpaDeg * (Math.PI / 180);
     case "G/S*":
     case "G/S":
+    case "LAND":
       return d.ils && ctx.ils ? gammaForGlideslope(s, d.ils, ctx.ils.glidePathDeg) : s.gamma;
+    case "FLARE":
+      // The sink rate eased in proportion to the height.
+      return gammaForVs(s, -(d.raFt / FLARE_TAU_S + FLARE_SINK_FPS) * 60);
+    case "ROLL OUT":
+      return null;
   }
 }
 
@@ -732,6 +796,13 @@ function lateralLaw(af: AutoflightState, s: AircraftState, d: Derived): number |
       return bankForTrack(s, af.fcu.headingDeg);
     case "LOC*":
     case "LOC":
+    case "LAND":
       return d.ils ? bankForLoc(s, d.ils) : 0;
+    case "FLARE":
+      // Wings level over the centreline's last feet (the A320 decrabs
+      // with the rudder in the align phase: not modelled).
+      return d.ils ? bankForLoc(s, d.ils) * 0.5 : 0;
+    case "ROLL OUT":
+      return null;
   }
 }

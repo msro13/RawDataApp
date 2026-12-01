@@ -497,7 +497,10 @@ export default function FlightGameScreen() {
   // the debrief once it has ended (sim/game/approach.ts), kept in the
   // Approach tab's log.
   const ceilingFt = outsideWeather.cloudBaseFt ?? null;
-  const approachContext = useMemo(() => ({ p: AIRCRAFT, vappKt: autoflight.ctx.perf.vappKt }), [autoflight]);
+  const approachContext = useMemo(
+    () => ({ p: AIRCRAFT, vappKt: autoflight.ctx.perf.vappKt, approachWind: autoflight.ctx.perf.approachWind }),
+    [autoflight]
+  );
   const [firstApproach] = useState(() => approachInit(approachContext, first, { ceilingFt }));
   const approachRef = useRef<ApproachRecord>(firstApproach);
   const [debrief, setDebrief] = useState<ApproachFacts | null>(null);
@@ -911,7 +914,9 @@ export default function FlightGameScreen() {
       }
       soundCountRef.current = (soundCountRef.current + 1) % SOUND_EVERY_N_FRAMES;
       if (soundCountRef.current === 0) {
-        updateSound(stateRef.current, SOUND_EVERY_N_FRAMES * dt);
+        const afNow = afRef.current.af;
+        const autolanding = (afNow.ap1 || afNow.ap2) && (afNow.vertical === "FLARE" || afNow.vertical === "ROLL OUT");
+        updateSound(stateRef.current, SOUND_EVERY_N_FRAMES * dt, autolanding);
       }
     }, [
       autoflight,

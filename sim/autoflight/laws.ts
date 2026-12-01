@@ -6,6 +6,7 @@
 import { thrustRatings } from "../aircraft/engines";
 import type { AircraftProfile } from "../aircraft/profile";
 import type { AircraftState } from "../aircraft/state";
+import { groundTrack } from "../aircraft/kinematics";
 import { D2R, FT_TO_M, MS_TO_KT, PHYS, R2D } from "../units";
 import { isa } from "../world/atmosphere";
 import { runwayFrame, type RunwayILS } from "../world/ils";
@@ -121,8 +122,15 @@ export function ilsGeometry(s: AircraftState, ils: RunwayILS, antennaUpM = 0): I
 export const locTrackDeg = (g: IlsGeometry) =>
   g.courseDeg + clamp(K_LOC * g.crossM, -MAX_INTERCEPT, MAX_INTERCEPT);
 
-export const bankForLoc = (s: AircraftState, g: IlsGeometry) =>
-  bankForTrack(s, locTrackDeg(g), TAU_LOC);
+// The localizer's track is over the ground: the bank turns the ground track
+// toward it, so a crosswind's drift is flown out (until 1 Dec 2026 the
+// heading was, and in a 15 kt crosswind the aircraft held about 190 m off
+// the centreline). In still air the ground track is the heading.
+export function bankForLoc(s: AircraftState, g: IlsGeometry): number {
+  const err = wrap180(locTrackDeg(g) - groundTrack(s) * R2D) * D2R;
+  const phi = Math.atan((Math.max(s.vTAS, 30) * err) / (G * TAU_LOC));
+  return clamp(phi, -MAX_BANK, MAX_BANK);
+}
 
 // G/S: the beam's path plus a correction toward it.
 export function gammaForGlideslope(s: AircraftState, g: IlsGeometry, glidePathDeg: number): number {

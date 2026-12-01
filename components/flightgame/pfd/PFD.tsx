@@ -66,6 +66,8 @@ export type PFDData = {
   // angle and bank orders.
   fpdFpaDeg?: number;
   fpdBankDeg?: number;
+  // ROLL OUT's yaw bar (PRO-NOR-SRP-01-70 p.679): its steering order.
+  fdYaw?: number;
   selTrackDeg?: number;
   birdOn?: boolean; // default on
   // The speed target: magenta when managed, cyan when selected.
@@ -238,6 +240,7 @@ export default function PFD({ width, height, data, live, ls = true, leverMct = A
             bird={data.birdOn !== false && data.fpaDeg !== undefined && data.driftDeg !== undefined}
             fd={data.fdPitchDeg !== undefined}
             fpd={data.fpdFpaDeg !== undefined}
+            yawBar={data.fdYaw !== undefined}
             selTrackDeg={data.selTrackDeg}
             risingGround={data.raFt !== undefined}
             tailStrikeDeg={data.tailStrikeDeg}

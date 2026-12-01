@@ -158,6 +158,9 @@ function FMA({ k, thrustLock, thrustLever, leverMct, fma, boxed, flashOn = true,
         <Mode k={k} l={l} x={l.colX[1]} row={1} text={fma.verticalArmed.join(" ")} color={COLORS.cyan} />
         <Mode k={k} l={l} x={l.colX[2]} row={0} text={fma.lateral} color={COLORS.green} boxed={boxed?.lateral} />
         <Mode k={k} l={l} x={l.colX[2]} row={1} text={fma.lateralArmed.join(" ")} color={COLORS.cyan} />
+        {fma.common && (
+          <Mode k={k} l={l} x={(l.colX[1] + l.colX[2]) / 2} row={0} text={fma.common} color={COLORS.green} boxed={boxed?.vertical} />
+        )}
         {fma.capability.map((line, i) => (
           <Mode key={line} k={k} l={l} x={l.colX[3]} row={i} text={line} color={COLORS.white} />
         ))}
@@ -176,9 +179,15 @@ function FMA({ k, thrustLock, thrustLever, leverMct, fma, boxed, flashOn = true,
 
   return (
     <>
-      {l.dividers.map((x) => (
-        <Seg key={x} k={k} x1={x} y1={l.y0} x2={x} y2={l.y1} w={3} color={COLORS.divider} />
-      ))}
+      {l.dividers.map((x, i) =>
+        // LAND, FLARE and ROLL OUT span the vertical and lateral columns: the
+        // divider between them goes for their row.
+        i === 1 && fma?.common ? (
+          <Seg key={x} k={k} x1={x} y1={(l.row[0] + l.row[1]) / 2} x2={x} y2={l.y1} w={3} color={COLORS.divider} />
+        ) : (
+          <Seg key={x} k={k} x1={x} y1={l.y0} x2={x} y2={l.y1} w={3} color={COLORS.divider} />
+        )
+      )}
       {content}
     </>
   );
