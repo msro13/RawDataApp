@@ -3,6 +3,8 @@
 // crew's pushbutton presses, the autoflight, the flight model, the landing
 // recorder and the failure's memory items (a TCAS drill's intruder too). Pure: the screen keeps the
 // world in refs and draws it; the tests script the crew.
+import { FWC_INIT, fwcStep, type FwcOut, type FwcState } from "../aircraft/fwc";
+import { ilsAntennaUpM, radioHeightOr } from "../aircraft/gear";
 import { step } from "../aircraft/integrator";
 import type { AutobrakeMode, AircraftProfile } from "../aircraft/profile";
 import type { AircraftState } from "../aircraft/state";
@@ -11,6 +13,8 @@ import type { Command } from "../content/schema";
 import { failureAir, failureStep, type FailureOut, type FailureRun } from "../failures/engine";
 import type { CalloutId } from "../failures/types";
 import { addAir } from "../world/microburst";
+import { groundElevAt, ilsReceiver } from "../world/ils";
+import { GAME_ILS } from "../world/runways";
 import { windAt, type WindSetting, type WindState } from "../world/wind";
 import { recordStep, type LandingRecord } from "./landing";
 
@@ -20,6 +24,9 @@ export type GameWorld = {
   weather: WindState;
   record: LandingRecord;
   failure: FailureRun | null;
+  // The warning computer's attention getters (sim/aircraft/fwc.ts);
+  // absent: as FWC_INIT.
+  fwc?: FwcState;
 };
 
 // The crew's hands this step.
@@ -49,6 +56,7 @@ export type GameTickOut = {
   world: GameWorld;
   before: AircraftState;
   failure: FailureOut | null;
+  fwc: FwcOut;
 };
 
 export function gameTick(
@@ -112,9 +120,24 @@ export function gameTick(
         dt,
       })
     : null;
+  // The warning computer, on the step's autoflight before and after it.
+  const raFt = radioHeightOr(p, s, groundElevAt(ctx.ils ?? GAME_ILS, s.x, s.y));
+  const rx = ctx.ils ? ilsReceiver(s, ctx.ils, ilsAntennaUpM(p, s)) : null;
+  const fwc = fwcStep(w.fwc ?? FWC_INIT, {
+    p,
+    s,
+    af0: w.af.af,
+    af: af.af,
+    commands,
+    raFt,
+    locDots: rx && rx.locValid ? rx.locDots : null,
+    gsDots: rx && rx.gsValid ? rx.gsDots : null,
+    dt,
+  });
   return {
-    world: { s, af, weather: air.state, record, failure: failure ? failure.run : null },
+    world: { s, af, weather: air.state, record, failure: failure ? failure.run : null, fwc: fwc.state },
     before,
     failure,
+    fwc,
   };
 }

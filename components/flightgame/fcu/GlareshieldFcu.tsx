@@ -11,7 +11,7 @@ import { Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from "rea
 import { GestureDetector } from "react-native-gesture-handler";
 
 import { sameProps } from "@/components/flightgame/pfd/prims";
-import { alpha, FCU, GLARESHIELD } from "@/components/flightgame/theme";
+import { alpha, COLORS, FCU, GLARESHIELD } from "@/components/flightgame/theme";
 
 import { detent } from "../haptics";
 import type { FcuButton, FcuKnob, FcuView } from "./display";
@@ -34,23 +34,31 @@ import {
   touchSlop,
   WIN,
   WINDOWS,
+  isEnd,
   type GsButton,
+  type GsEnd,
   type GsKnob,
   type GsPart,
 } from "./glareshield";
 import SevenSeg from "./SevenSeg";
 import { useKnobGesture } from "./useKnobGesture";
 
+// The ends' lights: the FDs and LS on, MASTER WARN and CAUT lit (WARN
+// flashing in time with flashOn).
+export type EndLights = { fd1: boolean; fd2: boolean; ls: boolean; warn: boolean; caut: boolean; flashOn: boolean };
+
 type Props = {
   part: GsPart;
   s: number; // points a design unit
   view: FcuView;
+  ends: EndLights;
   altStep: 100 | 1000;
   onAltStep: (step: 100 | 1000) => void;
   onTurn: (knob: FcuKnob, clicks: number) => void;
   onPush: (knob: FcuKnob) => void;
   onPull: (knob: FcuKnob) => void;
   onPress: (pb: FcuButton) => void;
+  onEnd: (pb: GsEnd) => void;
 };
 
 // Redrawn only when what it shows changes: the game refreshes its displays
@@ -67,12 +75,18 @@ const LABELS: Record<GsButton, string> = {
   EXPED: "EXPED",
   APPR: "APPR",
   METRIC: "METRIC ALT",
+  MASTER_WARN: "MASTER WARN",
+  MASTER_CAUT: "MASTER CAUT",
+  FD1: "FD",
+  FD2: "FD",
+  LS1: "LS",
+  LS2: "LS",
 };
 // The square pushbuttons' names, in design units.
 const PB_TEXT = 18;
 const KNOB_NAMES: Record<GsKnob, string> = { SPD: "Speed", HDG: "Heading", ALT: "Altitude", VS: "Vertical speed" };
 
-function GlareshieldFcu({ part, s, view, altStep, onAltStep, onTurn, onPush, onPull, onPress }: Props) {
+function GlareshieldFcu({ part, s, view, ends, altStep, onAltStep, onTurn, onPush, onPull, onPress, onEnd }: Props) {
   const x0 = PART[part].x0;
   const X = (x: number) => (x - x0) * s; // a unit across, in points from the part's left
   const hdgV = !view.trkFpa;
@@ -102,16 +116,70 @@ function GlareshieldFcu({ part, s, view, altStep, onAltStep, onTurn, onPush, onP
     );
   };
 
-  const button = (b: GsButton) => {
+  const endOn = (b: GsEnd) =>
+    b === "FD1" ? ends.fd1 : b === "FD2" ? ends.fd2 : b === "LS1" || b === "LS2" ? ends.ls : b === "MASTER_WARN" ? ends.warn : ends.caut;
+  // MASTER WARN and MASTER CAUT: their names lit red (flashing) and amber.
+  const light = (b: "MASTER_WARN" | "MASTER_CAUT") => {
     const r = pbRect(b);
-    const round = BUTTONS[b].round;
-    const on = view.lights[b];
+    const warn = b === "MASTER_WARN";
+    const lit = endOn(b) && (!warn || ends.flashOn);
     return (
       <Pressable
         key={b}
         onPress={() => {
           detent();
-          onPress(b);
+          onEnd(b);
+        }}
+        hitSlop={slop(b)}
+        accessibilityRole="button"
+        accessibilityLabel={LABELS[b]}
+        accessibilityState={{ selected: endOn(b) }}
+        style={({ pressed }) => [
+          styles.face,
+          {
+            left: X(r.x),
+            top: r.y * s,
+            width: r.w * s,
+            height: r.h * s,
+            borderRadius: 6 * s,
+            borderWidth: Math.max(1, 2.5 * s),
+            transform: [{ scale: pressed ? 0.94 : 1 }],
+          },
+        ]}
+      >
+        <Text
+          allowFontScaling={false}
+          numberOfLines={2}
+          style={[
+            styles.pbText,
+            {
+              width: (r.w - 8) * s,
+              fontSize: PB_TEXT * 0.95 * s,
+              lineHeight: PB_TEXT * 1.1 * s,
+              fontWeight: "800",
+              color: warn ? COLORS.red : COLORS.amber,
+              opacity: lit ? 1 : FCU.unlit * 3,
+            },
+          ]}
+        >
+          {warn ? "MASTER\nWARN" : "MASTER\nCAUT"}
+        </Text>
+      </Pressable>
+    );
+  };
+
+  const button = (b: GsButton) => {
+    if (b === "MASTER_WARN" || b === "MASTER_CAUT") return light(b);
+    const r = pbRect(b);
+    const round = BUTTONS[b].round;
+    const on = isEnd(b) ? endOn(b) : view.lights[b];
+    return (
+      <Pressable
+        key={b}
+        onPress={() => {
+          detent();
+          if (isEnd(b)) onEnd(b);
+          else onPress(b);
         }}
         hitSlop={slop(b)}
         accessibilityRole="button"

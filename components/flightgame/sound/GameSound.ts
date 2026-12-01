@@ -61,6 +61,10 @@ const COUNT_GO = require("@/assets/sound/count_go.wav");
 const CRC = require("@/assets/sound/crc.wav");
 // The autopilot's disconnection.
 const CAVALRY = require("@/assets/sound/cavalry.wav");
+// The warning computer's other sounds (sim/aircraft/fwc.ts).
+const SINGLE_CHIME = require("@/assets/sound/single_chime.wav");
+const TRIPLE_CLICK = require("@/assets/sound/triple_click.wav");
+const C_CHORD = require("@/assets/sound/c_chord.wav");
 
 // The most urgent first: the windshear warnings, the EGPWS, low energy,
 // then the FWC's synthetic voice in the A32NX's order (RETARD, the minimum,
@@ -113,6 +117,7 @@ export class GameSound {
   private queue: (Say & { at: number })[] = [];
   private voiceFreeAt = 0;
   private crc: AudioBufferSourceNode | null = null;
+  private cavalrySrc: AudioBufferSourceNode | null = null;
   private closed = false;
 
   constructor() {
@@ -135,7 +140,19 @@ export class GameSound {
 
   // Decodes every sound, then starts the loops silent.
   async load(): Promise<void> {
-    const all = [...Object.values(LOOPS), ...Object.values(VOICES), TOUCHDOWN, GEAR_LOCK, CRC, CAVALRY, COUNT, COUNT_GO];
+    const all = [
+      ...Object.values(LOOPS),
+      ...Object.values(VOICES),
+      TOUCHDOWN,
+      GEAR_LOCK,
+      CRC,
+      CAVALRY,
+      SINGLE_CHIME,
+      TRIPLE_CLICK,
+      C_CHORD,
+      COUNT,
+      COUNT_GO,
+    ];
     await Promise.all(
       all.map(async (mod) => {
         // The phone's decoder reads the bundled asset; the browser fetches its URL.
@@ -182,10 +199,30 @@ export class GameSound {
     this.play(go ? COUNT_GO : COUNT, this.gearBus, this.ctx.currentTime);
   }
 
-  // The autopilot disconnected: the cavalry charge, once.
-  cavalry(): void {
+  // The warning computer's sounds this update (sim/aircraft/fwc.ts): the
+  // cavalry charge once (the takeover pushbutton's 1.5 s), looping until
+  // stopped, or stopped; the single chime, the triple click, the C-chord.
+  attention(a: { cavalry: "SHORT" | "CONT" | "STOP" | null; singleChime: boolean; tripleClick: boolean; cChord: boolean }): void {
     if (this.closed) return;
-    this.play(CAVALRY, this.chime, this.ctx.currentTime);
+    const now = this.ctx.currentTime;
+    if (a.cavalry) {
+      this.cavalrySrc?.stop(now);
+      this.cavalrySrc = null;
+      if (a.cavalry !== "STOP") {
+        const buffer = this.buffers.get(CAVALRY);
+        if (buffer) {
+          const src = this.ctx.createBufferSource();
+          src.buffer = buffer;
+          src.loop = a.cavalry === "CONT";
+          src.connect(this.chime);
+          src.start(now);
+          this.cavalrySrc = src;
+        }
+      }
+    }
+    if (a.singleChime) this.play(SINGLE_CHIME, this.chime, now);
+    if (a.tripleClick) this.play(TRIPLE_CLICK, this.chime, now);
+    if (a.cChord) this.play(C_CHORD, this.chime, now);
   }
 
   // After the game's reset: nothing left to say, the chime off, the loops
@@ -194,6 +231,8 @@ export class GameSound {
     const now = this.ctx.currentTime;
     this.queue = [];
     this.setChime(false, now);
+    this.cavalrySrc?.stop(now);
+    this.cavalrySrc = null;
     for (const { gain } of this.loops) gain.gain.setTargetAtTime(0, now, SMOOTH_S);
   }
 

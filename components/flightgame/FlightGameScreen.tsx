@@ -49,7 +49,7 @@ import {
   type FcuPresets,
 } from "@/components/flightgame/fcu/display";
 import GlareshieldFcu, { GlareshieldStrip } from "@/components/flightgame/fcu/GlareshieldFcu";
-import { GS_CAP, GS_MAX_SHARE, gsScale, partWidth, STRIP_PAD, stripHeight } from "@/components/flightgame/fcu/glareshield";
+import { GS_CAP, GS_MAX_SHARE, gsScale, partWidth, STRIP_PAD, stripHeight, type GsEnd } from "@/components/flightgame/fcu/glareshield";
 import EfisPanel from "@/components/flightgame/nd/EfisPanel";
 import GameNavDisplay, {
   ND_DEFAULT_RANGE,
@@ -108,6 +108,7 @@ import {
   type ApproachRecord,
 } from "@/sim/game/approach";
 import { autoflightData, dhFlag, pfdData, pfdLive, type FmaMemory } from "@/components/flightgame/pfd/pfdData";
+import { ATTN_CONTROLS, NO_ATTENTION, type FwcOut, type FwcSounds, type FwcState } from "@/sim/aircraft/fwc";
 import { useGameSound } from "@/components/flightgame/sound/useGameSound";
 import { COLORS } from "@/components/flightgame/theme";
 import { flightPathAngle, groundSpeed, verticalSpeed } from "@/sim/aircraft/kinematics";
@@ -519,7 +520,6 @@ export default function FlightGameScreen() {
     [start, ceilingFt]
   );
   const afRef = useRef<AutoflightOutput>({ af: autoflight.af });
-  const apWasRef = useRef(autoflight.af.ap1 || autoflight.af.ap2);
   // The failure on this approach, if any (sim/failures): a drill's (W/S
   // AHEAD's caution drawn to turn into the warning or not), or a surprise
   // drawn for each approach (none at all a quarter of the time).
@@ -557,9 +557,10 @@ export default function FlightGameScreen() {
   );
   const flying =
     (landing ? !howTo && (count === null || count === 0) && report === null : debrief === null) && failureDebrief === null;
-  // The presses, for the next step: the EFIS panel's FD pushbutton (both
-  // FDs, as in the aircraft) and the FCU's knobs and pushbuttons; the LS
-  // pushbutton (the PFD's LS scales, on at the start, raw data).
+  // The presses, for the next step: the EFIS panels' FD pushbuttons (each
+  // its own side's FD, as in the aircraft; the ND page's is the captain's)
+  // and the FCU's knobs and pushbuttons; the LS pushbutton (the PFD's LS
+  // scales, on at the start, raw data).
   const commandsRef = useRef<Command[]>([]);
   const [lsOn, setLsOn] = useState(true);
   // The sidestick's takeover pushbutton: the autopilot off.
@@ -567,9 +568,22 @@ export default function FlightGameScreen() {
     commandsRef.current.push({ press: AF_CONTROLS.AP_DISC });
   }, []);
   const onFd = useCallback(() => {
-    commandsRef.current.push(...efisFdCommands(afRef.current.af));
+    commandsRef.current.push(...efisFdCommands(afRef.current.af, 1));
   }, []);
   const onLs = useCallback(() => setLsOn((v) => !v), []);
+  // The glareshield's ends (fcu/glareshield.ts): FD1 and FD2, the LS
+  // pushbuttons, MASTER WARN and MASTER CAUT.
+  const onGsEnd = useCallback(
+    (pb: GsEnd) => {
+      if (pb === "FD1" || pb === "FD2") commandsRef.current.push(...efisFdCommands(afRef.current.af, pb === "FD1" ? 1 : 2));
+      else if (pb === "LS1" || pb === "LS2") onLs();
+      else commandsRef.current.push({ press: pb === "MASTER_WARN" ? ATTN_CONTROLS.MASTER_WARN : ATTN_CONTROLS.MASTER_CAUT });
+    },
+    [onLs]
+  );
+  // The warning computer's lights, as last drawn.
+  const [attn, setAttn] = useState({ warn: false, caut: false });
+  const attnRef = useRef(attn);
   const fmaRef = useRef<FmaMemory | null>(null);
   const dhSinceRef = useRef<number | null>(null);
   const overspeedRef = useRef<OverspeedLimit | null>(null);
@@ -659,7 +673,13 @@ export default function FlightGameScreen() {
   // While reset or close asks in a native alert: the simulation stops, and
   // its sound with it.
   const [paused, setPaused] = useState(false);
-  const { update: updateSound, say: sayFailure, reset: resetSound, beep, cavalry } = useGameSound(AIRCRAFT, muted || paused);
+  const { update: updateSound, say: sayFailure, reset: resetSound, beep } = useGameSound(AIRCRAFT, muted || paused);
+  // The warning computer (sim/aircraft/fwc.ts): its state, its last
+  // output (the glareshield's lights), its sounds since the last sound
+  // update.
+  const fwcRef = useRef<FwcState | undefined>(undefined);
+  const fwcOutRef = useRef<FwcOut | null>(null);
+  const attentionRef = useRef<FwcSounds>(NO_ATTENTION);
   useEffect(() => {
     if (count === null) return;
     beep(count === 0);
@@ -760,6 +780,7 @@ export default function FlightGameScreen() {
           weather: weatherRef.current,
           record: recordRef.current,
           failure: failureRef.current,
+          fwc: fwcRef.current,
         },
         {
           stickX: stick.x,
@@ -782,11 +803,23 @@ export default function FlightGameScreen() {
       weatherRef.current = r.world.weather;
       recordRef.current = r.world.record;
       failureRef.current = r.world.failure;
+      fwcRef.current = r.world.fwc;
       const af = r.world.af;
-      // The autopilot's disconnection, by the pilot or not: the cavalry charge.
-      const apWas = apWasRef.current;
-      apWasRef.current = af.af.ap1 || af.af.ap2;
-      if (apWas && !apWasRef.current) cavalry();
+      // The warning computer: its lights now, its sounds kept for the next
+      // sound update (the cavalry charge's start or stop, the chimes).
+      fwcOutRef.current = r.fwc;
+      if (r.fwc.warn !== attnRef.current.warn || r.fwc.caut !== attnRef.current.caut) {
+        attnRef.current = { warn: r.fwc.warn, caut: r.fwc.caut };
+        setAttn(attnRef.current);
+      }
+      const heard = attentionRef.current;
+      attentionRef.current = {
+        crc: r.fwc.sounds.crc,
+        cavalry: r.fwc.sounds.cavalry ?? heard.cavalry,
+        singleChime: heard.singleChime || r.fwc.sounds.singleChime,
+        tripleClick: heard.tripleClick || r.fwc.sounds.tripleClick,
+        cChord: heard.cChord || r.fwc.sounds.cChord,
+      };
       timeRef.current += dt;
       // The wheels meeting the runway, felt: harder landings, stronger.
       gearFeel(before, stateRef.current, dt);
@@ -916,7 +949,8 @@ export default function FlightGameScreen() {
       if (soundCountRef.current === 0) {
         const afNow = afRef.current.af;
         const autolanding = (afNow.ap1 || afNow.ap2) && (afNow.vertical === "FLARE" || afNow.vertical === "ROLL OUT");
-        updateSound(stateRef.current, SOUND_EVERY_N_FRAMES * dt, autolanding);
+        updateSound(stateRef.current, SOUND_EVERY_N_FRAMES * dt, autolanding, attentionRef.current);
+        attentionRef.current = { ...NO_ATTENTION, crc: attentionRef.current.crc };
       }
     }, [
       autoflight,
@@ -927,7 +961,6 @@ export default function FlightGameScreen() {
       historyLabel,
       gameSetup,
       sayFailure,
-      cavalry,
       failureMode,
       approachContext,
       noteApproach,
@@ -995,7 +1028,11 @@ export default function FlightGameScreen() {
     live.set(l); // the loop may be stopped (the landing game's countdown)
     setLastStart(s);
     afRef.current = { af: autoflight.af };
-    apWasRef.current = autoflight.af.ap1 || autoflight.af.ap2;
+    fwcRef.current = undefined;
+    fwcOutRef.current = null;
+    attentionRef.current = NO_ATTENTION;
+    attnRef.current = { warn: false, caut: false };
+    setAttn(attnRef.current);
     commandsRef.current = [];
     fmaRef.current = null;
     dhSinceRef.current = null;
@@ -1302,6 +1339,8 @@ export default function FlightGameScreen() {
       onPush={onFcuPush}
       onPull={onFcuPull}
       onPress={onFcuPress}
+      ends={{ fd1: hud.af.fd1, fd2: hud.af.fd2, ls: lsOn, warn: attn.warn, caut: attn.caut, flashOn: Math.floor(hud.t * 2) % 2 === 0 }}
+      onEnd={onGsEnd}
     />
   );
   const gsPortrait =
@@ -1552,7 +1591,15 @@ export default function FlightGameScreen() {
             stretch
           />
         </View>
-        <TiltPanel width={LAND_TILT_W} height={lCH - 2 * PAD} tilt={tiltOn} stick={tilt.stick} onMode={onTiltMode} onCentre={centreTilt} />
+        <TiltPanel
+          width={LAND_TILT_W}
+          height={lCH - 2 * PAD}
+          tilt={tiltOn}
+          stick={tilt.stick}
+          onMode={onTiltMode}
+          onCentre={centreTilt}
+          onTakeover={onTakeover}
+        />
       </View>
       {tablet ? (
         <View style={[styles.at, { left: lX0 + lRowW + PAD, top: lCt + PAD, width: rColW }]}>

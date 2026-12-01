@@ -343,12 +343,17 @@ export function gameCoupledStart(start: GameStart): AircraftState {
   return { ...gameStartPlan(start).state, thrustCmd: A320CEO_CFM56.leverCl };
 }
 
-// The game's EFIS FD pushbutton (decided 20 Nov 2026, the user, with the
-// FCU: as in the aircraft): it switches the flight directors, both
-// together, and nothing more. Switched on with no AP or FD engaged, the
-// FDs come on in the basic modes, HDG-V/S or TRK-FPA as the FCU has it
-// (applyCommand); APPR, LOC and HDG-V/S are the pilot's, on the FCU.
-export function efisFdCommands(af: AutoflightState): Command[] {
+// The game's EFIS FD pushbuttons (decided 20 Nov 2026, the user, with the
+// FCU: as in the aircraft): they switch the flight directors and nothing
+// more. Each EFIS panel's switches its own side's (1 Dec 2026, the user:
+// FD1 and FD2 separate, as on the aircraft; until then one pushbutton
+// switched both); without a side, both, as two presses. Switched on with
+// no AP or FD engaged, the FDs come on in the basic modes, HDG-V/S or
+// TRK-FPA as the FCU has it (applyCommand); APPR, LOC and HDG-V/S are the
+// pilot's, on the FCU.
+export function efisFdCommands(af: AutoflightState, side?: 1 | 2): Command[] {
+  if (side === 1) return [{ press: AF_CONTROLS.FD1 }];
+  if (side === 2) return [{ press: AF_CONTROLS.FD2 }];
   const on = !(af.fd1 || af.fd2);
   return [
     ...(af.fd1 !== on ? [{ press: AF_CONTROLS.FD1 } as Command] : []),
