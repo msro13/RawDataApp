@@ -17,7 +17,7 @@ import { useHydrated } from "@/components/ui/useHydrated";
 // its Send button out of reach (the design critique, 14 Nov 2026).
 const TABS = [
   { name: "home", href: "/home", label: "Home", icon: "home" },
-  { name: "approach", href: "/approach", label: "Approach", icon: "flight" },
+  { name: "approach", href: "/approach", label: "Logbook", icon: "flight" },
   { name: "procedures", href: "/procedures", label: "Procedures", icon: "groups" },
   { name: "feedback", href: "/feedback", label: "Feedback", icon: "rate-review" },
 ] as const;
