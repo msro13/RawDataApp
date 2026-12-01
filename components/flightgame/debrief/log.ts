@@ -8,6 +8,7 @@ import { whereShort } from "@/components/flightgame/setup/describe";
 import { ceilingText, turbulenceText, windLabel } from "@/components/flightgame/setup/weather";
 import { CALLOUTS, debriefOf, isStable, type ApproachFacts, type Debrief } from "@/sim/game/approach";
 import type { ConfId } from "@/sim/aircraft/profile";
+import type { Capability } from "@/sim/autoflight/types";
 import { parseWindText, windText, type Turbulence, type WindSetting } from "@/sim/world/wind";
 
 // The setup it was flown in: Setup's choices without the stick's
@@ -27,6 +28,7 @@ const CONFS: readonly ConfId[] = ["0", "1", "1+F", "2", "3", "FULL"];
 const TURBULENCES: readonly Turbulence[] = ["NONE", "LIGHT", "MODERATE"];
 const OUTCOMES: readonly ApproachFacts["outcome"][] = ["landed", "go-around", "crash"];
 const CRASHES: readonly NonNullable<ApproachFacts["crash"]>[] = ["GEAR NOT DOWN", "WING STRIKE", "HARD LANDING"];
+const CAPABILITIES: readonly Capability[] = ["CAT 1", "CAT 2", "CAT 3 SINGLE", "CAT 3 DUAL"];
 
 // The facts as saved, or null when they do not read: an entry from a
 // later version, or a damaged one, is left out rather than shown wrong.
@@ -47,7 +49,8 @@ export function parseFacts(o: unknown): ApproachFacts | null {
       numOrNull(g.gsDots) &&
       num(g.vsFpm) &&
       num(g.bankDeg) &&
-      num(g.pitchDeg)
+      num(g.pitchDeg) &&
+      (g.thrustAboveIdle === undefined || typeof g.thrustAboveIdle === "boolean")
     )
   )
     return null;
@@ -60,7 +63,11 @@ export function parseFacts(o: unknown): ApproachFacts | null {
     callouts[k] = { count: c.count, worst: c.worst, worstFt: c.worstFt };
   }
   const ga = f.goAround;
-  if (ga !== null && !(ga && num(ga.fromFt) && num(ga.lowestFt) && typeof ga.captured === "boolean")) return null;
+  if (
+    ga !== null &&
+    !(ga && num(ga.fromFt) && num(ga.lowestFt) && typeof ga.captured === "boolean" && (ga.toga === undefined || typeof ga.toga === "boolean"))
+  )
+    return null;
   const l = f.landing;
   if (l !== null) {
     const td = l?.touchdown;
@@ -79,23 +86,51 @@ export function parseFacts(o: unknown): ApproachFacts | null {
       typeof td.crashed !== "boolean" ||
       !num(l.peakG) ||
       typeof l.bounced !== "boolean" ||
-      typeof l.tailStrike !== "boolean"
+      typeof l.tailStrike !== "boolean" ||
+      (td.spoilersArmed !== undefined && typeof td.spoilersArmed !== "boolean") ||
+      (l.spoilersOut !== undefined && typeof l.spoilersOut !== "boolean")
     )
       return null;
   }
   if (f.crash !== null && !CRASHES.includes(f.crash as NonNullable<ApproachFacts["crash"]>)) return null;
+  const m = f.minimum;
+  if (m !== undefined && !(m && (m.ref === "BARO" || m.ref === "RADIO") && num(m.ft))) return null;
+  const ap = f.autopilot;
+  if (
+    ap !== undefined &&
+    !(
+      ap &&
+      num(ap.lowestFt) &&
+      (ap.capability === null || CAPABILITIES.includes(ap.capability)) &&
+      numOrNull(ap.landFt) &&
+      typeof ap.autoland === "boolean" &&
+      (ap.conf === null || CONFS.includes(ap.conf)) &&
+      (ap.windOk === null || typeof ap.windOk === "boolean")
+    )
+  )
+    return null;
   return {
     v: 1,
     outcome: f.outcome as ApproachFacts["outcome"],
     gateFt: f.gateFt,
     dhFt: f.dhFt,
+    ...(m ? { minimum: { ref: m.ref, ft: m.ft } } : {}),
     ceilingFt: f.ceilingFt,
     startFt: f.startFt,
     gate: g ? { ...g } : null,
     callouts,
     goAround: ga ? { ...ga } : null,
-    landing: l ? { touchdown: { ...l.touchdown }, peakG: l.peakG, bounced: l.bounced, tailStrike: l.tailStrike } : null,
+    landing: l
+      ? {
+          touchdown: { ...l.touchdown },
+          peakG: l.peakG,
+          bounced: l.bounced,
+          tailStrike: l.tailStrike,
+          ...(l.spoilersOut !== undefined ? { spoilersOut: l.spoilersOut } : {}),
+        }
+      : null,
     crash: f.crash ?? null,
+    ...(ap ? { autopilot: { ...ap } } : {}),
   };
 }
 

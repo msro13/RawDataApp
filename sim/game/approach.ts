@@ -3,14 +3,16 @@
 // training captain looks at on a raw-data ILS flown by hand.
 // - The stabilisation gate (FCTM NO-110 p.164, Airbus policy): by 1,000 ft
 //   above the runway in IMC, 500 ft in VMC, in the landing configuration
-//   (CONF FULL, which the game's VAPP is for, gear down), at the speed
-//   target, on the localizer and the glideslope, the sink rate and the
-//   attitude within the PM's limits below.
+//   (CONF FULL, the one the game's PERF APPR and VAPP are for, gear down),
+//   at the speed target, on the localizer and the glideslope, the sink rate
+//   and the attitude within the PM's limits below; the thrust "usually
+//   above idle" is shown, not failed (since 1 Dec 2026).
 // - The PM's flight parameter callouts on final (FCOM PRO-NOR-SOP-90
 //   p.581): SPEED (−5/+10 kt), SINK RATE (1,000 fpm), BANK (7°), PITCH
 //   (−2.5°/+10°), LOC and GLIDE (½ dot).
-// - The decision at the 200 ft minimum (FCTM NO-110 p.165): in cloud there,
-//   a go-around.
+// - The decision at the minimum (FCTM NO-110 p.165): in cloud there, a
+//   go-around. The game's CAT I DA, 200 ft above the threshold (BARO 205:
+//   sim/world/runways.ts, GAME_MINIMA).
 // - How it ended: the touchdown, scored as the landing game scores it
 //   (landing.ts), a go-around, or a crash.
 // The OM-A may set other gates when it comes (the plan's "Company
@@ -20,16 +22,19 @@
 // model, the tests fly it headless. What it keeps when the approach ends
 // (ApproachFacts) is what the approach log saves; the debrief's words are
 // made from those facts each time they are shown.
+import { idleFor } from "../aircraft/engines";
 import { ilsAntennaUpM, radioHeightOr } from "../aircraft/gear";
 import { groundSpeed, verticalSpeed } from "../aircraft/kinematics";
 import type { AircraftProfile, ConfId } from "../aircraft/profile";
 import type { AircraftState } from "../aircraft/state";
 import { crashCause, type CrashCause } from "../aircraft/warnings";
 import type { AutoflightOutput } from "../autoflight/autoflight";
-import { MS_TO_FPM, MS_TO_KT, R2D } from "../units";
+import { M_TO_FT, MS_TO_FPM, MS_TO_KT, R2D } from "../units";
 import { tasToCas } from "../world/atmosphere";
-import { computeILSAndBird, groundElevAt, type RunwayILS } from "../world/ils";
-import { GAME_ILS } from "../world/runways";
+import { groundElevAt, ilsReceiver, type RunwayILS } from "../world/ils";
+import { GAME_ILS, GAME_MINIMA, minimaHeightFt, type Minima } from "../world/runways";
+import { windComponents } from "../world/wind";
+import type { Capability } from "../autoflight/types";
 
 import { landingReport, RECORD_INIT, recordStep, type LandingRecord, type LandingReport, type Touchdown, type Verdict } from "./landing";
 
@@ -43,8 +48,6 @@ export const GATE_VMC_FT = 500;
 export const VMC_CEILING_FT = 2000;
 export const gateFor = (ceilingFt: number | null) =>
   ceilingFt === null || ceilingFt >= VMC_CEILING_FT ? GATE_VMC_FT : GATE_IMC_FT;
-// The decision height the game always sets (sim/aircraft/aural.ts).
-export const DEBRIEF_DH_FT = 200;
 // A go-around begun this far under the minimum still counts as made at it
 // (the PF's reaction to "MINIMUM" at about 700 fpm), and up to this far
 // over it (estimates).
@@ -90,6 +93,12 @@ export const DEBRIEF_ROLL_KT = 40;
 export const DEBRIEF_ROLL_S = 25;
 export const DEBRIEF_CRASH_S = 2.5;
 export const DEBRIEF_GA_S = 150;
+// A climb-away without TOGA: this far above the lowest radio height on the
+// approach, for this long, ends it as a go-around (estimates).
+export const CLIMB_AWAY_FT = 300;
+export const CLIMB_AWAY_S = 5;
+// The go-around altitude counts as reached within this of the FCU's.
+const GA_ALT_REACHED_FT = 100;
 
 // ---- What happened ----
 
@@ -106,6 +115,9 @@ export type GateFacts = {
   vsFpm: number;
   bankDeg: number;
   pitchDeg: number;
+  // The engines above their approach idle (absent: recorded before 1 Dec
+  // 2026).
+  thrustAboveIdle?: boolean;
 };
 
 // A callout's record: how often it was due, and its worst value (signed
@@ -116,6 +128,22 @@ export type GoAroundFacts = {
   fromFt: number; // the radio height when it began (TOGA)
   lowestFt: number; // the lowest after it
   captured: boolean; // the go-around altitude captured
+  // false: a climb-away without TOGA, so without SRS, GA TRK and the
+  // go-around phase (FCTM NO-180 p.212); absent: with TOGA.
+  toga?: boolean;
+};
+
+// The autopilot on the approach (absent: recorded before 1 Dec 2026, or
+// no AP below 1,000 ft): the lowest radio height it flew to and the landing
+// capability there, LAND's height, an autoland's configuration and the
+// tower's wind (LIM-22-10 and 22-20).
+export type AutopilotFacts = {
+  lowestFt: number;
+  capability: Capability | null;
+  landFt: number | null; // LAND engaged at; null: not
+  autoland: boolean; // engaged at the touchdown
+  conf: ConfId | null; // at the touchdown
+  windOk: boolean | null; // the tower wind within HW 30, TW 10, XW 20 kt; null: none entered
 };
 
 export type LandingFacts = {
@@ -123,6 +151,7 @@ export type LandingFacts = {
   peakG: number;
   bounced: boolean;
   tailStrike: boolean;
+  spoilersOut?: boolean; // absent: recorded before 1 Dec 2026
 };
 
 // The approach once it ended: what the log saves (version 1).
@@ -130,7 +159,10 @@ export type ApproachFacts = {
   v: 1;
   outcome: Outcome;
   gateFt: number;
-  dhFt: number;
+  dhFt: number; // the minimum's height above the threshold
+  // The minimum as entered (PERF APPR): the DA in BARO, the DH in RADIO;
+  // absent: a 200 ft radio DH (recorded before 1 Dec 2026).
+  minimum?: Minima;
   ceilingFt: number | null; // the cloud's base; null: none
   startFt: number; // the radio height at the start
   gate: GateFacts | null; // null: started under it, or never down to it
@@ -138,6 +170,7 @@ export type ApproachFacts = {
   goAround: GoAroundFacts | null;
   landing: LandingFacts | null;
   crash: CrashCause | null;
+  autopilot?: AutopilotFacts;
 };
 
 // ---- The recorder ----
@@ -155,7 +188,8 @@ type Monitored = {
 export type ApproachRecord = {
   t: number;
   gateFt: number;
-  dhFt: number;
+  dhFt: number; // the minimum's height above the threshold
+  minimum: Minima;
   ceilingFt: number | null;
   startFt: number;
   raFt: number; // at the last step
@@ -165,6 +199,10 @@ export type ApproachRecord = {
   callouts: Partial<Record<Callout, CalloutFacts>>;
   gate: GateFacts | null;
   goAround: (GoAroundFacts & { t: number }) | null;
+  lowestFt: number; // the lowest radio height on the approach
+  climbS: number; // s more than CLIMB_AWAY_FT above it
+  autopilot: { lowestFt: number; capability: Capability | null; landFt: number | null; autoland: boolean; conf: ConfId | null } | null;
+  ctxWind: { headKt: number; crossKt: number } | null; // the tower's along and across the runway
   landing: LandingRecord;
   crashT: number | null;
   crash: CrashCause | null;
@@ -173,20 +211,33 @@ export type ApproachRecord = {
 
 const perCallout = <T>(v: T) => Object.fromEntries(CALLOUTS.map((c) => [c, v])) as Record<Callout, T>;
 
-export type ApproachContext = { p: AircraftProfile; vappKt: number; ils?: RunwayILS };
+// approachWind: PERF APPR's (the tower's, without the gusts), for the
+// autoland's wind limits.
+export type ApproachContext = { p: AircraftProfile; vappKt: number; ils?: RunwayILS; approachWind?: { fromDeg: number; speedKt: number } };
+
+// The autopilot's limits (FCOM LIM-22-10, LIM-22-20 p.1046-1047): not
+// below 160 ft on an ILS without CAT 2 or CAT 3 on the FMA; the autoland
+// in CONF 3 or FULL, within the tower's wind; LAND by 350 ft (PRO-NOR-SRP
+// p.678: the PF announces LAND at 350 ft).
+export const AP_MIN_CAT1_FT = 160;
+export const LAND_BY_FT = 350;
+export const AUTOLAND_WIND = { headKt: 30, tailKt: 10, crossKt: 20 };
+const AP_WATCHED_FT = 1000;
 
 // From the start (its state, and the setup's cloud base).
 export function approachInit(
   c: ApproachContext,
   s0: AircraftState,
-  weather: { ceilingFt: number | null; dhFt?: number }
+  weather: { ceilingFt: number | null; minimum?: Minima }
 ): ApproachRecord {
   const ils = c.ils ?? GAME_ILS;
   const raFt = radioHeightOr(c.p, s0, groundElevAt(ils, s0.x, s0.y));
+  const minimum = weather.minimum ?? GAME_MINIMA;
   return {
     t: 0,
     gateFt: gateFor(weather.ceilingFt),
-    dhFt: weather.dhFt ?? DEBRIEF_DH_FT,
+    dhFt: Math.round(minimaHeightFt(minimum, ils)),
+    minimum,
     ceilingFt: weather.ceilingFt,
     startFt: raFt,
     raFt,
@@ -196,6 +247,10 @@ export function approachInit(
     callouts: {},
     gate: null,
     goAround: null,
+    lowestFt: raFt,
+    climbS: 0,
+    autopilot: null,
+    ctxWind: c.approachWind ? windComponents(c.approachWind.fromDeg, c.approachWind.speedKt, ils.runwayCourseRad * R2D) : null,
     landing: RECORD_INIT,
     crashT: null,
     crash: null,
@@ -203,17 +258,21 @@ export function approachInit(
   };
 }
 
+// The deviations in dots as the PFD shows them, from the receivers
+// (sim/world/ils.ts, ilsReceiver: what the PM sees), the index stopping a
+// little past the scale's end.
+const shownDots = (d: number) => Math.max(-2.2, Math.min(2.2, d));
 function monitored(c: ApproachContext, ils: RunwayILS, s: AircraftState, out: AutoflightOutput): Monitored {
-  const g = computeILSAndBird(s, ils, ils.runwayCourseRad * R2D, ilsAntennaUpM(c.p, s));
+  const rx = ilsReceiver(s, ils, ilsAntennaUpM(c.p, s));
   const casKt = tasToCas(s.vTAS, -s.z) * MS_TO_KT;
   return {
     speedErrKt: casKt - (out.speed?.kt ?? c.vappKt),
     sinkFpm: -verticalSpeed(s) * MS_TO_FPM,
     bankDeg: s.phi * R2D,
     pitchDeg: s.theta * R2D,
-    locDots: g.locNorm * 2, // ±1 is two dots (pfd/LsScales)
-    gsDots: g.gsNorm * 2,
-    gsValid: g.gsValid,
+    locDots: shownDots(rx.locDots),
+    gsDots: shownDots(rx.gsDots),
+    gsValid: rx.gsValid,
   };
 }
 
@@ -245,7 +304,7 @@ export function farOut(c: Callout, signed: number): boolean {
 
 const LADDER: readonly ConfId[] = ["0", "1", "1+F", "2", "3", "FULL"];
 
-function gateFacts(s: AircraftState, m: Monitored, heightFt: number): GateFacts {
+function gateFacts(p: AircraftProfile, s: AircraftState, m: Monitored, heightFt: number): GateFacts {
   return {
     heightFt,
     conf: LADDER[Math.max(0, Math.min(LADDER.length - 1, Math.floor(s.confPos + 1e-6)))],
@@ -256,8 +315,11 @@ function gateFacts(s: AircraftState, m: Monitored, heightFt: number): GateFacts 
     vsFpm: -m.sinkFpm,
     bankDeg: m.bankDeg,
     pitchDeg: m.pitchDeg,
+    thrustAboveIdle: s.n1 > idleFor(p, true, s.confPos) + IDLE_MARGIN,
   };
 }
+// N1 above the approach idle by this much counts as above idle.
+const IDLE_MARGIN = 0.02;
 
 // The gate's checks, each within its limit or not.
 export function gateChecks(g: GateFacts) {
@@ -290,20 +352,45 @@ export function approachStep(
   const ils = c.ils ?? GAME_ILS;
   const t = r.t + dt;
   const raFt = radioHeightOr(c.p, s, groundElevAt(ils, s.x, s.y));
-  const landing = recordStep(r.landing, prev, s, dt, { p: c.p, vappKt: c.vappKt, ils });
+  const apOn = out.af.ap1 || out.af.ap2;
+  const landing = recordStep(r.landing, prev, s, dt, { p: c.p, vappKt: c.vappKt, ils, ap: apOn });
   const next: ApproachRecord = { ...r, t, raFt, landing };
+  // The autopilot below 1,000 ft, until the touchdown.
+  if (!r.goAround && r.landing.touchdown === null) {
+    const ap = r.autopilot;
+    if (apOn && !s.onGround && raFt <= AP_WATCHED_FT && (!ap || raFt < ap.lowestFt)) {
+      next.autopilot = { ...(ap ?? { landFt: null, autoland: false, conf: null }), lowestFt: raFt, capability: out.af.capability ?? null };
+    }
+    const now = next.autopilot;
+    if (now && now.landFt === null && out.af.vertical === "LAND") next.autopilot = { ...now, landFt: raFt };
+    if (now && landing.touchdown !== null) {
+      next.autopilot = { ...(next.autopilot ?? now), autoland: apOn, conf: LADDER[Math.max(0, Math.min(LADDER.length - 1, Math.floor(s.confPos + 1e-6)))] };
+    }
+  }
   if (s.crashed && r.crashT === null) {
     next.crashT = t;
     next.crash = crashCause(c.p, s);
   }
 
   // A go-around: the thrust levers to TOGA with the flaps out start the
-  // autoflight's GO AROUND phase.
+  // autoflight's GO AROUND phase. Or a climb-away without it: well above
+  // the lowest point of the approach for a while, before any touchdown.
   if (!r.goAround) {
-    if (out.af.phase === "GO AROUND" && !s.onGround && !s.crashed) next.goAround = { t, fromFt: raFt, lowestFt: raFt, captured: false };
+    const airborne = !s.onGround && !s.crashed;
+    const lowestFt = airborne ? Math.min(r.lowestFt, raFt) : r.lowestFt;
+    const climbS = airborne && landing.tdT === null && raFt > lowestFt + CLIMB_AWAY_FT ? r.climbS + dt : 0;
+    next.lowestFt = lowestFt;
+    next.climbS = climbS;
+    if (out.af.phase === "GO AROUND" && airborne) next.goAround = { t, fromFt: raFt, lowestFt: raFt, captured: false };
+    else if (climbS >= CLIMB_AWAY_S) next.goAround = { t, fromFt: lowestFt, lowestFt, captured: false, toga: false };
   } else {
     const lowestFt = s.onGround || s.crashed ? 0 : Math.min(r.goAround.lowestFt, raFt);
-    const captured = r.goAround.captured || out.af.vertical === "ALT*" || out.af.vertical === "ALT";
+    const altFt = -s.z * M_TO_FT;
+    const captured =
+      r.goAround.captured ||
+      out.af.vertical === "ALT*" ||
+      out.af.vertical === "ALT" ||
+      Math.abs(altFt - out.af.fcu.altitudeFt) < GA_ALT_REACHED_FT;
     if (lowestFt !== r.goAround.lowestFt || captured !== r.goAround.captured) next.goAround = { ...r.goAround, lowestFt, captured };
   }
 
@@ -312,7 +399,7 @@ export function approachStep(
     const now = monitored(c, ils, s, out);
     const m = r.m === null ? now : smooth(r.m, now, 1 - Math.exp(-dt / SMOOTH_TAU_S));
     next.m = m;
-    if (r.gate === null && r.raFt > r.gateFt && raFt <= r.gateFt) next.gate = gateFacts(s, m, r.gateFt);
+    if (r.gate === null && r.raFt > r.gateFt && raFt <= r.gateFt) next.gate = gateFacts(c.p, s, m, r.gateFt);
     const over = { ...r.over };
     const called = { ...r.called };
     const callouts = { ...r.callouts };
@@ -359,7 +446,9 @@ export function approachStep(
 // ---- The facts, once it has ended ----
 
 // Saved to a tenth or a hundredth (divided by a whole number, so that
-// 0.3 is saved as 0.3, not 0.30000000000000004).
+// 0.3 is saved as 0.3, not 0.30000000000000004). Not the touchdown: the
+// debrief scores it, and it must score what the landing report and
+// Statistics score (the raw record), to the point.
 const r1 = (v: number) => Math.round(v * 10) / 10;
 const r2 = (v: number) => Math.round(v * 100) / 100;
 
@@ -396,6 +485,7 @@ function factsOf(r: ApproachRecord, outcome: Outcome): ApproachFacts {
     outcome,
     gateFt: r.gateFt,
     dhFt: r.dhFt,
+    minimum: r.minimum,
     ceilingFt: r.ceilingFt,
     startFt: Math.round(r.startFt),
     gate: g && {
@@ -408,29 +498,38 @@ function factsOf(r: ApproachRecord, outcome: Outcome): ApproachFacts {
       vsFpm: Math.round(g.vsFpm),
       bankDeg: r1(g.bankDeg),
       pitchDeg: r1(g.pitchDeg),
+      ...(g.thrustAboveIdle !== undefined ? { thrustAboveIdle: g.thrustAboveIdle } : {}),
     },
     callouts,
     goAround: r.goAround && {
       fromFt: Math.round(r.goAround.fromFt),
       lowestFt: Math.round(r.goAround.lowestFt),
       captured: r.goAround.captured,
+      ...(r.goAround.toga === false ? { toga: false } : {}),
     },
     landing: td && {
-      touchdown: {
-        ...td,
-        sinkFpm: Math.round(td.sinkFpm),
-        distM: Math.round(td.distM),
-        centreM: r1(td.centreM),
-        casKt: r1(td.casKt),
-        pitchDeg: r1(td.pitchDeg),
-        bankDeg: r1(td.bankDeg),
-        floatS: td.floatS === null ? null : r1(td.floatS),
-      },
-      peakG: r2(r.landing.peakG),
+      touchdown: { ...td },
+      peakG: r.landing.peakG,
       bounced: r.landing.bounced,
       tailStrike: r.landing.tailStrike,
+      spoilersOut: r.landing.spoilersOut,
     },
     crash: r.crash,
+    ...(r.autopilot ? { autopilot: autopilotFacts(r.autopilot, r.ctxWind) } : {}),
+  };
+}
+
+function autopilotFacts(a: NonNullable<ApproachRecord["autopilot"]>, wind: { headKt: number; crossKt: number } | null): AutopilotFacts {
+  return {
+    lowestFt: Math.round(a.lowestFt),
+    capability: a.capability,
+    landFt: a.landFt === null ? null : Math.round(a.landFt),
+    autoland: a.autoland,
+    conf: a.conf,
+    windOk:
+      wind === null
+        ? null
+        : wind.headKt <= AUTOLAND_WIND.headKt && -wind.headKt <= AUTOLAND_WIND.tailKt && Math.abs(wind.crossKt) <= AUTOLAND_WIND.crossKt,
   };
 }
 
@@ -498,6 +597,7 @@ const landingRecordOf = (l: LandingFacts, crashed: boolean): LandingRecord => ({
   bounced: l.bounced,
   tailStrike: l.tailStrike,
   crashed,
+  spoilersOut: l.spoilersOut ?? false,
 });
 
 export function debriefOf(f: ApproachFacts): Debrief {
@@ -522,6 +622,11 @@ export function debriefOf(f: ApproachFacts): Debrief {
       { label: "Glideslope", value: g.gsDots === null ? "not received" : dots(g.gsDots, "high", "low"), tone: tone(ok.glide) },
       { label: "Sink rate", value: `${ft(-g.vsFpm)} fpm`, tone: tone(ok.sink) },
     ];
+    // "Thrust stabilised, usually above idle" (NO-110 p.164): shown, and
+    // fair at idle, as "usually" allows it.
+    if (g.thrustAboveIdle !== undefined) {
+      rows.push({ label: "Thrust", value: g.thrustAboveIdle ? "above idle" : "at idle", tone: g.thrustAboveIdle ? "good" : "fair" });
+    }
     if (!ok.bank) rows.push({ label: "Bank", value: calloutValue("BANK", g.bankDeg), tone: "poor" });
     if (!ok.pitch) rows.push({ label: "Pitch", value: calloutValue("PITCH", g.pitchDeg), tone: "poor" });
     sections.push({ title: gateTitle, rows });
@@ -554,10 +659,12 @@ export function debriefOf(f: ApproachFacts): Debrief {
   let tone: Tone;
   let line: string;
   let landing: LandingReport | null = null;
-  const minimum = `${ft(f.dhFt)} ft`;
+  // "DA 205 ft" (BARO) or "DH 200 ft" (RADIO); older entries "200 ft".
+  const minimum = f.minimum ? `${f.minimum.ref === "BARO" ? "DA" : "DH"} ${ft(f.minimum.ft)} ft` : `${ft(f.dhFt)} ft`;
 
   if (f.outcome === "go-around" && f.goAround) {
     const ga = f.goAround;
+    const noToga = ga.toga === false;
     const atMinimum = belowMinima && ga.fromFt >= f.dhFt - MINIMUM_SLACK_FT && ga.fromFt <= f.dhFt + MINIMUM_EARLY_FT;
     const late = belowMinima && ga.fromFt < f.dhFt - MINIMUM_SLACK_FT;
     sections.push({
@@ -569,10 +676,15 @@ export function debriefOf(f: ApproachFacts): Debrief {
           tone: atMinimum ? "good" : late ? "fair" : "info",
         },
         { label: "Lowest", value: `${ft(ga.lowestFt)} ft`, tone: ga.lowestFt < CALLOUTS_TO_FT ? "fair" : "info" },
+        ...(noToga ? [{ label: "Thrust levers", value: "not to TOGA", tone: "fair" as Tone }] : []),
         { label: "Go-around altitude", value: ga.captured ? "captured" : "not reached", tone: ga.captured ? "good" : "info" },
       ],
     });
-    if (atMinimum) {
+    if (noToga) {
+      headline = "Go-around without TOGA";
+      tone = "fair";
+      line = "TOGA engages SRS, GA TRK and the go-around phase";
+    } else if (atMinimum) {
       headline = "Go-around at the minimum";
       tone = "good";
       line = `In cloud at ${minimum}: the right call`;
@@ -623,6 +735,34 @@ export function debriefOf(f: ApproachFacts): Debrief {
       headline = "Stable approach";
       tone = "good";
       line = landed;
+    }
+  }
+  // The autopilot's limits.
+  const ap = f.autopilot;
+  if (ap && f.outcome !== "go-around") {
+    const rows: DebriefRow[] = [];
+    const cat2 = ap.capability !== null && ap.capability !== "CAT 1";
+    if (ap.autoland) {
+      rows.push({ label: "Autoland", value: ap.capability ?? "no capability", tone: cat2 ? "good" : "poor" });
+      if (!cat2) rows.push({ label: "Capability", value: "CAT 2 or 3 needed for an autoland", tone: "poor" });
+      if (ap.landFt === null || ap.landFt < LAND_BY_FT) {
+        rows.push({ label: "LAND", value: ap.landFt === null ? "not engaged" : `only at ${ft(ap.landFt)} ft`, tone: "poor" });
+      }
+      if (ap.conf !== "3" && ap.conf !== "FULL") rows.push({ label: "Configuration", value: `CONF ${ap.conf}: CONF 3 or FULL`, tone: "poor" });
+      if (ap.windOk === false) rows.push({ label: "Tower wind", value: "beyond the autoland limits: a CAT I approach, the AP off by 160 ft", tone: "poor" });
+    } else {
+      const low = ap.lowestFt < AP_MIN_CAT1_FT && !cat2;
+      rows.push({
+        label: "AP off at",
+        value: `${ft(ap.lowestFt)} ft${low ? `: under ${AP_MIN_CAT1_FT} ft without CAT 2 or 3` : ""}`,
+        tone: low ? "poor" : "info",
+      });
+    }
+    sections.push({ title: "The autopilot", rows });
+    if (rows.some((row) => row.tone === "poor") && tone !== "poor") {
+      headline = ap.autoland ? "Autoland outside its limits" : "Autopilot under its minimum";
+      tone = "poor";
+      line = ap.autoland ? "FCOM LIM-22-20: CAT 2 or 3, CONF 3 or FULL, the wind" : `FCOM LIM-22-10: ${AP_MIN_CAT1_FT} ft on a CAT 1 ILS`;
     }
   }
   if (landing) {

@@ -1,6 +1,10 @@
 // Airbus altitude scale: graduations every 100 ft, labels every 500 ft in
 // hundreds of feet, and the yellow window with the hundreds in large digits
-// and a rolling drum for the tens.
+// and a rolling drum for the tens. The FCU's selected altitude in cyan: a
+// box with its value on the scale, or its value above or below the scale
+// when out of view; the window's digits amber below a CAT I's DA (the
+// MCDU's BARO minimum) (general A320 knowledge: the extracts have no PFD
+// figure; added 1 Dec 2026).
 import React from "react";
 import { View } from "react-native";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
@@ -19,6 +23,8 @@ type Props = {
   y1?: number;
   // The red ground reference beside the tape, from the radio height (A320).
   groundRef?: boolean;
+  selAltFt?: number; // the FCU's selected altitude
+  mdaFt?: number; // the DA: the digits amber below it
 };
 
 const X0 = 744;
@@ -85,7 +91,7 @@ const Strip = React.memo(function Strip({
 
 // The drum's tens in 20 ft steps, drawn around `base` (a multiple of 20 ft);
 // C: 0 ft in drum coordinates.
-const Drum = React.memo(function Drum({ k, base, C }: { k: number; base: number; C: number }) {
+const Drum = React.memo(function Drum({ k, base, C, color }: { k: number; base: number; C: number; color: string }) {
   const drum: React.ReactNode[] = [];
   for (let n = -3; n <= 3; n++) {
     const value = base + n * 20;
@@ -97,7 +103,7 @@ const Drum = React.memo(function Drum({ k, base, C }: { k: number; base: number;
         x={(DRUM_X1 - X1) / 2}
         y={C - (value / 20) * DRUM_STEP}
         size={26}
-        color={COLORS.green}
+        color={color}
         align="center"
       >
         {String(tens).padStart(2, "0")}
@@ -107,12 +113,32 @@ const Drum = React.memo(function Drum({ k, base, C }: { k: number; base: number;
   return <>{drum}</>;
 });
 
+// The selected altitude's symbol on the scale: a cyan box with its value.
+const SEL_HALF = 20;
+
 // Redrawn only when the strip, the drum or the large digits need drawing
 // for another altitude.
-export default function AltitudeTape({ altFt, ...rest }: Props) {
+export default function AltitudeTape({ altFt, selAltFt, mdaFt, ...rest }: Props) {
   const big = Math.trunc(altFt / 100);
   const bigText = (altFt < 0 && big === 0 ? "-" : "") + String(big);
-  return <Tape {...rest} base={snap(altFt, 100)} drumBase={snap(altFt, 20)} bigText={bigText} />;
+  // Out of the scale's view (its ends, less the symbol's half), the value
+  // shows above or below it instead.
+  const cy = rest.cy ?? CY;
+  const upFt = (cy - (rest.y0 ?? 238) - SEL_HALF) / PX_PER_FT;
+  const downFt = ((rest.y1 ?? 732) - cy - SEL_HALF) / PX_PER_FT;
+  const selOff =
+    selAltFt === undefined ? undefined : selAltFt - altFt > upFt ? "above" : altFt - selAltFt > downFt ? "below" : undefined;
+  return (
+    <Tape
+      {...rest}
+      base={snap(altFt, 100)}
+      drumBase={snap(altFt, 20)}
+      bigText={bigText}
+      digits={mdaFt !== undefined && altFt < mdaFt ? COLORS.amber : COLORS.green}
+      selAltFt={selAltFt}
+      selOff={selOff}
+    />
+  );
 }
 
 const Tape = React.memo(function Tape({
@@ -125,7 +151,10 @@ const Tape = React.memo(function Tape({
   y0: Y0 = 238,
   y1: Y1 = 732,
   groundRef = false,
-}: Omit<Props, "altFt"> & { base: number; drumBase: number; bigText: string }) {
+  digits,
+  selAltFt,
+  selOff,
+}: Omit<Props, "altFt" | "mdaFt"> & { base: number; drumBase: number; bigText: string; digits: string; selOff?: "above" | "below" }) {
   const H = Y1 - Y0;
   const C = cy - Y0;
   const WIN_TOP = cy - WIN_HALF;
@@ -183,6 +212,14 @@ const Tape = React.memo(function Tape({
       >
         <Animated.View style={[MOVING, { position: "absolute", left: 0, top: 0, width: W * k, height: H * k }, slide]}>
           <Strip k={k} base={base} span={span} C={C} />
+          {selAltFt !== undefined && (
+            <>
+              <Box k={k} x={3} y={C - selAltFt * PX_PER_FT - SEL_HALF} w={W - 6} h={2 * SEL_HALF} stroke={COLORS.cyan} sw={4} />
+              <Txt k={k} x={W / 2} y={C - selAltFt * PX_PER_FT} size={26} color={COLORS.cyan} align="center">
+                {String(Math.round(selAltFt))}
+              </Txt>
+            </>
+          )}
         </Animated.View>
       </View>
       {chevronClips}
@@ -213,7 +250,7 @@ const Tape = React.memo(function Tape({
       <Box k={k} x={X0} y={WIN_TOP} w={W} h={WIN_BOTTOM - WIN_TOP} fill={COLORS.black} />
       <Box k={k} x={X1} y={DRUM_TOP} w={DRUM_X1 - X1} h={DRUM_BOTTOM - DRUM_TOP} fill={COLORS.black} />
       {/* Large digits: thousands and hundreds. */}
-      <Txt k={k} x={X1 - 1} y={cy} size={42} color={COLORS.green} align="right">
+      <Txt k={k} x={X1 - 1} y={cy} size={42} color={digits} align="right">
         {bigText}
       </Txt>
       <View
@@ -230,7 +267,7 @@ const Tape = React.memo(function Tape({
         <Animated.View
           style={[MOVING, { position: "absolute", left: 0, top: 0, width: (DRUM_X1 - X1) * k, height: (DRUM_BOTTOM - DRUM_TOP) * k }, roll]}
         >
-          <Drum k={k} base={drumBase} C={cy - DRUM_TOP} />
+          <Drum k={k} base={drumBase} C={cy - DRUM_TOP} color={digits} />
         </Animated.View>
       </View>
       <Poly
@@ -247,6 +284,13 @@ const Tape = React.memo(function Tape({
         ]}
         color={COLORS.yellow}
       />
+
+      {/* The selected altitude out of the scale's view. */}
+      {selOff && selAltFt !== undefined && (
+        <Txt k={k} x={(X0 + X1) / 2} y={selOff === "above" ? Y0 - 24 : Y1 + 30} size={30} color={COLORS.cyan} align="center">
+          {String(Math.round(selAltFt))}
+        </Txt>
+      )}
 
       {/* Barometric reference: the game flies standard pressure, QNH 1013. */}
       <Txt k={k} x={748} y={Y1 + 86} size={30} color={COLORS.white}>

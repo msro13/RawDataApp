@@ -26,6 +26,7 @@ import type { TrafficPlan } from "./types";
 // localizer and the meeting point is this long ahead (estimate: the TA
 // comes some 35 s later).
 export const TCAS_LEAD_S = 60;
+export const TCAS_LATEST_S = 15;
 // Established: this close to the course and its track this close to it.
 const ESTABLISHED_CROSS_M = 400;
 const ESTABLISHED_TRACK_DEG = 15;
@@ -58,6 +59,7 @@ export type TcasRun = {
   taDevFpm: number;
   togaBeforeRa: boolean;
   // At the RA and after it, s since the RA (0 when done before it).
+  apSeen: boolean; // an AP engaged at some time before the RA
   apAtRa: boolean;
   fdsAtRa: boolean;
   apOffT: number | null;
@@ -86,6 +88,7 @@ export const TCAS_RUN_INIT: TcasRun = {
   vsAtTaFpm: 0,
   taDevFpm: 0,
   togaBeforeRa: false,
+  apSeen: false,
   apAtRa: false,
   fdsAtRa: false,
   apOffT: null,
@@ -149,7 +152,10 @@ export function placeIntruder(plan: TrafficPlan, v: TcasView): Intruder | null {
   if (Math.abs(wrap180((v.trackRad - c) / D2R)) > ESTABLISHED_TRACK_DEG) return null;
   const cpaM = plan.cpaNm * NM_TO_M;
   const T = (along - cpaM) / gs;
-  if (T > TCAS_LEAD_S || T < TCAS_LEAD_S / 2) return null;
+  // About TCAS_LEAD_S ahead; established later (a start with an intercept
+  // close in), down to TCAS_LATEST_S (until 1 Dec 2026, half the lead: a
+  // surprise could then never come).
+  if (T > TCAS_LEAD_S || T < TCAS_LATEST_S) return null;
   const gsAltM = cpaM * Math.tan(ils.glidePathDeg * D2R) + ils.tch_m + ils.thresholdElevation_m;
   const altCpa = Math.min(v.altM, gsAltM) - plan.belowFt * FT_TO_M;
   const px = ils.thresholdX_m - Math.cos(c) * cpaM;
@@ -181,6 +187,7 @@ export function tcasRunStep(tr0: TcasRun, plan: TrafficPlan, v: TcasView): TcasS
   if (o.raOnset) tr = { ...tr, raT: v.t, sense: o.raOnset, apAtRa: v.ap, fdsAtRa: v.fds };
   if (o.clearOnset) tr = { ...tr, clearT: v.t };
   // Between the TA and the RA: no manoeuvre on the TA alone.
+  if (tr.raT === null && v.ap && !tr.apSeen) tr = { ...tr, apSeen: true };
   if (tr.taT !== null && tr.raT === null) {
     tr = {
       ...tr,
@@ -193,7 +200,9 @@ export function tcasRunStep(tr0: TcasRun, plan: TrafficPlan, v: TcasView): TcasS
   if (tr.raT !== null && tr.sense !== null) {
     const since = v.t - tr.raT;
     const sectors = o.sectors;
-    if (tr.apOffT === null && !v.ap) tr = { ...tr, apOffT: tr.apAtRa ? since : 0 };
+    // Off since the RA, or before it (0); never engaged, it stays null
+    // ("not engaged" on the debrief).
+    if (tr.apOffT === null && !v.ap && (tr.apAtRa || tr.apSeen)) tr = { ...tr, apOffT: tr.apAtRa ? since : 0 };
     if (tr.fdsOffT === null && !v.fds) tr = { ...tr, fdsOffT: tr.fdsAtRa ? since : 0 };
     if (tr.togaT === null && v.toga) tr = { ...tr, togaT: since };
     if (sectors) {

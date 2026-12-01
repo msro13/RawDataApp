@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { confIndex } from "../../aircraft/aero";
+import { characteristicSpeeds } from "../../aircraft/speeds";
 import { step } from "../../aircraft/integrator";
 import { flightPathAngle, groundSpeed, groundTrack } from "../../aircraft/kinematics";
 import { A320CEO_CFM56 as P } from "../../aircraft/profiles/a320ceo-cfm56";
@@ -174,13 +175,22 @@ describe("flight game start", () => {
     );
     assert.equal(ga.af.fcu.trkFpa, false, "HDG-V/S: FD bars, no FPV");
     assert.ok(ga.fd && ga.fd.pitchDeg > s.theta * R2D + 3, `FD pitch ${ga.fd?.pitchDeg}° (nose up)`);
-    // SRS whatever the height: on the glideslope at 2,330 ft and level at
-    // 3,000 ft (CONF 1), and it holds.
+    // Above the go-around acceleration altitude (1,500 ft: on the
+    // glideslope at 2,330 ft, level at 3,000 ft in CONF 1) SRS gives way to
+    // OP CLB at once, the target green dot (FCTM NO-180 p.213).
     for (const d of [7, 10]) {
       const high = plan(d).state;
       let o = autoflightStep(P, af, high, crew(1), ctx, 1 / 60);
       for (let k = 0; k < 60; k++) o = autoflightStep(P, o.af, high, crew(1), ctx, 1 / 60);
-      assert.equal(o.af.vertical, "SRS", `${d} NM`);
+      assert.equal(o.af.vertical, "OP CLB", `${d} NM`);
+      assert.equal(o.speed?.managed, true);
+      assert.ok(Math.abs(o.speed!.kt - characteristicSpeeds(P, high, ctx.perf.v2Kt).greenDotKt) < 0.5, `${d} NM: green dot`);
+    }
+    // Below it, SRS holds (3 NM: 950 ft).
+    {
+      let o = autoflightStep(P, af, s, crew(1), ctx, 1 / 60);
+      for (let k = 0; k < 60; k++) o = autoflightStep(P, o.af, s, crew(1), ctx, 1 / 60);
+      assert.equal(o.af.vertical, "SRS");
     }
     // Clean, TOGA is no go-around.
     const clean = plan(15).state;

@@ -7,7 +7,9 @@
 // short column (a phone's landscape, under the FCU's strip) the square is
 // smaller, and left out where even its smallest would not fit: the buttons
 // come first (28 Nov 2026: taller than the column, the panel ran up under
-// the FCU's strip and hid TILT).
+// the FCU's strip and hid TILT). Flying by tilt, with no sidestick on the
+// screen, the sidestick's red takeover pushbutton is here (1 Dec 2026: the
+// TCAS drill's AP OFF).
 import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
@@ -28,10 +30,12 @@ type Props = {
   stick: SharedValue<SidestickValue>;
   onMode: () => void;
   onCentre: () => void;
+  onTakeover?: () => void; // the autopilot off, as the sidestick's pushbutton
 };
 
-export default function TiltPanel({ width, height, tilt, stick, onMode, onCentre }: Props) {
-  const room = height === undefined ? Infinity : height - 2 * BUTTON_H - 2 * GAP;
+export default function TiltPanel({ width, height, tilt, stick, onMode, onCentre, onTakeover }: Props) {
+  const takeover = tilt && onTakeover !== undefined;
+  const room = height === undefined ? Infinity : height - (takeover ? 3 : 2) * BUTTON_H - (takeover ? 3 : 2) * GAP;
   const box = Math.max(MIN_BOX, Math.min(width - 12, room));
   const showBox = room >= MIN_BOX;
   const reach = (box - DOT) / 2 - 2;
@@ -58,6 +62,15 @@ export default function TiltPanel({ width, height, tilt, stick, onMode, onCentre
           >
             <Text style={styles.label}>CENTRE</Text>
           </Pressable>
+          {takeover && (
+            <Pressable
+              onPress={onTakeover}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel="Autopilot disconnect"
+              style={({ pressed }) => [styles.takeover, pressed && styles.takeoverPressed]}
+            />
+          )}
           {showBox && (
             <View style={[styles.box, { width: box, height: box }]} accessible={false}>
               <View style={[styles.cross, { width: box - 8, height: 1 }]} />
@@ -101,6 +114,17 @@ const styles = StyleSheet.create({
   },
   labelOn: {
     color: COLORS.green,
+  },
+  takeover: {
+    width: BUTTON_H,
+    height: BUTTON_H,
+    borderRadius: BUTTON_H / 2,
+    backgroundColor: UI.takeover,
+    borderWidth: 2,
+    borderColor: UI.glassEdge,
+  },
+  takeoverPressed: {
+    transform: [{ scale: 0.92 }],
   },
   box: {
     borderRadius: 8,

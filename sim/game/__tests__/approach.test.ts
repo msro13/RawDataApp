@@ -28,6 +28,7 @@ import {
   type ApproachRecord,
   type GateFacts,
 } from "../approach";
+import { landingReport } from "../landing";
 
 const DT = 1 / 60;
 
@@ -38,6 +39,7 @@ type Fly = {
   lever?: number; // the levers without it
   flaps?: number; // the flaps lever, kept
   goAroundAtFt?: number; // TOGA there, then the AP flies the go-around
+  spoilers?: boolean; // the ground spoilers armed (default: as the start has them)
   seconds?: number;
 };
 
@@ -86,7 +88,13 @@ function fly(o: Fly) {
     out = autoflightStep(P, af, s, { lever, stickX: 0, stickY }, ctx, DT);
     af = out.af;
     const prev = s;
-    s = step(P, s, { stickX: 0, stickY, thrust: lever, flapsLever: flaps, gearDown: gear, ap: out.ap, athr: out.athr }, DT, { groundElevM: groundOf(s) });
+    s = step(
+      P,
+      s,
+      { stickX: 0, stickY, thrust: lever, flapsLever: flaps, gearDown: gear, ap: out.ap, athr: out.athr, spoilersArmed: o.spoilers ?? s.spoilersArmed },
+      DT,
+      { groundElevM: groundOf(s) }
+    );
     r = approachStep(r, prev, s, out, DT, c);
     if (r.due) break;
   }
@@ -148,6 +156,30 @@ describe("approach debrief: flown", () => {
       ["The gate · 1,000 ft in cloud", "The PM's callouts below 1,000 ft", `Touchdown · ${d.landing!.grade} ${d.landing!.score}`]
     );
     assert.ok(d.sections[0].rows.every((row) => row.tone === "good"));
+  });
+
+  it("the debrief scores the touchdown as the landing report does, to the point; the spoilers out, the thrust above idle", () => {
+    const { r, facts } = fly({ distNm: 3.5, ceilingFt: 500 });
+    const d = debriefOf(facts!);
+    const report = landingReport(r.landing)!;
+    assert.equal(d.landing!.score, report.score);
+    assert.equal(d.landing!.grade, report.grade);
+    assert.equal(facts!.landing!.spoilersOut, true);
+    assert.deepEqual(
+      d.landing!.items.find((i) => i.label === "Ground spoilers"),
+      { label: "Ground spoilers", value: "extended", verdict: "good", lost: 0 }
+    );
+    assert.equal(facts!.gate!.thrustAboveIdle, true);
+    assert.deepEqual(d.sections[0].rows.find((row) => row.label === "Thrust"), { label: "Thrust", value: "above idle", tone: "good" });
+  });
+
+  it("NO SPOILER: not armed and no reverse, no ground spoilers and so no autobrake (FCOM PRO-NOR-SOP-19 p.566)", () => {
+    const { r, facts } = fly({ distNm: 3.5, ceilingFt: 500, spoilers: false });
+    assert.equal(facts!.outcome, "landed");
+    assert.equal(r.landing.spoilersOut, false);
+    const item = debriefOf(facts!).landing!.items.find((i) => i.label === "Ground spoilers")!;
+    assert.equal(item.value, "NO SPOILER (not armed)");
+    assert.equal(item.verdict, "poor");
   });
 
   it("visual: the gate at 500 ft", () => {
@@ -219,7 +251,7 @@ describe("approach debrief: flown", () => {
     const d = debriefOf(facts!);
     assert.equal(d.headline, "Landed under the minimum");
     assert.equal(d.tone, "poor");
-    assert.ok(d.sections.some((x) => x.title === "The minimum · 200 ft"));
+    assert.ok(d.sections.some((x) => x.title === "The minimum · DA 205 ft"));
   });
 });
 
@@ -266,6 +298,28 @@ describe("approach debrief: the callouts' timing", () => {
     assert.equal(outcomeSoFar({ ...landed, goAround: { t: r.t + 3, fromFt: 0, lowestFt: 0, captured: false } }), "go-around", "a touch and go");
     assert.equal(outcomeSoFar({ ...landed, goAround: { t: r.t - 3, fromFt: 30, lowestFt: 0, captured: false } }), "landed", "TOGA, then down all the same");
     assert.equal(outcomeSoFar({ ...r, crashT: r.t, crash: "HARD LANDING" }), "crash");
+  });
+
+  it("a climb-away without TOGA ends the approach as a go-around, said so", () => {
+    const at = (dFt: number) => ({ ...base, z: base.z - dFt * 0.3048 });
+    let r = approachInit(c, base, { ceilingFt: null });
+    const fly = (dFt: number, seconds: number) => {
+      const s = at(dFt);
+      for (let t = 0; t < seconds; t += DT) r = approachStep(r, s, s, out, DT, c);
+    };
+    fly(-100, 1); // down to the lowest point
+    fly(150, 6); // 250 ft above it: not a climb-away
+    assert.equal(r.goAround, null);
+    fly(400, 4.9); // 500 ft above it
+    assert.equal(r.goAround, null, "not for 5 s yet");
+    fly(400, 0.3);
+    // (A fresh read: the asserts above narrowed r.goAround to null.)
+    assert.equal((r as ApproachRecord).goAround?.toga, false);
+    assert.equal(outcomeSoFar(r), "go-around");
+    const d = debriefOf(approachFactsSoFar(r)!);
+    assert.equal(d.headline, "Go-around without TOGA");
+    assert.equal(d.tone, "fair");
+    assert.ok(d.sections.at(-1)!.rows.some((row) => row.label === "Thrust levers" && row.value === "not to TOGA"));
   });
 
   it("started under the gate: nothing to check there, the callouts from the start", () => {
@@ -370,6 +424,23 @@ describe("approach debrief: in words", () => {
   it("a go-around above 1,000 ft: no gate, no callouts", () => {
     const d = debriefOf(facts({ outcome: "go-around", landing: null, gate: null, goAround: { fromFt: 1800, lowestFt: 1790, captured: true } }));
     assert.deepEqual(d.sections.map((x) => x.title), ["The go-around"]);
+  });
+
+  it("an autoland within its limits; one outside them; the AP under 160 ft on a CAT 1 (LIM-22-10, 22-20)", () => {
+    const ap = { lowestFt: 0, capability: "CAT 3 DUAL" as const, landFt: 400, autoland: true, conf: "FULL" as const, windOk: true };
+    const good = debriefOf(facts({ autopilot: ap }));
+    assert.deepEqual(good.sections.find((x) => x.title === "The autopilot")!.rows, [{ label: "Autoland", value: "CAT 3 DUAL", tone: "good" }]);
+    assert.equal(good.headline, "Stable approach");
+    const wind = debriefOf(facts({ autopilot: { ...ap, windOk: false } }));
+    assert.equal(wind.headline, "Autoland outside its limits");
+    assert.equal(wind.tone, "poor");
+    assert.ok(debriefOf(facts({ autopilot: { ...ap, conf: "2" } })).sections.some((x) => x.rows.some((r) => r.label === "Configuration")));
+    assert.equal(debriefOf(facts({ autopilot: { ...ap, capability: "CAT 1" } })).headline, "Autoland outside its limits");
+    const cat1 = debriefOf(facts({ autopilot: { ...ap, autoland: false, capability: "CAT 1", lowestFt: 100, conf: null } }));
+    assert.equal(cat1.headline, "Autopilot under its minimum");
+    assert.equal(cat1.sections.find((x) => x.title === "The autopilot")!.rows[0].value, "100 ft: under 160 ft without CAT 2 or 3");
+    const ok = debriefOf(facts({ autopilot: { ...ap, autoland: false, capability: "CAT 1", lowestFt: 400, conf: null } }));
+    assert.equal(ok.headline, "Stable approach");
   });
 
   it("a crash says why, with the touchdown's figures", () => {

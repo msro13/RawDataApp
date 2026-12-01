@@ -14,7 +14,7 @@ import {
 import { useColorScheme } from "@/components/ui/scheme";
 
 import { recordPractice, useProcedures } from "./stores";
-import { alpha, HOME } from "@/components/flightgame/theme";
+import { alpha, HOME, MONO } from "@/components/flightgame/theme";
 
 type Grade = "correct" | "incorrect";
 
@@ -408,7 +408,7 @@ const styles = StyleSheet.create({
   actionText: {
     fontSize: 15,
     fontWeight: "500",
-    fontFamily: "Menlo",
+    fontFamily: MONO,
   },
   tapHint: {
     fontSize: 13,

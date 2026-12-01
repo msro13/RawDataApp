@@ -24,6 +24,7 @@ PHRASES = {
     "2500": ("Two thousand five hundred.", 0.82),
     "1000": ("One thousand.", 0.82),
     "400": ("Four hundred.", 0.82),
+    "100": ("One hundred.", 0.82),
     "50": ("Fifty.", 0.8),
     "40": ("Forty.", 0.8),
     "30": ("Thirty.", 0.8),

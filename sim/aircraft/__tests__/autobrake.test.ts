@@ -1,7 +1,8 @@
 // The A320's autobrake as the flight game uses it: the AUTO BRK
-// pushbuttons (a press arms a mode, or disarms the armed one), the game's
-// rule that the armed mode brakes after every touchdown (decided 18 Nov
-// 2026, the user), and the DECEL light.
+// pushbuttons (a press arms a mode, or disarms the armed one), the FCOM's
+// rule that it brakes only once the ground spoilers are out (the game's
+// rule of 18 Nov 2026, braking after every touchdown, dropped on 1 Dec
+// 2026), and the DECEL light.
 //
 // Run with: npm run test:sim
 //
@@ -66,45 +67,49 @@ describe("the AUTO BRK pushbuttons", () => {
   });
 });
 
-describe("the game's autobrake: at every touchdown", () => {
-  const stopAfter = (spoilersArmed: boolean, after: number, game: boolean) => {
+describe("the autobrake: only with the ground spoilers (FCOM PRO-NOR-SOP-19 p.565-566)", () => {
+  const stopAfter = (spoilersArmed: boolean, after: number) => {
     const { state, lever } = final(60, spoilersArmed);
-    const trace = fly(P, state, landing(lever, after, game ? { autobrakeAtTouchdown: true } : {}), 40);
+    const trace = fly(P, state, landing(lever, after), 40);
     const td = firstIndex(trace, (p) => p.s.onGround);
     return { trace, td };
   };
 
-  it("brakes without the ground spoilers armed and with the levers above idle, from its delay", () => {
-    const { trace, td } = stopAfter(false, 0.15, true);
+  it("brakes from its delay once the armed ground spoilers extend, the levers at idle", () => {
+    const { trace, td } = stopAfter(true, 0);
     assert.ok(td > 0, "touched down");
+    const out = firstIndex(trace, (p) => p.s.groundSpoilerPos > 0);
     const active = firstIndex(trace, (p) => p.s.autobrakeActive);
-    // From the last touchdown (no flare: it bounces once, and the delay
-    // starts again).
-    let last = active;
-    while (last > 0 && trace[last - 1].s.onGround) last--;
-    const delayS = (active - last) / 60;
+    assert.ok(out >= td && active > out, "spoilers, then the brakes");
+    const delayS = (active - out) / 60;
     assert.ok(Math.abs(delayS - P.brakes!.autobrakeDelayS.LO) < 0.1, `LO after ${delayS.toFixed(2)} s`);
-    assert.equal(trace[active].s.groundSpoilerPos, 0, "no ground spoilers");
-    // It slows the aircraft as the A320's own logic would not.
-    const real = stopAfter(false, 0.15, false);
-    assert.equal(firstIndex(real.trace, (p) => p.s.autobrakeActive), -1, "A320 logic: no spoilers, no autobrake");
-    const at = td + 20 * 60;
-    assert.ok(casKt(trace[at].s) < casKt(real.trace[at].s) - 20, `${casKt(trace[at].s)} vs ${casKt(real.trace[at].s)} kt`);
   });
 
-  it("disarms with the levers at FLX/MCT or TOGA on the ground (a touch and go)", () => {
-    const { trace, td } = stopAfter(true, 1, true);
+  it("no ground spoilers, no autobrake: not armed and no reverse", () => {
+    const { trace, td } = stopAfter(false, 0);
     assert.ok(td > 0);
-    const later = trace[td + 6 * 60].s;
-    assert.equal(later.autobrake, "OFF");
-    assert.equal(later.autobrakeActive, false);
+    assert.equal(firstIndex(trace, (p) => p.s.groundSpoilerPos > 0), -1, "no ground spoilers");
+    assert.equal(firstIndex(trace, (p) => p.s.autobrakeActive), -1, "no autobrake");
   });
 
-  it("the A320's own logic is unchanged without the game's rule", () => {
-    // Spoilers armed and the levers at idle: braking from the spoilers'
-    // extension, as before.
-    const { trace } = stopAfter(true, 0, false);
-    assert.ok(firstIndex(trace, (p) => p.s.autobrakeActive) > 0);
+  it("armed but a lever above idle: the extension is inhibited, and so is the autobrake", () => {
+    const { trace, td } = stopAfter(true, 0.15);
+    assert.ok(td > 0);
+    assert.equal(firstIndex(trace, (p) => p.s.groundSpoilerPos > 0), -1, "inhibited above idle");
+    assert.equal(firstIndex(trace, (p) => p.s.autobrakeActive), -1);
+  });
+
+  it("not armed: reverse selection extends them, and the autobrake then brakes", () => {
+    const { state, lever } = final(60, false);
+    const trace = fly(
+      P,
+      state,
+      (t, s) => ({ ...landing(lever, 0)(t, s), thrust: s.onGround ? -1 : radioHeightOr(P, s, 0) <= 20 ? 0 : lever }),
+      40
+    );
+    const out = firstIndex(trace, (p) => p.s.groundSpoilerPos > 0);
+    assert.ok(out > 0, "extended at reverse selection");
+    assert.ok(firstIndex(trace, (p) => p.s.autobrakeActive) > out, "then the autobrake");
   });
 });
 

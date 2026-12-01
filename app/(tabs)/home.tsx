@@ -119,20 +119,20 @@ export default function HomeTab() {
         <Tile
           icon="quiz"
           look={HOME_CARD.taskSharing}
-          title="Task Sharing"
+          title="Quiz"
           detail={bestQuiz === null ? `${QUIZ_LENGTH} questions on who does what` : `${QUIZ_LENGTH} questions · Best ${bestQuiz}%`}
           onPress={() => router.push("/tasksharing/quiz")}
         />
         <Tile
           icon="bar-chart"
           look={HOME_CARD.statistics}
-          title="Statistics"
+          title="Logbook"
           detail={
             landings.best === null
-              ? "Every landing, scored"
+              ? "Every approach, landing and drill"
               : `${count(landings.count, "landing", "landings")} · Best ${landings.best}`
           }
-          onPress={() => router.push("/statistics")}
+          onPress={() => router.navigate("/approach")}
         />
       </Tiles>
       <Tiles>
@@ -171,17 +171,6 @@ export default function HomeTab() {
         />
       </Card>
 
-      <SectionLabel>Testing</SectionLabel>
-      <Card>
-        <Row
-          first
-          icon="favorite"
-          tint={HOME.red}
-          title="Tell us what to improve"
-          detail="A few questions; your answers decide what comes next"
-          onPress={() => router.navigate("/feedback")}
-        />
-      </Card>
     </DetentSheet>
   );
 }

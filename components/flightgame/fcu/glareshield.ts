@@ -15,15 +15,28 @@
 // the altitude and V/S half on the right, as the halves of the real one lie
 // either side of the middle.
 //
-// Pure geometry, in design units: the whole panel is GS_W across and GS_H
-// high. Tested in components/__tests__/glareshield.test.ts.
+// Either side of it (decided 1 Dec 2026, the user: the FD pushbutton on the
+// glareshield, as the EFIS control panels sit either side of the FCU): a
+// column each, MASTER WARN over FD1 and LS on the left, MASTER CAUT over
+// FD2 and LS on the right, so the FDs and the attention getters are a tap
+// away on every page (the TCAS drill's BOTH FDs OFF); on the aircraft each
+// pilot has both lights, the game one each to fit a phone.
+//
+// Pure geometry, in design units: the FCU is GS_W across and GS_H high,
+// with END more each side for the columns. Tested in
+// components/__tests__/glareshield.test.ts.
 
 export const GS_W = 1000;
 export const GS_H = 208;
+export const END = 110;
 
 export type GsPart = "all" | "left" | "right";
 export type GsKnob = "SPD" | "HDG" | "ALT" | "VS";
-export type GsButton = "SPD_MACH" | "TRK_FPA" | "LOC" | "AP1" | "AP2" | "ATHR" | "EXPED" | "APPR" | "METRIC";
+// The ends' pushbuttons and lights.
+export type GsEnd = "MASTER_WARN" | "MASTER_CAUT" | "FD1" | "FD2" | "LS1" | "LS2";
+export type GsButton = "SPD_MACH" | "TRK_FPA" | "LOC" | "AP1" | "AP2" | "ATHR" | "EXPED" | "APPR" | "METRIC" | GsEnd;
+export const END_BUTTONS: readonly GsEnd[] = ["MASTER_WARN", "MASTER_CAUT", "FD1", "FD2", "LS1", "LS2"];
+export const isEnd = (b: GsButton): b is GsEnd => (END_BUTTONS as readonly string[]).includes(b);
 export type Rect = { x: number; y: number; w: number; h: number };
 export type Slop = { top: number; bottom: number; left: number; right: number };
 
@@ -64,9 +77,9 @@ export const SECTION = {
 
 // Each part's span of the whole panel's units.
 export const PART: Record<GsPart, { x0: number; x1: number }> = {
-  all: { x0: 0, x1: GS_W },
-  left: { x0: 0, x1: SECTION.MID.x1 + 10 },
-  right: { x0: SECTION.ALT.x0 - 10, x1: GS_W },
+  all: { x0: -END, x1: GS_W + END },
+  left: { x0: -END, x1: SECTION.MID.x1 + 10 },
+  right: { x0: SECTION.ALT.x0 - 10, x1: GS_W + END },
 };
 
 export const partWidth = (part: GsPart) => PART[part].x1 - PART[part].x0;
@@ -98,6 +111,13 @@ export const BUTTONS: Record<GsButton, { cx: number; cy: number; round?: boolean
   METRIC: { cx: SECTION.ALT.x0 + 120, cy: ROW.upper.cy, round: true },
   EXPED: { cx: mid(SECTION.ALT), cy: ROW.lower.cy },
   APPR: { cx: mid(SECTION.VS), cy: ROW.lower.cy },
+  // The ends: the lights level with the windows, FD and LS under them.
+  MASTER_WARN: { cx: -END / 2, cy: ROW.win.y + ROW.win.h / 2 },
+  FD1: { cx: -END / 2, cy: ROW.upper.cy },
+  LS1: { cx: -END / 2, cy: ROW.lower.cy },
+  MASTER_CAUT: { cx: GS_W + END / 2, cy: ROW.win.y + ROW.win.h / 2 },
+  FD2: { cx: GS_W + END / 2, cy: ROW.upper.cy },
+  LS2: { cx: GS_W + END / 2, cy: ROW.lower.cy },
 };
 
 // The legends beside the round pushbuttons (SPD MACH, METRIC ALT), and the
@@ -126,9 +146,9 @@ export const PART_KNOBS: Record<GsPart, GsKnob[]> = {
   right: ["ALT", "VS"],
 };
 export const PART_BUTTONS: Record<GsPart, GsButton[]> = {
-  all: ["SPD_MACH", "TRK_FPA", "LOC", "AP1", "AP2", "ATHR", "METRIC", "EXPED", "APPR"],
-  left: ["SPD_MACH", "TRK_FPA", "LOC", "AP1", "AP2", "ATHR"],
-  right: ["METRIC", "EXPED", "APPR"],
+  all: ["MASTER_WARN", "FD1", "LS1", "SPD_MACH", "TRK_FPA", "LOC", "AP1", "AP2", "ATHR", "METRIC", "EXPED", "APPR", "MASTER_CAUT", "FD2", "LS2"],
+  left: ["MASTER_WARN", "FD1", "LS1", "SPD_MACH", "TRK_FPA", "LOC", "AP1", "AP2", "ATHR"],
+  right: ["METRIC", "EXPED", "APPR", "MASTER_CAUT", "FD2", "LS2"],
 };
 
 // Every control's rectangle in a part: the windows (the knobs), the
@@ -182,8 +202,9 @@ export function gsScale(part: GsPart, maxW: number, maxH: number, cap: number): 
 export const stripHeight = (s: number) => (s > 0 ? Math.ceil(GS_H * s + STRIP_PAD.top + STRIP_PAD.bottom) : 0);
 
 // The largest scales, a phone's and an iPad's (on a 430 pt phone in
-// portrait the glareshield's level part allows about 0.31: the FCU 314 pt
-// across, its strip 79 pt high; in landscape it is a little larger). The
+// portrait the glareshield's level part allows about 0.31 for the FCU
+// alone, about 0.26 with its ends since 1 Dec 2026; in landscape a little
+// larger). The
 // strip's height at most this share of the screen's.
 export const GS_CAP = { phone: 0.35, tablet: 0.56 };
 export const GS_MAX_SHARE = { portrait: 0.115, landscape: 0.19 };

@@ -29,7 +29,7 @@ import { DRILLS, drillPlan, surprisePlan } from "../catalog";
 import { failureAlerted } from "../engine";
 import { ALIM_FT, placeIntruder, TCAS_LEAD_S } from "../tcas";
 import type { CalloutId } from "../types";
-import { fly, type Crew, type CrewView } from "./fly";
+import { approachCrew, fly, type Crew, type CrewView } from "./fly";
 
 const drill = DRILLS.TCAS_RA;
 const start = drill.start;
@@ -236,6 +236,25 @@ describe("the TCAS drill", () => {
 });
 
 describe("a surprise TCAS", () => {
+  it("is drawn where the start joins the localizer far enough out, not by the start's distance (an intercept joins closer in)", () => {
+    // 7.4 NM with a 60° intercept joins at about 5.5 NM: never a TCAS.
+    for (let seed = 1; seed <= 100; seed++) assert.notEqual(surprisePlan({ distNm: 7.4, angleDeg: 60, side: "R" }, seed)?.id, "TCAS_RA");
+    assert.ok(Array.from({ length: 100 }, (_, i) => surprisePlan({ distNm: 12, angleDeg: 30, side: "R" }, i + 1)?.id).includes("TCAS_RA"));
+  });
+
+  it("comes on a hand-flown approach from an intercept, as on the screen (uncoupled), and the AP is 'not engaged'", () => {
+    const st = { distNm: 12, angleDeg: 30, side: "R" as const };
+    const seed = Array.from({ length: 100 }, (_, i) => i + 1).find((k) => surprisePlan(st, k)?.id === "TCAS_RA")!;
+    const plan = surprisePlan(st, seed)!;
+    const f = fly(st, plan, approachCrew(st, { track: true }), 420, seed, true);
+    assert.equal(f.samples[0].s.flapsLever < 4 && !f.world.af.af.ap1, true, "hand flown");
+    const tc = f.run!.tcas!;
+    assert.ok(tc.taT !== null, "the TA came");
+    assert.ok(tc.raT !== null, "then the RA");
+    const ap = failureReport(f.run!)!.items.find((i) => /AP/.test(i.label))!;
+    assert.equal(ap.value, "not engaged");
+  });
+
   it("is drawn on a start far enough out, never on a short final", () => {
     let tcas = 0;
     for (let seed = 1; seed <= 200; seed++) {

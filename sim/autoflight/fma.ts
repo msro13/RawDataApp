@@ -3,6 +3,7 @@
 import type { AircraftState } from "../aircraft/state";
 import { M_TO_FT } from "../units";
 import { altArmed } from "./autoflight";
+import { capabilityLines } from "./capability";
 import type { AutoflightState, PerfData } from "./types";
 
 export type Fma = {
@@ -12,6 +13,12 @@ export type Fma = {
   verticalArmed: string[];
   lateral: string;
   lateralArmed: string[];
+  // LAND, FLARE and ROLL OUT, across the vertical and lateral columns.
+  common?: string;
+  // The fourth column: the landing capability ("CAT 3", "DUAL"), and the
+  // approach phase's minimum in its third row ("BARO", "205").
+  capability: string[];
+  minimum: { label: "BARO" | "RADIO"; value: string } | null;
   ap: string; // "AP1", "AP2", "AP1+2"
   fd: string; // "1 FD 2", "1 FD -", "- FD 2"
   athr: string; // "A/THR"
@@ -41,13 +48,18 @@ export function fma(af: AutoflightState, s: AircraftState, perf: PerfData): Fma 
   ];
   const ap = af.ap1 && af.ap2 ? "AP1+2" : af.ap1 ? "AP1" : af.ap2 ? "AP2" : "";
   const fd = af.fd1 || af.fd2 ? `${af.fd1 ? "1" : "-"} FD ${af.fd2 ? "2" : "-"}` : "";
+  const common = af.vertical !== null && af.vertical === af.lateral && ["LAND", "FLARE", "ROLL OUT"].includes(af.vertical) ? af.vertical : undefined;
   return {
     thrust,
     ...(af.lvrClb ? { thrustMessage: "LVR CLB" } : {}),
-    vertical,
+    vertical: common ? "" : vertical,
     verticalArmed,
-    lateral: af.lateral ?? "",
+    lateral: common ? "" : (af.lateral ?? ""),
     lateralArmed: af.locArmed ? ["LOC"] : [],
+    ...(common ? { common } : {}),
+    capability: capabilityLines(af.capability),
+    minimum:
+      af.phase === "APPROACH" && perf.minimum ? { label: perf.minimum.ref, value: String(Math.round(perf.minimum.ft)) } : null,
     ap,
     fd,
     athr: af.athr === "OFF" ? "" : "A/THR",

@@ -1,12 +1,12 @@
 import React from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 
 import { bestByFailure } from "@/components/flightgame/failures/history";
 import { failureHistoryStore } from "@/components/flightgame/failures/historyStore";
 import { HOME, SPACING } from "@/components/flightgame/theme";
 import { Card, Row, SectionLabel } from "@/components/tester/Cards";
-import Sheet from "@/components/tester/Sheet";
+import Sheet, { DoneButton } from "@/components/tester/Sheet";
 import { DRILLS } from "@/sim/failures/catalog";
 import { FAILURE_IDS, type FailureId } from "@/sim/failures/types";
 
@@ -22,11 +22,7 @@ const ICON: Record<FailureId, "air" | "radar" | "flight"> = { WINDSHEAR: "air", 
 export default function MemoryItemsScreen() {
   const router = useRouter();
   const best = bestByFailure(failureHistoryStore.use() ?? []);
-  const done = (
-    <Pressable onPress={() => router.back()} hitSlop={10} accessibilityRole="button" style={styles.done}>
-      <Text style={styles.doneText}>Done</Text>
-    </Pressable>
-  );
+  const done = <DoneButton onPress={() => router.back()} />;
   return (
     <View style={styles.fill}>
       <Sheet title="Memory items" modal right={done}>
@@ -64,16 +60,6 @@ export default function MemoryItemsScreen() {
 const styles = StyleSheet.create({
   fill: {
     flex: 1,
-  },
-  done: {
-    minHeight: 44,
-    justifyContent: "center",
-    paddingHorizontal: SPACING.sm,
-  },
-  doneText: {
-    color: HOME.accent,
-    fontSize: 17,
-    fontWeight: "600",
   },
   intro: {
     color: HOME.text2,

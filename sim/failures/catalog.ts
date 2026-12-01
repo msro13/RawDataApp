@@ -3,7 +3,7 @@
 // QRH pages), the callout chip, the drill's start (Home's Memory items) and
 // where a surprise puts them on the chosen approach (the setup screen).
 // The times and points are the game's estimates.
-import type { GameStart } from "../headless/scenarios";
+import { gameStartPlan, type GameStart } from "../headless/scenarios";
 import { type RunwayILS } from "../world/ils";
 import { GAME_ILS } from "../world/runways";
 import { MICROBURST_LAMBDA, MICROBURST_LAMBDA_LIGHT, microburstOnFinal } from "../world/microburst";
@@ -22,7 +22,8 @@ export type Drill = {
   coreNm: number; // the microburst's core, from the threshold (the windshear drills)
   // The drill starts coupled on the ILS: AP1, both FDs, the A/THR active
   // with the levers in CL, LOC and G/S engaged (decided 18 Nov 2026, the
-  // user: the TCAS and unreliable-speed drills).
+  // user, for the TCAS drill; the unreliable-speed drill it was also meant
+  // for is not built).
   coupled?: boolean;
   callout: CalloutId; // the one to tap
   distractors: [CalloutId, CalloutId];
@@ -473,7 +474,10 @@ export function surprisePlan(start: GameStart, seed: number, ils: RunwayILS = GA
   const fits: FailureId[] = [];
   if (start.distNm >= coreNm + PREDICTIVE_LEAD_NM) fits.push("WS_AHEAD");
   if (start.distNm >= coreNm + REACTIVE_LEAD_NM) fits.push("WINDSHEAR");
-  if (start.distNm >= TCAS_CPA_NM[1] + TCAS_LEAD_NM) fits.push("TCAS_RA");
+  // The TCAS's traffic meets the aircraft once it is established: from
+  // where it joins the localizer (an intercept joins closer in than its
+  // start; until 1 Dec 2026 the start's distance was taken).
+  if (gameStartPlan(start).joinNm >= TCAS_CPA_NM[1] + TCAS_LEAD_NM) fits.push("TCAS_RA");
   if (fits.length === 0) return null;
   const id = fits[Math.floor(r() * fits.length)];
   if (id === "TCAS_RA") return { id, seed, microburst: null, predictive: false, escalates: true, traffic: trafficPlanOf(r) };

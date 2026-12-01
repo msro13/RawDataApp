@@ -223,6 +223,9 @@ function Knob<T>({ size: d, title, positions, angles, value, label, onChange, ro
       })}
       <Pressable
         onPress={() => set(positions[(at + 1) % positions.length])}
+        // At least 44 pt to touch, whatever the knob's drawn size (1 Dec
+        // 2026, the design critique's batch C, finding 3).
+        hitSlop={Math.max(0, Math.ceil((MIN_TOUCH - d) / 2))}
         accessibilityRole="adjustable"
         accessibilityLabel={`${title}: ${label(value)}`}
         style={{ position: "absolute", left: o.x - d / 2, top: o.y - d / 2, width: d, height: d, borderRadius: d / 2 }}
@@ -234,6 +237,9 @@ function Knob<T>({ size: d, title, positions, angles, value, label, onChange, ro
     </View>
   );
 }
+
+// The least a control is to touch, points.
+const MIN_TOUCH = 44;
 
 // An EFIS pushbutton: a black face, three bars (light green when on) over
 // its legend.

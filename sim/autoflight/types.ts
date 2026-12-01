@@ -12,9 +12,14 @@ export type VerticalMode =
   | "V/S"
   | "FPA"
   | "G/S*"
-  | "G/S";
+  | "G/S"
+  // The landing modes, common to both columns (FCOM PRO-NOR-SRP-01-70):
+  // LAND from 400 ft RA, FLARE from 50–40 ft, ROLL OUT on the runway.
+  | LandingMode;
 
-export type LateralMode = "RWY" | "RWY TRK" | "HDG" | "TRK" | "LOC*" | "LOC" | "GA TRK";
+export type LandingMode = "LAND" | "FLARE" | "ROLL OUT";
+
+export type LateralMode = "RWY" | "RWY TRK" | "HDG" | "TRK" | "LOC*" | "LOC" | "GA TRK" | LandingMode;
 
 export type ThrustMode =
   | "MAN TOGA"
@@ -23,6 +28,7 @@ export type ThrustMode =
   | "MAN THR"
   | "THR CLB"
   | "THR IDLE"
+  | "IDLE" // in an autoland's flare, about 30 ft RA (PRO-NOR-SRP-01-70 p.678)
   | "SPEED"
   | "MACH"
   | "A.FLOOR"
@@ -37,6 +43,10 @@ export type FlightPhase =
   | "DESCENT"
   | "APPROACH"
   | "GO AROUND";
+
+// The landing capability each FMGC computes in the approach (FCOM
+// PRO-NOR-SRP-01-70 p.688), shown in the FMA's fourth column.
+export type Capability = "CAT 1" | "CAT 2" | "CAT 3 SINGLE" | "CAT 3 DUAL";
 
 // ARMED: the levers are beyond the CL detent (manual thrust, A/THR blue).
 export type AthrState = "OFF" | "ARMED" | "ACTIVE";
@@ -76,6 +86,10 @@ export type PerfData = {
   // the runway's course. The ground speed mini takes its headwind along
   // the runway. None entered: no wind.
   approachWind?: { fromDeg: number; speedKt: number };
+  // PERF APPR's minimum: a CAT I's DA in the BARO field, a CAT II or III's
+  // DH in the RADIO field (FCTM NO-120 p.171); the FMA shows it in the
+  // approach phase. None entered: none shown.
+  minimum?: { ref: "BARO" | "RADIO"; ft: number };
 };
 
 export type AutoflightState = {
@@ -102,4 +116,13 @@ export type AutoflightState = {
   // Approach phase below 700 ft RA: VAPP and the tower's headwind as they
   // were there; new PERF APPR entries no longer count (FCOM DSC-22_30).
   apprMemo: { vappKt: number; towerHeadwindKt: number } | null;
+  // The A/THR was disconnected by a pushbutton since the last step (the
+  // instinctive disconnect, or the FCU's A/THR): it cancels TOGA LK.
+  athrDisc?: boolean;
+  // The landing capability with APPR armed or engaged (sim/autoflight/
+  // capability.ts); absent: none shown.
+  capability?: Capability | null;
+  // Triple clicks so far (a capability downgrade, a mode reversion: FCOM
+  // DSC-31-10); the warning computer sounds one for each increase.
+  clickN?: number;
 };

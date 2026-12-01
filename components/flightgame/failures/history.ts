@@ -44,6 +44,8 @@ function parseReport(o: unknown): FailureReport | null {
   const items = r.items.map(parseItem).filter((i): i is ReportItem => i !== null);
   return {
     failure: r.failure,
+    // Recorded before 1 Dec 2026, a caution's report had only its title.
+    ...(r.variant === "caution" || r.title === "WINDSHEAR AHEAD (caution)" ? { variant: "caution" as const } : {}),
     title: isText(r.title) ? r.title : r.failure,
     score: r.score,
     grade: r.grade,
@@ -88,12 +90,26 @@ export function newFailureEntry(e: Omit<FailureEntry, "id" | "at">, now = new Da
 
 export const withFailure = (h: FailureEntry[], e: FailureEntry) => [...h, e].slice(-FAILURE_HISTORY_MAX);
 
-// Each drill's best score so far, for the drill list.
-export function bestByFailure(h: readonly FailureEntry[]): Partial<Record<FailureId, number>> {
+// Each drill's best score so far, for the drill list: flown as drills, the
+// warning's (W/S AHEAD's caution scores its precautions on their own; a
+// surprise came unannounced). Until 1 Dec 2026 every run counted, and an
+// easy caution kept a warning's run from a new best.
+export function bestByFailure(h: readonly FailureEntry[], mode: FailureMode = "drill"): Partial<Record<FailureId, number>> {
   const out: Partial<Record<FailureId, number>> = {};
   for (const e of h) {
+    if (e.mode !== mode || e.report.variant === "caution") continue;
     const id = e.report.failure;
     out[id] = Math.max(out[id] ?? 0, e.report.score);
   }
   return out;
+}
+
+// The best before a report of the same kind: its failure, the caution or
+// the warning, a drill or a surprise; null for the first.
+export function bestLike(h: readonly FailureEntry[], r: FailureReport, mode: FailureMode): number | null {
+  let best: number | null = null;
+  for (const e of h) {
+    if (e.mode === mode && e.report.failure === r.failure && e.report.variant === r.variant) best = Math.max(best ?? 0, e.report.score);
+  }
+  return best;
 }

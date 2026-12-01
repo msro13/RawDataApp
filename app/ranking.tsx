@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 
 import { useAccount } from "@/components/account/useAccount";
@@ -10,7 +10,7 @@ import { bestRanked, formatG, ordinal, standingOf, type RankingEntry } from "@/c
 import { standingStore } from "@/components/ranking/standing";
 import { syncRanking, useSyncError } from "@/components/ranking/sync";
 import { Card, Row, SectionLabel } from "@/components/tester/Cards";
-import Sheet from "@/components/tester/Sheet";
+import Sheet, { DoneButton } from "@/components/tester/Sheet";
 import { useTesterProfile } from "@/components/tester/store";
 
 const MEDAL = [HOME.gold, HOME.silver, HOME.bronze];
@@ -80,11 +80,7 @@ export default function RankingScreen() {
     }, [load])
   );
 
-  const done = (
-    <Pressable onPress={() => router.back()} hitSlop={10} accessibilityRole="button" style={styles.done}>
-      <Text style={styles.doneText}>Done</Text>
-    </Pressable>
-  );
+  const done = <DoneButton onPress={() => router.back()} />;
   const flyChallenge = () => router.push({ pathname: "/flightgame/play", params: { mode: "landing" } });
   const me = board?.me ?? null;
   const meShown = !!me && board!.entries.some((e) => e.me);
@@ -200,16 +196,6 @@ export default function RankingScreen() {
 const styles = StyleSheet.create({
   fill: {
     flex: 1,
-  },
-  done: {
-    minHeight: 44,
-    justifyContent: "center",
-    paddingHorizontal: SPACING.sm,
-  },
-  doneText: {
-    color: HOME.accent,
-    fontSize: 17,
-    fontWeight: "600",
   },
   lead: {
     color: HOME.text2,

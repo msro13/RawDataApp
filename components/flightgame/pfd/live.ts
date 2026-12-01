@@ -8,34 +8,10 @@
 import { Platform, type ViewStyle } from "react-native";
 import type { SharedValue } from "react-native-reanimated";
 
+import { NO_RA, NO_EYE, type PfdLive } from "./liveData";
 import type { PFDData } from "./PFD";
 
-export type PfdLive = {
-  pitchDeg: number;
-  bankDeg: number;
-  // Not wrapped to 0–360, so the heading scales move on through north
-  // (see unwrapDeg); the scales label it modulo 360.
-  headingDeg: number;
-  iasKt: number;
-  altFt: number;
-  vsFpm: number;
-  fpaDeg: number;
-  driftDeg: number;
-  fdPitchDeg: number; // flight director orders, 0 when the bars are off
-  fdBankDeg: number;
-  // Where the aircraft is, m north and east: the ND's map moves with it.
-  northM: number;
-  eastM: number;
-  // Radio height, ft (the rising ground, the altitude scale's ground
-  // reference); NO_RA when there is none.
-  raFt: number;
-  // The pilots' eyes above the runway, ft (the windshield's view); NO_EYE
-  // when the profile does not place them.
-  eyeFt: number;
-};
-
-export const NO_RA = 8192;
-export const NO_EYE = -1;
+export { NO_EYE, NO_RA, type PfdLive } from "./liveData";
 
 export type PfdLiveValue = SharedValue<PfdLive>;
 
@@ -51,6 +27,9 @@ export function liveOf(d: PFDData): PfdLive {
     driftDeg: d.driftDeg ?? 0,
     fdPitchDeg: d.fdPitchDeg ?? 0,
     fdBankDeg: d.fdBankDeg ?? 0,
+    fpdFpaDeg: d.fpdFpaDeg ?? 0,
+    fpdBankDeg: d.fpdBankDeg ?? 0,
+    fdYaw: d.fdYaw ?? 0,
     northM: 0,
     eastM: 0,
     raFt: d.raFt ?? NO_RA,

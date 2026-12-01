@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef } from "react";
 import { AppState, Platform } from "react-native";
 
 import { AURAL_INIT, auralStep, type AuralState, type Phrase } from "@/sim/aircraft/aural";
+import type { FwcSounds } from "@/sim/aircraft/fwc";
 import type { AircraftProfile } from "@/sim/aircraft/profile";
 import type { AircraftState } from "@/sim/aircraft/state";
 
@@ -49,17 +50,22 @@ export function useGameSound(p: AircraftProfile, muted: boolean) {
     if (phrases.length > 0) extraRef.current.push(...phrases);
   }, []);
 
+  // autoland: the AP in FLARE or ROLL OUT (RETARD at 10 ft). attention:
+  // the warning computer's sounds since the last update (sim/aircraft/
+  // fwc.ts), its repetitive chime in place of the callouts' computer's.
   const update = useCallback(
-    (s: AircraftState, dt: number) => {
+    (s: AircraftState, dt: number, autoland = false, attention?: FwcSounds) => {
       const sound = soundRef.current;
       const extra = extraRef.current;
       extraRef.current = [];
       if (!sound) return;
-      const out = auralStep(p, s, auralRef.current, dt);
+      const out = auralStep(p, s, auralRef.current, dt, undefined, undefined, autoland);
       auralRef.current = out.state;
       const events = prevRef.current ? soundEvents(prevRef.current, s) : {};
       prevRef.current = s;
-      sound.update(mixFor(p, s), [...extra.map((phrase) => ({ phrase })), ...out.say], out.crc, out.overspeed, events);
+      const crc = attention ? attention.crc : out.crc || out.overspeed;
+      sound.update(mixFor(p, s), [...extra.map((phrase) => ({ phrase })), ...out.say], crc, false, events);
+      if (attention) sound.attention(attention);
     },
     [p]
   );
@@ -78,8 +84,5 @@ export function useGameSound(p: AircraftProfile, muted: boolean) {
     sound.beep(go);
   }, []);
 
-  // The autopilot disconnected (the game's AP1 or AP2 going off).
-  const cavalry = useCallback(() => soundRef.current?.cavalry(), []);
-
-  return { update, say, reset, beep, cavalry };
+  return { update, say, reset, beep };
 }

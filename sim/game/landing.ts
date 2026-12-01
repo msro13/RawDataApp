@@ -1,5 +1,6 @@
 // The landing game (decided 15 Nov 2026, the user: a purely entertaining
-// mode, just a game): 400 ft on the ILS 09 (2 NM until 17 Nov 2026, when
+// mode, just a game): 400 ft on the game's ILS (Malé's runway 36 since 21
+// Nov 2026; 2 NM until 17 Nov 2026, when
 // the user chose 400 ft), calm and clear, in CONF FULL
 // with the gear down and the autothrust holding VAPP; the player flies the
 // stick, retards at RETARD and lands. 8 s after the touchdown (5 s until
@@ -21,7 +22,7 @@ import { tasToCas } from "../world/atmosphere";
 import { groundElevAt, runwayFrame, type RunwayILS } from "../world/ils";
 import { GAME_ILS } from "../world/runways";
 import { CALM } from "../world/wind";
-import { beyond, gradeOf, scoreOf, signed, verdict, type ReportItem } from "./score";
+import { beyond, gradeOf, scoreOf, signed, sinkItem, verdict, type ReportItem } from "./score";
 
 // 1.142 NM out the radio altimeter reads 400 ft (the CG is 11 ft higher).
 // The 400 callout is not said: it is said coming down into 400–410 ft.
@@ -55,6 +56,12 @@ export type Touchdown = {
   floatS: number | null; // from 50 ft RA to the touchdown
   leversIdle: boolean;
   crashed: boolean;
+  // The ground spoilers armed as the wheels touched (absent: recorded
+  // before 1 Dec 2026).
+  spoilersArmed?: boolean;
+  // An autopilot engaged as the wheels touched: an autoland (absent:
+  // recorded before 1 Dec 2026, or no AP).
+  ap?: boolean;
 };
 
 export type LandingRecord = {
@@ -66,6 +73,10 @@ export type LandingRecord = {
   bounced: boolean;
   tailStrike: boolean;
   crashed: boolean;
+  // The ground spoilers came out after the touchdown: armed, with the
+  // levers at idle, or with reverse selected (FCOM PRO-NOR-SOP-19 p.565-566);
+  // without them, no autobrake. The PM calls "NO SPOILER" (SOP-90 p.587).
+  spoilersOut: boolean;
 };
 
 export const RECORD_INIT: LandingRecord = {
@@ -77,6 +88,7 @@ export const RECORD_INIT: LandingRecord = {
   bounced: false,
   tailStrike: false,
   crashed: false,
+  spoilersOut: false,
 };
 
 const PEAK_G_S = 2;
@@ -86,7 +98,7 @@ export function recordStep(
   prev: AircraftState,
   s: AircraftState,
   dt: number,
-  c: { p: AircraftProfile; vappKt: number; ils?: RunwayILS }
+  c: { p: AircraftProfile; vappKt: number; ils?: RunwayILS; ap?: boolean }
 ): LandingRecord {
   const ils = c.ils ?? GAME_ILS;
   const t = r.t + dt;
@@ -106,6 +118,8 @@ export function recordStep(
         floatS: next.at50 === null ? null : t - next.at50,
         leversIdle: s.thrustCmd <= c.p.idleLeverMax,
         crashed: s.crashed,
+        spoilersArmed: s.spoilersArmed,
+        ...(c.ap ? { ap: true } : {}),
       };
       next.tdT = t;
     }
@@ -116,6 +130,7 @@ export function recordStep(
     next.peakG = Math.max(r.peakG, 1 + (s.gear.vz - prev.gear.vz) / dt / PHYS.g);
   }
   if (prev.onGround && !s.onGround && !s.crashed) next.bounced = true;
+  if (s.groundSpoilerPos >= 1) next.spoilersOut = true;
   return next;
 }
 
@@ -129,7 +144,8 @@ export const reportDue = (r: LandingRecord) => r.tdT !== null && r.t - r.tdT >= 
 // wheels on the runway (past the threshold, on its length, within its
 // width as the windshield draws it: components/flightgame/outside/scene.ts,
 // RWY_LEN and RWY_HALF), and flown until its report (left sooner, the
-// peak and a bounce may not be in yet).
+// peak and a bounce may not be in yet); and landed by hand: an autoland
+// (an AP engaged at the touchdown) does not count (since 1 Dec 2026).
 export const RANKED_RUNWAY = { lengthM: 3000, halfWidthM: 45 };
 
 export type RankingCheck = { g: number; why: null } | { g: null; why: string };
@@ -139,6 +155,7 @@ export function rankingCheck(r: LandingRecord): RankingCheck {
   const no = (why: string): RankingCheck => ({ g: null, why });
   if (!td) return no("no touchdown");
   if (td.crashed || r.crashed) return no("a crash");
+  if (td.ap) return no("an autoland");
   if (r.bounced) return no("it bounced");
   if (r.tailStrike) return no("a tail strike");
   if (td.distM < 0) return no("short of the runway");
@@ -166,12 +183,7 @@ export function landingReport(r: LandingRecord): LandingReport | null {
   const sink = td.sinkFpm;
   const dv = td.casKt - td.vappKt;
   const items: ReportItem[] = [
-    {
-      label: "Sink rate",
-      value: `${Math.round(sink)} fpm`,
-      verdict: verdict(sink, [0, 240], [0, 400]),
-      lost: beyond(sink, 0, 240, 40 / 360, 40),
-    },
+    sinkItem(sink),
     {
       label: "Load factor",
       value: `${r.peakG.toFixed(2)} g`,
@@ -221,6 +233,15 @@ export function landingReport(r: LandingRecord): LandingReport | null {
       lost: td.leversIdle ? 0 : 5,
     },
   ];
+  // The ground spoilers (recorded since 1 Dec 2026): out, or NO SPOILER
+  // and so no autobrake.
+  if (td.spoilersArmed !== undefined && !td.crashed && !r.crashed) {
+    items.push(
+      r.spoilersOut
+        ? { label: "Ground spoilers", value: "extended", verdict: "good", lost: 0 }
+        : { label: "Ground spoilers", value: td.spoilersArmed ? "NO SPOILER" : "NO SPOILER (not armed)", verdict: "poor", lost: 5 }
+    );
+  }
   if (r.bounced) items.push({ label: "Bounce", value: "bounced", verdict: "poor", lost: 15 });
   if (r.tailStrike) items.push({ label: "Tail strike", value: "tail strike", verdict: "poor", lost: 25 });
   const crashed = td.crashed || r.crashed;

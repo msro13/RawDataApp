@@ -108,7 +108,7 @@ export function serializeChoices(c: SetupChoices): string {
   });
 }
 
-// The game's route parameters for a start (FlightGameScreen's parseStart).
+// The game's route parameters for a start (parseStartParams reads them).
 export const startParams = (c: SetupChoices) => ({
   dist: String(c.dist),
   angle: String(c.angle),
@@ -119,3 +119,23 @@ export const startParams = (c: SetupChoices) => ({
   sens: c.sens,
   ...(c.surprise ? { fail: "surprise" } : {}),
 });
+
+// The start the game's route parameters give (startParams writes them; a
+// launch without a distance flies the game's default start). Moved here
+// from the game's screen on 1 Dec 2026, so the round trip is tested.
+const TURBULENCES: Turbulence[] = ["NONE", "LIGHT", "MODERATE"];
+const clampTo = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+export function parseStartParams(p: { dist?: string; angle?: string; side?: string; wind?: string; turb?: string }): GameStart | undefined {
+  if (p.dist === undefined) return undefined;
+  const num = (v: string | undefined, lo: number, hi: number, fallback: number) => {
+    const x = Number(v);
+    return v !== undefined && v !== "" && Number.isFinite(x) ? clampTo(x, lo, hi) : fallback;
+  };
+  const turbulence = TURBULENCES.find((t) => t === p.turb) ?? "NONE";
+  return {
+    distNm: num(p.dist, 2, 20, 10),
+    angleDeg: num(p.angle, 0, 90, 0),
+    side: p.side === "L" ? "L" : "R",
+    wind: parseWindText(p.wind, turbulence) ?? { fromDeg: 0, speedKt: 0, turbulence },
+  };
+}
