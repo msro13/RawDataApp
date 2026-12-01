@@ -68,6 +68,8 @@ export type AutoflightOutput = {
   af: AutoflightState;
   ap?: { nz: number; rollRate: number }; // autopilot orders
   athr?: number; // autothrust demand, fraction of TOGA
+  // The A/THR disconnected this step: TOGA LK ends (Inputs.athrOff).
+  athrOff?: boolean;
   fd?: { pitchDeg: number; bankDeg: number }; // flight director targets
   // The PFD's speed target: magenta when managed (SRS too), cyan when
   // selected, where the FMGC and FCU put it (the guidance keeps to VLS–VMAX).
@@ -316,9 +318,10 @@ export function applyCommand(
           if (value !== undefined) fcu.altitudeFt = value;
           if (fcu.altitudeFt > d.altFt + 50) af.vertical = "OP CLB";
           else if (fcu.altitudeFt < d.altFt - 50) af.vertical = "OP DES";
-        } else if (action === "push" && fcu.altitudeFt > d.altFt + 50) {
-          af.vertical = "CLB"; // managed descent (DES) needs the FMS
         }
+        // Pushed: CLB and DES are managed modes that need NAV, which the
+        // FMS gives (CLB is not available in HDG/TRK, FCOM
+        // PRO-NOR-SRP-01-30 p.632): nothing engages.
         break;
       case "VS":
       case "FPA": {
@@ -363,9 +366,11 @@ export function applyCommand(
         break;
       case AF_CONTROLS.ATHR:
         af.athr = af.athr === "OFF" ? "ARMED" : "OFF";
+        if (af.athr === "OFF") af.athrDisc = true;
         break;
       case AF_CONTROLS.ATHR_DISC:
         af.athr = "OFF";
+        af.athrDisc = true;
         break;
       case AF_CONTROLS.LOC:
         af.locArmed = !af.locArmed;
@@ -434,6 +439,8 @@ export function autoflightStep(
   const { perf } = ctx;
   const d = derive(p, s, ctx);
   af.t += dt;
+  const athrDisc = af.athrDisc === true;
+  delete af.athrDisc;
   // Speed trend: the CAS rate, smoothed over SPEED_TREND_TAU_S as the
   // PFD's trend arrow (the first step estimates it from the TAS rate). Raw,
   // a gust's step in airspeed made the SRS and speed laws, and so the
@@ -488,6 +495,9 @@ export function autoflightStep(
     af.locArmed = false;
     af.gsArmed = false;
     af.athr = "ARMED";
+    // A selected speed reverts to managed: the one automatic selected to
+    // managed change (FCOM DSC-22_30).
+    af.fcu.speedManaged = true;
     // The speed at engagement or VAPP, whichever is higher (shownTarget
     // keeps it within VLS + 25 kt).
     af.srsTargetKt = Math.max(d.casKt, apprEntries(af, d, perf).vappKt);
@@ -512,13 +522,16 @@ export function autoflightStep(
     af.gsArmed = false;
   }
 
-  // --- Phases and SRS's end at the acceleration altitude ---
+  // --- Phases and SRS's end at the acceleration altitude: OP CLB, as
+  // CLB needs NAV, which the FMS gives (FCOM PRO-NOR-SRP-01-30 p.632: in
+  // HDG/TRK, OP CLB engages at the acceleration altitude). In the go-around
+  // the target is then green dot (FCTM NO-180 p.213) ---
   if (af.phase === "TAKEOFF" && !s.onGround && d.heightFt >= perf.accAglFt) {
     af.phase = "CLIMB";
-    if (af.vertical === "SRS") af.vertical = "CLB";
+    if (af.vertical === "SRS") af.vertical = "OP CLB";
   }
   if (af.phase === "GO AROUND" && d.heightFt >= perf.gaAccAglFt && af.vertical === "SRS") {
-    af.vertical = "CLB";
+    af.vertical = "OP CLB";
   }
   af.phase = nextPhase(af, d, perf);
 
@@ -556,12 +569,12 @@ export function autoflightStep(
   // --- Autothrust ---
   const shown = shownTarget(af, s, d, perf);
   const target = speedTarget(af, s, d, perf);
-  athrLogic(p, af, s, d, lever, perf, target.mach);
+  const athrOff = athrLogic(p, af, s, d, lever, perf, target.mach, athrDisc);
 
   // --- Guidance ---
   const gammaT = verticalLaw(af, s, d, target.kt, ctx);
   const bankT = lateralLaw(af, s, d);
-  const out: AutoflightOutput = { af, speed: { kt: shown.kt, managed: shown.managed } };
+  const out: AutoflightOutput = { af, speed: { kt: shown.kt, managed: shown.managed }, ...(athrOff ? { athrOff } : {}) };
   if (apEngaged(af) && gammaT !== null && bankT !== null) {
     const v = af.vertical;
     const maxG = v === "SRS" ? MAX_G_SRS : v === "CLB" || v === "OP CLB" || v === "OP DES" ? MAX_G_SPEED : MAX_G;
@@ -599,14 +612,25 @@ function athrLogic(
   d: Derived,
   lever: number,
   perf: PerfData,
-  machTarget: boolean
-) {
+  machTarget: boolean,
+  athrDisc: boolean
+): boolean {
+  // TOGA LK ends only when the A/THR is disconnected, by a pushbutton or
+  // the levers to IDLE (general knowledge: "to cancel ALPHA FLOOR or TOGA
+  // LK, disconnect the A/THR"; the flight model's togaLkClearByAthrOff):
+  // the thrust is then the levers'.
+  if (s.thrustLock === "TOGA LK" && p.togaLkClearByAthrOff && (athrDisc || lever <= p.idleLeverMax)) {
+    af.athr = "OFF";
+    af.thrustMode = null;
+    af.lvrClb = false;
+    return true;
+  }
   if (s.thrustLock !== "NONE") {
     // α-floor engages the A/THR in A.FLOOR, then TOGA LK.
     af.athr = "ACTIVE";
     af.thrustMode = s.thrustLock;
     af.lvrClb = false;
-    return;
+    return false;
   }
   if (af.athr !== "OFF") {
     if (lever <= p.idleLeverMax) af.athr = "OFF";
@@ -639,6 +663,7 @@ function athrLogic(
     !s.onGround &&
     (af.phase === "TAKEOFF" || af.phase === "CLIMB" || af.phase === "GO AROUND") &&
     d.heightFt >= thrRed;
+  return false;
 }
 
 function verticalLaw(

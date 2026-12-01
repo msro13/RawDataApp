@@ -47,7 +47,8 @@ export function parseFacts(o: unknown): ApproachFacts | null {
       numOrNull(g.gsDots) &&
       num(g.vsFpm) &&
       num(g.bankDeg) &&
-      num(g.pitchDeg)
+      num(g.pitchDeg) &&
+      (g.thrustAboveIdle === undefined || typeof g.thrustAboveIdle === "boolean")
     )
   )
     return null;
@@ -60,7 +61,11 @@ export function parseFacts(o: unknown): ApproachFacts | null {
     callouts[k] = { count: c.count, worst: c.worst, worstFt: c.worstFt };
   }
   const ga = f.goAround;
-  if (ga !== null && !(ga && num(ga.fromFt) && num(ga.lowestFt) && typeof ga.captured === "boolean")) return null;
+  if (
+    ga !== null &&
+    !(ga && num(ga.fromFt) && num(ga.lowestFt) && typeof ga.captured === "boolean" && (ga.toga === undefined || typeof ga.toga === "boolean"))
+  )
+    return null;
   const l = f.landing;
   if (l !== null) {
     const td = l?.touchdown;
@@ -79,7 +84,9 @@ export function parseFacts(o: unknown): ApproachFacts | null {
       typeof td.crashed !== "boolean" ||
       !num(l.peakG) ||
       typeof l.bounced !== "boolean" ||
-      typeof l.tailStrike !== "boolean"
+      typeof l.tailStrike !== "boolean" ||
+      (td.spoilersArmed !== undefined && typeof td.spoilersArmed !== "boolean") ||
+      (l.spoilersOut !== undefined && typeof l.spoilersOut !== "boolean")
     )
       return null;
   }
@@ -94,7 +101,15 @@ export function parseFacts(o: unknown): ApproachFacts | null {
     gate: g ? { ...g } : null,
     callouts,
     goAround: ga ? { ...ga } : null,
-    landing: l ? { touchdown: { ...l.touchdown }, peakG: l.peakG, bounced: l.bounced, tailStrike: l.tailStrike } : null,
+    landing: l
+      ? {
+          touchdown: { ...l.touchdown },
+          peakG: l.peakG,
+          bounced: l.bounced,
+          tailStrike: l.tailStrike,
+          ...(l.spoilersOut !== undefined ? { spoilersOut: l.spoilersOut } : {}),
+        }
+      : null,
     crash: f.crash ?? null,
   };
 }

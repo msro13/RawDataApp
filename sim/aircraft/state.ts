@@ -37,6 +37,9 @@ export type AircraftState = {
   thrustLock: ThrustLock;
   thrustLockLever: number; // lever position when α-floor engaged
   lowEnergy: boolean; // SPEED SPEED SPEED
+  // kt/s, the deceleration the FAC's low-energy law smooths (profiles with
+  // lowEnergy.fcom; absent from the others' states)
+  leDecelKtS?: number;
   flareTheta: number | null; // rad, flare-law attitude reference; null above it
   // The wind at the aircraft at this step, m/s towards north, east and up
   // (sim/world/wind.ts); zero in still air.

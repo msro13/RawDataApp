@@ -25,9 +25,11 @@ import { verticalSpeed } from "./kinematics";
 import { gearNotDown, overspeedWarning } from "./warnings";
 
 // Radio height callouts, ft: the Airbus basic configuration (A32NX
-// A32NX_DEFAULT_RADIO_AUTO_CALL_OUTS); 2500 is said "two thousand five
+// A32NX_DEFAULT_RADIO_AUTO_CALL_OUTS) and ONE HUNDRED, which the SOP's
+// callouts have as a pin-programmed auto callout (FCOM PRO-NOR-SOP-90
+// p.587, note 2; added 1 Dec 2026); 2500 is said "two thousand five
 // hundred". 20 is said with RETARD in a manual landing.
-export const HEIGHT_CALLOUTS = [2500, 1000, 400, 50, 40, 30, 20, 10, 5] as const;
+export const HEIGHT_CALLOUTS = [2500, 1000, 400, 100, 50, 40, 30, 20, 10, 5] as const;
 export type HeightCallout = (typeof HEIGHT_CALLOUTS)[number];
 
 // The decision height the game's approach is flown to (CAT I ILS).
@@ -102,6 +104,7 @@ const pullUpLimit = (ra: number) =>
 // before it may be said again (its monostable).
 const WINDOWS: Record<Exclude<HeightCallout, 2500 | 1000>, [number, number, number]> = {
   400: [400, 410, 5],
+  100: [100, 104, 2],
   50: [50, 53, 2],
   40: [40, 42, 2],
   30: [30, 32, 2],
@@ -228,6 +231,7 @@ export function auralStep(
     if (edge(ft, inWindow(ft) && !inhibited && !autoInhibit, WINDOWS[ft][2])) say.push({ phrase });
   };
   callout(400, inhibit1);
+  callout(100, inhibit1);
   callout(50, inhibit1);
   callout(40, inhibit2);
   callout(30, inhibit2);

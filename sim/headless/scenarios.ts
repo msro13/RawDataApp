@@ -261,10 +261,14 @@ export function gameVappKt(wind?: WindSetting): number {
 // NO-120): AP, FDs and A/THR off, the FPV on (TRK-FPA) with the runway track
 // selected on the FCU, and the go-around altitude set. Thrust levers to TOGA
 // with the flaps out start the go-around: the FDs come on in SRS / GA TRK
-// and the A/THR arms (MAN TOGA). There is no go-around acceleration
-// altitude: SRS holds until the go-around altitude is captured, whatever
-// the height of the go-around.
+// and the A/THR arms (MAN TOGA). At the go-around acceleration altitude
+// (GAME_GA_ACC_FT above the runway) SRS gives way to OP CLB and the target
+// to green dot (FCOM PRO-NOR-SOP-20 p.569, FCTM NO-180 p.213; decided 1 Dec
+// 2026, the user, in place of SRS up to the go-around altitude of 26 Oct).
 export const GAME_GA_ALT_FT = 3000;
+// The PERF GO AROUND page's ACC: 1,500 ft above the runway (general
+// knowledge, the FMS's default; the FCOM's example page shows 1500/2000).
+export const GAME_GA_ACC_FT = 1500;
 export function gameAutoflight(start?: GameStart): { af: AutoflightState; ctx: AutoflightContext } {
   const vappKt = gameVappKt(start?.wind);
   const wind = start?.wind;
@@ -274,7 +278,7 @@ export function gameAutoflight(start?: GameStart): { af: AutoflightState; ctx: A
     thrRedAglFt: 1500,
     accAglFt: 1500,
     gaThrRedAglFt: 1500,
-    gaAccAglFt: Number.POSITIVE_INFINITY,
+    gaAccAglFt: GAME_GA_ACC_FT,
     speedLimitKt: 250,
     speedLimitAltFt: 10_000,
     climbKt: 250,
@@ -474,7 +478,7 @@ function gameApproach(o: { id: string; title: string; wind?: WindSetting; seed?:
       prevCas = cas;
       if (s.onGround) {
         const thrust = cas > 70 ? -1 : cas > 20 ? -0.02 : 0;
-        return { stickX: 0, stickY: 0, thrust, flapsLever: flaps, gearDown: true, speedbrakeLever: 0, autobrakeAtTouchdown: true };
+        return { stickX: 0, stickY: 0, thrust, flapsLever: flaps, gearDown: true, speedbrakeLever: 0 };
       }
       const h = heightFt(s) + ilsAntennaUpM(P, s) * M_TO_FT; // the glide path is the ILS antenna's
       const ra = raFt(s); // the flare and the retard on the radio altimeter
@@ -513,8 +517,6 @@ function gameApproach(o: { id: string; title: string; wind?: WindSetting; seed?:
         // Ground spoilers armed with the gear down (SOP p.538).
         spoilersArmed: gear,
         speedbrakeLever,
-        // The game's autobrake: from the touchdown (systems.ts).
-        autobrakeAtTouchdown: true,
         ap: { nz, rollRate: wind ? tracking(s) : -0.5 * s.phi },
       };
     },

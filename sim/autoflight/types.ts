@@ -102,4 +102,7 @@ export type AutoflightState = {
   // Approach phase below 700 ft RA: VAPP and the tower's headwind as they
   // were there; new PERF APPR entries no longer count (FCOM DSC-22_30).
   apprMemo: { vappKt: number; towerHeadwindKt: number } | null;
+  // The A/THR was disconnected by a pushbutton since the last step (the
+  // instinctive disconnect, or the FCU's A/THR): it cancels TOGA LK.
+  athrDisc?: boolean;
 };

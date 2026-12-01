@@ -86,11 +86,9 @@ export function gameTick(
       spoilersArmed: c.spoilersArmed,
       autobrakePb: c.autobrakePb,
       brakes: c.brakes,
-      // The armed mode brakes after every touchdown (decided 18 Nov 2026,
-      // the user; sim/aircraft/systems.ts).
-      autobrakeAtTouchdown: true,
       ap: c.ap ?? af.ap,
       athr: af.athr,
+      athrOff: af.athrOff,
     },
     dt,
     { groundElevM, wind }

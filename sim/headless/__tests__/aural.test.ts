@@ -113,10 +113,10 @@ function descent(fromFt: number, toFt: number, vsFpm: number, o: Partial<Aircraf
 }
 
 describe("flight game aural alerts", () => {
-  it("a normal approach and manual landing: the Airbus basic callouts, the minimum, TWENTY RETARD, nothing else", () => {
+  it("a normal approach and manual landing: the Airbus basic callouts and ONE HUNDRED, the minimum, TWENTY RETARD, nothing else", () => {
     const { final, phrases, crc } = fly("a320-game-approach");
     assert.ok(final.landed && !final.crashed);
-    assert.deepEqual(phrases, ["2500", "1000", "400", "HUNDRED ABOVE", "MINIMUM", "50", "40", "30", "20 RETARD", "10", "5"]);
+    assert.deepEqual(phrases, ["2500", "1000", "400", "HUNDRED ABOVE", "MINIMUM", "100", "50", "40", "30", "20 RETARD", "10", "5"]);
     assert.equal(crc, false);
   });
 
@@ -126,7 +126,7 @@ describe("flight game aural alerts", () => {
     assert.ok(final.landed && !final.crashed);
     assert.deepEqual(
       phrases.filter((p) => p !== "SPEED SPEED SPEED"),
-      ["2500", "1000", "400", "HUNDRED ABOVE", "MINIMUM", "50", "40", "30", "20 RETARD", "10", "5"]
+      ["2500", "1000", "400", "HUNDRED ABOVE", "MINIMUM", "100", "50", "40", "30", "20 RETARD", "10", "5"]
     );
     const speed = said.filter((x) => x.phrase === "SPEED SPEED SPEED").map((x) => x.t);
     assert.ok(speed.length >= 1);

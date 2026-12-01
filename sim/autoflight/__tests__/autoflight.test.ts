@@ -19,6 +19,8 @@ import type { RunwayILS } from "../../world/ils";
 import {
   AF_CONTROLS,
   activateApproach,
+  applyCommand,
+  autoflightStep,
   initialAutoflight,
   type AutoflightContext,
 } from "../autoflight";
@@ -134,7 +136,7 @@ describe("autoflight: take-off and climb", () => {
     return flyWithAutoflight(P, s0, af0, ctx, crew, seconds);
   }
 
-  it("flies SRS and RWY, then RWY TRK, LVR CLB, THR CLB, CLB, ALT* and ALT", () => {
+  it("flies SRS and RWY, then RWY TRK, LVR CLB, THR CLB, OP CLB (no NAV), ALT* and ALT", () => {
     const trace = takeoff();
     const start = fmaOf(trace[0]);
     assert.deepEqual(start.thrust, ["MAN", "FLX +60"]);
@@ -150,8 +152,8 @@ describe("autoflight: take-off and climb", () => {
     assert.deepEqual(seq, [
       "MAN FLX +60/SRS/RWY",
       "MAN FLX +60/SRS/RWY TRK",
-      "MAN FLX +60/CLB/RWY TRK",
-      "THR CLB/CLB/RWY TRK",
+      "MAN FLX +60/OP CLB/RWY TRK",
+      "THR CLB/OP CLB/RWY TRK",
       "SPEED/ALT*/RWY TRK",
       "SPEED/ALT/RWY TRK",
     ]);
@@ -165,7 +167,7 @@ describe("autoflight: take-off and climb", () => {
   it("holds V2 + 10 in SRS and levels at the FCU altitude at 250 kt", () => {
     const trace = takeoff();
     const lof = first(trace, (p) => !p.s.onGround)!;
-    const clb = first(trace, (p) => p.af.vertical === "CLB")!;
+    const clb = first(trace, (p) => p.af.vertical === "OP CLB")!;
     const srs = between(trace, lof.t + 15, clb.t);
     const v = (p: AfSample) => casKt(p.s);
     assert.ok(minOf(srs, v) > PERF.v2Kt + 7 && maxOf(srs, v) < PERF.v2Kt + 13, `SRS ${minOf(srs, v).toFixed(1)}–${maxOf(srs, v).toFixed(1)} kt`);
@@ -383,7 +385,7 @@ describe("autoflight: ILS approach and go-around", () => {
     assert.ok(Math.abs(vsFpm(end) + 727) < 60, `${vsFpm(end).toFixed(0)} fpm`);
   });
 
-  it("goes around at 200 ft: SRS / GA TRK at TOGA, then THR CLB / CLB and the missed approach altitude", () => {
+  it("goes around at 200 ft: SRS / GA TRK at TOGA, then THR CLB / OP CLB and the missed approach altitude", () => {
     const trace = approach(true, 560);
     const ga = first(trace, (p) => p.af.phase === "GO AROUND")!;
     const f = fmaOf(ga);
@@ -397,7 +399,7 @@ describe("autoflight: ILS approach and go-around", () => {
     const vls = (p: AfSample) => casKt(p.s) - fm.characteristicSpeeds(P, p.s).vlsKt;
     assert.ok(minOf(between(trace, ga.t, trace[trace.length - 1].t), vls) > -2, "never below VLS");
     const clb = first(trace, (p) => p.t > ga.t && p.af.thrustMode === "THR CLB")!;
-    assert.equal(clb.af.vertical, "CLB");
+    assert.equal(clb.af.vertical, "OP CLB");
     const end = trace[trace.length - 1];
     assert.equal(end.af.vertical, "ALT");
     assert.ok(Math.abs(altFt(end.s) - 5_000) < 10, `${altFt(end.s).toFixed(0)} ft`);
@@ -472,5 +474,47 @@ describe("autoflight: engagement and the FMA", () => {
     assert.equal(f.ap, "AP1+2");
     assert.equal(f.fd, "1 FD -");
     assert.deepEqual(f.thrust, ["SPEED"]);
+  });
+});
+
+describe("autoflight: FCOM rules of 1 Dec 2026", () => {
+  const crew = (lever: number) => ({ lever, stickX: 0, stickY: 0 });
+
+  it("TOGA LK stays when the lever moves and ends only when the A/THR is disconnected", () => {
+    const { s0, af0 } = cruising(3_000, 180);
+    const locked: AircraftState = { ...s0, thrustLock: "TOGA LK", thrustLockLever: P.leverCl };
+    // The flight model: moving the lever no longer cancels it.
+    const moved = fm.step(P, locked, { stickX: 0, stickY: 0, thrust: P.leverCl - 0.2 }, 1 / 60, fm.SEA_LEVEL);
+    assert.equal(moved.thrustLock, "TOGA LK", "lever moved");
+    // The autoflight: TOGA LK on the FMA, the A/THR active, until the
+    // instinctive disconnect is pressed.
+    const lk = autoflightStep(P, af0, locked, crew(P.leverCl), SEA, 1 / 60);
+    assert.equal(fma(lk.af, locked, PERF).thrust.join(" "), "TOGA LK");
+    assert.equal(lk.athrOff, undefined);
+    const disc = applyCommand(P, lk.af, locked, { press: AF_CONTROLS.ATHR_DISC }, SEA);
+    const out = autoflightStep(P, disc, locked, crew(P.leverCl), SEA, 1 / 60);
+    assert.equal(out.athrOff, true);
+    assert.equal(out.af.athr, "OFF");
+    const freed = fm.step(P, locked, { stickX: 0, stickY: 0, thrust: P.leverCl, athrOff: out.athrOff }, 1 / 60, fm.SEA_LEVEL);
+    assert.equal(freed.thrustLock, "NONE");
+    // The levers to IDLE disconnect the A/THR too.
+    assert.equal(autoflightStep(P, lk.af, locked, crew(0), SEA, 1 / 60).athrOff, true);
+  });
+
+  it("at TOGA a selected speed reverts to managed (FCOM DSC-22_30)", () => {
+    const { state } = fm.trimState(P, { altFt: 1_000, casKt: 150, mass: 64_000, conf: "FULL", gearDown: true, gammaDeg: -3 });
+    const af = activateApproach(initialAutoflight({ speedManaged: false, speedKt: 150, altitudeFt: 3_000 }));
+    const ga = autoflightStep(P, af, state, crew(1), SEA, 1 / 60);
+    assert.equal(ga.af.phase, "GO AROUND");
+    assert.equal(ga.af.fcu.speedManaged, true);
+    assert.equal(ga.speed?.managed, true);
+  });
+
+  it("pushing the ALT knob engages nothing without NAV (CLB needs the flight plan)", () => {
+    const { s0, af0 } = cruising(3_000, 200, { altitudeFt: 8_000 });
+    const pushed = applyCommand(P, { ...af0, vertical: "V/S" }, s0, { fcu: "ALT", action: "push" }, SEA);
+    assert.equal(pushed.vertical, "V/S");
+    const pulled = applyCommand(P, { ...af0, vertical: "V/S" }, s0, { fcu: "ALT", action: "pull" }, SEA);
+    assert.equal(pulled.vertical, "OP CLB");
   });
 });

@@ -20,12 +20,13 @@ import {
 } from "./engines";
 import { flightPathAngle } from "./kinematics";
 import type { Aero } from "./aero";
-import type {
-  AircraftProfile,
-  AutobrakeMode,
-  ConfId,
-  FlareSpec,
-  PitchRateLawSpec,
+import {
+  lowEnergyThresholdKt,
+  type AircraftProfile,
+  type AutobrakeMode,
+  type ConfId,
+  type FlareSpec,
+  type PitchRateLawSpec,
 } from "./profile";
 import type { AircraftState, FlareLawState, GearState } from "./state";
 import { SYSTEMS_DEFAULT, systemsStep, type Systems } from "./systems";
@@ -60,9 +61,6 @@ export type Inputs = {
   // A press of an AUTO BRK pushbutton this step: the armed mode's own
   // disarms it, another arms that mode (systems.ts).
   autobrakePb?: Exclude<AutobrakeMode, "OFF">;
-  // The flight game's rule: the armed mode brakes after every touchdown,
-  // ground spoilers or not, whatever the thrust levers do (systems.ts).
-  autobrakeAtTouchdown?: boolean;
   brakes?: number; // 0..1, both pedals
   flexFrac?: number; // FLX thrust / TOGA from the FLEX TEMP (set on the ground)
   // Autoflight orders (sim/autoflight). With the autopilot engaged, its load
@@ -71,6 +69,9 @@ export type Inputs = {
   // TOGA) replaces the lever's, which still sets the maximum.
   ap?: { nz: number; rollRate: number };
   athr?: number;
+  // The A/THR was disconnected this step (instinctive pushbutton or the
+  // FCU's A/THR): cancels TOGA LK on profiles with togaLkClearByAthrOff.
+  athrOff?: boolean;
 };
 
 // Where the aircraft is flying: the ground elevation under it (runway or
@@ -441,7 +442,9 @@ function airStep(
   }
   if (
     thrustLock === "TOGA LK" &&
-    Math.abs(lever - thrustLockLever) > p.togaLkClearLever
+    (p.togaLkClearByAthrOff
+      ? i.athrOff === true
+      : Math.abs(lever - thrustLockLever) > p.togaLkClearLever)
   ) {
     thrustLock = "NONE";
   }
@@ -686,15 +689,24 @@ function airStep(
   const theta = law ? s.gamma + alpha : gamma + (alpha - dGamma);
   const alphaAir = law ? theta - gamma : alpha - dGamma;
 
-  // Low-energy alert: slow, decelerating and without thrust coming.
+  // Low-energy alert: slow, decelerating and without thrust coming. With
+  // the FAC's law, below the threshold the flight path angle (over the
+  // ground, as the FPV's) and the smoothed deceleration set; inhibited at
+  // TOGA and by α-floor (FCOM DSC-22_40).
   const le = p.lowEnergy;
-  const lowEnergy =
-    thrustLock === "NONE" &&
-    vEasKt < vlsKt &&
-    vDotKt < -0.3 &&
-    thrustPct < 0.5 &&
-    (!le ||
-      (sys.confPos >= le.minConf && raFt >= le.raFt[0] && raFt <= le.raFt[1]));
+  const leLaw = le?.fcom;
+  const leDecelKtS = leLaw ? lag(s.leDecelKtS ?? 0, -vDotKt, leLaw.decelTauS, dt) : 0;
+  const leWindow = !le || (sys.confPos >= le.minConf && raFt >= le.raFt[0] && raFt <= le.raFt[1]);
+  const lowEnergy = leLaw
+    ? thrustLock === "NONE" &&
+      lever < 1 - DETENT &&
+      leWindow &&
+      vEasKt < lowEnergyThresholdKt(leLaw, vlsKt, flightPathAngle(s) * R2D, leDecelKtS)
+    : thrustLock === "NONE" &&
+      vEasKt < vlsKt &&
+      vDotKt < -0.3 &&
+      thrustPct < 0.5 &&
+      leWindow;
 
   // NED position integration: the air velocity carried by the wind.
   const wn = wind ? wind.n : 0;
@@ -793,6 +805,7 @@ function airStep(
     thrustLock: onGround ? "NONE" : thrustLock,
     thrustLockLever,
     lowEnergy,
+    ...(leLaw ? { leDecelKtS } : {}),
     flareTheta: onGround ? null : flareTheta,
     windN: wn,
     windE: we,

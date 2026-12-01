@@ -22,7 +22,8 @@ export type Drill = {
   coreNm: number; // the microburst's core, from the threshold (the windshear drills)
   // The drill starts coupled on the ILS: AP1, both FDs, the A/THR active
   // with the levers in CL, LOC and G/S engaged (decided 18 Nov 2026, the
-  // user: the TCAS and unreliable-speed drills).
+  // user, for the TCAS drill; the unreliable-speed drill it was also meant
+  // for is not built).
   coupled?: boolean;
   callout: CalloutId; // the one to tap
   distractors: [CalloutId, CalloutId];

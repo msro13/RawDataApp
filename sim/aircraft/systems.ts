@@ -199,14 +199,12 @@ export function systemsStep(
 
   // Autobrake: a new selection arms it; pedals or the ground spoilers
   // retracting disarm it. It brakes once the ground spoilers have been out
-  // for the mode's delay. A press of a mode's pushbutton (autobrakePb)
-  // disarms that mode when it is the armed one (FCOM LIM-32 p.1080), and
-  // otherwise arms it.
-  // The game's rule (autobrakeAtTouchdown; decided 18 Nov 2026, the user:
-  // the autobrake on every landing): the delay runs from the touchdown,
-  // with or without the ground spoilers and whatever the thrust levers do;
-  // it disarms with its pushbutton, or with the levers at FLX/MCT or TOGA on
-  // the ground (a touch and go: no braking against take-off thrust).
+  // for the mode's delay: no ground spoilers, no autobrake (FCOM
+  // PRO-NOR-SOP-19 p.566; the game's rule of 18 Nov 2026, braking after
+  // every touchdown, was dropped on 1 Dec 2026, the user: the FCOM
+  // strictly). A press of a mode's pushbutton (autobrakePb) disarms that
+  // mode when it is the armed one (FCOM LIM-32 p.1080), and otherwise arms
+  // it.
   const br = p.brakes;
   let autobrakeSel: AutobrakeMode = s.autobrakeSel;
   let autobrake: AutobrakeMode = "OFF";
@@ -220,13 +218,8 @@ export function systemsStep(
       autobrakeSel = autobrake;
     }
     if (ctx.onGround && (i.brakes ?? 0) > br.pedalDisarm) autobrake = "OFF";
-    const atTouchdown = !!i.autobrakeAtTouchdown;
-    const rolling = atTouchdown ? ctx.onGround && s.landed : extend;
-    if (atTouchdown) {
-      if (rolling && ctx.lever >= p.leverMct - DETENT) autobrake = "OFF";
-    } else if (s.autobrakeTimer > 0 && !extend) {
-      autobrake = "OFF";
-    }
+    const rolling = extend;
+    if (s.autobrakeTimer > 0 && !extend) autobrake = "OFF";
     autobrakeTimer = rolling ? s.autobrakeTimer + dt : 0;
     const delay =
       autobrake === "LO"
