@@ -2,7 +2,7 @@
 // done, then how the aircraft came out of it, scored as the landing report
 // is (sim/game/score.ts: 100 less the points lost; a crash is 0). The bands
 // are the game's estimates.
-import { beyond, scoreOf, verdict, type ReportItem, type Verdict } from "../game/score";
+import { beyond, scoreOf, sinkItem, verdict, type ReportItem, type Verdict } from "../game/score";
 import { DRILLS, precautionMiss, precautionsDone, WS_AHEAD_NOT_FLOWN, WS_AHEAD_PRECAUTIONS } from "./catalog";
 import type { ItemSpec, ItemState } from "./check";
 import type { FailureRun } from "./engine";
@@ -12,6 +12,9 @@ import { CALLOUT_TEXT, type FailureId } from "./types";
 
 export type FailureReport = {
   failure: FailureId; // the drill whose items were asked for
+  // W/S AHEAD that stayed amber: its precautions, scored on their own
+  // (since 1 Dec 2026; its best is kept apart from the warning's).
+  variant?: "caution";
   title: string; // "WINDSHEAR"
   score: number;
   grade: string;
@@ -185,13 +188,7 @@ function cautionReport(run: FailureRun): FailureReport {
   if (run.cautionTogaT !== null && run.tdT === null) {
     items.push({ label: "GO-AROUND (delay the landing)", value: "flown", verdict: "good", lost: 0, ref: "QRH p.114" });
   } else if (run.tdSinkFpm !== null) {
-    const sink = run.tdSinkFpm;
-    items.push({
-      label: "Touchdown",
-      value: `${Math.round(sink)} fpm`,
-      verdict: verdict(sink, [0, 240], [0, 400]),
-      lost: beyond(sink, 0, 240, 40 / 360, 30),
-    });
+    items.push(sinkItem(run.tdSinkFpm, "Touchdown"));
   } else {
     items.push({ label: "Landing", value: "not made", verdict: "info", lost: 0 });
   }
@@ -200,6 +197,7 @@ function cautionReport(run: FailureRun): FailureReport {
   const score = scoreOf(items, crashed);
   return {
     failure: "WS_AHEAD",
+    variant: "caution",
     title: "WINDSHEAR AHEAD (caution)",
     score,
     grade: crashed ? "Crash" : failureGrade(score),

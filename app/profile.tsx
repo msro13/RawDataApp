@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Alert, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, StyleSheet, Text, TextInput, View } from "react-native";
 import Constants from "expo-constants";
 import { useRouter } from "expo-router";
 
@@ -15,7 +15,7 @@ import { Dropdown, Segmented } from "@/components/tester/Choice";
 import CircleButton from "@/components/tester/CircleButton";
 import { initialsOf } from "@/components/tester/CircleButton.types";
 import { AIRCRAFT, ROLE_NAME, ROLES, USERNAME_MAX, USERNAME_MIN, usernameProblem, type Aircraft, type TesterProfile } from "@/components/tester/profile";
-import Sheet from "@/components/tester/Sheet";
+import Sheet, { DoneButton } from "@/components/tester/Sheet";
 import { resetProfile, saveProfile, useTesterProfile } from "@/components/tester/store";
 
 const AIRCRAFT_LABEL = (a: Aircraft) => (a === "None" ? "None right now" : a === "Others" ? "Other aircraft" : `Airbus ${a}`);
@@ -30,11 +30,7 @@ export default function ProfileScreen() {
   const profile = useTesterProfile();
   const account = useAccount();
   const [sens, setSens] = useState<StickSensitivity>(() => (savedChoices() ?? DEFAULT_CHOICES).sens);
-  const done = (
-    <Pressable onPress={() => router.back()} hitSlop={10} accessibilityRole="button" style={styles.done}>
-      <Text style={styles.doneText}>Done</Text>
-    </Pressable>
-  );
+  const done = <DoneButton onPress={() => router.back()} />;
   if (!profile) return <Sheet title="Profile" modal right={done}>{null}</Sheet>;
 
   const since = new Date(profile.createdAt).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
@@ -206,16 +202,6 @@ const styles = StyleSheet.create({
   },
   problem: {
     color: HOME.red,
-  },
-  done: {
-    minHeight: 44,
-    justifyContent: "center",
-    paddingHorizontal: SPACING.sm,
-  },
-  doneText: {
-    color: HOME.accent,
-    fontSize: 17,
-    fontWeight: "600",
   },
   who: {
     alignItems: "center",

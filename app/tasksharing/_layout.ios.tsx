@@ -6,6 +6,11 @@ import { useColorScheme } from "@/components/ui/scheme";
 
 import { liquidGlass } from "@/components/ios/Glass";
 
+// Opened deep (Home's Quiz and Progress), the phases' page lies under the
+// screen, so its back button says "Phases" and goes there (1 Dec 2026: it
+// said Phases and went back to Home).
+export const unstable_settings = { initialRouteName: "index" };
+
 export default function TaskSharingLayout() {
   const dark = useColorScheme() === "dark";
   const blur = liquidGlass ? undefined : dark ? "systemChromeMaterialDark" : "systemChromeMaterialLight";

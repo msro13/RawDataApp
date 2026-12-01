@@ -162,8 +162,17 @@ export const A320CEO_CFM56: AircraftProfile = {
   floorMaxMach: 0.6,
   floorMinAltFt: 100,
   togaLkClearLever: 0.05,
-  // SPEED SPEED SPEED: CONF 2 and beyond, 100–2,000 ft RA (FBW docs)
-  lowEnergy: { minConf: 3, raFt: [100, 2000] },
+  togaLkClearByAthrOff: true,
+  // SPEED SPEED SPEED: CONF 2 and beyond, 100–2,000 ft RA, below the FAC's
+  // threshold (FCOM DSC-22_40; docs/extracts/systems/speeds.md): VLS − 7.5
+  // kt on −3° at 1 kt/s of deceleration, 6 kt higher per degree steeper
+  // (the FCOM's VLS − 7/8 at −3° and VLS − 1/2 at −4°); 4 kt per kt/s of
+  // deceleration is an estimate, the FCOM giving only 1 kt/s.
+  lowEnergy: {
+    minConf: 3,
+    raFt: [100, 2000],
+    fcom: { refFpaDeg: -3, belowVlsKt: 7.5, perFpaDegKt: 6, refDecelKtS: 1, perDecelKtSKt: 4, decelTauS: 1 },
+  },
 
   // High-speed protection: VMO 350 kt / MMO 0.82, from VMO + 6 kt; full
   // forward stick then holds about VMO + 16 kt (FBW docs and code)

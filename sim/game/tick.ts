@@ -3,6 +3,8 @@
 // crew's pushbutton presses, the autoflight, the flight model, the landing
 // recorder and the failure's memory items (a TCAS drill's intruder too). Pure: the screen keeps the
 // world in refs and draws it; the tests script the crew.
+import { FWC_INIT, fwcStep, type FwcOut, type FwcState } from "../aircraft/fwc";
+import { ilsAntennaUpM, radioHeightOr } from "../aircraft/gear";
 import { step } from "../aircraft/integrator";
 import type { AutobrakeMode, AircraftProfile } from "../aircraft/profile";
 import type { AircraftState } from "../aircraft/state";
@@ -11,6 +13,8 @@ import type { Command } from "../content/schema";
 import { failureAir, failureStep, type FailureOut, type FailureRun } from "../failures/engine";
 import type { CalloutId } from "../failures/types";
 import { addAir } from "../world/microburst";
+import { groundElevAt, ilsReceiver } from "../world/ils";
+import { GAME_ILS } from "../world/runways";
 import { windAt, type WindSetting, type WindState } from "../world/wind";
 import { recordStep, type LandingRecord } from "./landing";
 
@@ -20,6 +24,9 @@ export type GameWorld = {
   weather: WindState;
   record: LandingRecord;
   failure: FailureRun | null;
+  // The warning computer's attention getters (sim/aircraft/fwc.ts);
+  // absent: as FWC_INIT.
+  fwc?: FwcState;
 };
 
 // The crew's hands this step.
@@ -49,6 +56,7 @@ export type GameTickOut = {
   world: GameWorld;
   before: AircraftState;
   failure: FailureOut | null;
+  fwc: FwcOut;
 };
 
 export function gameTick(
@@ -73,11 +81,14 @@ export function gameTick(
   for (const cmd of commands) af0 = applyCommand(p, af0, w.s, cmd, ctx);
   const af = autoflightStep(p, af0, w.s, { lever: c.thrust, stickX: c.stickX, stickY: c.stickY }, ctx, dt);
   const before = w.s;
+  const apOn = af.af.ap1 || af.af.ap2;
   const s = step(
     p,
     w.s,
     {
-      stickX: c.stickX,
+      // In an autoland's ROLL OUT the AP steers the nose wheel (the
+      // stick's left and right on the runway), until the pilot takes over.
+      stickX: af.rollout && apOn ? af.rollout.steer : c.stickX,
       stickY: c.stickY,
       thrust: c.thrust,
       flapsLever: c.flapsLever,
@@ -86,16 +97,14 @@ export function gameTick(
       spoilersArmed: c.spoilersArmed,
       autobrakePb: c.autobrakePb,
       brakes: c.brakes,
-      // The armed mode brakes after every touchdown (decided 18 Nov 2026,
-      // the user; sim/aircraft/systems.ts).
-      autobrakeAtTouchdown: true,
       ap: c.ap ?? af.ap,
       athr: af.athr,
+      athrOff: af.athrOff,
     },
     dt,
     { groundElevM, wind }
   );
-  const record = recordStep(w.record, before, s, dt, { p, vappKt: setup.vappKt, ils: ctx.ils });
+  const record = recordStep(w.record, before, s, dt, { p, vappKt: setup.vappKt, ils: ctx.ils, ap: apOn });
   const failure = w.failure
     ? failureStep(w.failure, {
         p,
@@ -111,9 +120,24 @@ export function gameTick(
         dt,
       })
     : null;
+  // The warning computer, on the step's autoflight before and after it.
+  const raFt = radioHeightOr(p, s, groundElevAt(ctx.ils ?? GAME_ILS, s.x, s.y));
+  const rx = ctx.ils ? ilsReceiver(s, ctx.ils, ilsAntennaUpM(p, s)) : null;
+  const fwc = fwcStep(w.fwc ?? FWC_INIT, {
+    p,
+    s,
+    af0: w.af.af,
+    af: af.af,
+    commands,
+    raFt,
+    locDots: rx && rx.locValid ? rx.locDots : null,
+    gsDots: rx && rx.gsValid ? rx.gsDots : null,
+    dt,
+  });
   return {
-    world: { s, af, weather: air.state, record, failure: failure ? failure.run : null },
+    world: { s, af, weather: air.state, record, failure: failure ? failure.run : null, fwc: fwc.state },
     before,
     failure,
+    fwc,
   };
 }

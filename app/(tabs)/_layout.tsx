@@ -3,7 +3,8 @@ import { NativeTabs } from "expo-router/unstable-native-tabs";
 import { HOME } from "@/components/flightgame/theme";
 
 // The dashboard's bottom menu (decided 13 Nov 2026, the user: Home,
-// Approach, Procedures, Feedback; Profile opens from the avatar on Home):
+// Logbook (the approach route: the approaches, the Challenge and the memory
+// items flown, since 1 Dec 2026), Procedures, Feedback; Profile opens from the avatar on Home):
 // the system's own tab bar, so on iOS 26 it is Liquid
 // Glass floating over the sheet, minimising as a page scrolls down; Android
 // has its native bar, the web a plain one. The approach setup, the game and
@@ -17,7 +18,7 @@ export default function TabsLayout() {
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="approach">
         <NativeTabs.Trigger.Icon sf="airplane" md="flight" />
-        <NativeTabs.Trigger.Label>Approach</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>Logbook</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="procedures">
         <NativeTabs.Trigger.Icon sf="person.2.fill" md="groups" />

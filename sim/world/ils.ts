@@ -13,6 +13,14 @@ export type RunwayILS = {
   // the airport has terrain (runways.ts: Malé); without it the ground is
   // flat at the threshold's elevation.
   ground?: (northM: number, eastM: number) => number;
+  // What the receivers know of it (displays only, not the simulation's
+  // guidance): the ident and frequency the PFD shows, and where its
+  // antennas stand (ilsReceiver).
+  ident?: string;
+  freqMhz?: number;
+  // The localizer's antenna, this far past the threshold on the
+  // centreline (absent: at the far end of a 3,000 m runway).
+  llzAlongM?: number;
 };
 
 // The ground's height under a point: the runway's terrain, or its
@@ -120,5 +128,50 @@ export function computeILSAndBird(
     ilsDmeNm,
     locValid: along_m > 0,
     gsValid: along_m > 926 && along_m < 15 * 1852, // ~0.5 NM to 15 NM
+  };
+}
+
+// ---- What the aircraft's receivers show ----
+//
+// The deviations as the ILS receivers measure them and the PFD and the ND
+// draw them (pfd/lsDisplay.ts), from the antennas' sites (the AIP's, with
+// ident and frequency: sim/world/runways.ts), not from the threshold as
+// the simulation's guidance measures them (ilsGeometry, computeILSAndBird):
+// so they neither swing to their stops nor give up close in, and the
+// glideslope goes on to the flare as the aircraft's does.
+// - Localizer: the angle off the course seen from its antenna; full scale
+//   (2 dots) where the course is 106.9 m off the centreline at the threshold
+//   (ICAO Annex 10's displacement sensitivity: general knowledge).
+// - Glideslope: the antenna's elevation seen from the glide path's origin
+//   less the path's angle, 0.4° a dot (FCOM PRO-NOR-SOP-18-C p.544: at 50
+//   ft, one dot below the glide slope is 7 ft below it).
+export const LOC_FULL_SCALE_AT_THR_M = 106.9;
+export const GS_DOT_DEG = 0.4;
+const RX_GS_RANGE_M = 15 * 1852;
+
+export type IlsReceived = { locDots: number; gsDots: number; locValid: boolean; gsValid: boolean };
+
+// antennaUpM: the aircraft's glideslope antenna above its CG. Positive
+// locDots: the runway is to the right (as locNorm); positive gsDots: the
+// aircraft is below the path (as gsNorm).
+export function ilsReceiver(ac: AircraftState, ils: RunwayILS, antennaUpM = 0): IlsReceived {
+  const { along_m, cross_m } = runwayFrame(ac, ils);
+  const tanGp = Math.tan((ils.glidePathDeg * Math.PI) / 180);
+  // The glide path's origin on the centreline where the path meets the
+  // runway (the threshold crossing height's), so its path is the
+  // simulation's.
+  const llzAlongM = ils.llzAlongM ?? 3000;
+  const llzM = along_m + llzAlongM;
+  const gpAlongM = ils.tch_m / tanGp;
+  const locPerDotDeg = (Math.atan2(LOC_FULL_SCALE_AT_THR_M / 2, llzAlongM) * 180) / Math.PI;
+  const locDots = (Math.atan2(cross_m, Math.max(llzM, 1)) * 180) / Math.PI / locPerDotDeg;
+  const toGpM = Math.hypot(along_m + gpAlongM, cross_m);
+  const heightM = -ac.z - ils.thresholdElevation_m + antennaUpM;
+  const gsDots = ((ils.glidePathDeg - (Math.atan2(heightM, Math.max(toGpM, 1)) * 180) / Math.PI) / GS_DOT_DEG);
+  return {
+    locDots,
+    gsDots,
+    locValid: llzM > 0,
+    gsValid: !ac.onGround && along_m + gpAlongM > 0 && along_m < RX_GS_RANGE_M,
   };
 }

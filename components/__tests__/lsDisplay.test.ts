@@ -1,16 +1,18 @@
 // The ILS as the PFD and the ND show it (components/flightgame/pfd/
-// lsDisplay.ts): as the simulation's beyond 0.5 NM, and steady on down to
-// the ground below 200 ft (30 Nov 2026, the user).
+// lsDisplay.ts, sim/world/ils.ts's ilsReceiver): measured from the
+// localizer's and the glide path's antennas (the Maldives AIP's sites for
+// VRMM 36), with the aircraft's sensitivity, down to the ground (30 Nov and
+// 1 Dec 2026, the user).
 //
 // Run with: npm run test:app
 //
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { LOC_RUNWAY_M, LS_STEADY_M, lsDisplay } from "../flightgame/pfd/lsDisplay";
+import { lsDisplay } from "../flightgame/pfd/lsDisplay";
 import { landingGameStart } from "../../sim/game/landing";
 import type { AircraftState } from "../../sim/aircraft/state";
-import { computeILSAndBird } from "../../sim/world/ils";
+import { GS_DOT_DEG, ilsReceiver, LOC_FULL_SCALE_AT_THR_M } from "../../sim/world/ils";
 import { GAME_ILS } from "../../sim/world/runways";
 
 const ILS = GAME_ILS;
@@ -33,45 +35,50 @@ function at(along: number, aboveM: number, right = 0, onGround = false): Aircraf
 const onPath = (along: number) => TAN * along + ILS.tch_m;
 
 describe("the ILS on the displays", () => {
-  it("is the simulation's beyond 0.5 NM", () => {
-    for (const [along, dz, right] of [
-      [5 * 1852, 20, 60],
-      [2 * 1852, -15, -40],
-      [LS_STEADY_M + 1, 8, 10],
-    ]) {
-      const s = at(along, onPath(along) + dz, right);
-      const sim = computeILSAndBird(s, ILS, 0);
-      const shown = lsDisplay(s, ILS);
-      assert.ok(Math.abs(shown.locNorm - sim.locNorm) < 1e-9, `loc at ${along} m`);
-      assert.ok(Math.abs(shown.gsNorm - sim.gsNorm) < 1e-9, `gs at ${along} m`);
-      assert.equal(shown.locValid, sim.locValid);
-      assert.equal(shown.gsValid, sim.gsValid);
+  it("the AIP's ILS: IMM on 109.9 MHz, the localizer 3,354 m past the threshold", () => {
+    assert.equal(ILS.ident, "IMM");
+    assert.equal(ILS.freqMhz, 109.9);
+    assert.equal(ILS.llzAlongM, 3354);
+  });
+
+  it("centred on the path from 10 NM to the threshold, the RDH 50 ft", () => {
+    for (const along of [10 * 1852, 5 * 1852, 1852, 400, 0]) {
+      const rx = ilsReceiver(at(along, onPath(along)), ILS);
+      assert.ok(Math.abs(rx.locDots) < 1e-9, `loc at ${along} m`);
+      assert.ok(Math.abs(rx.gsDots) < 1e-9, `gs ${rx.gsDots.toFixed(3)} at ${along} m`);
+      assert.ok(rx.locValid && rx.gsValid);
     }
   });
 
-  it("keeps both below 200 ft, centred on the path, and steady off it", () => {
-    for (const along of [800, 400, 150, 0]) {
-      const s = at(along, onPath(along));
-      const shown = lsDisplay(s, ILS);
-      assert.equal(shown.gsValid, true, `glideslope at ${along} m`);
-      assert.equal(shown.locValid, true, `localizer at ${along} m`);
-      assert.ok(Math.abs(shown.gsNorm) < 1e-9 && Math.abs(shown.locNorm) < 1e-9);
-      // The simulation had given the glideslope up here.
-      assert.equal(computeILSAndBird(s, ILS, 0).gsValid, false);
-    }
-    // 3 m low and 5 m right, 300 m out: a fraction of the scale, not its end.
-    const off = lsDisplay(at(300, onPath(300) - 3, 5), ILS);
-    assert.ok(off.gsNorm > 0.1 && off.gsNorm < 0.5, `glideslope ${off.gsNorm}`);
-    assert.ok(off.locNorm < -0.05 && off.locNorm > -0.3, `localizer ${off.locNorm}`);
+  it("the FCOM's glideslope: at 50 ft, one dot below is 7 ft below (PRO-NOR-SOP-18-C p.544)", () => {
+    const rx = ilsReceiver(at(0, onPath(0) - 7 * 0.3048), ILS);
+    assert.ok(Math.abs(rx.gsDots - 1) < 0.1, `${rx.gsDots.toFixed(2)} dots`);
+    assert.equal(GS_DOT_DEG, 0.4);
   });
 
-  it("gives the glideslope up on the ground, the localizer past the runway's end", () => {
-    // Past the threshold, still flying above the path's end: shown.
-    assert.equal(lsDisplay(at(-100, 12), ILS).gsValid, true);
-    // On the runway: no glideslope; the localizer for the rollout.
+  it("the localizer's full scale (2 dots) 106.9 m off the centreline at the threshold", () => {
+    // Right of the centreline: the runway to the left, negative.
+    const rx = ilsReceiver(at(0, onPath(0), LOC_FULL_SCALE_AT_THR_M), ILS);
+    assert.ok(Math.abs(rx.locDots + 2) < 0.01, `${rx.locDots.toFixed(3)} dots`);
+    // The same angle from the antenna 10 km out.
+    const far = ilsReceiver(at(10_000, onPath(10_000), (LOC_FULL_SCALE_AT_THR_M * (10_000 + 3354)) / 3354), ILS);
+    assert.ok(Math.abs(far.locDots + 2) < 0.01);
+  });
+
+  it("on the displays: two dots is the scale's end, a little more stops the index", () => {
+    const s = at(1852, onPath(1852) - 30, 40);
+    const rx = ilsReceiver(s, ILS);
+    const shown = lsDisplay(s, ILS);
+    assert.ok(Math.abs(shown.gsNorm - Math.min(1.1, rx.gsDots / 2)) < 1e-9);
+    assert.ok(Math.abs(shown.locNorm - Math.max(-1.1, rx.locDots / 2)) < 1e-9);
+    assert.equal(lsDisplay(at(1852, onPath(1852) - 200), ILS).gsNorm, 1.1);
+  });
+
+  it("the glideslope until the wheels are on the ground, the localizer to its antenna", () => {
+    assert.equal(lsDisplay(at(-100, 12), ILS).gsValid, true, "flying past the threshold");
     const rolling = lsDisplay(at(-900, 0, 3, true), ILS);
     assert.equal(rolling.gsValid, false);
     assert.equal(rolling.locValid, true);
-    assert.equal(lsDisplay(at(-LOC_RUNWAY_M - 10, 0, 0, true), ILS).locValid, false);
+    assert.equal(lsDisplay(at(-3400, 0, 0, true), ILS).locValid, false, "past the antenna");
   });
 });

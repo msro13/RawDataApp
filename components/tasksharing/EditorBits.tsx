@@ -129,7 +129,10 @@ const styles = StyleSheet.create({
     padding: 2,
     alignSelf: "flex-start",
   },
+  // 44 pt to touch (1 Dec 2026, the design critique's batch D: 26 pt).
   segmentItem: {
+    minHeight: 40,
+    justifyContent: "center",
     paddingHorizontal: 11,
     paddingVertical: 5,
     borderRadius: 7,
@@ -163,6 +166,8 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   formButton: {
+    minHeight: 44,
+    justifyContent: "center",
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 9,

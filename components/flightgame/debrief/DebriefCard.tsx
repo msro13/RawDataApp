@@ -6,10 +6,10 @@
 import React, { useEffect } from "react";
 import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
-import { HOME, SPACING } from "@/components/flightgame/theme";
+import { HOME, SPACING, VERDICT_TINT } from "@/components/flightgame/theme";
 import type { Debrief, Tone } from "@/sim/game/approach";
 
-export const TONE_COLOUR: Record<Tone, string> = { good: HOME.green, fair: HOME.orange, poor: HOME.red, info: HOME.text2 };
+export const TONE_COLOUR: Record<Tone, string> = VERDICT_TINT;
 const HEADLINE_COLOUR: Record<Tone, string> = { ...TONE_COLOUR, info: HOME.text };
 
 // The limits the rows are judged on, in one line under them.
@@ -104,7 +104,7 @@ const styles = StyleSheet.create({
     bottom: 0,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "rgba(0, 0, 0, 0.6)",
+    backgroundColor: HOME.scrim,
     padding: SPACING.md,
   },
   card: {

@@ -98,9 +98,21 @@ export interface AircraftProfile {
   floorMaxMach: number;
   floorMinAltFt: number; // height above the ground
   togaLkClearLever: number;
+  // TOGA LK is cancelled only by disconnecting the A/THR (Inputs.athrOff),
+  // not by moving the lever (A320: general knowledge, the FCOM's "to cancel
+  // ALPHA FLOOR or TOGA LK, disconnect the A/THR"). Absent: the lever.
+  togaLkClearByAthrOff?: boolean;
   // SPEED SPEED SPEED only from this configuration (ladder index) and inside
   // this radio-height window. Absent: always available.
-  lowEnergy?: { minConf: number; raFt: readonly [number, number] };
+  lowEnergy?: {
+    minConf: number;
+    raFt: readonly [number, number];
+    // The FAC's threshold (FCOM DSC-22_40, LOW-ENERGY WARNING): the warning
+    // comes below VLS by an amount the flight path angle and the
+    // deceleration set (lowEnergyThresholdKt), inhibited at TOGA and by
+    // α-floor. Absent: below VLS, decelerating, with the thrust under half.
+    fcom?: LowEnergyLaw;
+  };
 
   // High-speed protection
   vmoKt: number;
@@ -334,4 +346,27 @@ export interface LandingGearSpec {
   // the CG, the cable's electric length per antenna.
   radioAltimeters: readonly { txAftM: number; rxAftM: number; belowM: number; cableFt: number }[];
   raInstallationDelayFt: number;
+}
+
+// The FAC's low-energy warning (FCOM DSC-22_40; the examples are FCTM
+// SI-010 p.310 and OP-020 p.43, docs/extracts/systems/speeds.md): at a
+// deceleration of 1 kt/s the warning comes at about VLS − 7/8 kt on a −3°
+// path and VLS − 1/2 kt on −4°. The threshold is linear in the flight path
+// angle and the deceleration through those points; the FCOM gives no other
+// deceleration, so its rate (perDecelKtSKt) is an estimate.
+export type LowEnergyLaw = {
+  refFpaDeg: number; // −3
+  belowVlsKt: number; // at refFpaDeg and refDecelKtS
+  perFpaDegKt: number; // the threshold rises this much per degree steeper
+  refDecelKtS: number; // 1
+  perDecelKtSKt: number; // and this much per kt/s more deceleration
+  decelTauS: number; // the deceleration's smoothing (turbulence)
+};
+
+// The speed below which the warning sounds: never above VLS (the FCOM's
+// examples are all below it).
+export function lowEnergyThresholdKt(law: LowEnergyLaw, vlsKt: number, fpaDeg: number, decelKtS: number): number {
+  const below =
+    law.belowVlsKt - law.perFpaDegKt * (law.refFpaDeg - fpaDeg) - law.perDecelKtSKt * (decelKtS - law.refDecelKtS);
+  return vlsKt - Math.max(0, below);
 }

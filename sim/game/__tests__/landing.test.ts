@@ -57,8 +57,9 @@ function fly(o: { flare: number; retard?: boolean; seconds?: number }) {
     af = out.af;
     if (!s.onGround && ra > 100) maxCasErr = Math.max(maxCasErr, Math.abs(tasToCas(s.vTAS, -s.z) * MS_TO_KT - ctx.perf.vappKt));
     const prev = s;
-    // As the game: the autobrake brakes after every touchdown.
-    s = step(P, s, { stickX: 0, stickY, thrust: lever, ap: out.ap, athr: out.athr, autobrakeAtTouchdown: true }, DT, { groundElevM: groundOf(s) });
+    // As the game starts it: the ground spoilers armed, so the autobrake
+    // brakes once they are out.
+    s = step(P, s, { stickX: 0, stickY, thrust: lever, ap: out.ap, athr: out.athr, spoilersArmed: true }, DT, { groundElevM: groundOf(s) });
     r = recordStep(r, prev, s, DT, { p: P, vappKt: ctx.perf.vappKt });
     if (reportDue(r)) break;
   }

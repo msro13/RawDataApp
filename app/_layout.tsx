@@ -45,7 +45,6 @@ export default function RootLayout() {
         {/* Modal sheets over the tabs: Setup (three steps, then the approach), Profile, Statistics, the Challenge's ranking, and a logged approach's debrief. */}
         <Stack.Screen name="setup" options={{ presentation: "modal", statusBarStyle: "light" }} />
         <Stack.Screen name="profile" options={{ presentation: "modal", statusBarStyle: "light" }} />
-        <Stack.Screen name="statistics" options={{ presentation: "modal", statusBarStyle: "light" }} />
         <Stack.Screen name="ranking" options={{ presentation: "modal", statusBarStyle: "light" }} />
         <Stack.Screen name="memoryitems" options={{ presentation: "modal", statusBarStyle: "light" }} />
         <Stack.Screen name="debrief" options={{ presentation: "modal", statusBarStyle: "light" }} />

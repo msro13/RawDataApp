@@ -167,6 +167,35 @@ def cavalry(L=1.5):
     return x / np.abs(x).max() * 10 ** (-4 / 20)
 
 
+def single_chime(L=0.6):
+    # The single chime of a level 2 caution: one strike of the repetitive
+    # chime's bell, 0.5 s (FCOM DSC-31-10).
+    t = np.arange(n_of(L)) / SR
+    x = sum(a * np.sin(2 * np.pi * 1046 * r * t) for r, a in [(1, 1), (2, 0.3), (3, 0.12)]) * decay(L, 0.14, 0.003)
+    return x / np.abs(x).max() * 10 ** (-3 / 20)
+
+
+def triple_click(L=0.5):
+    # The triple click: three short clicks in 0.5 s (FCOM DSC-31-10), from
+    # tones (nothing from the random stream).
+    x = np.zeros(n_of(L))
+    t = np.arange(n_of(0.03)) / SR
+    click = (np.sin(2 * np.pi * 2800 * t) + 0.5 * np.sin(2 * np.pi * 4200 * t)) * np.exp(-t / 0.006)
+    for i in range(3):
+        at = n_of(0.05 + i * 0.15)
+        x[at : at + len(click)] += click
+    return x / np.abs(x).max() * 10 ** (-4 / 20)
+
+
+def c_chord(L=1.5):
+    # The altitude alert's C-chord: C, E and G together, a soft attack, held
+    # (general A320 knowledge; the FCOM's audio page was not extracted).
+    t = np.arange(n_of(L)) / SR
+    env = np.minimum(1, t / 0.03) * np.minimum(1, (L - t) / 0.15)
+    x = sum(np.sin(2 * np.pi * f * t) + 0.2 * np.sin(4 * np.pi * f * t) for f in (523.3, 659.3, 784.0)) * env
+    return x / np.abs(x).max() * 10 ** (-5 / 20)
+
+
 def beep(freq, L):
     # The landing game's countdown: a clean tone with a soft start and end.
     t = np.arange(n_of(L)) / SR
@@ -195,6 +224,9 @@ def main():
         "count": beep(880, 0.16),
         "count_go": beep(1320, 0.45),
         "cavalry": cavalry(),
+        "single_chime": single_chime(),
+        "triple_click": triple_click(),
+        "c_chord": c_chord(),
     }
     for name, x in sounds.items():
         if only is not None and name not in only:

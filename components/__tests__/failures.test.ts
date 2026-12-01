@@ -9,6 +9,7 @@ import { describe, it } from "node:test";
 
 import {
   bestByFailure,
+  bestLike,
   FAILURE_HISTORY_MAX,
   newFailureEntry,
   parseFailureHistory,
@@ -61,5 +62,19 @@ describe("the memory-item debriefs' history", () => {
   it("gives each drill's best", () => {
     assert.deepEqual(bestByFailure([entry(70), entry(88), entry(40, "WS_AHEAD")]), { WINDSHEAR: 88, WS_AHEAD: 40 });
     assert.deepEqual(bestByFailure([]), {});
+  });
+  it("keeps the caution's and the warning's bests apart, and a drill's from a surprise's", () => {
+    const caution: FailureEntry = { ...entry(100, "WS_AHEAD"), report: { ...report(100, "WS_AHEAD"), variant: "caution", title: "WINDSHEAR AHEAD (caution)" } };
+    const surprise: FailureEntry = { ...entry(95, "WS_AHEAD"), mode: "surprise" };
+    const h = [caution, surprise, entry(70, "WS_AHEAD")];
+    assert.deepEqual(bestByFailure(h), { WS_AHEAD: 70 }, "the drill list: drills, the warning");
+    assert.equal(bestLike(h, report(80, "WS_AHEAD"), "drill"), 70, "a warning drill beats 70, not the caution's 100");
+    assert.equal(bestLike(h, { ...report(80, "WS_AHEAD"), variant: "caution" }, "drill"), 100);
+    assert.equal(bestLike(h, report(80, "WS_AHEAD"), "surprise"), 95);
+    assert.equal(bestLike([], report(80), "drill"), null);
+    // Saved before the variant: a caution is known by its title.
+    const old = JSON.parse(serializeFailureHistory([caution]));
+    delete old[0].report.variant;
+    assert.equal(parseFailureHistory(JSON.stringify(old))![0].report.variant, "caution");
   });
 });

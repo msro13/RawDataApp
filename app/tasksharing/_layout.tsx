@@ -1,6 +1,11 @@
 import { Stack } from "expo-router";
 import { useColorScheme } from "@/components/ui/scheme";
 
+// Opened deep (Home's Quiz and Progress), the phases' page lies under the
+// screen, so its back button says "Phases" and goes there (1 Dec 2026: it
+// said Phases and went back to Home).
+export const unstable_settings = { initialRouteName: "index" };
+
 export default function TaskSharingLayout() {
   const rawTheme = useColorScheme();
   const theme = rawTheme === "dark" ? "dark" : "light";

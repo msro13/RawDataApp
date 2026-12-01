@@ -2,7 +2,9 @@
 // sides, a pitch scale shown only between two chords, a fixed bank scale
 // with a roll index that turns with the horizon, heading marks and the
 // selected heading or track (blue) on the horizon line, the fixed aircraft
-// symbol, the flight director bars, and the flight path vector ("bird").
+// symbol, the flight director bars, the flight path vector ("bird") and,
+// in TRK-FPA, the flight path director; the pitch limits' green "=" at
+// +30° and −15°.
 import React from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
@@ -29,6 +31,8 @@ type Props = {
   headingDeg: number;
   bird: boolean; // the flight path vector shows
   fd: boolean; // the flight director bars show
+  fpd?: boolean; // the flight path director shows (TRK-FPA)
+  yawBar?: boolean; // ROLL OUT's yaw bar shows
   selTrackDeg?: number; // FCU selected heading or track
   risingGround?: boolean; // the radio height raises the ground (A320)
   tailStrikeDeg?: number; // the tail strike pitch limit, when it shows
@@ -50,6 +54,15 @@ const deg2rad = (d: number) => (d * Math.PI) / 180;
 const FD_HALF = 110;
 const FD_MAX = 130;
 const FD_ROLL_PX_PER_DEG = 3.5;
+// The flight path director: its wings' half span and the gap the bird
+// flies into; it turns by the bank order's difference, at most this much.
+const FPD_HALF = 58;
+const FPD_GAP = 20;
+const FPD_MAX_ROLL_DEG = 30;
+// The pitch limits (normal law: +30°, −15°; FCOM DSC-27, general A320
+// knowledge): green "=" either side of the pitch scale's middle.
+const PITCH_LIMITS_DEG = [30, -15];
+const PITCH_LIMIT_X = 150;
 // The selected heading or track on the horizon: a blue line up from it.
 const SEL_TRACK_H = 60;
 
@@ -98,6 +111,16 @@ const PitchLadder = React.memo(function PitchLadder({
         <Txt key={`b${d}`} k={k} x={c + 101} y={y} size={25} color={COLORS.white} align="center">
           {label}
         </Txt>
+      );
+    }
+  }
+  for (const d of PITCH_LIMITS_DEG) {
+    const y = c - d * PITCH_PX_PER_DEG;
+    for (const side of [-1, 1]) {
+      const x = c + side * PITCH_LIMIT_X;
+      lines.push(
+        <Seg key={`p${d}${side}a`} k={k} x1={x - 14} y1={y - 6} x2={x + 14} y2={y - 6} w={4} color={COLORS.green} />,
+        <Seg key={`p${d}${side}b`} k={k} x1={x - 14} y1={y + 6} x2={x + 14} y2={y + 6} w={4} color={COLORS.green} />
       );
     }
   }
@@ -152,6 +175,8 @@ const Sphere = React.memo(function Sphere({
   headingWin,
   bird,
   fd,
+  fpd = false,
+  yawBar = false,
   selTrackDeg,
   risingGround,
   tailStrikeDeg,
@@ -193,6 +218,26 @@ const Sphere = React.memo(function Sphere({
       transform: [
         { translateX: Math.max(-HW + 40, Math.min(HW - 40, v.driftDeg * HDG_PX_PER_DEG)) * k },
         { translateY: (pitch - v.fpaDeg) * PITCH_PX_PER_DEG * k },
+      ],
+    };
+  });
+
+  // ROLL OUT's yaw bar: under the aircraft symbol, to the side the nose is
+  // to be steered.
+  const yawStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: Math.max(-1, Math.min(1, live.get().fdYaw)) * FD_MAX * k }],
+  }));
+  // The flight path director, where the bird is to go: at the flight path
+  // angle ordered, across with the bird, turned by the bank still to make.
+  const fpdStyle = useAnimatedStyle(() => {
+    const v = live.get();
+    const pitch = Math.max(-90, Math.min(90, v.pitchDeg));
+    const roll = Math.max(-FPD_MAX_ROLL_DEG, Math.min(FPD_MAX_ROLL_DEG, v.fpdBankDeg - v.bankDeg));
+    return {
+      transform: [
+        { translateX: Math.max(-HW + 40, Math.min(HW - 40, v.driftDeg * HDG_PX_PER_DEG)) * k },
+        { translateY: (pitch - v.fpdFpaDeg) * PITCH_PX_PER_DEG * k },
+        { rotate: `${roll}deg` },
       ],
     };
   });
@@ -393,6 +438,12 @@ const Sphere = React.memo(function Sphere({
         </>
       )}
 
+      {yawBar && (
+        <Animated.View pointerEvents="none" style={[MOVING, styles.layer, { width: 1000 * k, height: 1000 * k }, yawStyle]}>
+          <Seg k={k} x1={CX} y1={CY + 40} x2={CX} y2={CY + 110} w={10} color={COLORS.green} />
+        </Animated.View>
+      )}
+
       <Box k={k} x={217} y={491} w={101} h={18} fill={COLORS.black} />
       <Box k={k} x={300} y={491} w={18} h={46} fill={COLORS.black} />
       <Box k={k} x={2 * CX - 318} y={491} w={101} h={18} fill={COLORS.black} />
@@ -432,6 +483,19 @@ const Sphere = React.memo(function Sphere({
             <Seg k={k} x1={birdX - 36} y1={birdY} x2={birdX - 12} y2={birdY} w={4} color={COLORS.green} />
             <Seg k={k} x1={birdX + 12} y1={birdY} x2={birdX + 36} y2={birdY} w={4} color={COLORS.green} />
             <Seg k={k} x1={birdX} y1={birdY - 12} x2={birdX} y2={birdY - 27} w={4} color={COLORS.green} />
+          </Animated.View>
+        </Animated.View>
+      )}
+      {bird && fpd && (
+        <Animated.View
+          pointerEvents="none"
+          style={[MOVING, { position: "absolute", left: ox * k, top: oy * k, width: 2 * RI * k, height: 2 * RI * k }, bankStyle]}
+        >
+          <Animated.View pointerEvents="none" style={[MOVING, styles.layer, { width: 2 * RI * k, height: 2 * RI * k }, fpdStyle]}>
+            <Seg k={k} x1={birdX - FPD_HALF} y1={birdY} x2={birdX - FPD_GAP} y2={birdY} w={5} color={COLORS.green} />
+            <Seg k={k} x1={birdX + FPD_GAP} y1={birdY} x2={birdX + FPD_HALF} y2={birdY} w={5} color={COLORS.green} />
+            <Seg k={k} x1={birdX - FPD_GAP} y1={birdY} x2={birdX - FPD_GAP} y2={birdY + 14} w={5} color={COLORS.green} />
+            <Seg k={k} x1={birdX + FPD_GAP} y1={birdY} x2={birdX + FPD_GAP} y2={birdY + 14} w={5} color={COLORS.green} />
           </Animated.View>
         </Animated.View>
       )}

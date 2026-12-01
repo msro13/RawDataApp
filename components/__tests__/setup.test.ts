@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { clampWind, DEFAULT_CHOICES, parseChoices, serializeChoices, startParams } from "../flightgame/setup/choices";
+import { clampWind, DEFAULT_CHOICES, parseChoices, parseStartParams, serializeChoices, startParams } from "../flightgame/setup/choices";
 import { ceilingText, ceilingWeather, CEILINGS, parseCeiling, turbulenceText } from "../flightgame/setup/weather";
 import { whereShort } from "../flightgame/setup/describe";
 
@@ -102,5 +102,22 @@ describe("the ceiling", () => {
     assert.equal(parseCeiling("300"), 300);
     assert.equal(parseCeiling("abc"), undefined);
     assert.equal(parseCeiling(undefined), undefined);
+  });
+});
+
+describe("the game's start from Setup's parameters", () => {
+  it("round-trips: the start the game flies is the one Setup chose", () => {
+    const c = { ...DEFAULT_CHOICES, dist: 7.5, angle: 45, side: "L" as const, wind: { fromDeg: 230, speedKt: 12, gustKt: 22 }, turbulence: "LIGHT" as const };
+    const start = parseStartParams(startParams(c))!;
+    assert.equal(start.distNm, 7.5);
+    assert.equal(start.angleDeg, 45);
+    assert.equal(start.side, "L");
+    assert.deepEqual(start.wind, { fromDeg: 230, speedKt: 12, gustKt: 22, turbulence: "LIGHT" });
+  });
+
+  it("without a distance, the game's default start; out of range or unreadable, clamped or the defaults", () => {
+    assert.equal(parseStartParams({}), undefined);
+    const odd = parseStartParams({ dist: "40", angle: "x", side: "?", turb: "SEVERE" })!;
+    assert.deepEqual([odd.distNm, odd.angleDeg, odd.side, odd.wind?.turbulence], [20, 0, "R", "NONE"]);
   });
 });

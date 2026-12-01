@@ -9,14 +9,22 @@ import { A320CEO_CFM56 } from "../aircraft/profiles/a320ceo-cfm56";
 import { characteristicSpeeds } from "../aircraft/speeds";
 import { A350_900 } from "../aircraft/profiles/a350-900";
 import type { AircraftState } from "../aircraft/state";
-import { AF_CONTROLS, activateApproach, initialAutoflight, type AutoflightContext } from "../autoflight/autoflight";
+import {
+  AF_CONTROLS,
+  activateApproach,
+  applyCommand,
+  autoflightStep,
+  initialAutoflight,
+  type AutoflightContext,
+  type AutoflightOutput,
+} from "../autoflight/autoflight";
 import type { Command } from "../content/schema";
 import { vappTargetKt } from "../autoflight/laws";
 import type { AutoflightState, PerfData } from "../autoflight/types";
 import { D2R, FT_TO_M, M_TO_FT, MS_TO_FPM, MS_TO_KT, NM_TO_M, PHYS, R2D } from "../units";
 import { casToTas, tasToCas } from "../world/atmosphere";
 import { computeILSAndBird, defaultILS, groundElevAt, runwayFrame } from "../world/ils";
-import { GAME_ILS } from "../world/runways";
+import { GAME_ILS, GAME_MINIMA } from "../world/runways";
 import { meanWind, windComponents, windVector, type WindSetting } from "../world/wind";
 import type { Scenario } from "./runner";
 
@@ -261,10 +269,14 @@ export function gameVappKt(wind?: WindSetting): number {
 // NO-120): AP, FDs and A/THR off, the FPV on (TRK-FPA) with the runway track
 // selected on the FCU, and the go-around altitude set. Thrust levers to TOGA
 // with the flaps out start the go-around: the FDs come on in SRS / GA TRK
-// and the A/THR arms (MAN TOGA). There is no go-around acceleration
-// altitude: SRS holds until the go-around altitude is captured, whatever
-// the height of the go-around.
+// and the A/THR arms (MAN TOGA). At the go-around acceleration altitude
+// (GAME_GA_ACC_FT above the runway) SRS gives way to OP CLB and the target
+// to green dot (FCOM PRO-NOR-SOP-20 p.569, FCTM NO-180 p.213; decided 1 Dec
+// 2026, the user, in place of SRS up to the go-around altitude of 26 Oct).
 export const GAME_GA_ALT_FT = 3000;
+// The PERF GO AROUND page's ACC: 1,500 ft above the runway (general
+// knowledge, the FMS's default; the FCOM's example page shows 1500/2000).
+export const GAME_GA_ACC_FT = 1500;
 export function gameAutoflight(start?: GameStart): { af: AutoflightState; ctx: AutoflightContext } {
   const vappKt = gameVappKt(start?.wind);
   const wind = start?.wind;
@@ -274,7 +286,7 @@ export function gameAutoflight(start?: GameStart): { af: AutoflightState; ctx: A
     thrRedAglFt: 1500,
     accAglFt: 1500,
     gaThrRedAglFt: 1500,
-    gaAccAglFt: Number.POSITIVE_INFINITY,
+    gaAccAglFt: GAME_GA_ACC_FT,
     speedLimitKt: 250,
     speedLimitAltFt: 10_000,
     climbKt: 250,
@@ -285,6 +297,8 @@ export function gameAutoflight(start?: GameStart): { af: AutoflightState; ctx: A
     descentMach: 0.78,
     // PERF APPR: the tower's wind without the gusts, for the ground speed mini.
     approachWind: wind && wind.speedKt > 0 ? { fromDeg: wind.fromDeg, speedKt: wind.speedKt } : undefined,
+    // And the CAT I DA in the BARO field.
+    minimum: GAME_MINIMA,
   };
   const af = activateApproach(
     initialAutoflight({
@@ -329,12 +343,17 @@ export function gameCoupledStart(start: GameStart): AircraftState {
   return { ...gameStartPlan(start).state, thrustCmd: A320CEO_CFM56.leverCl };
 }
 
-// The game's EFIS FD pushbutton (decided 20 Nov 2026, the user, with the
-// FCU: as in the aircraft): it switches the flight directors, both
-// together, and nothing more. Switched on with no AP or FD engaged, the
-// FDs come on in the basic modes, HDG-V/S or TRK-FPA as the FCU has it
-// (applyCommand); APPR, LOC and HDG-V/S are the pilot's, on the FCU.
-export function efisFdCommands(af: AutoflightState): Command[] {
+// The game's EFIS FD pushbuttons (decided 20 Nov 2026, the user, with the
+// FCU: as in the aircraft): they switch the flight directors and nothing
+// more. Each EFIS panel's switches its own side's (1 Dec 2026, the user:
+// FD1 and FD2 separate, as on the aircraft; until then one pushbutton
+// switched both); without a side, both, as two presses. Switched on with
+// no AP or FD engaged, the FDs come on in the basic modes, HDG-V/S or
+// TRK-FPA as the FCU has it (applyCommand); APPR, LOC and HDG-V/S are the
+// pilot's, on the FCU.
+export function efisFdCommands(af: AutoflightState, side?: 1 | 2): Command[] {
+  if (side === 1) return [{ press: AF_CONTROLS.FD1 }];
+  if (side === 2) return [{ press: AF_CONTROLS.FD2 }];
   const on = !(af.fd1 || af.fd2);
   return [
     ...(af.fd1 !== on ? [{ press: AF_CONTROLS.FD1 } as Command] : []),
@@ -342,24 +361,6 @@ export function efisFdCommands(af: AutoflightState): Command[] {
   ];
 }
 
-// The FDs switched on with HDG-V/S and APPR armed, as a crew would on the
-// FCU (the game's FD pushbutton did this for the pilot from 15 Nov 2026
-// until the game had an FCU; the headless crews still use it): on, the
-// flight directors in HDG-V/S (their bars; the bird gives way to them, as
-// in a go-around), the basic modes, and APPR armed for the ILS; off, both
-// FDs off and back to TRK-FPA and the bird, flown raw data.
-export function gameFdCommands(af: AutoflightState): Command[] {
-  const on = af.fd1 || af.fd2;
-  const fds: Command[] = [];
-  if (af.fd1 === on) fds.push({ press: AF_CONTROLS.FD1 });
-  if (af.fd2 === on) fds.push({ press: AF_CONTROLS.FD2 });
-  if (on) return af.fcu.trkFpa ? fds : [...fds, { press: AF_CONTROLS.TRK_FPA }];
-  return [
-    ...(af.fcu.trkFpa ? [{ press: AF_CONTROLS.TRK_FPA } as Command] : []),
-    ...fds,
-    ...(af.locArmed && af.gsArmed ? [] : [{ press: AF_CONTROLS.APPR } as Command]),
-  ];
-}
 
 const a350IlsHandsOff: Scenario = (() => {
   let centred = false;
@@ -474,7 +475,7 @@ function gameApproach(o: { id: string; title: string; wind?: WindSetting; seed?:
       prevCas = cas;
       if (s.onGround) {
         const thrust = cas > 70 ? -1 : cas > 20 ? -0.02 : 0;
-        return { stickX: 0, stickY: 0, thrust, flapsLever: flaps, gearDown: true, speedbrakeLever: 0, autobrakeAtTouchdown: true };
+        return { stickX: 0, stickY: 0, thrust, flapsLever: flaps, gearDown: true, speedbrakeLever: 0 };
       }
       const h = heightFt(s) + ilsAntennaUpM(P, s) * M_TO_FT; // the glide path is the ILS antenna's
       const ra = raFt(s); // the flare and the retard on the radio altimeter
@@ -513,8 +514,6 @@ function gameApproach(o: { id: string; title: string; wind?: WindSetting; seed?:
         // Ground spoilers armed with the gear down (SOP p.538).
         spoilersArmed: gear,
         speedbrakeLever,
-        // The game's autobrake: from the touchdown (systems.ts).
-        autobrakeAtTouchdown: true,
         ap: { nz, rollRate: wind ? tracking(s) : -0.5 * s.phi },
       };
     },
@@ -597,8 +596,112 @@ const a320GameCrosswind = gameApproach({
   seed: 7,
 });
 
+// An autoland (decided 1 Dec 2026, the user: the FCOM's LAND, FLARE and
+// ROLL OUT): the game's coupled start 4 NM out, AP1 and AP2 with APPR and
+// the A/THR in SPEED, CONF FULL and the gear down; the crew retards the
+// levers at RETARD (10 ft), selects MAX REV on the ground to 70 kt and
+// REV IDLE to 20 kt, with autobrake LO; the AP flies the flare and steers
+// the rollout. The events give each mode's radio height and the touchdown.
+function gameAutoland(o: { id: string; title: string; wind?: WindSetting; seed?: number }): Scenario {
+  const P = A320CEO_CFM56;
+  const ILS = GAME_ILS;
+  const start: GameStart = { distNm: 4, angleDeg: 0, side: "R", ...(o.wind ? { wind: o.wind } : {}) };
+  let out: AutoflightOutput;
+  let modes = "";
+  let thrustMode: string | null = null;
+  let landed = false;
+  let stopped = false;
+  let retarded = false;
+  const raFt = (s: AircraftState) => radioHeightOr(P, s, groundElevAt(ILS, s.x, s.y));
+  const casOf = (s: AircraftState) => tasToCas(s.vTAS, -s.z) * MS_TO_KT;
+  const { ctx } = gameCoupledAutoflight(start);
+  return {
+    id: o.id,
+    title: o.title,
+    profile: P,
+    ...(o.wind ? { wind: o.wind } : {}),
+    ...(o.seed !== undefined ? { seed: o.seed } : {}),
+    ground: ILS.ground,
+    initial: () => {
+      const s = gameCoupledStart(start);
+      let af = gameCoupledAutoflight(start).af;
+      af = applyCommand(P, { ...af, vertical: "G/S", lateral: "LOC" }, s, { press: AF_CONTROLS.AP2 }, ctx);
+      out = { af };
+      modes = "";
+      thrustMode = null;
+      landed = false;
+      stopped = false;
+      retarded = false;
+      return { ...s, flapsLever: 4 };
+    },
+    pilot: (_t, s) => {
+      const ra = raFt(s);
+      // RETARD at 10 ft (the A/THR at IDLE from 30 ft); then reverse.
+      if (!retarded && (ra < 10 || s.onGround)) retarded = true;
+      const cas = casOf(s);
+      const thrust = !retarded ? P.leverCl : s.onGround ? (cas > 70 ? -1 : cas > 20 ? -0.02 : 0) : 0;
+      out = autoflightStep(P, out.af, s, { lever: thrust, stickX: 0, stickY: 0 }, { ...ctx, env: { groundElevM: groundElevAt(ILS, s.x, s.y) } }, 1 / 60);
+      const apOn = out.af.ap1 || out.af.ap2;
+      return {
+        stickX: out.rollout && apOn ? out.rollout.steer : 0,
+        stickY: 0,
+        thrust,
+        flapsLever: 4,
+        gearDown: true,
+        spoilersArmed: true,
+        ap: out.ap,
+        athr: out.athr,
+        athrOff: out.athrOff,
+      };
+    },
+    durationS: 150,
+    observe: (_t, s, emit) => {
+      const ra = Math.round(raFt(s) * 10) / 10;
+      const now = `${out.af.vertical}/${out.af.lateral}`;
+      if (now !== modes) {
+        modes = now;
+        emit("modes", { vertical: out.af.vertical ?? "", lateral: out.af.lateral ?? "", raFt: ra, ap: out.af.ap1 || out.af.ap2 });
+      }
+      if (out.af.thrustMode !== thrustMode) {
+        thrustMode = out.af.thrustMode;
+        emit("thrust", { mode: thrustMode ?? "", raFt: ra });
+      }
+      if (!landed && s.onGround) {
+        landed = true;
+        const f = runwayFrame(s, ILS);
+        emit("touchdown", {
+          sinkFpm: Math.round(s.gear ? s.gear.sinkFpm : 0),
+          distM: Math.round(-f.along_m),
+          centreM: Math.round(-f.cross_m * 10) / 10,
+          casKt: Math.round(casOf(s)),
+        });
+      }
+      if (landed && !stopped && s.onGround && groundSpeed(s) < 0.1) {
+        stopped = true;
+        const f = runwayFrame(s, ILS);
+        emit("stopped", { distM: Math.round(-f.along_m), centreM: Math.round(-f.cross_m * 10) / 10, ap: out.af.ap1 || out.af.ap2 });
+      }
+    },
+  };
+}
+
+const a320GameAutoland = gameAutoland({
+  id: "a320-game-autoland",
+  title: "A320 autoland from the game's coupled start: AP1+2, LAND, FLARE, IDLE, RETARD, ROLL OUT to a stop",
+});
+
+// The same in a crosswind within the autoland limits (20 kt; LIM-22-20).
+const a320GameAutolandCrosswind = gameAutoland({
+  id: "a320-game-autoland-crosswind",
+  title: "A320 autoland in a 15 kt crosswind from 60° right with light turbulence",
+  wind: { fromDeg: GAME_ILS.runwayCourseRad * R2D + 60, speedKt: 15, turbulence: "LIGHT" },
+  seed: 3,
+});
+
 export const SCENARIOS: Record<string, Scenario> = {
   [a350IlsHandsOff.id]: a350IlsHandsOff,
   [a320GameApproach.id]: a320GameApproach,
   [a320GameCrosswind.id]: a320GameCrosswind,
+  [a320GameAutoland.id]: a320GameAutoland,
+  [a320GameAutolandCrosswind.id]: a320GameAutolandCrosswind,
 };

@@ -3,7 +3,7 @@
 // the 3, 2, 1, GO countdown while the aircraft holds still on the
 // glideslope, and 8 s after the touchdown the report: the grade and score,
 // the best so far, each touchdown figure with how it went, the Challenge's
-// line for the ranking, and Fly again, Ranking or Exit, held at the card's
+// line for the ranking, and Fly it again, Ranking or Exit, held at the card's
 // foot while the rest scrolls (in landscape they were below the fold).
 // Statistics opens a past landing's report on the same card, with its date
 // and setup, and Close. A failure's memory-item debrief uses the same
@@ -11,12 +11,12 @@
 import React from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
-import { HOME, SPACING } from "@/components/flightgame/theme";
+import { HOME, SPACING, VERDICT_TINT } from "@/components/flightgame/theme";
 import type { ReportItem, Verdict } from "@/sim/game/score";
 
 const BADGE = 150;
 // "info": shown, not judged (a memory item that does not apply).
-const VERDICT_COLOUR: Record<Verdict, string> = { good: HOME.green, fair: HOME.orange, poor: HOME.red, info: HOME.text3 };
+const VERDICT_COLOUR: Record<Verdict, string> = VERDICT_TINT;
 
 // centreY: where its middle goes, from the top (default: the middle).
 export function Countdown({ count, centreY }: { count: number; centreY?: number }) {
@@ -119,7 +119,10 @@ export function ReportCard({
 const HOW_TO_LAND: { title: string; text: string }[] = [
   { title: "Stay on the glideslope", text: "You start at 400 ft on the ILS, the speed held for you. Small, gentle stick inputs keep you on it." },
   { title: "Flare at 30 ft", text: "Pull back gently as the callouts reach 30, to raise the nose and slow the descent." },
-  { title: "Retard", text: "At “RETARD”, pull the thrust levers to idle." },
+  {
+    title: "Retard",
+    text: "At “RETARD”, pull the thrust levers to idle: the ground spoilers, armed for you, come out, and the autobrake with them.",
+  },
   { title: "Touch down softly", text: "In the touchdown zone, on the centreline. The softest touchdown, the lowest g, tops the ranking." },
 ];
 
@@ -184,7 +187,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   dim: {
-    backgroundColor: "rgba(0, 0, 0, 0.55)",
+    backgroundColor: HOME.scrim,
     padding: SPACING.md,
   },
   countBadge: {

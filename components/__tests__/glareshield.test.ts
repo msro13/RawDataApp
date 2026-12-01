@@ -5,6 +5,8 @@ import { test } from "node:test";
 import {
   BUTTONS,
   controlRects,
+  END,
+  END_BUTTONS,
   GS_CAP,
   GS_H,
   GS_W,
@@ -33,7 +35,7 @@ const controls = controlRects;
 test("every control lies inside the panel and its part", () => {
   for (const part of PARTS) {
     for (const [name, r] of controls(part)) {
-      assert.ok(r.x >= 0 && r.y >= 0 && r.x + r.w <= GS_W && r.y + r.h <= GS_H, `${name} inside the panel`);
+      assert.ok(r.x >= -END && r.y >= 0 && r.x + r.w <= GS_W + END && r.y + r.h <= GS_H, `${name} inside the panel`);
       assert.ok(inPart(part, r), `${name} inside the ${part} part`);
     }
   }
@@ -106,7 +108,7 @@ test("the touches round the pushbuttons never reach another control's", () => {
 
 test("the scale fits the room and its cap, and the strip is whole points", () => {
   const s = gsScale("all", 314, 100, GS_CAP.phone);
-  assert.ok(Math.abs(s * GS_W - 314) < 1e-9);
+  assert.ok(Math.abs(s * (GS_W + 2 * END) - 314) < 1e-9, "the FCU and its ends");
   assert.equal(gsScale("left", 1000, 1000, GS_CAP.phone), GS_CAP.phone);
   assert.ok(gsScale("all", 1000, 50, 1) * GS_H <= 50 + 1e-9);
   assert.equal(stripHeight(0), 0);
@@ -118,4 +120,28 @@ test("shoulderReach undoes shoulderFall", () => {
     for (const f of [0.5, 5, 20, 80]) assert.ok(Math.abs(shoulderFall(shoulderReach(f, sh), sh) - f) < 1e-9);
   }
   assert.equal(shoulderReach(0, SHOULDER.portrait), 0);
+});
+
+test("the ends: MASTER WARN, FD1 and LS left of the FCU, MASTER CAUT, FD2 and LS right of it, in the halves' outer parts", () => {
+  for (const b of END_BUTTONS) {
+    const r = pbRect(b);
+    const left = b === "MASTER_WARN" || b === "FD1" || b === "LS1";
+    assert.ok(left ? r.x + r.w <= SECTION.SPD.x0 : r.x >= SECTION.VS.x1, `${b} beside the FCU`);
+    assert.ok(inPart(left ? "left" : "right", r), `${b} in its half`);
+  }
+  // FD level with the upper pushbuttons, LS with the lower ones.
+  assert.equal(BUTTONS.FD1.cy, ROW.upper.cy);
+  assert.equal(BUTTONS.LS2.cy, ROW.lower.cy);
+});
+
+test("the ends' touches are as large as the FCU's own pushbuttons'", () => {
+  // In points at a 393 pt phone's portrait scale (about 0.25): the whole
+  // FCU's pushbuttons are under 44 pt there, as they were before the ends
+  // (the panel is the aircraft's, whole); the ends are no harder to hit.
+  const area = (b: Parameters<typeof pbRect>[0]) => {
+    const r = pbRect(b);
+    const u = touchSlop("all", b);
+    return (r.w + u.left + u.right) * (r.h + u.top + u.bottom);
+  };
+  for (const b of END_BUTTONS) assert.ok(area(b) >= 0.9 * area("AP1"), `${b}: ${area(b)} vs AP1's ${area("AP1")}`);
 });

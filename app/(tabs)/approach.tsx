@@ -1,6 +1,6 @@
 import React, { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
-import { useRouter } from "expo-router";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import type { MaterialIcons } from "@expo/vector-icons";
 
 import { TONE_COLOUR } from "@/components/flightgame/debrief/DebriefCard";
@@ -14,6 +14,12 @@ import {
   type LoggedApproach,
 } from "@/components/flightgame/debrief/log";
 import { clearApproachLog, useApproachLog } from "@/components/flightgame/debrief/logStore";
+import type { FailureEntry } from "@/components/flightgame/failures/history";
+import { failureHistoryStore } from "@/components/flightgame/failures/historyStore";
+import type { LandingEntry } from "@/components/flightgame/landing/history";
+import { landingHistoryStore } from "@/components/flightgame/landing/historyStore";
+import { ReportCard } from "@/components/flightgame/landing/LandingOverlay";
+import { isLogFilter, LOG_FILTERS, logBest, logCounts, logRows, type LogFilter, type LogSources } from "@/components/flightgame/logbook/logbook";
 import { HOME, SPACING } from "@/components/flightgame/theme";
 import { confirmAction } from "@/components/tasksharing/confirm";
 import { ActionCard, Card, Row, SectionLabel } from "@/components/tester/Cards";
@@ -29,77 +35,188 @@ const OUTCOME_ICON: Record<Outcome, keyof typeof MaterialIcons.glyphMap> = {
 const ROW_TINT: Record<Tone, string> = { ...TONE_COLOUR, info: HOME.accent };
 const PAGE = 20; // approaches shown, then "Show more"
 
+// The score's colour, as the report card's verdicts.
+const scoreTint = (e: LandingEntry | FailureEntry) =>
+  e.report.crashed || e.report.score < 40 ? HOME.red : e.report.score >= 75 ? HOME.green : HOME.orange;
+
 // The Approach tab (13 Nov 2026; the approaches flown, 18 Nov 2026, the
 // design critique's finding 7, one job per tab: Home's card flies the next
-// approach, this tab keeps the ones flown). Each approach with its
-// debrief (components/flightgame/debrief), newest first, opened to read
-// again and fly again; "+" sets up a new one.
+// approach, this tab keeps the ones flown). Since 1 Dec 2026 the logbook
+// (the user: one logbook; Statistics, a sheet of its own until then, is
+// here): the approaches, each with its debrief (components/flightgame/
+// debrief), opened to read again and fly again; the Challenge's landings and
+// the memory items' debriefs, each opening on its report card; one best for
+// each (components/flightgame/logbook). "+" sets up a new approach.
 export default function ApproachTab() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ filter?: string }>();
   const log = useApproachLog();
+  const landings = landingHistoryStore.use() ?? [];
+  const failures = failureHistoryStore.use() ?? [];
+  const [filter, setFilter] = useState<LogFilter>(isLogFilter(params.filter) ? params.filter : "approaches");
   const [shown, setShown] = useState(PAGE);
+  const [open, setOpen] = useState<LandingEntry | FailureEntry | null>(null);
+  const src: LogSources = { approaches: log, landings, failures };
+  const counts = logCounts(src);
   const recent = [...log].reverse();
   const setup = () => router.push("/setup");
+  const pick = (f: LogFilter) => {
+    setFilter(f);
+    setShown(PAGE);
+  };
 
   return (
-    <Sheet title="Approach" right={<CircleButton icon="plus" label="New approach" onPress={setup} />}>
-      {log.length === 0 ? (
-        <>
-          <ActionCard icon="tune" title="Set up an approach" detail="Distance and intercept, wind, turbulence and ceiling, in three steps" onPress={setup} />
+    <View style={styles.fill}>
+      <Sheet title="Logbook" right={<CircleButton icon="plus" label="New approach" onPress={setup} />}>
+        <View style={styles.chips} accessibilityRole="tablist">
+          {LOG_FILTERS.map((f) => (
+            <Pressable
+              key={f.id}
+              onPress={() => pick(f.id)}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: filter === f.id }}
+              style={[styles.chip, filter === f.id && styles.chipOn]}
+            >
+              <Text style={[styles.chipText, filter === f.id && styles.chipTextOn]}>
+                {f.label}
+                {counts[f.id] > 0 ? ` ${counts[f.id]}` : ""}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+        {filter !== "approaches" ? (
+          <OtherLog filter={filter} src={src} shown={shown} onMore={() => setShown((n) => n + PAGE)} onOpen={setOpen} />
+        ) : log.length === 0 ? (
+          <>
+            <ActionCard icon="tune" title="Set up an approach" detail="Distance and intercept, wind, turbulence and ceiling, in three steps" onPress={setup} />
+            <Card>
+              <Row
+                first
+                icon="fact-check"
+                tint={HOME.green}
+                title="A debrief after each approach"
+                detail="Stable by the gate or not, the PM's callouts on final, the touchdown or the go-around: kept here to read again and fly again."
+              />
+            </Card>
+          </>
+        ) : (
+          <>
+            <Stats summary={logSummary(log)} />
+            <SectionLabel>Flown</SectionLabel>
+            <Card>
+              {recent.slice(0, shown).map((e, i) => (
+                <FlownRow key={e.id} entry={e} first={i === 0} onPress={() => router.push({ pathname: "/debrief", params: { id: e.id } })} />
+              ))}
+              {recent.length > shown && (
+                <Row icon="expand-more" tint={HOME.neutral} title={`Show ${Math.min(PAGE, recent.length - shown)} more`} onPress={() => setShown((n) => n + PAGE)} />
+              )}
+            </Card>
+          </>
+        )}
+
+        {filter === "approaches" && log.length > 0 && (
           <Card>
             <Row
               first
-              icon="fact-check"
-              tint={HOME.green}
-              title="A debrief after each approach"
-              detail="Stable by the gate or not, the PM's callouts on final, the touchdown or the go-around: kept here to read again and fly again."
+              icon="delete"
+              destructive
+              title="Clear the log"
+              onPress={() =>
+                confirmAction("Clear the log?", "Every approach flown and its debrief is removed from this device.", "Clear", () => {
+                  clearApproachLog();
+                  setShown(PAGE);
+                })
+              }
             />
           </Card>
-        </>
-      ) : (
-        <>
-          <Stats summary={logSummary(log)} />
-          <SectionLabel>Flown</SectionLabel>
-          <Card>
-            {recent.slice(0, shown).map((e, i) => (
-              <FlownRow key={e.id} entry={e} first={i === 0} onPress={() => router.push({ pathname: "/debrief", params: { id: e.id } })} />
-            ))}
-            {recent.length > shown && (
-              <Row icon="expand-more" tint={HOME.neutral} title={`Show ${Math.min(PAGE, recent.length - shown)} more`} onPress={() => setShown((n) => n + PAGE)} />
-            )}
-          </Card>
-        </>
+        )}
+        {filter === "approaches" && log.length > 0 && (
+          <View style={styles.foot}>
+            <Text style={styles.footText}>Kept on this device: the latest {MAX_APPROACHES} approaches.</Text>
+          </View>
+        )}
+      </Sheet>
+      {open && (
+        <ReportCard
+          report={open.report}
+          {...("mode" in open ? { kicker: `${(open as FailureEntry).report.title} · memory items` } : {})}
+          subtitle={["mode" in open ? "" : (open as LandingEntry).title, whenFlown(open.at)].filter(Boolean).join(" · ")}
+          actions={[{ label: "Close", onPress: () => setOpen(null), primary: true }]}
+        />
       )}
+    </View>
+  );
+}
 
-      <SectionLabel>In the cockpit</SectionLabel>
+// The Challenge's landings or the memory items: their best, then each,
+// newest first, opening on its report card.
+function OtherLog({
+  filter,
+  src,
+  shown,
+  onMore,
+  onOpen,
+}: {
+  filter: Exclude<LogFilter, "approaches">;
+  src: LogSources;
+  shown: number;
+  onMore: () => void;
+  onOpen: (e: LandingEntry | FailureEntry) => void;
+}) {
+  const rows = logRows(src, filter);
+  const best = logBest(src, filter);
+  if (rows.length === 0) {
+    return (
       <Card>
-        <Row first icon="swipe-left" title="Navigation display" detail="Swipe left on the PFD; swipe right to come back" />
-        <Row icon="gamepad" title="Sidestick" detail="Bottom right; its sensitivity is in Profile" />
-        <Row icon="tune" title="Thrust, flaps, gear, speedbrake" detail="The levers on the pedestal, as on the A320" />
+        <Row
+          first
+          icon={filter === "challenge" ? "emoji-events" : "warning"}
+          title={filter === "challenge" ? "No Challenge flown yet" : "No memory items flown yet"}
+          detail={
+            filter === "challenge"
+              ? "Fly the Challenge from Home: each landing is scored and kept here."
+              : "Fly a drill from Home's Memory items, or a surprise failure from Setup."
+          }
+        />
       </Card>
-
-      {log.length > 0 && (
-        <Card>
-          <Row
-            first
-            icon="delete"
-            destructive
-            title="Clear the log"
-            onPress={() =>
-              confirmAction("Clear the log?", "Every approach flown and its debrief is removed from this device.", "Clear", () => {
-                clearApproachLog();
-                setShown(PAGE);
-              })
-            }
-          />
+    );
+  }
+  return (
+    <>
+      {best && (
+        <Card style={styles.stats}>
+          <View style={styles.figures}>
+            <Figure value={String(rows.length)} label={filter === "challenge" ? (rows.length === 1 ? "landing" : "landings") : rows.length === 1 ? "debrief" : "debriefs"} />
+            <Figure value={best.value} label={best.label} />
+          </View>
         </Card>
       )}
-      {log.length > 0 && (
-        <View style={styles.foot}>
-          <Text style={styles.footText}>Kept on this device: the latest {MAX_APPROACHES} approaches.</Text>
-        </View>
-      )}
-    </Sheet>
+      <SectionLabel>{filter === "challenge" ? "Landings" : "Debriefs"}</SectionLabel>
+      <Card>
+        {rows.slice(0, shown).map((r, i) => {
+          const e = r.e as LandingEntry | FailureEntry;
+          const memory = r.kind === "memory";
+          const detail = memory
+            ? [whenFlown(e.at), (e as FailureEntry).mode === "drill" ? "Drill" : `Surprise, ${(e as FailureEntry).detail}`]
+            : [whenFlown(e.at), (e as LandingEntry).rankingG ? `${(e as LandingEntry).rankingG!.toFixed(2)} g` : ""];
+          return (
+            <Row
+              key={e.id}
+              first={i === 0}
+              icon={memory ? "warning" : "emoji-events"}
+              tint={scoreTint(e)}
+              title={memory ? (e as FailureEntry).report.title : (e as LandingEntry).title || "Challenge"}
+              detail={detail.filter(Boolean).join(" · ")}
+              value={`${e.report.score} · ${e.report.grade}`}
+              onPress={() => onOpen(e)}
+            />
+          );
+        })}
+        {rows.length > shown && (
+          <Row icon="expand-more" tint={HOME.neutral} title={`Show ${Math.min(PAGE, rows.length - shown)} more`} onPress={onMore} />
+        )}
+      </Card>
+    </>
   );
 }
 
@@ -149,6 +266,32 @@ function Figure({ value, label }: { value: string; label: string }) {
 }
 
 const styles = StyleSheet.create({
+  fill: {
+    flex: 1,
+  },
+  chips: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: SPACING.sm,
+  },
+  chip: {
+    minHeight: 36,
+    paddingHorizontal: SPACING.md,
+    borderRadius: 18,
+    justifyContent: "center",
+    backgroundColor: HOME.card,
+  },
+  chipOn: {
+    backgroundColor: HOME.accent,
+  },
+  chipText: {
+    color: HOME.text,
+    fontSize: 15,
+    fontWeight: "600",
+  },
+  chipTextOn: {
+    color: HOME.onAccent,
+  },
   stats: {
     padding: SPACING.lg,
     gap: SPACING.md,

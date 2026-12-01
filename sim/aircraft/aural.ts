@@ -13,11 +13,11 @@
 // inhibitions (climbing or on the ground, a minimum callout, an EGPWS alert,
 // low energy), and in a manual landing "TWENTY, RETARD" at 20 ft, then
 // RETARD repeating while the thrust levers are above idle, which holds back
-// TEN and FIVE.
-import { MS_TO_FPM, MS_TO_KT } from "../units";
+// TEN and FIVE; in an autoland RETARD from 10 ft.
+import { M_TO_FT, MS_TO_FPM, MS_TO_KT } from "../units";
 import { tasToCas } from "../world/atmosphere";
 import { groundElevAt, type RunwayILS } from "../world/ils";
-import { GAME_ILS } from "../world/runways";
+import { GAME_ILS, GAME_MINIMA, type Minima } from "../world/runways";
 import { radioHeightFt } from "./gear";
 import type { AircraftProfile } from "./profile";
 import type { AircraftState } from "./state";
@@ -25,13 +25,12 @@ import { verticalSpeed } from "./kinematics";
 import { gearNotDown, overspeedWarning } from "./warnings";
 
 // Radio height callouts, ft: the Airbus basic configuration (A32NX
-// A32NX_DEFAULT_RADIO_AUTO_CALL_OUTS); 2500 is said "two thousand five
+// A32NX_DEFAULT_RADIO_AUTO_CALL_OUTS) and ONE HUNDRED, which the SOP's
+// callouts have as a pin-programmed auto callout (FCOM PRO-NOR-SOP-90
+// p.587, note 2; added 1 Dec 2026); 2500 is said "two thousand five
 // hundred". 20 is said with RETARD in a manual landing.
-export const HEIGHT_CALLOUTS = [2500, 1000, 400, 50, 40, 30, 20, 10, 5] as const;
+export const HEIGHT_CALLOUTS = [2500, 1000, 400, 100, 50, 40, 30, 20, 10, 5] as const;
 export type HeightCallout = (typeof HEIGHT_CALLOUTS)[number];
-
-// The decision height the game's approach is flown to (CAT I ILS).
-export const GAME_DH_FT = 200;
 
 type Callout = `${HeightCallout}` | "20 RETARD" | "RETARD" | "HUNDRED ABOVE" | "MINIMUM";
 type Alert = "SINK RATE" | "PULL UP" | "TOO LOW GEAR" | "SPEED SPEED SPEED";
@@ -102,6 +101,7 @@ const pullUpLimit = (ra: number) =>
 // before it may be said again (its monostable).
 const WINDOWS: Record<Exclude<HeightCallout, 2500 | 1000>, [number, number, number]> = {
   400: [400, 410, 5],
+  100: [100, 104, 2],
   50: [50, 53, 2],
   40: [40, 42, 2],
   30: [30, 32, 2],
@@ -120,7 +120,10 @@ export function auralStep(
   a: AuralState,
   dt: number,
   ils: RunwayILS = GAME_ILS,
-  dhFt: number = GAME_DH_FT
+  minimum: Minima = GAME_MINIMA,
+  // An autoland (the AP in FLARE or ROLL OUT): RETARD at 10 ft, TWENTY
+  // alone (FCOM PRO-NOR-SRP-01-70 p.678; 20 ft in a manual landing).
+  autoland = false
 ): AuralOut {
   const ra = radioHeightFt(p, s, groundElevAt(ils, s.x, s.y));
   if (s.crashed) return { state: { ...a, raFt: ra, next: {}, overspeed: false }, say: [], crc: false, overspeed: false };
@@ -158,14 +161,18 @@ export function auralStep(
   const goAround = s.thrustCmd >= p.leverMct;
   const leversIdle = s.thrustCmd <= p.idleLeverMax; // reverse counts as idle
 
-  // The minimum: HUNDRED ABOVE and MINIMUM on the radio height against the
-  // DH, a little early so they are said on time (A32NX: DH + 115 and
+  // The minimum: HUNDRED ABOVE and MINIMUM on the baro altitude against
+  // the DA (a CAT I's BARO entry) or on the radio height against the DH
+  // (RADIO), a little early so they are said on time (A32NX: DH + 115 and
   // DH + 15 for a DH of 90 ft or more, DH + 105 and DH + 5 below).
-  const dhInhibit = ra === null || autoInhibit || dhFt <= 3;
-  const early = dhFt < 90 ? [105, 5] : [115, 15];
+  const radioMin = minimum.ref === "RADIO";
+  const minRef = radioMin ? h : -s.z * M_TO_FT;
+  const minFt = minimum.ft;
+  const dhInhibit = ra === null || autoInhibit || (radioMin && minFt <= 3);
+  const early = radioMin && minFt < 90 ? [105, 5] : [115, 15];
   const minimumWindows = {
-    "DH+100": h <= dhFt + early[0],
-    DH: h < dhFt + early[1],
+    "DH+100": minRef <= minFt + early[0],
+    DH: minRef < minFt + early[1],
   };
 
   const active: AuralState["active"] = {};
@@ -215,10 +222,11 @@ export function auralStep(
     }
   }
 
-  // RETARD (manual landing): below 20 ft (for 0.1 s) with the thrust levers
-  // above idle, on the approach or the landing roll; not in a go-around
-  // (levers at FLX/MCT or TOGA) nor while climbing.
-  const below20S = h < 22 && h >= -5 ? a.below20S + dt : 0;
+  // RETARD: below 20 ft in a manual landing, 10 ft in an autoland (for
+  // 0.1 s) with the thrust levers above idle, on the approach or the
+  // landing roll; not in a go-around (levers at FLX/MCT or TOGA) nor while
+  // climbing.
+  const below20S = h < (autoland ? 12 : 22) && h >= -5 ? a.below20S + dt : 0;
   const landing = airborne || s.landed;
   const retardInhibit = ra === null || lowEnergy || goAround || notDecreasing;
   const retardHolds = landing && !leversIdle && below20S >= 0.1;
@@ -228,12 +236,13 @@ export function auralStep(
     if (edge(ft, inWindow(ft) && !inhibited && !autoInhibit, WINDOWS[ft][2])) say.push({ phrase });
   };
   callout(400, inhibit1);
+  callout(100, inhibit1);
   callout(50, inhibit1);
   callout(40, inhibit2);
   callout(30, inhibit2);
   // In a go-around (levers at FLX/MCT or TOGA) there is nothing to retard:
   // TWENTY alone, and TEN and FIVE held back as the levers are not at idle.
-  callout(20, inhibit2, goAround ? "20" : "20 RETARD");
+  callout(20, inhibit2, goAround || autoland ? "20" : "20 RETARD");
   callout(10, inhibit3 || (landing && !leversIdle));
   callout(5, inhibit3 || (landing && !leversIdle));
 

@@ -217,7 +217,8 @@ const styles = StyleSheet.create({
   phaseNumber: {
     fontSize: 15,
     fontWeight: "700",
-    color: "#007AFF",
+    // The lagoon's azure: 4.7:1 or better on a card (iOS's blue was 2.8:1).
+    color: HOME.accent,
   },
   phaseInfo: {
     flex: 1,
