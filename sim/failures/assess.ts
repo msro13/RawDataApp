@@ -12,6 +12,9 @@ import { CALLOUT_TEXT, type FailureId } from "./types";
 
 export type FailureReport = {
   failure: FailureId; // the drill whose items were asked for
+  // W/S AHEAD that stayed amber: its precautions, scored on their own
+  // (since 1 Dec 2026; its best is kept apart from the warning's).
+  variant?: "caution";
   title: string; // "WINDSHEAR"
   score: number;
   grade: string;
@@ -194,6 +197,7 @@ function cautionReport(run: FailureRun): FailureReport {
   const score = scoreOf(items, crashed);
   return {
     failure: "WS_AHEAD",
+    variant: "caution",
     title: "WINDSHEAR AHEAD (caution)",
     score,
     grade: crashed ? "Crash" : failureGrade(score),

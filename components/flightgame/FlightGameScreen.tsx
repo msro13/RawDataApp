@@ -84,7 +84,7 @@ import { bestRanked, challengeSubtitle } from "@/components/ranking/ranking";
 import { useReportRanking } from "@/components/ranking/useReportRanking";
 import { Countdown, HowToLand, ReportCard } from "@/components/flightgame/landing/LandingOverlay";
 import CalloutChips from "@/components/flightgame/failures/CalloutChips";
-import { bestByFailure, type FailureMode } from "@/components/flightgame/failures/history";
+import { bestLike, type FailureMode } from "@/components/flightgame/failures/history";
 import { failureHistoryStore, noteFailure } from "@/components/flightgame/failures/historyStore";
 import {
   LANDING_GAME,
@@ -109,6 +109,8 @@ import {
 } from "@/sim/game/approach";
 import { autoflightData, dhFlag, pfdData, pfdLive, type FmaMemory } from "@/components/flightgame/pfd/pfdData";
 import { ATTN_CONTROLS, NO_ATTENTION, type FwcOut, type FwcSounds, type FwcState } from "@/sim/aircraft/fwc";
+import { parseStartParams } from "@/components/flightgame/setup/choices";
+import { savedChoices } from "@/components/flightgame/setup/saved";
 import { useGameSound } from "@/components/flightgame/sound/useGameSound";
 import { COLORS } from "@/components/flightgame/theme";
 import { flightPathAngle, groundSpeed, verticalSpeed } from "@/sim/aircraft/kinematics";
@@ -138,7 +140,7 @@ import type { RaSectors, TrafficPlot } from "@/sim/world/traffic";
 import { MS_TO_FPM, MS_TO_KT, R2D } from "@/sim/units";
 import { isa, tasToCas } from "@/sim/world/atmosphere";
 import { GAME_RUNWAY_ID } from "@/sim/world/runways";
-import { CALM, parseWindText, windFrom, windInit, type Turbulence, type WindState } from "@/sim/world/wind";
+import { CALM, windFrom, windInit, type Turbulence, type WindState } from "@/sim/world/wind";
 
 // The free-flight game flies the A320 of the training session: slats and
 // flaps, gear, speedbrakes, reversers and autobrake.
@@ -362,20 +364,7 @@ const TURBULENCE: Turbulence[] = ["NONE", "LIGHT", "MODERATE"];
 
 // The start from the route's parameters (dist, angle, side, and the tower's
 // wind as "130/15G25" with the turbulence), if any.
-function parseStart(p: StartParams): GameStart | undefined {
-  if (p.dist === undefined) return undefined;
-  const num = (v: string | undefined, lo: number, hi: number, fallback: number) => {
-    const x = Number(v);
-    return Number.isFinite(x) ? clamp(x, lo, hi) : fallback;
-  };
-  const turbulence = TURBULENCE.find((t) => t === p.turb) ?? "NONE";
-  return {
-    distNm: num(p.dist, 2, 20, 10),
-    angleDeg: num(p.angle, 0, 90, 0),
-    side: p.side === "L" ? "L" : "R",
-    wind: parseWindText(p.wind, turbulence) ?? { ...CALM, turbulence },
-  };
-}
+const parseStart = (p: StartParams): GameStart | undefined => parseStartParams(p);
 
 // On the web the safe area's insets are always zero (Expo Router's), so a
 // phone's layout, with the windshield under its status bar and the pedestal
@@ -467,7 +456,11 @@ export default function FlightGameScreen() {
       ].join(" · "),
     };
   }, [landing, drillId, start, ceil, turb]);
-  const travelScale = TRAVEL_SCALE[parseSensitivity(sens)];
+  // The stick's sensitivity: the start's (Setup's launches carry it), else
+  // Profile's, saved with the setup's choices (the Challenge, the drills
+  // and the Ranking's launches carry none: until 1 Dec 2026 they flew at
+  // the default whatever Profile said).
+  const travelScale = TRAVEL_SCALE[parseSensitivity(sens ?? savedChoices()?.sens)];
   const [first] = useState(startState);
   // The state the levers were set up for, at the start and on reset.
   const [lastStart, setLastStart] = useState(first);
@@ -845,7 +838,7 @@ export default function FlightGameScreen() {
           failureReportedRef.current = true;
           const rep = failureReport(fo.run);
           if (rep) {
-            const best = bestByFailure(failureHistoryStore.get())[rep.failure] ?? null;
+            const best = bestLike(failureHistoryStore.get(), rep, failureMode);
             noteFailure({ mode: failureMode, title: rep.title, detail: historyLabel.title, report: rep });
             setFailureDebrief({ report: rep, best, newBest: best !== null && rep.score > best });
             chipsKeyRef.current = "";

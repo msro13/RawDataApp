@@ -3,7 +3,7 @@
 // and one that carries on with the approach.
 import { DETENT } from "../../aircraft/engines";
 import { ilsAntennaUpM, radioHeightOr } from "../../aircraft/gear";
-import { flightPathAngle, verticalSpeed } from "../../aircraft/kinematics";
+import { flightPathAngle, groundTrack, verticalSpeed } from "../../aircraft/kinematics";
 import { A320CEO_CFM56 as P } from "../../aircraft/profiles/a320ceo-cfm56";
 import type { AircraftState } from "../../aircraft/state";
 import { AF_CONTROLS } from "../../autoflight/autoflight";
@@ -14,7 +14,7 @@ import {
   gameAutoflight,
   gameCoupledAutoflight,
   gameCoupledStart,
-  gameFdCommands,
+  efisFdCommands,
   gameStartPlan,
   gameVappKt,
   type GameStart,
@@ -49,7 +49,9 @@ export type Crew = (v: CrewView) => CrewAction;
 // The approach flown as the twins do (scenarios.ts gameApproach): the glide
 // path through the autopilot's inputs, the speed on the thrust levers up to
 // CL, wings level, the configuration it started with.
-export function approachCrew(start: GameStart): Crew {
+// track: turns onto the localizer from an intercept and tracks it over the
+// ground (else wings level: a straight-in start stays lined up).
+export function approachCrew(start: GameStart, o: { track?: boolean } = {}): Crew {
   const vapp = gameVappKt(start.wind);
   // Lever position → target speed (flaps lever 0, 1, 2, 3, FULL), as the
   // twins fly it.
@@ -82,10 +84,21 @@ export function approachCrew(start: GameStart): Crew {
         gearDown: true,
         speedbrakeLever: 0,
         spoilersArmed: s.spoilersArmed,
-        ap: s.onGround ? undefined : { nz, rollRate: -0.5 * s.phi },
+        ap: s.onGround ? undefined : { nz, rollRate: o.track ? trackLoc(s) : -0.5 * s.phi },
       },
     };
   };
+}
+
+// A roll rate onto the localizer: the course, turned toward the centreline
+// by a degree each 10 m off (at most 45°: an intercept), banking up to 25°
+// for that track over the ground.
+function trackLoc(s: AircraftState): number {
+  const offM = runwayFrame(s, GAME_ILS).cross_m;
+  const trackCmd = GAME_ILS.runwayCourseRad + clamp(offM * 0.0017, -0.8, 0.8);
+  const err = Math.atan2(Math.sin(trackCmd - groundTrack(s)), Math.cos(trackCmd - groundTrack(s)));
+  const bankCmd = clamp(3 * err, -25 * D2R, 25 * D2R);
+  return clamp(1.5 * (bankCmd - s.phi), -0.15, 0.15);
 }
 
 // The memory items: after `reactS` the callout and TOGA, then the pitch on
@@ -164,7 +177,9 @@ export function precautionsCrew(
     const commands: Command[] = [];
     if (!pressed) {
       pressed = true;
-      if (does("fds") && !(af.fd1 && af.fd2)) commands.push(...gameFdCommands(af));
+      // As a pilot does in the game: both FD pushbuttons at the
+      // glareshield's ends, and APPR on the FCU to stay on the ILS.
+      if (does("fds") && !(af.fd1 && af.fd2)) commands.push(...efisFdCommands(af), { press: AF_CONTROLS.APPR });
       if (does("athr") && af.athr === "OFF") commands.push({ press: AF_CONTROLS.ATHR });
       if (does("ap") && !(af.ap1 || af.ap2)) commands.push({ press: AF_CONTROLS.AP1 });
     }
@@ -190,13 +205,15 @@ export function precautionsCrew(
 }
 
 // A drill that starts coupled on the ILS (the TCAS drill) starts so here
-// too, as on the game's screen.
+// too, as on the game's screen; a surprise (surprise: true) never does: it
+// comes on the approach as the pilot flies it, as on the screen.
 export function startWorld(
   start: GameStart,
   plan: FailurePlan | null,
-  seed = 1
+  seed = 1,
+  surprise = false
 ): { world: GameWorld; setup: Parameters<typeof gameTick>[4] } {
-  const coupled = plan !== null && DRILLS[plan.id].coupled === true;
+  const coupled = !surprise && plan !== null && DRILLS[plan.id].coupled === true;
   const s = coupled ? gameCoupledStart(start) : gameStartPlan(start).state;
   const { af, ctx } = coupled ? gameCoupledAutoflight(start) : gameAutoflight(start);
   return {
@@ -205,9 +222,9 @@ export function startWorld(
   };
 }
 
-export function fly(start: GameStart, plan: FailurePlan | null, crew: Crew, seconds: number, seed = 1): Flight {
-  let { world } = startWorld(start, plan, seed);
-  const { setup } = startWorld(start, plan, seed);
+export function fly(start: GameStart, plan: FailurePlan | null, crew: Crew, seconds: number, seed = 1, surprise = false): Flight {
+  let { world } = startWorld(start, plan, seed, surprise);
+  const { setup } = startWorld(start, plan, seed, surprise);
   const samples: Sample[] = [];
   let out: FailureOut | null = null;
   let fdPitchDeg: number | null = null;

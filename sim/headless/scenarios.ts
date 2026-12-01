@@ -361,24 +361,6 @@ export function efisFdCommands(af: AutoflightState, side?: 1 | 2): Command[] {
   ];
 }
 
-// The FDs switched on with HDG-V/S and APPR armed, as a crew would on the
-// FCU (the game's FD pushbutton did this for the pilot from 15 Nov 2026
-// until the game had an FCU; the headless crews still use it): on, the
-// flight directors in HDG-V/S (their bars; the bird gives way to them, as
-// in a go-around), the basic modes, and APPR armed for the ILS; off, both
-// FDs off and back to TRK-FPA and the bird, flown raw data.
-export function gameFdCommands(af: AutoflightState): Command[] {
-  const on = af.fd1 || af.fd2;
-  const fds: Command[] = [];
-  if (af.fd1 === on) fds.push({ press: AF_CONTROLS.FD1 });
-  if (af.fd2 === on) fds.push({ press: AF_CONTROLS.FD2 });
-  if (on) return af.fcu.trkFpa ? fds : [...fds, { press: AF_CONTROLS.TRK_FPA }];
-  return [
-    ...(af.fcu.trkFpa ? [{ press: AF_CONTROLS.TRK_FPA } as Command] : []),
-    ...fds,
-    ...(af.locArmed && af.gsArmed ? [] : [{ press: AF_CONTROLS.APPR } as Command]),
-  ];
-}
 
 const a350IlsHandsOff: Scenario = (() => {
   let centred = false;
