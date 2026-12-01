@@ -3,6 +3,7 @@
 import type { AircraftState } from "../aircraft/state";
 import { M_TO_FT } from "../units";
 import { altArmed } from "./autoflight";
+import { capabilityLines } from "./capability";
 import type { AutoflightState, PerfData } from "./types";
 
 export type Fma = {
@@ -12,6 +13,10 @@ export type Fma = {
   verticalArmed: string[];
   lateral: string;
   lateralArmed: string[];
+  // The fourth column: the landing capability ("CAT 3", "DUAL"), and the
+  // approach phase's minimum in its third row ("BARO", "205").
+  capability: string[];
+  minimum: { label: "BARO" | "RADIO"; value: string } | null;
   ap: string; // "AP1", "AP2", "AP1+2"
   fd: string; // "1 FD 2", "1 FD -", "- FD 2"
   athr: string; // "A/THR"
@@ -48,6 +53,9 @@ export function fma(af: AutoflightState, s: AircraftState, perf: PerfData): Fma 
     verticalArmed,
     lateral: af.lateral ?? "",
     lateralArmed: af.locArmed ? ["LOC"] : [],
+    capability: capabilityLines(af.capability),
+    minimum:
+      af.phase === "APPROACH" && perf.minimum ? { label: perf.minimum.ref, value: String(Math.round(perf.minimum.ft)) } : null,
     ap,
     fd,
     athr: af.athr === "OFF" ? "" : "A/THR",

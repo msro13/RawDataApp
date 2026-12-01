@@ -14,10 +14,10 @@
 // low energy), and in a manual landing "TWENTY, RETARD" at 20 ft, then
 // RETARD repeating while the thrust levers are above idle, which holds back
 // TEN and FIVE.
-import { MS_TO_FPM, MS_TO_KT } from "../units";
+import { M_TO_FT, MS_TO_FPM, MS_TO_KT } from "../units";
 import { tasToCas } from "../world/atmosphere";
 import { groundElevAt, type RunwayILS } from "../world/ils";
-import { GAME_ILS } from "../world/runways";
+import { GAME_ILS, GAME_MINIMA, type Minima } from "../world/runways";
 import { radioHeightFt } from "./gear";
 import type { AircraftProfile } from "./profile";
 import type { AircraftState } from "./state";
@@ -31,9 +31,6 @@ import { gearNotDown, overspeedWarning } from "./warnings";
 // hundred". 20 is said with RETARD in a manual landing.
 export const HEIGHT_CALLOUTS = [2500, 1000, 400, 100, 50, 40, 30, 20, 10, 5] as const;
 export type HeightCallout = (typeof HEIGHT_CALLOUTS)[number];
-
-// The decision height the game's approach is flown to (CAT I ILS).
-export const GAME_DH_FT = 200;
 
 type Callout = `${HeightCallout}` | "20 RETARD" | "RETARD" | "HUNDRED ABOVE" | "MINIMUM";
 type Alert = "SINK RATE" | "PULL UP" | "TOO LOW GEAR" | "SPEED SPEED SPEED";
@@ -123,7 +120,7 @@ export function auralStep(
   a: AuralState,
   dt: number,
   ils: RunwayILS = GAME_ILS,
-  dhFt: number = GAME_DH_FT
+  minimum: Minima = GAME_MINIMA
 ): AuralOut {
   const ra = radioHeightFt(p, s, groundElevAt(ils, s.x, s.y));
   if (s.crashed) return { state: { ...a, raFt: ra, next: {}, overspeed: false }, say: [], crc: false, overspeed: false };
@@ -161,14 +158,18 @@ export function auralStep(
   const goAround = s.thrustCmd >= p.leverMct;
   const leversIdle = s.thrustCmd <= p.idleLeverMax; // reverse counts as idle
 
-  // The minimum: HUNDRED ABOVE and MINIMUM on the radio height against the
-  // DH, a little early so they are said on time (A32NX: DH + 115 and
+  // The minimum: HUNDRED ABOVE and MINIMUM on the baro altitude against
+  // the DA (a CAT I's BARO entry) or on the radio height against the DH
+  // (RADIO), a little early so they are said on time (A32NX: DH + 115 and
   // DH + 15 for a DH of 90 ft or more, DH + 105 and DH + 5 below).
-  const dhInhibit = ra === null || autoInhibit || dhFt <= 3;
-  const early = dhFt < 90 ? [105, 5] : [115, 15];
+  const radioMin = minimum.ref === "RADIO";
+  const minRef = radioMin ? h : -s.z * M_TO_FT;
+  const minFt = minimum.ft;
+  const dhInhibit = ra === null || autoInhibit || (radioMin && minFt <= 3);
+  const early = radioMin && minFt < 90 ? [105, 5] : [115, 15];
   const minimumWindows = {
-    "DH+100": h <= dhFt + early[0],
-    DH: h < dhFt + early[1],
+    "DH+100": minRef <= minFt + early[0],
+    DH: minRef < minFt + early[1],
   };
 
   const active: AuralState["active"] = {};

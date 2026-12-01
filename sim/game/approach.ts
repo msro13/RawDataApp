@@ -10,8 +10,9 @@
 // - The PM's flight parameter callouts on final (FCOM PRO-NOR-SOP-90
 //   p.581): SPEED (−5/+10 kt), SINK RATE (1,000 fpm), BANK (7°), PITCH
 //   (−2.5°/+10°), LOC and GLIDE (½ dot).
-// - The decision at the 200 ft minimum (FCTM NO-110 p.165): in cloud there,
-//   a go-around.
+// - The decision at the minimum (FCTM NO-110 p.165): in cloud there, a
+//   go-around. The game's CAT I DA, 200 ft above the threshold (BARO 205:
+//   sim/world/runways.ts, GAME_MINIMA).
 // - How it ended: the touchdown, scored as the landing game scores it
 //   (landing.ts), a go-around, or a crash.
 // The OM-A may set other gates when it comes (the plan's "Company
@@ -30,8 +31,8 @@ import { crashCause, type CrashCause } from "../aircraft/warnings";
 import type { AutoflightOutput } from "../autoflight/autoflight";
 import { M_TO_FT, MS_TO_FPM, MS_TO_KT, R2D } from "../units";
 import { tasToCas } from "../world/atmosphere";
-import { computeILSAndBird, groundElevAt, type RunwayILS } from "../world/ils";
-import { GAME_ILS } from "../world/runways";
+import { groundElevAt, ilsReceiver, type RunwayILS } from "../world/ils";
+import { GAME_ILS, GAME_MINIMA, minimaHeightFt, type Minima } from "../world/runways";
 
 import { landingReport, RECORD_INIT, recordStep, type LandingRecord, type LandingReport, type Touchdown, type Verdict } from "./landing";
 
@@ -45,8 +46,6 @@ export const GATE_VMC_FT = 500;
 export const VMC_CEILING_FT = 2000;
 export const gateFor = (ceilingFt: number | null) =>
   ceilingFt === null || ceilingFt >= VMC_CEILING_FT ? GATE_VMC_FT : GATE_IMC_FT;
-// The decision height the game always sets (sim/aircraft/aural.ts).
-export const DEBRIEF_DH_FT = 200;
 // A go-around begun this far under the minimum still counts as made at it
 // (the PF's reaction to "MINIMUM" at about 700 fpm), and up to this far
 // over it (estimates).
@@ -145,7 +144,10 @@ export type ApproachFacts = {
   v: 1;
   outcome: Outcome;
   gateFt: number;
-  dhFt: number;
+  dhFt: number; // the minimum's height above the threshold
+  // The minimum as entered (PERF APPR): the DA in BARO, the DH in RADIO;
+  // absent: a 200 ft radio DH (recorded before 1 Dec 2026).
+  minimum?: Minima;
   ceilingFt: number | null; // the cloud's base; null: none
   startFt: number; // the radio height at the start
   gate: GateFacts | null; // null: started under it, or never down to it
@@ -170,7 +172,8 @@ type Monitored = {
 export type ApproachRecord = {
   t: number;
   gateFt: number;
-  dhFt: number;
+  dhFt: number; // the minimum's height above the threshold
+  minimum: Minima;
   ceilingFt: number | null;
   startFt: number;
   raFt: number; // at the last step
@@ -196,14 +199,16 @@ export type ApproachContext = { p: AircraftProfile; vappKt: number; ils?: Runway
 export function approachInit(
   c: ApproachContext,
   s0: AircraftState,
-  weather: { ceilingFt: number | null; dhFt?: number }
+  weather: { ceilingFt: number | null; minimum?: Minima }
 ): ApproachRecord {
   const ils = c.ils ?? GAME_ILS;
   const raFt = radioHeightOr(c.p, s0, groundElevAt(ils, s0.x, s0.y));
+  const minimum = weather.minimum ?? GAME_MINIMA;
   return {
     t: 0,
     gateFt: gateFor(weather.ceilingFt),
-    dhFt: weather.dhFt ?? DEBRIEF_DH_FT,
+    dhFt: Math.round(minimaHeightFt(minimum, ils)),
+    minimum,
     ceilingFt: weather.ceilingFt,
     startFt: raFt,
     raFt,
@@ -222,17 +227,21 @@ export function approachInit(
   };
 }
 
+// The deviations in dots as the PFD shows them, from the receivers
+// (sim/world/ils.ts, ilsReceiver: what the PM sees), the index stopping a
+// little past the scale's end.
+const shownDots = (d: number) => Math.max(-2.2, Math.min(2.2, d));
 function monitored(c: ApproachContext, ils: RunwayILS, s: AircraftState, out: AutoflightOutput): Monitored {
-  const g = computeILSAndBird(s, ils, ils.runwayCourseRad * R2D, ilsAntennaUpM(c.p, s));
+  const rx = ilsReceiver(s, ils, ilsAntennaUpM(c.p, s));
   const casKt = tasToCas(s.vTAS, -s.z) * MS_TO_KT;
   return {
     speedErrKt: casKt - (out.speed?.kt ?? c.vappKt),
     sinkFpm: -verticalSpeed(s) * MS_TO_FPM,
     bankDeg: s.phi * R2D,
     pitchDeg: s.theta * R2D,
-    locDots: g.locNorm * 2, // ±1 is two dots (pfd/LsScales)
-    gsDots: g.gsNorm * 2,
-    gsValid: g.gsValid,
+    locDots: shownDots(rx.locDots),
+    gsDots: shownDots(rx.gsDots),
+    gsValid: rx.gsValid,
   };
 }
 
@@ -432,6 +441,7 @@ function factsOf(r: ApproachRecord, outcome: Outcome): ApproachFacts {
     outcome,
     gateFt: r.gateFt,
     dhFt: r.dhFt,
+    minimum: r.minimum,
     ceilingFt: r.ceilingFt,
     startFt: Math.round(r.startFt),
     gate: g && {
@@ -590,7 +600,8 @@ export function debriefOf(f: ApproachFacts): Debrief {
   let tone: Tone;
   let line: string;
   let landing: LandingReport | null = null;
-  const minimum = `${ft(f.dhFt)} ft`;
+  // "DA 205 ft" (BARO) or "DH 200 ft" (RADIO); older entries "200 ft".
+  const minimum = f.minimum ? `${f.minimum.ref === "BARO" ? "DA" : "DH"} ${ft(f.minimum.ft)} ft` : `${ft(f.dhFt)} ft`;
 
   if (f.outcome === "go-around" && f.goAround) {
     const ga = f.goAround;

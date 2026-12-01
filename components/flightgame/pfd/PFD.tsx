@@ -6,7 +6,7 @@ import { useSharedValue } from "react-native-reanimated";
 
 import AltitudeTape from "./AltitudeTape";
 import AttitudeIndicator from "./AttitudeIndicator";
-import FMA, { FMA_DIVIDERS, type FmaBoxes } from "./FMA";
+import FMA, { type FmaBoxes } from "./FMA";
 import HeadingTape, { HDG_Y0 } from "./HeadingTape";
 import { liveOf, type PfdLiveValue } from "./live";
 import RadioAltitude from "./RadioAltitude";
@@ -33,7 +33,6 @@ export type PFDData = {
   crashed: boolean;
   thrustLock: "NONE" | "A.FLOOR" | "TOGA LK";
   speedBrakes: boolean;
-  lowEnergy: boolean;
   vlsKt?: number;
   vAlphaProtKt?: number;
   vAlphaMaxKt?: number;
@@ -50,6 +49,8 @@ export type PFDData = {
   gsValid?: boolean;
   fpaDeg?: number;
   ilsDmeNm?: number;
+  ilsIdent?: string;
+  ilsFreqMhz?: number;
   ilsCourseDeg?: number;
   trackDeg?: number; // over the ground
   driftDeg?: number; // the track's angle from the heading, positive right
@@ -61,6 +62,10 @@ export type PFDData = {
   flashOn?: boolean;
   fdPitchDeg?: number;
   fdBankDeg?: number;
+  // The flight path director (TRK-FPA with an FD on): its flight path
+  // angle and bank orders.
+  fpdFpaDeg?: number;
+  fpdBankDeg?: number;
   selTrackDeg?: number;
   birdOn?: boolean; // default on
   // The speed target: magenta when managed, cyan when selected.
@@ -72,6 +77,11 @@ export type PFDData = {
   raFt?: number | null;
   dhFt?: number;
   dhShow?: boolean;
+  // A CAT I's DA (the MCDU's BARO minimum): the altitude's digits turn
+  // amber below it.
+  mdaFt?: number;
+  // The FCU's selected altitude, cyan on the altitude scale.
+  selAltFt?: number;
   tailStrikeDeg?: number;
   // The windshear warnings (sim/failures/windshear.ts): the FAC's red
   // WINDSHEAR, and the predictive system's W/S AHEAD, red or amber.
@@ -92,7 +102,6 @@ type Props = {
   // unless it says otherwise).
   ls?: boolean;
   leverMct?: number;
-  corner?: React.ReactNode; // drawn in the FMA's right-hand column
   // Lay out as for this taller box and show its top `height`: the scales
   // keep their length and the heading scale and DME distance move up into
   // view (the phone, where the ECAM strip takes the bottom of the PFD's
@@ -164,7 +173,7 @@ const WS_AHEAD_SIZE = 40;
 // A PFD message in the attitude sphere's lower left, as the reactive
 // windshear warning shows: bold, on a dark ground so it reads over the sky.
 const MSG_X = CX - 148; // left of the radio height under the sphere
-const MSG_Y = 545; // above the game's SPEED SPEED SPEED and the radio height
+const MSG_Y = 545; // above the radio height
 const MSG_SIZE = 24;
 function PfdMessage({ k, text, color }: { k: number; text: string; color: string }) {
   const w = (text.length * 0.635 + 0.8) * MSG_SIZE;
@@ -191,7 +200,7 @@ function Shift({ k, dy, children }: { k: number; dy: number; children: React.Rea
   );
 }
 
-export default function PFD({ width, height, data, live, ls = true, leverMct = A350_900.leverMct, corner, layoutHeight, compactFma }: Props) {
+export default function PFD({ width, height, data, live, ls = true, leverMct = A350_900.leverMct, layoutHeight, compactFma }: Props) {
   const own = useSharedValue(liveOf(data));
   useEffect(() => {
     if (!live) own.set(liveOf(data));
@@ -228,6 +237,7 @@ export default function PFD({ width, height, data, live, ls = true, leverMct = A
             headingDeg={data.headingDeg}
             bird={data.birdOn !== false && data.fpaDeg !== undefined && data.driftDeg !== undefined}
             fd={data.fdPitchDeg !== undefined}
+            fpd={data.fpdFpaDeg !== undefined}
             selTrackDeg={data.selTrackDeg}
             risingGround={data.raFt !== undefined}
             tailStrikeDeg={data.tailStrikeDeg}
@@ -243,6 +253,8 @@ export default function PFD({ width, height, data, live, ls = true, leverMct = A
               locValid={data.locValid}
               gsValid={data.gsValid}
               ilsDmeNm={data.ilsDmeNm}
+              ident={data.ilsIdent}
+              freqMhz={data.ilsFreqMhz}
               dmeShift={dy - lift + dmeDrop}
               locY={locY}
             />
@@ -275,6 +287,8 @@ export default function PFD({ width, height, data, live, ls = true, leverMct = A
           y0={238}
           y1={732 + 2 * dy}
           groundRef={data.raFt !== undefined}
+          selAltFt={data.selAltFt}
+          mdaFt={data.mdaFt}
         />
         <VSI k={k} live={lv} vsFpm={data.vsFpm} altFt={data.altFt} raSectors={data.raSectors} cy={cy} y0={185} y1={815 + 2 * dy} />
         <Shift k={k} dy={hdgShift}>
@@ -321,7 +335,6 @@ export default function PFD({ width, height, data, live, ls = true, leverMct = A
               </Txt>
             )
           )}
-          {data.lowEnergy && !data.stalled && <Banner k={k} y={655} text="SPEED SPEED SPEED" color={COLORS.amber} size={30} />}
           {/* Above the radio height's readout where it shows. */}
           {data.onGround && !data.crashed && (
             <Banner k={k} y={data.raFt !== undefined ? 590 : 655} text="GROUND" color={COLORS.amber} size={30} />
@@ -337,22 +350,6 @@ export default function PFD({ width, height, data, live, ls = true, leverMct = A
             />
           )}
         </Shift>
-        {/* Game controls (reset, close, sound) in the FMA's approach
-            capability column, blank in the game; the last column shows the
-            FDs and the A/THR. */}
-        {corner && (
-          <View
-            style={{
-              position: "absolute",
-              top: 0,
-              left: FMA_DIVIDERS[2] * k,
-              width: (FMA_DIVIDERS[3] - FMA_DIVIDERS[2]) * k,
-              height: 170 * k,
-            }}
-          >
-            {corner}
-          </View>
-        )}
       </View>
     </View>
   );

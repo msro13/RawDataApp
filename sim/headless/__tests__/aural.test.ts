@@ -15,7 +15,7 @@ import { overspeedWarning } from "../../aircraft/warnings";
 import { D2R, FT_TO_M, KT_TO_MS, MS_TO_FPM } from "../../units";
 import { casToTas } from "../../world/atmosphere";
 import { groundElevAt } from "../../world/ils";
-import { GAME_ILS } from "../../world/runways";
+import { GAME_ILS, GAME_MINIMA, type Minima } from "../../world/runways";
 import { windAt, windInit } from "../../world/wind";
 import { SCENARIOS, gameStartPlan } from "../scenarios";
 
@@ -146,13 +146,33 @@ describe("flight game aural alerts", () => {
     assert.deepEqual(hear(...descent(45, 0, -600, { thrustCmd: 1 })).phrases, ["40", "30", "20"]);
   });
 
-  it("HUNDRED ABOVE and MINIMUM for the 200 ft DH, once each; they hold back the height callouts", () => {
-    const down = hear(...descent(450, 150, -700));
-    assert.deepEqual(down.phrases, ["400", "HUNDRED ABOVE", "MINIMUM"]);
-    // Said a little early (A32NX: DH + 115 and DH + 15) to be heard on time.
-    const t = (p: string) => down.said.find((x) => x.phrase === p)!.t;
-    assert.ok(Math.abs((450 - 700 / 60 * t("HUNDRED ABOVE")) - 315) < 2);
-    assert.ok(Math.abs((450 - 700 / 60 * t("MINIMUM")) - 215) < 2);
+  // Down from 450 ft, what is said with its radio height and altitude.
+  function heard(minimum: Minima, toFt = 150) {
+    let a: AuralState = AURAL_INIT;
+    const said: { phrase: string; raFt: number; altFt: number }[] = [];
+    for (const [s, seconds] of descent(450, toFt, -700)) {
+      for (let i = 0; i < Math.round(seconds / DT); i++) {
+        const out = auralStep(P, s, a, DT, GAME_ILS, minimum);
+        a = out.state;
+        said.push(...out.say.map((x) => ({ phrase: x.phrase, raFt: a.raFt!, altFt: -s.z / FT_TO_M })));
+      }
+    }
+    return { said, phrases: said.map((x) => x.phrase), at: (p: string) => said.find((x) => x.phrase === p)! };
+  }
+
+  it("HUNDRED ABOVE and MINIMUM for the CAT I DA on the altitude (BARO 205), once each; they hold back the height callouts", () => {
+    assert.deepEqual(GAME_MINIMA, { ref: "BARO", ft: 205 });
+    assert.deepEqual(hear(...descent(450, 150, -700)).phrases, ["400", "HUNDRED ABOVE", "MINIMUM"]);
+    // Said a little early (A32NX: + 115 and + 15) to be heard on time.
+    const down = heard(GAME_MINIMA);
+    assert.ok(Math.abs(down.at("HUNDRED ABOVE").altFt - (205 + 115)) < 1, `${down.at("HUNDRED ABOVE").altFt}`);
+    assert.ok(Math.abs(down.at("MINIMUM").altFt - (205 + 15)) < 1, `${down.at("MINIMUM").altFt}`);
+  });
+
+  it("a CAT II or III's RADIO DH: HUNDRED ABOVE and MINIMUM on the radio height", () => {
+    const down = heard({ ref: "RADIO", ft: 100 }, 60);
+    assert.ok(Math.abs(down.at("HUNDRED ABOVE").raFt - 215) < 1, `${down.at("HUNDRED ABOVE").raFt}`);
+    assert.ok(Math.abs(down.at("MINIMUM").raFt - 115) < 1, `${down.at("MINIMUM").raFt}`);
   });
 
   it("no height callouts climbing: a go-around from 300 ft is silent", () => {

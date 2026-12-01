@@ -38,6 +38,7 @@ import {
   wrap180,
   type IlsGeometry,
 } from "./laws";
+import { approachMode, capabilityStep } from "./capability";
 import type { AutoflightState, Fcu, FlightPhase, PerfData, VerticalMode } from "./types";
 
 // Control ids of the autoflight pushbuttons, as the panel maps name them.
@@ -70,7 +71,9 @@ export type AutoflightOutput = {
   athr?: number; // autothrust demand, fraction of TOGA
   // The A/THR disconnected this step: TOGA LK ends (Inputs.athrOff).
   athrOff?: boolean;
-  fd?: { pitchDeg: number; bankDeg: number }; // flight director targets
+  // Flight director targets: the pitch and bank (HDG-V/S's bars), and the
+  // flight path angle (TRK-FPA's flight path director).
+  fd?: { pitchDeg: number; bankDeg: number; fpaDeg: number };
   // The PFD's speed target: magenta when managed (SRS too), cyan when
   // selected, where the FMGC and FCU put it (the guidance keeps to VLS–VMAX).
   speed?: { kt: number; managed: boolean };
@@ -309,10 +312,12 @@ export function applyCommand(
       case "ALT":
         if (action === "set" && value !== undefined) {
           fcu.altitudeFt = value;
-          // A new altitude during the capture: V/S at the current rate.
+          // A new altitude during the capture: V/S at the current rate, a
+          // mode reversion with its triple click (FCOM DSC-31-10).
           if (af.vertical === "ALT*") {
             af.vertical = "V/S";
             fcu.vsFpm = round(d.vsFpm, 100);
+            af.clickN = (af.clickN ?? 0) + 1;
           }
         } else if (action === "pull") {
           if (value !== undefined) fcu.altitudeFt = value;
@@ -344,9 +349,14 @@ export function applyCommand(
       case AF_CONTROLS.AP1:
       case AF_CONTROLS.AP2: {
         const key = cmd.press === AF_CONTROLS.AP1 ? "ap1" : "ap2";
+        const other = key === "ap1" ? "ap2" : "ap1";
         if (af[key]) af[key] = false;
         else if (apAllowed(af, s, d)) {
           af[key] = true;
+          // Both APs only for an approach (APPR armed or engaged); the
+          // second one otherwise takes over from the first (general A320
+          // knowledge).
+          if (af[other] && !approachMode(af)) af[other] = false;
           // Without FD modes the autopilot engages in the basic modes.
           if (af.vertical === null) {
             af.vertical = fcu.trkFpa ? "FPA" : "V/S";
@@ -571,6 +581,11 @@ export function autoflightStep(
   const target = speedTarget(af, s, d, perf);
   const athrOff = athrLogic(p, af, s, d, lever, perf, target.mach, athrDisc);
 
+  // --- The landing capability (FMA's fourth column) ---
+  const cap = capabilityStep(af0, af, d.raFt);
+  af.capability = cap.capability;
+  if (cap.click) af.clickN = (af.clickN ?? 0) + 1;
+
   // --- Guidance ---
   const gammaT = verticalLaw(af, s, d, target.kt, ctx);
   const bankT = lateralLaw(af, s, d);
@@ -581,7 +596,7 @@ export function autoflightStep(
     out.ap = { nz: nzForPath(s, gammaT, maxG), rollRate: rollRateForBank(s, bankT) };
   }
   if (fdOn(af) && gammaT !== null) {
-    out.fd = { pitchDeg: (gammaT + s.alpha) * R2D, bankDeg: (bankT ?? 0) * R2D };
+    out.fd = { pitchDeg: (gammaT + s.alpha) * R2D, bankDeg: (bankT ?? 0) * R2D, fpaDeg: gammaT * R2D };
   }
   if (af.athr === "ACTIVE" && s.thrustLock === "NONE") {
     out.athr =

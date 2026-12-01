@@ -16,7 +16,7 @@ import type { AutoflightState, PerfData } from "../autoflight/types";
 import { D2R, FT_TO_M, M_TO_FT, MS_TO_FPM, MS_TO_KT, NM_TO_M, PHYS, R2D } from "../units";
 import { casToTas, tasToCas } from "../world/atmosphere";
 import { computeILSAndBird, defaultILS, groundElevAt, runwayFrame } from "../world/ils";
-import { GAME_ILS } from "../world/runways";
+import { GAME_ILS, GAME_MINIMA } from "../world/runways";
 import { meanWind, windComponents, windVector, type WindSetting } from "../world/wind";
 import type { Scenario } from "./runner";
 
@@ -289,6 +289,8 @@ export function gameAutoflight(start?: GameStart): { af: AutoflightState; ctx: A
     descentMach: 0.78,
     // PERF APPR: the tower's wind without the gusts, for the ground speed mini.
     approachWind: wind && wind.speedKt > 0 ? { fromDeg: wind.fromDeg, speedKt: wind.speedKt } : undefined,
+    // And the CAT I DA in the BARO field.
+    minimum: GAME_MINIMA,
   };
   const af = activateApproach(
     initialAutoflight({

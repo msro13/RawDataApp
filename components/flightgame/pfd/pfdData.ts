@@ -4,7 +4,6 @@ import {
   isStalled,
   speedTapeSpeeds,
 } from "@/sim/aircraft/integrator";
-import { GAME_DH_FT } from "@/sim/aircraft/aural";
 import { eyeUpM, ilsAntennaUpM, radioHeightFt, tailStrikeLimit } from "@/sim/aircraft/gear";
 import { driftAngle, groundTrack, verticalSpeed } from "@/sim/aircraft/kinematics";
 import { FLAPS_LEVER_CONF, type AircraftProfile } from "@/sim/aircraft/profile";
@@ -13,13 +12,13 @@ import type { AircraftState } from "@/sim/aircraft/state";
 import { M_TO_FT, MS_TO_FPM, MS_TO_KT, R2D } from "@/sim/units";
 import { tasToCas } from "@/sim/world/atmosphere";
 import { computeILSAndBird, flightPathAngleDeg, type RunwayILS, groundElevAt } from "@/sim/world/ils";
-import { GAME_ILS } from "@/sim/world/runways";
+import { GAME_ILS, GAME_MINIMA, type Minima } from "@/sim/world/runways";
 import type { AutoflightOutput } from "@/sim/autoflight/autoflight";
 import { fma } from "@/sim/autoflight/fma";
 import type { PerfData } from "@/sim/autoflight/types";
 
 import type { FmaBoxes } from "./FMA";
-import { NO_EYE, NO_RA, type PfdLive } from "./live";
+import { NO_EYE, NO_RA, type PfdLive } from "./liveData";
 import { lsDisplay } from "./lsDisplay";
 import type { PFDData } from "./PFD";
 
@@ -31,7 +30,8 @@ export function pfdData(
   p: AircraftProfile,
   s: AircraftState,
   ils: RunwayILS = GAME_ILS,
-  accelMs2: number = s.vDot
+  accelMs2: number = s.vDot,
+  minimum: Minima = GAME_MINIMA
 ): PFDData {
   const altM = -s.z;
   const vCAS = tasToCas(s.vTAS, altM);
@@ -55,7 +55,6 @@ export function pfdData(
     crashed: s.crashed,
     thrustLock: s.thrustLock,
     speedBrakes: s.speedBrakes,
-    lowEnergy: s.lowEnergy,
     ...(s.onGround ? {} : p.highLift ? a320TapeSpeeds(p, s, altFt) : speedTapeSpeeds(p, s)),
     // Speed in 10 s at the current acceleration, as the trend arrow shows.
     speedTrendKt: s.onGround ? 0 : accelMs2 * 10 * (vCAS / Math.max(s.vTAS, 1)) * MS_TO_KT,
@@ -65,24 +64,29 @@ export function pfdData(
     // ground, not given up at 200 ft (lsDisplay.ts).
     ...lsDisplay(s, ils, ilsAntennaUpM(p, s)),
     ilsCourseDeg: ils.runwayCourseRad * R2D,
+    ...(ils.ident ? { ilsIdent: ils.ident } : {}),
+    ...(ils.freqMhz !== undefined ? { ilsFreqMhz: ils.freqMhz } : {}),
     trackDeg: groundTrack(s) * R2D,
     driftDeg: driftAngle(s) * R2D,
-    ...radioAltimeterData(p, s, ils, vCAS * MS_TO_KT),
+    ...radioAltimeterData(p, s, ils, vCAS * MS_TO_KT, minimum),
+    // A CAT I's DA (BARO): the altitude's digits turn amber below it.
+    ...(p.landingGear && minimum.ref === "BARO" ? { mdaFt: minimum.ft } : {}),
   };
 }
 
 // The radio altimeter's indications (profiles that model it): the radio
-// height, the DH it is flown to, and the tail strike pitch limit, shown
-// below 400 ft above 50 kt with the thrust levers below FLX/MCT (as the
-// A32NX: not at take-off thrust).
-function radioAltimeterData(p: AircraftProfile, s: AircraftState, ils: RunwayILS, casKt: number) {
+// height, the DH when the minimum is a radio one (RADIO; a CAT I's BARO DA
+// shows no DH flag), and the tail strike pitch limit, shown below 400 ft
+// above 50 kt with the thrust levers below FLX/MCT (as the A32NX: not at
+// take-off thrust).
+function radioAltimeterData(p: AircraftProfile, s: AircraftState, ils: RunwayILS, casKt: number, minimum: Minima) {
   const g = p.landingGear;
   if (!g) return {};
   const raFt = radioHeightFt(p, s, groundElevAt(ils, s.x, s.y));
   const tailStrike = raFt !== null && raFt <= 400 && casKt >= 50 && s.thrustCmd < p.leverMct - 0.05;
   return {
     raFt,
-    dhFt: GAME_DH_FT,
+    ...(minimum.ref === "RADIO" ? { dhFt: minimum.ft } : {}),
     ...(tailStrike ? { tailStrikeDeg: tailStrikeLimit(g) * R2D } : {}),
   };
 }
@@ -100,6 +104,7 @@ export function pfdLive(
   ils: RunwayILS = GAME_ILS
 ): PfdLive {
   const bars = out && fdBars(out);
+  const fpd = out && fpdOrders(out);
   const raFt = p?.landingGear ? radioHeightFt(p, s, groundElevAt(ils, s.x, s.y)) : null;
   const eyeM = p ? eyeUpM(p, s) : null;
   return {
@@ -113,6 +118,8 @@ export function pfdLive(
     driftDeg: driftAngle(s) * R2D,
     fdPitchDeg: bars?.pitchDeg ?? 0,
     fdBankDeg: bars?.bankDeg ?? 0,
+    fpdFpaDeg: fpd?.fpaDeg ?? 0,
+    fpdBankDeg: fpd?.bankDeg ?? 0,
     northM: s.x,
     eastM: s.y,
     raFt: raFt ?? NO_RA,
@@ -120,9 +127,14 @@ export function pfdLive(
   };
 }
 
-// The flight director's bars show in HDG-V/S; in TRK-FPA the FPV shows.
+// The flight director's bars show in HDG-V/S; in TRK-FPA the FPV shows,
+// with the flight path director for the FD's orders (FCTM NO-110 p.160:
+// "FPV with FPD for FPA guidance").
 function fdBars(out: AutoflightOutput) {
   return out.fd && !out.af.fcu.trkFpa ? out.fd : undefined;
+}
+function fpdOrders(out: AutoflightOutput) {
+  return out.fd && out.af.fcu.trkFpa ? out.fd : undefined;
 }
 
 // A320 speed scale: VMAX includes VFE and VLE; green dot clean, S with the
@@ -177,6 +189,7 @@ export function autoflightData(
   }
   const trkFpa = out.af.fcu.trkFpa;
   const bars = fdBars(out);
+  const fpd = fpdOrders(out);
   return {
     data: {
       fma: f,
@@ -184,7 +197,10 @@ export function autoflightData(
       flashOn: Math.floor(t * 2) % 2 === 0,
       fdPitchDeg: bars?.pitchDeg,
       fdBankDeg: bars?.bankDeg,
+      fpdFpaDeg: fpd?.fpaDeg,
+      fpdBankDeg: fpd?.bankDeg,
       selTrackDeg: out.af.fcu.headingDeg,
+      selAltFt: out.af.fcu.altitudeFt,
       birdOn: trkFpa,
       speedTargetKt: out.speed?.kt,
       speedTargetManaged: out.speed?.managed,

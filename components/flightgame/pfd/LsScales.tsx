@@ -1,5 +1,7 @@
 // Localizer and glide slope deviation scales (LS on), their magenta
-// deviation diamonds, the ILS label and the DME distance.
+// deviation diamonds, the ILS's ident (the word "ILS" until 1 Dec 2026),
+// its frequency and the DME distance, in magenta (FCTM NO-120 p.171: check
+// the IDENT on the PFD).
 //
 // The localizer scale sits between the sphere and the heading scale. In a
 // box shorter than the PFD's square (a phone in portrait, under the
@@ -23,6 +25,8 @@ type Props = {
   locValid?: boolean;
   gsValid?: boolean;
   ilsDmeNm?: number;
+  ident?: string; // the ILS's ident ("IMM"); without one, "ILS"
+  freqMhz?: number; // shown over the DME distance
   dmeShift?: number; // extra drop of the DME readout, which sits by the heading scale
   locY?: number; // the localizer scale's row, when raised above LOC_Y
 };
@@ -107,7 +111,7 @@ const Scales = React.memo(function Scales({ k, locY }: { k: number; locY: number
   );
 });
 
-export default function LsScales({ k, locNorm, gsNorm, locValid, gsValid, ilsDmeNm, dmeShift = 0, locY = LOC_Y }: Props) {
+export default function LsScales({ k, locNorm, gsNorm, locValid, gsValid, ilsDmeNm, ident, freqMhz, dmeShift = 0, locY = LOC_Y }: Props) {
   const raised = locY < LOC_Y;
   return (
     <>
@@ -122,8 +126,13 @@ export default function LsScales({ k, locNorm, gsNorm, locValid, gsValid, ilsDme
         <>
           {/* Raised, the label goes right of the scale, level with it. */}
           <Txt k={k} x={raised ? LOC_LABEL_X : 636} y={raised ? locY : 752} size={raised ? LOC_LABEL_SIZE : 30} color={COLORS.magenta}>
-            ILS
+            {ident ?? "ILS"}
           </Txt>
+          {freqMhz !== undefined && (
+            <Txt k={k} x={30} y={866 + dmeShift} size={28} color={COLORS.magenta}>
+              {freqMhz.toFixed(2)}
+            </Txt>
+          )}
           <Txt k={k} x={30} y={908 + dmeShift} size={34} color={COLORS.magenta}>
             {ilsDmeNm.toFixed(1)}
           </Txt>

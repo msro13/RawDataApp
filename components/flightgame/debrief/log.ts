@@ -91,11 +91,14 @@ export function parseFacts(o: unknown): ApproachFacts | null {
       return null;
   }
   if (f.crash !== null && !CRASHES.includes(f.crash as NonNullable<ApproachFacts["crash"]>)) return null;
+  const m = f.minimum;
+  if (m !== undefined && !(m && (m.ref === "BARO" || m.ref === "RADIO") && num(m.ft))) return null;
   return {
     v: 1,
     outcome: f.outcome as ApproachFacts["outcome"],
     gateFt: f.gateFt,
     dhFt: f.dhFt,
+    ...(m ? { minimum: { ref: m.ref, ft: m.ft } } : {}),
     ceilingFt: f.ceilingFt,
     startFt: f.startFt,
     gate: g ? { ...g } : null,

@@ -251,7 +251,7 @@ describe("approach debrief: flown", () => {
     const d = debriefOf(facts!);
     assert.equal(d.headline, "Landed under the minimum");
     assert.equal(d.tone, "poor");
-    assert.ok(d.sections.some((x) => x.title === "The minimum · 200 ft"));
+    assert.ok(d.sections.some((x) => x.title === "The minimum · DA 205 ft"));
   });
 });
 
