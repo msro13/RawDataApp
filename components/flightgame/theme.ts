@@ -160,7 +160,15 @@ export const HOME = {
   tabBar: "rgba(14, 40, 54, 0.82)", // the web's floating tab bar
   sheetRadius: 38,
   cardRadius: 22,
+  // Over the cockpit, under the post-flight cards (the debrief's and the
+  // report's: one since 1 Dec 2026).
+  scrim: "rgba(0, 0, 0, 0.6)",
 } as const;
+
+// A verdict's or a tone's colour on the post-flight cards, the logbook and
+// Home (good, fair, poor; info is said, not judged): one map since 1 Dec
+// 2026 (the debrief and the report had one each).
+export const VERDICT_TINT = { good: HOME.green, fair: HOME.orange, poor: HOME.red, info: HOME.text2 } as const;
 
 // Home's cards, after Flighty's Passport (decided 18 Nov 2026, the user's
 // screenshot): deep gradients with light text, or a pale one with dark
@@ -253,6 +261,11 @@ export function alpha(hex: string, a: number): string {
 
 export const PFD_FONT = "B612Mono";
 export const PFD_FONT_BOLD = "B612Mono-Bold";
+// A monospaced face for the procedures' callouts off Apple devices, which
+// have Menlo (the *.ios.tsx twins keep it): the cockpit font, loaded at the
+// root on every platform (1 Dec 2026, the design critique's batch D: Menlo
+// fell back to another font on Android and the web).
+export const MONO = PFD_FONT;
 // B612 Mono: line height and cap height as fractions of the font size.
 export const LINE_EM = 1.215;
 

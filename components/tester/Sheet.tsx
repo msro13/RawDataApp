@@ -6,7 +6,7 @@
 // rounded edge. `fill`: the content grows to the sheet's height, so a child
 // with flex can place things down it (the sign-in sheet's buttons).
 import React from "react";
-import { Platform, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { HOME, SPACING } from "@/components/flightgame/theme";
@@ -52,6 +52,16 @@ export default function Sheet({
   );
 }
 
+// A modal sheet's Done, at its title's right (one for every modal sheet
+// since 1 Dec 2026: each had its own copy).
+export function DoneButton({ onPress, label = "Done" }: { onPress: () => void; label?: string }) {
+  return (
+    <Pressable onPress={onPress} hitSlop={10} accessibilityRole="button" style={styles.done}>
+      <Text style={styles.doneText}>{label}</Text>
+    </Pressable>
+  );
+}
+
 // A page's first line: its large title and round buttons (also Home's
 // draggable sheet, components/home/DetentSheet.tsx).
 export function SheetHeader({ title, right }: { title: string; right?: React.ReactNode }) {
@@ -75,6 +85,16 @@ export const SHEET_CONTENT = {
 } as const;
 
 const styles = StyleSheet.create({
+  done: {
+    minHeight: 44,
+    justifyContent: "center",
+    paddingHorizontal: SPACING.sm,
+  },
+  doneText: {
+    color: HOME.accent,
+    fontSize: 17,
+    fontWeight: "600",
+  },
   backdrop: {
     flex: 1,
     backgroundColor: HOME.backdrop,

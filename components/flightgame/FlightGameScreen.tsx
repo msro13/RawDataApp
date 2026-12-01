@@ -1737,7 +1737,7 @@ export default function FlightGameScreen() {
             newBest={failureDebrief.newBest}
             actions={[
               { label: "Exit", onPress: onClose },
-              { label: "Fly again", onPress: onReset, primary: true },
+              { label: "Fly it again", onPress: onReset, primary: true },
             ]}
           />
         )}
@@ -1751,7 +1751,7 @@ export default function FlightGameScreen() {
             actions={[
               { label: "Exit", onPress: onClose },
               { label: "Ranking", onPress: onRanking },
-              { label: "Fly again", onPress: onReset, primary: true },
+              { label: "Fly it again", onPress: onReset, primary: true },
             ]}
           />
         )}

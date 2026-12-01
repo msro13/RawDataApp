@@ -9,25 +9,30 @@
 //      A320's limits are spelled out.
 //   3. The turbulence and the ceiling (the visibility follows it), with the
 //      view from the windshield as the cloud breaks.
-// Dark (HOME); every step is kept for the next approach.
+// Dark (HOME); every step is kept for the next approach. Since 1 Dec 2026
+// (the design critique's batch C, finding 6): the title and the preview
+// (the display, or the view) stay put above the controls, which scroll
+// under them; the wind's warnings come under the sliders, so a slider
+// never moves under the finger; the display's wind is said to be the
+// start's, at its altitude; the last step sums the approach up over Start.
 import React, { useMemo, useState } from "react";
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
+import { Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type LayoutChangeEvent } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, { FadeInLeft, FadeInRight } from "react-native-reanimated";
 import { MaterialIcons } from "@expo/vector-icons";
 
 import type { PfdLive, PfdLiveValue } from "@/components/flightgame/pfd/live";
 import OutsideView from "@/components/flightgame/outside/OutsideView";
-import { HOME, SPACING } from "@/components/flightgame/theme";
+import { alpha, COLORS, HOME, SPACING } from "@/components/flightgame/theme";
 import { Segmented } from "@/components/tester/Choice";
 import Slider from "@/components/ui/Slider";
-import { gameStartPlan, type GameStart } from "@/sim/headless/scenarios";
+import { GAME_GA_ACC_FT, GAME_GA_ALT_FT, gameStartPlan, type GameStart } from "@/sim/headless/scenarios";
 import { M_TO_FT } from "@/sim/units";
 import { GAME_ILS } from "@/sim/world/runways";
 import { windComponents, windText, type Turbulence } from "@/sim/world/wind";
 
 import { ANGLE_STEP, clampWind, DIST_MAX, DIST_MIN, type SetupChoices } from "./choices";
-import { GS_INTERCEPT_NM, planText, RUNWAY_COURSE_DEG, RUNWAY_ID, whereText } from "./describe";
+import { GS_INTERCEPT_NM, planText, RUNWAY_COURSE_DEG, RUNWAY_ID, weatherText, whereShort, whereText } from "./describe";
 import NavDisplay from "./NavDisplay";
 import {
   ceilingName,
@@ -42,6 +47,16 @@ import {
 } from "./weather";
 
 const ND_ZOOM = 1.25;
+// The pinned preview's most, of the window's height.
+const PREVIEW_SHARE = 0.25;
+
+// The last step's one line over Start: where, the weather, the cloud, and
+// the go-around's altitudes (the FMS's: GAME_GA_ALT_FT, GAME_GA_ACC_FT).
+function recapText(c: SetupChoices): string {
+  const cloud = c.ceilingFt === null ? "no ceiling" : `ceiling ${c.ceilingFt.toLocaleString("en-GB")} ft`;
+  const ga = `Go-around ${GAME_GA_ALT_FT.toLocaleString("en-GB")} ft, ACC ${GAME_GA_ACC_FT.toLocaleString("en-GB")} ft`;
+  return `${whereShort(c)} · ${weatherText(c.wind, c.turbulence)} · ${cloud}\n${ga}${c.surprise ? " · surprise failure" : ""}`;
+}
 const STEPS = ["Approach", "Wind", "Conditions"] as const;
 
 type Props = {
@@ -54,6 +69,7 @@ type Props = {
 
 export default function SetupSheet({ choices, onChange, onStep, onStart, onClose }: Props) {
   const insets = useSafeAreaInsets();
+  const window = useWindowDimensions();
   const [step, setStep] = useState(0);
   const [forward, setForward] = useState(true);
   const go = (to: number) => {
@@ -65,6 +81,12 @@ export default function SetupSheet({ choices, onChange, onStep, onStart, onClose
   // whole screen.
   const top = Platform.OS === "ios" ? SPACING.md : insets.top + SPACING.sm;
 
+  const { start, plan } = useStart(choices);
+  // The preview stays above the controls: no taller than a share of the
+  // window, so the controls keep room to scroll under it.
+  const previewMaxH = Math.round(window.height * PREVIEW_SHARE);
+  const preview =
+    step === 2 ? <BreakOutPreview ceilingFt={choices.ceilingFt} maxH={previewMaxH} /> : <NdPreview start={start} plan={plan} maxH={previewMaxH} />;
   const page =
     step === 0 ? (
       <ApproachStep c={choices} onChange={onChange} />
@@ -94,15 +116,23 @@ export default function SetupSheet({ choices, onChange, onStep, onStart, onClose
         </View>
         <View style={styles.barButton} />
       </View>
+      <Animated.View key={`head${step}`} entering={(forward ? FadeInRight : FadeInLeft).duration(220)} style={styles.head}>
+        <Text style={styles.title} accessibilityRole="header">
+          {STEPS[step]}
+        </Text>
+        {preview}
+      </Animated.View>
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         <Animated.View key={step} entering={(forward ? FadeInRight : FadeInLeft).duration(220)} style={styles.page}>
-          <Text style={styles.title} accessibilityRole="header">
-            {STEPS[step]}
-          </Text>
           {page}
         </Animated.View>
       </ScrollView>
       <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, SPACING.lg) }]}>
+        {last && (
+          <Text style={styles.recap} numberOfLines={2}>
+            {recapText(choices)}
+          </Text>
+        )}
         <Pressable
           onPress={last ? onStart : () => go(step + 1)}
           accessibilityRole="button"
@@ -120,11 +150,10 @@ export default function SetupSheet({ choices, onChange, onStep, onStart, onClose
 type StepProps = { c: SetupChoices; onChange: (patch: Partial<SetupChoices>) => void };
 
 function ApproachStep({ c, onChange }: StepProps) {
-  const { start, plan } = useStart(c);
+  const { plan } = useStart(c);
   return (
     <>
       <Text style={styles.lead}>Where you start on the ILS {RUNWAY_ID}, and how you join its localizer.</Text>
-      <NdPreview start={start} plan={plan} />
       <Text style={styles.plan}>
         {whereText(c, plan)}
         {"\n"}
@@ -163,7 +192,7 @@ function WindStep({ c, onChange }: StepProps) {
     const g = patch.gust ?? gust;
     onChange({ wind: clampWind({ fromDeg: patch.fromDeg ?? w.fromDeg, speedKt, gustKt: g > 0 ? speedKt + g : undefined }) });
   };
-  const { start, plan } = useStart(c);
+  const { plan } = useStart(c);
 
   // The A320's limits, with the gusts.
   const steady = windComponents(w.fromDeg, w.speedKt, RUNWAY_COURSE_DEG);
@@ -175,17 +204,16 @@ function WindStep({ c, onChange }: StepProps) {
   return (
     <>
       <Text style={styles.lead}>The tower’s wind for runway {RUNWAY_ID}. It grows with height and gusts along its direction.</Text>
-      <NdPreview start={start} plan={plan} />
       <View style={styles.windLine}>
         <Text style={styles.atis}>{w.speedKt > 0 ? windText(w) : "CALM"}</Text>
         <Text style={styles.summary}>{windSummary(w, RUNWAY_COURSE_DEG)}</Text>
+        {w.speedKt > 0 && (
+          <Text style={styles.note}>
+            The display’s {String(Math.round(plan.windFromDeg) % 360 || 360).padStart(3, "0")}/{Math.round(plan.windKt)} is the wind at the start’s{" "}
+            {plan.altFt.toLocaleString("en-GB")} ft.
+          </Text>
+        )}
       </View>
-      {warnings.map((t) => (
-        <View key={t} style={styles.warning}>
-          <MaterialIcons name="warning-amber" size={18} color="#FFD60A" />
-          <Text style={styles.warningText}>{t}</Text>
-        </View>
-      ))}
       <Field label="DIRECTION" value={`${String(w.fromDeg).padStart(3, "0")}°`}>
         <Slider value={w.fromDeg} min={WIND_LIMITS.dirStep} max={360} step={WIND_LIMITS.dirStep} onChange={(fromDeg) => set({ fromDeg })} label="Wind direction" valueText={`from ${w.fromDeg} degrees`} />
       </Field>
@@ -195,6 +223,13 @@ function WindStep({ c, onChange }: StepProps) {
       <Field label="GUSTS" value={gust === 0 || w.speedKt === 0 ? "None" : `+${gust} kt · G${w.speedKt + gust}`}>
         <Slider value={gust} min={0} max={WIND_LIMITS.maxGustKt} step={1} onChange={(g) => set({ gust: g })} label="Gusts above the wind" valueText={`${gust} knots above the wind`} />
       </Field>
+      {/* Under the sliders, so none moves as a warning comes or goes. */}
+      {warnings.map((t) => (
+        <View key={t} style={styles.warning}>
+          <MaterialIcons name="warning-amber" size={18} color={HOME.orange} />
+          <Text style={styles.warningText}>{t}</Text>
+        </View>
+      ))}
     </>
   );
 }
@@ -204,7 +239,6 @@ function ConditionsStep({ c, onChange }: StepProps) {
   return (
     <>
       <Text style={styles.lead}>How rough the air is, and where the cloud breaks.</Text>
-      <BreakOutPreview ceilingFt={c.ceilingFt} />
       <Field label="TURBULENCE" value={TURBULENCE.find((t) => t.value === c.turbulence)?.label ?? ""}>
         <Segmented<Turbulence>
           value={c.turbulence}
@@ -270,9 +304,9 @@ function Field({ label, value, children }: { label: string; value: string; child
 }
 
 // The navigation display, as wide as the sheet.
-function NdPreview({ start, plan }: { start: GameStart; plan: ReturnType<typeof gameStartPlan> }) {
+function NdPreview({ start, plan, maxH }: { start: GameStart; plan: ReturnType<typeof gameStartPlan>; maxH: number }) {
   const [w, setW] = useState(0);
-  const h = Math.round(Math.min(w * 0.78, 340));
+  const h = Math.round(Math.min(w * 0.78, 340, maxH));
   return (
     <View style={styles.bezel} onLayout={(e: LayoutChangeEvent) => setW(Math.round(e.nativeEvent.layout.width) - 2 * BEZEL)}>
       <View style={{ height: h, width: w }}>
@@ -284,9 +318,9 @@ function NdPreview({ start, plan }: { start: GameStart; plan: ReturnType<typeof 
 
 // The view from the windshield at the cloud's base (or at 600 ft in clear
 // air), on the glideslope, lined up with the runway.
-function BreakOutPreview({ ceilingFt }: { ceilingFt: number | null }) {
+function BreakOutPreview({ ceilingFt, maxH }: { ceilingFt: number | null; maxH: number }) {
   const [w, setW] = useState(0);
-  const h = Math.round(w * 0.5);
+  const h = Math.round(Math.min(w * 0.5, maxH));
   // At the ceiling the aircraft is out of the cloud (outside/scene.ts): the
   // view there is what the tester will see as it breaks.
   const heightFt = ceilingFt ?? 600;
@@ -380,7 +414,7 @@ const styles = StyleSheet.create({
     padding: BEZEL,
     borderRadius: 18,
     borderCurve: "continuous",
-    backgroundColor: "#000000",
+    backgroundColor: COLORS.black,
     borderWidth: 1,
     borderColor: HOME.edge,
     overflow: "hidden",
@@ -389,7 +423,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderCurve: "continuous",
     overflow: "hidden",
-    backgroundColor: "#000000",
+    backgroundColor: COLORS.black,
   },
   caption: {
     color: HOME.text3,
@@ -445,12 +479,24 @@ const styles = StyleSheet.create({
     alignItems: "center",
     padding: SPACING.md,
     borderRadius: 12,
-    backgroundColor: "rgba(255, 214, 10, 0.12)",
+    backgroundColor: alpha(HOME.orange, 0.12),
   },
   warningText: {
     flex: 1,
-    color: "#FFD60A",
+    color: HOME.orange,
     fontSize: 14,
+  },
+  head: {
+    paddingHorizontal: 20,
+    gap: SPACING.md,
+    paddingBottom: SPACING.md,
+  },
+  recap: {
+    color: HOME.text2,
+    fontSize: 14,
+    lineHeight: 19,
+    textAlign: "center",
+    marginBottom: SPACING.sm,
   },
   footer: {
     paddingHorizontal: 20,

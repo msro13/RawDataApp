@@ -29,7 +29,7 @@ import { airlineChoices, flagStatus, NOTE_MAX, ROLE_CHOICE, type QuizFlag } from
 import { summarize } from "./history";
 import { quizItems } from "./procedures";
 import { flagIncorrect, quizMemoryStore, recordAnswer, recordQuiz, setAirlineRole, useHistory, useProcedures } from "./stores";
-import { alpha, HOME } from "@/components/flightgame/theme";
+import { alpha, HOME, MONO } from "@/components/flightgame/theme";
 
 type QuizItem = ReturnType<typeof quizItems>[number];
 type Missed = { item: QuizItem; answer: CrewRole };
@@ -679,7 +679,7 @@ const styles = StyleSheet.create({
   questionAction: {
     fontSize: 22,
     fontWeight: "700",
-    fontFamily: "Menlo",
+    fontFamily: MONO,
     marginBottom: 4,
   },
   questionValue: {

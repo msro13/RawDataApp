@@ -26,7 +26,7 @@ import {
   withRole,
 } from "./procedures";
 import { useProcedures } from "./stores";
-import { alpha, HOME } from "@/components/flightgame/theme";
+import { alpha, HOME, MONO } from "@/components/flightgame/theme";
 
 interface Props {
   phaseId: string;
@@ -406,7 +406,7 @@ const styles = StyleSheet.create({
   actionText: {
     fontSize: 14,
     fontWeight: "500",
-    fontFamily: "Menlo",
+    fontFamily: MONO,
   },
   valueText: {
     fontSize: 13,
