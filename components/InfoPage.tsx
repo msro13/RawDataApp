@@ -15,9 +15,9 @@ import { MaterialIcons } from "@expo/vector-icons";
 import { HOME, SPACING, TYPE } from "@/components/flightgame/theme";
 import { useHydrated } from "@/components/ui/useHydrated";
 
-// Where people reach the developer (decided 10 Nov 2026, the user: their
-// own address, the developer not named).
-export const SUPPORT_EMAIL = "antonmaseromiguel@gmail.com";
+// Where people reach the developer (decided 10 Nov 2026, the user, the
+// developer not named; the app's own address since 7 Dec 2026).
+export const SUPPORT_EMAIL = "support@flyairbus.app";
 export const SUPPORT_MAILTO = `mailto:${SUPPORT_EMAIL}` as Href;
 
 // A paragraph: text, with links as { text, href } parts (a route, or a
