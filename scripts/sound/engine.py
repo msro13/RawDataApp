@@ -1,8 +1,12 @@
-# Makes the flight game's engine loop from the user's A320 cabin recordings.
+# Makes the flight game's engine loop from the user's A320 recordings.
 #
-# - scripts/sound/recordings/a320_engine_cabin.m4a (20 Nov 2026, the user's
-#   second recording, 5 s, the engines' low rumble): long enough to loop as
-#   it is, its end crossfaded into its start ("whole", the default).
+# - scripts/sound/recordings/a320_cfm_hum.wav (7 Dec 2026, the user's third
+#   recording, 15 s, the CFM's low hum, almost all of it under 150 Hz): the
+#   loop the game plays, used as it is, its end crossfaded into its start
+#   ("whole", the default). Quiet on a phone's own speaker, by the user's
+#   choice; headphones play it fully.
+# - scripts/sound/recordings/a320_engine_cabin.m4a (20 Nov 2026, the second,
+#   5 s, the engines' low rumble): the loop until 7 Dec, made the same way.
 # - scripts/sound/recordings/a320_engine.m4a (the first, 1.6 s at approach
 #   thrust, fan whine and hiss): too short to loop without the repeat
 #   showing, so the loop is woven from short stretches of it taken at random
