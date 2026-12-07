@@ -1,7 +1,12 @@
-# Makes Raw Data Flight's app icon: an Airbus attitude sphere pared down to
-# its horizon, the aircraft symbol and the flight path vector ("bird") under
-# the selected track index, as an aircraft looks on a raw data final, in
-# the Tropical lagoon colours.
+# Makes Land A320's app icon (Raw Data Flight's until 7 Dec 2026): an Airbus
+# attitude sphere pared down to its horizon, the aircraft symbol and the
+# flight path vector ("bird") under the selected track index, as an aircraft
+# looks on a raw data final.
+#
+# The colours since 7 Dec 2026 (the user, with the new name, from a picture
+# of the same icon recoloured): a light blue sky turning cyan at the
+# horizon, a terracotta ground, a golden aircraft symbol, a cyan track index
+# and a green bird. Before, the Tropical lagoon colours below.
 #
 # The picture (the user's choice of 28 Nov 2026, from three palettes drawn
 # in Figma): the icon of that morning (wings level, pitch +2.5°, flight
@@ -32,19 +37,20 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-# --- The colours (Tropical lagoon) ---
-SKY_TOP = "#3ddad0"
-SKY_HORIZON = "#0fa3e6"
-GROUND_TOP = "#ff7f5c"
-GROUND_BOTTOM = "#fa5f5f"
-WHITE = "#ffffff"  # the horizon and the bird
-YELLOW = "#ffd93d"  # the aircraft symbol
-PINK = "#ff4fa3"  # the track index
+# --- The colours (7 Dec 2026; Tropical lagoon's in git history) ---
+SKY_TOP = "#5cc3fa"
+SKY_HORIZON = "#6fe2f3"
+GROUND_TOP = "#cc7d57"
+GROUND_BOTTOM = "#a24c32"
+WHITE = "#ffffff"  # the horizon
+BIRD = "#55d840"  # the flight path vector, green
+YELLOW = "#e8b43a"  # the aircraft symbol, golden
+TRACK = "#33c7ee"  # the track index, cyan
 # Dark appearance (the .icon only).
-DARK_SKY_TOP = "#1f9a9c"
-DARK_SKY_HORIZON = "#0a6fa8"
-GROUND_SOLID = "#fc6f5e"
-DARK_GROUND_SOLID = "#b8433f"
+DARK_SKY_TOP = "#2a7fb0"
+DARK_SKY_HORIZON = "#2c97a8"
+GROUND_SOLID = "#b8603f"
+DARK_GROUND_SOLID = "#7a3a26"
 
 # --- The picture, in pixels of the 1024 canvas ---
 SIZE = 1024
@@ -117,16 +123,16 @@ def symbol_svg(f):
 
 
 def track_svg(f):
-    return svg(f, f'<path d="M{BIRD_X} {TRACK_TOP}V{TRACK_BOTTOM}" stroke="{PINK}" stroke-width="{TRACK_W}" stroke-linecap="round"/>')
+    return svg(f, f'<path d="M{BIRD_X} {TRACK_TOP}V{TRACK_BOTTOM}" stroke="{TRACK}" stroke-width="{TRACK_W}" stroke-linecap="round"/>')
 
 
 def bird_svg(f):
     x, y, r = BIRD_X, BIRD_Y, BIRD_R
     return svg(
         f,
-        f'<circle cx="{x}" cy="{y}" r="{r}" fill="none" stroke="{WHITE}" stroke-width="{BIRD_W}"/>'
+        f'<circle cx="{x}" cy="{y}" r="{r}" fill="none" stroke="{BIRD}" stroke-width="{BIRD_W}"/>'
         f'<path d="M{x - 117} {y}H{x - r}M{x + r} {y}H{x + 117}M{x} {y - r}V{y - 75}" '
-        f'stroke="{WHITE}" stroke-width="{BIRD_W}" stroke-linecap="round"/>',
+        f'stroke="{BIRD}" stroke-width="{BIRD_W}" stroke-linecap="round"/>',
     )
 
 
@@ -169,7 +175,7 @@ def icon_json():
         return g
 
     return {
-        # The sky: aqua deepening to azure at the horizon, darker in the
+        # The sky: light blue turning cyan at the horizon, darker in the
         # dark look.
         "fill-specializations": [
             {"value": sky_fill(SKY_TOP, SKY_HORIZON)},
@@ -194,7 +200,7 @@ def icon_json():
             ),
             group(
                 "ground",
-                # Coral, darker in dark (the SVG keeps its gradient for the PNGs).
+                # Terracotta, darker in dark (the SVG keeps its gradient for the PNGs).
                 [
                     layer(
                         "ground",

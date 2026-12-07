@@ -5,7 +5,8 @@
 // it), and kept on the device for the database once the server is online.
 import { flagLines, type QuestionFlag } from "@/components/tasksharing/flags";
 
-export const FEEDBACK_EMAIL = "antonmaseromiguel@gmail.com";
+// The app's support address since 7 Dec 2026 (the user's own before).
+export const FEEDBACK_EMAIL = "support@flyairbus.app";
 
 export type Option = { id: string; label: string };
 
@@ -115,10 +116,10 @@ export function feedbackEmail(f: Feedback, ctx: FeedbackContext, flags: Question
     "--",
     `Tester: ${ctx.username} (${ctx.seat})`,
     `May contact: ${f.contact ? "yes" : "no"}`,
-    `App: Raw Data Flight ${ctx.appVersion}, ${ctx.platform}`,
+    `App: Land A320 ${ctx.appVersion}, ${ctx.platform}`,
     `Sent: ${ctx.date.toISOString()}`
   );
-  return { subject: `Raw Data Flight feedback: ${ctx.username} (${ctx.appVersion})`, body: lines.join("\n") };
+  return { subject: `Land A320 feedback: ${ctx.username} (${ctx.appVersion})`, body: lines.join("\n") };
 }
 
 export const mailtoUrl = (to: string, subject: string, body: string) =>

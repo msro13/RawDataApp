@@ -1,6 +1,6 @@
 // The support page the App Store listing links to
 // (raw-data.expo.app/support): what the app is, how to reach the developer,
-// a few answers, and the disclaimer that Raw Data Flight is not affiliated
+// a few answers, and the disclaimer that Land A320 is not affiliated
 // with Airbus.
 import type { Href } from "expo-router";
 import React from "react";
@@ -11,7 +11,7 @@ const SECTIONS: Section[] = [
   {
     paragraphs: [
       [
-        "Raw Data Flight is a hand-flying trainer for raw-data ILS approaches in an A320-type airliner. Set up the approach (distance, intercept angle, wind, turbulence and ceiling), then fly it with the sidestick, thrust levers, flaps, gear and speedbrake, on a primary flight display and a navigation display with the view ahead.",
+        "Land A320 is a hand-flying trainer for raw-data ILS approaches in an A320-type airliner. Set up the approach (distance, intercept angle, wind, turbulence and ceiling), then fly it with the sidestick, thrust levers, flaps, gear and speedbrake, on a primary flight display and a navigation display with the view ahead.",
       ],
     ],
   },
@@ -52,7 +52,7 @@ const SECTIONS: Section[] = [
     heading: "Privacy",
     paragraphs: [
       [
-        "Raw Data Flight has no ads, analytics or tracking: your profile and results stay on your device, and the developer receives only the feedback you send. Read the ",
+        "Land A320 has no ads, analytics or tracking: your profile and results stay on your device, and the developer receives only the feedback you send. Read the ",
         { text: "privacy policy", href: "/privacy" as Href },
         ".",
       ],
@@ -62,7 +62,7 @@ const SECTIONS: Section[] = [
     heading: "Disclaimer",
     paragraphs: [
       [
-        "Raw Data Flight is a training aid and a game. It is not approved training material and does not replace your operator's manuals or training. Raw Data Flight is not affiliated with, endorsed by or sponsored by Airbus. Airbus and A320 are trademarks of their owner.",
+        "Land A320 is a training aid and a game. It is not approved training material and does not replace your operator's manuals or training. Land A320 is not affiliated with, endorsed by or sponsored by Airbus. Airbus and A320 are trademarks of their owner.",
       ],
     ],
   },
@@ -72,7 +72,7 @@ export default function SupportScreen() {
   return (
     <InfoPage
       title="Support"
-      description="Help with Raw Data Flight, the hand-flying trainer for raw-data ILS approaches."
+      description="Help with Land A320, the hand-flying trainer for raw-data ILS approaches."
       sections={SECTIONS}
     />
   );

@@ -19,7 +19,7 @@ const SECTIONS: Section[] = [
   {
     paragraphs: [
       [
-        "Raw Data Flight is a flight training game. This policy explains what happens to your data when you use the app on iPhone or iPad, or its web version at raw-data.expo.app.",
+        "Land A320 is a flight training game. This policy explains what happens to your data when you use the app on iPhone or iPad, or its web version at raw-data.expo.app.",
       ],
     ],
   },
@@ -27,7 +27,7 @@ const SECTIONS: Section[] = [
     heading: "In short",
     paragraphs: [
       [
-        "Raw Data Flight has no ads, no analytics and no tracking, and the developer does not sell or share personal data. What you enter stays on your device. The developer receives only what you choose to send: your feedback, by email.",
+        "Land A320 has no ads, no analytics and no tracking, and the developer does not sell or share personal data. What you enter stays on your device. The developer receives only what you choose to send: your feedback, by email.",
       ],
     ],
   },
@@ -88,13 +88,13 @@ const SECTIONS: Section[] = [
     heading: "Permissions",
     paragraphs: [
       [
-        "Raw Data Flight does not use your camera, microphone, location, contacts or photos. It only plays sound.",
+        "Land A320 does not use your camera, microphone, location, contacts or photos. It only plays sound.",
       ],
     ],
   },
   {
     heading: "Children",
-    paragraphs: [["Raw Data Flight is made for pilots and is not directed at children."]],
+    paragraphs: [["Land A320 is made for pilots and is not directed at children."]],
   },
   {
     heading: "Changes",
@@ -104,7 +104,7 @@ const SECTIONS: Section[] = [
     heading: "Contact",
     paragraphs: [
       [
-        "For any question about privacy, email the developer of Raw Data Flight at ",
+        "For any question about privacy, email the developer of Land A320 at ",
         { text: SUPPORT_EMAIL, href: SUPPORT_MAILTO },
         ".",
       ],
@@ -116,7 +116,7 @@ export default function PrivacyScreen() {
   return (
     <InfoPage
       title="Privacy policy"
-      description="What Raw Data Flight keeps on your device and what you can send: no ads, analytics or tracking."
+      description="What Land A320 keeps on your device and what you can send: no ads, analytics or tracking."
       updated="Last updated 14 November 2026"
       sections={SECTIONS}
     />

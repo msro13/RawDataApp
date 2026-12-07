@@ -15,9 +15,9 @@ import { MaterialIcons } from "@expo/vector-icons";
 import { HOME, SPACING, TYPE } from "@/components/flightgame/theme";
 import { useHydrated } from "@/components/ui/useHydrated";
 
-// Where people reach the developer (decided 10 Nov 2026, the user: their
-// own address, the developer not named).
-export const SUPPORT_EMAIL = "antonmaseromiguel@gmail.com";
+// Where people reach the developer (decided 10 Nov 2026, the user, the
+// developer not named; the app's own address since 7 Dec 2026).
+export const SUPPORT_EMAIL = "support@flyairbus.app";
 export const SUPPORT_MAILTO = `mailto:${SUPPORT_EMAIL}` as Href;
 
 // A paragraph: text, with links as { text, href } parts (a route, or a
@@ -30,7 +30,7 @@ const COLUMN_MAX = 680;
 const FOOTER: { text: string; href: Href }[] = [
   { text: "Privacy policy", href: "/privacy" as Href },
   { text: "Support", href: "/support" as Href },
-  { text: "Open Raw Data Flight", href: "/" as Href },
+  { text: "Open Land A320", href: "/" as Href },
 ];
 
 export default function InfoPage({
@@ -52,7 +52,7 @@ export default function InfoPage({
   return (
     <SafeAreaView style={styles.safe}>
       <Head>
-        <title>{`${title} · Raw Data Flight`}</title>
+        <title>{`${title} · Land A320`}</title>
         <meta name="description" content={description} />
       </Head>
       <ScrollView contentContainerStyle={styles.scroll}>
