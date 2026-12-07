@@ -5,7 +5,7 @@ import {
   speedTapeSpeeds,
 } from "@/sim/aircraft/integrator";
 import { eyeUpM, ilsAntennaUpM, radioHeightFt, tailStrikeLimit } from "@/sim/aircraft/gear";
-import { driftAngle, groundTrack, verticalSpeed } from "@/sim/aircraft/kinematics";
+import { driftAngle, groundTrack, noseHeading, verticalSpeed } from "@/sim/aircraft/kinematics";
 import { FLAPS_LEVER_CONF, type AircraftProfile } from "@/sim/aircraft/profile";
 import { crashCause } from "@/sim/aircraft/warnings";
 import type { AircraftState } from "@/sim/aircraft/state";
@@ -44,7 +44,7 @@ export function pfdData(
     iasKt: vCAS * MS_TO_KT,
     altFt,
     vsFpm: vsMs * MS_TO_FPM,
-    headingDeg: s.psi * R2D,
+    headingDeg: noseHeading(s) * R2D,
     pitchDeg: s.theta * R2D,
     bankDeg: s.phi * R2D,
     thrustPct: s.thrustPct * 100,

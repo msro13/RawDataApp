@@ -3,7 +3,7 @@
 // exercises the pipeline.
 import { ilsAntennaUpM, radioHeightOr } from "../aircraft/gear";
 import { initialState, trimState } from "../aircraft/integrator";
-import { driftAngle, flightPathAngle, groundSpeed, groundTrack, verticalSpeed } from "../aircraft/kinematics";
+import { driftAngle, flightPathAngle, groundSpeed, groundTrack, sideslipBank, verticalSpeed } from "../aircraft/kinematics";
 import type { ConfId } from "../aircraft/profile";
 import { A320CEO_CFM56 } from "../aircraft/profiles/a320ceo-cfm56";
 import { characteristicSpeeds } from "../aircraft/speeds";
@@ -439,7 +439,8 @@ function gameApproach(o: { id: string; title: string; wind?: WindSetting; seed?:
     const offM = runwayFrame(s, ILS).cross_m; // positive: the runway is to the right
     const trackCmd = ILS.runwayCourseRad + clamp(offM * 0.0017, -0.17, 0.17);
     const maxBank = (raFt(s) < 100 ? 5 : 20) * D2R;
-    const bankCmd = clamp(3 * wrapPi(trackCmd - groundTrack(s)), -maxBank, maxBank);
+    // Decrabbed in the flare, a little bank into the wind on top.
+    const bankCmd = clamp(3 * wrapPi(trackCmd - groundTrack(s)), -maxBank, maxBank) + (P.rudder ? sideslipBank(P.rudder, s) : 0);
     return clamp(1.5 * (bankCmd - s.phi), -0.15, 0.15);
   };
   return {
@@ -505,9 +506,14 @@ function gameApproach(o: { id: string; title: string; wind?: WindSetting; seed?:
         : clamp((P.initAltFt - THR_FT - h) * 0.0003, -0.05, 0.05);
       if (ra < 30) gammaCmd = (wind ? -1.2 : -0.8) * D2R;
       const nz = Math.cos(s.gamma) + (s.vTAS / PHYS.g) * 0.6 * (gammaCmd - flightPathAngle(s));
+      // In the flare the crew decrabs with the rudder, the nose onto the
+      // runway's course (FCTM NO-170 p.202).
+      const rs = P.rudder;
+      const rudder = wind && rs && ra < 30 ? clamp(wrapPi(ILS.runwayCourseRad - s.psi) / (rs.maxSideslipDeg * D2R), -1, 1) : 0;
       return {
         stickX: 0,
         stickY: 0,
+        rudder,
         thrust: ra < 20 ? 0 : lever,
         flapsLever: flaps,
         gearDown: gear,
@@ -650,6 +656,8 @@ function gameAutoland(o: { id: string; title: string; wind?: WindSetting; seed?:
         gearDown: true,
         spoilersArmed: true,
         ap: out.ap,
+        // FLARE's align phase: the AP decrabs with the rudder.
+        rudder: apOn ? out.rudder : undefined,
         athr: out.athr,
         athrOff: out.athrOff,
       };

@@ -156,6 +156,17 @@ describe("landing game score", () => {
     assert.equal(score({ leversIdle: false }), 95);
   });
 
+  it("judges the crab left at the touchdown: up to about 5° acceptable (FCTM NO-170 p.202)", () => {
+    const crab = (deg?: number) => landingReport(record(deg === undefined ? {} : { crabDeg: deg }))!.items.find((i) => i.label === "Crab");
+    assert.equal(crab(), undefined, "not recorded before the rudder: no line");
+    assert.equal(crab(0.2)!.value, "aligned");
+    assert.equal(crab(0.2)!.verdict, "good");
+    assert.equal(crab(-4)!.verdict, "fair");
+    assert.equal(crab(-4)!.value, "4.0°, nose right of the track");
+    assert.equal(crab(9)!.verdict, "poor");
+    assert.equal(landingReport(record({ crabDeg: 9 }))!.score, 86);
+  });
+
   it("a crash scores 0", () => {
     const rep = landingReport(record({ crashed: true, sinkFpm: 1200 }))!;
     assert.equal(rep.score, 0);

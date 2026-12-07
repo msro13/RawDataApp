@@ -10,7 +10,7 @@ import { describe, it } from "node:test";
 import { D2R, KT_TO_MS, MS_TO_FPM, MS_TO_KT, R2D } from "../../units";
 import { STILL_AIR, windAt, windInit, windVector, type AirMotion, type WindSetting } from "../../world/wind";
 import { step, trimState, type Inputs } from "../integrator";
-import { driftAngle, flightPathAngle, groundSpeed, groundTrack, verticalSpeed } from "../kinematics";
+import { driftAngle, flightPathAngle, groundSpeed, groundTrack, noseHeading, verticalSpeed } from "../kinematics";
 import { A350_900 } from "../profiles/a350-900";
 import { A320CEO_CFM56 as P } from "../profiles/a320ceo-cfm56";
 import type { AircraftState } from "../state";
@@ -134,20 +134,60 @@ describe("flight model in the wind", () => {
     near(head.end.vTAS * MS_TO_KT, 15, 0.1, "the headwind's airspeed");
   });
 
-  it("touches down lined up with its track in a crosswind", () => {
+  // The rudder (7 Dec 2026): the A320 touches down where its nose points,
+  // with whatever crab is left; decrabbed with the rudder in the flare it
+  // touches down lined up. A profile without a rudder (the A350) still
+  // touches down lined up with its track.
+  const crosswind = () => {
     const wind = air(-15 * KT_TO_MS, 0); // from the north
     const r = trimState(P, { altFt: 20, casKt: 130, conf: "FULL", gearDown: true, gammaDeg: -1, headingDeg: 90 });
     // Crabbed into the wind, left of east, so the track is east.
     const crab = Math.asin(15 / (r.state.vTAS * Math.cos(r.state.gamma) * MS_TO_KT));
-    const s0 = inWind({ ...r.state, psi: Math.PI / 2 - crab }, wind);
+    return { wind, crab, s0: inWind({ ...r.state, psi: Math.PI / 2 - crab }, wind) };
+  };
+
+  it("touches down crabbed without the rudder, rolling on where the nose points", () => {
+    const { wind, crab, s0 } = crosswind();
     near(groundTrack(s0) * R2D, 90, 0.01, "tracking east");
     const trace = fly(s0, 15, wind, () => hands(0));
     const td = trace.findIndex((s) => s.onGround);
     assert.ok(td > 0 && !trace.at(-1)!.crashed, "landed");
     const before = trace[td - 1];
     const after = trace[td];
-    near(after.psi * R2D, groundTrack(before) * R2D, 0.01, "nose on the track");
-    near(groundSpeed(after), groundSpeed(before), 0.05, "ground speed kept");
+    assert.ok(driftAngle(before) * R2D > 0.8 * crab * R2D, `still crabbed: ${(driftAngle(before) * R2D).toFixed(1)}°`);
+    near(after.psi * R2D, noseHeading(before) * R2D, 0.01, "rolls where the nose points");
     near(groundTrack(trace.at(-1)!) * R2D, after.psi * R2D, 1e-9, "rolls straight on");
+  });
+
+  it("decrabs with the rudder in the flare and touches down lined up", () => {
+    const { wind, s0 } = crosswind();
+    const rs = P.rudder!;
+    const trace = fly(s0, 15, wind, (s) => ({
+      ...hands(0),
+      // The nose onto the track (east), and a little bank into the wind.
+      rudder: s.onGround ? 0 : Math.max(-1, Math.min(1, ((Math.PI / 2 - s.psi) * R2D) / rs.maxSideslipDeg)),
+    }));
+    const td = trace.findIndex((s) => s.onGround);
+    assert.ok(td > 0 && !trace.at(-1)!.crashed, "landed");
+    const before = trace[td - 1];
+    assert.ok(Math.abs(driftAngle(before) * R2D) < 1, `crab ${(driftAngle(before) * R2D).toFixed(2)}°`);
+    near(noseHeading(before) * R2D, 90, 1, "nose on the runway's heading");
+    assert.ok((before.beta ?? 0) > 2 * D2R, "the sideslip holds it, nose right of the path");
+  });
+
+  it("touches down lined up with its track in a crosswind on a profile without a rudder", () => {
+    const wind = air(-15 * KT_TO_MS, 0);
+    const r = trimState(A350_900, { altFt: 20, casKt: 140, gammaDeg: -1, headingDeg: 90 });
+    const crab = Math.asin(15 / (r.state.vTAS * Math.cos(r.state.gamma) * MS_TO_KT));
+    let s = inWind({ ...r.state, psi: Math.PI / 2 - crab }, wind);
+    let before = s;
+    for (let k = 0; k < Math.round(15 / DT) && !s.onGround; k++) {
+      before = s;
+      s = step(A350_900, s, hands(0), DT, { groundElevM: 0, wind });
+    }
+    assert.ok(s.onGround && !s.crashed, "landed");
+    near(s.psi * R2D, groundTrack(before) * R2D, 0.01, "nose on the track");
+    near(groundSpeed(s), groundSpeed(before), 0.05, "ground speed kept");
+    assert.equal(s.beta, undefined, "no sideslip state");
   });
 });

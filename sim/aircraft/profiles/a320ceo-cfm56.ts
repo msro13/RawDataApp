@@ -253,6 +253,12 @@ export const A320CEO_CFM56: AircraftProfile = {
   // 130 kt, 3°/s at 60 kt, 6.3°/s at 26 kt, then the nose wheel's 6°:
   // 4.9°/s at 20 kt.
   steering: { maxDeg: 6, latAccelG: 0.15 },
+  // The rudder (RudderSpec), estimates for the game: full pedal holds 16° of
+  // sideslip at approach speed, enough to decrab the demonstrated 38 kt
+  // crosswind at VAPP (asin(38/135) ≈ 16°); reached in about 2 s; 0.45 g a
+  // radian of sideslip at 135 kt (side force from the fuselage and fin), so
+  // a 6° decrab turns the path 0.4°/s toward the nose.
+  rudder: { maxSideslipDeg: 16, tauS: 0.7, sideForceG: 0.45, refKt: 135 },
   // FlyByWire A32NX pitch normal law (PitchNormalLaw, flare mode): the
   // attitude, lag-filtered over 20 s, is memorised at 50 ft RA; from 30 ft
   // it ramps to −2° in 8 s ((θ + 2)/8 °/s, ≈0.7 °/s for a 3.5° approach

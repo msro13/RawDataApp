@@ -11,6 +11,7 @@
 // Pure TypeScript: the game screen steps the recorder with the flight
 // model; the tests fly it headless.
 import { radioHeightOr } from "../aircraft/gear";
+import { driftAngle } from "../aircraft/kinematics";
 import type { AircraftProfile } from "../aircraft/profile";
 import { A320CEO_CFM56 } from "../aircraft/profiles/a320ceo-cfm56";
 import type { AircraftState } from "../aircraft/state";
@@ -62,6 +63,11 @@ export type Touchdown = {
   // An autopilot engaged as the wheels touched: an autoland (absent:
   // recorded before 1 Dec 2026, or no AP).
   ap?: boolean;
+  // The crab left as the wheels touched, °: the track's angle from the
+  // nose, right +; the rudder decrabs it in the flare (FCTM NO-170 p.202:
+  // up to about 5° is acceptable). Profiles with a rudder (absent: recorded
+  // before 7 Dec 2026, when the touchdown decrabbed itself).
+  crabDeg?: number;
 };
 
 export type LandingRecord = {
@@ -120,6 +126,7 @@ export function recordStep(
         crashed: s.crashed,
         spoilersArmed: s.spoilersArmed,
         ...(c.ap ? { ap: true } : {}),
+        ...(c.p.rudder ? { crabDeg: driftAngle(prev) * R2D } : {}),
       };
       next.tdT = t;
     }
@@ -241,6 +248,18 @@ export function landingReport(r: LandingRecord): LandingReport | null {
         ? { label: "Ground spoilers", value: "extended", verdict: "good", lost: 0 }
         : { label: "Ground spoilers", value: td.spoilersArmed ? "NO SPOILER" : "NO SPOILER (not armed)", verdict: "poor", lost: 5 }
     );
+  }
+  // The crab left at the touchdown (recorded since 7 Dec 2026, with the
+  // rudder): decrabbed in the flare, a partial decrab up to about 5° is
+  // acceptable (FCTM NO-170 p.202).
+  if (td.crabDeg !== undefined) {
+    const crab = Math.abs(td.crabDeg);
+    items.push({
+      label: "Crab",
+      value: crab < 0.5 ? "aligned" : `${crab.toFixed(1)}°, nose ${td.crabDeg > 0 ? "left" : "right"} of the track`,
+      verdict: verdict(crab, [0, 2], [0, 5]),
+      lost: beyond(crab, 0, 2, 2, 15),
+    });
   }
   if (r.bounced) items.push({ label: "Bounce", value: "bounced", verdict: "poor", lost: 15 });
   if (r.tailStrike) items.push({ label: "Tail strike", value: "tail strike", verdict: "poor", lost: 25 });

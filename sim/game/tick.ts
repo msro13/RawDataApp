@@ -40,6 +40,8 @@ export type GameControls = {
   spoilersArmed: boolean;
   autobrakePb?: Exclude<AutobrakeMode, "OFF">;
   brakes?: number;
+  // The rudder pedals, −1..1, right + (the profile's rudder).
+  rudder?: number;
   // The headless crews fly the path through the autopilot's inputs, as the
   // other twins do (sim/headless/scenarios.ts); the game never sets it.
   ap?: { nz: number; rollRate: number };
@@ -97,6 +99,8 @@ export function gameTick(
       spoilersArmed: c.spoilersArmed,
       autobrakePb: c.autobrakePb,
       brakes: c.brakes,
+      // In an autoland's FLARE the AP decrabs with the rudder.
+      rudder: af.rudder !== undefined && apOn ? af.rudder : c.rudder,
       ap: c.ap ?? af.ap,
       athr: af.athr,
       athrOff: af.athrOff,

@@ -11,6 +11,10 @@ export type AircraftState = {
   vTAS: number; // true airspeed, m/s
   gamma: number; // flight-path angle through the air, rad
   psi: number; // heading, rad (0 = north, π/2 = east); the air velocity's direction
+  // Sideslip, rad: the nose to the right (+) of the air velocity, from the
+  // rudder (profiles with one: RudderSpec); the nose's heading is psi + beta
+  // (kinematics.ts, noseHeading). Absent: none.
+  beta?: number;
   phi: number; // bank, rad
   theta: number; // pitch, rad
   alpha: number; // angle of attack, rad

@@ -34,6 +34,7 @@ import Sidestick, {
 import SpeedbrakeLever, { speedbrakeLeverHeight } from "@/components/flightgame/controls/SpeedbrakeLever";
 import { landscapeControlStore } from "@/components/flightgame/controls/landscapeControl";
 import { lockLandscape } from "@/components/flightgame/controls/orientationLock";
+import RudderSlider from "@/components/flightgame/controls/RudderSlider";
 import TiltPanel, { TILT_BUTTON_H } from "@/components/flightgame/controls/TiltPanel";
 import { useTilt } from "@/components/flightgame/controls/useTilt";
 import ThrustLever from "@/components/flightgame/controls/ThrustLever";
@@ -113,7 +114,7 @@ import { parseStartParams } from "@/components/flightgame/setup/choices";
 import { savedChoices } from "@/components/flightgame/setup/saved";
 import { useGameSound } from "@/components/flightgame/sound/useGameSound";
 import { COLORS } from "@/components/flightgame/theme";
-import { flightPathAngle, groundSpeed, verticalSpeed } from "@/sim/aircraft/kinematics";
+import { flightPathAngle, groundSpeed, noseHeading, verticalSpeed } from "@/sim/aircraft/kinematics";
 import type { AutobrakeMode } from "@/sim/aircraft/profile";
 import { A320CEO_CFM56 } from "@/sim/aircraft/profiles/a320ceo-cfm56";
 import type { AircraftState } from "@/sim/aircraft/state";
@@ -236,6 +237,10 @@ const STICK_MARGIN = 12;
 // columns' widths are shares of the safe width (LAND_COLS), the displays
 // take what is left between them.
 const LAND_VIEW_SHARE = 0.2;
+// The rudder slider (controls/RudderSlider.tsx; 7 Dec 2026, the user): in
+// landscape under the ECAM strip, in portrait over it; its height, pt.
+const RUDDER_H = 38;
+const RUDDER_MAX_W = 420;
 const LAND_TILT_W = 76; // the tilt control's column at least
 const LAND_GAP = 8;
 const LAND_COLS = {
@@ -465,7 +470,7 @@ export default function FlightGameScreen() {
   // The state the levers were set up for, at the start and on reset.
   const [lastStart, setLastStart] = useState(first);
   const stateRef = useRef<AircraftState>(first);
-  const headingRef = useRef(first.psi * R2D); // unwrapped
+  const headingRef = useRef(noseHeading(first) * R2D); // unwrapped
   // The autoflight: a raw-data approach until TOGA starts a go-around.
   const autoflight = useMemo(
     () => (landing ? landingGameAutoflight() : coupled && start ? gameCoupledAutoflight(start) : gameAutoflight(start)),
@@ -651,6 +656,7 @@ export default function FlightGameScreen() {
   const [ndMode, setNdMode] = useState<NdMode>("ARC");
   const [ndRange, setNdRange] = useState(ND_DEFAULT_RANGE);
   const thrustRef = useRef<number>(first.thrustCmd);
+  const rudderRef = useRef(0); // the pedals, −1..1, right +
   const flapsRef = useRef(first.flapsLever);
   const speedbrakeRef = useRef(0);
   const armedRef = useRef(first.spoilersArmed);
@@ -682,11 +688,11 @@ export default function FlightGameScreen() {
   }, [count, beep]);
 
   const [hud, setHud] = useState<Hud>(
-    () => hudOf(first, first.psi * R2D, 0, { n: first.windN, e: first.windE }, route, { af: autoflight.af }, autoflight.ctx, null, null, 0).hud
+    () => hudOf(first, noseHeading(first) * R2D, 0, { n: first.windN, e: first.windE }, route, { af: autoflight.af }, autoflight.ctx, null, null, 0).hud
   );
   // The PFD's moving parts: the last two steps' values, and what the
   // display shows between them (see useGameLoop).
-  const [firstLive] = useState(() => pfdLive(first, first.psi * R2D, { af: autoflight.af }, AIRCRAFT));
+  const [firstLive] = useState(() => pfdLive(first, noseHeading(first) * R2D, { af: autoflight.af }, AIRCRAFT));
   const liveRef = useRef({ prev: firstLive, cur: firstLive });
   const live = useSharedValue<PfdLive>(firstLive);
 
@@ -695,6 +701,9 @@ export default function FlightGameScreen() {
   }, []);
   const onThrustChange = useCallback((t: number) => {
     thrustRef.current = t;
+  }, []);
+  const onRudderChange = useCallback((v: number) => {
+    rudderRef.current = v;
   }, []);
   const onFlapsChange = useCallback((n: number) => {
     flapsRef.current = n;
@@ -778,6 +787,7 @@ export default function FlightGameScreen() {
         {
           stickX: stick.x,
           stickY: stick.y,
+          rudder: rudderRef.current,
           thrust: thrustRef.current,
           flapsLever: flapsRef.current,
           gearDown: gearRef.current,
@@ -883,7 +893,7 @@ export default function FlightGameScreen() {
           }
         }
       }
-      headingRef.current = unwrapDeg(stateRef.current.psi * R2D, headingRef.current);
+      headingRef.current = unwrapDeg(noseHeading(stateRef.current) * R2D, headingRef.current);
       const l = liveRef.current;
       l.prev = l.cur;
       l.cur = pfdLive(stateRef.current, headingRef.current, af, AIRCRAFT);
@@ -929,7 +939,7 @@ export default function FlightGameScreen() {
         if (show.traffic) {
           const t = show.traffic;
           h.hud.nd.traffic = {
-            relBrgDeg: t.brgDeg - stateRef.current.psi * R2D,
+            relBrgDeg: t.brgDeg - noseHeading(stateRef.current) * R2D,
             distNm: t.distNm,
             relAltHundreds: t.relAltHundreds,
             arrow: t.arrow,
@@ -1015,7 +1025,7 @@ export default function FlightGameScreen() {
       setDebrief(null);
     }
     stateRef.current = s;
-    headingRef.current = s.psi * R2D;
+    headingRef.current = noseHeading(s) * R2D;
     const l = pfdLive(s, headingRef.current, { af: autoflight.af }, AIRCRAFT);
     liveRef.current = { prev: l, cur: l };
     live.set(l); // the loop may be stopped (the landing game's countdown)
@@ -1223,7 +1233,7 @@ export default function FlightGameScreen() {
   const pGsS = isLandscape ? 0 : gsScale("all", pGsW, H * GS_MAX_SHARE.portrait - gsPadH, gsCap);
   const pGsH = stripHeight(pGsS);
   const pD = Math.max(0, Math.floor(Math.min(W / 2, H - pWin - pStripH - pGsH - H * PAD_PED_MIN)));
-  const pedH = phone ? cockpitH - baseH - bandH - pGsH : H - pWin - pD - pStripH - pGsH;
+  const pedH = (phone ? cockpitH - baseH - bandH - pGsH : H - pWin - pD - pStripH - pGsH) - RUDDER_H;
   // The view above the displays' row, which sits lower by the home
   // indicator's inset less its reserve.
   const viewH = top + barH + winH + bottom - reserve;
@@ -1247,7 +1257,7 @@ export default function FlightGameScreen() {
   const lViewTop = insets.top + barH + Math.round(layout.h * (tablet ? PAD_LAND_VIEW : LAND_VIEW_SHARE));
   const lGsMaxH = layout.h * GS_MAX_SHARE.landscape - gsPadH;
   const lGsH0 = stripHeight(isLandscape ? gsScale("all", lMidW - 2 * GS_GAP, lGsMaxH, gsCap) : 0);
-  const lFit = (lBottom - lStripH - lGsH0 - lViewTop) / (lShown - PFD_SILL.crown / 1000);
+  const lFit = (lBottom - RUDDER_H - lStripH - lGsH0 - lViewTop) / (lShown - PFD_SILL.crown / 1000);
   const lCap = Math.min(lMidW / 2, tablet ? W * PAD_LAND_SHARE : Infinity);
   const lS = Math.max(0, Math.floor(Math.min(lFit, lCap)));
   // The FCU no wider than the edge's level part over the pair.
@@ -1255,7 +1265,7 @@ export default function FlightGameScreen() {
   const lGsH = stripHeight(lGsS);
   const lPfdH = Math.round(lS * lShown);
   const lRowW = 2 * lS;
-  const lY0 = lBottom - lStripH - lPfdH; // the displays' top
+  const lY0 = lBottom - RUDDER_H - lStripH - lPfdH; // the displays' top
   const lX0 = Math.round(insets.left + lLeftW + (lMidW - lRowW) / 2);
   const lCt = Math.round(lY0 + (PFD_SILL.crown * lS) / 1000); // the controls' top: the strip's foot
   const lCH = lBottom - lCt;
@@ -1437,6 +1447,9 @@ export default function FlightGameScreen() {
         </View>
         <View pointerEvents="none" style={[styles.shade, SHADE]} />
       </View>
+      <View style={[styles.plateRow, styles.rudderRow, { height: RUDDER_H }]}>
+        <RudderSlider width={Math.min(W - 2 * GS_SIDE, RUDDER_MAX_W)} height={RUDDER_H} onChange={onRudderChange} />
+      </View>
       <View style={[styles.band, styles.foot]}>
         <EcamStrip width={W - 2 * BEZEL} height={bandH - 2 * BEZEL} data={hud.panel} gearLights onAutobrake={onAutobrake} />
       </View>
@@ -1573,6 +1586,9 @@ export default function FlightGameScreen() {
         {displays}
         <View style={[styles.band, { height: lStripH }]}>
           <EcamStrip width={lRowW - 2 * BEZEL} height={lStripH - 2 * BEZEL} data={hud.panel} gearLights memos={false} onAutobrake={onAutobrake} />
+        </View>
+        <View style={[styles.rudderRow, { height: RUDDER_H }]}>
+          <RudderSlider width={Math.min(lRowW, RUDDER_MAX_W)} height={RUDDER_H} onChange={onRudderChange} />
         </View>
       </View>
       <View style={[styles.at, styles.row, { left: insets.left + PAD, top: lCt + PAD, height: lCH - 2 * PAD, gap: PAD }]}>
@@ -1760,6 +1776,10 @@ const styles = StyleSheet.create({
   },
   plateRow: {
     backgroundColor: POSTER_PLATE,
+  },
+  rudderRow: {
+    alignItems: "center",
+    justifyContent: "center",
   },
   foot: {
     flex: 1, // the ECAM strip, then black down the home indicator's reserve
