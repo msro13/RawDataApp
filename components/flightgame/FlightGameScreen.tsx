@@ -34,7 +34,7 @@ import Sidestick, {
 import SpeedbrakeLever, { speedbrakeLeverHeight } from "@/components/flightgame/controls/SpeedbrakeLever";
 import { landscapeControlStore } from "@/components/flightgame/controls/landscapeControl";
 import { lockLandscape } from "@/components/flightgame/controls/orientationLock";
-import TiltPanel from "@/components/flightgame/controls/TiltPanel";
+import TiltPanel, { TILT_BUTTON_H } from "@/components/flightgame/controls/TiltPanel";
 import { useTilt } from "@/components/flightgame/controls/useTilt";
 import ThrustLever from "@/components/flightgame/controls/ThrustLever";
 import { EcamStrip, panelData, type PanelData } from "@/components/flightgame/Ecam";
@@ -223,40 +223,40 @@ const PHONE_THRUST_W = 0.31; // of the width
 const PHONE_THRUST_H = 0.92; // of the pedestal height, stretched to it
 const PHONE_LEVERS_H = 0.45; // the lever row, of the pedestal height
 const STICK_MARGIN = 12;
-// Phone landscape (decided 16 Nov 2026, the user: the wide windshield):
-// the windshield across the whole top, the game's bar over its sky as in
-// portrait, this share of the height of it in view under the bar; the PFD
-// centred under it with the ECAM strip below, the glareshield's edge over
-// them falling to the controls either side: the thrust quadrant on the
-// left (the tilt control's buttons beside it), the speedbrake, flaps and
-// gear levers on the right. Tilt flies it; with the on-screen stick
-// instead, the stick's panel lies over the windshield's right side.
+// Landscape, on a phone and an iPad (decided 7 Dec 2026, the user, from
+// sketch 1 of four, "Dual centre-by-side"; it was the PFD alone on a phone
+// with the FCU's halves either side of it): the windshield across the
+// whole top, the game's bar over its sky as in portrait, at least this
+// share of the height in view under the bar; the FCU whole on the
+// glareshield under its edge, over the PFD and the ND side by side, the
+// ECAM strip under them; on the left the thrust quadrant and the
+// speedbrake lever; on the right the gear and flaps levers, then in the
+// bottom right corner the stick's panel, or, flying by tilt, the tilt
+// control's buttons (tilt or the stick on the iPad too: 20 Nov 2026). The
+// columns' widths are shares of the safe width (LAND_COLS), the displays
+// take what is left between them.
 const LAND_VIEW_SHARE = 0.2;
-const LAND_PFD_CAP = 0.44; // of the safe width at most
-const LAND_TILT_W = 76; // the tilt control's column
+const LAND_TILT_W = 76; // the tilt control's column at least
 const LAND_GAP = 8;
+const LAND_COLS = {
+  phone: { thrust: 0.12, lever: 0.068, stick: 0.16 },
+  tablet: { thrust: 0.11, lever: 0.06, stick: 0.17 },
+} as const;
 // iPad (an iOS window at least TABLET_MIN both ways; decided 18 Nov 2026,
 // the user: the iPhone's layouts, with the PFD and the ND side by side).
 // Portrait: PAD_VIEW_SHARE of the height in view under the bar, then the
 // two displays, squares of half the width (smaller in a short window, so
 // the pedestal keeps PAD_PED_MIN of the height), the pedestal, and the
-// ECAM strip, PAD_STRIP_SHARE. Landscape: the displays at most
-// PAD_LAND_SHARE of the width each, with PAD_LAND_SIDE_MIN or more left
-// either side for the controls and PAD_LAND_VIEW of the height in view
-// under the bar; on the right the levers in a row at their own height
-// (PAD_LEVERS_SHARE of the column at most), the stick's panel under them,
-// by the right thumb, unless tilt flies: its buttons beside the thrust
-// quadrant as on a phone (decided 20 Nov 2026, the user: tilt or the stick
-// on the iPad too).
+// ECAM strip, PAD_STRIP_SHARE. Landscape: as a phone's, PAD_LAND_VIEW of
+// the height at least in view under the bar, the displays at most
+// PAD_LAND_SHARE of the width each, the levers at their own height.
 // Narrower windows (Split View) and other platforms have a phone's layout.
 const TABLET_MIN = 600;
 const PAD_VIEW_SHARE = 0.17;
 const PAD_PED_MIN = 0.36;
 const PAD_STRIP_SHARE = 0.065;
 const PAD_LAND_SHARE = 0.34;
-const PAD_LAND_SIDE_MIN = 240;
 const PAD_LAND_VIEW = 0.2;
-const PAD_LEVERS_SHARE = 0.42;
 const STICK_KNOB_TABLET = 140; // the stick's knob at most, pt
 const PAD = 4;
 const BEZEL = 5; // margin round the ECAM strip
@@ -1191,7 +1191,7 @@ export default function FlightGameScreen() {
   // Portrait: the height the instruments and the controls are sized for,
   // the safe area's less the bar.
   const H = safeH - barH;
-  const pair = tablet; // the PFD and the ND side by side
+  const pair = tablet || isLandscape; // the PFD and the ND side by side
   const reserve = Math.min(bottom, HOME_RESERVE);
 
   // Phone portrait: the windshield's extra height, and the height left for
@@ -1228,39 +1228,44 @@ export default function FlightGameScreen() {
   // indicator's inset less its reserve.
   const viewH = top + barH + winH + bottom - reserve;
 
-  // Landscape: the displays as wide (lS) as puts the edge's top where the
-  // view under the bar ends, in the share of the width they may take; a
-  // phone shows the part of its PFD above the strip, laid out a square
-  // (lShown). The controls start at the foot of the edge's fall.
+  // Landscape (LAND_COLS): the columns either side, then the displays, as
+  // wide (lS) as the room between them allows, or as puts the edge's top
+  // where the view under the bar ends; a phone shows the part of its PFD
+  // above the strip, laid out a square (lShown). The FCU's strip lies
+  // under the edge, over the displays' top, the controls either side start
+  // at its foot, where the edge's shoulders come down to.
+  const cols = tablet ? LAND_COLS.tablet : LAND_COLS.phone;
+  const lLeverW = Math.round(clamp(W * cols.lever, 48, 84));
+  const lThrW = Math.round(clamp(W * cols.thrust, 84, 170));
+  const lStickW = Math.round(clamp(W * cols.stick, LAND_TILT_W, 240));
+  const lLeftW = lThrW + lLeverW + 3 * PAD;
+  const lRightW = 2 * lLeverW + lStickW + 4 * PAD;
+  const lMidW = Math.max(0, W - lLeftW - lRightW);
   const lBottom = layout.h - insets.bottom;
   const lStripH = Math.round(tablet ? clamp(layout.h * 0.08, 60, 84) : clamp(layout.h * 0.135, 48, 60));
   const lShown = tablet ? 1 : PHONE_PFD_SHARE / PFD_SHARE;
   const lViewTop = insets.top + barH + Math.round(layout.h * (tablet ? PAD_LAND_VIEW : LAND_VIEW_SHARE));
-  const lFit = (lBottom - lStripH - lViewTop) / (lShown - PFD_SILL.crown / 1000);
-  const lCap = tablet ? Math.min(W * PAD_LAND_SHARE, (W - 2 * PAD_LAND_SIDE_MIN) / 2) : W * LAND_PFD_CAP;
+  const lGsMaxH = layout.h * GS_MAX_SHARE.landscape - gsPadH;
+  const lGsH0 = stripHeight(isLandscape ? gsScale("all", lMidW - 2 * GS_GAP, lGsMaxH, gsCap) : 0);
+  const lFit = (lBottom - lStripH - lGsH0 - lViewTop) / (lShown - PFD_SILL.crown / 1000);
+  const lCap = Math.min(lMidW / 2, tablet ? W * PAD_LAND_SHARE : Infinity);
   const lS = Math.max(0, Math.floor(Math.min(lFit, lCap)));
-  const lPfdH = Math.round(lS * lShown);
-  const lRowW = (pair ? 2 : 1) * lS;
-  const lY0 = lBottom - lStripH - lPfdH; // the displays' top
-  const lX0 = Math.round(insets.left + (W - lRowW) / 2);
-  const lCtop = Math.round(lY0 + (PFD_SILL.bottom * lS) / 1000); // the edge's foot
-  const lSideW = Math.floor((W - lRowW) / 2);
-  // The FCU's halves on the strip across the side plates' tops, the larger
-  // (left) half fitting its plate; the controls start under the strip.
-  const lGsS = isLandscape ? gsScale("left", lSideW - 2 * GS_GAP, layout.h * GS_MAX_SHARE.landscape - gsPadH, gsCap) : 0;
+  // The FCU no wider than the edge's level part over the pair.
+  const lGsS = isLandscape ? gsScale("all", 2 * lS - 2 * (PAIR_FALL_INSET * lS) / 1000 - 2 * GS_GAP, lGsMaxH, gsCap) : 0;
   const lGsH = stripHeight(lGsS);
-  const lCt = lCtop + lGsH; // the controls' top
+  const lPfdH = Math.round(lS * lShown);
+  const lRowW = 2 * lS;
+  const lY0 = lBottom - lStripH - lPfdH; // the displays' top
+  const lX0 = Math.round(insets.left + lLeftW + (lMidW - lRowW) / 2);
+  const lCt = Math.round(lY0 + (PFD_SILL.crown * lS) / 1000); // the controls' top: the strip's foot
   const lCH = lBottom - lCt;
-  const lColW = Math.floor((lSideW - PAD) / 3);
-  const lThrW = lSideW - LAND_TILT_W - 2 * PAD;
-  // iPad landscape: the right column's levers, at their own height, and the
-  // stick's panel under them.
-  const rColW = lSideW - 2 * PAD;
-  const rLeverW = Math.floor((rColW - 2 * PAD) / 3);
-  const rLeversH = Math.round(
-    Math.min(lCH * PAD_LEVERS_SHARE, Math.max(speedbrakeLeverHeight(rLeverW), flapsLeverHeight(rLeverW), gearPlacardHeight(rLeverW)) + CAPTION_H)
+  const lRightX = insets.left + W - lRightW + PAD; // the right column's left
+  // The levers stretched on a phone; on an iPad, at their own height.
+  const lLeverH = Math.round(
+    tablet
+      ? Math.min(lCH - 2 * PAD, Math.max(speedbrakeLeverHeight(lLeverW), flapsLeverHeight(lLeverW), gearPlacardHeight(lLeverW)) + CAPTION_H)
+      : lCH - 2 * PAD
   );
-  const rStickH = Math.max(0, lCH - 2 * PAD - rLeversH - STICK_MARGIN);
 
   // The displays, each pfdW × pfdH (a phone's PFD laid out taller, pfdLayoutH),
   // in a row rowW wide.
@@ -1281,10 +1286,11 @@ export default function FlightGameScreen() {
   const sillK = frame.k;
   // The windshield's edge stays where it was without the strip, the strip
   // lying under it over the displays' top.
-  const sillY = boxTop - pGsH + PFD_SILL.crown * sillK;
+  const gsH = isLandscape ? lGsH : pGsH; // the FCU's strip under the edge
+  const sillY = boxTop - gsH + PFD_SILL.crown * sillK;
   const sillCx = pair ? boxLeft + rowW / 2 : boxLeft + frame.left + 500 * sillK;
   const sillFlat = pair ? Math.max(0, rowW / 2 - PAIR_FALL_INSET * sillK) : PFD_SILL.flat * sillK;
-  const sillDrop = (isLandscape ? PFD_SILL.bottom - PFD_SILL.crown : PORTRAIT_DROP) * sillK;
+  const sillDrop = isLandscape ? gsH : PORTRAIT_DROP * sillK;
   const sill = useMemo<Sill>(
     () => ({
       y: sillY,
@@ -1344,16 +1350,9 @@ export default function FlightGameScreen() {
     ) : null;
   const gsLandscape =
     lGsH > 0 ? (
-      <>
-        <GlareshieldStrip style={{ left: 0, top: lCtop, width: lX0, height: lGsH }}>
-          <View style={[styles.at, { left: Math.round(lX0 - GS_GAP - partWidth("left") * lGsS), top: STRIP_PAD.top }]}>
-            {fcuPanel("left", lGsS)}
-          </View>
-        </GlareshieldStrip>
-        <GlareshieldStrip style={{ left: lX0 + lRowW, top: lCtop, right: 0, height: lGsH }}>
-          <View style={[styles.at, { left: GS_GAP, top: STRIP_PAD.top }]}>{fcuPanel("right", lGsS)}</View>
-        </GlareshieldStrip>
-      </>
+      <GlareshieldStrip style={{ left: 0, top: sillY, width: layout.w, height: lGsH }}>
+        <View style={[styles.at, { left: Math.round(sillCx - (partWidth("all") * lGsS) / 2), top: STRIP_PAD.top }]}>{fcuPanel("all", lGsS)}</View>
+      </GlareshieldStrip>
     ) : null;
   const bar = (
     <View style={[styles.bar, { height: barH }]}>
@@ -1464,11 +1463,11 @@ export default function FlightGameScreen() {
   // edge's fall over its narrower top lines: a few rounds settle it, either
   // side of where it settles; the lower of the last two is kept.
   const ndLeft = boxLeft + (pair ? pfdW : 0);
-  const ndUnder = Math.ceil(sillY + pGsH - boxTop) + 3;
+  const ndUnder = Math.ceil(sillY + gsH - boxTop) + 3;
   const ndTopFor = (top: number) => {
     const kNd = Math.max(0, Math.min(pfdW / 1000, (pfdH - efisH - top) / 820));
     const text = (pfdW - 1000 * kNd) / 2 + ND_TEXT_INSET * kNd;
-    return ndUnder + Math.ceil(Math.max(0, sillFall(ndLeft + text, sill) - pGsH, sillFall(ndLeft + pfdW - text, sill) - pGsH));
+    return ndUnder + Math.ceil(Math.max(0, sillFall(ndLeft + text, sill) - gsH, sillFall(ndLeft + pfdW - text, sill) - gsH));
   };
   let ndTop = ndUnder;
   for (let i = 0; i < 6; i++) ndTop = ndTopFor(ndTop);
@@ -1558,8 +1557,12 @@ export default function FlightGameScreen() {
     </View>
   );
 
-  // Landscape: the displays and the ECAM strip in the middle, the controls
-  // either side under the windshield, the windshield and its bar over all.
+  // Landscape (sketch 1, LAND_COLS): the PFD and the ND side by side in
+  // the middle on the ECAM strip, the FCU over them on the glareshield; the
+  // thrust quadrant and the speedbrake on the left; the gear and the flaps,
+  // then the stick's panel (or the tilt buttons) on the right; the
+  // windshield and its bar over all.
+  const stickZoneH = Math.max(0, lCH - 2 * PAD - TILT_BUTTON_H - PAD);
   const landscape = (
     <View style={styles.fill}>
       <View style={[styles.plate, { top: lCt }]}>
@@ -1571,131 +1574,73 @@ export default function FlightGameScreen() {
           <EcamStrip width={lRowW - 2 * BEZEL} height={lStripH - 2 * BEZEL} data={hud.panel} gearLights memos={false} onAutobrake={onAutobrake} />
         </View>
       </View>
-      <View style={[styles.at, styles.row, { left: insets.left, top: lCt, width: lSideW, height: lCH }]}>
-        <View style={{ width: lThrW + 2 * PAD, padding: PAD }}>
-          <ThrustLever
-            key={`thr${controlsKey}`}
-            width={lThrW}
-            height={lCH - 2 * PAD}
-            leverCl={AIRCRAFT.leverCl}
-            leverMct={AIRCRAFT.leverMct}
-            onChange={onThrustChange}
-            initial={lastStart.thrustCmd}
-            stretch
-          />
-        </View>
-        <TiltPanel
-          width={LAND_TILT_W}
+      <View style={[styles.at, styles.row, { left: insets.left + PAD, top: lCt + PAD, height: lCH - 2 * PAD, gap: PAD }]}>
+        <ThrustLever
+          key={`thr${controlsKey}`}
+          width={lThrW}
           height={lCH - 2 * PAD}
-          tilt={tiltOn}
-          stick={tilt.stick}
-          onMode={onTiltMode}
-          onCentre={centreTilt}
-          onTakeover={onTakeover}
+          leverCl={AIRCRAFT.leverCl}
+          leverMct={AIRCRAFT.leverMct}
+          onChange={onThrustChange}
+          initial={lastStart.thrustCmd}
+          stretch
+        />
+        <SpeedbrakeLever
+          key={`sb${controlsKey}`}
+          width={lLeverW}
+          height={lLeverH}
+          onChange={onSpeedbrakeChange}
+          onArm={onSpoilersArm}
+          armed={lastStart.spoilersArmed}
+          caption
         />
       </View>
-      {tablet ? (
-        <View style={[styles.at, { left: lX0 + lRowW + PAD, top: lCt + PAD, width: rColW }]}>
-          <View style={[styles.row, { height: rLeversH, gap: PAD }]}>
-            <SpeedbrakeLever
-              key={`sb${controlsKey}`}
-              width={rLeverW}
-              height={rLeversH}
-              onChange={onSpeedbrakeChange}
-              onArm={onSpoilersArm}
-              armed={lastStart.spoilersArmed}
-              caption
-            />
-            <FlapsLever
-              key={`fl${controlsKey}`}
-              width={rLeverW}
-              height={rLeversH}
-              onChange={onFlapsChange}
-              initial={lastStart.flapsLever}
-              caption
-            />
-            <GearLever
-              width={rLeverW}
-              height={Math.min(rLeversH, gearPlacardHeight(rLeverW) + CAPTION_H)}
-              down={gearDown}
-              warning={hud.panel.gearNotDown}
-              onChange={onGearChange}
-              caption
-            />
-          </View>
-          {/* The stick under the levers, unless tilt flies. */}
-          {!tiltOn && (
-          <View style={{ marginTop: STICK_MARGIN }}>
+      <View style={[styles.at, styles.row, { left: lRightX, top: lCt + PAD, height: lCH - 2 * PAD, gap: PAD }]}>
+        <GearLever
+          width={lLeverW}
+          height={Math.min(lLeverH, gearPlacardHeight(lLeverW) + CAPTION_H)}
+          down={gearDown}
+          warning={hud.panel.gearNotDown}
+          onChange={onGearChange}
+          caption
+        />
+        <FlapsLever
+          key={`fl${controlsKey}`}
+          width={lLeverW}
+          height={lLeverH}
+          onChange={onFlapsChange}
+          initial={lastStart.flapsLever}
+          caption
+        />
+        {/* The bottom right corner: the tilt control's buttons, or the
+            STICK button over the stick's panel. */}
+        <View style={{ width: lStickW, height: lCH - 2 * PAD, gap: PAD }}>
+          <TiltPanel
+            width={lStickW}
+            height={tiltOn ? lCH - 2 * PAD : TILT_BUTTON_H}
+            tilt={tiltOn}
+            stick={tilt.stick}
+            onMode={onTiltMode}
+            onCentre={centreTilt}
+            onTakeover={onTakeover}
+          />
+          {!tiltOn && stickZoneH > 0 && (
             <Sidestick
-              size={Math.max(80, Math.min(rColW, rStickH))}
+              size={Math.max(80, Math.min(lStickW, stickZoneH))}
               travelScale={travelScale}
-              zoneWidth={rColW}
-              zoneHeight={rStickH}
+              zoneWidth={lStickW}
+              zoneHeight={stickZoneH}
               onChange={onStickChange}
               onTakeover={onTakeover}
-              knobMax={STICK_KNOB_TABLET}
+              knobMax={tablet ? STICK_KNOB_TABLET : undefined}
               panel
             />
-          </View>
           )}
         </View>
-      ) : (
-        <View style={[styles.at, styles.row, { left: lX0 + lRowW + PAD, top: lCt + PAD, width: lSideW - PAD, height: lCH - PAD }]}>
-          <SpeedbrakeLever
-            key={`sb${controlsKey}`}
-            width={lColW}
-            height={lCH - PAD}
-            onChange={onSpeedbrakeChange}
-            onArm={onSpoilersArm}
-            armed={lastStart.spoilersArmed}
-            caption
-          />
-          <FlapsLever
-            key={`fl${controlsKey}`}
-            width={lColW}
-            height={lCH - PAD}
-            onChange={onFlapsChange}
-            initial={lastStart.flapsLever}
-            caption
-          />
-          <GearLever
-            width={lColW}
-            height={Math.min(lCH - PAD, gearPlacardHeight(lColW) + CAPTION_H)}
-            down={gearDown}
-            warning={hud.panel.gearNotDown}
-            onChange={onGearChange}
-            caption
-          />
-        </View>
-      )}
+      </View>
       {gsLandscape}
       {view}
       {barOver}
-      {/* A phone's stick panel over the windshield's right side, above the
-          levers (flown by tilt, none). */}
-      {!tablet && !tiltOn && (
-        <View
-          style={[
-            styles.at,
-            {
-              left: lX0 + lRowW + LAND_GAP,
-              top: insets.top + barH + LAND_GAP,
-              width: layout.w - insets.right - LAND_GAP - (lX0 + lRowW + LAND_GAP),
-              height: lCtop - LAND_GAP - (insets.top + barH + LAND_GAP),
-            },
-          ]}
-        >
-          <Sidestick
-            size={Math.max(80, Math.min(lSideW, lCtop - insets.top - barH) - 2 * LAND_GAP)}
-            travelScale={travelScale}
-            zoneWidth={layout.w - insets.right - 2 * LAND_GAP - (lX0 + lRowW)}
-            zoneHeight={lCtop - 2 * LAND_GAP - (insets.top + barH)}
-            onChange={onStickChange}
-            onTakeover={onTakeover}
-            panel
-          />
-        </View>
-      )}
       <View pointerEvents="none" style={[styles.notice, { top: insets.top + barH + NOTICE_GAP }]}>
         {notice}
       </View>
