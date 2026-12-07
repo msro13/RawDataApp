@@ -1,0 +1,126 @@
+// The flight game's sound files (assets/sound), read as WAV in Node: every
+// callout the game plays (GameSound.ts's VOICES) is there, in the format the
+// voice channel expects and short enough for the game's timing, and the
+// engine loop (the user's CFM recording since 7 Dec 2026) is long and joins
+// its end to its start without a click, since the player starts it at a
+// random place and loops it.
+//
+// Run with: npm run test:app
+//
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, it } from "node:test";
+
+const ROOT = join(__dirname, "..", "..");
+const SOUND = join(ROOT, "assets", "sound");
+
+type Wav = { channels: number; rate: number; bits: number; samples: Int16Array };
+
+function readWav(path: string): Wav {
+  const buf = readFileSync(path);
+  assert.equal(buf.toString("ascii", 0, 4), "RIFF", `${path}: not RIFF`);
+  assert.equal(buf.toString("ascii", 8, 12), "WAVE", `${path}: not WAVE`);
+  let at = 12;
+  let fmt: Omit<Wav, "samples"> | null = null;
+  while (at + 8 <= buf.length) {
+    const id = buf.toString("ascii", at, at + 4);
+    const size = buf.readUInt32LE(at + 4);
+    const body = at + 8;
+    if (id === "fmt ") {
+      assert.equal(buf.readUInt16LE(body), 1, `${path}: not PCM`);
+      fmt = { channels: buf.readUInt16LE(body + 2), rate: buf.readUInt32LE(body + 4), bits: buf.readUInt16LE(body + 14) };
+    } else if (id === "data") {
+      assert.ok(fmt, `${path}: data before fmt`);
+      const bytes = buf.subarray(body, body + size);
+      const samples = new Int16Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length));
+      return { ...fmt, samples };
+    }
+    at = body + size + (size % 2);
+  }
+  throw new Error(`${path}: no data chunk`);
+}
+
+// The longest each phrase may last, in seconds: scripts/sound/voices.py's
+// LIMITS (the game's timing, explained there), by file name.
+const HEIGHT_S = 0.85;
+const LIMITS: Record<string, number> = {
+  "2500": 1.6,
+  "1000": 1.0,
+  "400": 1.0,
+  "100": 1.0,
+  "20_retard": 1.35,
+  retard: 0.9,
+  hundred_above: 1.1,
+  minimum: HEIGHT_S,
+  pull_up: 0.9,
+  sink_rate: 1.8,
+  too_low_gear: 1.8,
+  speed: 2.0,
+  windshear: 2.4,
+  go_around_windshear_ahead: 2.0,
+  monitor_radar_display: 2.0,
+  traffic_traffic: 2.0,
+  climb_climb: 2.0,
+  descend_descend: 2.0,
+  clear_of_conflict: 2.0,
+};
+
+// The voice files the game requires, from its source.
+const gameSound = readFileSync(join(ROOT, "components", "flightgame", "sound", "GameSound.ts"), "utf8");
+const voiceNames = [...gameSound.matchAll(/require\("@\/assets\/sound\/v_([a-z0-9_]+)\.wav"\)/g)].map((m) => m[1]);
+
+describe("callouts", () => {
+  it("the game requires every phrase's file", () => {
+    assert.equal(voiceNames.length, 25);
+    assert.equal(new Set(voiceNames).size, voiceNames.length);
+  });
+
+  for (const name of voiceNames) {
+    it(`v_${name}.wav is mono 16-bit 22,050 Hz, within ${LIMITS[name] ?? HEIGHT_S} s`, () => {
+      const wav = readWav(join(SOUND, `v_${name}.wav`));
+      assert.equal(wav.channels, 1);
+      assert.equal(wav.bits, 16);
+      assert.equal(wav.rate, 22050);
+      const seconds = wav.samples.length / wav.rate;
+      assert.ok(seconds > 0.3, `${seconds.toFixed(2)} s is too short to be speech`);
+      assert.ok(seconds <= (LIMITS[name] ?? HEIGHT_S), `${seconds.toFixed(2)} s`);
+      // Level-matched by the loudspeaker shaping: peaks under -1 dBFS, not silent.
+      let peak = 0;
+      for (const s of wav.samples) peak = Math.max(peak, Math.abs(s));
+      assert.ok(peak <= Math.round(32767 * 10 ** (-1 / 20)) + 1, `peak ${peak}`);
+      assert.ok(peak > 32767 * 0.3, `peak ${peak}`);
+    });
+  }
+});
+
+describe("engine loop", () => {
+  const wav = readWav(join(SOUND, "engine.wav"));
+  const x = Array.from(wav.samples, (s) => s / 32768);
+
+  it("is mono 16-bit, long enough not to show its repeat", () => {
+    assert.equal(wav.channels, 1);
+    assert.equal(wav.bits, 16);
+    assert.ok(x.length / wav.rate > 5, `${(x.length / wav.rate).toFixed(2)} s`);
+  });
+
+  it("is at the level the mix was tuned for (RMS -20 dBFS)", () => {
+    const rms = Math.sqrt(x.reduce((a, v) => a + v * v, 0) / x.length);
+    assert.ok(Math.abs(20 * Math.log10(rms) + 20) < 0.5, `${(20 * Math.log10(rms)).toFixed(1)} dBFS`);
+  });
+
+  it("runs on from its end into its start", () => {
+    // The step from the last sample to the first is no bigger than the
+    // loop's own steps from one sample to the next (99th percentile).
+    const steps = x.slice(1).map((v, i) => Math.abs(v - x[i]));
+    steps.sort((a, b) => a - b);
+    const p99 = steps[Math.floor(steps.length * 0.99)];
+    const seam = Math.abs(x[0] - x[x.length - 1]);
+    assert.ok(seam <= p99, `seam ${seam.toFixed(4)}, p99 step ${p99.toFixed(4)}`);
+    // And the level either side of it matches (within 3 dB over 0.25 s).
+    const n = Math.round(0.25 * wav.rate);
+    const rms = (a: number[]) => Math.sqrt(a.reduce((s, v) => s + v * v, 0) / a.length);
+    const ratio = rms(x.slice(-n)) / rms(x.slice(0, n));
+    assert.ok(Math.abs(20 * Math.log10(ratio)) < 3, `${(20 * Math.log10(ratio)).toFixed(1)} dB`);
+  });
+});

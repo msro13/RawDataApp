@@ -217,7 +217,7 @@ Procedures, limits and callouts come from FCOM, FCTM, QRH, OM-A/C, charts and co
 ## Credits
 
 - **[B612 Mono](https://github.com/polarsys/b612)**, the open cockpit display font designed for Airbus, under the SIL Open Font License.
-- **Voices** generated with [Piper](https://github.com/OHF-Voice/piper1-gpl) and a LibriTTS voice, licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Full sound credits in [`assets/sound/CREDITS.md`](assets/sound/CREDITS.md).
+- **Voices** generated with [ElevenLabs](https://elevenlabs.io) (elevenlabs.io). Full sound credits in [`assets/sound/CREDITS.md`](assets/sound/CREDITS.md).
 - A320 fly-by-wire and CFM56 reference data informed by the open-source [FlyByWire A32NX](https://github.com/flybywiresim/aircraft) project.
 
 Airbus, A320 and A350 are trademarks of Airbus. This project is not affiliated with Airbus.
