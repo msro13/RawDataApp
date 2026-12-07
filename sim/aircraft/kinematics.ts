@@ -3,6 +3,7 @@
 // computes it). What the FPV, the track diamond, the vertical speed and the
 // ND show. On the runway the wheels roll along the heading. In still air
 // each reads exactly as the air value.
+import type { RudderSpec } from "./profile";
 import type { AircraftState } from "./state";
 
 const TWO_PI = Math.PI * 2;
@@ -28,9 +29,25 @@ export function groundTrack(s: AircraftState): number {
   return wrap2pi(Math.atan2(h * Math.sin(s.psi) + s.windE, h * Math.cos(s.psi) + s.windN));
 }
 
-// Drift: the track's angle from the heading, rad, positive to the right.
+// Where the nose points, rad (0 = north): the air path's direction and the
+// rudder's sideslip (state.beta). The heading the PFD, the ND and the
+// windshield show.
+export function noseHeading(s: AircraftState): number {
+  return s.beta ? wrap2pi(s.psi + s.beta) : s.psi;
+}
+
+// The bank into the wind that holds the path straight against the rudder's
+// sideslip, rad (right +): its lift's turn cancels the side force's (the
+// FCTM's "a little bank into wind" in a decrabbed flare, NO-170 p.202).
+export function sideslipBank(rs: RudderSpec, s: AircraftState): number {
+  const ref = (rs.refKt * 1852) / 3600;
+  return -rs.sideForceG * (s.beta ?? 0) * (s.vTAS / ref) ** 2;
+}
+
+// Drift: the track's angle from the heading the nose shows, rad, positive
+// to the right; with the rudder's sideslip, the crab left.
 export function driftAngle(s: AircraftState): number {
-  return wrapPi(groundTrack(s) - s.psi);
+  return wrapPi(groundTrack(s) - noseHeading(s));
 }
 
 // Vertical speed, m/s, positive up (inertial, as the PFD shows it).

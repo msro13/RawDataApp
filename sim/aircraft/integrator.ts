@@ -62,6 +62,7 @@ export type Inputs = {
   // disarms it, another arms that mode (systems.ts).
   autobrakePb?: Exclude<AutobrakeMode, "OFF">;
   brakes?: number; // 0..1, both pedals
+  rudder?: number; // −1..1, the right pedal (+) yaws the nose right (profiles with a rudder)
   flexFrac?: number; // FLX thrust / TOGA from the FLEX TEMP (set on the ground)
   // Autoflight orders (sim/autoflight). With the autopilot engaged, its load
   // factor and roll-rate demands replace the sidestick's; the protections
@@ -679,10 +680,15 @@ function airStep(
   const gammaDot = (L * Math.cos(phi) - W * Math.cos(s.gamma)) / (s.mass * v);
   // Coordinated turn from the horizontal component of the actual lift.
   const psiDot = (L * Math.sin(phi)) / (s.mass * v * Math.cos(s.gamma));
+  // The rudder (RudderSpec): the sideslip the pedals hold, and its side
+  // force turning the path toward the nose.
+  const rs = p.rudder;
+  let beta = rs ? lag(s.beta ?? 0, clamp(i.rudder ?? 0, -1, 1) * rs.maxSideslipDeg * D2R, rs.tauS, dt) : 0;
+  const sideTurn = rs ? (rs.sideForceG * PHYS.g * beta * v) / (rs.refKt / MS_TO_KT) ** 2 : 0;
 
   let vTAS = Math.max(0, s.vTAS + vDot * dt);
   let gamma = clamp(s.gamma + gammaDot * dt + dGamma, -GAMMA_LIMIT, GAMMA_LIMIT);
-  let psi = wrap2pi(s.psi + psiDot * dt + dPsi);
+  let psi = wrap2pi(s.psi + (rs ? psiDot + sideTurn : psiDot) * dt + dPsi);
   // The pitch-rate law integrates the attitude, so α is what the air path
   // leaves of it, a gust's turn included. The load-factor law integrates
   // α, and the gust's turn comes off it.
@@ -769,9 +775,18 @@ function airStep(
   if (contact) {
     onGround = !crashed;
     gamma = 0;
-    if (onGround && (wn !== 0 || we !== 0)) {
-      // No rudder is modelled: the aircraft touches down lined up with its
-      // track, as after the decrab in the flare, and keeps its ground speed.
+    if (onGround && rs) {
+      // The wheels take the aircraft where its nose points: what crab is
+      // left goes into the tyres (the touchdown records it, landing.ts),
+      // and it rolls on at its ground speed along the nose.
+      psi = wrap2pi(psi + beta);
+      beta = 0;
+      const along = (vN + wn) * Math.cos(psi) + (vE + we) * Math.sin(psi);
+      vTAS = Math.max(0, along) - (wn * Math.cos(psi) + we * Math.sin(psi));
+    } else if (onGround && (wn !== 0 || we !== 0)) {
+      // No rudder (the profile has none): the aircraft touches down lined
+      // up with its track, as after the decrab in the flare, and keeps its
+      // ground speed.
       psi = wrap2pi(Math.atan2(vE + we, vN + wn));
       vTAS = Math.hypot(vN + wn, vE + we) - (wn * Math.cos(psi) + we * Math.sin(psi));
     }
@@ -784,6 +799,7 @@ function airStep(
     vTAS,
     gamma,
     psi,
+    ...(rs ? { beta } : {}),
     phi,
     theta,
     alpha: alphaAir,
@@ -992,7 +1008,8 @@ function groundStep(
 
   // Steering (profiles with it): the stick's left and right turn the
   // aircraft at a rate the nose wheel's angle or, faster, the side force
-  // allows (SteeringSpec). Right turns right.
+  // allows (SteeringSpec), and so do the rudder pedals (profiles with a
+  // rudder: the rudder at speed, the nose wheel slower). Right turns right.
   let psi = s.psi;
   const st = p.steering;
   if (st && lg && vGroundNext > 0) {
@@ -1001,7 +1018,8 @@ function groundStep(
       (vGroundNext * Math.tan(st.maxDeg * D2R)) / wheelbase,
       (st.latAccelG * PHYS.g) / vGroundNext
     );
-    psi = wrap2pi(s.psi + stickPos.stickX * rate * dt);
+    const steer = p.rudder ? clamp(stickPos.stickX + (i.rudder ?? 0), -1, 1) : stickPos.stickX;
+    psi = wrap2pi(s.psi + steer * rate * dt);
   }
 
   const x = s.x + vGroundNext * Math.cos(psi) * dt;
@@ -1019,6 +1037,7 @@ function groundStep(
     y,
     z: lg ? -(elev + hNext) : -elev,
     psi,
+    ...(p.rudder ? { beta: 0 } : {}),
     vTAS,
     gamma,
     phi,

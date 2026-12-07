@@ -109,7 +109,9 @@ describe("flight game: A320 approach in a gusty crosswind with light turbulence"
     assert.ok(num(td.sinkFpm) < 600, `sink ${td.sinkFpm} fpm`);
     assert.ok(num(td.fromThresholdM) > 150 && num(td.fromThresholdM) < 900, `${td.fromThresholdM} m past the threshold`);
     assert.ok(Math.abs(num(td.offCentrelineM)) < 3, `${td.offCentrelineM} m off the centreline`);
-    assert.ok(num(td.crabDeg) > 0 && num(td.crabDeg) < 8, `crab ${td.crabDeg}°`);
+    // Decrabbed with the rudder in the flare (7 Dec 2026; the FCTM allows up
+    // to about 5° left, NO-170 p.202).
+    assert.ok(Math.abs(num(td.crabDeg)) < 2, `crab ${td.crabDeg}°`);
     const off = Math.atan2(Math.sin(run.final.psi - GAME_ILS.runwayCourseRad), Math.cos(run.final.psi - GAME_ILS.runwayCourseRad));
     // Within a third of a degree: seeds 1 to 8 stop between 0.28° left and
     // 0.04° right of the course (the gusts' field turned with the runway,

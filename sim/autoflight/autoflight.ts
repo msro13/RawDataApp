@@ -7,6 +7,7 @@
 // ({ fcu, action, value }) and pushbuttons ({ press: control id }).
 import { ilsAntennaUpM, radioHeightOr } from "../aircraft/gear";
 import { DETENT } from "../aircraft/engines";
+import { sideslipBank } from "../aircraft/kinematics";
 import type { Env } from "../aircraft/integrator";
 import type { AircraftProfile } from "../aircraft/profile";
 import { characteristicSpeeds, type CharacteristicSpeeds } from "../aircraft/speeds";
@@ -77,6 +78,9 @@ export type AutoflightOutput = {
   // ROLL OUT: the nose-wheel steering the AP orders (the stick's −1..1,
   // right +), and the yaw bar the FDs show for it.
   rollout?: { steer: number };
+  // FLARE, in an autoland: the rudder that aligns the nose with the
+  // runway (Inputs.rudder, −1..1, right +), profiles with a rudder.
+  rudder?: number;
   // The PFD's speed target: magenta when managed (SRS too), cyan when
   // selected, where the FMGC and FCU put it (the guidance keeps to VLS–VMAX).
   speed?: { kt: number; managed: boolean };
@@ -640,7 +644,9 @@ export function autoflightStep(
 
   // --- Guidance ---
   const gammaT = verticalLaw(af, s, d, target.kt, ctx);
-  const bankT = lateralLaw(af, s, d);
+  const bankLaw = lateralLaw(af, s, d);
+  // Decrabbed in FLARE, the bank into the wind that holds the path.
+  const bankT = bankLaw !== null && af.lateral === "FLARE" && p.rudder ? bankLaw + sideslipBank(p.rudder, s) : bankLaw;
   const out: AutoflightOutput = { af, speed: { kt: shown.kt, managed: shown.managed }, ...(athrOff ? { athrOff } : {}) };
   if (apEngaged(af) && gammaT !== null && bankT !== null) {
     const v = af.vertical;
@@ -653,6 +659,13 @@ export function autoflightStep(
   if (af.vertical === "ROLL OUT" && d.ils && (apEngaged(af) || fdOn(af))) {
     const toCourse = wrap180(d.ils.courseDeg - d.headingDeg);
     out.rollout = { steer: Math.max(-1, Math.min(1, ROLLOUT_K_CROSS * d.ils.crossM + ROLLOUT_K_HDG * toCourse)) };
+  }
+  // The align phase (7 Dec 2026, with the rudder): in FLARE the autopilot
+  // yaws the nose onto the runway's course with the rudder, the sideslip
+  // that decrabs it, while the roll keeps the centreline.
+  if (af.lateral === "FLARE" && apEngaged(af) && d.ils && p.rudder) {
+    const betaDeg = wrap180(d.ils.courseDeg - s.psi * R2D);
+    out.rudder = Math.max(-1, Math.min(1, betaDeg / p.rudder.maxSideslipDeg));
   }
   if (af.athr === "ACTIVE" && s.thrustLock === "NONE") {
     out.athr =
@@ -799,8 +812,8 @@ function lateralLaw(af: AutoflightState, s: AircraftState, d: Derived): number |
     case "LAND":
       return d.ils ? bankForLoc(s, d.ils) : 0;
     case "FLARE":
-      // Wings level over the centreline's last feet (the A320 decrabs
-      // with the rudder in the align phase: not modelled).
+      // Wings level over the centreline's last feet, the rudder decrabbing
+      // (the align phase: out.rudder).
       return d.ils ? bankForLoc(s, d.ils) * 0.5 : 0;
     case "ROLL OUT":
       return null;

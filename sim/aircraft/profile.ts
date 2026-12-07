@@ -147,6 +147,7 @@ export interface AircraftProfile {
   reverser?: ReverserSpec;
   brakes?: BrakeSpec;
   steering?: SteeringSpec;
+  rudder?: RudderSpec;
   flare?: FlareSpec;
   // Wheels, shock absorbers, tail and radio altimeters on the airframe
   // (sim/aircraft/gear.ts). Absent: the aircraft touches down as a point at
@@ -237,6 +238,23 @@ export interface BrakeSpec {
   autobrakeDecel: { LO: number; MED: number };
   autobrakeDelayS: { LO: number; MED: number };
   pedalDisarm: number; // pedal deflection (0..1) that disarms the autobrake
+}
+
+// The rudder (decided 7 Dec 2026, the user: a rudder control, to decrab in
+// a crosswind's flare). The pedals (Inputs.rudder, −1..1, right +) command
+// a sideslip, the nose to the right of the path through the air, up to
+// maxSideslipDeg at full pedal, reached with a lag (tauS); its side force
+// turns the path toward the nose, sideForceG (g per radian of sideslip) at
+// refKt and with the dynamic pressure. The wheels then touch down where the
+// nose points, with whatever crab is left (the FCTM's partial decrab, up to
+// about 5°, NO-170 p.202); on the runway the pedals steer as the stick's
+// left and right do (SteeringSpec). Without it a profile flies coordinated,
+// and touches down lined up with its track.
+export interface RudderSpec {
+  maxSideslipDeg: number;
+  tauS: number;
+  sideForceG: number;
+  refKt: number;
 }
 
 // Steering on the ground (decided 17 Nov 2026, the user: after the
