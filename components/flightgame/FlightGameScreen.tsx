@@ -244,7 +244,7 @@ const RUDDER_MAX_W = 420;
 const LAND_TILT_W = 76; // the tilt control's column at least
 const LAND_GAP = 8;
 const LAND_COLS = {
-  phone: { thrust: 0.12, lever: 0.068, stick: 0.16 },
+  phone: { thrust: 0.115, lever: 0.075, stick: 0.15 },
   tablet: { thrust: 0.11, lever: 0.06, stick: 0.17 },
 } as const;
 // iPad (an iOS window at least TABLET_MIN both ways; decided 18 Nov 2026,
@@ -1498,6 +1498,10 @@ export default function FlightGameScreen() {
         route={route}
       />
       <EfisPanel
+        width={pfdW}
+        // FD and LS are at the FCU's ends too: where the ND is narrow
+        // (landscape), they make way for the knobs.
+        buttonsOptional
         height={efisH}
         modes={ND_MODES}
         mode={ndMode}

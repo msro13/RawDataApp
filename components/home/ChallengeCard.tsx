@@ -25,7 +25,7 @@ export default function ChallengeCard({
   return (
     <View style={[styles.card, gradientOf(LOOK)]}>
       <Text style={styles.kicker}>THE CHALLENGE</Text>
-      <Text style={styles.title}>Land softer than everyone</Text>
+      <Text style={styles.title}>The Smoothest Landing</Text>
       <Text style={styles.detail}>From 400 ft on Velana&apos;s runway 36, calm and clear. The softest touchdown tops the ranking.</Text>
       <View style={styles.figures}>
         {figures.map((f) => (
@@ -40,7 +40,7 @@ export default function ChallengeCard({
         ))}
       </View>
       <View style={styles.buttons}>
-        <CardButton filled icon="flight-land" label="Fly the Challenge" onPress={onFly} />
+        <CardButton filled icon="flight-land" label="Fly Now!" onPress={onFly} />
         <CardButton icon="leaderboard" label="Ranking" onPress={onRanking} />
       </View>
     </View>
