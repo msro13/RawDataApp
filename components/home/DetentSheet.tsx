@@ -11,8 +11,10 @@
 // is VoiceOver's way to move it). The gesture runs on the UI thread: every
 // function its callbacks call is a worklet.
 //
-// Low, the body's place holds `low` instead (Home's next approach, with its
-// Fly button; 28 Nov 2026, the user), faded in as the body fades out.
+// It opens in the middle, the runway showing above it (OPENS; 7 Dec 2026,
+// the user). Low, the body's place holds `low` instead (Home's Challenge in
+// one line, with its Fly button; 28 Nov 2026, the user), faded in as the
+// body fades out on the way down from the middle.
 //
 // It moves on a transform, never on layout (18 Nov 2026, the user found
 // the motion abrupt): the sheet keeps one size and slides; only a plain
@@ -39,7 +41,7 @@ import { HOME } from "@/components/flightgame/theme";
 import { SHEET_CONTENT, SheetHeader, WEB_TAB_BAR } from "@/components/tester/Sheet";
 import { useHydrated } from "@/components/ui/useHydrated";
 
-import { DETENTS, detentTops, NAMES, rubberBand, snapIndex } from "./detents";
+import { DETENTS, detentTops, NAMES, OPENS, rubberBand, snapIndex } from "./detents";
 
 const BACKDROP = require("@/assets/images/home-backdrop.jpg");
 
@@ -48,8 +50,9 @@ const INSET = 10; // the floating sheet's margin, partly open
 // spring, a little longer).
 const SPRING = { duration: 600, dampingRatio: 1 } as const;
 
-// The height the sheet was left at, for the next visit to Home.
-let remembered = 0;
+// The height the sheet was left at, for the next visit to Home; the middle
+// when the app opens.
+let remembered = DETENTS.indexOf(OPENS);
 
 export default function DetentSheet({
   title,
@@ -202,22 +205,26 @@ export default function DetentSheet({
       borderBottomRightRadius: m * (HOME.sheetRadius / INSET),
     };
   });
-  // The body fades as the sheet goes low, so only the title and the peek
-  // show there, nothing half hidden under the tab bar.
+  // The body fades as the sheet goes from the height above low to low, so
+  // only the title and the peek show there, nothing half hidden under the
+  // tab bar; at every other height it shows whole.
   const bodyStyle = useAnimatedStyle(() => {
     const t = tops.get();
     const y = Math.max(0, pos.get());
-    const end = t[0] + 0.6 * (t[t.length - 1] - t[0]);
-    return { opacity: t.length > 1 ? interpolate(y, [t[0], end], [1, 0], Extrapolation.CLAMP) : 1 };
+    const above = t[Math.max(0, t.length - 2)];
+    const low = t[t.length - 1];
+    if (low - above < 1) return { opacity: 1 };
+    return { opacity: interpolate(y, [above, above + 0.6 * (low - above)], [1, 0], Extrapolation.CLAMP) };
   });
   // What shows low fades in over the last of the way down, once the body
   // has gone.
   const lowStyle = useAnimatedStyle(() => {
     const t = tops.get();
     const y = Math.max(0, pos.get());
-    if (t.length < 2) return { opacity: 0 };
-    const from = t[0] + 0.6 * (t[t.length - 1] - t[0]);
-    return { opacity: interpolate(y, [from, t[t.length - 1]], [0, 1], Extrapolation.CLAMP) };
+    const above = t[Math.max(0, t.length - 2)];
+    const low = t[t.length - 1];
+    if (low - above < 1) return { opacity: 0 };
+    return { opacity: interpolate(y, [above + 0.6 * (low - above), low], [0, 1], Extrapolation.CLAMP) };
   });
   const clipStyle = useAnimatedStyle(() => {
     const y = Math.max(0, pos.get());
