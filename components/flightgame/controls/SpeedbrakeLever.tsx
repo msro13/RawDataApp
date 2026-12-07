@@ -119,7 +119,7 @@ function SpeedbrakeLever({ width, height, onChange, onArm, initial = 0, armed = 
     <GestureDetector gesture={pan}>
       <View style={{ width, height }}>
         <PosterPart width={width} height={artH} art={ART} plate={plate} parts={[{ source: knob, shift: yAt(value) - RET_Y }]} />
-        {caption && <Caption text={words.text} color={words.color} />}
+        {caption && <Caption text={words.text} color={words.color} width={width} />}
       </View>
     </GestureDetector>
   );

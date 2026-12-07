@@ -394,8 +394,12 @@ function AutobrakePanel({
       </Pressable>
     );
   };
+  // Each legend on one line over its button, smaller where the button is
+  // narrow (7 Dec 2026, the user: on a phone in landscape MED and MAX broke
+  // into ME/D and MA/X); B612 Mono's advance is 0.65 of its size.
+  const legendFont = Math.min(label, (unitW - 1) / (3 * 0.65));
   const legend = (mode: PbMode) => (
-    <Text key={mode} style={[styles.pbLegend, { width: unitW, fontSize: label, lineHeight: labelH }]}>
+    <Text key={mode} style={[styles.pbLegend, { width: unitW, fontSize: legendFont, lineHeight: labelH }]} numberOfLines={1}>
       {mode}
     </Text>
   );

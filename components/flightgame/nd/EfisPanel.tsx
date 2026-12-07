@@ -18,6 +18,27 @@ import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-na
 import { EFIS } from "@/components/flightgame/theme";
 
 import { detent } from "../haptics";
+import {
+  ARC_R,
+  ARC_W,
+  BUTTON_GAP,
+  efisLayout,
+  FONT,
+  knobExtent,
+  LEADER,
+  PAD_X,
+  polar,
+  pushButtonW,
+  ROSE_AT,
+  ROSE_FROM,
+  ROSE_LABEL_R,
+  ROSE_R,
+  ROSE_TICK,
+  ROSE_TO,
+  textW,
+  TICK,
+  type Pt,
+} from "./efisLayout";
 
 const KNOB_ART = require("@/assets/efis/knob.png");
 
@@ -25,29 +46,6 @@ const KNOB_ART = require("@/assets/efis/knob.png");
 const MODE_ANGLES = [-90, 0, 45];
 const RANGE_ANGLES = [-90, -45, 0, 45, 90];
 
-// In knob diameters: the arc's radius and width, the legends' radius, the
-// leader lines out to the legends level with the knob's centre, the font.
-const ARC_R = 0.56;
-const ARC_W = 0.07;
-const LEGEND_R = 0.86;
-const LEADER = 0.15;
-const FONT = 0.31;
-const TICK = 0.1;
-// ROSE where VOR would be, on the legends' circle a little out; its
-// bracket over it from above LS to above NAV, with a tick down at each end.
-const ROSE_AT = -48;
-const ROSE_LABEL_R = 0.97;
-const ROSE_R = 1.16;
-const ROSE_FROM = -75;
-const ROSE_TO = -8;
-const ROSE_TICK = 0.1;
-
-type Pt = { x: number; y: number };
-const polar = (r: number, deg: number): Pt => ({
-  x: r * Math.sin((deg * Math.PI) / 180),
-  y: -r * Math.cos((deg * Math.PI) / 180),
-});
-const textW = (text: string, font: number) => (text.length * 0.66 + 0.3) * font;
 
 // An arc of short straight pieces, each turned along it.
 function Arc({ o, r, from, to, width, color }: { o: Pt; r: number; from: number; to: number; width: number; color: string }) {
@@ -110,19 +108,6 @@ type KnobProps<T> = {
   rose?: readonly [number, number]; // the positions the ROSE bracket spans
 };
 
-// Where each legend sits, centred on the knob: level with the centre at
-// ±90° (after a leader line), else on the legends' circle.
-function legendBox(angle: number, text: string, d: number) {
-  const font = FONT * d;
-  const w = textW(text, font);
-  if (Math.abs(Math.abs(angle) - 90) < 1) {
-    const x0 = (ARC_R + LEADER + 0.05) * d;
-    return { x: angle < 0 ? -x0 - w : x0, y: -font * 0.62, w, h: font * 1.24 };
-  }
-  const p = polar(LEGEND_R * d, angle);
-  return { x: p.x - w / 2, y: p.y - font * 0.62, w, h: font * 1.24 };
-}
-
 function Knob<T>({ size: d, title, positions, angles, value, label, onChange, rose }: KnobProps<T>) {
   const at = Math.max(0, positions.indexOf(value));
   const target = angles[at];
@@ -132,17 +117,8 @@ function Knob<T>({ size: d, title, positions, angles, value, label, onChange, ro
   }, [target, turn]);
   const knobStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${turn.get()}deg` }] }));
 
-  const boxes = positions.map((p, i) => legendBox(angles[i], label(p), d));
+  const { boxes, left, top, width, height } = knobExtent(d, positions.map(label), angles, rose !== undefined);
   const roseFont = FONT * d * 0.92;
-  // The view's extent around the knob's centre.
-  const xs = boxes.flatMap((b) => [b.x, b.x + b.w]).concat([-d / 2, d / 2]);
-  const ys = boxes.flatMap((b) => [b.y, b.y + b.h]).concat([-d / 2, d / 2 + 2]);
-  if (rose) {
-    xs.push(polar(ROSE_R * d, ROSE_FROM).x - 2);
-    ys.push(polar(ROSE_R * d, ROSE_TO).y - 2);
-  }
-  const left = Math.min(...xs);
-  const top = Math.min(...ys);
   const o = { x: -left, y: -top }; // the knob's centre in the view
   const set = (v: T) => {
     if (v === value) return;
@@ -154,7 +130,7 @@ function Knob<T>({ size: d, title, positions, angles, value, label, onChange, ro
   const first = angles[0];
   const last = angles[angles.length - 1];
   return (
-    <View style={{ width: Math.max(...xs) - left, height: Math.max(...ys) - top }}>
+    <View style={{ width, height }}>
       {/* The arc, ticks at the positions on it, leaders to the side ones. */}
       <Arc o={o} r={arcR} from={first} to={last} width={arcW} color={EFIS.arc} />
       {angles.map((a, i) => {
@@ -244,7 +220,7 @@ const MIN_TOUCH = 44;
 // An EFIS pushbutton: a black face, three bars (light green when on) over
 // its legend.
 function PushButton({ label, on, height: h, onPress }: { label: string; on: boolean; height: number; onPress: () => void }) {
-  const w = Math.round(h * 1.35);
+  const w = pushButtonW(h);
   return (
     <Pressable
       onPress={() => {
@@ -275,6 +251,8 @@ function PushButton({ label, on, height: h, onPress }: { label: string; on: bool
 }
 
 export default function EfisPanel<M extends string>({
+  width,
+  buttonsOptional = false,
   height,
   modes,
   mode,
@@ -302,18 +280,21 @@ export default function EfisPanel<M extends string>({
   lsOn: boolean;
   onLs: () => void;
   children?: React.ReactNode;
+  // The panel's width: the knobs fit it (efisLayout).
+  width: number;
+  // FD and LS may be left out where they do not fit (they are elsewhere).
+  buttonsOptional?: boolean;
 }) {
   // The knob with its arc, legends and the ROSE bracket over them fills
-  // the height.
-  const d = Math.round(Math.max(22, Math.min(46, (height - 5) / 1.72)));
-  const pb = Math.round(Math.min(d * 0.95, height * 0.55));
+  // the height, the knobs and the pushbuttons the width (efisLayout).
   const rose = (["LS", "NAV"] as const).map((m) => modes.indexOf(m as unknown as M));
   const modeAngles = modes.map((_, i) => MODE_ANGLES[i] ?? MODE_ANGLES[MODE_ANGLES.length - 1]);
   const rangeAngles = ranges.map((_, i) =>
     ranges.length === RANGE_ANGLES.length ? RANGE_ANGLES[i] : -90 + (180 * i) / Math.max(1, ranges.length - 1)
   );
+  const { d, pb, buttons } = efisLayout(width, height, modes.map(modeLabel), modeAngles, ranges.map(String), rangeAngles, buttonsOptional);
   return (
-    <View style={[styles.panel, { height }]}>
+    <View style={[styles.panel, { width, height }]}>
       <Knob
         size={d}
         title="ND mode"
@@ -326,10 +307,12 @@ export default function EfisPanel<M extends string>({
       />
       {/* The pushbuttons level with the knobs' centres. */}
       <View style={[styles.middle, { marginBottom: 3 + d / 2 - pb / 2 }]}>
-        <View style={styles.buttons}>
-          <PushButton label="FD" on={fdOn} height={pb} onPress={onFd} />
-          <PushButton label="LS" on={lsOn} height={pb} onPress={onLs} />
-        </View>
+        {buttons && (
+          <View style={styles.buttons}>
+            <PushButton label="FD" on={fdOn} height={pb} onPress={onFd} />
+            <PushButton label="LS" on={lsOn} height={pb} onPress={onLs} />
+          </View>
+        )}
         {children}
       </View>
       <Knob
@@ -350,7 +333,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "flex-end",
     justifyContent: "space-between",
-    paddingHorizontal: 8,
+    paddingHorizontal: PAD_X,
     paddingBottom: 3,
     backgroundColor: EFIS.panel,
   },
@@ -363,7 +346,7 @@ const styles = StyleSheet.create({
   },
   buttons: {
     flexDirection: "row",
-    gap: 8,
+    gap: BUTTON_GAP,
   },
   legend: {
     position: "absolute",

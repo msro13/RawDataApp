@@ -4,12 +4,22 @@
 // the UI thread.
 import { SPACING } from "@/components/flightgame/theme";
 
-// The heights it rests at, highest first: full and low (18 Nov 2026, the
-// user: two, not three; full, half and low before).
-export type Detent = "full" | "half" | "low";
-export const DETENTS: readonly Detent[] = ["full", "low"];
-export const NAMES: Record<Detent, string> = { full: "Full", half: "Half", low: "Low" };
-const HALF_AT = 0.44; // of the page's height, the sheet's top
+// The heights it rests at, highest first: full, middle and low (7 Dec 2026,
+// the user: a middle height, where Home opens, low enough for the runway
+// behind to show; full and low since 18 Nov 2026, full, half and low before).
+export type Detent = "full" | "middle" | "low";
+export const DETENTS: readonly Detent[] = ["full", "middle", "low"];
+export const NAMES: Record<Detent, string> = { full: "Full", middle: "Middle", low: "Low" };
+// Where Home opens (7 Dec 2026, the user: "When the user opens the app, the
+// main menu should be lower so that the runway in the background can be
+// seen").
+export const OPENS: Detent = "middle";
+// The middle height's top, of the page's height: where the user left the
+// sheet on the screenshot they chose it from, 285 pt down an iPhone 13's
+// 844. The backdrop covers the page, so the runway shows above it on every
+// phone; kept to the middle half of the way from full to low, so the three
+// stay apart on a short page (a phone turned).
+const MIDDLE_AT = 0.338;
 const LOW_SHOWS = 250; // pt of the sheet left showing over the tab bar, low (its title, the greeting and the next approach)
 const FLING_S = 0.3; // how far ahead a fling's speed carries the choice of height
 const COMMIT = 0.25; // of the way to the next height, a drag that goes there
@@ -26,14 +36,17 @@ export function detentTops(
 ): { tops: number[]; full: number } {
   const full = topInset + SPACING.sm;
   const low = Math.max(full, pageH - LOW_SHOWS - bottomInset);
-  const half = Math.min(low, Math.max(full, Math.round(pageH * HALF_AT)));
-  const at: Record<Detent, number> = { full, half, low };
+  const quarter = (low - full) / 4;
+  const middle = Math.round(Math.min(low - quarter, Math.max(full + quarter, pageH * MIDDLE_AT)));
+  const at: Record<Detent, number> = { full, middle, low };
   return { tops: detents.map((d) => at[d]), full };
 }
 
-// The height a drag ends at: the nearest to where its speed carries it;
-// but a drag a quarter of the way to the next height goes there, unless
-// flung back (with two heights far apart, half the way is a long drag).
+// The height a drag ends at: the nearest to where its speed carries it,
+// but at most one height past where it was let go (a flick down from full
+// stops in the middle, where the runway shows); and a drag a quarter of the
+// way to the next height goes there, unless flung back (with heights far
+// apart, half the way is a long drag).
 export function snapIndex(tops: readonly number[], from: number, y: number, velocityY: number): number {
   "worklet";
   const nearest = (to: number) => {
@@ -44,7 +57,8 @@ export function snapIndex(tops: readonly number[], from: number, y: number, velo
     }
     return best;
   };
-  const best = nearest(y + velocityY * FLING_S);
+  const here = nearest(y);
+  const best = Math.max(here - 1, Math.min(here + 1, nearest(y + velocityY * FLING_S)));
   const start = nearest(from);
   if (best !== start) return best;
   const dir = y > tops[start] ? 1 : -1;

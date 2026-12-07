@@ -6,12 +6,21 @@ import { StyleSheet, Text, View } from "react-native";
 
 import { PFD_FONT_BOLD, UI } from "@/components/flightgame/theme";
 
+import { captionFit } from "./captionFit";
+
 export const CAPTION_H = 20; // dp, with the gap above it
 
-export default function Caption({ text, color }: { text: string; color: string }) {
+export default function Caption({ text, color, width }: { text: string; color: string; width?: number }) {
+  const fit = captionFit(text, width);
   return (
-    <View style={styles.wrap} pointerEvents="none">
-      <Text style={[styles.text, { color }]} numberOfLines={1}>
+    <View style={[styles.wrap, { paddingHorizontal: fit.pad }, width !== undefined && { maxWidth: width }]} pointerEvents="none">
+      <Text
+        style={[styles.text, { color, fontSize: fit.fontSize, letterSpacing: fit.spacing }]}
+        numberOfLines={1}
+        // iOS's own fit, should a font measure wider than ADVANCE.
+        adjustsFontSizeToFit
+        minimumFontScale={0.7}
+      >
         {text}
       </Text>
     </View>
@@ -24,14 +33,11 @@ const styles = StyleSheet.create({
     marginTop: 4,
     alignSelf: "center",
     justifyContent: "center",
-    paddingHorizontal: 6,
     borderRadius: 4,
     backgroundColor: UI.caption,
   },
   text: {
     fontFamily: PFD_FONT_BOLD,
-    fontSize: 11,
-    letterSpacing: 0.4,
     includeFontPadding: false,
   },
 });

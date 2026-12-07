@@ -5,7 +5,6 @@
 // and to the game at the bottom, and a back button at the top when the page
 // was opened from inside the app (Profile): the pages have no header, and
 // the edge swipe was the only way back (the design critique, 14 Nov 2026).
-import Head from "expo-router/head";
 import { Link, useRouter, type Href } from "expo-router";
 import React from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -13,6 +12,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { MaterialIcons } from "@expo/vector-icons";
 
 import { HOME, SPACING, TYPE } from "@/components/flightgame/theme";
+import PageHead from "@/components/PageHead";
 import { useHydrated } from "@/components/ui/useHydrated";
 
 // Where people reach the developer (decided 10 Nov 2026, the user, the
@@ -51,10 +51,8 @@ export default function InfoPage({
   const canGoBack = hydrated && router.canGoBack();
   return (
     <SafeAreaView style={styles.safe}>
-      <Head>
-        <title>{`${title} · Land A320`}</title>
-        <meta name="description" content={description} />
-      </Head>
+      {/* The web page's title: the web only (PageHead.tsx). */}
+      <PageHead title={`${title} · Land A320`} description={description} />
       <ScrollView contentContainerStyle={styles.scroll}>
         <View style={styles.column}>
           {canGoBack && (

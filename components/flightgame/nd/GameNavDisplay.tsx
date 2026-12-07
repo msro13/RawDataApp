@@ -55,9 +55,10 @@ import type { GroundPt, NdRoute, ToWaypoint } from "./route";
 export type NdMode = "LS" | "NAV" | "ARC";
 export const ND_MODES: readonly NdMode[] = ["LS", "NAV", "ARC"];
 // The A320's 10, 20 and 40 NM, and 5 and 2.5 below them to zoom in on the
-// final approach (the user's choice; the aircraft's knob starts at 10).
+// final approach (the user's choice). A flight starts at the smallest
+// (7 Dec 2026, the user; it was 10).
 export const ND_RANGES: readonly number[] = [2.5, 5, 10, 20, 40];
-export const ND_DEFAULT_RANGE = 10;
+export const ND_DEFAULT_RANGE = ND_RANGES[0];
 
 // What the text and the needles show, refreshed with the other displays.
 export type NdData = {

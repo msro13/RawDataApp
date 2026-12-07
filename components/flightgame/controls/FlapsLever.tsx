@@ -114,7 +114,7 @@ function FlapsLever({ width, height, onChange, initial = 0, caption = false }: P
             </>
           )}
         </PosterPart>
-        {caption && <Caption text={`FLAPS ${LABELS[position]}`} color={COLORS.white} />}
+        {caption && <Caption text={`FLAPS ${LABELS[position]}`} color={COLORS.white} width={width} />}
       </View>
     </GestureDetector>
   );

@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { DETENTS, detentTops, rubberBand, snapIndex } from "../home/detents";
+import { DETENTS, detentTops, OPENS, rubberBand, snapIndex } from "../home/detents";
 import { glideslopeFt, INTERCEPT_NM, PAD, profileFt, profileView, RANGE_NM } from "../home/profileView";
 import { gameStartPlan } from "../../sim/headless/scenarios";
 
@@ -79,31 +79,57 @@ describe("Home's approach profile", () => {
   });
 });
 
-// Home's sheet (components/home/detents.ts): its two heights and where
+// Home's sheet (components/home/detents.ts): its three heights and where
 // a drag leaves it. An iPhone 15 Pro's page: 852 pt, insets 59 and 34.
 describe("Home's sheet", () => {
   const { tops, full } = detentTops(852, 59, 34);
-  const [top, low] = tops;
+  const [top, middle, low] = tops;
 
-  it("rests full or low: two heights, the user's choice", () => {
-    assert.deepEqual(DETENTS, ["full", "low"]);
+  it("rests full, in the middle or low, and opens in the middle", () => {
+    assert.deepEqual(DETENTS, ["full", "middle", "low"]);
+    assert.equal(DETENTS[DETENTS.indexOf(OPENS)], "middle");
     assert.equal(top, full);
     assert.equal(top, 67); // under the status bar
+    assert.equal(middle, 288); // a third of the way down: the runway shows above it
     assert.equal(low, 852 - 250 - 34); // its title and greeting over the tab bar
   });
 
-  it("goes to the other height from a quarter of the way, unless flung back", () => {
-    const gap = low - top;
-    assert.equal(snapIndex(tops, top, top + 0.2 * gap, 0), 0); // a fifth: back up
-    assert.equal(snapIndex(tops, top, top + 0.3 * gap, 0), 1); // over a quarter: down
-    assert.equal(snapIndex(tops, top, top + 0.3 * gap, -800), 0); // flung back up
-    assert.equal(snapIndex(tops, low, low - 0.3 * gap, 0), 0); // up from low
-    assert.equal(snapIndex(tops, low, low - 0.1 * gap, 0), 1);
+  it("puts the middle where the user left it on their iPhone 13 (285 pt of 844)", () => {
+    const [, m] = detentTops(844, 47, 34).tops;
+    assert.equal(m, 285);
+  });
+
+  it("keeps the three apart on a short page (a phone turned)", () => {
+    const [f, m, l] = detentTops(390, 0, 21).tops;
+    assert.ok(f < m && m < l, `${f} ${m} ${l}`);
+    assert.ok(m - f >= (l - f) / 4 - 0.5 && l - m >= (l - f) / 4 - 0.5);
+  });
+
+  it("goes to the next height from a quarter of the way, unless flung back", () => {
+    const up = middle - top;
+    const down = low - middle;
+    assert.equal(snapIndex(tops, top, top + 0.2 * up, 0), 0); // a fifth: back up
+    assert.equal(snapIndex(tops, top, top + 0.3 * up, 0), 1); // over a quarter: the middle
+    assert.equal(snapIndex(tops, top, top + 0.3 * up, -800), 0); // flung back up
+    assert.equal(snapIndex(tops, middle, middle + 0.3 * down, 0), 2); // down to low
+    assert.equal(snapIndex(tops, middle, middle + 0.2 * down, 0), 1);
+    assert.equal(snapIndex(tops, middle, middle - 0.3 * up, 0), 0); // up to full
+    assert.equal(snapIndex(tops, low, low - 0.3 * down, 0), 1); // up from low
+    assert.equal(snapIndex(tops, low, low - 0.1 * down, 0), 2);
   });
 
   it("follows a fling: a short quick flick is enough", () => {
     assert.equal(snapIndex(tops, top, top + 40, 1500), 1);
-    assert.equal(snapIndex(tops, low, low - 40, -1500), 0);
+    assert.equal(snapIndex(tops, middle, middle + 40, 1500), 2);
+    assert.equal(snapIndex(tops, middle, middle - 40, -1500), 0);
+    assert.equal(snapIndex(tops, low, low - 40, -1500), 1);
+  });
+
+  it("carries a fling at most one height past where it is let go", () => {
+    assert.equal(snapIndex(tops, top, top + 40, 6000), 1); // from full: the middle, not low
+    assert.equal(snapIndex(tops, low, low - 40, -6000), 1);
+    assert.equal(snapIndex(tops, top, middle + 10, 1500), 2); // dragged to the middle, flung on: low
+    assert.equal(snapIndex(tops, top, low - 10, 0), 2); // dragged all the way: where it is
   });
 
   it("follows a drag less and less past either end", () => {

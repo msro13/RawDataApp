@@ -114,7 +114,7 @@ function GearLever({ width, height, down, warning, onChange, caption = false }: 
           }}
         </PosterPart>
         {caption && (
-          <Caption text={down ? "GEAR DN" : "GEAR UP"} color={warning ? COLORS.red : down ? COLORS.green : COLORS.white} />
+          <Caption text={down ? "GEAR DN" : "GEAR UP"} color={warning ? COLORS.red : down ? COLORS.green : COLORS.white} width={width} />
         )}
       </View>
     </GestureDetector>
