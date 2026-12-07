@@ -20,6 +20,8 @@ import type { SidestickValue } from "./Sidestick";
 
 const DOT = 10;
 const BUTTON_H = 34;
+// One button's height: the panel flying by the stick (only TILT/STICK).
+export const TILT_BUTTON_H = BUTTON_H;
 const GAP = 8;
 const MIN_BOX = 28;
 
