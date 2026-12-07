@@ -1458,7 +1458,8 @@ export default function FlightGameScreen() {
   // decided 15 Nov 2026, with the aircraft's knobs and the FD and LS
   // pushbuttons). It starts below the edge's top, and lower still where its
   // top lines of text would be under the edge's fall either side.
-  const efisH = Math.round(clamp(pfdH * 0.2, 70, 92));
+  // Slimmer on a phone in landscape, where the ND is short (7 Dec 2026).
+  const efisH = Math.round(clamp(pfdH * 0.2, wideL ? 50 : 70, 92));
   // The lower it starts, the smaller and narrower it is, and the less the
   // edge's fall over its narrower top lines: a few rounds settle it, either
   // side of where it settles; the lower of the last two is kept.
