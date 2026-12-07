@@ -101,7 +101,7 @@ def limit(name):
 # the audition of 7 Dec 2026, the long phrases a little faster to fit).
 MAX_GAP_S = 0.09
 TEMPO = 1.12
-TEMPOS = {"2500": 1.2, "20_retard": 1.25, "hundred_above": 1.2, "windshear": 1.2}
+TEMPOS = {"2500": 1.2, "20_retard": 1.25, "hundred_above": 1.2, "speed": 1.2, "windshear": 1.2}
 
 
 def synth(voice, text, length_scale, speaker):
