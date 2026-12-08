@@ -15,7 +15,6 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.msro13.flighttrain",
       "usesAppleSignIn": true,
-      "icon": "./assets/icon/AppIcon.icon",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "UIViewControllerBasedStatusBarAppearance": true
