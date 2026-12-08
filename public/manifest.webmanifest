@@ -1,6 +1,6 @@
 {
-  "name": "Land A320",
-  "short_name": "Land A320",
+  "name": "Fly the Bus",
+  "short_name": "Fly the Bus",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

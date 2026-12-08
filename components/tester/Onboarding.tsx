@@ -65,7 +65,7 @@ export default function Onboarding({ onDone }: { onDone: (p: TesterProfile, chal
           <MaterialIcons name="flight-takeoff" size={44} color={HOME.onAccent} />
         </View>
         <Text style={styles.big}>Thank you</Text>
-        <Text style={styles.lead}>for testing Land A320. Your feedback shapes what it becomes.</Text>
+        <Text style={styles.lead}>for testing Fly the Bus. Your feedback shapes what it becomes.</Text>
       </Animated.View>
       <Pressable
         onPress={() => (account.available ? setSignIn(true) : finish(null))}

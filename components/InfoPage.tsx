@@ -30,7 +30,7 @@ const COLUMN_MAX = 680;
 const FOOTER: { text: string; href: Href }[] = [
   { text: "Privacy policy", href: "/privacy" as Href },
   { text: "Support", href: "/support" as Href },
-  { text: "Open Land A320", href: "/" as Href },
+  { text: "Open Fly the Bus", href: "/" as Href },
 ];
 
 export default function InfoPage({
@@ -52,7 +52,7 @@ export default function InfoPage({
   return (
     <SafeAreaView style={styles.safe}>
       {/* The web page's title: the web only (PageHead.tsx). */}
-      <PageHead title={`${title} · Land A320`} description={description} />
+      <PageHead title={`${title} · Fly the Bus`} description={description} />
       <ScrollView contentContainerStyle={styles.scroll}>
         <View style={styles.column}>
           {canGoBack && (

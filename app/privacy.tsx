@@ -20,7 +20,7 @@ const SECTIONS: Section[] = [
   {
     paragraphs: [
       [
-        "Land A320 is a flight training game. This policy explains what happens to your data when you use the app on iPhone or iPad, or its web version at raw-data.expo.app.",
+        "Fly the Bus is a flight training game. This policy explains what happens to your data when you use the app on iPhone or iPad, or its web version at raw-data.expo.app.",
       ],
     ],
   },
@@ -28,7 +28,7 @@ const SECTIONS: Section[] = [
     heading: "In short",
     paragraphs: [
       [
-        "Land A320 has no ads, no analytics and no tracking, and the developer does not sell or share personal data. What you enter stays on your device. The developer receives only what you choose to send: your feedback, by email.",
+        "Fly the Bus has no ads, no analytics and no tracking, and the developer does not sell or share personal data. What you enter stays on your device. The developer receives only what you choose to send: your feedback, by email.",
       ],
     ],
   },
@@ -89,16 +89,16 @@ const SECTIONS: Section[] = [
     heading: "Permissions",
     paragraphs: [
       [
-        "Land A320 uses the camera or your photo library only when you add a profile photo in Profile, and only the one picture you take or choose. It is cut to a small square and replaces your initials. If you are signed in, it is also kept as your account's profile image, so it appears on your other iPhone or iPad. Remove Photo deletes it from your device and your account.",
+        "Fly the Bus uses the camera or your photo library only when you add a profile photo in Profile, and only the one picture you take or choose. It is cut to a small square and replaces your initials. If you are signed in, it is also kept as your account's profile image, so it appears on your other iPhone or iPad. Remove Photo deletes it from your device and your account.",
       ],
       [
-        "Land A320 does not use your microphone, location or contacts.",
+        "Fly the Bus does not use your microphone, location or contacts.",
       ],
     ],
   },
   {
     heading: "Children",
-    paragraphs: [["Land A320 is made for pilots and is not directed at children."]],
+    paragraphs: [["Fly the Bus is made for pilots and is not directed at children."]],
   },
   {
     heading: "Changes",
@@ -108,7 +108,7 @@ const SECTIONS: Section[] = [
     heading: "Contact",
     paragraphs: [
       [
-        "For any question about privacy, email the developer of Land A320 at ",
+        "For any question about privacy, email the developer of Fly the Bus at ",
         { text: SUPPORT_EMAIL, href: SUPPORT_MAILTO },
         ".",
       ],
@@ -120,7 +120,7 @@ export default function PrivacyScreen() {
   return (
     <InfoPage
       title="Privacy policy"
-      description="What Land A320 keeps on your device and what you can send: no ads, analytics or tracking."
+      description="What Fly the Bus keeps on your device and what you can send: no ads, analytics or tracking."
       updated="Last updated 8 December 2026"
       sections={SECTIONS}
     />

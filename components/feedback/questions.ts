@@ -116,10 +116,10 @@ export function feedbackEmail(f: Feedback, ctx: FeedbackContext, flags: Question
     "--",
     `Tester: ${ctx.username} (${ctx.seat})`,
     `May contact: ${f.contact ? "yes" : "no"}`,
-    `App: Land A320 ${ctx.appVersion}, ${ctx.platform}`,
+    `App: Fly the Bus ${ctx.appVersion}, ${ctx.platform}`,
     `Sent: ${ctx.date.toISOString()}`
   );
-  return { subject: `Land A320 feedback: ${ctx.username} (${ctx.appVersion})`, body: lines.join("\n") };
+  return { subject: `Fly the Bus feedback: ${ctx.username} (${ctx.appVersion})`, body: lines.join("\n") };
 }
 
 export const mailtoUrl = (to: string, subject: string, body: string) =>
