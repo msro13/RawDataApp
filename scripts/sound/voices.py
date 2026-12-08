@@ -57,6 +57,11 @@ PHRASES = {
     "climb_climb": ("Climb, climb.", 0.85),
     "descend_descend": ("Descend, descend.", 0.85),
     "clear_of_conflict": ("Clear of conflict.", 0.85),
+    # The terrain drills (sim/failures/engine.ts, 8 Dec 2026): the EGPWS
+    # look-ahead's caution and warning, mode 5's GLIDE SLOPE.
+    "terrain_ahead": ("Terrain ahead.", 0.85),
+    "terrain_ahead_pull_up": ("Terrain ahead, pull up.", 0.85),
+    "glide_slope": ("Glide slope.", 0.85),
 }
 
 # The longest each phrase may last, in seconds, from the game's timing
@@ -88,6 +93,11 @@ LIMITS = {
     "climb_climb": 2.0,
     "descend_descend": 2.0,
     "clear_of_conflict": 2.0,
+    # TERRAIN AHEAD every 7 s, TERRAIN AHEAD PULL UP every 2.6 s, GLIDE
+    # SLOPE every 1.5 s at the most.
+    "terrain_ahead": 1.8,
+    "terrain_ahead_pull_up": 2.4,
+    "glide_slope": 1.4,
 }
 
 

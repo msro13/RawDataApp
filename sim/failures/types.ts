@@ -6,9 +6,38 @@
 // drill list on Home or as a surprise chosen on the setup screen.
 import type { Microburst } from "../world/microburst";
 
-export type FailureId = "WINDSHEAR" | "WS_AHEAD" | "TCAS_RA";
-export const FAILURE_IDS: readonly FailureId[] = ["WINDSHEAR", "WS_AHEAD", "TCAS_RA"];
+// The terrain drills (decided 8 Dec 2026, the user: the EGPWS warning and
+// the GPWS cautions on final, PRO-ABN-34 p.278-279): EGPWS_TERRAIN, and
+// one caution each in the others, drawn at random from Memory items' one
+// row (GPWS_CAUTION_IDS).
+export type FailureId =
+  | "WINDSHEAR"
+  | "WS_AHEAD"
+  | "TCAS_RA"
+  | "EGPWS_TERRAIN"
+  | "GPWS_SINK_RATE"
+  | "GPWS_GLIDE_SLOPE"
+  | "GPWS_TOO_LOW_GEAR";
+export const FAILURE_IDS: readonly FailureId[] = [
+  "WINDSHEAR",
+  "WS_AHEAD",
+  "TCAS_RA",
+  "EGPWS_TERRAIN",
+  "GPWS_SINK_RATE",
+  "GPWS_GLIDE_SLOPE",
+  "GPWS_TOO_LOW_GEAR",
+];
 export const isFailureId = (v: unknown): v is FailureId => FAILURE_IDS.includes(v as FailureId);
+// The GPWS cautions: the alert each drill gives.
+export type GpwsCaution = "SINK RATE" | "GLIDE SLOPE" | "TOO LOW GEAR";
+export const GPWS_CAUTION_IDS = ["GPWS_SINK_RATE", "GPWS_GLIDE_SLOPE", "GPWS_TOO_LOW_GEAR"] as const;
+export type GpwsCautionId = (typeof GPWS_CAUTION_IDS)[number];
+export const GPWS_CAUTION_OF: Record<GpwsCautionId, GpwsCaution> = {
+  GPWS_SINK_RATE: "SINK RATE",
+  GPWS_GLIDE_SLOPE: "GLIDE SLOPE",
+  GPWS_TOO_LOW_GEAR: "TOO LOW GEAR",
+};
+export const isGpwsCautionId = (v: unknown): v is GpwsCautionId => GPWS_CAUTION_IDS.includes(v as GpwsCautionId);
 
 // What will happen on this approach.
 export type FailurePlan = {
@@ -26,6 +55,22 @@ export type FailurePlan = {
   escalates: boolean;
   // The TCAS drill's intruder, crossing the final (null for the others).
   traffic: TrafficPlan | null;
+  // The EGPWS drill's high ground (sim/failures/terrain.ts); absent or
+  // null for the others.
+  ridge?: Ridge | null;
+  // A GPWS caution drill's alert; absent or null for the others.
+  gpws?: GpwsCaution | null;
+};
+
+// The EGPWS drill's high ground: a ridge across the final course, its crest
+// crestNm from the threshold, crestFt above the sea, its slopes falling off
+// along the course with sigmaNm and across it beyond halfWidthNm. Made up
+// for the drill (the game's land keeps off every approach).
+export type Ridge = {
+  crestNm: number;
+  crestFt: number;
+  sigmaNm: number;
+  halfWidthNm: number;
 };
 
 // Where the TCAS drill's intruder meets the aircraft: on the final course

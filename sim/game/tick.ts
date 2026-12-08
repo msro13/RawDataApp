@@ -109,6 +109,7 @@ export function gameTick(
     { groundElevM, wind }
   );
   const record = recordStep(w.record, before, s, dt, { p, vappKt: setup.vappKt, ils: ctx.ils, ap: apOn });
+  const rx = ctx.ils ? ilsReceiver(s, ctx.ils, ilsAntennaUpM(p, s)) : null;
   const failure = w.failure
     ? failureStep(w.failure, {
         p,
@@ -121,12 +122,14 @@ export function gameTick(
         groundElevM,
         shortOfRunway: record.touchdown !== null && record.touchdown.distM < 0,
         ils: ctx.ils,
+        speedbrakeLever: c.speedbrakeLever,
+        gsDots: rx && rx.gsValid ? rx.gsDots : null,
+        locDots: rx && rx.locValid ? rx.locDots : null,
         dt,
       })
     : null;
   // The warning computer, on the step's autoflight before and after it.
   const raFt = radioHeightOr(p, s, groundElevAt(ctx.ils ?? GAME_ILS, s.x, s.y));
-  const rx = ctx.ils ? ilsReceiver(s, ctx.ils, ilsAntennaUpM(p, s)) : null;
   const fwc = fwcStep(w.fwc ?? FWC_INIT, {
     p,
     s,

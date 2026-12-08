@@ -9,7 +9,7 @@ import type { AircraftProfile } from "../aircraft/profile";
 import type { AircraftState } from "../aircraft/state";
 import type { FailurePhrase } from "../aircraft/aural";
 import type { AutoflightState } from "../autoflight/types";
-import { MS_TO_FPM, R2D } from "../units";
+import { M_TO_FT, MS_TO_FPM, MS_TO_KT, NM_TO_M, R2D } from "../units";
 import { microburstAir, microburstAhead } from "../world/microburst";
 import type { RunwayILS } from "../world/ils";
 import { GAME_ILS } from "../world/runways";
@@ -20,6 +20,9 @@ import { itemsAtOnset, itemsStep, type ItemState, type Vars } from "./check";
 import type { CalloutId, FailureId, FailurePlan, WsAhead } from "./types";
 import { TCAS_RUN_INIT, tcasRunStep, type TcasRun } from "./tcas";
 import { DETECT_INIT, detectStep, F_CLEAR, type WindshearDetect } from "./windshear";
+import { cautionOn, gpwsNow, GS_HARD_EVERY_S, GS_SOFT_EVERY_S, type GpwsNow } from "./gpws";
+import { tadAlert, TAD_HOLD_S, type TadLevel } from "./terrain";
+import { tasToCas } from "../world/atmosphere";
 
 // The chips stay this long after the alert, or until one is tapped
 // (estimate). One call (decided 19 Nov 2026, the user: the chips went only
@@ -87,6 +90,71 @@ export type FailureRun = {
   gearUp: { t: number; climbing: boolean; inShear: boolean } | null;
   // The TCAS drill: its intruder, TA and RA, and what was done (tcas.ts).
   tcas: TcasRun | null;
+  // The terrain drills: the alerts and what was done (absent before 8 Dec
+  // 2026's runs: the others).
+  terrain?: TerrainRun | null;
+};
+
+// The terrain drills as they run: the EGPWS look-ahead's caution and
+// warning over the ridge (EGPWS_TERRAIN), or a GPWS caution on final.
+// Times are run times (s since the run began).
+export type TerrainRun = {
+  tad: TadLevel | null; // the look-ahead's alert now
+  tadOffS: number; // how long its condition has been clear
+  cautionT: number | null; // the first TERRAIN AHEAD
+  warningT: number | null; // the first TERRAIN AHEAD PULL UP
+  warningEndT: number | null; // the warning stopped (after it came)
+  cautionEndT: number | null; // the caution stopped without a warning
+  nextSayT: number; // the voice's next repetition
+  // The warning's memory items, since the warning: full back stick first
+  // reached, and then held; the bank; the speedbrake lever.
+  fullBackT: number | null;
+  heldS: number;
+  backS: number; // the warning's time since full back stick was first reached
+  maxBankDeg: number;
+  // The caution heeded: the descent stopped, since the caution.
+  stopT: number | null;
+  // The least height above the ground after the first alert (ft).
+  minClearFt: number;
+  // A GPWS caution: when it came and was silenced (its condition clear
+  // for 1 s), since it; PULL UP reached; back within a dot of the
+  // glideslope; stable at 500 ft (V/S and the glideslope's dots then).
+  alertT: number | null;
+  quietS: number;
+  silencedT: number | null;
+  pullUp: boolean;
+  onBeamT: number | null;
+  at500: { vsFpm: number; gsDots: number | null; toga: boolean } | null;
+  flapsStepT: number | null;
+  flapsSteps: number;
+  climbT: number | null; // positive climb after TOGA, since the alert
+  gpws: GpwsNow | null;
+};
+
+export const TERRAIN_RUN_INIT: TerrainRun = {
+  tad: null,
+  tadOffS: 0,
+  cautionT: null,
+  warningT: null,
+  warningEndT: null,
+  cautionEndT: null,
+  nextSayT: 0,
+  fullBackT: null,
+  heldS: 0,
+  backS: 0,
+  maxBankDeg: 0,
+  stopT: null,
+  minClearFt: Infinity,
+  alertT: null,
+  quietS: 0,
+  silencedT: null,
+  pullUp: false,
+  onBeamT: null,
+  at500: null,
+  flapsStepT: null,
+  flapsSteps: 0,
+  climbT: null,
+  gpws: null,
 };
 
 export function failureInit(plan: FailurePlan): FailureRun {
@@ -127,6 +195,7 @@ export function failureInit(plan: FailurePlan): FailureRun {
     flapsStep: null,
     gearUp: null,
     tcas: plan.traffic ? TCAS_RUN_INIT : null,
+    terrain: plan.ridge || plan.gpws ? TERRAIN_RUN_INIT : null,
   };
 }
 
@@ -151,6 +220,11 @@ export type FailureView = {
   groundElevM: number;
   shortOfRunway?: boolean; // the wheels met the ground before the threshold
   ils?: RunwayILS; // the final the TCAS drill's intruder crosses
+  // The terrain drills: the speedbrake lever (0..1), the ILS receivers'
+  // deviations (+ below the glideslope; null without a valid signal).
+  speedbrakeLever?: number;
+  gsDots?: number | null;
+  locDots?: number | null;
   dt: number;
 };
 
@@ -165,6 +239,11 @@ export type FailureOut = {
   // PFD's vertical speed scale.
   traffic: TrafficPlot | null;
   raSectors: RaSectors | null;
+  // The terrain drills: the GPWS pushbutton's lights (GPWS red for the
+  // terrain alerts and modes 1-4, G/S amber for mode 5) and the look-ahead's
+  // alert, for the ND; absent for the others.
+  gpwsLight?: "GPWS" | "G/S" | null;
+  terrainAhead?: TadLevel | null;
 };
 
 const shuffled = (ids: CalloutId[], seed: number): CalloutId[] => {
@@ -179,6 +258,8 @@ const shuffled = (ids: CalloutId[], seed: number): CalloutId[] => {
 
 export function failureStep(run0: FailureRun, v: FailureView): FailureOut {
   if (run0.tcas !== null && run0.plan.traffic !== null) return tcasFailureStep(run0, v);
+  if (run0.terrain && run0.plan.ridge) return egpwsFailureStep(run0, v);
+  if (run0.terrain && run0.plan.gpws) return gpwsFailureStep(run0, v);
   const { s, af, dt } = v;
   let run: FailureRun = { ...run0, t: run0.t + dt };
   const say: FailurePhrase[] = [];
@@ -355,6 +436,7 @@ function varsOf(run: FailureRun, v: FailureView, ap: boolean): Vars {
     pitchDeg: v.s.theta * R2D,
     stickY: v.stickY,
     alphaProt: v.s.alphaProt,
+    speedbrakeOut: (v.speedbrakeLever ?? 0) > 0.05,
   };
 }
 
@@ -469,3 +551,221 @@ function tcasFailureStep(run0: FailureRun, v: FailureView): FailureOut {
   };
 }
 
+
+// ---- The terrain drills (decided 8 Dec 2026, the user) ----
+
+// The debrief comes this long after the warning (or the caution) stopped,
+// climbing; at the latest this long after the run began.
+const TERRAIN_AFTER_S = 10;
+const TERRAIN_MAX_S = 180;
+// The voices: TERRAIN AHEAD every 7 s while the caution holds (Honeywell);
+// TERRAIN AHEAD PULL UP over and over while the warning does.
+export const TERRAIN_AHEAD_EVERY_S = 7;
+export const PULL_UP_EVERY_S = 2.6;
+
+const tapChips = (run: FailureRun, v: FailureView, since: number): CalloutId[] | null => {
+  const drill = DRILLS[run.onsetBy!];
+  if (drill.noChips || run.called !== null || since > CHIPS_S) return null;
+  const call = v.taps[0];
+  if (call === undefined) return run.chips;
+  run.called = call;
+  if (call === drill.callout) run.events = [...run.events, `callout:${drill.callout}`];
+  return null;
+};
+
+const onsetOf = (run: FailureRun, v: FailureView, id: FailureId, raFt: number, ap: boolean): FailureRun => {
+  const drill = DRILLS[id];
+  const r: FailureRun = {
+    ...run,
+    onsetT: run.t,
+    onsetBy: id,
+    onsetRaFt: raFt,
+    onsetConfig: { flapsLever: v.s.flapsLever, gearDown: v.s.gearDown },
+    chips: drill.noChips ? [] : shuffled([drill.callout, ...drill.distractors], run.plan.seed + Math.round(run.t)),
+  };
+  r.items = itemsAtOnset(drill.items, varsOf(r, v, ap));
+  return r;
+};
+
+// Clear of the ridge: past its crest, or well above it (its crest and
+// 1,000 ft), so the debrief has the clearance over it.
+function overRidge(run: FailureRun, v: FailureView): boolean {
+  const r = run.plan.ridge!;
+  const ils = v.ils ?? GAME_ILS;
+  const c = ils.runwayCourseRad;
+  const out = -((v.s.x - ils.thresholdX_m) * Math.cos(c) + (v.s.y - ils.thresholdY_m) * Math.sin(c)) / NM_TO_M;
+  return out < r.crestNm - r.sigmaNm || -v.s.z * M_TO_FT >= r.crestFt + 1000;
+}
+
+// EGPWS_TERRAIN: the look-ahead over the ridge, its voices, the memory
+// items at the warning (or the caution heeded), the end of the run.
+function egpwsFailureStep(run0: FailureRun, v: FailureView): FailureOut {
+  const { s, af, dt } = v;
+  let run: FailureRun = { ...run0, t: run0.t + dt };
+  const say: FailurePhrase[] = [];
+  const ils = v.ils ?? GAME_ILS;
+  const raFt = radioHeightOr(v.p, s, v.groundElevM);
+  const ap = af.ap1 || af.ap2;
+  const vs = verticalSpeed(s);
+  run.vsFpm = vs * MS_TO_FPM;
+  run.crashed = run.crashed || s.crashed;
+  const raw = tadAlert(run.plan.ridge!, ils, {
+    x: s.x,
+    y: s.y,
+    altM: -s.z,
+    gsMs: groundSpeed(s),
+    trackRad: groundTrack(s),
+    vsMs: vs,
+    airborne: !s.onGround,
+  });
+  const tr: TerrainRun = { ...run.terrain! };
+  tr.tadOffS = raw === null ? tr.tadOffS + dt : 0;
+  const prev = tr.tad;
+  const level = run.done || run.crashed ? null : (raw ?? (prev !== null && tr.tadOffS < TAD_HOLD_S ? prev : null));
+  tr.tad = level;
+  if (level !== null) {
+    if (level !== prev || run.t >= tr.nextSayT) {
+      say.push(level === "WARNING" ? "TERRAIN AHEAD PULL UP" : "TERRAIN AHEAD");
+      tr.nextSayT = run.t + (level === "WARNING" ? PULL_UP_EVERY_S : TERRAIN_AHEAD_EVERY_S);
+    }
+    if (tr.cautionT === null) tr.cautionT = run.t;
+    if (run.amberT === null) {
+      run.amberT = run.t;
+      run.amberRaFt = raFt;
+    }
+  }
+  if (level === "WARNING") {
+    tr.warningEndT = null;
+    if (tr.warningT === null) {
+      tr.warningT = run.t;
+      run = onsetOf(run, v, "EGPWS_TERRAIN", raFt, ap);
+    }
+  } else if (prev === "WARNING" && tr.warningEndT === null) {
+    tr.warningEndT = run.t;
+  }
+  if (level !== null) tr.cautionEndT = null;
+  else if (prev !== null && tr.cautionEndT === null) tr.cautionEndT = run.t;
+  if (tr.cautionT !== null && !s.onGround) tr.minClearFt = Math.min(tr.minClearFt, (-s.z - v.groundElevM) * M_TO_FT);
+
+  let chips: CalloutId[] | null = null;
+  if (run.onsetT !== null && !run.done) {
+    const since = run.t - run.onsetT;
+    chips = tapChips(run, v, since);
+    if (run.togaT === null && v.lever >= 1 - DETENT) run.togaT = since;
+    const back = v.stickY >= FULL_BACK;
+    if (tr.fullBackT === null && back) tr.fullBackT = since;
+    if (level === "WARNING") {
+      if (tr.fullBackT !== null) {
+        tr.backS += dt;
+        if (back) tr.heldS += dt;
+      }
+      tr.maxBankDeg = Math.max(tr.maxBankDeg, Math.abs(s.phi * R2D));
+    }
+    if (!s.onGround) run.minRaFt = Math.min(run.minRaFt, raFt);
+    if (s.alphaProt) run.alphaProtS += dt;
+    run.items = itemsStep(DRILLS.EGPWS_TERRAIN.items, run.items, varsOf(run, v, ap), run.events, since, true);
+    run.done =
+      run.crashed ||
+      (tr.warningEndT !== null && run.t - tr.warningEndT >= TERRAIN_AFTER_S && run.vsFpm > 0 && overRidge(run, v)) ||
+      since >= TERRAIN_MAX_S;
+  } else if (tr.cautionT !== null && !run.done) {
+    // The caution heeded: the descent stopped, then clear of it, climbing.
+    if (tr.stopT === null && run.vsFpm >= 0) tr.stopT = run.t - tr.cautionT;
+    run.done =
+      run.crashed ||
+      (tr.cautionEndT !== null && run.t - tr.cautionEndT >= TERRAIN_AFTER_S && run.vsFpm >= 0 && overRidge(run, v)) ||
+      run.t - tr.cautionT >= TERRAIN_MAX_S;
+  } else if (!run.done) {
+    run.done = run.crashed || run.t >= TERRAIN_MAX_S;
+  }
+  run.terrain = tr;
+  return {
+    run,
+    windshear: false,
+    wsAhead: null,
+    pwsIcon: false,
+    say,
+    chips,
+    traffic: null,
+    raSectors: null,
+    gpwsLight: level !== null ? "GPWS" : null,
+    terrainAhead: level,
+  };
+}
+
+// A GPWS caution drill: the caution (SINK RATE, TOO LOW GEAR, as aural.ts
+// also says them; GLIDE SLOPE said here), what was done after it, the end.
+function gpwsFailureStep(run0: FailureRun, v: FailureView): FailureOut {
+  const { s, af, dt } = v;
+  let run: FailureRun = { ...run0, t: run0.t + dt };
+  const say: FailurePhrase[] = [];
+  const raFt = radioHeightOr(v.p, s, v.groundElevM);
+  const ap = af.ap1 || af.ap2;
+  run.vsFpm = verticalSpeed(s) * MS_TO_FPM;
+  run.shortOfRunway = run.shortOfRunway || v.shortOfRunway === true;
+  run.crashed = run.crashed || s.crashed || run.shortOfRunway;
+  const g = gpwsNow({
+    airborne: !s.onGround,
+    raFt,
+    vsFpm: run.vsFpm,
+    casKt: tasToCas(s.vTAS, -s.z) * MS_TO_KT,
+    gearDownLocked: s.gearPos >= 1,
+    gsDots: v.gsDots ?? null,
+    locDots: v.locDots ?? null,
+  });
+  const caution = run.plan.gpws!;
+  const tr: TerrainRun = { ...run.terrain!, gpws: g };
+  const on = !run.done && cautionOn(caution, g);
+  if (!run.done && g.glideSlope !== null && run.t >= tr.nextSayT) {
+    say.push("GLIDE SLOPE");
+    tr.nextSayT = run.t + (g.glideSlope === "HARD" ? GS_HARD_EVERY_S : GS_SOFT_EVERY_S);
+  }
+  const toga = v.lever >= 1 - DETENT;
+  if (tr.at500 === null && !s.onGround && raFt <= 500) {
+    tr.at500 = { vsFpm: run.vsFpm, gsDots: v.gsDots ?? null, toga: toga || run.togaT !== null };
+  }
+  if (run.onsetT === null && on) {
+    tr.alertT = run.t;
+    run = onsetOf(run, v, run.plan.id, raFt, ap);
+  }
+  let chips: CalloutId[] | null = null;
+  if (run.onsetT !== null && !run.done) {
+    const since = run.t - run.onsetT;
+    chips = tapChips(run, v, since);
+    tr.quietS = on ? 0 : tr.quietS + dt;
+    if (tr.silencedT === null && tr.quietS >= 1) tr.silencedT = Math.max(0, since - tr.quietS);
+    if (g.pullUp) tr.pullUp = true;
+    if (run.togaT === null && toga) run.togaT = since;
+    const gs = v.gsDots;
+    if (tr.onBeamT === null && (run.togaT !== null || (gs !== null && gs !== undefined && Math.abs(gs) <= 1))) tr.onBeamT = since;
+    const c = run.onsetConfig;
+    if (c && tr.flapsStepT === null && s.flapsLever < c.flapsLever) {
+      tr.flapsStepT = since;
+      tr.flapsSteps = c.flapsLever - s.flapsLever;
+    }
+    if (run.togaT !== null && tr.climbT === null && run.vsFpm > 200 && !s.onGround) tr.climbT = since;
+    if (!s.onGround) run.minRaFt = Math.min(run.minRaFt, raFt);
+    if (run.tdT === null && s.onGround) run.tdT = since;
+    run.items = itemsStep(DRILLS[run.onsetBy!].items, run.items, varsOf(run, v, ap), run.events, since, true);
+    run.done =
+      run.crashed ||
+      (run.tdT !== null && since - run.tdT >= AFTER_TOUCHDOWN_S) ||
+      (tr.climbT !== null && since - tr.climbT >= TERRAIN_AFTER_S) ||
+      since >= MAX_RUN_S;
+  } else if (!run.done) {
+    run.done = run.crashed || run.t >= MAX_RUN_S || (s.onGround && run.t > 5);
+  }
+  run.terrain = tr;
+  return {
+    run,
+    windshear: false,
+    wsAhead: null,
+    pwsIcon: false,
+    say,
+    chips,
+    traffic: null,
+    raSectors: null,
+    gpwsLight: g.pullUp || g.sinkRate || g.tooLowGear ? "GPWS" : g.glideSlope !== null ? "G/S" : null,
+    terrainAhead: null,
+  };
+}

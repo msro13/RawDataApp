@@ -3,9 +3,9 @@
 // is (sim/game/score.ts: 100 less the points lost; a crash is 0). The bands
 // are the game's estimates.
 import { beyond, scoreOf, sinkItem, verdict, type ReportItem, type Verdict } from "../game/score";
-import { DRILLS, precautionMiss, precautionsDone, WS_AHEAD_NOT_FLOWN, WS_AHEAD_PRECAUTIONS } from "./catalog";
+import { DRILLS, precautionMiss, precautionsDone, TERRAIN_CAUTION_REF, WS_AHEAD_NOT_FLOWN, WS_AHEAD_PRECAUTIONS } from "./catalog";
 import type { ItemSpec, ItemState } from "./check";
-import type { FailureRun } from "./engine";
+import type { FailureRun, TerrainRun } from "./engine";
 import { ALIM_FT, EXCESS_FPM, TA_MANOEUVRE_FPM, type TcasRun } from "./tcas";
 import { RA_GREEN_TOP_FPM } from "../world/traffic";
 import { CALLOUT_TEXT, type FailureId } from "./types";
@@ -321,6 +321,8 @@ function tcasReport(run: FailureRun): FailureReport {
 
 export function failureReport(run: FailureRun): FailureReport | null {
   if (run.onsetBy === "TCAS_RA") return run.tcas ? tcasReport(run) : null;
+  if (run.terrain && run.plan.ridge) return run.done ? egpwsReport(run) : null;
+  if (run.terrain && run.plan.gpws) return run.onsetT !== null ? gpwsReport(run) : null;
   if (run.onsetBy === null) return run.amberT !== null && run.done ? cautionReport(run) : null;
   const drill = DRILLS[run.onsetBy];
   const items: ReportItem[] = precautionItems(run, false);
@@ -343,6 +345,174 @@ export function failureReport(run: FailureRun): FailureReport | null {
     crashed,
     items,
   };
+}
+
+// ---- The terrain drills (decided 8 Dec 2026, the user) ----
+
+// The least height above the ground after the first alert: good from
+// 500 ft, fair from 200 ft (estimates); a crash is CFIT.
+function clearanceItem(tr: TerrainRun): ReportItem {
+  const min = Number.isFinite(tr.minClearFt) ? Math.max(0, tr.minClearFt) : 0;
+  return {
+    label: "Lowest height above the terrain",
+    value: ft(min),
+    verdict: verdict(min, [500, Infinity], [200, Infinity]),
+    lost: beyond(min, 500, Infinity, 0.05, 15),
+  };
+}
+
+// The share of the warning flown with full back stick once it was reached:
+// good from 90 %, fair from 60 %.
+function holdItem(sp: ItemSpec, label: string, tr: TerrainRun): ReportItem {
+  const pts = sp.points ?? 0;
+  if (tr.fullBackT === null) return { label, value: "never reached", verdict: "poor", lost: pts, ref: sp.ref };
+  if (tr.backS <= 0) return { label, value: "warning over", verdict: "info", lost: 0, ref: sp.ref };
+  const share = tr.heldS / tr.backS;
+  return {
+    label,
+    value: `${Math.round(share * 100)} % of the warning`,
+    verdict: verdict(share, [0.9, 1], [0.6, 1]),
+    lost: share >= 0.9 ? 0 : share >= 0.6 ? pts / 2 : pts,
+    ref: sp.ref,
+  };
+}
+
+function egpwsItem(sp: ItemSpec, st: ItemState | undefined, run: FailureRun, tr: TerrainRun): ReportItem | null {
+  const label = sp.id === "callout" ? `"${sp.value}"` : `${sp.item} .... ${sp.value}`;
+  const ref = sp.ref;
+  const pts = sp.points ?? 0;
+  switch (sp.id) {
+    case "ap":
+      if (st && !st.applies) return { label, value: "not engaged", verdict: "info", lost: 0, ref };
+      return st ? reachItem(sp, st, label, "kept on") : null;
+    case "speedbrake":
+      if (st && !st.applies) return { label, value: "retracted", verdict: "good", lost: 0, ref };
+      return st ? reachItem(sp, st, label, "left out") : null;
+    case "hold":
+      return holdItem(sp, label, tr);
+    case "bank": {
+      const b = tr.maxBankDeg;
+      return {
+        label,
+        value: `up to ${b.toFixed(0)}°`,
+        verdict: verdict(b, [0, 10], [0, 20]),
+        lost: b <= 10 ? 0 : b <= 20 ? pts / 2 : pts,
+        ref,
+      };
+    }
+    case "decrease":
+      return { label, value: tr.warningEndT !== null ? "warning stopped" : "not reached", verdict: "info", lost: 0, ref };
+    case "cleanUp":
+      return { label, value: "after the debrief", verdict: "info", lost: 0, ref };
+    default:
+      return itemOf(sp, st, run);
+  }
+}
+
+// EGPWS_TERRAIN: the warning's memory items, or the caution heeded before
+// any warning (scored on its own, as W/S AHEAD's): the descent stopped
+// within 15 s good, 30 s fair (estimates: the caution comes some 60 s
+// before the terrain).
+function egpwsReport(run: FailureRun): FailureReport {
+  const tr = run.terrain!;
+  const crashed = run.crashed;
+  const items: ReportItem[] = [];
+  let variant: "caution" | undefined;
+  let title = DRILLS.EGPWS_TERRAIN.title;
+  if (tr.warningT === null) {
+    variant = "caution";
+    title = "EGPWS: TERRAIN AHEAD (caution)";
+    const label = '"TERRAIN AHEAD" .... ADJUST FLIGHT PATH, STOP DESCENT';
+    const ref = TERRAIN_CAUTION_REF;
+    if (tr.cautionT === null) items.push({ label, value: "no alert", verdict: "info", lost: 0, ref });
+    else if (tr.stopT === null) items.push({ label, value: "descent not stopped", verdict: "poor", lost: 60, ref });
+    else {
+      items.push({
+        label,
+        value: secs(tr.stopT),
+        verdict: verdict(tr.stopT, [0, 15], [0, 30]),
+        lost: tr.stopT <= 15 ? 0 : Math.min(60, (tr.stopT - 15) * 2),
+        ref,
+      });
+    }
+    items.push({ label: '"TERRAIN AHEAD PULL UP"', value: "avoided", verdict: "good", lost: 0, ref });
+  } else {
+    for (const sp of DRILLS.EGPWS_TERRAIN.items) {
+      const it = egpwsItem(sp, run.items[sp.id], run, tr);
+      if (it) items.push(it);
+    }
+    if (run.alphaProtS > 0) items.push({ label: "In α-prot", value: secs(run.alphaProtS), verdict: "info", lost: 0 });
+  }
+  items.push(clearanceItem(tr));
+  if (crashed) items.push({ label: "Flight into terrain", value: "crash", verdict: "poor", lost: 100 });
+  const score = scoreOf(items, crashed);
+  return { failure: "EGPWS_TERRAIN", variant, title, score, grade: crashed ? "CFIT" : failureGrade(score), crashed, items };
+}
+
+// The approach at 500 ft (FCTM NO-120: stabilised by 500 ft in VMC, else a
+// go-around): on the glideslope within a dot, the V/S not beyond 1,000 fpm
+// down; a go-around flown counts.
+function stableItem(sp: ItemSpec, tr: TerrainRun, run: FailureRun): ReportItem {
+  const label = `${sp.item} .... ${sp.value}`;
+  const pts = sp.points ?? 0;
+  const a = tr.at500;
+  if (run.togaT !== null && (a === null || a.toga || run.tdT === null)) {
+    return { label, value: "go-around flown", verdict: "good", lost: 0, ref: sp.ref };
+  }
+  if (a === null) return { label, value: "not reached", verdict: "info", lost: 0, ref: sp.ref };
+  const ok = a.vsFpm >= -1000 && a.gsDots !== null && Math.abs(a.gsDots) <= 1;
+  const value = `at 500 ft: ${fpmOf(a.vsFpm)}${a.gsDots !== null ? `, ${a.gsDots.toFixed(1)} dot ${a.gsDots >= 0 ? "low" : "high"}` : ""}`;
+  return ok
+    ? { label, value: `${value}, landed`, verdict: "good", lost: 0, ref: sp.ref }
+    : { label, value: `${value}, landed unstabilised`, verdict: "poor", lost: pts, ref: sp.ref };
+}
+
+const fpmOf = (v: number) => `${(Math.round(v / 100) * 100).toLocaleString("en-GB")} fpm`;
+
+function gpwsItem(sp: ItemSpec, st: ItemState | undefined, run: FailureRun, tr: TerrainRun): ReportItem | null {
+  const label = `${sp.item} .... ${sp.value}`;
+  const ref = sp.ref;
+  const pts = sp.points ?? 0;
+  const timed = (t: number | null, none: string) => reachItem(sp, { applies: true, doneT: t, broken: false }, label, none);
+  switch (sp.id) {
+    case "silence":
+      return timed(tr.silencedT, "not silenced");
+    case "noPullUp":
+      return tr.pullUp
+        ? { label, value: "PULL UP reached", verdict: "poor", lost: pts, ref }
+        : { label, value: "not reached", verdict: "good", lost: 0, ref };
+    case "onBeam":
+      return timed(tr.onBeamT, "not regained");
+    case "stable":
+      return stableItem(sp, tr, run);
+    case "flaps": {
+      if (run.togaT === null) return { label, value: "no go-around", verdict: "info", lost: 0, ref };
+      if (tr.flapsStepT === null) return { label, value: "not retracted", verdict: "poor", lost: pts, ref };
+      if (tr.flapsSteps > 1) return { label, value: `${tr.flapsSteps} steps at ${secs(tr.flapsStepT)}`, verdict: "fair", lost: pts / 2, ref };
+      return { label, value: `one step at ${secs(tr.flapsStepT)}`, verdict: "good", lost: 0, ref };
+    }
+    case "climb":
+      return tr.climbT !== null
+        ? { label, value: `at ${secs(tr.climbT)}`, verdict: "good", lost: 0, ref }
+        : { label, value: run.tdT !== null ? "landed" : "not climbing", verdict: "poor", lost: pts, ref };
+    default:
+      return itemOf(sp, st, run);
+  }
+}
+
+// A GPWS caution drill: what was done after the alert.
+function gpwsReport(run: FailureRun): FailureReport {
+  const tr = run.terrain!;
+  const drill = DRILLS[run.onsetBy ?? run.plan.id];
+  const items: ReportItem[] = [];
+  for (const sp of drill.items) {
+    const it = gpwsItem(sp, run.items[sp.id], run, tr);
+    if (it) items.push(it);
+  }
+  const crashed = run.crashed;
+  if (crashed) items.push({ label: "Ground contact", value: crashValue(run), verdict: "poor", lost: 100 });
+  const score = scoreOf(items, crashed);
+  return { failure: drill.id, title: drill.title, score, grade: crashed ? "Crash" : failureGrade(score), crashed, items };
 }
 
 export const VERDICTS: readonly Verdict[] = ["good", "fair", "poor", "info"];

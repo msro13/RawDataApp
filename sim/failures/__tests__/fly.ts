@@ -12,8 +12,6 @@ import { RECORD_INIT } from "../../game/landing";
 import { gameTick, type GameControls, type GameWorld } from "../../game/tick";
 import {
   gameAutoflight,
-  gameCoupledAutoflight,
-  gameCoupledStart,
   efisFdCommands,
   gameStartPlan,
   gameVappKt,
@@ -27,6 +25,7 @@ import { CALM, windInit } from "../../world/wind";
 import { failureReport, type FailureReport } from "../assess";
 import { DRILLS } from "../catalog";
 import { failureInit, type FailureOut, type FailureRun } from "../engine";
+import { drillStart } from "../starts";
 import type { CalloutId, FailurePlan } from "../types";
 
 export const DT = 1 / 60;
@@ -213,9 +212,11 @@ export function startWorld(
   seed = 1,
   surprise = false
 ): { world: GameWorld; setup: Parameters<typeof gameTick>[4] } {
-  const coupled = !surprise && plan !== null && DRILLS[plan.id].coupled === true;
-  const s = coupled ? gameCoupledStart(start) : gameStartPlan(start).state;
-  const { af, ctx } = coupled ? gameCoupledAutoflight(start) : gameAutoflight(start);
+  // A drill starts where its own start puts it (sim/failures/starts.ts:
+  // coupled, the terrain drills' situations); a surprise as the pilot flies.
+  const drill = !surprise && plan !== null && DRILLS[plan.id].coupled === true ? drillStart(plan.id) : null;
+  const s = drill ? drill.state : gameStartPlan(start).state;
+  const { af, ctx } = drill ?? gameAutoflight(start);
   return {
     world: { s, af: { af }, weather: windInit(seed), record: RECORD_INIT, failure: plan ? failureInit(plan) : null },
     setup: { p: P, wind: start.wind ?? CALM, ctx, vappKt: ctx.perf.vappKt },

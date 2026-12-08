@@ -85,6 +85,7 @@ import { bestRanked, challengeSubtitle } from "@/components/ranking/ranking";
 import { useReportRanking } from "@/components/ranking/useReportRanking";
 import { Countdown, HowToLand, ReportCard } from "@/components/flightgame/landing/LandingOverlay";
 import CalloutChips from "@/components/flightgame/failures/CalloutChips";
+import GpwsLight from "@/components/flightgame/failures/GpwsLight";
 import { bestLike, type FailureMode } from "@/components/flightgame/failures/history";
 import { failureHistoryStore, noteFailure } from "@/components/flightgame/failures/historyStore";
 import {
@@ -125,15 +126,14 @@ import type { Command } from "@/sim/content/schema";
 import { failureReport, type FailureReport } from "@/sim/failures/assess";
 import { DRILLS, drillPlan, surprisePlan } from "@/sim/failures/catalog";
 import { failureAlerted, failureInit, type FailureRun } from "@/sim/failures/engine";
-import { isFailureId, type CalloutId, type WsAhead } from "@/sim/failures/types";
+import { isFailureId, isGpwsCautionId, type CalloutId, type WsAhead } from "@/sim/failures/types";
 import { pwsPlot } from "@/sim/failures/windshear";
+import { drillStart } from "@/sim/failures/starts";
 import { gameTick, type GameSetup } from "@/sim/game/tick";
 import {
   efisFdCommands,
   flightGameStart,
   gameAutoflight,
-  gameCoupledAutoflight,
-  gameCoupledStart,
   gameStartPlan,
   type GameStart,
 } from "@/sim/headless/scenarios";
@@ -399,6 +399,9 @@ type FailureShow = {
   raSectors: RaSectors | null;
 };
 const NO_FAILURE_SHOW: FailureShow = { windshear: false, wsAhead: null, pwsIcon: false, traffic: null, raSectors: null };
+// The terrain drills' GPWS pushbutton lights and the look-ahead's alert.
+type GpwsShow = { lit: "GPWS" | "G/S" | null; terrain: "WARNING" | "CAUTION" | null };
+const NO_GPWS: GpwsShow = { lit: null, terrain: null };
 
 export default function FlightGameScreen() {
   const router = useRouter();
@@ -437,12 +440,14 @@ export default function FlightGameScreen() {
     const w = start?.wind;
     return w ? { ...outsideWeather, wind: { fromDeg: w.fromDeg, speedKt: w.speedKt } } : outsideWeather;
   }, [outsideWeather, start]);
-  // A drill that starts coupled on the ILS (the TCAS drill): AP1, the FDs
-  // and the A/THR on, the levers in CL.
-  const coupled = drillId !== null && DRILLS[drillId].coupled === true;
+  // A drill starts as its own start has it (sim/failures/starts.ts: the
+  // TCAS drill coupled on the ILS; the terrain drills in the situation
+  // their alert comes from, the EGPWS drill's ridge on the runway's ground).
+  const drillSetup = useMemo(() => (drillId ? drillStart(drillId) : null), [drillId]);
+  const terrainDrill = drillId === "EGPWS_TERRAIN" || isGpwsCautionId(drillId);
   const startState = useCallback(
-    () => (landing ? landingGameStart(AIRCRAFT) : coupled && start ? gameCoupledStart(start) : flightGameStart(start)),
-    [landing, coupled, start]
+    () => (landing ? landingGameStart(AIRCRAFT) : drillSetup ? drillSetup.state : flightGameStart(start)),
+    [landing, drillSetup, start]
   );
   // What Statistics calls this flight's landing (landing/history.ts).
   const historyLabel = useMemo((): { kind: LandingKind; title: string; detail: string } => {
@@ -473,8 +478,8 @@ export default function FlightGameScreen() {
   const headingRef = useRef(noseHeading(first) * R2D); // unwrapped
   // The autoflight: a raw-data approach until TOGA starts a go-around.
   const autoflight = useMemo(
-    () => (landing ? landingGameAutoflight() : coupled && start ? gameCoupledAutoflight(start) : gameAutoflight(start)),
-    [landing, coupled, start]
+    () => (landing ? landingGameAutoflight() : drillSetup ? { af: drillSetup.af, ctx: drillSetup.ctx } : gameAutoflight(start)),
+    [landing, drillSetup, start]
   );
   // The landing game: the first time, how to land, until Start; the
   // countdown (3, 2, 1, then 0 for GO; null when done), the touchdown's
@@ -533,6 +538,9 @@ export default function FlightGameScreen() {
   // The callout chips tapped, for the next step; the chips on the screen.
   const tapsRef = useRef<CalloutId[]>([]);
   const [chips, setChips] = useState<CalloutId[] | null>(null);
+  // The terrain drills' GPWS lights, as last shown.
+  const gpwsRef = useRef<GpwsShow>(NO_GPWS);
+  const [gpws, setGpws] = useState<GpwsShow>(NO_GPWS);
   const chipsKeyRef = useRef("");
   // One call: the chips go at once (the step that takes the tap ends them
   // too; their key is left as it is, so a step before it does not bring
@@ -658,7 +666,7 @@ export default function FlightGameScreen() {
   const thrustRef = useRef<number>(first.thrustCmd);
   const rudderRef = useRef(0); // the pedals, −1..1, right +
   const flapsRef = useRef(first.flapsLever);
-  const speedbrakeRef = useRef(0);
+  const speedbrakeRef = useRef(first.speedbrakeLever);
   const armedRef = useRef(first.spoilersArmed);
   // An AUTO BRK pushbutton's press, for the next step.
   const autobrakePbRef = useRef<Exclude<AutobrakeMode, "OFF"> | null>(null);
@@ -839,6 +847,14 @@ export default function FlightGameScreen() {
           raSectors: fo.raSectors,
         };
         sayFailure(fo.say);
+        if (fo.gpwsLight !== undefined) {
+          const g: GpwsShow = { lit: fo.gpwsLight ?? null, terrain: fo.terrainAhead ?? null };
+          const prev = gpwsRef.current;
+          if (g.lit !== prev.lit || g.terrain !== prev.terrain) {
+            gpwsRef.current = g;
+            setGpws(g);
+          }
+        }
         const key = fo.chips ? fo.chips.join() : "";
         if (key !== chipsKeyRef.current) {
           chipsKeyRef.current = key;
@@ -1013,6 +1029,8 @@ export default function FlightGameScreen() {
     tapsRef.current = [];
     chipsKeyRef.current = "";
     setChips(null);
+    gpwsRef.current = NO_GPWS;
+    setGpws(NO_GPWS);
     setFailureDebrief(null);
     putPresets({});
     if (landing) {
@@ -1046,7 +1064,7 @@ export default function FlightGameScreen() {
     windRef.current = { n: s.windN, e: s.windE };
     thrustRef.current = s.thrustCmd;
     flapsRef.current = s.flapsLever;
-    speedbrakeRef.current = 0;
+    speedbrakeRef.current = s.speedbrakeLever;
     armedRef.current = s.spoilersArmed;
     gearRef.current = s.gearDown;
     setGearDown(s.gearDown);
@@ -1424,6 +1442,7 @@ export default function FlightGameScreen() {
               height={leversH - PAD}
               onChange={onSpeedbrakeChange}
               onArm={onSpoilersArm}
+              initial={lastStart.speedbrakeLever}
               armed={lastStart.spoilersArmed}
               caption
             />
@@ -1612,6 +1631,7 @@ export default function FlightGameScreen() {
           height={lLeverH}
           onChange={onSpeedbrakeChange}
           onArm={onSpoilersArm}
+          initial={lastStart.speedbrakeLever}
           armed={lastStart.spoilersArmed}
           caption
         />
@@ -1683,6 +1703,12 @@ export default function FlightGameScreen() {
             glareshield, so the instruments stay in view. */}
         {landing && count !== null && (
           <Countdown count={count} centreY={(insets.top + barH + sillY) / 2} />
+        )}
+        {/* The terrain drills' GPWS pushbutton, at the left under the bar. */}
+        {terrainDrill && !failureDebrief && (
+          <View pointerEvents="none" style={[styles.gpws, { top: insets.top + barH + NOTICE_GAP, left: insets.left + NOTICE_GAP }]}>
+            <GpwsLight lit={gpws.lit} terrain={gpws.terrain} />
+          </View>
         )}
         {/* A failure's callout chips, under the bar, over the windshield. */}
         {chips && (
@@ -1821,5 +1847,8 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     alignItems: "center",
+  },
+  gpws: {
+    position: "absolute",
   },
 });
