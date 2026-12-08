@@ -27,8 +27,9 @@ import { CALM, windInit } from "../../world/wind";
 import { failureReport, type FailureReport } from "../assess";
 import { DRILLS } from "../catalog";
 import { failureInit, type FailureOut, type FailureRun } from "../engine";
+import { gpwsDrillStart } from "../gpwsStarts";
 import { egpwsAutoflight, egpwsStartState } from "../terrain";
-import type { CalloutId, FailurePlan } from "../types";
+import { isGpwsCautionId, type CalloutId, type FailurePlan } from "../types";
 
 export const DT = 1 / 60;
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -220,6 +221,14 @@ export function startWorld(
   const challenge = !surprise && plan !== null && DRILLS[plan.id].challengeStart === true;
   // One that starts on radar vectors (EGPWS): its own start, the AP on.
   const vectors = !surprise && plan !== null && DRILLS[plan.id].vectorsStart === true;
+  // A GPWS caution drill: its own situation on final (gpwsStarts.ts).
+  if (!surprise && plan !== null && isGpwsCautionId(plan.id)) {
+    const g = gpwsDrillStart(plan.id);
+    return {
+      world: { s: g.state, af: { af: g.af }, weather: windInit(seed), record: RECORD_INIT, failure: failureInit(plan) },
+      setup: { p: P, wind: start.wind ?? CALM, ctx: g.ctx, vappKt: g.ctx.perf.vappKt },
+    };
+  }
   const s = challenge
     ? landingGameStart(P)
     : vectors

@@ -44,7 +44,7 @@ export type WindshearPhrase = "WINDSHEAR" | "GO AROUND WINDSHEAR AHEAD" | "MONIT
 export type TcasPhrase = "TRAFFIC TRAFFIC" | "CLIMB CLIMB" | "DESCEND DESCEND" | "CLEAR OF CONFLICT";
 // The EGPWS's terrain look-ahead (sim/failures/terrain.ts): the caution and
 // the warning (FCOM PRO-ABN-34 p.278).
-export type EgpwsPhrase = "TERRAIN AHEAD" | "TERRAIN AHEAD PULL UP";
+export type EgpwsPhrase = "TERRAIN AHEAD" | "TERRAIN AHEAD PULL UP" | "GLIDE SLOPE";
 export type FailurePhrase = WindshearPhrase | TcasPhrase | EgpwsPhrase;
 export type Phrase = Callout | Alert | FailurePhrase;
 export type Say = { phrase: Phrase };
@@ -96,8 +96,8 @@ const lerp = (x: number, x0: number, x1: number, y0: number, y1: number) =>
 
 // Mode 1, excessive descent rate: sink rate (ft/min) against radio height,
 // from 10 to 2,450 ft. Approximately the Honeywell EGPWS envelopes.
-const sinkRateLimit = (ra: number) => lerp(ra, 10, 2450, 964, 5007);
-const pullUpLimit = (ra: number) =>
+export const sinkRateLimit = (ra: number) => lerp(ra, 10, 2450, 964, 5007);
+export const pullUpLimit = (ra: number) =>
   ra < 284 ? lerp(ra, 10, 284, 1710, 2775) : lerp(ra, 284, 2450, 2775, 7125);
 
 // The windows the FWC says each height in: [from, to) ft, and the interval

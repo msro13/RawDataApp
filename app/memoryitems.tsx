@@ -7,8 +7,8 @@ import { failureHistoryStore } from "@/components/flightgame/failures/historySto
 import { HOME, SPACING } from "@/components/flightgame/theme";
 import { Card, Row, SectionLabel } from "@/components/tester/Cards";
 import Sheet, { DoneButton } from "@/components/tester/Sheet";
-import { DRILLS } from "@/sim/failures/catalog";
-import { FAILURE_IDS, type FailureId } from "@/sim/failures/types";
+import { DRILLS, GPWS_CAUTION_ROW } from "@/sim/failures/catalog";
+import { FAILURE_IDS, GPWS_CAUTION_IDS, isGpwsCautionId, type FailureId } from "@/sim/failures/types";
 
 // Each drill's icon.
 const ICON: Record<FailureId, "air" | "radar" | "flight" | "stop-circle" | "terrain"> = {
@@ -17,11 +17,33 @@ const ICON: Record<FailureId, "air" | "radar" | "flight" | "stop-circle" | "terr
   TCAS_RA: "flight",
   EGPWS: "terrain",
   LOSS_OF_BRAKING: "stop-circle",
+  GPWS_SINK_RATE: "terrain",
+  GPWS_GLIDE_SLOPE: "terrain",
+  GPWS_TOO_LOW_GEAR: "terrain",
 };
+
+// The rows: one per drill, the GPWS cautions sharing one that draws one of
+// them at random (decided 8 Dec 2026, the user), its best the best of the
+// three.
+type DrillRow = { key: string; ids: readonly FailureId[]; title: string; detail: string };
+const ROWS: readonly DrillRow[] = [
+  ...FAILURE_IDS.filter((id) => !isGpwsCautionId(id)).map((id) => ({
+    key: id,
+    ids: [id],
+    title: DRILLS[id].title,
+    detail: `${DRILLS[id].situation} · ${DRILLS[id].ref}`,
+  })),
+  {
+    key: "GPWS_CAUTION",
+    ids: GPWS_CAUTION_IDS,
+    title: GPWS_CAUTION_ROW.title,
+    detail: `${GPWS_CAUTION_ROW.situation} · ${GPWS_CAUTION_ROW.ref}`,
+  },
+];
 
 // Memory items, a modal sheet from Home's tile (decided 18 Nov 2026, the
 // user: the failures where the memory items must be used, flown in the
-// game; the TCAS drill added 20 Nov 2026, LOSS OF BRAKING and the EGPWS 8 Dec 2026): the drills, each with what happens, its FCOM and QRH pages and the
+// game; the TCAS drill added 20 Nov 2026, LOSS OF BRAKING, the EGPWS and the GPWS cautions 8 Dec 2026): the drills, each with what happens, its FCOM and QRH pages and the
 // best score so far. One tapped starts it; the debrief at its end is kept
 // in Statistics. The same failures can come unannounced on any approach
 // (Setup's Surprise failure).
@@ -38,25 +60,28 @@ export default function MemoryItemsScreen() {
         </Text>
         <SectionLabel>Approach and landing</SectionLabel>
         <Card>
-          {FAILURE_IDS.map((id, i) => {
-            const d = DRILLS[id];
-            const b = best[id];
+          {ROWS.map((row, i) => {
+            const scores = row.ids.map((id) => best[id]).filter((b): b is number => b !== undefined);
+            const b = scores.length ? Math.max(...scores) : undefined;
             return (
               <Row
-                key={id}
+                key={row.key}
                 first={i === 0}
-                icon={ICON[id]}
+                icon={ICON[row.ids[0]]}
                 tint={HOME.orange}
-                title={d.title}
-                detail={`${d.situation} · ${d.ref}`}
+                title={row.title}
+                detail={row.detail}
                 value={b === undefined ? undefined : `Best ${b}`}
-                onPress={() => router.push({ pathname: "/flightgame/play", params: { mode: "drill", failure: id } })}
+                onPress={() => {
+                  const id = row.ids[Math.floor(Math.random() * row.ids.length)];
+                  router.push({ pathname: "/flightgame/play", params: { mode: "drill", failure: id } });
+                }}
               />
             );
           })}
         </Card>
         <Text style={styles.note}>
-          Unannounced: turn on Surprise failure in Setup, and one of these (the EGPWS&apos;s terrain excepted) may come on any approach, or none.
+          Unannounced: turn on Surprise failure in Setup, and one of these (the EGPWS&apos;s terrain and the GPWS cautions excepted) may come on any approach, or none.
         </Text>
       </Sheet>
     </View>

@@ -54,6 +54,7 @@ const VOICES: Record<Phrase, number> = {
   "CLEAR OF CONFLICT": require("@/assets/sound/v_clear_of_conflict.wav"),
   "TERRAIN AHEAD": require("@/assets/sound/v_terrain_ahead.wav"),
   "TERRAIN AHEAD PULL UP": require("@/assets/sound/v_terrain_ahead_pull_up.wav"),
+  "GLIDE SLOPE": require("@/assets/sound/v_glide_slope.wav"),
 };
 const TOUCHDOWN = require("@/assets/sound/touchdown.wav");
 const GEAR_LOCK = require("@/assets/sound/gear_lock.wav");
@@ -80,6 +81,7 @@ const PRIORITY: Record<Phrase, number> = {
   "TERRAIN AHEAD PULL UP": 0,
   "SINK RATE": 1,
   "TERRAIN AHEAD": 1.5,
+  "GLIDE SLOPE": 2.5,
   "TOO LOW GEAR": 2,
   "SPEED SPEED SPEED": 3,
   "CLIMB CLIMB": 3.5,

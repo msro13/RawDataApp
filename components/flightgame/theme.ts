@@ -67,6 +67,17 @@ export const EFIS = {
   barOff: "#8f959d",
 };
 
+// The GPWS pushbutton beside the captain's PFD (the terrain drills, 8 Dec
+// 2026; the instrument panel poster the user sent): a black face, GPWS in
+// red and G/S in amber when lit, dark grey when not.
+export const GPWS_PB = {
+  face: "#0e1013",
+  faceEdge: "#3a4250",
+  red: "#ff3b30",
+  amber: "#ffb020",
+  off: "#3c4148",
+};
+
 // The FCU (components/flightgame/fcu), as on the user's picture of 20 Nov
 // 2026: a blue-grey panel, orange legends and rings, black windows with
 // orange seven-segment digits, grey knobs, black pushbuttons whose three
