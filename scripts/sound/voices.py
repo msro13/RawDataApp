@@ -60,6 +60,7 @@ PHRASES = {
     # The EGPWS's terrain look-ahead (sim/failures/terrain.ts, the EGPWS drill).
     "terrain_ahead": ("Terrain ahead, terrain ahead.", 0.85),
     "terrain_ahead_pull_up": ("Terrain ahead, pull up.", 0.85),
+    "glide_slope": ("Glide slope.", 0.85),
 }
 
 # The longest each phrase may last, in seconds, from the game's timing
@@ -94,6 +95,7 @@ LIMITS = {
     "clear_of_conflict": 2.0,
     "terrain_ahead": 2.8,
     "terrain_ahead_pull_up": 2.4,
+    "glide_slope": 1.4,
 }
 
 
