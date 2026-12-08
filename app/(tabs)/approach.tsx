@@ -19,6 +19,7 @@ import { failureHistoryStore } from "@/components/flightgame/failures/historySto
 import type { LandingEntry } from "@/components/flightgame/landing/history";
 import { landingHistoryStore } from "@/components/flightgame/landing/historyStore";
 import { ReportCard } from "@/components/flightgame/landing/LandingOverlay";
+import DebriefDeck from "@/components/flashcards/DebriefDeck";
 import { isLogFilter, LOG_FILTERS, logBest, logCounts, logRows, type LogFilter, type LogSources } from "@/components/flightgame/logbook/logbook";
 import { HOME, SPACING } from "@/components/flightgame/theme";
 import { confirmAction } from "@/components/tasksharing/confirm";
@@ -136,14 +137,23 @@ export default function ApproachTab() {
           </View>
         )}
       </Sheet>
-      {open && (
-        <ReportCard
-          report={open.report}
-          {...("mode" in open ? { kicker: `${(open as FailureEntry).report.title} · memory items` } : {})}
-          subtitle={["mode" in open ? "" : (open as LandingEntry).title, whenFlown(open.at)].filter(Boolean).join(" · ")}
-          actions={[{ label: "Close", onPress: () => setOpen(null), primary: true }]}
-        />
-      )}
+      {open &&
+        ("mode" in open ? (
+          // A memory-item drill's debrief: its flashcards, as after the flight.
+          <DebriefDeck
+            report={(open as FailureEntry).report}
+            subtitle={whenFlown(open.at)}
+            modal
+            onClose={() => setOpen(null)}
+            actions={[{ label: "Close", onPress: () => setOpen(null), primary: true }]}
+          />
+        ) : (
+          <ReportCard
+            report={open.report}
+            subtitle={[(open as LandingEntry).title, whenFlown(open.at)].filter(Boolean).join(" · ")}
+            actions={[{ label: "Close", onPress: () => setOpen(null), primary: true }]}
+          />
+        ))}
     </View>
   );
 }

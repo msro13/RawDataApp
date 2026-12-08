@@ -80,6 +80,8 @@ export function backdrop(p: Palette): ViewStyle {
 export function useReduceTransparency(): boolean {
   const [reduce, setReduce] = useState(false);
   useEffect(() => {
+    // The web has neither (the flashcards use the glass there too).
+    if (typeof AccessibilityInfo.isReduceTransparencyEnabled !== "function") return;
     let live = true;
     AccessibilityInfo.isReduceTransparencyEnabled()
       .then((on) => live && setReduce(on))
