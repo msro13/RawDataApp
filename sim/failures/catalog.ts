@@ -14,7 +14,7 @@ import type { BrakePlan } from "./brakes";
 import { EGPWS_START, egpwsHill } from "./terrain";
 import { STALL_START } from "./stall";
 import type { ItemSpec } from "./check";
-import type { CalloutId, FailureId, FailurePlan, TrafficPlan } from "./types";
+import { GPWS_CAUTION_OF, isGpwsCautionId, type CalloutId, type FailureId, type FailurePlan, type TrafficPlan } from "./types";
 
 export type Drill = {
   id: FailureId;
@@ -40,6 +40,9 @@ export type Drill = {
   stallStart?: boolean;
   callout: CalloutId; // the one to tap
   distractors: [CalloutId, CalloutId];
+  // No callout chips: the procedure prints no callout for the alert (the
+  // GPWS cautions SINK RATE and GLIDE SLOPE: correct the flight path).
+  noChips?: boolean;
   items: ItemSpec[];
 };
 
@@ -564,6 +567,128 @@ const EGPWS_ITEMS: ItemSpec[] = [
   },
 ];
 
+const GPWS_REF = "PRO-ABN-34 p.278; QRH p.78";
+// The GPWS cautions (PRO-ABN-34 p.278-279; QRH p.78): SINK RATE, adjust the
+// pitch attitude and thrust to silence it; GLIDE SLOPE, establish the
+// aircraft on the glideslope (G/S MODE off only when flying under it on
+// purpose: a non-precision approach); TOO LOW GEAR, a go-around.
+const SINK_RATE_ITEMS: ItemSpec[] = [
+  {
+    id: "silence",
+    item: '"SINK RATE"',
+    value: "ADJUST PITCH ATTITUDE AND THRUST TO SILENCE THE ALERT",
+    actor: "PF",
+    ref: GPWS_REF,
+    kind: "measure",
+    goodS: 3,
+    fairS: 6,
+    points: 50,
+  },
+  {
+    id: "noPullUp",
+    item: '"PULL UP"',
+    value: "NOT REACHED",
+    actor: "PF",
+    ref: GPWS_REF,
+    kind: "measure",
+    points: 30,
+  },
+  {
+    id: "stable",
+    item: "APPROACH",
+    value: "STABILISED BY 500 FT, ELSE GO AROUND",
+    actor: "PF",
+    ref: "FCTM NO-120; PRO-NOR-SOP-18",
+    kind: "measure",
+    points: 20,
+  },
+];
+const GLIDE_SLOPE_ITEMS: ItemSpec[] = [
+  {
+    id: "silence",
+    item: '"GLIDE SLOPE"',
+    value: "ESTABLISH THE AIRCRAFT ON THE GLIDESLOPE",
+    actor: "PF",
+    ref: "PRO-ABN-34 p.279; QRH p.78",
+    kind: "measure",
+    goodS: 4,
+    fairS: 8,
+    points: 50,
+  },
+  {
+    id: "onBeam",
+    item: "GLIDESLOPE",
+    value: "BACK WITHIN 1 DOT (or GO AROUND)",
+    actor: "PF",
+    ref: "PRO-ABN-34 p.279; QRH p.78",
+    kind: "measure",
+    goodS: 15,
+    fairS: 30,
+    points: 30,
+  },
+  {
+    id: "gsMode",
+    item: "G/S MODE pb",
+    value: "OFF ONLY IF BELOW THE GLIDESLOPE ON PURPOSE (NPA)",
+    actor: "PF",
+    ref: "PRO-ABN-34 p.279; QRH p.78",
+    kind: "info",
+  },
+  {
+    id: "stable",
+    item: "APPROACH",
+    value: "STABILISED BY 500 FT, ELSE GO AROUND",
+    actor: "PF",
+    ref: "FCTM NO-120; PRO-NOR-SOP-18",
+    kind: "measure",
+    points: 20,
+  },
+];
+const TOO_LOW_GEAR_ITEMS: ItemSpec[] = [
+  {
+    id: "callout",
+    item: "Callout",
+    value: "GO AROUND – FLAPS",
+    actor: "PF",
+    ref: "PRO-NOR-SOP-90 p.587",
+    kind: "reach",
+    expect: { event: "callout:GO_AROUND_FLAPS" },
+    goodS: 4,
+    fairS: 8,
+    points: 10,
+  },
+  {
+    id: "toga",
+    item: '"TOO LOW GEAR"',
+    value: "GO AROUND (THR LEVERS TOGA)",
+    actor: "PF",
+    ref: GPWS_REF,
+    kind: "reach",
+    expect: TOGA,
+    goodS: 3,
+    fairS: 6,
+    points: 50,
+  },
+  {
+    id: "flaps",
+    item: "FLAPS",
+    value: "RETRACT ONE STEP",
+    actor: "PF",
+    ref: "PRO-NOR-SOP-18-B p.540",
+    kind: "measure",
+    points: 10,
+  },
+  {
+    id: "climb",
+    item: "GO-AROUND",
+    value: "POSITIVE CLIMB",
+    actor: "PF",
+    ref: "PRO-NOR-SOP-18-B p.540",
+    kind: "measure",
+    points: 30,
+  },
+];
+
 // STALL RECOVERY (PRO-ABN-10 p.54; QRH p.109; FCTM AO-020 p.246), all of
 // it from memory: the PF's callout, then the items in the QRH's order.
 // The thrust, the flight path and FLAP 1 are judged on what the run
@@ -735,7 +860,59 @@ export const DRILLS: Record<FailureId, Drill> = {
     distractors: ["NO_DECEL", "GO_AROUND_FLAPS"],
     items: LOSS_OF_BRAKING_ITEMS,
   },
+  GPWS_SINK_RATE: {
+    id: "GPWS_SINK_RATE",
+    title: "GPWS: SINK RATE",
+    situation: "High on the final, diving in V/S to catch the glideslope from above",
+    ref: "FCOM PRO-ABN-34 p.278 · QRH 34.05A",
+    start: { distNm: 3, angleDeg: 0, side: "R", wind: CALM },
+    ceilingFt: null,
+    coreNm: 0,
+    coupled: true,
+    callout: "GO_AROUND_FLAPS",
+    distractors: ["PULL_UP_TOGA", "WINDSHEAR_TOGA"],
+    noChips: true,
+    items: SINK_RATE_ITEMS,
+  },
+  GPWS_GLIDE_SLOPE: {
+    id: "GPWS_GLIDE_SLOPE",
+    title: "GPWS: GLIDE SLOPE",
+    situation: "APPR not armed, descending in V/S under the glideslope",
+    ref: "FCOM PRO-ABN-34 p.279 · QRH 34.05A",
+    start: { distNm: 3.6, angleDeg: 0, side: "R", wind: CALM },
+    ceilingFt: null,
+    coreNm: 0,
+    coupled: true,
+    callout: "GO_AROUND_FLAPS",
+    distractors: ["PULL_UP_TOGA", "WINDSHEAR_TOGA"],
+    noChips: true,
+    items: GLIDE_SLOPE_ITEMS,
+  },
+  GPWS_TOO_LOW_GEAR: {
+    id: "GPWS_TOO_LOW_GEAR",
+    title: "GPWS: TOO LOW GEAR",
+    situation: "Coupled on short final, the gear forgotten up",
+    ref: "FCOM PRO-ABN-34 p.278 · QRH 34.05A",
+    start: { distNm: 1.75, angleDeg: 0, side: "R", wind: CALM },
+    ceilingFt: null,
+    coreNm: 0,
+    coupled: true,
+    callout: "GO_AROUND_FLAPS",
+    distractors: ["PULL_UP_TOGA", "TCAS_I_HAVE_CONTROL"],
+    items: TOO_LOW_GEAR_ITEMS,
+  },
 };
+
+// The terrain drills, one row each on Memory items: the EGPWS warning, and
+// the GPWS cautions, one drawn at random each time (decided 8 Dec 2026,
+// the user).
+export const TERRAIN_ROWS = ["EGPWS", "GPWS_CAUTION"] as const;
+export const GPWS_CAUTION_ROW = {
+  title: "GPWS CAUTIONS",
+  situation: "On final: SINK RATE, GLIDE SLOPE or TOO LOW GEAR, one at random",
+  ref: "FCOM PRO-ABN-34 p.278-279 · QRH 34.05A",
+};
+
 
 // The plan for a drill. W/S AHEAD draws from the seed whether the caution
 // turns into a warning (a severe microburst) or stays one (a light one);
@@ -753,6 +930,9 @@ export function drillPlan(
   }
   if (id === "EGPWS") {
     return { id, seed, microburst: null, predictive: false, escalates: true, traffic: null, hill: egpwsHill() };
+  }
+  if (isGpwsCautionId(id)) {
+    return { id, seed, microburst: null, predictive: false, escalates: true, traffic: null, gpws: GPWS_CAUTION_OF[id] };
   }
   if (id === "TCAS_RA") return { id, seed, microburst: null, predictive: false, escalates: true, traffic: trafficPlanOf(rng(seed)) };
   const escalates = id !== "WS_AHEAD" || (o.escalates ?? (o.seed === undefined || rng(seed)() < WS_AHEAD_ESCALATES));

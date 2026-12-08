@@ -8,9 +8,42 @@ import type { Microburst } from "../world/microburst";
 import type { BrakePlan } from "./brakes";
 import type { Hill } from "./terrain";
 
-export type FailureId = "WINDSHEAR" | "WS_AHEAD" | "TCAS_RA" | "EGPWS" | "STALL" | "LOSS_OF_BRAKING";
-export const FAILURE_IDS: readonly FailureId[] = ["WINDSHEAR", "WS_AHEAD", "TCAS_RA", "EGPWS", "STALL", "LOSS_OF_BRAKING"];
+// The GPWS cautions on final (decided 8 Dec 2026, the user, PRO-ABN-34
+// p.278-279): one drill each, drawn at random from Memory items' one row
+// (GPWS_CAUTION_IDS).
+export type FailureId =
+  | "WINDSHEAR"
+  | "WS_AHEAD"
+  | "TCAS_RA"
+  | "EGPWS"
+  | "STALL"
+  | "LOSS_OF_BRAKING"
+  | "GPWS_SINK_RATE"
+  | "GPWS_GLIDE_SLOPE"
+  | "GPWS_TOO_LOW_GEAR";
+export const FAILURE_IDS: readonly FailureId[] = [
+  "WINDSHEAR",
+  "WS_AHEAD",
+  "TCAS_RA",
+  "EGPWS",
+  "STALL",
+  "LOSS_OF_BRAKING",
+  "GPWS_SINK_RATE",
+  "GPWS_GLIDE_SLOPE",
+  "GPWS_TOO_LOW_GEAR",
+];
 export const isFailureId = (v: unknown): v is FailureId => FAILURE_IDS.includes(v as FailureId);
+
+// The GPWS cautions: the alert each drill gives.
+export type GpwsCaution = "SINK RATE" | "GLIDE SLOPE" | "TOO LOW GEAR";
+export const GPWS_CAUTION_IDS = ["GPWS_SINK_RATE", "GPWS_GLIDE_SLOPE", "GPWS_TOO_LOW_GEAR"] as const;
+export type GpwsCautionId = (typeof GPWS_CAUTION_IDS)[number];
+export const GPWS_CAUTION_OF: Record<GpwsCautionId, GpwsCaution> = {
+  GPWS_SINK_RATE: "SINK RATE",
+  GPWS_GLIDE_SLOPE: "GLIDE SLOPE",
+  GPWS_TOO_LOW_GEAR: "TOO LOW GEAR",
+};
+export const isGpwsCautionId = (v: unknown): v is GpwsCautionId => GPWS_CAUTION_IDS.includes(v as GpwsCautionId);
 
 // What will happen on this approach.
 export type FailurePlan = {
@@ -35,6 +68,8 @@ export type FailurePlan = {
   hill?: Hill | null;
   // STALL RECOVERY: the flight controls in alternate law (absent: normal).
   altLaw?: boolean;
+  // A GPWS caution drill's alert; absent or null for the others.
+  gpws?: GpwsCaution | null;
 };
 
 // Where the TCAS drill's intruder meets the aircraft: on the final course

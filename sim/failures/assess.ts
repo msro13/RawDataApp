@@ -5,7 +5,7 @@
 import { beyond, scoreOf, sinkItem, verdict, type ReportItem, type Verdict } from "../game/score";
 import { DRILLS, precautionMiss, precautionsDone, WS_AHEAD_NOT_FLOWN, WS_AHEAD_PRECAUTIONS } from "./catalog";
 import type { ItemSpec, ItemState } from "./check";
-import type { EgpwsRun, FailureRun, StallRun } from "./engine";
+import type { EgpwsRun, FailureRun, GpwsRun, StallRun } from "./engine";
 import { ALIM_FT, EXCESS_FPM, TA_MANOEUVRE_FPM, type TcasRun } from "./tcas";
 import { RA_GREEN_TOP_FPM } from "../world/traffic";
 import { CALLOUT_TEXT, type FailureId } from "./types";
@@ -324,6 +324,7 @@ function tcasReport(run: FailureRun): FailureReport {
 export function failureReport(run: FailureRun): FailureReport | null {
   if (run.egpws) return egpwsReport(run, run.egpws);
   if (run.stall) return run.onsetBy === "STALL" && run.done ? stallReport(run, run.stall) : null;
+  if (run.gpws) return run.onsetT !== null ? gpwsReport(run) : null;
   if (run.onsetBy === "LOSS_OF_BRAKING") return run.brk ? brakingReport(run, run.brk) : null;
   if (run.onsetBy === "TCAS_RA") return run.tcas ? tcasReport(run) : null;
   if (run.onsetBy === null) return run.amberT !== null && run.done ? cautionReport(run) : null;
@@ -607,6 +608,72 @@ function egpwsReport(run: FailureRun, g: EgpwsRun): FailureReport | null {
   };
 }
 
+// The approach at 500 ft (FCTM NO-120: stabilised by 500 ft in VMC, else a
+// go-around): on the glideslope within a dot, the V/S not beyond 1,000 fpm
+// down; a go-around flown counts.
+function stableItem(sp: ItemSpec, tr: GpwsRun, run: FailureRun): ReportItem {
+  const label = `${sp.item} .... ${sp.value}`;
+  const pts = sp.points ?? 0;
+  const a = tr.at500;
+  if (run.togaT !== null && (a === null || a.toga || run.tdT === null)) {
+    return { label, value: "go-around flown", verdict: "good", lost: 0, ref: sp.ref };
+  }
+  if (a === null) return { label, value: "not reached", verdict: "info", lost: 0, ref: sp.ref };
+  const ok = a.vsFpm >= -1000 && a.gsDots !== null && Math.abs(a.gsDots) <= 1;
+  const value = `at 500 ft: ${fpmOf(a.vsFpm)}${a.gsDots !== null ? `, ${a.gsDots.toFixed(1)} dot ${a.gsDots >= 0 ? "low" : "high"}` : ""}`;
+  return ok
+    ? { label, value: `${value}, landed`, verdict: "good", lost: 0, ref: sp.ref }
+    : { label, value: `${value}, landed unstabilised`, verdict: "poor", lost: pts, ref: sp.ref };
+}
+
+const fpmOf = (v: number) => `${(Math.round(v / 100) * 100).toLocaleString("en-GB")} fpm`;
+
+function gpwsItem(sp: ItemSpec, st: ItemState | undefined, run: FailureRun, tr: GpwsRun): ReportItem | null {
+  const label = `${sp.item} .... ${sp.value}`;
+  const ref = sp.ref;
+  const pts = sp.points ?? 0;
+  const timed = (t: number | null, none: string) => reachItem(sp, { applies: true, doneT: t, broken: false }, label, none);
+  switch (sp.id) {
+    case "silence":
+      return timed(tr.silencedT, "not silenced");
+    case "noPullUp":
+      return tr.pullUp
+        ? { label, value: "PULL UP reached", verdict: "poor", lost: pts, ref }
+        : { label, value: "not reached", verdict: "good", lost: 0, ref };
+    case "onBeam":
+      return timed(tr.onBeamT, "not regained");
+    case "stable":
+      return stableItem(sp, tr, run);
+    case "flaps": {
+      if (run.togaT === null) return { label, value: "no go-around", verdict: "info", lost: 0, ref };
+      if (tr.flapsStepT === null) return { label, value: "not retracted", verdict: "poor", lost: pts, ref };
+      if (tr.flapsSteps > 1) return { label, value: `${tr.flapsSteps} steps at ${secs(tr.flapsStepT)}`, verdict: "fair", lost: pts / 2, ref };
+      return { label, value: `one step at ${secs(tr.flapsStepT)}`, verdict: "good", lost: 0, ref };
+    }
+    case "climb":
+      return tr.climbT !== null
+        ? { label, value: `at ${secs(tr.climbT)}`, verdict: "good", lost: 0, ref }
+        : { label, value: run.tdT !== null ? "landed" : "not climbing", verdict: "poor", lost: pts, ref };
+    default:
+      return itemOf(sp, st, run);
+  }
+}
+
+// A GPWS caution drill: what was done after the alert.
+function gpwsReport(run: FailureRun): FailureReport {
+  const tr = run.gpws!;
+  const drill = DRILLS[run.onsetBy ?? run.plan.id];
+  const items: ReportItem[] = [];
+  for (const sp of drill.items) {
+    const it = gpwsItem(sp, run.items[sp.id], run, tr);
+    if (it) items.push(it);
+  }
+  const crashed = run.crashed;
+  if (crashed) items.push({ label: "Ground contact", value: crashValue(run), verdict: "poor", lost: 100 });
+  const score = scoreOf(items, crashed);
+  return { failure: drill.id, title: drill.title, score, grade: crashed ? "Crash" : failureGrade(score), crashed, items };
+}
+
 // ---- STALL RECOVERY ----
 
 // The height lost from the warning to the lowest point: good within 500 ft,
@@ -630,54 +697,15 @@ function stallItem(sp: ItemSpec, run: FailureRun, st: StallRun): ReportItem | nu
     // When out of the stall (no longer any indication), not before: TOGA in
     // the stall adds a nose-up moment (FCTM AO-020 p.246).
     case "thrust":
-      if (st.thrustT === null)
-        return {
-          label,
-          value: "left at idle",
-          verdict: "poor",
-          lost: pts,
-          ref,
-        };
-      if (st.togaInStall)
-        return {
-          label,
-          value: "TOGA in the stall",
-          verdict: "poor",
-          lost: pts,
-          ref,
-        };
+      if (st.thrustT === null) return { label, value: "left at idle", verdict: "poor", lost: pts, ref };
+      if (st.togaInStall) return { label, value: "TOGA in the stall", verdict: "poor", lost: pts, ref };
       return st.thrustInStall
-        ? {
-            label,
-            value: `in the stall, at ${secs(st.thrustT)}`,
-            verdict: "fair",
-            lost: pts / 2,
-            ref,
-          }
-        : {
-            label,
-            value: `out of the stall, at ${secs(st.thrustT)}`,
-            verdict: "good",
-            lost: 0,
-            ref,
-          };
+        ? { label, value: `in the stall, at ${secs(st.thrustT)}`, verdict: "fair", lost: pts / 2, ref }
+        : { label, value: `out of the stall, at ${secs(st.thrustT)}`, verdict: "good", lost: 0, ref };
     case "path": {
       if (st.outT === null || run.crashed)
-        return {
-          label,
-          value: st.outT === null ? "still stalled" : "not recovered",
-          verdict: "poor",
-          lost: pts,
-          ref,
-        };
-      if (st.secondT !== null)
-        return {
-          label,
-          value: "stalled again",
-          verdict: "poor",
-          lost: pts,
-          ref,
-        };
+        return { label, value: st.outT === null ? "still stalled" : "not recovered", verdict: "poor", lost: pts, ref };
+      if (st.secondT !== null) return { label, value: "stalled again", verdict: "poor", lost: pts, ref };
       const value = `${st.maxNzOut.toFixed(1)} g at most`;
       return st.maxNzOut > STALL_NZ_GOOD
         ? { label, value, verdict: "fair", lost: pts / 2, ref }
@@ -687,13 +715,7 @@ function stallItem(sp: ItemSpec, run: FailureRun, st: StallRun): ReportItem | nu
       if (!run.onsetConfig || run.onsetConfig.flapsLever > 0)
         return { label, value: "not clean", verdict: "info", lost: 0, ref };
       if (st.flap1T === null || st.outT === null)
-        return {
-          label,
-          value: "not selected",
-          verdict: "poor",
-          lost: pts,
-          ref,
-        };
+        return { label, value: "not selected", verdict: "poor", lost: pts, ref };
       const after = Math.max(0, st.flap1T - st.outT);
       return {
         label,
@@ -728,21 +750,9 @@ function stallReport(run: FailureRun, st: StallRun): FailureReport {
       STALL_LOST_POINTS,
     ),
   });
-  if (st.stalledS > 0)
-    items.push({
-      label: "Stalled",
-      value: `for ${secs(st.stalledS)}`,
-      verdict: "info",
-      lost: 0,
-    });
+  if (st.stalledS > 0) items.push({ label: "Stalled", value: `for ${secs(st.stalledS)}`, verdict: "info", lost: 0 });
   const crashed = run.crashed;
-  if (crashed)
-    items.push({
-      label: "Ground contact",
-      value: "flown into the ground",
-      verdict: "poor",
-      lost: 100,
-    });
+  if (crashed) items.push({ label: "Ground contact", value: "flown into the ground", verdict: "poor", lost: 100 });
   const score = scoreOf(items, crashed);
   return {
     failure: "STALL",
