@@ -5,8 +5,10 @@ import { useRouter } from "expo-router";
 import { bestByFailure } from "@/components/flightgame/failures/history";
 import { failureHistoryStore } from "@/components/flightgame/failures/historyStore";
 import { HOME, SPACING } from "@/components/flightgame/theme";
-import { Card, Row, SectionLabel } from "@/components/tester/Cards";
+import { ActionCard, Card, Row, SectionLabel } from "@/components/tester/Cards";
 import Sheet, { DoneButton } from "@/components/tester/Sheet";
+import { TONE } from "@/components/flashcards/look";
+import { MEMORY_CARDS, stepCount } from "@/data/memoryitems";
 import { DRILLS } from "@/sim/failures/catalog";
 import { FAILURE_IDS, type FailureId } from "@/sim/failures/types";
 
@@ -30,6 +32,14 @@ export default function MemoryItemsScreen() {
           The warning comes on the approach: act from memory with the cockpit&apos;s controls and tap the callout. The
           debrief times each item against the QRH.
         </Text>
+        {/* Review first, or after a drill (8 Dec 2026, the user): every
+            memory item as a flashcard, the items in their order. */}
+        <ActionCard
+          icon="style"
+          title="Flashcards"
+          detail={`Every memory item, step by step · ${MEMORY_CARDS.length} cards`}
+          onPress={() => router.push("/flashcards")}
+        />
         <SectionLabel>Approach and landing</SectionLabel>
         <Card>
           {FAILURE_IDS.map((id, i) => {
@@ -52,6 +62,20 @@ export default function MemoryItemsScreen() {
         <Text style={styles.note}>
           Unannounced: turn on Surprise failure in Setup, and one of these may come on any approach, or none.
         </Text>
+        <SectionLabel>Review a procedure</SectionLabel>
+        <Card>
+          {MEMORY_CARDS.map((c, i) => (
+            <Row
+              key={c.id}
+              first={i === 0}
+              icon={TONE[c.tone].icon}
+              tint={TONE[c.tone].tint}
+              title={c.title}
+              detail={`${stepCount(c)} items · ${c.phase}`}
+              onPress={() => router.push({ pathname: "/flashcards", params: { card: c.id } })}
+            />
+          ))}
+        </Card>
       </Sheet>
     </View>
   );
