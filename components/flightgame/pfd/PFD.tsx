@@ -89,6 +89,10 @@ export type PFDData = {
   // WINDSHEAR, and the predictive system's W/S AHEAD, red or amber.
   windshear?: boolean;
   wsAhead?: "RED" | "AMBER" | null;
+  // The EGPWS's terrain look-ahead (sim/failures/terrain.ts): PULL UP in
+  // red on its warning, TERRAIN AHEAD in amber on its caution (the game's
+  // estimate of where; the A320's glareshield has its own PULL UP light).
+  terrain?: "CAUTION" | "WARNING" | null;
   // A TCAS RA's sectors on the vertical speed scale (sim/world/traffic.ts).
   raSectors?: { red: [number, number]; green: [number, number] } | null;
 };
@@ -322,6 +326,12 @@ export default function PFD({ width, height, data, live, ls = true, leverMct = A
               left, the predictive one in its middle. */}
           {data.windshear ? (
             <PfdMessage k={k} text="WINDSHEAR" color={COLORS.red} />
+          ) : data.terrain ? (
+            <PfdMessage
+              k={k}
+              text={data.terrain === "WARNING" ? "PULL UP" : "TERRAIN AHEAD"}
+              color={data.terrain === "WARNING" ? COLORS.red : COLORS.amber}
+            />
           ) : (
             data.wsAhead && (
               <Txt

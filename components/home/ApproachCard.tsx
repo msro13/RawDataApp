@@ -1,18 +1,16 @@
-// Home's main card, in the look of Flighty's Passport (theme.ts
-// HOME_CARD.approach; decided 18 Nov 2026, the user): what the next
-// approach is in words, drawn from the side on an inset instrument
-// (profileView.ts), and the buttons that fly it. With a setup saved it is
-// the last approach, flown again in one tap; before the first, Setup's
-// defaults (3 NM straight in, calm, clear), flown at once with "Fly now"
-// (decided 18 Nov 2026, the user), or Setup.
+// Home's approach card, in the look of Flighty's Passport (theme.ts
+// HOME_CARD.approach; decided 18 Nov 2026, the user): "Create your
+// approach", what Setup chooses, the last approach drawn from the side on
+// an inset instrument (profileView.ts; before the first, Setup's defaults,
+// 3 NM straight in), and one button, Setup (8 Dec 2026, the user, on a
+// screenshot: the words, and Fly it again gone).
 import React, { useState } from "react";
 import { StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
 
 import { alpha, COLORS, HOME_CARD, PFD_FONT, PFD_FONT_BOLD, SPACING } from "@/components/flightgame/theme";
 import { DEFAULT_CHOICES, type SetupChoices } from "@/components/flightgame/setup/choices";
-import { RUNWAY_ID, whereShort } from "@/components/flightgame/setup/describe";
-import { ceilingText, turbulenceText } from "@/components/flightgame/setup/weather";
+import { RUNWAY_ID } from "@/components/flightgame/setup/describe";
 import { TONE_COLOUR } from "@/components/flightgame/debrief/DebriefCard";
 import { CardButton, gradientOf } from "@/components/tester/Cards";
 import type { Tone } from "@/sim/game/approach";
@@ -20,31 +18,20 @@ import { windText } from "@/sim/world/wind";
 
 import { profileView, type Pt } from "./profileView";
 
-// The line wraps only between its parts: "RVR 550 m" broke before "550"
-// or before "m" on an iPhone.
-const unbroken = (text: string) => text.replace(/ /g, "\u00A0");
-
 export default function ApproachCard({
   saved,
   last,
-  onFly,
   onSetup,
 }: {
   saved: SetupChoices | null;
   last?: { text: string; tone: Tone } | null; // how this approach went the last time it was flown
-  onFly: () => void; // the saved approach again, or the defaults
   onSetup: () => void;
 }) {
   const c = saved ?? DEFAULT_CHOICES;
   return (
     <View style={[styles.card, gradientOf(HOME_CARD.approach)]}>
-      <Text style={styles.kicker}>{saved ? "LAST APPROACH" : `A320 · ILS ${RUNWAY_ID} · FLOWN BY HAND`}</Text>
-      <Text style={styles.title}>{whereShort(c)}</Text>
-      <Text style={styles.detail}>
-        {[turbulenceText(c.turbulence), ...ceilingText(c.ceilingFt).split(", "), ...(c.surprise ? ["Surprise failure"] : [])]
-          .map(unbroken)
-          .join(" · ")}
-      </Text>
+      <Text style={styles.title}>Create your approach</Text>
+      <Text style={styles.detail}>Distance, interception angle, wind, turbulence…</Text>
       {saved && last ? (
         <View style={styles.last} accessible accessibilityLabel={`Last time: ${last.text}`}>
           <View style={[styles.lastDot, { backgroundColor: TONE_COLOUR[last.tone] }]} />
@@ -55,12 +42,6 @@ export default function ApproachCard({
       ) : null}
       <Profile choices={c} />
       <View style={styles.buttons}>
-        <CardButton
-          strong
-          icon={saved ? "flight-land" : "flight-takeoff"}
-          label={saved ? "Fly it again" : "Fly now"}
-          onPress={onFly}
-        />
         <CardButton icon="tune" label="Setup" onPress={onSetup} />
       </View>
     </View>
@@ -266,12 +247,6 @@ const styles = StyleSheet.create({
     width: 22,
     height: 22,
     transform: [{ rotate: "90deg" }], // the glyph points up: towards the runway
-  },
-  kicker: {
-    color: HOME_CARD.approach.text,
-    fontSize: 15,
-    fontWeight: "500",
-    letterSpacing: 1.2,
   },
   title: {
     color: HOME_CARD.approach.text,

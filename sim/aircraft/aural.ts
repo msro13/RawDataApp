@@ -42,7 +42,10 @@ export type WindshearPhrase = "WINDSHEAR" | "GO AROUND WINDSHEAR AHEAD" | "MONIT
 // The TCAS's voices (sim/world/traffic.ts, the TCAS drill): the TA, the
 // corrective RA, its end.
 export type TcasPhrase = "TRAFFIC TRAFFIC" | "CLIMB CLIMB" | "DESCEND DESCEND" | "CLEAR OF CONFLICT";
-export type FailurePhrase = WindshearPhrase | TcasPhrase;
+// The EGPWS's terrain look-ahead (sim/failures/terrain.ts): the caution and
+// the warning (FCOM PRO-ABN-34 p.278).
+export type EgpwsPhrase = "TERRAIN AHEAD" | "TERRAIN AHEAD PULL UP";
+export type FailurePhrase = WindshearPhrase | TcasPhrase | EgpwsPhrase;
 export type Phrase = Callout | Alert | FailurePhrase;
 export type Say = { phrase: Phrase };
 

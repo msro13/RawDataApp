@@ -9,6 +9,9 @@ import { GAME_ILS } from "../world/runways";
 import { MICROBURST_LAMBDA, MICROBURST_LAMBDA_LIGHT, microburstOnFinal } from "../world/microburst";
 import { CALM } from "../world/wind";
 import type { AthrState } from "../autoflight/types";
+import { LANDING_GAME } from "../game/landing";
+import type { BrakePlan } from "./brakes";
+import { EGPWS_START, egpwsHill } from "./terrain";
 import type { ItemSpec } from "./check";
 import type { CalloutId, FailureId, FailurePlan, TrafficPlan } from "./types";
 
@@ -25,6 +28,12 @@ export type Drill = {
   // user, for the TCAS drill; the unreliable-speed drill it was also meant
   // for is not built).
   coupled?: boolean;
+  // The drill starts as the Challenge does: at 400 ft on the glideslope,
+  // stable, the A/THR active (sim/game/landing.ts).
+  challengeStart?: boolean;
+  // The drill starts on radar vectors in cloud, AP1 in HDG and V/S, the
+  // speedbrakes out (EGPWS, sim/failures/terrain.ts).
+  vectorsStart?: boolean;
   callout: CalloutId; // the one to tap
   distractors: [CalloutId, CalloutId];
   items: ItemSpec[];
@@ -377,6 +386,187 @@ export function trafficPlanOf(r: () => number): TrafficPlan {
   };
 }
 
+// LOSS OF BRAKING (PRO-ABN-32 p.255; QRH p.65; FCTM AO-032 p.270-271), in
+// the QRH's order, which counts (the user's choice of 8 Dec 2026): each
+// item done before the one above it is out of order. The PF's callout, REV
+// MAX, the pedals released before the PM selects A/SKID & N/W STRG OFF (the
+// same force brakes harder in alternate), the pedals pressed with care, at
+// most 1,000 PSI, and, if still no braking, the parking brake in short
+// successive applications. Then the stop: the tyres, the time and the
+// runway left (sim/failures/brakes.ts). The points and the bands are the
+// game's estimates.
+const LOSS_OF_BRAKING_ITEMS: ItemSpec[] = [
+  {
+    id: "callout",
+    item: "Callout",
+    value: "LOSS OF BRAKING",
+    actor: "PF",
+    ref: "PRO-NOR-SOP-90 p.583; FCTM AO-032 p.271",
+    kind: "reach",
+    expect: { event: "callout:LOSS_OF_BRAKING" },
+    goodS: 4,
+    fairS: 8,
+    points: 10,
+  },
+  {
+    id: "rev",
+    item: "REV",
+    value: "MAX",
+    actor: "PF",
+    ref: "PRO-ABN-32 p.255; QRH p.65",
+    kind: "measure",
+    goodS: 3,
+    fairS: 6,
+    points: 15,
+  },
+  {
+    id: "release",
+    item: "BRAKE PEDALS",
+    value: "RELEASE",
+    actor: "PF",
+    ref: "PRO-ABN-32 p.255; QRH p.65; FCTM AO-032 p.271",
+    kind: "measure",
+    points: 10,
+  },
+  {
+    id: "askid",
+    item: "A/SKID & N/W STRG",
+    value: "OFF",
+    actor: "PM",
+    ref: "PRO-ABN-32 p.255; QRH p.65; FCTM AO-032 p.271",
+    kind: "measure",
+    goodS: 5,
+    fairS: 10,
+    points: 20,
+  },
+  {
+    id: "press",
+    item: "BRAKE PEDALS",
+    value: "PRESS",
+    actor: "PF",
+    ref: "PRO-ABN-32 p.255; QRH p.65",
+    kind: "measure",
+    goodS: 3,
+    fairS: 6,
+    points: 10,
+  },
+  {
+    id: "maxPsi",
+    item: "MAX BRK PR",
+    value: "1000 PSI",
+    actor: "PF",
+    ref: "PRO-ABN-32 p.255; QRH p.65; FCTM AO-032 p.271",
+    kind: "measure",
+    points: 20,
+  },
+  {
+    id: "park",
+    item: "PARKING BRAKE",
+    value: "SHORT AND SUCCESSIVE APPLICATIONS",
+    actor: "PF",
+    ref: "PRO-ABN-32 p.255; QRH p.65",
+    kind: "measure",
+    points: 15,
+  },
+];
+
+// EGPWS ALERTS, the warning TERRAIN AHEAD, PULL UP (PRO-ABN-34 p.278;
+// QRH p.78): rows 2-6 at once, from memory, in cloud without diagnosis;
+// the callout PULL UP TOGA (PRO-NOR-SOP-90 p.583); the full back stick held
+// until the warning stops (FCTM OP-020 p.44). Only the escape (the user's
+// choice of 8 Dec 2026): the debrief comes once the path is safe, before
+// the pitch is lowered and the aircraft cleaned up. The times and points
+// are the game's estimates.
+const EGPWS_ITEMS: ItemSpec[] = [
+  {
+    id: "callout",
+    item: "Callout",
+    value: "PULL UP TOGA",
+    actor: "PF",
+    ref: "PRO-NOR-SOP-90 p.583",
+    kind: "reach",
+    expect: { event: "callout:PULL_UP_TOGA" },
+    goodS: 3,
+    fairS: 6,
+    points: 10,
+  },
+  {
+    id: "ap",
+    item: "AP",
+    value: "OFF",
+    actor: "PF",
+    ref: "PRO-ABN-34 p.278; QRH p.78",
+    kind: "reach",
+    applies: { var: "ap", op: "==", value: true },
+    expect: { var: "ap", op: "==", value: false },
+    goodS: 2,
+    fairS: 4,
+    points: 15,
+  },
+  {
+    id: "pitch",
+    item: "PITCH",
+    value: "PULL UP (FULL BACKSTICK)",
+    actor: "PF",
+    ref: "PRO-ABN-34 p.278; QRH p.78; FCTM OP-020 p.44",
+    kind: "reach",
+    expect: { var: "stickY", op: ">=", value: 0.9 },
+    goodS: 2,
+    fairS: 4,
+    points: 20,
+  },
+  {
+    id: "hold",
+    item: "FULL BACKSTICK",
+    value: "MAINTAIN",
+    actor: "PF",
+    ref: "PRO-ABN-34 p.278; QRH p.78",
+    kind: "measure",
+    points: 10,
+  },
+  {
+    id: "toga",
+    item: "THRUST LEVERS",
+    value: "TOGA",
+    actor: "PF",
+    ref: "PRO-ABN-34 p.278; QRH p.78",
+    kind: "reach",
+    expect: { var: "toga", op: "==", value: true },
+    goodS: 2,
+    fairS: 4,
+    points: 20,
+  },
+  {
+    id: "speedbrakes",
+    item: "SPEED BRAKES lever",
+    value: "CHECK RETRACTED",
+    actor: "PF",
+    ref: "PRO-ABN-34 p.278; QRH p.78",
+    kind: "reach",
+    applies: { var: "speedbrakeLever", op: ">", value: 0.05 },
+    expect: { var: "speedbrakeLever", op: "<=", value: 0.05 },
+    goodS: 3,
+    fairS: 6,
+    points: 10,
+  },
+  {
+    id: "bank",
+    item: "BANK",
+    value: "WINGS LEVEL",
+    actor: "PF",
+    ref: "PRO-ABN-34 p.278; QRH p.78",
+    kind: "measure",
+    points: 5,
+  },
+];
+
+// The share of LOSS OF BRAKING runs whose alternate braking works once
+// A/SKID & N/W STRG is off (the others need the parking brake).
+export const ALTERNATE_WORKS = 0.7;
+export const brakePlanOf = (r: () => number, alternate?: boolean): BrakePlan => ({
+  alternate: alternate ?? r() < ALTERNATE_WORKS,
+});
+
 export const DRILLS: Record<FailureId, Drill> = {
   WINDSHEAR: {
     id: "WINDSHEAR",
@@ -415,6 +605,32 @@ export const DRILLS: Record<FailureId, Drill> = {
     distractors: ["GO_AROUND_FLAPS", "PULL_UP_TOGA"],
     items: TCAS_ITEMS,
   },
+  EGPWS: {
+    id: "EGPWS",
+    title: "EGPWS: TERRAIN AHEAD, PULL UP",
+    situation: "Radar vectors in cloud, descending to a wrong altitude: a hill ahead",
+    ref: "FCOM PRO-ABN-34 p.278 · QRH 34.05A",
+    start: EGPWS_START,
+    ceilingFt: 400,
+    coreNm: 0,
+    vectorsStart: true,
+    callout: "PULL_UP_TOGA",
+    distractors: ["WINDSHEAR_TOGA", "GO_AROUND_FLAPS"],
+    items: EGPWS_ITEMS,
+  },
+  LOSS_OF_BRAKING: {
+    id: "LOSS_OF_BRAKING",
+    title: "LOSS OF BRAKING",
+    situation: "From 400 ft, stable: after the touchdown the brakes do nothing",
+    ref: "FCOM PRO-ABN-32 p.255 · QRH 32.01A",
+    start: LANDING_GAME,
+    ceilingFt: null,
+    coreNm: 0,
+    challengeStart: true,
+    callout: "LOSS_OF_BRAKING",
+    distractors: ["NO_DECEL", "GO_AROUND_FLAPS"],
+    items: LOSS_OF_BRAKING_ITEMS,
+  },
 };
 
 // The plan for a drill. W/S AHEAD draws from the seed whether the caution
@@ -422,15 +638,29 @@ export const DRILLS: Record<FailureId, Drill> = {
 // without a seed, or with `escalates`, it is as given (the tests).
 export function drillPlan(
   id: FailureId,
-  o: { seed?: number; escalates?: boolean } = {},
+  o: { seed?: number; escalates?: boolean; alternate?: boolean } = {},
   ils: RunwayILS = GAME_ILS
 ): FailurePlan {
   const d = DRILLS[id];
   const seed = o.seed ?? 0;
+  if (id === "LOSS_OF_BRAKING") return brakingPlan(seed, brakePlanOf(rng(seed), o.alternate));
+  if (id === "EGPWS") {
+    return { id, seed, microburst: null, predictive: false, escalates: true, traffic: null, hill: egpwsHill() };
+  }
   if (id === "TCAS_RA") return { id, seed, microburst: null, predictive: false, escalates: true, traffic: trafficPlanOf(rng(seed)) };
   const escalates = id !== "WS_AHEAD" || (o.escalates ?? (o.seed === undefined || rng(seed)() < WS_AHEAD_ESCALATES));
   return planOf(id, seed, d.coreNm, escalates, ils);
 }
+
+const brakingPlan = (seed: number, brakes: BrakePlan): FailurePlan => ({
+  id: "LOSS_OF_BRAKING",
+  seed,
+  microburst: null,
+  predictive: false,
+  escalates: true,
+  traffic: null,
+  brakes,
+});
 
 const planOf = (id: FailureId, seed: number, coreNm: number, escalates: boolean, ils: RunwayILS): FailurePlan => ({
   id,
@@ -478,8 +708,10 @@ export function surprisePlan(start: GameStart, seed: number, ils: RunwayILS = GA
   // where it joins the localizer (an intercept joins closer in than its
   // start; until 1 Dec 2026 the start's distance was taken).
   if (gameStartPlan(start).joinNm >= TCAS_CPA_NM[1] + TCAS_LEAD_NM) fits.push("TCAS_RA");
-  if (fits.length === 0) return null;
+  // LOSS OF BRAKING comes on any landing.
+  fits.push("LOSS_OF_BRAKING");
   const id = fits[Math.floor(r() * fits.length)];
+  if (id === "LOSS_OF_BRAKING") return brakingPlan(seed, brakePlanOf(r));
   if (id === "TCAS_RA") return { id, seed, microburst: null, predictive: false, escalates: true, traffic: trafficPlanOf(r) };
   const escalates = id !== "WS_AHEAD" || r() < WS_AHEAD_ESCALATES;
   return planOf(id, seed, coreNm, escalates, ils);

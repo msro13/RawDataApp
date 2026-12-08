@@ -384,6 +384,12 @@ describe("surprise failures", () => {
       const a = surprisePlan(start, seed);
       assert.deepEqual(a, surprisePlan(start, seed));
       if (!a) continue;
+      // LOSS OF BRAKING fits any landing.
+      if (a.id === "LOSS_OF_BRAKING") {
+        assert.equal(a.microburst, null);
+        assert.ok(a.brakes);
+        continue;
+      }
       if (a.id === "TCAS_RA") {
         // The TCAS drill's meeting point, with room to join the final first.
         assert.equal(a.microburst, null);
@@ -396,13 +402,16 @@ describe("surprise failures", () => {
       assert.equal(a.predictive, a.id === "WS_AHEAD");
     }
   });
-  it("leave some approaches without a failure, and none on a short final", () => {
+  it("leave some approaches without a failure, and only a loss of braking on a short final", () => {
     const plans = Array.from({ length: 400 }, (_, k) => surprisePlan({ distNm: 10, angleDeg: 0, side: "R" }, k + 1));
     const none = plans.filter((p) => p === null).length / plans.length;
     assert.ok(none > 0.15 && none < 0.35, `${none}`);
     assert.ok(plans.some((p) => p?.id === "WINDSHEAR") && plans.some((p) => p?.id === "WS_AHEAD"));
     assert.ok(plans.some((p) => p?.id === "TCAS_RA"));
-    assert.equal(surprisePlan({ distNm: 2, angleDeg: 0, side: "R" }, 3), null);
+    for (let seed = 1; seed <= 50; seed++) {
+      const p = surprisePlan({ distNm: 2, angleDeg: 0, side: "R" }, seed);
+      assert.ok(p === null || p.id === "LOSS_OF_BRAKING", `seed ${seed}: ${p?.id}`);
+    }
   });
   it("draw from a seeded generator", () => {
     const a = rng(42);

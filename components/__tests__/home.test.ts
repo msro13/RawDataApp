@@ -21,8 +21,8 @@ describe("Home's approach profile", () => {
     assert.ok(profileFt(2) < 700);
   });
 
-  it("flies level to the glideslope from far out, then down to the threshold", () => {
-    const v = profileView({ dist: 12, ceilingFt: null }, W, H);
+  it("flies level to the glideslope, then down to the threshold", () => {
+    const v = profileView({ dist: 6, angle: 60, ceilingFt: null }, W, H);
     assert.equal(v.path.length, 3);
     assert.equal(v.path[0].y, v.path[1].y);
     assert.ok(v.path[0].x < v.path[1].x && v.path[1].x < v.path[2].x);
@@ -32,13 +32,28 @@ describe("Home's approach profile", () => {
     assert.equal(v.cloudY, null);
   });
 
-  it("draws the altitude lines every 1,000 ft, the 3,000 ft one under the level flight", () => {
+  it("spans 8 NM, 4 NM to the middle, so a 2 NM final takes a quarter of it (8 Dec 2026, the user)", () => {
+    const v = profileView({ dist: 2, ceilingFt: null }, W, H);
+    const w = W - PAD.left - PAD.right;
+    assert.deepEqual(v.ticks.map((t) => t.nm), [2, 4, 6, 8]);
+    assert.ok(Math.abs(v.ticks[1].x - (PAD.left + w / 2)) < 1e-9);
+    assert.ok(Math.abs(v.thresholdX - v.aircraft.x - w / 4) < 1e-9);
+  });
+
+  it("starts an approach from beyond 8 NM at the picture's edge, on the glideslope", () => {
+    const v = profileView({ dist: 15, ceilingFt: null }, W, H);
+    assert.equal(v.aircraft.x, PAD.left);
+    assert.equal(v.path.length, 2);
+    assert.ok(Math.abs(v.aircraft.y - (PAD.top + (H - PAD.top - PAD.bottom) * (1 - profileFt(8) / 3500))) < 1e-9);
+  });
+
+  it("draws the altitude lines every 1,000 ft, the 3,000 ft one at or over the start", () => {
     const v = profileView({ dist: 12, ceilingFt: null }, W, H);
     assert.deepEqual(v.levels.map((l) => l.ft), [1000, 2000, 3000]);
     const ys = v.levels.map((l) => l.y);
     assert.ok(ys[0] < v.groundY && ys[0] > ys[1] && ys[1] > ys[2] && ys[2] >= PAD.top);
     assert.ok(Math.abs(ys[1] - ys[0] - (ys[2] - ys[1])) < 1e-9); // evenly spaced
-    assert.ok(Math.abs(ys[2] - v.path[0].y) < 1e-6);
+    assert.ok(ys[2] <= v.path[0].y); // 8 NM out on the glideslope is under 3,000 ft
     assert.ok(ys[2] - 16 > 30); // its label clears the header's line
   });
 
