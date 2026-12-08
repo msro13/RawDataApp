@@ -79,6 +79,10 @@ export type Inputs = {
   // The A/THR was disconnected this step (instinctive pushbutton or the
   // FCU's A/THR): cancels TOGA LK on profiles with togaLkClearByAthrOff.
   athrOff?: boolean;
+  // The flight controls' law: alternate (a failure: the STALL RECOVERY
+  // drill) takes away α-prot, α-floor and the pitch-attitude protection,
+  // and lets the aircraft stall (the profile's StallSpec). Absent: normal.
+  law?: "ALTERNATE";
 };
 
 // Where the aircraft is flying: the ground elevation under it (runway or
@@ -100,6 +104,21 @@ const lag = (v: number, target: number, tau: number, dt: number) =>
 
 const TWO_PI = Math.PI * 2;
 const wrap2pi = (x: number) => ((x % TWO_PI) + TWO_PI) % TWO_PI;
+
+// The lift coefficient at an α: linear up to the stall's CL, then falling
+// with the degrees beyond it (StallSpec), to its floor.
+export function liftCoefficient(p: AircraftProfile, ae: Aero, alpha: number): number {
+  const CL = (alpha - ae.alpha0) * ae.cla;
+  const st = p.stall;
+  if (!st || CL <= ae.clStall) return CL;
+  const excessDeg = (alpha - ae.alpha0 - ae.clStall / ae.cla) * R2D;
+  return ae.clStall * Math.max(st.liftFloor, 1 - st.liftLossPerDeg * excessDeg);
+}
+
+// The degrees of α beyond the stall's (0 below it).
+export function stallExcessDeg(ae: Aero, alpha: number): number {
+  return Math.max(0, (alpha - ae.alpha0 - ae.clStall / ae.cla) * R2D);
+}
 
 // The gear in the air: shock absorbers extended, nothing on the ground.
 const AIRBORNE_GEAR: GearState = {
@@ -238,6 +257,7 @@ type PitchRateInputs = {
   holdPath: boolean; // neutral stick holds the path (bank within 33°)
   path: number; // flight path over the ground (the air path in still air)
   thetaMaxDeg: number;
+  altLaw: boolean; // alternate law: no attitude protection, α free to stall
   dt: number;
 };
 
@@ -257,12 +277,15 @@ function pitchRateLaw(
   const g = PHYS.g;
   const theta = s.gamma + s.alpha;
   const q0 = s.pitchRate ?? 0;
-  const nz = ((s.alpha - ae.alpha0) * ae.cla * qS) / W;
+  const nz = c.altLaw ? (liftCoefficient(p, ae, s.alpha) * qS) / W : ((s.alpha - ae.alpha0) * ae.cla * qS) / W;
   const gammaDot = (g * (nz * Math.cos(c.phi) - Math.cos(s.gamma))) / v;
-  // α for a load factor, never beyond α-max. At a constant load factor it
+  // α for a load factor, never beyond α-max (normal law). At a constant load factor it
   // moves against the dynamic pressure, whose relative rate is qsTrend.
+  // In alternate law no α-max: the α that would give it, past the stall
+  // too, as deep as the elevator goes.
+  const clCap = c.altLaw && p.stall ? (lim.alphaStall + p.stall.maxExcessDeg * D2R - ae.alpha0) * ae.cla : lim.clMax;
   const alphaFor = (n: number) =>
-    ae.alpha0 + Math.min((n * W) / Math.max(qS, 1), lim.clMax) / ae.cla;
+    ae.alpha0 + Math.min((n * W) / Math.max(qS, 1), clCap) / ae.cla;
   const qsTrend = (2 * s.vDot) / v;
   const alphaRef = alphaFor(c.nRef);
   // How fast the 1 g α moves, with the speed and with the bank (the turn
@@ -333,16 +356,25 @@ function pitchRateLaw(
   // limits (α-max at most). A limit owns the path while it acts.
   const qPerDeg = (g * p.thetaProtGPerDeg) / v;
   const thetaPDeg = thetaP * R2D;
+  // In alternate law the load factor's limits stay, the attitude's go.
   const qLimited = clamp(
-    clamp(
-      qCmd,
-      qPerDeg * (p.thetaMin * R2D - thetaPDeg),
-      qPerDeg * (c.thetaMaxDeg - thetaPDeg)
-    ),
+    c.altLaw
+      ? qCmd
+      : clamp(qCmd, qPerDeg * (p.thetaMin * R2D - thetaPDeg), qPerDeg * (c.thetaMaxDeg - thetaPDeg)),
     toAlpha(alphaFor(ae.nzMin)),
     toAlpha(alphaFor(ae.nzMax))
   );
   if (qLimited !== qCmd) gammaRef = thetaP - alphaRef - windPath;
+  if (c.altLaw) {
+    // Past the stall the nose drops at the pitch break's rate, against
+    // the law's order; the elevator holds it no deeper than maxExcessDeg.
+    const st = p.stall;
+    const excessDeg = stallExcessDeg(ae, s.alpha);
+    const brk = st && excessDeg > 0 ? st.breakDegS * D2R * Math.min(1, excessDeg / st.breakRampDeg) : 0;
+    const deepest = st ? lim.alphaStall + st.maxExcessDeg * D2R : lim.alphaMax;
+    const qAlt = Math.min(lag(q0, qLimited - brk, law.tauQ, c.dt), (s.gamma + deepest - theta) / c.dt);
+    return { pitchRate: qAlt, theta: theta + qAlt * c.dt, gammaRef };
+  }
   // α never beyond α-max in normal law, whatever the lag left over.
   const q = Math.min(
     lag(q0, qLimited, law.tauQ, c.dt),
@@ -428,7 +460,8 @@ function airStep(
   // The pitch-rate law measures the push on the stick itself, not on its
   // geared command: the FCOM's "more than 8° forward" is half its travel.
   const exitStick = law ? stickPos.stickY : stickY;
-  let alphaProt = s.alphaProt || s.alpha > lim.alphaProt;
+  const altLaw = i.law === "ALTERNATE";
+  let alphaProt = !altLaw && (s.alphaProt || s.alpha > lim.alphaProt);
   let protExitTimer = alphaProt && stickY < 0 ? s.protExitTimer + dt : 0;
   if (
     alphaProt &&
@@ -443,7 +476,7 @@ function airStep(
   let thrustLock = s.thrustLock;
   let thrustLockLever = s.thrustLockLever;
   const floorArmed =
-    mach < p.floorMaxMach && raFt > p.floorMinAltFt;
+    !altLaw && mach < p.floorMaxMach && raFt > p.floorMinAltFt;
   if (floorArmed && s.alpha > lim.alphaFloor) {
     if (thrustLock !== "A.FLOOR") thrustLockLever = lever;
     thrustLock = "A.FLOOR";
@@ -581,6 +614,7 @@ function airStep(
       holdPath: Math.abs(phi) <= p.phiHold + 0.5 * D2R,
       path: flightPathAngle(s),
       thetaMaxDeg,
+      altLaw,
       dt,
     });
     pitchRate = pitch.pitchRate;
@@ -651,7 +685,7 @@ function airStep(
     (s.speedBrakes
       ? overspeedKt > 2 && !alphaProt
       : !alphaProt && (overspeedKt > 10 || (overspeedKt > 5 && vDotKt > 0)));
-  const CL = (alpha - ae.alpha0) * cla;
+  const CL = altLaw ? liftCoefficient(p, ae, alpha) : (alpha - ae.alpha0) * cla;
   // Ground effect (profiles with a gear model): more lift at the same α and
   // less induced drag in the last few feet.
   const ge = lg ? groundEffect(lg, altitude - env.groundElevM, cla, ae.k) : null;
@@ -659,7 +693,8 @@ function airStep(
   const CD =
     ae.CD0 +
     (ge ? ae.k * CL * CL * ge.inducedDrag : ae.k * CL * CL) +
-    (speedBrakes ? p.speedBrakeCD ?? 0 : 0);
+    (speedBrakes ? p.speedBrakeCD ?? 0 : 0) +
+    (altLaw && p.stall ? p.stall.dragPerDeg * stallExcessDeg(ae, alpha) : 0);
   const D = CD * qS;
 
   // A change of wind: the aircraft's inertia keeps its velocity over the

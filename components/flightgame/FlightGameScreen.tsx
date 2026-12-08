@@ -78,7 +78,7 @@ import {
 import { lerpLive, unwrapDeg, type PfdLive } from "@/components/flightgame/pfd/live";
 import PFD, { PFD_SILL, pfdFrame, type PFDData } from "@/components/flightgame/pfd/PFD";
 import { useGameLoop } from "@/components/flightgame/useGameLoop";
-import { detent, gearFeel } from "@/components/flightgame/haptics";
+import { BUFFET_TAP_MS, buffetFeel, detent, gearFeel } from "@/components/flightgame/haptics";
 import { DebriefOverlay } from "@/components/flightgame/debrief/DebriefCard";
 import { logApproach } from "@/components/flightgame/debrief/logStore";
 import type { LandingKind } from "@/components/flightgame/landing/history";
@@ -127,6 +127,7 @@ import type { Command } from "@/sim/content/schema";
 import { failureReport, type FailureReport } from "@/sim/failures/assess";
 import { DRILLS, drillPlan, surprisePlan } from "@/sim/failures/catalog";
 import { failureAlerted, failureInit, type FailureRun } from "@/sim/failures/engine";
+import { stallAutoflight, stallBuffet, stallStartState } from "@/sim/failures/stall";
 import { egpwsAutoflight, egpwsStartState, type TerrainAlert } from "@/sim/failures/terrain";
 import { isFailureId, type CalloutId, type WsAhead } from "@/sim/failures/types";
 import { pwsPlot } from "@/sim/failures/windshear";
@@ -461,16 +462,21 @@ export default function FlightGameScreen() {
   // A drill that starts on radar vectors (EGPWS): in cloud, AP1 in HDG and
   // V/S toward a wrong altitude, the speedbrakes out, a hill ahead.
   const vectors = drillId !== null && DRILLS[drillId].vectorsStart === true;
+  // A drill that starts slow at idle in alternate law (STALL RECOVERY): in
+  // cloud, the AP, the FDs and the A/THR off, in a turn, the speedbrakes out.
+  const stall = drillId !== null && DRILLS[drillId].stallStart === true;
   const startState = useCallback(
     () =>
       challengeStart
         ? landingGameStart(AIRCRAFT)
-        : vectors
-          ? egpwsStartState()
-          : coupled && start
-            ? gameCoupledStart(start)
-            : flightGameStart(start),
-    [challengeStart, vectors, coupled, start]
+        : stall
+          ? stallStartState()
+          : vectors
+            ? egpwsStartState()
+            : coupled && start
+              ? gameCoupledStart(start)
+              : flightGameStart(start),
+    [challengeStart, stall, vectors, coupled, start]
   );
   // What Statistics calls this flight's landing (landing/history.ts).
   const historyLabel = useMemo((): { kind: LandingKind; title: string; detail: string } => {
@@ -504,12 +510,14 @@ export default function FlightGameScreen() {
     () =>
       challengeStart
         ? landingGameAutoflight()
-        : vectors
-          ? egpwsAutoflight()
-          : coupled && start
-            ? gameCoupledAutoflight(start)
-            : gameAutoflight(start),
-    [challengeStart, vectors, coupled, start]
+        : stall
+          ? stallAutoflight()
+          : vectors
+            ? egpwsAutoflight()
+            : coupled && start
+              ? gameCoupledAutoflight(start)
+              : gameAutoflight(start),
+    [challengeStart, stall, vectors, coupled, start]
   );
   // The landing game: the first time, how to land, until Start; the
   // countdown (3, 2, 1, then 0 for GO; null when done), the touchdown's
@@ -691,6 +699,7 @@ export default function FlightGameScreen() {
   const [ndMode, setNdMode] = useState<NdMode>("ARC");
   const [ndRange, setNdRange] = useState(ND_DEFAULT_RANGE);
   const thrustRef = useRef<number>(first.thrustCmd);
+  const buffetTapRef = useRef(-Infinity); // the game's time of the last buffet tap
   const rudderRef = useRef(0); // the pedals, −1..1, right +
   // A LOSS OF BRAKING's brake controls (sim/failures/brakes.ts): the toe
   // brakes, 0..1; A/SKID & N/W STRG; the parking brake, on while held. The
@@ -886,6 +895,12 @@ export default function FlightGameScreen() {
       timeRef.current += dt;
       // The wheels meeting the runway, felt: harder landings, stronger.
       gearFeel(before, stateRef.current, dt);
+      // The stall's buffet, felt (alternate law, past the warning's α).
+      const buffet = stallBuffet(AIRCRAFT, stateRef.current);
+      if (buffet > 0 && timeRef.current - buffetTapRef.current >= BUFFET_TAP_MS / 1000) {
+        buffetTapRef.current = timeRef.current;
+        buffetFeel(buffet);
+      }
       // A failure: its messages, its voices, the callout chips and, at its
       // end, the debrief (scored and kept for Statistics); the simulation
       // stops there, as in the Challenge.
@@ -1571,6 +1586,7 @@ export default function FlightGameScreen() {
       live={live}
       leverMct={AIRCRAFT.leverMct}
       compactFma
+      altLaw={stall}
     />
   );
   // The ND, its EFIS knobs under it (room for its knobs at a size to turn:

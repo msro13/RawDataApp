@@ -85,6 +85,9 @@ export interface AircraftProfile {
   // C*-like pitch law with the attitude as a state (A320). Absent: the
   // load-factor law above, α lagging its target (the A350 game's).
   pitchRateLaw?: PitchRateLawSpec;
+  // The aerodynamic stall (A320); absent, the lift stays linear (the A350
+  // game's).
+  stall?: StallSpec;
 
   // High angle-of-attack protection, as fractions of CL (clean values)
   clAlphaMaxFrac: number;
@@ -293,6 +296,22 @@ export interface PitchRateLawSpec {
   // Pitch gearing after the dead band, as stickExpo (0 = linear); the
   // touch sidestick maps the thumb linearly, so this is its only curve.
   stickExpo: number;
+}
+
+// The aerodynamic stall, past the stall's α (the clean or the
+// configuration's CLmax): the lift falls with the α beyond it, down to a
+// floor; the drag rises; the nose drops at a pitch-break rate the pitch law
+// can hold back only so far, and no further than maxExcessDeg past the
+// stall (the elevator's authority). Only alternate law reaches it (normal
+// law stops at α-max, below it). The game's estimates (STALL RECOVERY drill,
+// 8 Dec 2026): no published figures for the A320's post-stall lift.
+export interface StallSpec {
+  liftLossPerDeg: number; // share of the stall's CL lost per degree beyond it
+  liftFloor: number; // the least share left
+  dragPerDeg: number; // CD added per degree beyond
+  breakDegS: number; // the pitch break's nose-down rate, fully developed
+  breakRampDeg: number; // degrees beyond the stall for it to develop
+  maxExcessDeg: number; // the deepest stall the elevator can hold
 }
 
 // Flare law (A320 ELAC): descending through memAltFt radio height the pitch

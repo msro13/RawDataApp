@@ -12,6 +12,7 @@ import type { AthrState } from "../autoflight/types";
 import { LANDING_GAME } from "../game/landing";
 import type { BrakePlan } from "./brakes";
 import { EGPWS_START, egpwsHill } from "./terrain";
+import { STALL_START } from "./stall";
 import type { ItemSpec } from "./check";
 import type { CalloutId, FailureId, FailurePlan, TrafficPlan } from "./types";
 
@@ -34,6 +35,9 @@ export type Drill = {
   // The drill starts on radar vectors in cloud, AP1 in HDG and V/S, the
   // speedbrakes out (EGPWS, sim/failures/terrain.ts).
   vectorsStart?: boolean;
+  // The drill starts slow at idle in alternate law, the AP, the FDs and
+  // the A/THR off (STALL RECOVERY, sim/failures/stall.ts).
+  stallStart?: boolean;
   callout: CalloutId; // the one to tap
   distractors: [CalloutId, CalloutId];
   items: ItemSpec[];
@@ -560,6 +564,93 @@ const EGPWS_ITEMS: ItemSpec[] = [
   },
 ];
 
+// STALL RECOVERY (PRO-ABN-10 p.54; QRH p.109; FCTM AO-020 p.246), all of
+// it from memory: the PF's callout, then the items in the QRH's order.
+// The thrust, the flight path and FLAP 1 are judged on what the run
+// measured (assess.ts): the thrust only once out of the stall and not
+// straight to TOGA, the path without a second stall, FLAP 1 once out
+// (clean, below FL200).
+const STALL_REF = "PRO-ABN-10 p.54; QRH p.109";
+const STALL_ITEMS: ItemSpec[] = [
+  {
+    id: "callout",
+    item: "Callout",
+    value: "STALL, I HAVE CONTROL",
+    actor: "PF",
+    ref: "PRO-NOR-SOP-90 p.583",
+    kind: "reach",
+    expect: { event: "callout:STALL_I_HAVE_CONTROL" },
+    goodS: 3,
+    fairS: 6,
+    points: 10,
+  },
+  {
+    id: "nose",
+    item: "NOSE DOWN PITCH CONTROL",
+    value: "APPLY",
+    actor: "PF",
+    ref: `${STALL_REF}; FCTM AO-020 p.246`,
+    kind: "reach",
+    expect: { var: "stickY", op: "<=", value: -0.3 },
+    goodS: 2,
+    fairS: 4,
+    points: 20,
+  },
+  {
+    id: "bank",
+    item: "BANK",
+    value: "WINGS LEVEL",
+    actor: "PF",
+    ref: STALL_REF,
+    kind: "reach",
+    applies: { var: "bankDeg", op: ">", value: 5 },
+    expect: { var: "bankDeg", op: "<=", value: 5 },
+    goodS: 4,
+    fairS: 8,
+    points: 10,
+  },
+  {
+    id: "thrust",
+    item: "THRUST",
+    value: "INCREASE SMOOTHLY AS NEEDED",
+    actor: "PF",
+    ref: `${STALL_REF}; FCTM AO-020 p.246`,
+    kind: "measure",
+    points: 15,
+  },
+  {
+    id: "speedbrakes",
+    item: "SPEEDBRAKES",
+    value: "CHECK RETRACTED",
+    actor: "PF",
+    ref: STALL_REF,
+    kind: "reach",
+    applies: { var: "speedbrakeLever", op: ">", value: 0.05 },
+    expect: { var: "speedbrakeLever", op: "<=", value: 0.05 },
+    goodS: 4,
+    fairS: 8,
+    points: 10,
+  },
+  {
+    id: "path",
+    item: "FLIGHT PATH",
+    value: "RECOVER SMOOTHLY",
+    actor: "PF",
+    ref: STALL_REF,
+    kind: "measure",
+    points: 15,
+  },
+  {
+    id: "flap1",
+    item: "FLAP 1",
+    value: "SELECT",
+    actor: "PF",
+    ref: STALL_REF,
+    kind: "measure",
+    points: 5,
+  },
+];
+
 // The share of LOSS OF BRAKING runs whose alternate braking works once
 // A/SKID & N/W STRG is off (the others need the parking brake).
 export const ALTERNATE_WORKS = 0.7;
@@ -618,6 +709,19 @@ export const DRILLS: Record<FailureId, Drill> = {
     distractors: ["WINDSHEAR_TOGA", "GO_AROUND_FLAPS"],
     items: EGPWS_ITEMS,
   },
+  STALL: {
+    id: "STALL",
+    title: "STALL RECOVERY",
+    situation: "Alternate law on vectors in cloud, the thrust left at idle in a turn: the speed decays",
+    ref: "FCOM PRO-ABN-10 p.54 · QRH 80.08A",
+    start: STALL_START,
+    ceilingFt: 400,
+    coreNm: 0,
+    stallStart: true,
+    callout: "STALL_I_HAVE_CONTROL",
+    distractors: ["STALL_TOGA_15", "PULL_UP_TOGA"],
+    items: STALL_ITEMS,
+  },
   LOSS_OF_BRAKING: {
     id: "LOSS_OF_BRAKING",
     title: "LOSS OF BRAKING",
@@ -644,6 +748,9 @@ export function drillPlan(
   const d = DRILLS[id];
   const seed = o.seed ?? 0;
   if (id === "LOSS_OF_BRAKING") return brakingPlan(seed, brakePlanOf(rng(seed), o.alternate));
+  if (id === "STALL") {
+    return { id, seed, microburst: null, predictive: false, escalates: true, traffic: null, altLaw: true };
+  }
   if (id === "EGPWS") {
     return { id, seed, microburst: null, predictive: false, escalates: true, traffic: null, hill: egpwsHill() };
   }

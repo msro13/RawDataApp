@@ -121,6 +121,8 @@ export function gameTick(
       ap: c.ap ?? af.ap,
       athr: af.athr,
       athrOff: af.athrOff,
+      // STALL RECOVERY: the flight controls in alternate law.
+      ...(w.failure?.plan.altLaw ? { law: "ALTERNATE" as const } : {}),
     },
     dt,
     { groundElevM, wind }

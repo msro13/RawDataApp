@@ -9,7 +9,7 @@ import type { AircraftProfile } from "../aircraft/profile";
 import type { AircraftState } from "../aircraft/state";
 import type { FailurePhrase } from "../aircraft/aural";
 import type { AutoflightState } from "../autoflight/types";
-import { MS_TO_FPM, R2D, M_TO_FT } from "../units";
+import { MS_TO_FPM, MS_TO_KT, PHYS, R2D, M_TO_FT } from "../units";
 import { microburstAir, microburstAhead } from "../world/microburst";
 import type { RunwayILS } from "../world/ils";
 import { groundElevAt, runwayFrame } from "../world/ils";
@@ -23,6 +23,9 @@ import { TCAS_RUN_INIT, tcasRunStep, type TcasRun } from "./tcas";
 import { conflictS, highestAheadM, safeAhead, TERRAIN_INIT, terrainStep, type TerrainAlert, type TerrainState } from "./terrain";
 import { brakeRunInit, brakeRunStep, type BrakeControls, type BrakeRun, type BrakeStepOut } from "./brakes";
 import { DETECT_INIT, detectStep, F_CLEAR, type WindshearDetect } from "./windshear";
+import { stallAlpha, stallWarning } from "./stall";
+import { characteristicSpeeds } from "../aircraft/speeds";
+import { tasToCas } from "../world/atmosphere";
 
 // The chips stay this long after the alert, or until one is tapped
 // (estimate). One call (decided 19 Nov 2026, the user: the chips went only
@@ -94,6 +97,43 @@ export type FailureRun = {
   brk: BrakeRun | null;
   // EGPWS: the terrain look-ahead and the escape (terrain.ts).
   egpws: EgpwsRun | null;
+  // STALL RECOVERY: the warning, the stall and the recovery (stall.ts).
+  stall: StallRun | null;
+};
+
+export type StallRun = {
+  warning: boolean; // the stall warning now
+  sayT: number; // its last words
+  quietS: number; // the warning off this long
+  outT: number | null; // out of the stall (the warning off for STALL_OUT_S), since the alert
+  secondT: number | null; // the warning back after that, since the alert
+  stalledS: number; // α past the stall's
+  thrustT: number | null; // the levers first moved up from idle, since the alert
+  thrustInStall: boolean; // that, before out of the stall
+  togaInStall: boolean; // TOGA before out of the stall
+  maxNzOut: number; // the greatest load factor after out of the stall
+  flap1T: number | null; // FLAP 1 selected, since the alert
+  onsetAltFt: number;
+  minAltFt: number;
+  recoveredS: number; // out of the stall, at VLS or more and climbing, this long
+  prevGamma: number;
+};
+const STALL_RUN_INIT: StallRun = {
+  warning: false,
+  sayT: -Infinity,
+  quietS: 0,
+  outT: null,
+  secondT: null,
+  stalledS: 0,
+  thrustT: null,
+  thrustInStall: false,
+  togaInStall: false,
+  maxNzOut: 0,
+  flap1T: null,
+  onsetAltFt: 0,
+  minAltFt: Infinity,
+  recoveredS: 0,
+  prevGamma: 0,
 };
 
 export type EgpwsRun = {
@@ -163,6 +203,7 @@ export function failureInit(plan: FailurePlan): FailureRun {
     tcas: plan.traffic ? TCAS_RUN_INIT : null,
     brk: plan.brakes ? brakeRunInit(plan.seed) : null,
     egpws: plan.hill ? EGPWS_RUN_INIT : null,
+    stall: plan.altLaw ? STALL_RUN_INIT : null,
   };
 }
 
@@ -224,6 +265,7 @@ const shuffled = (ids: CalloutId[], seed: number): CalloutId[] => {
 export function failureStep(run0: FailureRun, v: FailureView): FailureOut {
   if (run0.brk !== null) return brakingFailureStep(run0, v);
   if (run0.egpws !== null) return egpwsFailureStep(run0, v);
+  if (run0.stall !== null) return stallFailureStep(run0, v);
   if (run0.tcas !== null && run0.plan.traffic !== null) return tcasFailureStep(run0, v);
   const { s, af, dt } = v;
   let run: FailureRun = { ...run0, t: run0.t + dt };
@@ -402,6 +444,7 @@ function varsOf(run: FailureRun, v: FailureView, ap: boolean): Vars {
     stickY: v.stickY,
     alphaProt: v.s.alphaProt,
     speedbrakeLever: v.speedbrakeLever ?? 0,
+    bankDeg: Math.abs(v.s.phi * R2D),
   };
 }
 
@@ -683,4 +726,87 @@ function egpwsFailureStep(run0: FailureRun, v: FailureView): FailureOut {
     raSectors: null,
     terrain: alert,
   };
+}
+
+// ---- STALL RECOVERY ----
+
+// The warning's words again this often while it lasts (the cricket and
+// "STALL", about 1.6 s); out of the stall once it has been quiet this long;
+// recovered once at VLS or more and climbing this long; at the latest this
+// long after the start. The thrust counts as increased past this much
+// lever (from idle).
+const STALL_REPEAT_S = 2;
+export const STALL_OUT_S = 1;
+const STALL_RECOVERED_S = 3;
+const STALL_MAX_RUN_S = 150;
+export const THRUST_UP_LEVER = 0.05;
+
+// The stall warning each step; its first sound is the alert (the memory
+// items, the chips). The debrief comes once recovered and climbing.
+function stallFailureStep(run0: FailureRun, v: FailureView): FailureOut {
+  const { s, dt, p } = v;
+  let run: FailureRun = { ...run0, t: run0.t + dt };
+  const say: FailurePhrase[] = [];
+  const ap = v.af.ap1 || v.af.ap2;
+  run.crashed = run.crashed || s.crashed || s.onGround;
+  run.vsFpm = verticalSpeed(s) * MS_TO_FPM;
+  const st = { ...run.stall! };
+  const altFt = -s.z * M_TO_FT;
+  const warning = stallWarning(p, s);
+  if (warning && (!st.warning || run.t - st.sayT >= STALL_REPEAT_S)) {
+    say.push("STALL");
+    st.sayT = run.t;
+  }
+  st.warning = warning;
+  st.quietS = warning ? 0 : st.quietS + dt;
+  const drill = DRILLS.STALL;
+  if (run.onsetT === null && !run.done && warning) {
+    run = {
+      ...run,
+      onsetT: run.t,
+      onsetBy: "STALL",
+      onsetRaFt: radioHeightOr(p, s, v.groundElevM),
+      onsetConfig: { flapsLever: s.flapsLever, gearDown: s.gearDown },
+      chips: shuffled([drill.callout, ...drill.distractors], run.plan.seed + Math.round(run.t)),
+    };
+    st.onsetAltFt = altFt;
+    run.items = itemsAtOnset(drill.items, varsOf(run, v, ap));
+  }
+  let chips: CalloutId[] | null = null;
+  if (run.onsetT !== null && !run.done) {
+    const since = run.t - run.onsetT;
+    if (run.called === null && since <= CHIPS_S) {
+      const call = v.taps[0];
+      if (call !== undefined) {
+        run.called = call;
+        if (call === drill.callout) run.events = [...run.events, `callout:${drill.callout}`];
+      } else chips = run.chips;
+    }
+    st.minAltFt = Math.min(st.minAltFt, altFt);
+    if (s.alpha >= stallAlpha(p, s)) st.stalledS += dt;
+    if (st.outT === null && st.quietS >= STALL_OUT_S) st.outT = since;
+    if (st.outT !== null && st.secondT === null && warning) st.secondT = since;
+    const out = st.outT !== null;
+    if (st.thrustT === null && v.lever > THRUST_UP_LEVER) {
+      st.thrustT = since;
+      st.thrustInStall = !out;
+    }
+    if (!out && v.lever >= 1 - DETENT) st.togaInStall = true;
+    if (st.flap1T === null && s.flapsLever >= 1) st.flap1T = since;
+    if (out && !s.onGround && !s.crashed) {
+      const nz = (s.vTAS * (s.gamma - st.prevGamma)) / dt / PHYS.g + Math.cos(s.gamma);
+      st.maxNzOut = Math.max(st.maxNzOut, nz / Math.max(Math.cos(s.phi), 0.3));
+    }
+    const casKt = tasToCas(s.vTAS, -s.z) * MS_TO_KT;
+    const recovering = out && !warning && run.vsFpm > 0 && casKt >= characteristicSpeeds(p, s).vlsKt;
+    st.recoveredS = recovering ? st.recoveredS + dt : 0;
+    if (s.alphaProt) run.alphaProtS += dt;
+    run.items = itemsStep(drill.items, run.items, varsOf(run, v, ap), run.events, since, true);
+  }
+  st.prevGamma = s.gamma;
+  run.stall = st;
+  if (!run.done) {
+    run.done = run.crashed || st.recoveredS >= STALL_RECOVERED_S || run.t >= STALL_MAX_RUN_S;
+  }
+  return { run, windshear: false, wsAhead: null, pwsIcon: false, say, chips, traffic: null, raSectors: null };
 }

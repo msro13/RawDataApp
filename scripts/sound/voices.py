@@ -60,6 +60,9 @@ PHRASES = {
     # The EGPWS's terrain look-ahead (sim/failures/terrain.ts, the EGPWS drill).
     "terrain_ahead": ("Terrain ahead, terrain ahead.", 0.85),
     "terrain_ahead_pull_up": ("Terrain ahead, pull up.", 0.85),
+    # The stall warning in alternate law (sim/failures/stall.ts, the STALL
+    # RECOVERY drill): the cricket, then the voice.
+    "stall": ("Stall, stall.", 0.85),
 }
 
 # The longest each phrase may last, in seconds, from the game's timing
@@ -69,7 +72,8 @@ PHRASES = {
 # ABOVE have seconds before the next one; RETARD repeats every 1.1 s,
 # "twenty, retard" holds the next one for 1.4 s, PULL UP repeats every second,
 # SINK RATE and TOO LOW GEAR every 2 s; WINDSHEAR is said once; TERRAIN
-# AHEAD once, TERRAIN AHEAD PULL UP every 3 s. Checked by
+# AHEAD once, TERRAIN AHEAD PULL UP every 3 s, STALL (the cricket and the
+# voice) every 2 s. Checked by
 # components/__tests__/soundAssets.test.ts, which keeps its own copy.
 HEIGHT_S = 0.85
 LIMITS = {
@@ -94,7 +98,24 @@ LIMITS = {
     "clear_of_conflict": 2.0,
     "terrain_ahead": 2.8,
     "terrain_ahead_pull_up": 2.4,
+    "stall": 1.95,
 }
+
+
+def cricket(L=0.42):
+    # The stall warning's cricket: a 4 kHz chirp pulsed about 30 times a
+    # second, in three bursts (general A320 knowledge: an estimate, from
+    # tones, nothing random), ahead of the voice.
+    t = np.arange(int(L * SR)) / SR
+    chirp = np.sin(2 * np.pi * 4200 * t) + 0.4 * np.sin(2 * np.pi * 6300 * t)
+    pulse = np.clip(np.sin(2 * np.pi * 32 * t), 0, None) ** 3
+    bursts = np.clip(np.sin(np.pi * (t % 0.14) / 0.12), 0, None)
+    x = chirp * pulse * bursts
+    return x / np.abs(x).max() * 10 ** (-6 / 20)
+
+
+# Sounds played ahead of a phrase, then a short gap.
+PREFIX = {"stall": cricket}
 
 
 def limit(name):
@@ -230,6 +251,8 @@ def main():
         if only is not None and name not in only:
             continue
         x = shape(make(name, text, ls))
+        if name in PREFIX:
+            x = np.concatenate([PREFIX[name](), np.zeros(int(0.06 * SR)), x])
         write(f"{out}/v_{name}.wav", x)
         over = "" if len(x) / SR <= limit(name) else f"  over its {limit(name)} s"
         print(f"v_{name}.wav {len(x) / SR:.2f} s{over}")

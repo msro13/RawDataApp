@@ -8,8 +8,8 @@ import type { Microburst } from "../world/microburst";
 import type { BrakePlan } from "./brakes";
 import type { Hill } from "./terrain";
 
-export type FailureId = "WINDSHEAR" | "WS_AHEAD" | "TCAS_RA" | "EGPWS" | "LOSS_OF_BRAKING";
-export const FAILURE_IDS: readonly FailureId[] = ["WINDSHEAR", "WS_AHEAD", "TCAS_RA", "EGPWS", "LOSS_OF_BRAKING"];
+export type FailureId = "WINDSHEAR" | "WS_AHEAD" | "TCAS_RA" | "EGPWS" | "STALL" | "LOSS_OF_BRAKING";
+export const FAILURE_IDS: readonly FailureId[] = ["WINDSHEAR", "WS_AHEAD", "TCAS_RA", "EGPWS", "STALL", "LOSS_OF_BRAKING"];
 export const isFailureId = (v: unknown): v is FailureId => FAILURE_IDS.includes(v as FailureId);
 
 // What will happen on this approach.
@@ -33,6 +33,8 @@ export type FailurePlan = {
   brakes?: BrakePlan | null;
   // EGPWS: the hill under the vectors (absent for the others).
   hill?: Hill | null;
+  // STALL RECOVERY: the flight controls in alternate law (absent: normal).
+  altLaw?: boolean;
 };
 
 // Where the TCAS drill's intruder meets the aircraft: on the final course
@@ -59,7 +61,9 @@ export type CalloutId =
   | "TCAS_I_HAVE_CONTROL"
   | "UNRELIABLE_SPEED"
   | "LOSS_OF_BRAKING"
-  | "NO_DECEL";
+  | "NO_DECEL"
+  | "STALL_I_HAVE_CONTROL"
+  | "STALL_TOGA_15";
 export const CALLOUT_TEXT: Record<CalloutId, string> = {
   WINDSHEAR_TOGA: "WINDSHEAR TOGA",
   GO_AROUND_FLAPS: "GO AROUND – FLAPS",
@@ -68,6 +72,8 @@ export const CALLOUT_TEXT: Record<CalloutId, string> = {
   UNRELIABLE_SPEED: "UNRELIABLE SPEED",
   LOSS_OF_BRAKING: "LOSS OF BRAKING",
   NO_DECEL: "NO DECEL",
+  STALL_I_HAVE_CONTROL: "STALL, I HAVE CONTROL",
+  STALL_TOGA_15: "STALL, TOGA 15°",
 };
 export const isCalloutId = (v: unknown): v is CalloutId => typeof v === "string" && v in CALLOUT_TEXT;
 

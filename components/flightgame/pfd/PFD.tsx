@@ -116,6 +116,9 @@ type Props = {
   // The FMA as a compact strip above the bank scale (see FMA.tsx): the
   // game's windshield comes down over the display's top (PFD_SILL).
   compactFma?: boolean;
+  // Alternate law (the STALL RECOVERY drill): amber X's for the bank
+  // protection's green marks.
+  altLaw?: boolean;
 };
 
 // The glareshield's edge over the display, in its design units: where the
@@ -206,7 +209,17 @@ function Shift({ k, dy, children }: { k: number; dy: number; children: React.Rea
   );
 }
 
-export default function PFD({ width, height, data, live, ls = true, leverMct = A350_900.leverMct, layoutHeight, compactFma }: Props) {
+export default function PFD({
+  width,
+  height,
+  data,
+  live,
+  ls = true,
+  leverMct = A350_900.leverMct,
+  layoutHeight,
+  compactFma,
+  altLaw = false,
+}: Props) {
   const own = useSharedValue(liveOf(data));
   useEffect(() => {
     if (!live) own.set(liveOf(data));
@@ -248,6 +261,7 @@ export default function PFD({ width, height, data, live, ls = true, leverMct = A
             selTrackDeg={data.selTrackDeg}
             risingGround={data.raFt !== undefined}
             tailStrikeDeg={data.tailStrikeDeg}
+            altLaw={altLaw}
           />
           {data.raFt !== undefined && !data.crashed && (
             <RadioAltitude k={k} raFt={data.raFt} dhFt={data.dhFt} dhShow={data.dhShow ?? false} locY={locY} />

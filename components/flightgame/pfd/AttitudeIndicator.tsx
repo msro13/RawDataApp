@@ -36,6 +36,7 @@ type Props = {
   selTrackDeg?: number; // FCU selected heading or track
   risingGround?: boolean; // the radio height raises the ground (A320)
   tailStrikeDeg?: number; // the tail strike pitch limit, when it shows
+  altLaw?: boolean; // alternate law: amber X's in place of the protections' green marks
 };
 
 const R = SPHERE_R;
@@ -180,6 +181,7 @@ const Sphere = React.memo(function Sphere({
   selTrackDeg,
   risingGround,
   tailStrikeDeg,
+  altLaw = false,
 }: Omit<Props, "pitchDeg" | "headingDeg"> & { pitchWin: number; headingWin: number }) {
   // Not turned with the bank: the ground's top edge across the sphere.
   const groundStyle = useAnimatedStyle(() => {
@@ -243,7 +245,8 @@ const Sphere = React.memo(function Sphere({
   });
 
   // Bank scale: open boxes at 10, 20 and 30 degrees, lines at 45, green
-  // double marks at 67 (bank angle protection).
+  // double marks at 67 (bank angle protection), amber X's there in
+  // alternate law (FCOM DSC-27-20: the protections lost).
   const bankScale: React.ReactNode[] = [];
   for (const side of [-1, 1]) {
     for (const a of [10, 20, 30]) {
@@ -268,11 +271,21 @@ const Sphere = React.memo(function Sphere({
     const [x1, y1] = polar(R + 3, side * 45);
     const [x2, y2] = polar(R + 30, side * 45);
     bankScale.push(<Seg key={`b${side * 45}`} k={k} x1={x1} y1={y1} x2={x2} y2={y2} w={4} color={COLORS.white} />);
-    for (const off of [-5, 5]) {
-      const a = side * 67 + (off / (R + 10)) * (180 / Math.PI);
-      const [gx1, gy1] = polar(R + 2, a);
-      const [gx2, gy2] = polar(R + 20, a);
-      bankScale.push(<Seg key={`g${side}${off}`} k={k} x1={gx1} y1={gy1} x2={gx2} y2={gy2} w={3} color={COLORS.green} />);
+    if (altLaw) {
+      // An X across where the marks are: two diagonals of a 16-unit square.
+      const [cx, cy] = polar(R + 11, side * 67);
+      for (const d of [-1, 1]) {
+        bankScale.push(
+          <Seg key={`x${side}${d}`} k={k} x1={cx - 8} y1={cy - 8 * d} x2={cx + 8} y2={cy + 8 * d} w={3} color={COLORS.amber} />
+        );
+      }
+    } else {
+      for (const off of [-5, 5]) {
+        const a = side * 67 + (off / (R + 10)) * (180 / Math.PI);
+        const [gx1, gy1] = polar(R + 2, a);
+        const [gx2, gy2] = polar(R + 20, a);
+        bankScale.push(<Seg key={`g${side}${off}`} k={k} x1={gx1} y1={gy1} x2={gx2} y2={gy2} w={3} color={COLORS.green} />);
+      }
     }
   }
 
