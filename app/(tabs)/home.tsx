@@ -24,6 +24,7 @@ import { Card, Row, SectionLabel, Tile, Tiles } from "@/components/tester/Cards"
 import CircleButton from "@/components/tester/CircleButton";
 import { initialsOf } from "@/components/tester/CircleButton.types";
 import { seatLine } from "@/components/tester/profile";
+import { usePilotPhoto } from "@/components/tester/photoStore";
 import { useTesterProfile } from "@/components/tester/store";
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -41,6 +42,7 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
 export default function HomeTab() {
   const router = useRouter();
   const profile = useTesterProfile();
+  const photo = usePilotPhoto();
   const runs = useHistory();
   const quizzes = runs.filter((r) => r.kind === "quiz");
   const practices = runs.length - quizzes.length;
@@ -92,7 +94,7 @@ export default function HomeTab() {
       title="Home"
       right={
         profile ? (
-          <CircleButton initials={initialsOf(profile.username)} label="Profile" onPress={() => router.push("/profile")} />
+          <CircleButton initials={initialsOf(profile.username)} photo={photo} label="Profile" onPress={() => router.push("/profile")} />
         ) : null
       }
       peek={

@@ -4,6 +4,7 @@ import { Appearance, Platform, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 import AccountNameSync from "@/components/account/AccountNameSync";
+import AccountPhotoSync from "@/components/account/AccountPhotoSync";
 import AccountProvider from "@/components/account/AccountProvider";
 import { HOME } from "@/components/flightgame/theme";
 import RankingSync from "@/components/ranking/RankingSync";
@@ -36,9 +37,10 @@ export default function RootLayout() {
     <View style={{ flex: 1 }}>
     <AccountProvider>
     {/* The Challenge's best, sent to the ranking while signed in; the
-        username and the account's name kept in step. */}
+        username and the account's name kept in step, and the pilot's photo. */}
     <RankingSync />
     <AccountNameSync />
+    <AccountPhotoSync />
     <GestureHandlerRootView style={{ flex: 1 }}>
       <ThemeProvider value={THEME}>
       <Stack screenOptions={{ headerShown: false }}>

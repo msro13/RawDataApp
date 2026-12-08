@@ -1,6 +1,7 @@
 export type CircleButtonProps = {
   icon?: "share" | "settings" | "plus";
   initials?: string; // the avatar: the tester's initials instead of an icon
+  photo?: string | null; // the avatar: the pilot's photo, in the initials' place (tester/photo.ts)
   label: string; // for VoiceOver
   onPress: () => void;
   size?: number;
