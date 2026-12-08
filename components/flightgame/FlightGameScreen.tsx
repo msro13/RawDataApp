@@ -87,6 +87,7 @@ import { bestRanked, challengeSubtitle } from "@/components/ranking/ranking";
 import { useReportRanking } from "@/components/ranking/useReportRanking";
 import { Countdown, HowToLand, ReportCard } from "@/components/flightgame/landing/LandingOverlay";
 import CalloutChips from "@/components/flightgame/failures/CalloutChips";
+import DebriefDeck from "@/components/flashcards/DebriefDeck";
 import GpwsLight from "@/components/flightgame/failures/GpwsLight";
 import { bestLike, type FailureMode } from "@/components/flightgame/failures/history";
 import { failureHistoryStore, noteFailure } from "@/components/flightgame/failures/historyStore";
@@ -1838,7 +1839,7 @@ export default function FlightGameScreen() {
           </View>
         )}
         {failureDebrief && (
-          <ReportCard
+          <DebriefDeck
             report={failureDebrief.report}
             kicker={`${failureDebrief.report.title} · memory items`}
             best={failureDebrief.best}
