@@ -1,6 +1,6 @@
 // ECAM warnings the flight game shows.
-import { D2R, MS_TO_KT } from "../units";
-import { isa, tasToCas } from "../world/atmosphere";
+import { D2R, KT_TO_MS, MS_TO_KT } from "../units";
+import { casToTas, isa, tasToCas } from "../world/atmosphere";
 import { configAero } from "./aero";
 import type { AircraftProfile } from "./profile";
 import type { AircraftState } from "./state";
@@ -42,12 +42,19 @@ const RESET_MACH = 0.002;
 export type OverspeedLimit = { limit: "VMO/MMO" | "VLE" | "VFE"; value: string; kt: number };
 
 // The lowest limit the aircraft is over, or null. wasOn: the warning was on
-// at the last step (it then stops only below the reset margin).
-export function overspeedWarning(p: AircraftProfile, s: AircraftState, wasOn: boolean): OverspeedLimit | null {
+// at the last step (it then stops only below the reset margin). adrCasKt:
+// the speed the FWC reads, where a failure makes it differ from the true
+// one (the UNRELIABLE SPEED drill's PF's side's ADR: its Mach from it too).
+export function overspeedWarning(
+  p: AircraftProfile,
+  s: AircraftState,
+  wasOn: boolean,
+  adrCasKt?: number
+): OverspeedLimit | null {
   if (s.crashed) return null;
   const alt = -s.z;
-  const casKt = tasToCas(s.vTAS, alt) * MS_TO_KT;
-  const mach = s.vTAS / isa(alt).a;
+  const casKt = adrCasKt ?? tasToCas(s.vTAS, alt) * MS_TO_KT;
+  const mach = (adrCasKt === undefined ? s.vTAS : casToTas(adrCasKt * KT_TO_MS, alt)) / isa(alt).a;
   const kt = OVERSPEED_KT - (wasOn ? RESET_KT : 0);
   const m = OVERSPEED_MACH - (wasOn ? RESET_MACH : 0);
   const mach2 = (v: number) => `.${Math.round(v * 100)}`;
@@ -62,4 +69,16 @@ export function overspeedWarning(p: AircraftProfile, s: AircraftState, wasOn: bo
     over.push({ limit: "VMO/MMO", value: `${p.vmoKt}/${mach2(p.mmo)}`, kt: p.vmoKt });
   }
   return over.reduce<OverspeedLimit | null>((low, o) => (low === null || o.kt < low.kt ? o : low), null);
+}
+
+// The lowest speed limit now (kt CAS): VFE of the slats and flaps, VLE with
+// the gear not up and locked, VMO (MMO not: the game flies low).
+export type SpeedLimit = { name: "VFE" | "VLE" | "VMO"; kt: number };
+export function speedLimit(p: AircraftProfile, s: AircraftState): SpeedLimit {
+  const mach = s.vTAS / isa(-s.z).a;
+  let lim: SpeedLimit = { name: "VMO", kt: p.vmoKt };
+  const vfe = s.confPos > 0 ? configAero(p, s.confPos, mach).vfeKt : undefined;
+  if (vfe !== undefined && vfe < lim.kt) lim = { name: "VFE", kt: vfe };
+  if (p.gear && s.gearPos > 0 && p.gear.vleKt < lim.kt) lim = { name: "VLE", kt: p.gear.vleKt };
+  return lim;
 }

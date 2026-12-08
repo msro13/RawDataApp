@@ -36,6 +36,9 @@ export type PFDData = {
   vlsKt?: number;
   vAlphaProtKt?: number;
   vAlphaMaxKt?: number;
+  // Alternate law: the stall warning's speed (VSW), its barber pole in
+  // place of α-prot's and α-max's strips.
+  vswKt?: number;
   vmaxKt?: number;
   greenDotKt?: number;
   sKt?: number;
@@ -116,8 +119,8 @@ type Props = {
   // The FMA as a compact strip above the bank scale (see FMA.tsx): the
   // game's windshield comes down over the display's top (PFD_SILL).
   compactFma?: boolean;
-  // Alternate law (the STALL RECOVERY drill): amber X's for the bank
-  // protection's green marks.
+  // Alternate law (the STALL RECOVERY and UNRELIABLE SPEED drills): amber
+  // X's for the bank protection's green marks.
   altLaw?: boolean;
 };
 
@@ -288,6 +291,7 @@ export default function PFD({
           vlsKt={data.vlsKt}
           vAlphaProtKt={data.vAlphaProtKt}
           vAlphaMaxKt={data.vAlphaMaxKt}
+          vswKt={data.vswKt}
           vmaxKt={data.vmaxKt}
           greenDotKt={data.greenDotKt}
           sKt={data.sKt}

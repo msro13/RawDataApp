@@ -66,6 +66,12 @@ describe("the PFD's data", () => {
     assert.equal(radio.mdaFt, undefined);
   });
 
+  it("the standby airspeed (the ISIS) is the PFD's own until an air data failure sets it apart", () => {
+    const live = pfdLive(s, 0, undefined, P);
+    assert.ok(live.iasKt > 100, String(live.iasKt));
+    assert.equal(live.stbyKt, live.iasKt);
+  });
+
   it("the ILS's ident and frequency (the Maldives AIP: IMM, 109.9 MHz)", () => {
     const d = pfdData(P, s);
     assert.equal(d.ilsIdent, "IMM");

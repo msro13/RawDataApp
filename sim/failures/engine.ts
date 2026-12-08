@@ -27,6 +27,21 @@ import { brakeRunInit, brakeRunStep, type BrakeControls, type BrakeRun, type Bra
 import { DETECT_INIT, detectStep, F_CLEAR, type WindshearDetect } from "./windshear";
 import { stallAlpha, stallWarning } from "./stall";
 import { characteristicSpeeds } from "../aircraft/speeds";
+import { OVERSPEED_KT, overspeedWarning, speedLimit, type SpeedLimit } from "../aircraft/warnings";
+import {
+  ADR_AGREE_KT,
+  ADR_CONFIRM_S,
+  adrsOf,
+  adrsSplit,
+  levelOffFor,
+  PROBE_INIT,
+  probeStep,
+  SPEED_MSA_FT,
+  staticPa,
+  type AirDataOut,
+  type LevelOff,
+  type ProbeState,
+} from "./airdata";
 
 // The chips stay this long after the alert, or until one is tapped
 // (estimate). One call (decided 19 Nov 2026, the user: the chips went only
@@ -103,6 +118,87 @@ export type FailureRun = {
   gpws?: GpwsRun | null;
   // STALL RECOVERY: the warning, the stall and the recovery (stall.ts).
   stall: StallRun | null;
+  // UNRELIABLE SPEED: the probes, the ADRs and what was done (airdata.ts;
+  // absent in the runs before 8 Dec 2026's).
+  speed?: SpeedRun | null;
+};
+
+// The memory pitch and thrust for where the alert finds the aircraft.
+export type SpeedTarget = { pitchDeg: number; thrust: "TOGA" | "CLB" };
+export type ThrustKind = "TOGA" | "CLB" | "IDLE" | "OTHER";
+
+export type SpeedRun = {
+  probes: [ProbeState, ProbeState]; // the PF's side's pitot and the PM's
+  iced: boolean; // the PF's side's has begun to ice: its FMGC flies on its speed
+  adrKt: [number, number, number]; // ADR 1, 2 and 3's CAS now (3: the standby's probe)
+  pfKt: number; // the PF's side's ADR's (their PFD's)
+  pfRateKtS: number; // its speed trend
+  splitS: number; // no two ADRs agree, this long
+  lost: boolean; // the AP and the A/THR disconnected, alternate law (latched)
+  discS: number; // ADR 1 and 2 changed sides of ADR_AGREE_KT, this long
+  discrepancy: boolean; // NAV IAS DISCREPANCY
+  thrLk: number | null; // THR LK: the thrust locked (fraction of TOGA), until the levers move
+  thrLkLever: number; // where the levers were then
+  overspeedPf: boolean; // the FWC's OVERSPEED on the PF's side's ADR now
+  target: SpeedTarget | null; // the memory pitch and thrust at the alert
+  pitchT: number | null; // the pitch first within PT_TOL_DEG of it, since the alert
+  pitchThrust: ThrustKind | "LOCKED" | null; // the thrust then (LOCKED: still THR LK)
+  ptT: number | null; // the memory pitch with its thrust, since the alert
+  ptErrSum: number; // |pitch − memory pitch| over PT_HOLD_S from then
+  ptN: number;
+  levelS: number; // level (|V/S| < LEVEL_VS_FPM) this long
+  // Level off for troubleshooting: since the alert, when it began and when
+  // it was confirmed; where; the pitch and N1 since; the QRH's for it.
+  level: { t: number; confirmedT: number; altFt: number; pitchDeg: number; n1: number; casKt: number; table: LevelOff } | null;
+  onsetAltFt: number;
+  minAltFt: number;
+  maxAltFt: number;
+  overTrueKt: number; // the most the true CAS went over its limit
+  overTrueS: number; // and how long over it
+  overLimit: SpeedLimit["name"] | null; // which (VFE in CONF 1)
+  // The PF's side's OVERSPEED with the true speed under the limit's warning, since
+  // the alert: followed (thrust to idle, the speedbrakes out, the nose up)
+  // within FALSE_OS_REACT_S, or not.
+  falseOs: { t: number; sb: number; followed: boolean | null } | null;
+  stallWarn: boolean;
+  stallSayT: number;
+  stallFirstT: number | null; // the first stall warning, since the alert
+  stallEndT: number | null; // and its end
+  stalledS: number; // α past the stall's
+};
+const SPEED_RUN_INIT: SpeedRun = {
+  probes: [PROBE_INIT, PROBE_INIT],
+  iced: false,
+  adrKt: [NaN, NaN, NaN],
+  pfKt: NaN,
+  pfRateKtS: 0,
+  splitS: 0,
+  lost: false,
+  discS: 0,
+  discrepancy: false,
+  thrLk: null,
+  thrLkLever: 0,
+  overspeedPf: false,
+  target: null,
+  pitchT: null,
+  pitchThrust: null,
+  ptT: null,
+  ptErrSum: 0,
+  ptN: 0,
+  levelS: 0,
+  level: null,
+  onsetAltFt: 0,
+  minAltFt: Infinity,
+  maxAltFt: -Infinity,
+  overTrueKt: 0,
+  overTrueS: 0,
+  overLimit: null,
+  falseOs: null,
+  stallWarn: false,
+  stallSayT: -Infinity,
+  stallFirstT: null,
+  stallEndT: null,
+  stalledS: 0,
 };
 
 export type StallRun = {
@@ -240,6 +336,7 @@ export function failureInit(plan: FailurePlan): FailureRun {
     egpws: plan.hill ? EGPWS_RUN_INIT : null,
     gpws: plan.gpws ? GPWS_RUN_INIT : null,
     stall: plan.altLaw ? STALL_RUN_INIT : null,
+    speed: plan.airData ? SPEED_RUN_INIT : null,
   };
 }
 
@@ -293,6 +390,9 @@ export type FailureOut = {
   // The GPWS cautions: the GPWS/G/S pushbutton's lights (GPWS red for
   // modes 1-4, G/S amber for mode 5).
   gpwsLight?: "GPWS" | "G/S" | null;
+  // UNRELIABLE SPEED: the ADRs' speeds, alternate law, THR LK and the
+  // ECAM's caution (airdata.ts).
+  airData?: AirDataOut;
 };
 
 const shuffled = (ids: CalloutId[], seed: number): CalloutId[] => {
@@ -310,6 +410,7 @@ export function failureStep(run0: FailureRun, v: FailureView): FailureOut {
   if (run0.egpws !== null) return egpwsFailureStep(run0, v);
   if (run0.gpws) return gpwsFailureStep(run0, v);
   if (run0.stall !== null) return stallFailureStep(run0, v);
+  if (run0.speed) return speedFailureStep(run0, v);
   if (run0.tcas !== null && run0.plan.traffic !== null) return tcasFailureStep(run0, v);
   const { s, af, dt } = v;
   let run: FailureRun = { ...run0, t: run0.t + dt };
@@ -489,6 +590,10 @@ function varsOf(run: FailureRun, v: FailureView, ap: boolean): Vars {
     alphaProt: v.s.alphaProt,
     speedbrakeLever: v.speedbrakeLever ?? 0,
     bankDeg: Math.abs(v.s.phi * R2D),
+    // UNRELIABLE SPEED: THR LK on, the flaps lever as at the alert, the gear.
+    thrLocked: run.speed ? run.speed.thrLk !== null : false,
+    flapsSame: c === null || v.s.flapsLever === c.flapsLever,
+    gearDown: v.s.gearDown,
   };
 }
 
@@ -950,4 +1055,207 @@ function stallFailureStep(run0: FailureRun, v: FailureView): FailureOut {
     run.done = run.crashed || st.recoveredS >= STALL_RECOVERED_S || run.t >= STALL_MAX_RUN_S;
   }
   return { run, windshear: false, wsAhead: null, pwsIcon: false, say, chips, traffic: null, raSectors: null };
+}
+
+// ---- UNRELIABLE SPEED (decided 8 Dec 2026, the user) ----
+
+// The memory pitch is set once within PT_TOL_DEG of the QRH's, with its
+// thrust and out of THR LK; held over PT_HOLD_S from then. Level: the V/S
+// within LEVEL_VS_FPM for LEVEL_HOLD_S. The debrief comes SPEED_AFTER_LEVEL_S
+// after the level off is confirmed, once below the MSA, at the latest
+// SPEED_MAX_RUN_S after the alert. A false OVERSPEED is followed if within FALSE_OS_REACT_S the
+// levers go to idle, the speedbrakes out or the nose FALSE_OS_PITCH_DEG
+// above the memory pitch. The thrust lock clears once the levers move a
+// detent's width. Estimates.
+export const PT_TOL_DEG = 2.5;
+export const PT_HOLD_S = 5;
+export const LEVEL_VS_FPM = 300;
+export const LEVEL_HOLD_S = 5;
+const SPEED_AFTER_LEVEL_S = 5;
+const SPEED_MAX_RUN_S = 150;
+// Before the alert (the icing comes 8 to 14 s in): at the latest.
+const SPEED_NO_ALERT_S = 60;
+export const FALSE_OS_REACT_S = 8;
+const FALSE_OS_PITCH_DEG = 3;
+const FALSE_OS_SPEEDBRAKE = 0.1;
+// The PF's side's trend, filtered as the screen's own (FlightGameScreen.tsx).
+const SPEED_TREND_TAU_S = 1.5;
+// The game's thrust reduction altitude (its PERF page,
+// sim/headless/scenarios.ts).
+const THR_RED_FT = 1500;
+
+// The memory pitch and thrust for where the alert finds the aircraft
+// (PRO-ABN-34 p.304; QRH p.71): below the thrust reduction altitude
+// 15°/TOGA; above it, below FL 100 10°/CLB, above FL 100 5°/CLB.
+export function memoryPitchThrust(heightFt: number, altFt: number): SpeedTarget {
+  if (heightFt < THR_RED_FT) return { pitchDeg: 15, thrust: "TOGA" };
+  return altFt < 10_000 ? { pitchDeg: 10, thrust: "CLB" } : { pitchDeg: 5, thrust: "CLB" };
+}
+
+export const thrustKind = (p: AircraftProfile, lever: number): ThrustKind =>
+  lever >= 1 - DETENT ? "TOGA" : Math.abs(lever - p.leverCl) < DETENT ? "CLB" : lever <= p.idleLeverMax ? "IDLE" : "OTHER";
+
+// The probes and the ADRs each step; the alert once they cannot be voted
+// (the AP's cavalry charge, the cautions, the chips); then the memory
+// items. The debrief comes once level for troubleshooting.
+function speedFailureStep(run0: FailureRun, v: FailureView): FailureOut {
+  const { s, p, dt } = v;
+  let run: FailureRun = { ...run0, t: run0.t + dt };
+  const say: FailurePhrase[] = [];
+  const ap = v.af.ap1 || v.af.ap2;
+  const raFt = radioHeightOr(p, s, v.groundElevM);
+  run.shortOfRunway = run.shortOfRunway || v.shortOfRunway === true;
+  run.crashed = run.crashed || s.crashed || s.onGround || run.shortOfRunway;
+  run.vsFpm = verticalSpeed(s) * MS_TO_FPM;
+  const plan = run.plan.airData!;
+  const sp: SpeedRun = { ...run.speed! };
+  run.speed = sp;
+  const altFt = -s.z * M_TO_FT;
+  const trueKt = tasToCas(s.vTAS, -s.z) * MS_TO_KT;
+  const ps = staticPa(s);
+
+  // The probes: the PF's side's and the PM's ice, the standby's stays
+  // good.
+  const pf = probeStep(plan.pf, sp.probes[0], run.t, trueKt, ps, 0);
+  const pm = probeStep(plan.pm, sp.probes[1], run.t, trueKt, ps, 2.1);
+  sp.probes = [pf.probe, pm.probe];
+  sp.iced = run.t >= plan.pf.onsetS;
+  const prev = sp.pfKt;
+  sp.pfKt = pf.kt;
+  sp.adrKt = adrsOf(plan.pfSide, pf.kt, pm.kt, trueKt);
+  const rate = Number.isFinite(prev) ? (pf.kt - prev) / dt : 0;
+  sp.pfRateKtS += (rate - sp.pfRateKtS) * (1 - Math.exp(-dt / SPEED_TREND_TAU_S));
+
+  // The voting: no two ADRs agree for ADR_CONFIRM_S, and the AP and the
+  // A/THR disconnect, the flight controls in alternate law (latched). With
+  // the A/THR active and the levers in CL, the thrust locks where it is.
+  sp.splitS = adrsSplit(sp.adrKt) ? sp.splitS + dt : 0;
+  const lostNow = !sp.lost && !run.done && sp.splitS >= ADR_CONFIRM_S;
+  if (lostNow) {
+    sp.lost = true;
+    if (v.af.athr === "ACTIVE" && Math.abs(v.lever - p.leverCl) < DETENT) {
+      sp.thrLk = s.thrustPct;
+      sp.thrLkLever = v.lever;
+    }
+  }
+  if (sp.thrLk !== null && Math.abs(v.lever - sp.thrLkLever) > DETENT) sp.thrLk = null;
+  // NAV IAS DISCREPANCY: the captain's and the first officer's speeds
+  // apart (or back together) for ADR_CONFIRM_S.
+  const apart = Math.abs(sp.adrKt[0] - sp.adrKt[1]) > ADR_AGREE_KT;
+  sp.discS = apart === sp.discrepancy ? 0 : sp.discS + dt;
+  if (sp.discS >= ADR_CONFIRM_S) {
+    sp.discrepancy = apart;
+    sp.discS = 0;
+  }
+  // The warning computer's OVERSPEED, on the PF's side's ADR.
+  sp.overspeedPf = overspeedWarning(p, s, sp.overspeedPf, sp.pfKt) !== null;
+  // The stall warning (alternate law: on the angle of attack, true).
+  const warning = sp.lost && stallWarning(p, s);
+  if (warning && (!sp.stallWarn || run.t - sp.stallSayT >= STALL_REPEAT_S)) {
+    say.push("STALL");
+    sp.stallSayT = run.t;
+  }
+  sp.stallWarn = warning;
+
+  const drill = DRILLS.UNRELIABLE_SPEED;
+  if (run.onsetT === null && lostNow) {
+    run = {
+      ...run,
+      onsetT: run.t,
+      onsetBy: "UNRELIABLE_SPEED",
+      onsetRaFt: raFt,
+      onsetConfig: { flapsLever: s.flapsLever, gearDown: s.gearDown },
+      chips: shuffled([drill.callout, ...drill.distractors], run.plan.seed + Math.round(run.t)),
+    };
+    sp.onsetAltFt = altFt;
+    sp.target = memoryPitchThrust(raFt, altFt);
+    run.items = itemsAtOnset(drill.items, varsOf(run, v, ap));
+  }
+  let chips: CalloutId[] | null = null;
+  if (run.onsetT !== null && !run.done) {
+    const since = run.t - run.onsetT;
+    if (run.called === null && since <= CHIPS_S) {
+      const call = v.taps[0];
+      if (call !== undefined) {
+        run.called = call;
+        if (call === drill.callout) run.events = [...run.events, `callout:${drill.callout}`];
+      } else chips = run.chips;
+    }
+    sp.minAltFt = Math.min(sp.minAltFt, altFt);
+    sp.maxAltFt = Math.max(sp.maxAltFt, altFt);
+    // The memory pitch and thrust.
+    const tg = sp.target!;
+    const pitchDeg = s.theta * R2D;
+    const kind = thrustKind(p, v.lever);
+    const pitchOk = Math.abs(pitchDeg - tg.pitchDeg) <= PT_TOL_DEG;
+    if (sp.pitchT === null && pitchOk) {
+      sp.pitchT = since;
+      sp.pitchThrust = sp.thrLk !== null ? "LOCKED" : kind;
+    }
+    if (sp.ptT === null && pitchOk && kind === tg.thrust && sp.thrLk === null) sp.ptT = since;
+    if (sp.ptT !== null && since - sp.ptT <= PT_HOLD_S) {
+      sp.ptErrSum += Math.abs(pitchDeg - tg.pitchDeg) * dt;
+      sp.ptN += dt;
+    }
+    // The level off for troubleshooting.
+    sp.levelS = Math.abs(run.vsFpm) < LEVEL_VS_FPM ? sp.levelS + dt : 0;
+    if (sp.level === null && sp.levelS >= LEVEL_HOLD_S) {
+      sp.level = { t: since - sp.levelS, confirmedT: since, altFt, pitchDeg, n1: s.n1, casKt: trueKt, table: levelOffFor(s) };
+    } else if (sp.level !== null && sp.levelS > 0) {
+      sp.level = { ...sp.level, pitchDeg, n1: s.n1, casKt: trueKt };
+    }
+    // The true speed over its limit (the standby's).
+    const limit = speedLimit(p, s);
+    const over = trueKt - limit.kt;
+    if (over > 0) {
+      if (over > sp.overTrueKt) {
+        sp.overTrueKt = over;
+        sp.overLimit = limit.name;
+      }
+      sp.overTrueS += dt;
+    }
+    // A false OVERSPEED, and whether it was followed.
+    if (sp.overspeedPf && sp.falseOs === null && over <= OVERSPEED_KT) {
+      sp.falseOs = { t: since, sb: v.speedbrakeLever ?? 0, followed: null };
+    }
+    const fos = sp.falseOs;
+    if (fos && fos.followed === null) {
+      const followed =
+        v.lever <= p.idleLeverMax ||
+        (v.speedbrakeLever ?? 0) > fos.sb + FALSE_OS_SPEEDBRAKE ||
+        pitchDeg > tg.pitchDeg + FALSE_OS_PITCH_DEG;
+      if (followed) sp.falseOs = { ...fos, followed: true };
+      else if (since - fos.t >= FALSE_OS_REACT_S) sp.falseOs = { ...fos, followed: false };
+    }
+    // The stall warning, respected or not.
+    if (warning && sp.stallFirstT === null) sp.stallFirstT = since;
+    if (sp.stallFirstT !== null && sp.stallEndT === null && !warning) sp.stallEndT = since;
+    if (s.alpha >= stallAlpha(p, s)) sp.stalledS += dt;
+    run.items = itemsStep(drill.items, run.items, varsOf(run, v, ap), run.events, since, true);
+    run.done =
+      run.crashed ||
+      (sp.level !== null && since - sp.level.confirmedT >= SPEED_AFTER_LEVEL_S) ||
+      altFt < SPEED_MSA_FT ||
+      since >= SPEED_MAX_RUN_S;
+  } else if (!run.done) {
+    run.done = run.crashed || run.t >= SPEED_NO_ALERT_S;
+  }
+  return {
+    run,
+    windshear: false,
+    wsAhead: null,
+    pwsIcon: false,
+    say,
+    chips,
+    traffic: null,
+    raSectors: null,
+    airData: {
+      adrKt: sp.adrKt,
+      pfSide: plan.pfSide,
+      pfRateKtS: sp.pfRateKtS,
+      altLaw: sp.lost,
+      thrLk: sp.thrLk !== null,
+      discrepancy: sp.discrepancy,
+    },
+  };
 }

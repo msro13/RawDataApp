@@ -11,12 +11,13 @@ import { DRILLS, GPWS_CAUTION_ROW } from "@/sim/failures/catalog";
 import { FAILURE_IDS, GPWS_CAUTION_IDS, isGpwsCautionId, type FailureId } from "@/sim/failures/types";
 
 // Each drill's icon.
-const ICON: Record<FailureId, "air" | "radar" | "flight" | "stop-circle" | "terrain" | "trending-down"> = {
+const ICON: Record<FailureId, "air" | "radar" | "flight" | "stop-circle" | "terrain" | "trending-down" | "speed"> = {
   WINDSHEAR: "air",
   WS_AHEAD: "radar",
   TCAS_RA: "flight",
   EGPWS: "terrain",
   STALL: "trending-down",
+  UNRELIABLE_SPEED: "speed",
   LOSS_OF_BRAKING: "stop-circle",
   GPWS_SINK_RATE: "terrain",
   GPWS_GLIDE_SLOPE: "terrain",
@@ -44,7 +45,7 @@ const ROWS: readonly DrillRow[] = [
 
 // Memory items, a modal sheet from Home's tile (decided 18 Nov 2026, the
 // user: the failures where the memory items must be used, flown in the
-// game; the TCAS drill added 20 Nov 2026, LOSS OF BRAKING, the EGPWS, the GPWS cautions and STALL RECOVERY 8 Dec 2026): the drills, each with what happens, its FCOM and QRH pages and the
+// game; the TCAS drill added 20 Nov 2026, LOSS OF BRAKING, the EGPWS, the GPWS cautions, STALL RECOVERY and UNRELIABLE SPEED 8 Dec 2026): the drills, each with what happens, its FCOM and QRH pages and the
 // best score so far. One tapped starts it; the debrief at its end is kept
 // in Statistics. The same failures can come unannounced on any approach
 // (Setup's Surprise failure).

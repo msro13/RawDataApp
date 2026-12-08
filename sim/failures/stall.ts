@@ -9,6 +9,7 @@ import { aeroAt } from "../aircraft/aero";
 import { trimState } from "../aircraft/integrator";
 import type { AircraftProfile } from "../aircraft/profile";
 import { A320CEO_CFM56 } from "../aircraft/profiles/a320ceo-cfm56";
+import { characteristicSpeeds } from "../aircraft/speeds";
 import type { AircraftState } from "../aircraft/state";
 import type { AutoflightContext } from "../autoflight/autoflight";
 import type { AutoflightState } from "../autoflight/types";
@@ -83,6 +84,11 @@ export function stallAutoflight(): {
 // the α of the stall's CL over 1.03², the configuration's and the
 // speedbrakes' (they lower CLmax).
 export const STALL_WARN_FACTOR = 1.03;
+
+// The stall warning's speed at 1 g (VSW): in alternate law the speed
+// scale's red and black barber pole tops out there, in place of α-prot's
+// and α-max's strips.
+export const vswKt = (p: AircraftProfile, s: AircraftState): number => STALL_WARN_FACTOR * characteristicSpeeds(p, s).vs1gKt;
 
 export function stallWarnAlpha(p: AircraftProfile, s: AircraftState): number {
   const ae = aeroAt(p, s, s.vTAS / isa(-s.z).a);

@@ -5,6 +5,7 @@
 // Decided 18 Nov 2026, the user: the approach and landing failures, from a
 // drill list on Home or as a surprise chosen on the setup screen.
 import type { Microburst } from "../world/microburst";
+import type { AirDataPlan } from "./airdata";
 import type { BrakePlan } from "./brakes";
 import type { Hill } from "./terrain";
 
@@ -17,6 +18,7 @@ export type FailureId =
   | "TCAS_RA"
   | "EGPWS"
   | "STALL"
+  | "UNRELIABLE_SPEED"
   | "LOSS_OF_BRAKING"
   | "GPWS_SINK_RATE"
   | "GPWS_GLIDE_SLOPE"
@@ -27,6 +29,7 @@ export const FAILURE_IDS: readonly FailureId[] = [
   "TCAS_RA",
   "EGPWS",
   "STALL",
+  "UNRELIABLE_SPEED",
   "LOSS_OF_BRAKING",
   "GPWS_SINK_RATE",
   "GPWS_GLIDE_SLOPE",
@@ -70,6 +73,9 @@ export type FailurePlan = {
   altLaw?: boolean;
   // A GPWS caution drill's alert; absent or null for the others.
   gpws?: GpwsCaution | null;
+  // UNRELIABLE SPEED: the pitot probes' icing (sim/failures/airdata.ts;
+  // absent or null for the others).
+  airData?: AirDataPlan | null;
 };
 
 // Where the TCAS drill's intruder meets the aircraft: on the final course

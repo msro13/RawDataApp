@@ -86,6 +86,12 @@ function ThrustColumn({
   const x = l.colX[0];
   const s = l.size / 35;
   const charW = 0.635 * l.size;
+  if (thrust[0] === "THR LK") {
+    // The A/THR lost with the levers in CL (UNRELIABLE SPEED): the thrust
+    // locked, THR LK flashing amber until the levers move (general A320
+    // knowledge).
+    return flashOn ? <Mode k={k} l={l} x={x} row={0} text="THR LK" color={COLORS.amber} /> : null;
+  }
   if (lock) {
     // A.FLOOR / TOGA LK: green, in a flashing amber box (general A320
     // knowledge).

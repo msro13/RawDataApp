@@ -21,6 +21,7 @@ export function liveOf(d: PFDData): PfdLive {
     bankDeg: d.bankDeg,
     headingDeg: d.headingDeg,
     iasKt: d.iasKt,
+    stbyKt: d.iasKt,
     altFt: d.altFt,
     vsFpm: d.vsFpm,
     fpaDeg: d.fpaDeg ?? 0,

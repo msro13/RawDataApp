@@ -13,6 +13,7 @@ import { LANDING_GAME } from "../game/landing";
 import type { BrakePlan } from "./brakes";
 import { EGPWS_START, egpwsHill } from "./terrain";
 import { STALL_START } from "./stall";
+import { airDataPlanOf, type Side, SPEED_START } from "./airdata";
 import type { ItemSpec } from "./check";
 import { GPWS_CAUTION_OF, isGpwsCautionId, type CalloutId, type FailureId, type FailurePlan, type TrafficPlan } from "./types";
 
@@ -26,8 +27,7 @@ export type Drill = {
   coreNm: number; // the microburst's core, from the threshold (the windshear drills)
   // The drill starts coupled on the ILS: AP1, both FDs, the A/THR active
   // with the levers in CL, LOC and G/S engaged (decided 18 Nov 2026, the
-  // user, for the TCAS drill; the unreliable-speed drill it was also meant
-  // for is not built).
+  // user, for the TCAS drill).
   coupled?: boolean;
   // The drill starts as the Challenge does: at 400 ft on the glideslope,
   // stable, the A/THR active (sim/game/landing.ts).
@@ -38,6 +38,10 @@ export type Drill = {
   // The drill starts slow at idle in alternate law, the AP, the FDs and
   // the A/THR off (STALL RECOVERY, sim/failures/stall.ts).
   stallStart?: boolean;
+  // The drill starts on radar vectors in cloud, descending in V/S on AP1
+  // with the A/THR in SPEED, CONF 1, the speedbrakes out (UNRELIABLE
+  // SPEED, sim/failures/airdata.ts).
+  speedStart?: boolean;
   callout: CalloutId; // the one to tap
   distractors: [CalloutId, CalloutId];
   // No callout chips: the procedure prints no callout for the alert (the
@@ -776,6 +780,129 @@ const STALL_ITEMS: ItemSpec[] = [
   },
 ];
 
+// UNRELIABLE SPEED INDICATION (PRO-ABN-34 p.304; QRH p.71; FCTM AO-034
+// p.276-279): the memory items in the QRH's order, from the PF's callout
+// to the level off for troubleshooting (the user's choice of 8 Dec 2026:
+// the debrief comes once level, before the troubleshooting), and the
+// technical recommendation to respect the stall warning (PRO-ABN-34 p.306;
+// QRH p.72). AP/FD OFF is both FDs off too (the AP is already off: the
+// ADRs' disagreement disconnected it); A/THR OFF, the thrust out of THR LK
+// with the levers; the memory pitch and thrust, the level off and the
+// stall warning are judged on what the run measured (assess.ts). The times
+// and points are the game's estimates.
+const SPEED_REF = "PRO-ABN-34 p.304; QRH p.71";
+const UNRELIABLE_SPEED_ITEMS: ItemSpec[] = [
+  {
+    id: "callout",
+    item: "Callout",
+    value: "UNRELIABLE SPEED",
+    actor: "PF",
+    ref: "PRO-NOR-SOP-90 p.583",
+    kind: "reach",
+    expect: { event: "callout:UNRELIABLE_SPEED" },
+    goodS: 5,
+    fairS: 10,
+    points: 10,
+  },
+  {
+    id: "apfd",
+    item: "AP/FD",
+    value: "OFF",
+    actor: "PF",
+    ref: `${SPEED_REF}; FCTM AO-034 p.278`,
+    kind: "reach",
+    expect: {
+      all: [
+        { var: "ap", op: "==", value: false },
+        { var: "fd", op: "==", value: false },
+      ],
+    },
+    goodS: 8,
+    fairS: 15,
+    points: 15,
+  },
+  {
+    id: "athr",
+    item: "A/THR",
+    value: "OFF",
+    actor: "PF",
+    ref: SPEED_REF,
+    kind: "reach",
+    expect: {
+      all: [
+        { var: "athr", op: "==", value: "OFF" },
+        { var: "thrLocked", op: "==", value: false },
+      ],
+    },
+    goodS: 8,
+    fairS: 15,
+    points: 10,
+  },
+  {
+    id: "pitchThrust",
+    item: "PITCH/THRUST",
+    value: "10°/CLB",
+    actor: "PF",
+    ref: SPEED_REF,
+    kind: "measure",
+    points: 25,
+  },
+  {
+    id: "flaps",
+    item: "FLAPS",
+    value: "MAINTAIN CURRENT CONF",
+    actor: "PF",
+    ref: SPEED_REF,
+    kind: "keep",
+    expect: { var: "flapsSame", op: "==", value: true },
+    points: 10,
+  },
+  {
+    id: "speedbrakes",
+    item: "SPEEDBRAKES",
+    value: "CHECK RETRACTED",
+    actor: "PF",
+    ref: SPEED_REF,
+    kind: "reach",
+    applies: { var: "speedbrakeLever", op: ">", value: 0.05 },
+    expect: { var: "speedbrakeLever", op: "<=", value: 0.05 },
+    goodS: 12,
+    fairS: 20,
+    points: 10,
+  },
+  {
+    id: "gear",
+    item: "L/G",
+    value: "UP",
+    actor: "PF",
+    ref: SPEED_REF,
+    kind: "reach",
+    applies: { var: "gearDown", op: "==", value: true },
+    expect: { var: "gearDown", op: "==", value: false },
+    goodS: 12,
+    fairS: 20,
+    points: 5,
+  },
+  {
+    id: "level",
+    item: "LEVEL OFF FOR TROUBLESHOOTING",
+    value: "AT OR ABOVE MSA",
+    actor: "PF",
+    ref: `${SPEED_REF}; FCTM AO-034 p.278`,
+    kind: "measure",
+    points: 10,
+  },
+  {
+    id: "stall",
+    item: "STALL WARNING",
+    value: "RESPECT",
+    actor: "PF",
+    ref: "PRO-ABN-34 p.306; QRH p.72; FCTM AO-034 p.278",
+    kind: "measure",
+    points: 10,
+  },
+];
+
 // The share of LOSS OF BRAKING runs whose alternate braking works once
 // A/SKID & N/W STRG is off (the others need the parking brake).
 export const ALTERNATE_WORKS = 0.7;
@@ -846,6 +973,19 @@ export const DRILLS: Record<FailureId, Drill> = {
     callout: "STALL_I_HAVE_CONTROL",
     distractors: ["STALL_TOGA_15", "PULL_UP_TOGA"],
     items: STALL_ITEMS,
+  },
+  UNRELIABLE_SPEED: {
+    id: "UNRELIABLE_SPEED",
+    title: "UNRELIABLE SPEED INDICATION",
+    situation: "Descending on vectors in cloud, the pitot probes ice up: the speeds disagree",
+    ref: "FCOM PRO-ABN-34 p.304 · QRH 34.01A",
+    start: SPEED_START,
+    ceilingFt: 400,
+    coreNm: 0,
+    speedStart: true,
+    callout: "UNRELIABLE_SPEED",
+    distractors: ["STALL_I_HAVE_CONTROL", "WINDSHEAR_TOGA"],
+    items: UNRELIABLE_SPEED_ITEMS,
   },
   LOSS_OF_BRAKING: {
     id: "LOSS_OF_BRAKING",
@@ -919,7 +1059,7 @@ export const GPWS_CAUTION_ROW = {
 // without a seed, or with `escalates`, it is as given (the tests).
 export function drillPlan(
   id: FailureId,
-  o: { seed?: number; escalates?: boolean; alternate?: boolean } = {},
+  o: { seed?: number; escalates?: boolean; alternate?: boolean; pfSide?: Side } = {},
   ils: RunwayILS = GAME_ILS
 ): FailurePlan {
   const d = DRILLS[id];
@@ -927,6 +1067,9 @@ export function drillPlan(
   if (id === "LOSS_OF_BRAKING") return brakingPlan(seed, brakePlanOf(rng(seed), o.alternate));
   if (id === "STALL") {
     return { id, seed, microburst: null, predictive: false, escalates: true, traffic: null, altLaw: true };
+  }
+  if (id === "UNRELIABLE_SPEED") {
+    return { id, seed, microburst: null, predictive: false, escalates: true, traffic: null, airData: airDataPlanOf(rng(seed), o.pfSide) };
   }
   if (id === "EGPWS") {
     return { id, seed, microburst: null, predictive: false, escalates: true, traffic: null, hill: egpwsHill() };
