@@ -22,7 +22,7 @@ describe("the feedback", () => {
       { ...EMPTY_FEEDBACK, rating: 4, improve: ["controls", "sound"], features: ["failures"], screens: " Bigger ND ", usage: "checks", recommend: "yes", contact: false },
       CTX
     );
-    assert.equal(subject, "Land A320 feedback: ana.pilot (1.6.0)");
+    assert.equal(subject, "Fly the Bus feedback: ana.pilot (1.6.0)");
     assert.match(body, /HOW USEFUL \(1-5\)\n4 \/ 5/);
     assert.match(body, /IMPROVE FIRST\n- Sidestick & levers\n- Sound & callouts/);
     assert.match(body, /ADD NEXT\n- Failures & abnormal procedures/);
@@ -31,7 +31,7 @@ describe("the feedback", () => {
     assert.match(body, /ANYTHING ELSE\n–/);
     assert.match(body, /Tester: ana\.pilot \(A320 · First Officer\)\nMay contact: no/);
     const url = mailtoUrl("a@b.c", subject, body);
-    assert.ok(url.startsWith("mailto:a@b.c?subject=Land%20A320"));
+    assert.ok(url.startsWith("mailto:a@b.c?subject=Fly%20the%20Bus"));
     assert.ok(!url.includes("\n"));
   });
 

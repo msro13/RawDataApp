@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Land A320",
+    "name": "Fly the Bus",
     "slug": "raw-data",
     "owner": "midsommars",
     "version": "3.1",
@@ -55,22 +55,22 @@
       [
         "expo-image-picker",
         {
-          "cameraPermission": "Land A320 uses the camera to take your profile photo, which replaces your initials.",
-          "photosPermission": "Land A320 lets you choose your profile photo from your library, which replaces your initials."
+          "cameraPermission": "Fly the Bus uses the camera to take your profile photo, which replaces your initials.",
+          "photosPermission": "Fly the Bus lets you choose your profile photo from your library, which replaces your initials."
         }
       ],
       "expo-screen-orientation",
       [
         "expo-sensors",
         {
-          "motionPermission": "Land A320 reads the phone's motion sensors so you can fly the aircraft by tilting the phone in landscape."
+          "motionPermission": "Fly the Bus reads the phone's motion sensors so you can fly the aircraft by tilting the phone in landscape."
         }
       ],
       [
         "react-native-audio-api",
         {
           "iosBackgroundMode": false,
-          "iosMicrophonePermission": "Land A320 does not use the microphone. Its sound engine includes recording features that the app never turns on.",
+          "iosMicrophonePermission": "Fly the Bus does not use the microphone. Its sound engine includes recording features that the app never turns on.",
           "androidForegroundService": false,
           "androidPermissions": [],
           "disableFFmpeg": true

@@ -1,4 +1,4 @@
-# Makes Land A320's app icons from the user's picture (decided 8 Dec 2026,
+# Makes Fly the Bus's app icons from the user's picture (decided 8 Dec 2026,
 # the user: "change the icon to the one I will attach", then "the picture
 # itself" over Liquid Glass layers redrawn from it). The picture is the
 # attitude sphere the icon has shown since 28 Nov 2026, rendered as glass:
