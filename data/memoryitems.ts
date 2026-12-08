@@ -82,7 +82,7 @@ export const MEMORY_CARDS: readonly MemoryCard[] = [
     ],
     afterwards: "In daylight VMC with the terrain clearly in sight, the alert may be treated as a caution: correct the flight path until it stops.",
     ref: "FCOM PRO-ABN-34 p.278 · QRH 34.05A",
-    drills: ["EGPWS", "EGPWS_TERRAIN"],
+    drills: ["EGPWS"],
   },
   {
     id: "egpws-cautions",
