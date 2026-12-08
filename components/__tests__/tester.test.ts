@@ -19,6 +19,7 @@ import {
   usernameFromName,
   usernameProblem,
 } from "../tester/profile";
+import { centreSquare, keptAccountPhoto, parsePhoto, PHOTO_KEY, photoRemoved, photoSet, photoSync, photoText } from "../tester/photo";
 
 const INPUT = { username: "  ana.pilot ", aircraft: "A320", role: "FO" } as const;
 const NOW = new Date("2026-11-20T09:00:00Z");
@@ -125,5 +126,53 @@ describe("the tester profile", () => {
     assert.equal(seatLine({ aircraft: "A320", role: null }), "A320");
     assert.equal(seatLine({ aircraft: null, role: "FO" }), "First Officer");
     assert.equal(seatLine({ aircraft: null, role: null }), null);
+  });
+});
+
+// The pilot's photo (components/tester/photo.ts): its saved text, the
+// account's record of it, and which side wins.
+describe("the pilot's photo", () => {
+  const JPEG = "data:image/jpeg;base64,/9j/AAAA";
+  const at = (min: number) => new Date(Date.UTC(2026, 11, 8, 18, min)).toISOString();
+
+  it("is saved and read back", () => {
+    const p = photoSet(JPEG, new Date(at(0)));
+    assert.deepEqual(parsePhoto(photoText(p)), p);
+    const gone = photoRemoved(new Date(at(1)));
+    assert.deepEqual(parsePhoto(photoText(gone)), { v: 1, uri: null, at: at(1) });
+    assert.equal(parsePhoto(""), null);
+    assert.equal(parsePhoto("{"), null);
+    assert.equal(parsePhoto(JSON.stringify({ v: 1, uri: "https://example.com/a.jpg", at: at(0) })), null); // only a data URL
+    assert.equal(parsePhoto(JSON.stringify({ v: 1, uri: JPEG, at: "yesterday" })), null);
+  });
+
+  it("reads the account's record, and nothing else", () => {
+    assert.deepEqual(keptAccountPhoto({ [PHOTO_KEY]: { at: at(0), has: true }, username: "ana" }), { at: at(0), has: true });
+    assert.equal(keptAccountPhoto({}), null);
+    assert.equal(keptAccountPhoto(null), null);
+    assert.equal(keptAccountPhoto({ [PHOTO_KEY]: { at: at(0) } }), null);
+    assert.equal(keptAccountPhoto({ [PHOTO_KEY]: "yes" }), null);
+  });
+
+  it("keeps the device and the account in step, the later winning", () => {
+    const here = photoSet(JPEG, new Date(at(5)));
+    const removedHere = photoRemoved(new Date(at(5)));
+    assert.equal(photoSync(null, null), "none");
+    assert.equal(photoSync(here, null), "upload"); // chosen signed out, then signed in
+    assert.equal(photoSync(here, { at: at(1), has: true }), "upload");
+    assert.equal(photoSync(here, { at: at(5), has: true }), "none"); // uploaded
+    assert.equal(photoSync(null, { at: at(1), has: true }), "download"); // another device's
+    assert.equal(photoSync(here, { at: at(9), has: true }), "download"); // changed there since
+    assert.equal(photoSync(removedHere, { at: at(1), has: true }), "remove");
+    assert.equal(photoSync(removedHere, null), "none");
+    assert.equal(photoSync(here, { at: at(9), has: false }), "forget"); // removed there since
+    assert.equal(photoSync(null, { at: at(9), has: false }), "none");
+    assert.equal(photoSync(removedHere, { at: at(9), has: false }), "none");
+  });
+
+  it("cuts a square from the middle", () => {
+    assert.deepEqual(centreSquare(4032, 3024), { originX: 504, originY: 0, width: 3024, height: 3024 });
+    assert.deepEqual(centreSquare(1080, 1920), { originX: 0, originY: 420, width: 1080, height: 1080 });
+    assert.deepEqual(centreSquare(512, 512), { originX: 0, originY: 0, width: 512, height: 512 });
   });
 });

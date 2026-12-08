@@ -3,7 +3,7 @@
     "name": "Land A320",
     "slug": "raw-data",
     "owner": "midsommars",
-    "version": "3.0",
+    "version": "3.1",
     "runtimeVersion": {
       "policy": "appVersion"
     },
@@ -52,6 +52,13 @@
       "@clerk/expo",
       "expo-video",
       "expo-image",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Land A320 uses the camera to take your profile photo, which replaces your initials.",
+          "photosPermission": "Land A320 lets you choose your profile photo from your library, which replaces your initials."
+        }
+      ],
       "expo-screen-orientation",
       [
         "expo-sensors",

@@ -1,6 +1,7 @@
 // The privacy policy the App Store listing links to
 // (raw-data.expo.app/privacy). Every statement is checked against the code
-// (version 1.6.0, 14 Nov 2026; the PIN gone on 20 Nov 2026): no ads,
+// (version 1.6.0, 14 Nov 2026; the PIN gone on 20 Nov 2026; the photo,
+// 8 Dec 2026: the camera and the library on request): no ads,
 // analytics or tracking, and no account anywhere but on the device; kept
 // on the device, the tester's profile (components/tester: the username,
 // and the aircraft and seat if answered), the approach setup
@@ -35,7 +36,7 @@ const SECTIONS: Section[] = [
     heading: "What stays on your device",
     paragraphs: [
       [
-        "Your tester profile: your username, and the aircraft you fly and your seat if you gave them.",
+        "Your tester profile: your username, your photo if you added one, and the aircraft you fly and your seat if you gave them.",
       ],
       [
         "Your approach setup (distance, intercept, wind, turbulence, ceiling and stick sensitivity), your changes to the procedures, your practice and quiz results, which first-time hints you have seen, and a copy of the feedback you sent.",
@@ -88,7 +89,10 @@ const SECTIONS: Section[] = [
     heading: "Permissions",
     paragraphs: [
       [
-        "Land A320 does not use your camera, microphone, location, contacts or photos. It only plays sound.",
+        "Land A320 uses the camera or your photo library only when you add a profile photo in Profile, and only the one picture you take or choose. It is cut to a small square and replaces your initials. If you are signed in, it is also kept as your account's profile image, so it appears on your other iPhone or iPad. Remove Photo deletes it from your device and your account.",
+      ],
+      [
+        "Land A320 does not use your microphone, location or contacts.",
       ],
     ],
   },
@@ -117,7 +121,7 @@ export default function PrivacyScreen() {
     <InfoPage
       title="Privacy policy"
       description="What Land A320 keeps on your device and what you can send: no ads, analytics or tracking."
-      updated="Last updated 14 November 2026"
+      updated="Last updated 8 December 2026"
       sections={SECTIONS}
     />
   );

@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Alert, StyleSheet, Text, TextInput, View } from "react-native";
 import Constants from "expo-constants";
+import { MaterialIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 
 import { useAccount } from "@/components/account/useAccount";
@@ -16,6 +17,8 @@ import CircleButton from "@/components/tester/CircleButton";
 import { initialsOf } from "@/components/tester/CircleButton.types";
 import { AIRCRAFT, ROLE_NAME, ROLES, USERNAME_MAX, USERNAME_MIN, usernameProblem, type Aircraft, type TesterProfile } from "@/components/tester/profile";
 import Sheet, { DoneButton } from "@/components/tester/Sheet";
+import { photoMenu, photoPicking } from "@/components/tester/pickPhoto";
+import { removePilotPhoto, resetPilotPhoto, setPilotPhoto, usePilotPhoto } from "@/components/tester/photoStore";
 import { resetProfile, saveProfile, useTesterProfile } from "@/components/tester/store";
 
 const AIRCRAFT_LABEL = (a: Aircraft) => (a === "None" ? "None right now" : a === "Others" ? "Other aircraft" : `Airbus ${a}`);
@@ -24,11 +27,14 @@ const AIRCRAFT_LABEL = (a: Aircraft) => (a === "None" ? "None right now" : a ===
 // Nov 2026, the user: four tabs, Profile behind the avatar): their
 // username and what they fly, all editable, as the onboarding can be
 // skipped (20 Nov 2026), the sidestick's sensitivity, the app's pages, and
-// a reset back to the onboarding.
+// a reset back to the onboarding. The avatar takes the pilot's photo (8 Dec
+// 2026, the user): tapped, a menu to take one or choose one (pickPhoto.ts),
+// a camera badge saying so.
 export default function ProfileScreen() {
   const router = useRouter();
   const profile = useTesterProfile();
   const account = useAccount();
+  const photo = usePilotPhoto();
   const [sens, setSens] = useState<StickSensitivity>(() => (savedChoices() ?? DEFAULT_CHOICES).sens);
   const done = <DoneButton onPress={() => router.back()} />;
   if (!profile) return <Sheet title="Profile" modal right={done}>{null}</Sheet>;
@@ -37,7 +43,20 @@ export default function ProfileScreen() {
   return (
     <Sheet title="Profile" modal right={done}>
       <View style={styles.who}>
-        <CircleButton initials={initialsOf(profile.username)} label={profile.username} size={84} onPress={() => {}} />
+        <View>
+          <CircleButton
+            initials={initialsOf(profile.username)}
+            photo={photo}
+            label={photoPicking ? (photo ? "Change your photo" : "Add your photo") : profile.username}
+            size={84}
+            onPress={() => photoPicking && photoMenu({ hasPhoto: !!photo, onPhoto: setPilotPhoto, onRemove: removePilotPhoto })}
+          />
+          {photoPicking ? (
+            <View style={styles.badge} pointerEvents="none">
+              <MaterialIcons name="photo-camera" size={15} color={HOME.text} />
+            </View>
+          ) : null}
+        </View>
         <Text style={styles.name}>{profile.username}</Text>
         <Text style={styles.since}>Beta tester since {since}</Text>
       </View>
@@ -121,10 +140,11 @@ export default function ProfileScreen() {
           onPress={() =>
             confirmAction(
               "Reset your tester profile?",
-              "Your username, aircraft and seat are removed from this iPhone and the onboarding starts again. Your procedures and practice history stay.",
+              "Your username, photo, aircraft and seat are removed from this iPhone and the onboarding starts again. Your procedures and practice history stay.",
               "Reset",
               () => {
                 resetProfile();
+                resetPilotPhoto();
                 router.replace("/onboarding");
               }
             )
@@ -208,6 +228,20 @@ const styles = StyleSheet.create({
     gap: SPACING.sm,
     marginTop: -SPACING.sm,
     marginBottom: SPACING.sm,
+  },
+  // The avatar's camera badge, at its foot on the right.
+  badge: {
+    position: "absolute",
+    right: -2,
+    bottom: -2,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: HOME.field,
+    borderWidth: 3,
+    borderColor: HOME.sheet,
   },
   name: {
     color: HOME.text,

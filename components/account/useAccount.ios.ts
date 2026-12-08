@@ -1,6 +1,7 @@
 // The signed-in account on iOS, through Clerk.
 import { useAuth, useClerk, useUser } from "@clerk/expo";
 
+import { keptAccountPhoto, PHOTO_KEY } from "@/components/tester/photo";
 import { ACCOUNT_NAME_KEY, accountUsername, keptAccountName } from "@/components/tester/profile";
 
 import { deleteAccountOnServer } from "./api";
@@ -27,6 +28,16 @@ export function useAccount(): Account {
       const u = clerk.user;
       if (!u || keptAccountName(u.unsafeMetadata) === name) return;
       await u.update({ unsafeMetadata: { ...u.unsafeMetadata, [ACCOUNT_NAME_KEY]: name } });
+    },
+    photo: signedIn ? keptAccountPhoto(user?.unsafeMetadata) : null,
+    photoUrl: signedIn && user?.hasImage ? user.imageUrl : null,
+    // Clerk's profile image (a data URL is taken as the file), and when, in
+    // the unsafe metadata: the image alone could be Google's picture.
+    saveAccountPhoto: async (dataUrl: string | null, at: string) => {
+      const u = clerk.user;
+      if (!u) return;
+      await u.setProfileImage({ file: dataUrl });
+      await u.update({ unsafeMetadata: { ...u.unsafeMetadata, [PHOTO_KEY]: { at, has: dataUrl !== null } } });
     },
     signOut: () => clerk.signOut(),
     // Our server deletes the Clerk user, then the account and its results;
