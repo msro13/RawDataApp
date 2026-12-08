@@ -3,7 +3,8 @@
 // to tap): what the Challenge is, the pilot's best touchdown and their
 // place on the ranking (or the softest to beat), the Challenge flown in
 // one tap and the Ranking beside it. The figures come from
-// ranking.ts, challengeFigures.
+// ranking.ts, challengeFigures. `fill`: as tall as the approach card beside
+// it on an iPad (columns.ts), its buttons at its foot.
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 
@@ -17,13 +18,15 @@ export default function ChallengeCard({
   figures,
   onFly,
   onRanking,
+  fill = false,
 }: {
   figures: [Figure, Figure];
   onFly: () => void;
   onRanking: () => void;
+  fill?: boolean;
 }) {
   return (
-    <View style={[styles.card, gradientOf(LOOK)]}>
+    <View style={[styles.card, gradientOf(LOOK), fill && styles.fill]}>
       <Text style={styles.kicker}>THE CHALLENGE</Text>
       <Text style={styles.title}>The Smoothest Landing</Text>
       <Text style={styles.detail}>You start at 400 ft, stable, wind calm. No excuses.</Text>
@@ -39,7 +42,7 @@ export default function ChallengeCard({
           </View>
         ))}
       </View>
-      <View style={styles.buttons}>
+      <View style={[styles.buttons, fill && styles.foot]}>
         <CardButton filled icon="flight-land" label="Fly Now!" onPress={onFly} />
         <CardButton icon="leaderboard" label="Ranking" onPress={onRanking} />
       </View>
@@ -100,5 +103,12 @@ const styles = StyleSheet.create({
   buttons: {
     gap: SPACING.sm + 2,
     marginTop: SPACING.lg,
+  },
+  fill: {
+    flex: 1,
+  },
+  foot: {
+    flexGrow: 1,
+    justifyContent: "flex-end",
   },
 });

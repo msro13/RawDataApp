@@ -6,6 +6,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import { homeLayout, WIDE_MAX_WIDTH } from "../home/columns";
 import { DETENTS, detentTops, OPENS, rubberBand, snapIndex } from "../home/detents";
 import { glideslopeFt, INTERCEPT_NM, PAD, profileFt, profileView, RANGE_NM } from "../home/profileView";
 import { gameStartPlan } from "../../sim/headless/scenarios";
@@ -151,5 +152,46 @@ describe("Home's sheet", () => {
     assert.equal(rubberBand(300, top, low), 300);
     assert.ok(rubberBand(top - 100, top, low) > top - 100 && rubberBand(top - 100, top, low) < top);
     assert.ok(rubberBand(low + 100, top, low) < low + 100 && rubberBand(low + 100, top, low) > low);
+  });
+});
+
+// Home on an iPad (components/home/columns.ts; 8 Dec 2026, the user, on a
+// screenshot of Home on an iPad): the Challenge and the approach side by
+// side, the cards above the tab bar; every phone as it was.
+describe("Home on an iPad", () => {
+  it("puts the Challenge and the approach side by side on an iPad, upright or turned", () => {
+    for (const [w, h] of [
+      [1024, 1366], // iPad Pro 13", the user's screenshot
+      [1366, 1024],
+      [834, 1194], // iPad Pro 11"
+      [744, 1133], // iPad mini
+    ]) {
+      const l = homeLayout("ios", w, h);
+      assert.equal(l.columns, 2, `${w}×${h}`);
+      assert.equal(l.clearTabBar, true);
+      assert.equal(l.maxWidth, WIDE_MAX_WIDTH);
+    }
+  });
+
+  it("keeps every iPhone as it was, upright or turned", () => {
+    for (const [w, h] of [
+      [390, 844],
+      [844, 390],
+      [440, 956], // the largest
+      [956, 440],
+    ]) {
+      assert.deepEqual(homeLayout("ios", w, h), { columns: 1, clearTabBar: false }, `${w}×${h}`);
+    }
+  });
+
+  it("keeps one column in a narrow iPad window, still above the tab bar", () => {
+    assert.deepEqual(homeLayout("ios", 678, 1024), { columns: 1, clearTabBar: true }); // Split View, half
+    assert.equal(homeLayout("ios", 375, 1366).clearTabBar, false); // a third: a phone's
+  });
+
+  it("leaves Android and the web as they were, unless the web asks for the iPad's (ipad=1)", () => {
+    assert.equal(homeLayout("android", 1280, 800).columns, 1);
+    assert.equal(homeLayout("web", 1440, 900).columns, 1);
+    assert.equal(homeLayout("web", 1024, 1366, true).columns, 2);
   });
 });
