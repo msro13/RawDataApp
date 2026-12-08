@@ -12,13 +12,15 @@ import type { AutoflightState } from "../autoflight/types";
 import { MS_TO_FPM, R2D } from "../units";
 import { microburstAir, microburstAhead } from "../world/microburst";
 import type { RunwayILS } from "../world/ils";
-import { GAME_ILS } from "../world/runways";
+import { runwayFrame } from "../world/ils";
+import { GAME_ILS, MALE_36_LDA_M } from "../world/runways";
 import type { RaSectors, TrafficPlot } from "../world/traffic";
 import { STILL_AIR, type AirMotion } from "../world/wind";
 import { DRILLS, PRECAUTION_GATE_FT, rng, type PrecautionGate } from "./catalog";
 import { itemsAtOnset, itemsStep, type ItemState, type Vars } from "./check";
 import type { CalloutId, FailureId, FailurePlan, WsAhead } from "./types";
 import { TCAS_RUN_INIT, tcasRunStep, type TcasRun } from "./tcas";
+import { brakeRunInit, brakeRunStep, type BrakeControls, type BrakeRun, type BrakeStepOut } from "./brakes";
 import { DETECT_INIT, detectStep, F_CLEAR, type WindshearDetect } from "./windshear";
 
 // The chips stay this long after the alert, or until one is tapped
@@ -87,6 +89,8 @@ export type FailureRun = {
   gearUp: { t: number; climbing: boolean; inShear: boolean } | null;
   // The TCAS drill: its intruder, TA and RA, and what was done (tcas.ts).
   tcas: TcasRun | null;
+  // LOSS OF BRAKING: the brakes, what was done, the stop (brakes.ts).
+  brk: BrakeRun | null;
 };
 
 export function failureInit(plan: FailurePlan): FailureRun {
@@ -127,6 +131,7 @@ export function failureInit(plan: FailurePlan): FailureRun {
     flapsStep: null,
     gearUp: null,
     tcas: plan.traffic ? TCAS_RUN_INIT : null,
+    brk: plan.brakes ? brakeRunInit(plan.seed) : null,
   };
 }
 
@@ -151,6 +156,9 @@ export type FailureView = {
   groundElevM: number;
   shortOfRunway?: boolean; // the wheels met the ground before the threshold
   ils?: RunwayILS; // the final the TCAS drill's intruder crosses
+  // LOSS OF BRAKING: the brakes' step (sim/game/tick.ts ran it before the
+  // flight model) and the crew's brake controls.
+  brakes?: { out: BrakeStepOut; controls: BrakeControls };
   dt: number;
 };
 
@@ -178,6 +186,7 @@ const shuffled = (ids: CalloutId[], seed: number): CalloutId[] => {
 };
 
 export function failureStep(run0: FailureRun, v: FailureView): FailureOut {
+  if (run0.brk !== null) return brakingFailureStep(run0, v);
   if (run0.tcas !== null && run0.plan.traffic !== null) return tcasFailureStep(run0, v);
   const { s, af, dt } = v;
   let run: FailureRun = { ...run0, t: run0.t + dt };
@@ -469,3 +478,74 @@ function tcasFailureStep(run0: FailureRun, v: FailureView): FailureOut {
   };
 }
 
+
+// ---- LOSS OF BRAKING ----
+
+// The debrief comes this long after the stop; at the latest this long
+// after the touchdown; a go-around after the touchdown ends the run once
+// airborne this long.
+const AFTER_STOP_S = 3;
+const BRAKING_MAX_RUN_S = 120;
+const AIRBORNE_AGAIN_S = 8;
+
+// The touchdown is the alert (the brakes do nothing from it): the chips,
+// the callout; the brakes' figures each step; the end at the stop, an
+// excursion or a crash.
+function brakingFailureStep(run0: FailureRun, v: FailureView): FailureOut {
+  const { s, dt } = v;
+  let run: FailureRun = { ...run0, t: run0.t + dt };
+  const raFt = radioHeightOr(v.p, s, v.groundElevM);
+  const ap = v.af.ap1 || v.af.ap2;
+  run.shortOfRunway = run.shortOfRunway || v.shortOfRunway === true;
+  run.crashed = run.crashed || s.crashed || run.shortOfRunway;
+  run.vsFpm = verticalSpeed(s) * MS_TO_FPM;
+  const drill = DRILLS.LOSS_OF_BRAKING;
+  if (run.onsetT === null && !run.done && s.onGround) {
+    run = {
+      ...run,
+      onsetT: run.t,
+      onsetBy: "LOSS_OF_BRAKING",
+      onsetRaFt: raFt,
+      onsetConfig: { flapsLever: s.flapsLever, gearDown: s.gearDown },
+      chips: shuffled([drill.callout, ...drill.distractors], run.plan.seed + Math.round(run.t)),
+    };
+    run.items = itemsAtOnset(drill.items, varsOf(run, v, ap));
+  }
+  const since = run.onsetT === null ? 0 : run.t - run.onsetT;
+  if (v.brakes && run.brk) {
+    const ils = v.ils ?? GAME_ILS;
+    const f = runwayFrame(s, ils);
+    run.brk = brakeRunStep(run.brk, {
+      since,
+      out: v.brakes.out,
+      controls: v.brakes.controls,
+      lever: v.lever,
+      onGround: s.onGround && run.onsetT !== null,
+      distM: -f.along_m,
+      crossM: f.cross_m,
+      runwayEndM: MALE_36_LDA_M,
+      dt,
+    });
+  }
+  let chips: CalloutId[] | null = null;
+  if (run.onsetT !== null && !run.done) {
+    if (run.called === null && since <= CHIPS_S) {
+      const call = v.taps[0];
+      if (call !== undefined) {
+        run.called = call;
+        if (call === drill.callout) run.events = [...run.events, `callout:${drill.callout}`];
+      } else chips = run.chips;
+    }
+    if (s.onGround) run.quietS = 0;
+    else run.quietS += dt;
+    run.items = itemsStep(drill.items, run.items, varsOf(run, v, ap), run.events, since, true);
+    const b = run.brk;
+    if (b && b.excursion !== null) run.crashed = true;
+    run.done =
+      run.crashed ||
+      (b !== null && b.stopT !== null && since - b.stopT >= AFTER_STOP_S) ||
+      run.quietS >= AIRBORNE_AGAIN_S ||
+      since >= BRAKING_MAX_RUN_S;
+  }
+  return { run, windshear: false, wsAhead: null, pwsIcon: false, say: [], chips, traffic: null, raSectors: null };
+}

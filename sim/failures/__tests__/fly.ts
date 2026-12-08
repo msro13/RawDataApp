@@ -8,7 +8,7 @@ import { A320CEO_CFM56 as P } from "../../aircraft/profiles/a320ceo-cfm56";
 import type { AircraftState } from "../../aircraft/state";
 import { AF_CONTROLS } from "../../autoflight/autoflight";
 import type { Command } from "../../content/schema";
-import { RECORD_INIT } from "../../game/landing";
+import { landingGameAutoflight, landingGameStart, RECORD_INIT } from "../../game/landing";
 import { gameTick, type GameControls, type GameWorld } from "../../game/tick";
 import {
   gameAutoflight,
@@ -214,8 +214,11 @@ export function startWorld(
   surprise = false
 ): { world: GameWorld; setup: Parameters<typeof gameTick>[4] } {
   const coupled = !surprise && plan !== null && DRILLS[plan.id].coupled === true;
-  const s = coupled ? gameCoupledStart(start) : gameStartPlan(start).state;
-  const { af, ctx } = coupled ? gameCoupledAutoflight(start) : gameAutoflight(start);
+  // A drill that starts as the Challenge does (LOSS OF BRAKING): 400 ft,
+  // the A/THR active.
+  const challenge = !surprise && plan !== null && DRILLS[plan.id].challengeStart === true;
+  const s = challenge ? landingGameStart(P) : coupled ? gameCoupledStart(start) : gameStartPlan(start).state;
+  const { af, ctx } = challenge ? landingGameAutoflight() : coupled ? gameCoupledAutoflight(start) : gameAutoflight(start);
   return {
     world: { s, af: { af }, weather: windInit(seed), record: RECORD_INIT, failure: plan ? failureInit(plan) : null },
     setup: { p: P, wind: start.wind ?? CALM, ctx, vappKt: ctx.perf.vappKt },

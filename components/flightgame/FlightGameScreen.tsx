@@ -35,6 +35,8 @@ import SpeedbrakeLever, { speedbrakeLeverHeight } from "@/components/flightgame/
 import { landscapeControlStore } from "@/components/flightgame/controls/landscapeControl";
 import { lockLandscape } from "@/components/flightgame/controls/orientationLock";
 import RudderSlider from "@/components/flightgame/controls/RudderSlider";
+import BrakePanel, { type BrakeReadings } from "@/components/flightgame/controls/BrakePanel";
+import ToeBrakes from "@/components/flightgame/controls/ToeBrakes";
 import TiltPanel, { TILT_BUTTON_H } from "@/components/flightgame/controls/TiltPanel";
 import { useTilt } from "@/components/flightgame/controls/useTilt";
 import ThrustLever from "@/components/flightgame/controls/ThrustLever";
@@ -241,6 +243,10 @@ const LAND_VIEW_SHARE = 0.2;
 // landscape under the ECAM strip, in portrait over it; its height, pt.
 const RUDDER_H = 38;
 const RUDDER_MAX_W = 420;
+// With a LOSS OF BRAKING's panel the BRAKES pad takes this share of the
+// rudder's row, on its left.
+const TOE_SHARE = 0.4;
+const PEDALS_GAP = 12;
 const LAND_TILT_W = 76; // the tilt control's column at least
 const LAND_GAP = 8;
 const LAND_COLS = {
@@ -440,9 +446,12 @@ export default function FlightGameScreen() {
   // A drill that starts coupled on the ILS (the TCAS drill): AP1, the FDs
   // and the A/THR on, the levers in CL.
   const coupled = drillId !== null && DRILLS[drillId].coupled === true;
+  // A drill that starts as the Challenge does (LOSS OF BRAKING): 400 ft,
+  // stable, the A/THR active; without its countdown or its report.
+  const challengeStart = landing || (drillId !== null && DRILLS[drillId].challengeStart === true);
   const startState = useCallback(
-    () => (landing ? landingGameStart(AIRCRAFT) : coupled && start ? gameCoupledStart(start) : flightGameStart(start)),
-    [landing, coupled, start]
+    () => (challengeStart ? landingGameStart(AIRCRAFT) : coupled && start ? gameCoupledStart(start) : flightGameStart(start)),
+    [challengeStart, coupled, start]
   );
   // What Statistics calls this flight's landing (landing/history.ts).
   const historyLabel = useMemo((): { kind: LandingKind; title: string; detail: string } => {
@@ -473,8 +482,8 @@ export default function FlightGameScreen() {
   const headingRef = useRef(noseHeading(first) * R2D); // unwrapped
   // The autoflight: a raw-data approach until TOGA starts a go-around.
   const autoflight = useMemo(
-    () => (landing ? landingGameAutoflight() : coupled && start ? gameCoupledAutoflight(start) : gameAutoflight(start)),
-    [landing, coupled, start]
+    () => (challengeStart ? landingGameAutoflight() : coupled && start ? gameCoupledAutoflight(start) : gameAutoflight(start)),
+    [challengeStart, coupled, start]
   );
   // The landing game: the first time, how to land, until Start; the
   // countdown (3, 2, 1, then 0 for GO; null when done), the touchdown's
@@ -657,6 +666,15 @@ export default function FlightGameScreen() {
   const [ndRange, setNdRange] = useState(ND_DEFAULT_RANGE);
   const thrustRef = useRef<number>(first.thrustCmd);
   const rudderRef = useRef(0); // the pedals, −1..1, right +
+  // A LOSS OF BRAKING's brake controls (sim/failures/brakes.ts): the toe
+  // brakes, 0..1; A/SKID & N/W STRG; the parking brake, on while held. The
+  // panel shows from the touchdown, its needles at the HUD's rate.
+  const pedalsRef = useRef(0);
+  const askidOffRef = useRef(false);
+  const parkRef = useRef(false);
+  const [askidOff, setAskidOff] = useState(false);
+  const [parkOn, setParkOn] = useState(false);
+  const [brakeReadings, setBrakeReadings] = useState<BrakeReadings | null>(null);
   const flapsRef = useRef(first.flapsLever);
   const speedbrakeRef = useRef(0);
   const armedRef = useRef(first.spoilersArmed);
@@ -704,6 +722,19 @@ export default function FlightGameScreen() {
   }, []);
   const onRudderChange = useCallback((v: number) => {
     rudderRef.current = v;
+  }, []);
+  const onPedals = useCallback((v: number) => {
+    pedalsRef.current = v;
+  }, []);
+  const onAskid = useCallback((off: boolean) => {
+    askidOffRef.current = off;
+    setAskidOff(off);
+    detent(true);
+  }, []);
+  const onPark = useCallback((on: boolean) => {
+    parkRef.current = on;
+    setParkOn(on);
+    if (on) detent(true);
   }, []);
   const onFlapsChange = useCallback((n: number) => {
     flapsRef.current = n;
@@ -788,6 +819,9 @@ export default function FlightGameScreen() {
           stickX: stick.x,
           stickY: stick.y,
           rudder: rudderRef.current,
+          brakes: pedalsRef.current,
+          askidOff: askidOffRef.current,
+          parkingBrake: parkRef.current,
           thrust: thrustRef.current,
           flapsLever: flapsRef.current,
           gearDown: gearRef.current,
@@ -936,6 +970,16 @@ export default function FlightGameScreen() {
           h.hud.nd.pws = { ...pwsPlot(run.plan.microburst, stateRef.current.x, stateRef.current.y), level: show.wsAhead };
         }
         h.hud.pfd.raSectors = show.raSectors;
+        // A LOSS OF BRAKING's panel, from the touchdown: its needles.
+        const brk = run?.brk;
+        if (brk && run.onsetT !== null) {
+          const b = brk.sys;
+          setBrakeReadings((r) =>
+            r && Math.abs(r.accuPsi - b.accuPsi) < 10 && Math.abs(r.leftPsi - b.leftPsi) < 10 && Math.abs(r.rightPsi - b.rightPsi) < 10
+              ? r
+              : { accuPsi: b.accuPsi, leftPsi: b.leftPsi, rightPsi: b.rightPsi }
+          );
+        }
         if (show.traffic) {
           const t = show.traffic;
           h.hud.nd.traffic = {
@@ -1006,6 +1050,12 @@ export default function FlightGameScreen() {
     recordRef.current = RECORD_INIT;
     reportedRef.current = false;
     autobrakePbRef.current = null;
+    pedalsRef.current = 0;
+    askidOffRef.current = false;
+    parkRef.current = false;
+    setAskidOff(false);
+    setParkOn(false);
+    setBrakeReadings(null);
     // The same drill again; a surprise drawn anew.
     failureRef.current = newFailure();
     failureReportedRef.current = false;
@@ -1379,6 +1429,19 @@ export default function FlightGameScreen() {
     <SwipeHint key={hint.to} to={hint.to} />
   ) : null;
 
+  // The rudder row: the rudder slider; with a LOSS OF BRAKING's panel, the
+  // BRAKES pad on its left (the toe brakes, ToeBrakes.tsx).
+  const brakesShown = brakeReadings !== null;
+  const pedals = (w: number) =>
+    brakesShown ? (
+      <View style={[styles.row, { width: w, gap: PEDALS_GAP }]}>
+        <ToeBrakes width={Math.round((w - PEDALS_GAP) * TOE_SHARE)} height={RUDDER_H} onChange={onPedals} />
+        <RudderSlider width={w - PEDALS_GAP - Math.round((w - PEDALS_GAP) * TOE_SHARE)} height={RUDDER_H} onChange={onRudderChange} />
+      </View>
+    ) : (
+      <RudderSlider width={w} height={RUDDER_H} onChange={onRudderChange} />
+    );
+
   // Portrait: the controls under the displays, the ECAM strip under them at
   // the foot of the screen; its black runs on down the home indicator's
   // reserve, so the strip, which takes no touches, lies between the
@@ -1417,7 +1480,23 @@ export default function FlightGameScreen() {
               panel
             />
           </View>
-          <View style={[styles.row, { height: leversH, paddingBottom: PAD }]}>
+          {/* After a LOSS OF BRAKING's touchdown the brake panel takes the
+              levers' place (they stay mounted, hidden: their positions
+              hold). */}
+          {brakesShown && (
+            <View style={{ height: leversH, paddingHorizontal: PAD, paddingBottom: PAD }}>
+              <BrakePanel
+                width={rightW - 2 * PAD}
+                height={leversH - PAD}
+                readings={brakeReadings}
+                askidOff={askidOff}
+                onAskid={onAskid}
+                park={parkOn}
+                onPark={onPark}
+              />
+            </View>
+          )}
+          <View style={[styles.row, { height: leversH, paddingBottom: PAD }, brakesShown && styles.hidden]}>
             <SpeedbrakeLever
               key={`sb${controlsKey}`}
               width={colW}
@@ -1447,9 +1526,7 @@ export default function FlightGameScreen() {
         </View>
         <View pointerEvents="none" style={[styles.shade, SHADE]} />
       </View>
-      <View style={[styles.plateRow, styles.rudderRow, { height: RUDDER_H }]}>
-        <RudderSlider width={Math.min(W - 2 * GS_SIDE, RUDDER_MAX_W)} height={RUDDER_H} onChange={onRudderChange} />
-      </View>
+      <View style={[styles.plateRow, styles.rudderRow, { height: RUDDER_H }]}>{pedals(Math.min(W - 2 * GS_SIDE, RUDDER_MAX_W))}</View>
       <View style={[styles.band, styles.foot]}>
         <EcamStrip width={W - 2 * BEZEL} height={bandH - 2 * BEZEL} data={hud.panel} gearLights onAutobrake={onAutobrake} />
       </View>
@@ -1591,9 +1668,7 @@ export default function FlightGameScreen() {
         <View style={[styles.band, { height: lStripH }]}>
           <EcamStrip width={lRowW - 2 * BEZEL} height={lStripH - 2 * BEZEL} data={hud.panel} gearLights memos={false} onAutobrake={onAutobrake} />
         </View>
-        <View style={[styles.rudderRow, { height: RUDDER_H }]}>
-          <RudderSlider width={Math.min(lRowW, RUDDER_MAX_W)} height={RUDDER_H} onChange={onRudderChange} />
-        </View>
+        <View style={[styles.rudderRow, { height: RUDDER_H }]}>{pedals(Math.min(lRowW, RUDDER_MAX_W))}</View>
       </View>
       <View style={[styles.at, styles.row, { left: insets.left + PAD, top: lCt + PAD, height: lCH - 2 * PAD, gap: PAD }]}>
         <ThrustLever
@@ -1617,22 +1692,35 @@ export default function FlightGameScreen() {
         />
       </View>
       <View style={[styles.at, styles.row, { left: lRightX, top: lCt + PAD, height: lCH - 2 * PAD, gap: PAD }]}>
-        <GearLever
-          width={lLeverW}
-          height={Math.min(lLeverH, gearPlacardHeight(lLeverW) + CAPTION_H)}
-          down={gearDown}
-          warning={hud.panel.gearNotDown}
-          onChange={onGearChange}
-          caption
-        />
-        <FlapsLever
-          key={`fl${controlsKey}`}
-          width={lLeverW}
-          height={lLeverH}
-          onChange={onFlapsChange}
-          initial={lastStart.flapsLever}
-          caption
-        />
+        {brakesShown && (
+          <BrakePanel
+            width={2 * lLeverW + PAD}
+            height={lCH - 2 * PAD}
+            readings={brakeReadings}
+            askidOff={askidOff}
+            onAskid={onAskid}
+            park={parkOn}
+            onPark={onPark}
+          />
+        )}
+        <View style={[styles.row, { gap: PAD }, brakesShown && styles.hidden]}>
+          <GearLever
+            width={lLeverW}
+            height={Math.min(lLeverH, gearPlacardHeight(lLeverW) + CAPTION_H)}
+            down={gearDown}
+            warning={hud.panel.gearNotDown}
+            onChange={onGearChange}
+            caption
+          />
+          <FlapsLever
+            key={`fl${controlsKey}`}
+            width={lLeverW}
+            height={lLeverH}
+            onChange={onFlapsChange}
+            initial={lastStart.flapsLever}
+            caption
+          />
+        </View>
         {/* The bottom right corner: the tilt control's buttons, or the
             STICK button over the stick's panel. */}
         <View style={{ width: lStickW, height: lCH - 2 * PAD, gap: PAD }}>
@@ -1780,6 +1868,9 @@ const styles = StyleSheet.create({
   },
   plateRow: {
     backgroundColor: POSTER_PLATE,
+  },
+  hidden: {
+    display: "none",
   },
   rudderRow: {
     alignItems: "center",

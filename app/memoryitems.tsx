@@ -11,11 +11,16 @@ import { DRILLS } from "@/sim/failures/catalog";
 import { FAILURE_IDS, type FailureId } from "@/sim/failures/types";
 
 // Each drill's icon.
-const ICON: Record<FailureId, "air" | "radar" | "flight"> = { WINDSHEAR: "air", WS_AHEAD: "radar", TCAS_RA: "flight" };
+const ICON: Record<FailureId, "air" | "radar" | "flight" | "stop-circle"> = {
+  WINDSHEAR: "air",
+  WS_AHEAD: "radar",
+  TCAS_RA: "flight",
+  LOSS_OF_BRAKING: "stop-circle",
+};
 
 // Memory items, a modal sheet from Home's tile (decided 18 Nov 2026, the
 // user: the failures where the memory items must be used, flown in the
-// game; the TCAS drill added 20 Nov 2026): the drills, each with what happens, its FCOM and QRH pages and the
+// game; the TCAS drill added 20 Nov 2026, LOSS OF BRAKING 8 Dec 2026): the drills, each with what happens, its FCOM and QRH pages and the
 // best score so far. One tapped starts it; the debrief at its end is kept
 // in Statistics. The same failures can come unannounced on any approach
 // (Setup's Surprise failure).
@@ -27,8 +32,8 @@ export default function MemoryItemsScreen() {
     <View style={styles.fill}>
       <Sheet title="Memory items" modal right={done}>
         <Text style={styles.intro}>
-          The warning comes on the approach: act from memory with the cockpit&apos;s controls and tap the callout. The
-          debrief times each item against the QRH.
+          The failure comes on the approach or the landing roll: act from memory with the cockpit&apos;s controls, in the
+          QRH&apos;s order, and tap the callout. The debrief times each item against the QRH.
         </Text>
         <SectionLabel>Approach and landing</SectionLabel>
         <Card>

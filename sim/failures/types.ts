@@ -5,9 +5,10 @@
 // Decided 18 Nov 2026, the user: the approach and landing failures, from a
 // drill list on Home or as a surprise chosen on the setup screen.
 import type { Microburst } from "../world/microburst";
+import type { BrakePlan } from "./brakes";
 
-export type FailureId = "WINDSHEAR" | "WS_AHEAD" | "TCAS_RA";
-export const FAILURE_IDS: readonly FailureId[] = ["WINDSHEAR", "WS_AHEAD", "TCAS_RA"];
+export type FailureId = "WINDSHEAR" | "WS_AHEAD" | "TCAS_RA" | "LOSS_OF_BRAKING";
+export const FAILURE_IDS: readonly FailureId[] = ["WINDSHEAR", "WS_AHEAD", "TCAS_RA", "LOSS_OF_BRAKING"];
 export const isFailureId = (v: unknown): v is FailureId => FAILURE_IDS.includes(v as FailureId);
 
 // What will happen on this approach.
@@ -26,6 +27,9 @@ export type FailurePlan = {
   escalates: boolean;
   // The TCAS drill's intruder, crossing the final (null for the others).
   traffic: TrafficPlan | null;
+  // LOSS OF BRAKING: whether the alternate braking works (absent for the
+  // others).
+  brakes?: BrakePlan | null;
 };
 
 // Where the TCAS drill's intruder meets the aircraft: on the final course
@@ -50,13 +54,17 @@ export type CalloutId =
   | "GO_AROUND_FLAPS"
   | "PULL_UP_TOGA"
   | "TCAS_I_HAVE_CONTROL"
-  | "UNRELIABLE_SPEED";
+  | "UNRELIABLE_SPEED"
+  | "LOSS_OF_BRAKING"
+  | "NO_DECEL";
 export const CALLOUT_TEXT: Record<CalloutId, string> = {
   WINDSHEAR_TOGA: "WINDSHEAR TOGA",
   GO_AROUND_FLAPS: "GO AROUND – FLAPS",
   PULL_UP_TOGA: "PULL UP TOGA",
   TCAS_I_HAVE_CONTROL: "TCAS, I HAVE CONTROL",
   UNRELIABLE_SPEED: "UNRELIABLE SPEED",
+  LOSS_OF_BRAKING: "LOSS OF BRAKING",
+  NO_DECEL: "NO DECEL",
 };
 export const isCalloutId = (v: unknown): v is CalloutId => typeof v === "string" && v in CALLOUT_TEXT;
 

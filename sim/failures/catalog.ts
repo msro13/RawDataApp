@@ -9,6 +9,8 @@ import { GAME_ILS } from "../world/runways";
 import { MICROBURST_LAMBDA, MICROBURST_LAMBDA_LIGHT, microburstOnFinal } from "../world/microburst";
 import { CALM } from "../world/wind";
 import type { AthrState } from "../autoflight/types";
+import { LANDING_GAME } from "../game/landing";
+import type { BrakePlan } from "./brakes";
 import type { ItemSpec } from "./check";
 import type { CalloutId, FailureId, FailurePlan, TrafficPlan } from "./types";
 
@@ -25,6 +27,9 @@ export type Drill = {
   // user, for the TCAS drill; the unreliable-speed drill it was also meant
   // for is not built).
   coupled?: boolean;
+  // The drill starts as the Challenge does: at 400 ft on the glideslope,
+  // stable, the A/THR active (sim/game/landing.ts).
+  challengeStart?: boolean;
   callout: CalloutId; // the one to tap
   distractors: [CalloutId, CalloutId];
   items: ItemSpec[];
@@ -377,6 +382,97 @@ export function trafficPlanOf(r: () => number): TrafficPlan {
   };
 }
 
+// LOSS OF BRAKING (PRO-ABN-32 p.255; QRH p.65; FCTM AO-032 p.270-271), in
+// the QRH's order, which counts (the user's choice of 8 Dec 2026): each
+// item done before the one above it is out of order. The PF's callout, REV
+// MAX, the pedals released before the PM selects A/SKID & N/W STRG OFF (the
+// same force brakes harder in alternate), the pedals pressed with care, at
+// most 1,000 PSI, and, if still no braking, the parking brake in short
+// successive applications. Then the stop: the tyres, the time and the
+// runway left (sim/failures/brakes.ts). The points and the bands are the
+// game's estimates.
+const LOSS_OF_BRAKING_ITEMS: ItemSpec[] = [
+  {
+    id: "callout",
+    item: "Callout",
+    value: "LOSS OF BRAKING",
+    actor: "PF",
+    ref: "PRO-NOR-SOP-90 p.583; FCTM AO-032 p.271",
+    kind: "reach",
+    expect: { event: "callout:LOSS_OF_BRAKING" },
+    goodS: 4,
+    fairS: 8,
+    points: 10,
+  },
+  {
+    id: "rev",
+    item: "REV",
+    value: "MAX",
+    actor: "PF",
+    ref: "PRO-ABN-32 p.255; QRH p.65",
+    kind: "measure",
+    goodS: 3,
+    fairS: 6,
+    points: 15,
+  },
+  {
+    id: "release",
+    item: "BRAKE PEDALS",
+    value: "RELEASE",
+    actor: "PF",
+    ref: "PRO-ABN-32 p.255; QRH p.65; FCTM AO-032 p.271",
+    kind: "measure",
+    points: 10,
+  },
+  {
+    id: "askid",
+    item: "A/SKID & N/W STRG",
+    value: "OFF",
+    actor: "PM",
+    ref: "PRO-ABN-32 p.255; QRH p.65; FCTM AO-032 p.271",
+    kind: "measure",
+    goodS: 5,
+    fairS: 10,
+    points: 20,
+  },
+  {
+    id: "press",
+    item: "BRAKE PEDALS",
+    value: "PRESS",
+    actor: "PF",
+    ref: "PRO-ABN-32 p.255; QRH p.65",
+    kind: "measure",
+    goodS: 3,
+    fairS: 6,
+    points: 10,
+  },
+  {
+    id: "maxPsi",
+    item: "MAX BRK PR",
+    value: "1000 PSI",
+    actor: "PF",
+    ref: "PRO-ABN-32 p.255; QRH p.65; FCTM AO-032 p.271",
+    kind: "measure",
+    points: 20,
+  },
+  {
+    id: "park",
+    item: "PARKING BRAKE",
+    value: "SHORT AND SUCCESSIVE APPLICATIONS",
+    actor: "PF",
+    ref: "PRO-ABN-32 p.255; QRH p.65",
+    kind: "measure",
+    points: 15,
+  },
+];
+
+// The share of LOSS OF BRAKING runs whose alternate braking works once
+// A/SKID & N/W STRG is off (the others need the parking brake).
+export const ALTERNATE_WORKS = 0.7;
+export const brakePlanOf = (r: () => number, alternate?: boolean): BrakePlan => ({
+  alternate: alternate ?? r() < ALTERNATE_WORKS,
+});
+
 export const DRILLS: Record<FailureId, Drill> = {
   WINDSHEAR: {
     id: "WINDSHEAR",
@@ -415,6 +511,19 @@ export const DRILLS: Record<FailureId, Drill> = {
     distractors: ["GO_AROUND_FLAPS", "PULL_UP_TOGA"],
     items: TCAS_ITEMS,
   },
+  LOSS_OF_BRAKING: {
+    id: "LOSS_OF_BRAKING",
+    title: "LOSS OF BRAKING",
+    situation: "From 400 ft, stable: after the touchdown the brakes do nothing",
+    ref: "FCOM PRO-ABN-32 p.255 · QRH 32.01A",
+    start: LANDING_GAME,
+    ceilingFt: null,
+    coreNm: 0,
+    challengeStart: true,
+    callout: "LOSS_OF_BRAKING",
+    distractors: ["NO_DECEL", "GO_AROUND_FLAPS"],
+    items: LOSS_OF_BRAKING_ITEMS,
+  },
 };
 
 // The plan for a drill. W/S AHEAD draws from the seed whether the caution
@@ -422,15 +531,26 @@ export const DRILLS: Record<FailureId, Drill> = {
 // without a seed, or with `escalates`, it is as given (the tests).
 export function drillPlan(
   id: FailureId,
-  o: { seed?: number; escalates?: boolean } = {},
+  o: { seed?: number; escalates?: boolean; alternate?: boolean } = {},
   ils: RunwayILS = GAME_ILS
 ): FailurePlan {
   const d = DRILLS[id];
   const seed = o.seed ?? 0;
+  if (id === "LOSS_OF_BRAKING") return brakingPlan(seed, brakePlanOf(rng(seed), o.alternate));
   if (id === "TCAS_RA") return { id, seed, microburst: null, predictive: false, escalates: true, traffic: trafficPlanOf(rng(seed)) };
   const escalates = id !== "WS_AHEAD" || (o.escalates ?? (o.seed === undefined || rng(seed)() < WS_AHEAD_ESCALATES));
   return planOf(id, seed, d.coreNm, escalates, ils);
 }
+
+const brakingPlan = (seed: number, brakes: BrakePlan): FailurePlan => ({
+  id: "LOSS_OF_BRAKING",
+  seed,
+  microburst: null,
+  predictive: false,
+  escalates: true,
+  traffic: null,
+  brakes,
+});
 
 const planOf = (id: FailureId, seed: number, coreNm: number, escalates: boolean, ils: RunwayILS): FailurePlan => ({
   id,
@@ -478,8 +598,10 @@ export function surprisePlan(start: GameStart, seed: number, ils: RunwayILS = GA
   // where it joins the localizer (an intercept joins closer in than its
   // start; until 1 Dec 2026 the start's distance was taken).
   if (gameStartPlan(start).joinNm >= TCAS_CPA_NM[1] + TCAS_LEAD_NM) fits.push("TCAS_RA");
-  if (fits.length === 0) return null;
+  // LOSS OF BRAKING comes on any landing.
+  fits.push("LOSS_OF_BRAKING");
   const id = fits[Math.floor(r() * fits.length)];
+  if (id === "LOSS_OF_BRAKING") return brakingPlan(seed, brakePlanOf(r));
   if (id === "TCAS_RA") return { id, seed, microburst: null, predictive: false, escalates: true, traffic: trafficPlanOf(r) };
   const escalates = id !== "WS_AHEAD" || r() < WS_AHEAD_ESCALATES;
   return planOf(id, seed, coreNm, escalates, ils);
