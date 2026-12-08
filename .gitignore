@@ -19,6 +19,8 @@ expo-env.d.ts
 *.p8
 # The App Store Connect key, pulled from Expo only for an upload (eas.json submit)
 .asc/
+# Where `eas env:pull` writes file variables (the key as ASC_API_KEY_P8, no .p8)
+.eas/.env/
 *.p12
 *.key
 *.mobileprovision
