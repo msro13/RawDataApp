@@ -5,13 +5,12 @@
 import { beyond, scoreOf, sinkItem, verdict, type ReportItem, type Verdict } from "../game/score";
 import { DRILLS, precautionMiss, precautionsDone, WS_AHEAD_NOT_FLOWN, WS_AHEAD_PRECAUTIONS } from "./catalog";
 import type { ItemSpec, ItemState } from "./check";
-import type { FailureRun } from "./engine";
+import type { EgpwsRun, FailureRun } from "./engine";
 import { ALIM_FT, EXCESS_FPM, TA_MANOEUVRE_FPM, type TcasRun } from "./tcas";
 import { RA_GREEN_TOP_FPM } from "../world/traffic";
 import { CALLOUT_TEXT, type FailureId } from "./types";
 import { LOW_GS_KT, MAX_BRK_PSI, MAX_BRK_TOLERANCE_PSI, type BrakeRun } from "./brakes";
 import { MALE_36_LDA_M } from "../world/runways";
-import type { EgpwsRun } from "./engine";
 
 export type FailureReport = {
   failure: FailureId; // the drill whose items were asked for

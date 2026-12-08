@@ -56,7 +56,7 @@ export default function MemoryItemsScreen() {
           })}
         </Card>
         <Text style={styles.note}>
-          Unannounced: turn on Surprise failure in Setup, and one of these (the EGPWS's terrain excepted) may come on any approach, or none.
+          Unannounced: turn on Surprise failure in Setup, and one of these (the EGPWS&apos;s terrain excepted) may come on any approach, or none.
         </Text>
       </Sheet>
     </View>
