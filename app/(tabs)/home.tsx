@@ -9,8 +9,8 @@ import { useAccount } from "@/components/account/useAccount";
 import { historySummary } from "@/components/flightgame/landing/history";
 import { landingHistoryStore } from "@/components/flightgame/landing/historyStore";
 import { failureHistoryStore } from "@/components/flightgame/failures/historyStore";
-import { DEFAULT_CHOICES, startParams, type SetupChoices } from "@/components/flightgame/setup/choices";
-import { savedChoices, saveChoices } from "@/components/flightgame/setup/saved";
+import type { SetupChoices } from "@/components/flightgame/setup/choices";
+import { savedChoices } from "@/components/flightgame/setup/saved";
 import ApproachCard from "@/components/home/ApproachCard";
 import ChallengeCard from "@/components/home/ChallengeCard";
 import ChallengePeek from "@/components/home/ChallengePeek";
@@ -78,13 +78,6 @@ export default function HomeTab() {
     saved && lastFlown && sameSetup(lastFlown.setup, saved)
       ? { text: shortResult(lastFlown), tone: debriefOfEntry(lastFlown).tone }
       : null;
-  const fly = () => {
-    // The first time, the defaults: saved, so the card shows them as the
-    // last approach from then on.
-    const c = saved ?? DEFAULT_CHOICES;
-    if (!saved) saveChoices(c);
-    router.push({ pathname: "/flightgame/play", params: startParams(c) });
-  };
   const flyChallenge = () => router.push({ pathname: "/flightgame/play", params: { mode: "landing" } });
   // The onboarding ends in the Challenge, over Home (app/onboarding.tsx).
   const { start } = useLocalSearchParams<{ start?: string }>();
@@ -113,7 +106,7 @@ export default function HomeTab() {
       low={<ChallengePeek figures={figures} onFly={flyChallenge} />}
     >
       <ChallengeCard figures={figures} onFly={flyChallenge} onRanking={() => router.push("/ranking")} />
-      <ApproachCard saved={saved} last={last} onFly={fly} onSetup={() => router.push("/setup")} />
+      <ApproachCard saved={saved} last={last} onSetup={() => router.push("/setup")} />
 
       <Tiles>
         <Tile

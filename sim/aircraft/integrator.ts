@@ -62,6 +62,12 @@ export type Inputs = {
   // disarms it, another arms that mode (systems.ts).
   autobrakePb?: Exclude<AutobrakeMode, "OFF">;
   brakes?: number; // 0..1, both pedals
+  // The wheel brakes as a failure leaves them (sim/failures/brakes.ts): the
+  // friction they give, as a share of all there is, in place of the pedals'
+  // and the autobrake's; the nose-wheel steering off (A/SKID & N/W STRG
+  // OFF: the rudder alone steers, as its speed allows); a yaw from uneven
+  // braking or a burst tyre (rad/s, right +). Absent: the brakes work.
+  wheelBrakes?: { share: number; nwsOff: boolean; yawRate: number };
   rudder?: number; // −1..1, the right pedal (+) yaws the nose right (profiles with a rudder)
   flexFrac?: number; // FLX thrust / TOGA from the FLEX TEMP (set on the ground)
   // Autoflight orders (sim/autoflight). With the autopilot engaged, its load
@@ -107,6 +113,9 @@ const AIRBORNE_GEAR: GearState = {
 
 // Numeric guard only; the pitch-attitude protection keeps γ far inside it.
 const GAMMA_LIMIT = 60 * D2R;
+// With the nose-wheel steering off, the rudder steers fully down to this
+// ground speed (about 80 kt), less below it (an estimate, for the game).
+const RUDDER_STEER_MS = 40;
 
 // What the lateral law's roll-rate feedback leaves of a rolling gust
 // (estimate).
@@ -986,8 +995,8 @@ function groundStep(
     // Pedals command a share of the friction available; the autobrake
     // regulates the total deceleration (MAX: all the friction there is).
     const maxBrake = br.muMax * N;
-    brake = clamp(i.brakes ?? 0, 0, 1) * maxBrake;
-    if (sys.autobrakeActive) {
+    brake = clamp(i.wheelBrakes ? i.wheelBrakes.share : i.brakes ?? 0, 0, 1) * maxBrake;
+    if (sys.autobrakeActive && !i.wheelBrakes) {
       const target =
         sys.autobrake === "LO"
           ? br.autobrakeDecel.LO
@@ -1018,8 +1027,15 @@ function groundStep(
       (vGroundNext * Math.tan(st.maxDeg * D2R)) / wheelbase,
       (st.latAccelG * PHYS.g) / vGroundNext
     );
-    const steer = p.rudder ? clamp(stickPos.stickX + (i.rudder ?? 0), -1, 1) : stickPos.stickX;
-    psi = wrap2pi(s.psi + steer * rate * dt);
+    const wb = i.wheelBrakes;
+    const steer = wb?.nwsOff
+      ? // No nose wheel: the rudder's own yaw, full at RUDDER_STEER_MS and
+        // fading below it (none at a standstill).
+        clamp(i.rudder ?? 0, -1, 1) * Math.min(1, vGroundNext / RUDDER_STEER_MS)
+      : p.rudder
+        ? clamp(stickPos.stickX + (i.rudder ?? 0), -1, 1)
+        : stickPos.stickX;
+    psi = wrap2pi(s.psi + (steer * rate + (wb ? wb.yawRate : 0)) * dt);
   }
 
   const x = s.x + vGroundNext * Math.cos(psi) * dt;

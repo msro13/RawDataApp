@@ -10,6 +10,8 @@ import type { AutobrakeMode, AircraftProfile } from "../aircraft/profile";
 import type { AircraftState } from "../aircraft/state";
 import { applyCommand, autoflightStep, type AutoflightContext, type AutoflightOutput } from "../autoflight/autoflight";
 import type { Command } from "../content/schema";
+import { brakeStep, type BrakeControls } from "../failures/brakes";
+import { groundSpeed } from "../aircraft/kinematics";
 import { failureAir, failureStep, type FailureOut, type FailureRun } from "../failures/engine";
 import type { CalloutId } from "../failures/types";
 import { addAir } from "../world/microburst";
@@ -39,7 +41,11 @@ export type GameControls = {
   speedbrakeLever: number;
   spoilersArmed: boolean;
   autobrakePb?: Exclude<AutobrakeMode, "OFF">;
-  brakes?: number;
+  brakes?: number; // the toe brakes, 0..1
+  // The A/SKID & N/W STRG switch OFF, and the parking brake handle on (a
+  // LOSS OF BRAKING's brake panel; without that failure they do nothing).
+  askidOff?: boolean;
+  parkingBrake?: boolean;
   // The rudder pedals, −1..1, right + (the profile's rudder).
   rudder?: number;
   // The headless crews fly the path through the autopilot's inputs, as the
@@ -84,6 +90,16 @@ export function gameTick(
   const af = autoflightStep(p, af0, w.s, { lever: c.thrust, stickX: c.stickX, stickY: c.stickY }, ctx, dt);
   const before = w.s;
   const apOn = af.af.ap1 || af.af.ap2;
+  // A LOSS OF BRAKING: the brakes as the failure leaves them and the crew
+  // works them (sim/failures/brakes.ts), for the flight model.
+  const brakePlan = w.failure?.brk ? w.failure.plan.brakes : null;
+  const brakeControls: BrakeControls | null = brakePlan
+    ? { pedals: c.brakes ?? 0, askidOff: c.askidOff === true, parkBrk: c.parkingBrake === true }
+    : null;
+  const brakeOut =
+    brakePlan && brakeControls && w.failure?.brk
+      ? brakeStep(w.failure.brk.sys, brakePlan, brakeControls, { gsMs: groundSpeed(w.s), onGround: w.s.onGround }, dt)
+      : null;
   const s = step(
     p,
     w.s,
@@ -99,6 +115,7 @@ export function gameTick(
       spoilersArmed: c.spoilersArmed,
       autobrakePb: c.autobrakePb,
       brakes: c.brakes,
+      ...(brakeOut ? { wheelBrakes: brakeOut.wheels } : {}),
       // In an autoland's FLARE the AP decrabs with the rudder.
       rudder: af.rudder !== undefined && apOn ? af.rudder : c.rudder,
       ap: c.ap ?? af.ap,
@@ -121,6 +138,8 @@ export function gameTick(
         groundElevM,
         shortOfRunway: record.touchdown !== null && record.touchdown.distM < 0,
         ils: ctx.ils,
+        ...(brakeOut && brakeControls ? { brakes: { out: brakeOut, controls: brakeControls } } : {}),
+        speedbrakeLever: c.speedbrakeLever,
         dt,
       })
     : null;

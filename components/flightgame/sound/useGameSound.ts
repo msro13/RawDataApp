@@ -8,11 +8,14 @@ import { AURAL_INIT, auralStep, type AuralState, type Phrase } from "@/sim/aircr
 import type { FwcSounds } from "@/sim/aircraft/fwc";
 import type { AircraftProfile } from "@/sim/aircraft/profile";
 import type { AircraftState } from "@/sim/aircraft/state";
+import type { RunwayILS } from "@/sim/world/ils";
 
 import { GameSound } from "./GameSound";
 import { mixFor, soundEvents } from "./mix";
 
-export function useGameSound(p: AircraftProfile, muted: boolean) {
+// ils: the runway and its ground as the flight's autoflight has them (a
+// drill's hill included: the radio height's callouts meet it).
+export function useGameSound(p: AircraftProfile, muted: boolean, ils?: RunwayILS) {
   const soundRef = useRef<GameSound | null>(null);
   const auralRef = useRef<AuralState>(AURAL_INIT);
   const prevRef = useRef<AircraftState | null>(null);
@@ -59,7 +62,7 @@ export function useGameSound(p: AircraftProfile, muted: boolean) {
       const extra = extraRef.current;
       extraRef.current = [];
       if (!sound) return;
-      const out = auralStep(p, s, auralRef.current, dt, undefined, undefined, autoland);
+      const out = auralStep(p, s, auralRef.current, dt, ils, undefined, autoland);
       auralRef.current = out.state;
       const events = prevRef.current ? soundEvents(prevRef.current, s) : {};
       prevRef.current = s;
@@ -67,7 +70,7 @@ export function useGameSound(p: AircraftProfile, muted: boolean) {
       sound.update(mixFor(p, s), [...extra.map((phrase) => ({ phrase })), ...out.say], crc, false, events);
       if (attention) sound.attention(attention);
     },
-    [p]
+    [p, ils]
   );
 
   const reset = useCallback(() => {

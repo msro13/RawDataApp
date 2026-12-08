@@ -5,10 +5,12 @@
 import { beyond, scoreOf, sinkItem, verdict, type ReportItem, type Verdict } from "../game/score";
 import { DRILLS, precautionMiss, precautionsDone, WS_AHEAD_NOT_FLOWN, WS_AHEAD_PRECAUTIONS } from "./catalog";
 import type { ItemSpec, ItemState } from "./check";
-import type { FailureRun } from "./engine";
+import type { EgpwsRun, FailureRun } from "./engine";
 import { ALIM_FT, EXCESS_FPM, TA_MANOEUVRE_FPM, type TcasRun } from "./tcas";
 import { RA_GREEN_TOP_FPM } from "../world/traffic";
 import { CALLOUT_TEXT, type FailureId } from "./types";
+import { LOW_GS_KT, MAX_BRK_PSI, MAX_BRK_TOLERANCE_PSI, type BrakeRun } from "./brakes";
+import { MALE_36_LDA_M } from "../world/runways";
 
 export type FailureReport = {
   failure: FailureId; // the drill whose items were asked for
@@ -320,6 +322,8 @@ function tcasReport(run: FailureRun): FailureReport {
 }
 
 export function failureReport(run: FailureRun): FailureReport | null {
+  if (run.egpws) return egpwsReport(run, run.egpws);
+  if (run.onsetBy === "LOSS_OF_BRAKING") return run.brk ? brakingReport(run, run.brk) : null;
   if (run.onsetBy === "TCAS_RA") return run.tcas ? tcasReport(run) : null;
   if (run.onsetBy === null) return run.amberT !== null && run.done ? cautionReport(run) : null;
   const drill = DRILLS[run.onsetBy];
@@ -337,6 +341,263 @@ export function failureReport(run: FailureRun): FailureReport | null {
   const score = scoreOf(items, crashed);
   return {
     failure: run.onsetBy,
+    title: drill.title,
+    score,
+    grade: crashed ? "Crash" : failureGrade(score),
+    crashed,
+    items,
+  };
+}
+
+// ---- LOSS OF BRAKING ----
+
+const psi = (v: number) => `${(Math.round(v / 50) * 50).toLocaleString("en-GB")} PSI`;
+const metres = (v: number) => `${Math.round(v / 10) * 10 >= 1000 ? (Math.round(v / 10) * 10).toLocaleString("en-GB") : Math.round(v / 10) * 10} m`;
+// The runway left at the stop: good from 1,000 m, fair from 400 m
+// (estimates: on Malé's 3,106 m, the alternate braking at 1,000 PSI leaves
+// about 1,850 m, the parking brake's short applications about 1,200 m, MAX
+// REV alone about 650 m).
+export const RUNWAY_LEFT_GOOD_M = 1000;
+export const RUNWAY_LEFT_FAIR_M = 400;
+const BURST_POINTS = 20;
+
+// An item done before one above it in the QRH's order: out of order.
+const outOfOrder = (it: ReportItem, pts: number, before: string): ReportItem => ({
+  ...it,
+  value: `${it.value}, before ${before}`,
+  verdict: it.verdict === "poor" ? "poor" : "fair",
+  lost: Math.max(it.lost, pts / 2),
+});
+
+function brakingItem(sp: ItemSpec, run: FailureRun, b: BrakeRun): ReportItem | null {
+  const label = sp.id === "callout" ? `"${sp.value}"` : `${sp.item} .... ${sp.value}`;
+  const ref = sp.ref;
+  const pts = sp.points ?? 0;
+  const timed = (t: number | null, none: string) => reachItem(sp, { applies: true, doneT: t, broken: false }, label, none);
+  const alternate = run.plan.brakes?.alternate ?? true;
+  switch (sp.id) {
+    case "callout":
+      return itemOf(sp, run.items[sp.id], run);
+    case "rev":
+      return timed(b.revMaxT, "not selected");
+    case "release":
+      if (b.switchT === null) return { label, value: "no switch", verdict: "info", lost: 0, ref };
+      return b.pedalsAtSwitch <= 0.05
+        ? { label, value: "released first", verdict: "good", lost: 0, ref }
+        : {
+            label,
+            value: `still pressed: ${psi(b.psiAtSwitch)} at once`,
+            verdict: "poor",
+            lost: pts,
+            ref,
+          };
+    case "askid": {
+      const it = timed(b.switchT, "not switched off");
+      if (b.switchT !== null && (b.revMaxT === null || b.revMaxT > b.switchT)) return outOfOrder(it, pts, "REV MAX");
+      return it;
+    }
+    case "press": {
+      if (b.switchT === null) return { label, value: "no alternate braking", verdict: "poor", lost: pts, ref };
+      const after = b.pressT === null ? null : b.pressT - b.switchT;
+      const it = reachItem(sp, { applies: true, doneT: after, broken: false }, label, "not pressed");
+      return after === null ? it : { ...it, value: `${it.value} after the switch` };
+    }
+    case "maxPsi": {
+      if (b.switchT === null) return { label, value: "no alternate braking", verdict: "info", lost: 0, ref };
+      if (!alternate) {
+        return { label, value: b.pressT === null ? "alternate braking lost" : "no pressure: alternate braking lost", verdict: "info", lost: 0, ref };
+      }
+      if (b.pressT === null) return { label, value: "not braked", verdict: "info", lost: 0, ref };
+      const value = `up to ${psi(b.altPsiMax)} above ${LOW_GS_KT} kt`;
+      if (b.altPsiMax <= MAX_BRK_PSI + MAX_BRK_TOLERANCE_PSI) return { label, value, verdict: "good", lost: 0, ref };
+      const fair = b.overS < 2;
+      return {
+        label,
+        value: `${value}, ${b.overS.toFixed(1)} s over`,
+        verdict: fair ? "fair" : "poor",
+        lost: fair ? pts / 2 : pts,
+        ref,
+      };
+    }
+    case "park": {
+      if (alternate) {
+        return b.parkT === null
+          ? { label, value: "not needed: alternate braking", verdict: "good", lost: 0, ref }
+          : { label, value: "used with alternate braking available", verdict: "poor", lost: pts, ref };
+      }
+      if (b.parkT === null) return { label, value: "not used", verdict: "poor", lost: pts, ref };
+      const apps = b.sys.apps;
+      const it: ReportItem = {
+        label,
+        value: `${apps} application${apps === 1 ? "" : "s"}, the first at ${Math.round(b.parkFirstKt ?? 0)} kt`,
+        verdict: "good",
+        lost: 0,
+        ref,
+      };
+      if (b.switchT === null || b.parkT < b.switchT) return outOfOrder(it, pts, "A/SKID & N/W STRG OFF");
+      return it;
+    }
+    default:
+      return null;
+  }
+}
+
+function brakingReport(run: FailureRun, b: BrakeRun): FailureReport {
+  const drill = DRILLS.LOSS_OF_BRAKING;
+  const items: ReportItem[] = [];
+  for (const sp of drill.items) {
+    const it = brakingItem(sp, run, b);
+    if (it) items.push(it);
+  }
+  items.push(
+    b.burstKt !== null
+      ? {
+          label: "Tyres",
+          value: `burst: wheels locked at ${Math.round(b.burstKt)} kt`,
+          verdict: "poor",
+          lost: BURST_POINTS,
+          ref: "QRH p.65",
+        }
+      : { label: "Tyres", value: "intact", verdict: "good", lost: 0, ref: "QRH p.65" }
+  );
+  if (b.stopT !== null && b.stopDistM !== null) {
+    const left = MALE_36_LDA_M - b.stopDistM;
+    const rolled = b.tdDistM !== null ? b.stopDistM - b.tdDistM : b.stopDistM;
+    items.push({
+      label: "Stop",
+      value: `in ${Math.round(b.stopT)} s, ${metres(rolled)} from the touchdown, ${metres(left)} of runway left`,
+      verdict: verdict(left, [RUNWAY_LEFT_GOOD_M, Infinity], [RUNWAY_LEFT_FAIR_M, Infinity]),
+      lost: beyond(left, RUNWAY_LEFT_GOOD_M, Infinity, 20 / (RUNWAY_LEFT_GOOD_M - RUNWAY_LEFT_FAIR_M), 25),
+    });
+  } else if (b.excursion === null && !run.crashed) {
+    items.push({ label: "Stop", value: run.quietS > 0 ? "airborne again" : "not stopped", verdict: "poor", lost: 25 });
+  }
+  const crashed = run.crashed;
+  if (crashed) {
+    items.push({
+      label: b.excursion !== null ? "Runway excursion" : "Ground contact",
+      value: b.excursion === "end" ? "off the runway's end" : b.excursion === "side" ? "off the runway's side" : crashValue(run),
+      verdict: "poor",
+      lost: 100,
+    });
+  }
+  const score = scoreOf(items, crashed);
+  return {
+    failure: "LOSS_OF_BRAKING",
+    title: run.plan.brakes?.alternate === false ? "LOSS OF BRAKING (no alternate)" : "LOSS OF BRAKING",
+    score,
+    grade: crashed ? (b.excursion !== null ? "Excursion" : "Crash") : failureGrade(score),
+    crashed,
+    items,
+  };
+}
+
+// ---- EGPWS ----
+
+// The least height above the terrain ahead (the highest along the track
+// within the look-ahead) from the first alert: good from 200 ft, fair from
+// 100 ft (estimates: the look-ahead warns of less than 100 ft, terrain.ts;
+// the memory items 1.5 s after the warning keep about 240 ft, 4 s about
+// 180 ft). Full back stick held: good for 90% of the warning,
+// fair for 60%. Wings level: good under 10° of bank, fair under 20°.
+// On the caution alone the descent stopped: good within 5 s, fair 10 s.
+export const CLEAR_GOOD_FT = 200;
+export const CLEAR_FAIR_FT = 100;
+const CLEAR_POINTS = 25;
+const HELD_GOOD = 0.9;
+const HELD_FAIR = 0.6;
+const BANK_GOOD_DEG = 10;
+const BANK_FAIR_DEG = 20;
+const LEVEL_GOOD_S = 5;
+const LEVEL_FAIR_S = 10;
+const LEVEL_POINTS = 30;
+const EGPWS_REF = "PRO-ABN-34 p.278; QRH p.78";
+
+function egpwsItem(sp: ItemSpec, run: FailureRun, g: EgpwsRun): ReportItem | null {
+  const label = `${sp.item} .... ${sp.value}`;
+  const pts = sp.points ?? 0;
+  const ref = sp.ref;
+  switch (sp.id) {
+    case "hold": {
+      if (g.fullBackT === null) return { label, value: "never full back", verdict: "poor", lost: pts, ref };
+      const share = g.spanS > 0 ? g.heldS / g.spanS : 1;
+      const value = `${Math.round(share * 100)}% of the warning`;
+      if (share >= HELD_GOOD) return { label, value, verdict: "good", lost: 0, ref };
+      return share >= HELD_FAIR
+        ? { label, value, verdict: "fair", lost: pts / 2, ref }
+        : { label, value, verdict: "poor", lost: pts, ref };
+    }
+    case "bank": {
+      const value = `up to ${Math.round(g.maxBankDeg)}°`;
+      if (g.maxBankDeg < BANK_GOOD_DEG) return { label, value, verdict: "good", lost: 0, ref };
+      return g.maxBankDeg < BANK_FAIR_DEG
+        ? { label, value, verdict: "fair", lost: pts / 2, ref }
+        : { label, value, verdict: "poor", lost: pts, ref };
+    }
+    default:
+      return itemOf(sp, run.items[sp.id], run);
+  }
+}
+
+function clearanceItem(g: EgpwsRun): ReportItem {
+  const min = Number.isFinite(g.minClearFt) ? g.minClearFt : 0;
+  return {
+    label: "Over the terrain ahead",
+    value: min < 0 ? "below it" : `${ft(min)} at the least`,
+    verdict: verdict(min, [CLEAR_GOOD_FT, Infinity], [CLEAR_FAIR_FT, Infinity]),
+    lost: beyond(min, CLEAR_GOOD_FT, Infinity, 20 / (CLEAR_GOOD_FT - CLEAR_FAIR_FT), CLEAR_POINTS),
+  };
+}
+
+const terrainContact = (): ReportItem => ({
+  label: "Ground contact",
+  value: "flown into the terrain",
+  verdict: "poor",
+  lost: 100,
+});
+
+function egpwsReport(run: FailureRun, g: EgpwsRun): FailureReport | null {
+  if (run.onsetBy === null) {
+    // The caution alone: the descent stopped before the warning came.
+    if (g.cautionT === null || !run.done) return null;
+    const items: ReportItem[] = [
+      g.levelT === null
+        ? { label: "TERRAIN AHEAD .... STOP DESCENT", value: "not done", verdict: "poor", lost: LEVEL_POINTS, ref: EGPWS_REF }
+        : {
+            label: "TERRAIN AHEAD .... STOP DESCENT",
+            value: secs(g.levelT),
+            verdict: verdict(g.levelT, [0, LEVEL_GOOD_S], [0, LEVEL_FAIR_S]),
+            lost: beyond(g.levelT, 0, LEVEL_GOOD_S, LEVEL_POINTS / 2 / (LEVEL_FAIR_S - LEVEL_GOOD_S), LEVEL_POINTS),
+            ref: EGPWS_REF,
+          },
+      clearanceItem(g),
+    ];
+    if (run.crashed) items.push(terrainContact());
+    const score = scoreOf(items, run.crashed);
+    return {
+      failure: "EGPWS",
+      variant: "caution",
+      title: "EGPWS: TERRAIN AHEAD (caution)",
+      score,
+      grade: run.crashed ? "Crash" : failureGrade(score),
+      crashed: run.crashed,
+      items,
+    };
+  }
+  const drill = DRILLS.EGPWS;
+  const items: ReportItem[] = [];
+  for (const sp of drill.items) {
+    const it = egpwsItem(sp, run, g);
+    if (it) items.push(it);
+  }
+  items.push(clearanceItem(g));
+  if (g.warnEndT !== null) items.push({ label: "Warning", value: `for ${secs(g.warnEndT)}`, verdict: "info", lost: 0 });
+  if (run.alphaProtS > 0) items.push({ label: "In α-prot", value: secs(run.alphaProtS), verdict: "info", lost: 0 });
+  const crashed = run.crashed;
+  if (crashed) items.push(terrainContact());
+  const score = scoreOf(items, crashed);
+  return {
+    failure: "EGPWS",
     title: drill.title,
     score,
     grade: crashed ? "Crash" : failureGrade(score),
