@@ -9,10 +9,10 @@ import type { AircraftProfile } from "../aircraft/profile";
 import type { AircraftState } from "../aircraft/state";
 import type { FailurePhrase } from "../aircraft/aural";
 import type { AutoflightState } from "../autoflight/types";
-import { MS_TO_FPM, R2D } from "../units";
+import { MS_TO_FPM, R2D, M_TO_FT } from "../units";
 import { microburstAir, microburstAhead } from "../world/microburst";
 import type { RunwayILS } from "../world/ils";
-import { runwayFrame } from "../world/ils";
+import { groundElevAt, runwayFrame } from "../world/ils";
 import { GAME_ILS, MALE_36_LDA_M } from "../world/runways";
 import type { RaSectors, TrafficPlot } from "../world/traffic";
 import { STILL_AIR, type AirMotion } from "../world/wind";
@@ -20,6 +20,7 @@ import { DRILLS, PRECAUTION_GATE_FT, rng, type PrecautionGate } from "./catalog"
 import { itemsAtOnset, itemsStep, type ItemState, type Vars } from "./check";
 import type { CalloutId, FailureId, FailurePlan, WsAhead } from "./types";
 import { TCAS_RUN_INIT, tcasRunStep, type TcasRun } from "./tcas";
+import { conflictS, highestAheadM, safeAhead, TERRAIN_INIT, terrainStep, type TerrainAlert, type TerrainState } from "./terrain";
 import { brakeRunInit, brakeRunStep, type BrakeControls, type BrakeRun, type BrakeStepOut } from "./brakes";
 import { DETECT_INIT, detectStep, F_CLEAR, type WindshearDetect } from "./windshear";
 
@@ -91,6 +92,35 @@ export type FailureRun = {
   tcas: TcasRun | null;
   // LOSS OF BRAKING: the brakes, what was done, the stop (brakes.ts).
   brk: BrakeRun | null;
+  // EGPWS: the terrain look-ahead and the escape (terrain.ts).
+  egpws: EgpwsRun | null;
+};
+
+export type EgpwsRun = {
+  terrain: TerrainState;
+  cautionT: number | null; // the first TERRAIN AHEAD, since the start
+  levelT: number | null; // the descent stopped, since the first alert
+  warnEndT: number | null; // the warning stopped, since the alert
+  fullBackT: number | null; // full back stick first, since the alert
+  heldS: number; // full back from then until the warning stopped
+  spanS: number; // and the time that was
+  maxBankDeg: number; // over the escape, after its first 2 s
+  minClearFt: number; // the least height above the terrain ahead (the highest within the look-ahead), from the first alert
+  safeS: number; // a safe path for this long
+  sayT: number; // the warning's last words
+};
+const EGPWS_RUN_INIT: EgpwsRun = {
+  terrain: TERRAIN_INIT,
+  cautionT: null,
+  levelT: null,
+  warnEndT: null,
+  fullBackT: null,
+  heldS: 0,
+  spanS: 0,
+  maxBankDeg: 0,
+  minClearFt: Infinity,
+  safeS: 0,
+  sayT: -Infinity,
 };
 
 export function failureInit(plan: FailurePlan): FailureRun {
@@ -132,12 +162,15 @@ export function failureInit(plan: FailurePlan): FailureRun {
     gearUp: null,
     tcas: plan.traffic ? TCAS_RUN_INIT : null,
     brk: plan.brakes ? brakeRunInit(plan.seed) : null,
+    egpws: plan.hill ? EGPWS_RUN_INIT : null,
   };
 }
 
 // The run has given its alert: the memory items' (the reactive WINDSHEAR,
-// the red W/S AHEAD), or the amber caution (the precautions).
-export const failureAlerted = (run: FailureRun | null) => run !== null && (run.onsetT !== null || run.amberT !== null);
+// the red W/S AHEAD), or an amber caution (W/S AHEAD's precautions, the
+// EGPWS's TERRAIN AHEAD).
+export const failureAlerted = (run: FailureRun | null) =>
+  run !== null && (run.onsetT !== null || run.amberT !== null || (run.egpws !== null && run.egpws.cautionT !== null));
 
 // The air the failure adds at the aircraft for the next step.
 export function failureAir(plan: FailurePlan, s: AircraftState, groundElevM: number): AirMotion {
@@ -159,6 +192,7 @@ export type FailureView = {
   // LOSS OF BRAKING: the brakes' step (sim/game/tick.ts ran it before the
   // flight model) and the crew's brake controls.
   brakes?: { out: BrakeStepOut; controls: BrakeControls };
+  speedbrakeLever?: number; // the crew's (EGPWS: CHECK RETRACTED)
   dt: number;
 };
 
@@ -173,6 +207,8 @@ export type FailureOut = {
   // PFD's vertical speed scale.
   traffic: TrafficPlot | null;
   raSectors: RaSectors | null;
+  // EGPWS: the terrain alert (the PFD's message).
+  terrain?: TerrainAlert;
 };
 
 const shuffled = (ids: CalloutId[], seed: number): CalloutId[] => {
@@ -187,6 +223,7 @@ const shuffled = (ids: CalloutId[], seed: number): CalloutId[] => {
 
 export function failureStep(run0: FailureRun, v: FailureView): FailureOut {
   if (run0.brk !== null) return brakingFailureStep(run0, v);
+  if (run0.egpws !== null) return egpwsFailureStep(run0, v);
   if (run0.tcas !== null && run0.plan.traffic !== null) return tcasFailureStep(run0, v);
   const { s, af, dt } = v;
   let run: FailureRun = { ...run0, t: run0.t + dt };
@@ -364,6 +401,7 @@ function varsOf(run: FailureRun, v: FailureView, ap: boolean): Vars {
     pitchDeg: v.s.theta * R2D,
     stickY: v.stickY,
     alphaProt: v.s.alphaProt,
+    speedbrakeLever: v.speedbrakeLever ?? 0,
   };
 }
 
@@ -548,4 +586,101 @@ function brakingFailureStep(run0: FailureRun, v: FailureView): FailureOut {
       since >= BRAKING_MAX_RUN_S;
   }
   return { run, windshear: false, wsAhead: null, pwsIcon: false, say: [], chips, traffic: null, raSectors: null };
+}
+
+// ---- EGPWS ----
+
+// The warning's words again this often while it lasts; the escape is done
+// once the path has been safe this long; at the latest this long after
+// the start.
+const WARN_REPEAT_S = 3;
+const EGPWS_SAFE_S = 3;
+const EGPWS_MAX_RUN_S = 150;
+// Wings level: the bank judged from this long after the alert (rolling
+// out of a turn takes a moment).
+const BANK_FROM_S = 2;
+export const FULL_BACK_STICK = 0.9;
+
+// The terrain look-ahead each step; the warning is the alert (the memory
+// items, the chips); the caution alone, if the crew climbs on it, ends the
+// run as the warning's escape does.
+function egpwsFailureStep(run0: FailureRun, v: FailureView): FailureOut {
+  const { s, dt } = v;
+  let run: FailureRun = { ...run0, t: run0.t + dt };
+  const say: FailurePhrase[] = [];
+  const ils = v.ils ?? GAME_ILS;
+  const ground = (n: number, e: number) => groundElevAt(ils, n, e);
+  const raFt = radioHeightOr(v.p, s, v.groundElevM);
+  const ap = v.af.ap1 || v.af.ap2;
+  run.shortOfRunway = run.shortOfRunway || v.shortOfRunway === true;
+  run.crashed = run.crashed || s.crashed || run.shortOfRunway;
+  run.vsFpm = verticalSpeed(s) * MS_TO_FPM;
+  const g = { ...run.egpws! };
+  const look = { x: s.x, y: s.y, altM: -s.z, trackRad: groundTrack(s), gsMs: groundSpeed(s), vsMs: verticalSpeed(s) };
+  const before = g.terrain.alert;
+  g.terrain = terrainStep(g.terrain, conflictS(ground, look), !s.onGround, dt);
+  const alert = g.terrain.alert;
+  if (alert === "CAUTION" && before === null) say.push("TERRAIN AHEAD");
+  if (alert === "WARNING" && (before !== "WARNING" || run.t - g.sayT >= WARN_REPEAT_S)) {
+    say.push("TERRAIN AHEAD PULL UP");
+    g.sayT = run.t;
+  }
+  if (g.cautionT === null && alert !== null) g.cautionT = run.t;
+  if (g.cautionT !== null && g.levelT === null && run.vsFpm >= 0) g.levelT = run.t - g.cautionT;
+  if (g.cautionT !== null) g.minClearFt = Math.min(g.minClearFt, (look.altM - highestAheadM(ground, look)) * M_TO_FT);
+  const drill = DRILLS.EGPWS;
+  if (run.onsetT === null && !run.done && alert === "WARNING") {
+    run = {
+      ...run,
+      onsetT: run.t,
+      onsetBy: "EGPWS",
+      onsetRaFt: raFt,
+      onsetConfig: { flapsLever: s.flapsLever, gearDown: s.gearDown },
+      chips: shuffled([drill.callout, ...drill.distractors], run.plan.seed + Math.round(run.t)),
+    };
+    run.items = itemsAtOnset(drill.items, varsOf(run, v, ap));
+  }
+  let chips: CalloutId[] | null = null;
+  if (run.onsetT !== null && !run.done) {
+    const since = run.t - run.onsetT;
+    if (run.called === null && since <= CHIPS_S) {
+      const call = v.taps[0];
+      if (call !== undefined) {
+        run.called = call;
+        if (call === drill.callout) run.events = [...run.events, `callout:${drill.callout}`];
+      } else chips = run.chips;
+    }
+    const fullBack = v.stickY >= FULL_BACK_STICK;
+    if (g.fullBackT === null && fullBack) g.fullBackT = since;
+    if (g.warnEndT === null && alert !== "WARNING") g.warnEndT = since;
+    if (g.fullBackT !== null && g.warnEndT === null) {
+      g.spanS += dt;
+      if (fullBack) g.heldS += dt;
+    }
+    if (s.alphaProt) run.alphaProtS += dt;
+    if (g.warnEndT === null && since >= BANK_FROM_S) g.maxBankDeg = Math.max(g.maxBankDeg, Math.abs(s.phi * R2D));
+    run.items = itemsStep(drill.items, run.items, varsOf(run, v, ap), run.events, since, true);
+  }
+  // The escape is done once the path is safe flown level, the warning
+  // gone (or, on the caution alone, the caution gone).
+  const safe = g.cautionT !== null && alert === null && safeAhead(ground, look);
+  g.safeS = safe ? g.safeS + dt : 0;
+  run.egpws = g;
+  if (!run.done) {
+    run.done =
+      run.crashed ||
+      (g.cautionT !== null && g.safeS >= EGPWS_SAFE_S && run.vsFpm > 0) ||
+      run.t >= EGPWS_MAX_RUN_S;
+  }
+  return {
+    run,
+    windshear: false,
+    wsAhead: null,
+    pwsIcon: false,
+    say,
+    chips,
+    traffic: null,
+    raSectors: null,
+    terrain: alert,
+  };
 }

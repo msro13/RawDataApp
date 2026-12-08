@@ -127,6 +127,7 @@ import type { Command } from "@/sim/content/schema";
 import { failureReport, type FailureReport } from "@/sim/failures/assess";
 import { DRILLS, drillPlan, surprisePlan } from "@/sim/failures/catalog";
 import { failureAlerted, failureInit, type FailureRun } from "@/sim/failures/engine";
+import { egpwsAutoflight, egpwsStartState, type TerrainAlert } from "@/sim/failures/terrain";
 import { isFailureId, type CalloutId, type WsAhead } from "@/sim/failures/types";
 import { pwsPlot } from "@/sim/failures/windshear";
 import { gameTick, type GameSetup } from "@/sim/game/tick";
@@ -403,8 +404,16 @@ type FailureShow = {
   pwsIcon: boolean;
   traffic: TrafficPlot | null;
   raSectors: RaSectors | null;
+  terrain: TerrainAlert;
 };
-const NO_FAILURE_SHOW: FailureShow = { windshear: false, wsAhead: null, pwsIcon: false, traffic: null, raSectors: null };
+const NO_FAILURE_SHOW: FailureShow = {
+  windshear: false,
+  wsAhead: null,
+  pwsIcon: false,
+  traffic: null,
+  raSectors: null,
+  terrain: null,
+};
 
 export default function FlightGameScreen() {
   const router = useRouter();
@@ -449,9 +458,19 @@ export default function FlightGameScreen() {
   // A drill that starts as the Challenge does (LOSS OF BRAKING): 400 ft,
   // stable, the A/THR active; without its countdown or its report.
   const challengeStart = landing || (drillId !== null && DRILLS[drillId].challengeStart === true);
+  // A drill that starts on radar vectors (EGPWS): in cloud, AP1 in HDG and
+  // V/S toward a wrong altitude, the speedbrakes out, a hill ahead.
+  const vectors = drillId !== null && DRILLS[drillId].vectorsStart === true;
   const startState = useCallback(
-    () => (challengeStart ? landingGameStart(AIRCRAFT) : coupled && start ? gameCoupledStart(start) : flightGameStart(start)),
-    [challengeStart, coupled, start]
+    () =>
+      challengeStart
+        ? landingGameStart(AIRCRAFT)
+        : vectors
+          ? egpwsStartState()
+          : coupled && start
+            ? gameCoupledStart(start)
+            : flightGameStart(start),
+    [challengeStart, vectors, coupled, start]
   );
   // What Statistics calls this flight's landing (landing/history.ts).
   const historyLabel = useMemo((): { kind: LandingKind; title: string; detail: string } => {
@@ -482,8 +501,15 @@ export default function FlightGameScreen() {
   const headingRef = useRef(noseHeading(first) * R2D); // unwrapped
   // The autoflight: a raw-data approach until TOGA starts a go-around.
   const autoflight = useMemo(
-    () => (challengeStart ? landingGameAutoflight() : coupled && start ? gameCoupledAutoflight(start) : gameAutoflight(start)),
-    [challengeStart, coupled, start]
+    () =>
+      challengeStart
+        ? landingGameAutoflight()
+        : vectors
+          ? egpwsAutoflight()
+          : coupled && start
+            ? gameCoupledAutoflight(start)
+            : gameAutoflight(start),
+    [challengeStart, vectors, coupled, start]
   );
   // The landing game: the first time, how to land, until Start; the
   // countdown (3, 2, 1, then 0 for GO; null when done), the touchdown's
@@ -676,7 +702,7 @@ export default function FlightGameScreen() {
   const [parkOn, setParkOn] = useState(false);
   const [brakeReadings, setBrakeReadings] = useState<BrakeReadings | null>(null);
   const flapsRef = useRef(first.flapsLever);
-  const speedbrakeRef = useRef(0);
+  const speedbrakeRef = useRef(first.speedbrakeLever);
   const armedRef = useRef(first.spoilersArmed);
   // An AUTO BRK pushbutton's press, for the next step.
   const autobrakePbRef = useRef<Exclude<AutobrakeMode, "OFF"> | null>(null);
@@ -690,7 +716,7 @@ export default function FlightGameScreen() {
   // While reset or close asks in a native alert: the simulation stops, and
   // its sound with it.
   const [paused, setPaused] = useState(false);
-  const { update: updateSound, say: sayFailure, reset: resetSound, beep } = useGameSound(AIRCRAFT, muted || paused);
+  const { update: updateSound, say: sayFailure, reset: resetSound, beep } = useGameSound(AIRCRAFT, muted || paused, autoflight.ctx.ils);
   // The warning computer (sim/aircraft/fwc.ts): its state, its last
   // output (the glareshield's lights), its sounds since the last sound
   // update.
@@ -871,6 +897,7 @@ export default function FlightGameScreen() {
           pwsIcon: fo.pwsIcon,
           traffic: fo.traffic,
           raSectors: fo.raSectors,
+          terrain: fo.terrain ?? null,
         };
         sayFailure(fo.say);
         const key = fo.chips ? fo.chips.join() : "";
@@ -970,6 +997,7 @@ export default function FlightGameScreen() {
           h.hud.nd.pws = { ...pwsPlot(run.plan.microburst, stateRef.current.x, stateRef.current.y), level: show.wsAhead };
         }
         h.hud.pfd.raSectors = show.raSectors;
+        h.hud.pfd.terrain = show.terrain;
         // A LOSS OF BRAKING's panel, from the touchdown: its needles.
         const brk = run?.brk;
         if (brk && run.onsetT !== null) {
@@ -1096,7 +1124,7 @@ export default function FlightGameScreen() {
     windRef.current = { n: s.windN, e: s.windE };
     thrustRef.current = s.thrustCmd;
     flapsRef.current = s.flapsLever;
-    speedbrakeRef.current = 0;
+    speedbrakeRef.current = s.speedbrakeLever;
     armedRef.current = s.spoilersArmed;
     gearRef.current = s.gearDown;
     setGearDown(s.gearDown);
@@ -1504,6 +1532,7 @@ export default function FlightGameScreen() {
               onChange={onSpeedbrakeChange}
               onArm={onSpoilersArm}
               armed={lastStart.spoilersArmed}
+              initial={lastStart.speedbrakeLever}
               caption
             />
             <FlapsLever
@@ -1688,6 +1717,7 @@ export default function FlightGameScreen() {
           onChange={onSpeedbrakeChange}
           onArm={onSpoilersArm}
           armed={lastStart.spoilersArmed}
+          initial={lastStart.speedbrakeLever}
           caption
         />
       </View>

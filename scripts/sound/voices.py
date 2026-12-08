@@ -57,6 +57,9 @@ PHRASES = {
     "climb_climb": ("Climb, climb.", 0.85),
     "descend_descend": ("Descend, descend.", 0.85),
     "clear_of_conflict": ("Clear of conflict.", 0.85),
+    # The EGPWS's terrain look-ahead (sim/failures/terrain.ts, the EGPWS drill).
+    "terrain_ahead": ("Terrain ahead, terrain ahead.", 0.85),
+    "terrain_ahead_pull_up": ("Terrain ahead, pull up.", 0.85),
 }
 
 # The longest each phrase may last, in seconds, from the game's timing
@@ -65,7 +68,8 @@ PHRASES = {
 # phrase waiting more than 0.8 s is dropped; 2500, 1000, 400, 100 and HUNDRED
 # ABOVE have seconds before the next one; RETARD repeats every 1.1 s,
 # "twenty, retard" holds the next one for 1.4 s, PULL UP repeats every second,
-# SINK RATE and TOO LOW GEAR every 2 s; WINDSHEAR is said once. Checked by
+# SINK RATE and TOO LOW GEAR every 2 s; WINDSHEAR is said once; TERRAIN
+# AHEAD once, TERRAIN AHEAD PULL UP every 3 s. Checked by
 # components/__tests__/soundAssets.test.ts, which keeps its own copy.
 HEIGHT_S = 0.85
 LIMITS = {
@@ -88,6 +92,8 @@ LIMITS = {
     "climb_climb": 2.0,
     "descend_descend": 2.0,
     "clear_of_conflict": 2.0,
+    "terrain_ahead": 2.8,
+    "terrain_ahead_pull_up": 2.4,
 }
 
 

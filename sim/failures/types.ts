@@ -6,9 +6,10 @@
 // drill list on Home or as a surprise chosen on the setup screen.
 import type { Microburst } from "../world/microburst";
 import type { BrakePlan } from "./brakes";
+import type { Hill } from "./terrain";
 
-export type FailureId = "WINDSHEAR" | "WS_AHEAD" | "TCAS_RA" | "LOSS_OF_BRAKING";
-export const FAILURE_IDS: readonly FailureId[] = ["WINDSHEAR", "WS_AHEAD", "TCAS_RA", "LOSS_OF_BRAKING"];
+export type FailureId = "WINDSHEAR" | "WS_AHEAD" | "TCAS_RA" | "EGPWS" | "LOSS_OF_BRAKING";
+export const FAILURE_IDS: readonly FailureId[] = ["WINDSHEAR", "WS_AHEAD", "TCAS_RA", "EGPWS", "LOSS_OF_BRAKING"];
 export const isFailureId = (v: unknown): v is FailureId => FAILURE_IDS.includes(v as FailureId);
 
 // What will happen on this approach.
@@ -30,6 +31,8 @@ export type FailurePlan = {
   // LOSS OF BRAKING: whether the alternate braking works (absent for the
   // others).
   brakes?: BrakePlan | null;
+  // EGPWS: the hill under the vectors (absent for the others).
+  hill?: Hill | null;
 };
 
 // Where the TCAS drill's intruder meets the aircraft: on the final course

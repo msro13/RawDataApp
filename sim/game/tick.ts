@@ -139,6 +139,7 @@ export function gameTick(
         shortOfRunway: record.touchdown !== null && record.touchdown.distM < 0,
         ils: ctx.ils,
         ...(brakeOut && brakeControls ? { brakes: { out: brakeOut, controls: brakeControls } } : {}),
+        speedbrakeLever: c.speedbrakeLever,
         dt,
       })
     : null;

@@ -27,6 +27,7 @@ import { CALM, windInit } from "../../world/wind";
 import { failureReport, type FailureReport } from "../assess";
 import { DRILLS } from "../catalog";
 import { failureInit, type FailureOut, type FailureRun } from "../engine";
+import { egpwsAutoflight, egpwsStartState } from "../terrain";
 import type { CalloutId, FailurePlan } from "../types";
 
 export const DT = 1 / 60;
@@ -217,8 +218,22 @@ export function startWorld(
   // A drill that starts as the Challenge does (LOSS OF BRAKING): 400 ft,
   // the A/THR active.
   const challenge = !surprise && plan !== null && DRILLS[plan.id].challengeStart === true;
-  const s = challenge ? landingGameStart(P) : coupled ? gameCoupledStart(start) : gameStartPlan(start).state;
-  const { af, ctx } = challenge ? landingGameAutoflight() : coupled ? gameCoupledAutoflight(start) : gameAutoflight(start);
+  // One that starts on radar vectors (EGPWS): its own start, the AP on.
+  const vectors = !surprise && plan !== null && DRILLS[plan.id].vectorsStart === true;
+  const s = challenge
+    ? landingGameStart(P)
+    : vectors
+      ? egpwsStartState()
+      : coupled
+        ? gameCoupledStart(start)
+        : gameStartPlan(start).state;
+  const { af, ctx } = challenge
+    ? landingGameAutoflight()
+    : vectors
+      ? egpwsAutoflight()
+      : coupled
+        ? gameCoupledAutoflight(start)
+        : gameAutoflight(start);
   return {
     world: { s, af: { af }, weather: windInit(seed), record: RECORD_INIT, failure: plan ? failureInit(plan) : null },
     setup: { p: P, wind: start.wind ?? CALM, ctx, vappKt: ctx.perf.vappKt },
