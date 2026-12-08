@@ -1,12 +1,13 @@
 import { useFonts } from "expo-font";
 import { DarkTheme, Stack, ThemeProvider } from "expo-router";
-import { Appearance, Platform } from "react-native";
+import { Appearance, Platform, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 import AccountNameSync from "@/components/account/AccountNameSync";
 import AccountProvider from "@/components/account/AccountProvider";
 import { HOME } from "@/components/flightgame/theme";
 import RankingSync from "@/components/ranking/RankingSync";
+import AnimatedSplash from "@/components/splash/AnimatedSplash";
 
 // Always dark (decided 13 Nov 2026, the user): on a phone the whole app,
 // native headers, alerts, menus and the keyboard included, whatever the
@@ -29,7 +30,10 @@ export default function RootLayout() {
   // UIViewControllerBasedStatusBarAppearance in app.json): React Native's
   // StatusBar component did not hide it on iOS 26 (the game showed the
   // clock on TestFlight 1.5.0). Light everywhere: the app is always dark.
+  // The splash comes alive over the app as it starts (AnimatedSplash, 8
+  // Dec 2026), outside the providers so nothing holds it back.
   return (
+    <View style={{ flex: 1 }}>
     <AccountProvider>
     {/* The Challenge's best, sent to the ranking while signed in; the
         username and the account's name kept in step. */}
@@ -66,5 +70,7 @@ export default function RootLayout() {
       </ThemeProvider>
     </GestureHandlerRootView>
     </AccountProvider>
+    <AnimatedSplash />
+    </View>
   );
 }
