@@ -22,9 +22,12 @@ export type ProfileView = {
   levels: { ft: number; y: number }[]; // the dashed altitude lines
 };
 
-export const RANGE_NM = 16; // the picture's width: Setup goes to 15 NM
+// The picture's width: 8 NM, the threshold to 4 NM taking its right half
+// (8 Dec 2026, the user: most fly a 2 NM final, a short line on 16 NM).
+// Setup goes to 15 NM: an approach starting further out starts at the edge.
+export const RANGE_NM = 8;
 export const TOP_FT = 3500; // and its height, above the runway
-export const TICKS_NM = [5, 10, 15];
+export const TICKS_NM = [2, 4, 6, 8];
 // Altitudes, as the charts and the FCU give them (above the sea, the
 // runway 5 ft up at Malé): the 3,000 ft line runs under the level flight.
 export const LEVELS_FT = [1000, 2000, 3000];
@@ -60,14 +63,16 @@ export function profileView(
   const h = Math.max(1, height - PAD.top - PAD.bottom);
   const x = (nm: number) => PAD.left + w * (1 - nm / RANGE_NM);
   const y = (ft: number) => PAD.top + h * (1 - ft / TOP_FT);
-  const dist = Math.min(RANGE_NM, Math.max(0, c.dist));
+  const start = Math.max(0, c.dist);
   const angle = c.angle ?? 0;
-  // Where the level part meets the glideslope.
+  // Where the level part meets the glideslope (from where the approach
+  // really starts, which may be beyond the picture).
   const capture =
-    angle > 0 && dist > 0
-      ? gameStartPlan({ distNm: dist, angleDeg: angle, side: c.side ?? "R", wind: c.wind }).captureNm
-      : Math.min(dist, INTERCEPT_NM);
+    angle > 0 && start > 0
+      ? gameStartPlan({ distNm: start, angleDeg: angle, side: c.side ?? "R", wind: c.wind }).captureNm
+      : Math.min(start, INTERCEPT_NM);
   const levelFt = profileFt(capture);
+  const dist = Math.min(RANGE_NM, start); // where the line starts in the picture
   const path = [{ x: x(dist), y: y(Math.min(levelFt, profileFt(dist))) }];
   if (dist > capture) path.push({ x: x(capture), y: y(levelFt) });
   path.push({ x: x(0), y: y(profileFt(0)) });

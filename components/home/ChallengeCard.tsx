@@ -26,7 +26,7 @@ export default function ChallengeCard({
     <View style={[styles.card, gradientOf(LOOK)]}>
       <Text style={styles.kicker}>THE CHALLENGE</Text>
       <Text style={styles.title}>The Smoothest Landing</Text>
-      <Text style={styles.detail}>From 400 ft on Velana&apos;s runway 36, calm and clear. The softest touchdown tops the ranking.</Text>
+      <Text style={styles.detail}>You start at 400 ft, stable, wind calm. No excuses.</Text>
       <View style={styles.figures}>
         {figures.map((f) => (
           <View key={f.label} style={styles.figure} accessible accessibilityLabel={`${f.label}: ${f.value === "–" ? "none yet" : f.value}`}>
