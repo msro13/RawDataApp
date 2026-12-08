@@ -120,6 +120,10 @@ export class Windshield3D {
 
   // Settles once the renderer has its device.
   readonly ready: Promise<void>;
+  // Which API draws it (the windshield spike's readout).
+  get api(): "WebGPU" | "WebGL 2" {
+    return (this.renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? "WebGPU" : "WebGL 2";
+  }
   private ok = false;
   private failures = 0; // frames in a row whose drawing threw
   private onLost?: () => void;

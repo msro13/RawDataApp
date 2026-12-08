@@ -1,0 +1,65 @@
+// The windshield spike's state (8 Dec 2026, the user: Unity's view against
+// the Three.js one on the iPhone before translating anything): which view
+// the game draws, and what each has measured, for the readout (SpikeHud).
+// Kept for the app's run, not on the device.
+import { useSyncExternalStore } from "react";
+
+export type WindshieldMode = "threejs" | "runway" | "nature";
+
+export const MODES: { mode: WindshieldMode; label: string }[] = [
+  { mode: "threejs", label: "Three.js" },
+  { mode: "runway", label: "Unity runway" },
+  { mode: "nature", label: "Unity nature" },
+];
+
+// One view's figures over the last second.
+export type ViewStats = {
+  fps: number; // frames drawn a second
+  worstMs: number; // the longest frame in it
+  detail?: string; // the renderer, the trees and triangles drawn
+};
+
+// One view's readout: its last second, the app's memory then and at most.
+export type ModeRow = ViewStats & { memMB: number; peakMB: number; jsFps: number };
+
+type State = { mode: WindshieldMode; rows: Partial<Record<WindshieldMode, ModeRow>> };
+
+let state: State = { mode: "threejs", rows: {} };
+const listeners = new Set<() => void>();
+const emit = () => listeners.forEach((l) => l());
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  return () => listeners.delete(l);
+};
+const get = () => state;
+
+export function setWindshieldMode(mode: WindshieldMode) {
+  if (mode === state.mode) return;
+  state = { ...state, mode };
+  emit();
+}
+
+// The view's own figures, as it sends them.
+let latest: { mode: WindshieldMode; stats: ViewStats } | null = null;
+export function reportViewStats(mode: WindshieldMode, stats: ViewStats) {
+  latest = { mode, stats };
+}
+
+// Once a second (SpikeHud): the drawn view's last figures with the app's
+// memory and the JS thread's frame rate, into its row.
+export function sample(memMB: number, jsFps: number) {
+  const mode = state.mode;
+  const stats = latest?.mode === mode ? latest.stats : { fps: 0, worstMs: 0 };
+  const prev = state.rows[mode];
+  const row: ModeRow = { ...stats, memMB, peakMB: Math.max(prev?.peakMB ?? 0, memMB), jsFps };
+  state = { ...state, rows: { ...state.rows, [mode]: row } };
+  emit();
+}
+
+export function resetRows() {
+  state = { ...state, rows: {} };
+  latest = null;
+  emit();
+}
+
+export const useSpike = () => useSyncExternalStore(subscribe, get, get);

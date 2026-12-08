@@ -1,0 +1,115 @@
+# The windshield spike's Unity side (unity/, the user's choice of 8 Dec 2026:
+# measure a Unity windshield against the Three.js one on the iPhone before
+# porting anything): the Xcode project exported on Linux in GameCI's Unity
+# image, then UnityFramework.framework built on macOS, kept as the
+# "UnityFramework" artifact for the app's EAS build (unity/builds/ios).
+#
+# Secrets (Settings → Secrets and variables → Actions):
+#   UNITY_EMAIL, UNITY_PASSWORD   a Unity account, Personal licence, no two-step verification
+#   UNITY_LICENSE                 instead, the text of a Unity_lic.ulf (optional)
+#   UNITY_SERVICE_ACCOUNT_ID, UNITY_SERVICE_ACCOUNT_SECRET
+#                                 optional: the low-poly pack from Unity's Asset Library
+#
+# Runs when unity/ or this file changes on the spike's branch (a
+# workflow_dispatch trigger only works from the default branch).
+name: Unity windshield
+
+on:
+  push:
+    branches: [claude/sleepy-franklin-1rfouj]
+    paths: [unity/**, .github/workflows/unity-windshield.yml]
+  workflow_dispatch:
+
+concurrency:
+  group: unity-windshield-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  UNITY_IMAGE: unityci/editor:ubuntu-6000.3.30f1-ios-4
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      # Without a licence Unity cannot run: stop before the 10 GB image.
+      - name: Unity licence secrets
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+        run: |
+          if { [ -n "$UNITY_EMAIL" ] && [ -n "$UNITY_PASSWORD" ]; } || [ -n "$UNITY_LICENSE" ]; then exit 0; fi
+          echo "::error::Add UNITY_EMAIL and UNITY_PASSWORD (or UNITY_LICENSE) to the repository's Actions secrets."
+          exit 1
+
+      - uses: actions/checkout@v4
+
+      # The Unity image is large; the runner's unused toolchains make room.
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Low-poly pack (optional)
+        continue-on-error: true
+        env:
+          UNITY_SERVICE_ACCOUNT_ID: ${{ secrets.UNITY_SERVICE_ACCOUNT_ID }}
+          UNITY_SERVICE_ACCOUNT_SECRET: ${{ secrets.UNITY_SERVICE_ACCOUNT_SECRET }}
+        run: unity/ci/fetch-pack.sh
+
+      - uses: actions/cache@v4
+        with:
+          path: unity/Windshield/Library
+          key: unity-library-${{ env.UNITY_IMAGE }}-${{ hashFiles('unity/Windshield/Packages/manifest.json', 'unity/Windshield/Assets/**/*.cs') }}
+          restore-keys: unity-library-${{ env.UNITY_IMAGE }}-
+
+      - name: Export the Xcode project
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+        run: |
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/project" -w /project \
+            -e UNITY_EMAIL -e UNITY_PASSWORD -e UNITY_LICENSE \
+            -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" \
+            "$UNITY_IMAGE" bash unity/ci/export.sh
+
+      - name: Pack the export
+        run: tar -C unity/builds -czf unity/builds/xcode.tgz xcode
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xcode-export
+          path: unity/builds/xcode.tgz
+          retention-days: 3
+
+  framework:
+    needs: export
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: xcode-export
+          path: unity/builds
+      - name: Unpack the export
+        run: tar -C unity/builds -xzf unity/builds/xcode.tgz
+      - name: Build UnityFramework
+        run: unity/ci/framework.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: UnityFramework
+          path: unity/builds/UnityFramework.zip
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: xcodebuild-log
+          path: unity/builds/xcodebuild.log
+          retention-days: 3
