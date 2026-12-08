@@ -103,10 +103,8 @@ describe("the splash's layers", () => {
     assert.ok(RECTS.bar[0] <= WORLD[0] && RECTS.bar[2] >= WORLD[2], "the bar runs across the whole sphere");
   });
 
-  it("carry the wings' arms on far enough for their overshoot", () => {
-    const inwards = -Math.min(...each().map((t) => away(t, "wings"))) * AWAY.wing * ICON_UNITS;
-    assert.ok(-RECTS.wingL[0] >= inwards, `left arm ${-RECTS.wingL[0]} for ${inwards}`);
-    assert.ok(RECTS.wingR[2] - ICON_UNITS >= inwards, `right arm ${RECTS.wingR[2] - ICON_UNITS} for ${inwards}`);
+  it("slide the wings, whole, right off the icon's sides", () => {
+    assert.ok(RECTS.wingL[0] > 0 && RECTS.wingR[2] < ICON_UNITS, "each wing is whole inside the icon");
     assert.ok(AWAY.wing * ICON_UNITS > RECTS.wingL[2], "the left wing goes right off the icon");
     assert.ok(ICON_UNITS - AWAY.wing * ICON_UNITS < RECTS.wingR[0], "the right wing goes right off the icon");
   });

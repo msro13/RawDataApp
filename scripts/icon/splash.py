@@ -10,18 +10,27 @@
 #   picture's middle (clear of the pieces and of the slab's rim), the sky
 #   meeting the ground under the middle of the horizon bar, carried on past
 #   the icon's edges so the sphere can bank and pitch behind the rounded
-#   square (a JPEG: it is opaque);
-# - the horizon bar: the picture's rows across its middle, each row carried
-#   on along its own length under the wings and past the edges;
+#   square, with the pitch scale's marks (the lines and the 10s and 20s) as
+#   the picture has them under the glass, so they roll and pitch with it
+#   (a JPEG: it is opaque);
+# - the horizon bar and its shadow on the ground under it: the bar's rows
+#   across the picture's middle, each carried on along its own length under
+#   the pieces and past the edges, and the shadow as the sphere's ground
+#   darkened row by row as it is between the pieces;
 # - the glass: the slab's light and shade (its rim, its sheen, the
 #   vignette) as white and black of some opacity, which turns the sphere
 #   and the bar at rest into the picture, and stays put while they move;
 # - the aircraft symbol (the two wings and the centre square), the track
 #   index and the bird: what differs from the picture painted out under
-#   each, with its shadow, as transparent as the difference allows over
-#   what lies behind it (I = a F + (1 - a) B, a the least that keeps F in
-#   range where the difference is faint), so the glass stays glass where
-#   the sky or the bar showed through it.
+#   each, with its shadow; its glass, gold and black solid, its shadow the
+#   least shade that gives the picture over what lies behind it
+#   (I = a F + (1 - a) B), so that it darkens whatever it moves over rather
+#   than carrying a patch of the ground. Where two boxes meet, what is
+#   solid goes to the piece it is joined to and the rest to the nearer one.
+#   The sky, the bar's rows and the ground are painted out each on its own
+#   (the bar's rows along their length), so that none runs into the others
+#   round a piece, and with the planes their gradients make, so that a
+#   piece's shadow is told from the ground's own shading.
 # At rest the layers come back to the picture closely but not exactly (the
 # glass is soft, light and shade only): the splash starts on the picture
 # itself and fades it into them as they start to move.
@@ -43,34 +52,59 @@ DATA = os.path.join(ROOT, "components/splash/layers.data.ts")
 N = 1024
 
 # Boxes round each piece and its shadow (left, top, right, bottom), in the
-# icon's 1024 pixels, measured on assets/images/icon.png.
+# icon's 1024 pixels, measured on assets/images/icon.png; where two meet
+# (the centre square's and the right wing's with the bird's, the track
+# index's with the right wing's), a solid pixel is the piece's it is joined
+# to, and any other the piece's whose solid part is nearer.
 PIECES = {
-    "wingL": (0, 352, 150, 624),
-    "wingR": (885, 352, 1024, 624),
-    "square": (436, 318, 608, 476),
-    "track": (656, 222, 766, 476),
-    "bird": (516, 558, 910, 812),
+    "wingL": (24, 472, 350, 700),
+    "wingR": (730, 472, 1010, 700),
+    "square": (452, 454, 612, 632),
+    "track": (676, 234, 800, 488),
+    "bird": (528, 546, 930, 830),
 }
 # A piece fades out over this many pixels inside its box's edges (but the
-# icon's own edges, where a wing runs on).
+# icon's own edges).
 FEATHER = 12
-# How far the wings' arms are carried on past the icon's edge, so a wing
-# can overshoot inwards as it slides in without showing where it was cut.
-ARM = 48
-# The horizon bar's rows: opaque but for BAR_FEATHER at each end, into
-# the sky above and the ground below; the sky meets the ground at HORIZON.
-BAR = (474, 558)
-BAR_FEATHER = 6
-HORIZON = 512
+# The horizon bar's rows, with its shadow on the ground under it (from
+# BAR_SHADOW): opaque but for BAR_FEATHER at each end, into the sky above
+# and the ground below; the sky meets the ground at HORIZON. Its light is
+# the white glass's (lighter than BAR_LIGHT), not the shadow's.
+BAR = (486, 590)
+BAR_SHADOW = 537
+BAR_FEATHER = 4
+HORIZON = 513
+BAR_LIGHT = 190
+# The pitch scale: boxes round its marks (left, top, right, bottom; the
+# sky's, then the ground's, row by row clear of the bird), where they are
+# found as what is lighter than the picture round it by more than
+# LADDER_STEP levels.
+LADDER = (
+    (330, 130, 681, 462),
+    (330, 592, 582, 632),
+    (330, 632, 550, 661),
+    (330, 661, 538, 716),
+    (330, 716, 550, 762),
+    (330, 762, 582, 842),
+    (330, 842, 700, 912),
+)
+LADDER_STEP = 5
 # A piece is what differs from the picture painted out under it by CUT
-# (from nothing to all of it, 0-255 levels), joined to its solid part
-# (CORE); the sphere and the bar are drawn through the picture RIM pixels
-# inside its edges, the slab's rim being the glass's.
-CUT = (8, 36)
-CORE = (40, 80)
-RIM = 110
+# (from nothing to all of it, 0-255 levels), joined to its solid part (by
+# more than CORE's middle: its glass, its gold rims on the ground, the
+# thick of its shadow); the sphere and the bar are drawn through the picture RIM pixels
+# inside its rounded square (iOS's corner, ICON_CORNER pixels), the slab's
+# rim being the glass's.
+CUT = (4, 32)
+CORE = (24, 48)
+# A piece's shadow: where the picture is darker than the layers at rest in
+# every channel (but by SHADE[0] levels), from SHADE[1] of their light up
+# (SHADE[2] wholly; darker is the wings' black).
+SHADE = (4, 0.25, 0.45)
+RIM = 56
+ICON_CORNER = 229
 # The sphere banks about the aircraft symbol (the centre square's middle).
-PIVOT = (512, 396)
+PIVOT = (512, 514)
 # The most the animation banks the sphere (degrees, either way) and moves
 # it up and down (icon units): the sphere and the bar cover the rounded
 # square whatever it does within these (components/splash/timeline.ts).
@@ -79,9 +113,10 @@ MAX_PITCH = 0.08
 # The halo: its width in icons, the splash's backdrop (app.json, HOME's
 # backdrop), and its lights (x, y and radius in icon units, the colour, the
 # strength): the sky's blue above, the ground's terracotta below, the
-# wings' gold at their sides, the bird's green, the track index's cyan, and
-# the lagoon's aqua and pink (the dashboard's palette) in the far corners;
-# softer and wider since 8 Dec 2026 (the user: "make the halo a bit softer").
+# wings' gold at their sides, the bird's green, the sky's azure at the top
+# right, and the lagoon's aqua and pink (the dashboard's palette) in the far
+# corners; softer and wider since 8 Dec 2026 (the user: "make the halo a bit
+# softer").
 HALO_SPAN = 2.3
 BACKDROP = (4, 18, 26)
 HALO = [
@@ -100,7 +135,7 @@ GLOW = {
     "wingL": (255, 196, 56),
     "wingR": (255, 196, 56),
     "square": (255, 204, 64),
-    "track": (110, 232, 255),
+    "track": (200, 238, 255),
     "bird": (84, 255, 112),
     "bar": (235, 250, 255),
 }
@@ -121,24 +156,50 @@ def blur(a, r, axes=(0, 1), passes=3):
     return a
 
 
-def fill(a, keep, radii=(256, 128, 64, 32, 16, 8), axes=(0, 1)):
+def fill(a, keep, radii=(256, 128, 64, 32, 16, 8), axes=(0, 1), plane=True):
     """The array with the pixels outside `keep` (0 to 1) painted from the
-    kept ones round them: the weighted mean over windows from the largest
-    to the smallest, each one taking over where it has enough kept pixels."""
+    kept ones round them: over windows from the largest to the smallest,
+    each one taking over where it has enough kept pixels, the plane (along
+    `axes`) that fits the kept pixels in the window best, so that the sky's
+    and the ground's gradients carry on through a hole (or, not `plane`,
+    their mean)."""
     import numpy as np
 
+    h, w = keep.shape
+    # The coordinates along each axis, in icon widths from the middle.
+    us = [
+        ((np.arange(h)[:, None] - h / 2) * np.ones((1, w))) / N if ax == 0 else ((np.arange(w)[None, :] - w / 2) * np.ones((h, 1))) / N
+        for ax in axes
+    ]
     k = keep[..., None]
-    ones = np.ones_like(k)
     out = None
     for r in radii:
-        w = blur(k, r, axes)
-        f = blur(a * k, r, axes) / np.maximum(w, 1e-9)
-        share = w / np.maximum(blur(ones, r, axes), 1e-9)
+        def mean(x):
+            return blur(x, r, axes)
+
+        n = np.maximum(mean(k)[..., 0], 1e-9)
+        mu = [mean(k * u[..., None])[..., 0] / n for u in us] if plane else []
+        mv = mean(a * k) / n[..., None]
+        # The kept pixels' spread about their middle and how the values go
+        # with it; a little more spread (ridge) where they lie in a line.
+        ridge = 0.01 * (r / N) ** 2
+        cov = [[mean(k * (us[i] * us[j])[..., None])[..., 0] / n - mu[i] * mu[j] for j in range(len(mu))] for i in range(len(mu))]
+        cv = [mean(a * k * u[..., None]) / n[..., None] - mu[i][..., None] * mv for i, u in enumerate(us[: len(mu)])]
+        if not plane:
+            slope = []
+        elif len(us) == 1:
+            slope = [cv[0] / (cov[0][0] + ridge)[..., None]]
+        else:
+            p, q, t = cov[0][0] + ridge, cov[0][1], cov[1][1] + ridge
+            det = (p * t - q * q)[..., None]
+            slope = [(t[..., None] * cv[0] - q[..., None] * cv[1]) / det, (p[..., None] * cv[1] - q[..., None] * cv[0]) / det]
+        f = mv + sum((g * (u - m)[..., None] for g, u, m in zip(slope, us, mu)), np.zeros_like(mv))
+        share = n / np.maximum(mean(np.ones_like(k))[..., 0], 1e-9)
         if out is None:
             out = f
         else:
-            t = np.clip(share * 4, 0, 1)
-            out = t * f + (1 - t) * out
+            t_ = np.clip(share * 4, 0, 1)[..., None]
+            out = t_ * f + (1 - t_) * out
     return a * k + out * (1 - k)
 
 
@@ -196,6 +257,17 @@ def boxes_mask(shape, offset=(0, 0)):
     return m
 
 
+def inside(inset, radius):
+    """1 inside the icon's rounded square brought in by `inset` pixels, its
+    corners rounded by `radius`, else 0."""
+    import numpy as np
+
+    c = np.arange(N) + 0.5
+    lo, hi = inset + radius, N - inset - radius
+    d = np.maximum(np.maximum(lo - c, c - hi), 0)
+    return (d[None, :] ** 2 + d[:, None] ** 2 <= radius**2).astype(np.float64)
+
+
 def smooth(a, keep, radii=(256, 128, 64, 32)):
     """The weighted mean of the kept pixels (0 to 1) round every pixel,
     from the largest window to the smallest, each taking over where it has
@@ -223,6 +295,68 @@ def dilate(m, r):
     return smoothstep(0.02, 0.2, k)
 
 
+def grow(m):
+    """A boolean mask grown by one pixel (its eight neighbours)."""
+    out = m.copy()
+    out[1:] |= m[:-1]
+    out[:-1] |= m[1:]
+    wide = out.copy()
+    wide[:, 1:] |= out[:, :-1]
+    wide[:, :-1] |= out[:, 1:]
+    return wide
+
+
+def joined(solid, rects):
+    """Each piece's solid part: what is solid in its box and joined to the
+    thick of it in the part of its box no other box shares, grown from
+    there a pixel at a time (the nearer piece first where two boxes meet),
+    so that a piece keeps what is joined to it in another's box (the right
+    wing's foot in the bird's) and not specks apart from it."""
+    import numpy as np
+
+    n = len(solid)
+    boxes = []
+    for x0, y0, x1, y1 in rects:
+        m = np.zeros(solid[0].shape, dtype=bool)
+        m[y0:y1, x0:x1] = True
+        boxes.append(m)
+    own, taken = [], np.zeros(solid[0].shape, dtype=bool)
+    for i in range(n):
+        alone = solid[i] & ~np.logical_or.reduce([boxes[j] for j in range(n) if j != i])
+        thick = blur(alone[..., None].astype(np.float64), 8)[..., 0]
+        y, x = np.unravel_index(thick.argmax(), thick.shape)
+        seed = np.zeros_like(alone)
+        seed[max(y - 4, 0) : y + 5, max(x - 4, 0) : x + 5] = True
+        own.append(seed & alone)
+        taken |= own[-1]
+    while True:
+        grown = False
+        for i, (x0, y0, x1, y1) in enumerate(rects):
+            box = (slice(y0, y1), slice(x0, x1))
+            g = grow(own[i][box]) & solid[i][box] & ~taken[box]
+            if g.any():
+                own[i][box] |= g
+                taken[box] |= g
+                grown = True
+        if not grown:
+            return own
+
+
+def nearest(cores, radii=(1, 2, 4, 8, 16, 32, 64)):
+    """Which of the cores each pixel is nearest to (its index): the
+    smallest window round it that holds any of them decides, by which holds
+    the most there."""
+    import numpy as np
+
+    owner = np.full(cores[0].shape, -1)
+    for r in radii:
+        w = np.stack([blur(c[..., None].astype(np.float64), r)[..., 0] for c in cores])
+        hit = (owner < 0) & (w.max(axis=0) > 0.5)
+        owner[hit] = w.argmax(axis=0)[hit]
+    owner[owner < 0] = w.argmax(axis=0)[owner < 0]
+    return owner
+
+
 def need(img, bg):
     """The least alpha a layer over `bg` needs to make `img` (per pixel)."""
     import numpy as np
@@ -240,6 +374,36 @@ def colour(img, bg, a):
     return np.clip(np.where(a3 > 1e-4, (img - (1 - a3) * bg) / np.maximum(a3, 1e-4), img), 0, 255)
 
 
+def banded_fill(a, keep):
+    """fill(), with the sky, the horizon bar's rows and the ground each on
+    its own (the bar's rows along their length only), so that none of them
+    is painted into the others."""
+    import numpy as np
+
+    b0, b1 = BAR
+    out = np.empty_like(a)
+    out[:b0] = fill(a[:b0], keep[:b0])
+    out[b0:b1] = fill(a[b0:b1], keep[b0:b1], radii=(512, 256, 128, 64, 32, 16), axes=(1,))
+    out[b1:] = fill(a[b1:], keep[b1:])
+    return out
+
+
+def ladder_marks(icon):
+    """Where the pitch scale's marks are (0 to 1): in LADDER's boxes, what
+    is lighter than the picture round it (a window of 17 pixels) by more
+    than LADDER_STEP levels, grown by a few pixels to take in the marks'
+    soft edges and shadows."""
+    import numpy as np
+
+    lum = icon @ np.array([0.2126, 0.7152, 0.0722])
+    r = 8
+    local = blur(lum[..., None], r)[..., 0] / (2 * r + 1) ** 6
+    zone = np.zeros(lum.shape, dtype=bool)
+    for x0, y0, x1, y1 in LADDER:
+        zone[y0:y1, x0:x1] = True
+    return dilate((lum - local > LADDER_STEP) & zone, 8) * zone
+
+
 def layers():
     import numpy as np
     from PIL import Image
@@ -253,54 +417,85 @@ def layers():
     W, H = wx1 - wx0, wy1 - wy0
     ox, oy = -wx0, -wy0
 
+    # 0. The pitch scale's marks: the sphere's, not the pieces' or the
+    # glass's.
+    ladder = ladder_marks(icon)
+
     # 1. The pieces' footprints: what differs from the picture painted out
-    # under each piece's box.
+    # under the pieces' boxes.
     boxes = boxes_mask((N, N))
-    rough = fill(icon, (~boxes).astype(np.float64))
-    diff = np.abs(icon - rough).max(axis=2)
-    foot = np.zeros((N, N))
+    rough = banded_fill(icon, (~boxes).astype(np.float64) * (ladder < 0.02))
+    diff = np.abs(icon - rough).max(axis=2) * (1 - ladder)
+    in_box = []
     for x0, y0, x1, y1 in PIECES.values():
-        foot[y0:y1, x0:x1] = smoothstep(CUT[0], CUT[1], diff[y0:y1, x0:x1]) * feather(x0, y0, x1, y1)
-    # Specks of sky left in a box are not the piece: only what is joined to
-    # its solid part counts (the footprint grown from the core).
-    core = smoothstep(CORE[0], CORE[1], diff) * boxes
-    near = dilate(core > 0.5, 64)
-    foot = foot * near
-    region = np.maximum(dilate(foot > 0.02, 4), foot) * boxes
+        m = np.zeros((N, N), dtype=bool)
+        m[y0:y1, x0:x1] = True
+        in_box.append(m)
+    solid = [(smoothstep(CORE[0], CORE[1], diff) > 0.5) & m for m in in_box]
+    # Where two boxes meet, a solid pixel is the piece's it is joined to,
+    # and any other the piece's whose solid part is nearer.
+    parts = joined(solid, list(PIECES.values()))
+    owner = nearest(parts)
+    foot, regions = {}, {}
+    for i, (name, (x0, y0, x1, y1)) in enumerate(PIECES.items()):
+        mine = owner == i
+        f = np.zeros((N, N))
+        f[y0:y1, x0:x1] = smoothstep(CUT[0], CUT[1], diff[y0:y1, x0:x1]) * feather(x0, y0, x1, y1)
+        # Specks of sky left in a box are not the piece: only what is joined
+        # to its solid part counts (the footprint grown from it).
+        f *= dilate(parts[i], 64) * mine
+        box = np.zeros((N, N))
+        box[y0:y1, x0:x1] = 1
+        foot[name] = f
+        regions[name] = np.maximum(dilate(f > 0.02, 4), f) * box * mine * (ladder < 0.02)
+    region = np.max(np.stack(list(regions.values())), axis=0)
     # 2. Behind the pieces: the picture with only their footprints painted out.
-    behind = fill(icon, 1 - region)
+    behind = banded_fill(icon, 1 - region)
 
     # 3. The sphere and the bar: smooth fields through the picture's middle
     # (its edges have the glass slab's rim), carried on past the icon.
     plane = np.zeros((H, W, 3))
     plane[oy : oy + N, ox : ox + N] = behind
     middle = np.zeros((H, W))
-    middle[oy + RIM : oy + N - RIM, ox + RIM : ox + N - RIM] = 1
-    # Nor under the pieces' boxes: their shadows' faint ends would turn
-    # with the sphere.
-    middle[oy : oy + N, ox : ox + N] *= 1 - np.maximum(dilate(boxes, 8), boxes)
+    middle[oy : oy + N, ox : ox + N] = inside(RIM, ICON_CORNER - RIM)
+    # Nor under the pieces' boxes (their shadows' faint ends would turn
+    # with the sphere) or on the pitch scale's marks.
+    middle[oy : oy + N, ox : ox + N] *= (1 - np.maximum(dilate(boxes, 8), boxes)) * (1 - dilate(ladder > 0.02, 6))
     rows = np.arange(H)[:, None] - oy
     sky = smooth(plane, middle * (rows < BAR[0]))
     ground = smooth(plane, middle * (rows >= BAR[1]))
     sphere = np.where((rows < HORIZON)[..., None], sky, ground)
 
+    # The bar's glass: its rows carried on along their length from round the
+    # pieces. Its shadow under it: the ground as the sphere has it, darkened
+    # row by row as it is between the pieces (the same all along the bar).
     b0, b1 = BAR
     band = plane[oy + b0 : oy + b1]
-    bar = fill(band, middle[oy + b0 : oy + b1], radii=(512, 256, 128, 64, 32, 16), axes=(1,))
+    bar = fill(band, middle[oy + b0 : oy + b1], radii=(512, 256, 128, 64, 32, 16), axes=(1,), plane=False)
+    s0 = BAR_SHADOW - b0
+    base = sphere[oy + BAR_SHADOW : oy + b1]
+    free = middle[oy + BAR_SHADOW : oy + b1] > 0.99
+    ratio = np.stack([np.median(band[s0 + i][free[i]] / np.maximum(base[i][free[i]], 1), axis=0) for i in range(b1 - BAR_SHADOW)])
+    bar[s0:] = np.clip(base * ratio[:, None, :], 0, 255)
     y = np.arange(b0, b1)
     bar_a = np.minimum(smoothstep(b0, b0 + BAR_FEATHER, y), 1 - smoothstep(b1 - BAR_FEATHER, b1, y))
     bar_a = np.repeat(bar_a[:, None], W, axis=1)
-    rest = sphere.copy()
-    rest[oy + b0 : oy + b1] = bar * bar_a[..., None] + sphere[oy + b0 : oy + b1] * (1 - bar_a[..., None])
-    rest = rest[oy : oy + N, ox : ox + N]
+
+    def at_rest(sphere):
+        """The sphere with the bar over it, on the icon."""
+        out = sphere.copy()
+        out[oy + b0 : oy + b1] = bar * bar_a[..., None] + sphere[oy + b0 : oy + b1] * (1 - bar_a[..., None])
+        return out[oy : oy + N, ox : ox + N]
+
+    rest = at_rest(sphere)
 
     # 4. The glass: the light and shade that turn the sphere and the bar at
     # rest into the picture (the slab's rim, its sheen, the vignette), as
     # white and black of some opacity, fixed while the sphere moves under
     # it; at half size, as it is soft. Only the slab's: under the pieces
-    # (and a little round them) and the bar it is drawn through from round
-    # them, or the glass would keep a ghost of each where it was; their
-    # shadows' faint ends (under CUT) stay in it.
+    # (and a little round them), the bar and the pitch scale's marks it is
+    # drawn through from round them, or the glass would keep a ghost of each
+    # where it was; the pieces' shadows' faint ends (under CUT) stay in it.
     lum = np.array([0.2126, 0.7152, 0.0722])
     lb, lr = behind @ lum, rest @ lum
     # The opacity is reckoned on the sphere alone: on the bright bar the
@@ -308,53 +503,65 @@ def layers():
     ls = sphere[oy : oy + N, ox : ox + N] @ lum
     hole = (region > 0.02).astype(np.float64)
     hole[BAR[0] - BAR_FEATHER : BAR[1] + BAR_FEATHER] = 1
-    hole = np.maximum(dilate(hole > 0.5, 16), hole)
+    # (The marks' own soft edges are wide enough.)
+    hole = np.maximum(np.maximum(dilate(hole > 0.5, 16), hole), ladder > 0.02)
     d = fill((lb - lr)[..., None], 1 - hole)[..., 0]
     glass_a = np.where(d > 0, d / np.maximum(255 - ls, 1e-6), -d / np.maximum(ls, 1e-6))
     glass_a = np.clip(glass_a, 0, 1)
     glass = np.where((d > 0)[..., None], 255.0, 0.0) * np.ones(3)
     half = rgba(glass, glass_a).resize((N // 2, N // 2), Image.LANCZOS)
-    half_a = np.asarray(half, dtype=np.float64)
-    glass, glass_a = half_a[..., :3], half_a[..., 3] / 255
+    # Back at full size, as the app stretches it.
+    up = np.asarray(half.resize((N, N), Image.BILINEAR), dtype=np.float64)
+    glass, glass_a = up[..., :3], up[..., 3] / 255
+
+    # 5. The pitch scale's marks on the sphere: the picture as it is under
+    # the glass where they are.
+    a3 = glass_a[..., None]
+    under_glass = np.clip((behind - glass * a3) / np.maximum(1 - a3, 1e-3), 0, 255)
+    inner = sphere[oy : oy + N, ox : ox + N]
+    sphere[oy : oy + N, ox : ox + N] = inner + ladder[..., None] * (under_glass - inner)
+    rest = at_rest(sphere)
 
     os.makedirs(OUT, exist_ok=True)
     Image.fromarray(np.clip(np.rint(sphere), 0, 255).astype(np.uint8), "RGB").save(
         os.path.join(OUT, "sphere.jpg"), quality=92, subsampling=0, optimize=True
     )
     rgba(bar, bar_a).save(os.path.join(OUT, "bar.png"), optimize=True)
-    rgba(glass, glass_a).save(os.path.join(OUT, "glass.png"), optimize=True)
-    # Back at full size, for the check below.
-    up = rgba(glass, glass_a).resize((N, N), Image.BILINEAR)
-    up = np.asarray(up, dtype=np.float64)
-    glass, glass_a = up[..., :3], up[..., 3] / 255
+    half.save(os.path.join(OUT, "glass.png"), optimize=True)
     rects = {
         "sphere": (wx0, wy0, wx1, wy1),
         "bar": (wx0, b0, wx1, b1),
         "glass": (0, 0, N, N),
     }
-    cores = {"bar": np.repeat((bar_a[:, ox : ox + N] > 0.99).astype(np.float64), 1, axis=0)}
+    cores = {"bar": ((bar_a[:, ox : ox + N] > 0.99) & (bar[:, ox : ox + N] @ lum > BAR_LIGHT)).astype(np.float64)}
     core_rects = {"bar": (0, b0, N, b1)}
 
-    # 5. The pieces, over what is behind them: the sphere, the bar and the
+    # 6. The pieces, over what is behind them: the sphere, the bar and the
     # glass at rest.
-    composite = glass * glass_a[..., None] + rest * (1 - glass_a[..., None])
+    composite = glass * a3 + rest * (1 - a3)
     under = composite.copy()
     for name, (x0, y0, x1, y1) in PIECES.items():
         img = icon[y0:y1, x0:x1]
         bg = under[y0:y1, x0:x1]
-        r = region[y0:y1, x0:x1]
-        a = np.maximum(foot[y0:y1, x0:x1], need(img, bg) * (r > 0.01)) * (r > 0.01) * feather(x0, y0, x1, y1)
+        r = regions[name][y0:y1, x0:x1]
+        # Its shadow (the picture darker than the layers at rest in every
+        # channel, but not as dark as the black) as little of a shade as
+        # gives the picture, not a patch of the ground it fell on (which
+        # would show over the sky as the sphere banks); its glass, gold and
+        # black as its footprint has them, solid, and not what the layers at
+        # rest miss round it (a channel near its end), which would go with it
+        # as a smudge.
+        f = foot[name][y0:y1, x0:x1]
+        lum_img, lum_bg = img @ lum, np.maximum(bg @ lum, 1)
+        shade = np.all(img <= bg + SHADE[0], axis=2) * smoothstep(SHADE[1], SHADE[2], lum_img / lum_bg)
+        a = (f * (1 - shade) + need(img, bg) * shade) * (r > 0.01) * feather(x0, y0, x1, y1)
         f = colour(img, bg, a)
         composite[y0:y1, x0:x1] = f * a[..., None] + composite[y0:y1, x0:x1] * (1 - a[..., None])
         # The glow follows the piece's own glass, not its shadow or the
         # background in it: the gold's, the green's, the track index's white.
-        c = smoothstep(0.3, 0.6, a) * lit(name, img)
-        if x0 == 0 or x1 == N:
-            f, a, c = arm(f, a, c, left=x0 == 0)
-            x0, x1 = (x0 - ARM, x1) if x0 == 0 else (x0, x1 + ARM)
         rgba(f, a).save(os.path.join(OUT, f"{name}.png"), optimize=True)
         rects[name] = (x0, y0, x1, y1)
-        cores[name] = c
+        cores[name] = smoothstep(0.3, 0.6, a) * lit(name, img)
         core_rects[name] = (x0, y0, x1, y1)
 
     err = np.abs(composite - icon)
@@ -365,7 +572,7 @@ def layers():
     halo_rect = halo()
     glint()
     write_data(rects, glows, halo_rect, (wx0, wy0, wx1, wy1))
-    preview(composite)
+    preview(composite, sphere[oy : oy + N, ox : ox + N], ladder)
 
 
 def lit(name, img):
@@ -374,24 +581,10 @@ def lit(name, img):
     import numpy as np
 
     if name == "track":
-        return smoothstep(95, 150, img[..., 0])  # its glass is whiter than the sky (red 0-90)
-    own = {"bird": (90, 230, 70)}.get(name, (250, 192, 64))
+        return smoothstep(95, 150, img[..., 0])  # its rims are whiter than the sky round it (red 0-40)
+    own = {"bird": (70, 190, 30)}.get(name, (250, 192, 64))
     dist = np.sqrt(((img - np.array(own, dtype=np.float64)) ** 2).sum(axis=2))
     return 1 - smoothstep(55, 115, dist)
-
-
-def arm(f, a, core, left):
-    """A wing with its arm carried on ARM pixels past the icon's edge (the
-    edge column repeated, as the arm runs on straight)."""
-    import numpy as np
-
-    col = 0 if left else -1
-    ext_f = np.repeat(f[:, col : col + 1] if left else f[:, -1:], ARM, axis=1)
-    ext_a = np.repeat(a[:, col : col + 1] if left else a[:, -1:], ARM, axis=1)
-    ext_c = np.repeat(core[:, col : col + 1] if left else core[:, -1:], ARM, axis=1)
-    if left:
-        return np.concatenate([ext_f, f], 1), np.concatenate([ext_a, a], 1), np.concatenate([ext_c, core], 1)
-    return np.concatenate([f, ext_f], 1), np.concatenate([a, ext_a], 1), np.concatenate([core, ext_c], 1)
 
 
 def rgba(rgb, a):
@@ -507,15 +700,18 @@ def write_data(rects, glows, halo_rect, world):
         fh.write("\n".join(lines) + "\n")
 
 
-def preview(composite):
-    """The layers put back together (a check, in the scratch directory if
-    one is given in SPLASH_PREVIEW)."""
+def preview(composite, sphere, ladder):
+    """The layers put back together, the sphere on the icon and the pitch
+    scale's marks found (checks, written to the directory SPLASH_PREVIEW
+    names, if it does)."""
     import numpy as np
     from PIL import Image
 
     path = os.environ.get("SPLASH_PREVIEW")
-    if path:
-        Image.fromarray(np.clip(np.rint(composite), 0, 255).astype(np.uint8), "RGB").save(path)
+    if not path:
+        return
+    for name, img in (("composite", composite), ("sphere", sphere), ("ladder", ladder[..., None] * np.ones(3) * 255)):
+        Image.fromarray(np.clip(np.rint(img), 0, 255).astype(np.uint8), "RGB").save(os.path.join(path, f"{name}.png"))
 
 
 if __name__ == "__main__":

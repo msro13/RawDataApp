@@ -4,15 +4,16 @@
 // 2 s on every launch with a tap to skip, haptics and a colourful halo).
 //
 // The icon is an attitude sphere in glass (scripts/icon/build.py): the sky
-// and the ground with the white horizon bar between them, the golden
-// aircraft symbol (two wings and the centre square), the cyan track index
-// and the green bird. From the native splash's still picture the pieces
-// pull away (the wings off the sides, the square to a point, the track
-// index up, the bird down) as the sphere banks and pitches; the sphere
-// rolls out to wings level with a little overshoot, as on final, and the
-// pieces spring back in one after another, each lighting up as it locks in
-// place (a tap on the phone for each, a firmer one for the bird); a glint
-// sweeps across the glass and the splash fades into the app.
+// and the ground with the pitch scale on them and the white horizon bar
+// between them, the aircraft symbol (two black wings and the centre
+// square, rimmed in gold), the clear glass track index and the green bird.
+// From the native splash's still picture the pieces pull away (the wings
+// off the sides, the square to a point, the track index up, the bird down)
+// as the sphere banks and pitches; the sphere rolls out to wings level with
+// a little overshoot, as on final, and the pieces spring back in one after
+// another, each lighting up as it locks in place (a tap on the phone for
+// each, a firmer one for the bird); a glint sweeps across the glass and the
+// splash fades into the app.
 //
 // Every function is a worklet (Reanimated calls them on the UI thread) and
 // pure, so the tests can play it in Node. Times in ms from the start, the
@@ -21,8 +22,10 @@
 export const SPLASH_MS = 2000;
 
 // The native splash's icon: app.json's expo-splash-screen `imageWidth`
-// (points, centred on the screen), with iOS's corner (scripts/icon/build.py).
-export const SPLASH_SIZE = 288;
+// (points, centred on the screen), with iOS's corner (scripts/icon/build.py);
+// half its first size since 8 Dec 2026 (the user: "Make animation smaller.
+// half of the size").
+export const SPLASH_SIZE = 144;
 export const SPLASH_CORNER = 0.224;
 
 // The exact picture fades into the layers over the first moments, as they
@@ -51,7 +54,7 @@ export const SKIP_MS = 220;
 
 // How far each piece is when away.
 export const AWAY = {
-  wing: 0.17, // sideways, off the icon's edge
+  wing: 0.36, // sideways, right off the icon's edge, shadow and all
   squareScale: 0.15,
   track: 0.12, // up
   bird: 0.16, // down
