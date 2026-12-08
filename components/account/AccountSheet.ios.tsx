@@ -1,10 +1,11 @@
 // Signing in, on iPhone and iPad (decided 18 Nov 2026, the user): Apple's
 // own button and sheet, or Google in an in-app browser; Apple and Google
-// only, the email code gone, the text shorter and the buttons about the
-// middle of the screen (21 Nov 2026, the user). Never required: the skip
-// button carries on without an account (App Review 5.1.1, no login wall).
-// It fills the space it is given: the text at the top, the buttons and the
-// skip in the middle of the rest.
+// only, the email code gone, the text shorter (21 Nov 2026, the user).
+// Never required: the skip button carries on without an account (App
+// Review 5.1.1, no login wall). It fills the space it is given: the text at
+// the top, the buttons and the skip at the foot, in reach of the thumb (8
+// Dec 2026, the user: they were about the middle of the screen); the name
+// step's field and buttons too, riding up with the keyboard (KeyboardRoom).
 //
 // Signed in, it reports the account's name, read fresh (28 Nov 2026, the
 // user: the name should be right at once). Still "Pilot", to an account
@@ -12,7 +13,8 @@
 // to the app), it asks for the name the ranking shows and keeps it on the
 // account, for the pilot's other devices (the user's choice of that day).
 import React, { useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
+import Animated, { useAnimatedKeyboard, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import * as AppleAuthentication from "expo-apple-authentication";
 import { isClerkAPIResponseError, useAuth, useClerk, useSSO } from "@clerk/expo";
 import { useSignInWithApple } from "@clerk/expo/apple";
@@ -109,7 +111,7 @@ export default function AccountSheet({ onDone, skipLabel, currentName }: Account
   if (asking) {
     const showProblem = problem !== null && name.trim().length >= USERNAME_MIN;
     return (
-      <View style={styles.root}>
+      <KeyboardRoom>
         <Text style={styles.big}>Your name on the ranking</Text>
         <Text style={styles.lead}>Your account has no name the app can use. Choose the one other pilots see; you can change it in Profile.</Text>
         <View style={styles.space} />
@@ -137,8 +139,7 @@ export default function AccountSheet({ onDone, skipLabel, currentName }: Account
           {error ? <Text style={styles.error}>{error}</Text> : null}
           <Button title="Not now" plain onPress={() => onDone({ name: null })} disabled={busy} />
         </View>
-        <View style={styles.space} />
-      </View>
+      </KeyboardRoom>
     );
   }
 
@@ -162,7 +163,31 @@ export default function AccountSheet({ onDone, skipLabel, currentName }: Account
         {error ? <Text style={styles.error}>{error}</Text> : null}
         <Button title={skipLabel} plain onPress={() => onDone(null)} disabled={busy} />
       </View>
-      <View style={styles.space} />
+    </View>
+  );
+}
+
+// The name step's page: as the keyboard comes up, room under the buttons
+// as tall as the part of the keyboard over this page, taken from the space
+// above them, so the field and the buttons ride up over the keyboard and
+// the page keeps its height (in the onboarding's sheet and in Profile's
+// scrolling one alike; React Native's KeyboardAvoidingView measures from
+// its parent, wrong in a sheet). `gap`: from this page's foot to the
+// screen's, measured.
+function KeyboardRoom({ children }: { children: React.ReactNode }) {
+  const keyboard = useAnimatedKeyboard();
+  const { height } = useWindowDimensions();
+  const gap = useSharedValue(0);
+  const ref = React.useRef<React.ComponentRef<typeof View>>(null);
+  const room = useAnimatedStyle(() => ({ height: Math.max(0, keyboard.height.get() - gap.get()) }));
+  return (
+    <View
+      ref={ref}
+      style={styles.root}
+      onLayout={() => ref.current?.measureInWindow((_x, y, _w, h) => gap.set(Math.max(0, height - (y + h))))}
+    >
+      {children}
+      <Animated.View style={[styles.room, room]} />
     </View>
   );
 }
@@ -207,4 +232,5 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   rule: { color: HOME.text2, fontSize: 14, lineHeight: 19, paddingHorizontal: SPACING.xs },
+  room: { marginTop: -SPACING.md }, // no gap of its own under the buttons
 });

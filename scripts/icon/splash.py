@@ -80,18 +80,19 @@ MAX_PITCH = 0.08
 # backdrop), and its lights (x, y and radius in icon units, the colour, the
 # strength): the sky's blue above, the ground's terracotta below, the
 # wings' gold at their sides, the bird's green, the track index's cyan, and
-# the lagoon's aqua and pink (the dashboard's palette) in the far corners.
+# the lagoon's aqua and pink (the dashboard's palette) in the far corners;
+# softer and wider since 8 Dec 2026 (the user: "make the halo a bit softer").
 HALO_SPAN = 2.3
 BACKDROP = (4, 18, 26)
 HALO = [
-    (0.50, 0.10, 0.60, (56, 176, 255), 0.85),
-    (0.50, 0.92, 0.58, (255, 116, 52), 0.80),
-    (0.00, 0.48, 0.30, (255, 196, 40), 0.75),
-    (1.00, 0.48, 0.30, (255, 196, 40), 0.75),
-    (0.80, 0.74, 0.30, (70, 255, 110), 0.55),
-    (0.74, 0.22, 0.26, (110, 236, 255), 0.55),
-    (0.06, 0.06, 0.34, (61, 218, 208), 0.45),
-    (0.10, 0.96, 0.34, (255, 112, 184), 0.45),
+    (0.50, 0.10, 0.68, (56, 176, 255), 0.60),
+    (0.50, 0.92, 0.66, (255, 116, 52), 0.56),
+    (0.00, 0.48, 0.35, (255, 196, 40), 0.50),
+    (1.00, 0.48, 0.35, (255, 196, 40), 0.50),
+    (0.80, 0.74, 0.35, (70, 255, 110), 0.36),
+    (0.74, 0.22, 0.30, (110, 236, 255), 0.36),
+    (0.06, 0.06, 0.40, (61, 218, 208), 0.30),
+    (0.10, 0.96, 0.40, (255, 112, 184), 0.30),
 ]
 # The glows' blur (icon pixels) and colours.
 GLOW_R = 16
