@@ -78,6 +78,15 @@ export const GPWS_PB = {
   off: "#3c4148",
 };
 
+// The standby instrument (ISIS) on the centre panel, in the UNRELIABLE
+// SPEED drill (pfd/Isis.tsx, 8 Dec 2026): a black screen in a dark grey
+// bezel, a screw in each corner.
+export const ISIS = {
+  bezel: "#1c2026",
+  bezelEdge: "#3b444f",
+  screw: "#5b6570",
+};
+
 // The FCU (components/flightgame/fcu), as on the user's picture of 20 Nov
 // 2026: a blue-grey panel, orange legends and rings, black windows with
 // orange seven-segment digits, grey knobs, black pushbuttons whose three

@@ -55,6 +55,7 @@ const VOICES: Record<Phrase, number> = {
   "TERRAIN AHEAD": require("@/assets/sound/v_terrain_ahead.wav"),
   "TERRAIN AHEAD PULL UP": require("@/assets/sound/v_terrain_ahead_pull_up.wav"),
   "GLIDE SLOPE": require("@/assets/sound/v_glide_slope.wav"),
+  STALL: require("@/assets/sound/v_stall.wav"),
 };
 const TOUCHDOWN = require("@/assets/sound/touchdown.wav");
 const GEAR_LOCK = require("@/assets/sound/gear_lock.wav");
@@ -69,12 +70,13 @@ const SINGLE_CHIME = require("@/assets/sound/single_chime.wav");
 const TRIPLE_CLICK = require("@/assets/sound/triple_click.wav");
 const C_CHORD = require("@/assets/sound/c_chord.wav");
 
-// The most urgent first: the windshear warnings, the EGPWS, low energy,
+// The most urgent first: the stall warning, the windshear warnings, the EGPWS, low energy,
 // then the FWC's synthetic voice in the A32NX's order (RETARD, the minimum,
 // heights). Windshear before the EGPWS is an estimate (the A32NX's FWC
 // order); the TCAS after the EGPWS (TCAS II: the GPWS and windshear
 // inhibit its aural), the predictive caution after them.
 const PRIORITY: Record<Phrase, number> = {
+  STALL: -3,
   WINDSHEAR: -2,
   "GO AROUND WINDSHEAR AHEAD": -1,
   "PULL UP": 0,

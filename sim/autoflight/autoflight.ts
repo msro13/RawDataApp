@@ -61,6 +61,10 @@ export type AutoflightContext = {
   perf: PerfData;
   env: Env; // ground elevation: heights are above it
   ils?: RunwayILS; // the ILS tuned for LOC and G/S
+  // The CAS the FMGC reads from its ADR where a failure makes it differ
+  // from the true one (the UNRELIABLE SPEED drill's PF's side's ADR,
+  // sim/failures/airdata.ts); absent: the true CAS.
+  adrCasKt?: number;
 };
 
 // What the crew is doing with the levers and the sidestick this step.
@@ -185,7 +189,7 @@ type Derived = {
 function derive(p: AircraftProfile, s: AircraftState, ctx: AutoflightContext): Derived {
   const alt = -s.z;
   return {
-    casKt: tasToCas(s.vTAS, alt) * MS_TO_KT,
+    casKt: ctx.adrCasKt ?? tasToCas(s.vTAS, alt) * MS_TO_KT,
     machNow: s.vTAS / isa(alt).a,
     altFt: alt * M_TO_FT,
     heightFt: (alt - ctx.env.groundElevM) * M_TO_FT,

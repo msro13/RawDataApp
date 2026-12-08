@@ -146,6 +146,16 @@ export const A320CEO_CFM56: AircraftProfile = {
     alphaGain: 2, // as tauPitch's 0.5 s
     stickExpo: 0.8,
   },
+  // The stall past CLmax, reached in alternate law only (StallSpec; the
+  // game's estimates, tuned in sim/failures/__tests__/stall.test.ts).
+  stall: {
+    liftLossPerDeg: 0.04,
+    liftFloor: 0.6,
+    dragPerDeg: 0.02,
+    breakDegS: 3,
+    breakRampDeg: 3,
+    maxExcessDeg: 18,
+  },
 
   // High-AoA protection, clean (FBW FAC tables relative to α0: α-prot at
   // 0.79 and α-floor at 0.90 of the α-max lift; VLS 1.28·VS1g)

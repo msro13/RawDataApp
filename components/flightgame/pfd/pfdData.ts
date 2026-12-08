@@ -107,11 +107,13 @@ export function pfdLive(
   const fpd = out && fpdOrders(out);
   const raFt = p?.landingGear ? radioHeightFt(p, s, groundElevAt(ils, s.x, s.y)) : null;
   const eyeM = p ? eyeUpM(p, s) : null;
+  const casKt = tasToCas(s.vTAS, -s.z) * MS_TO_KT;
   return {
     pitchDeg: s.theta * R2D,
     bankDeg: s.phi * R2D,
     headingDeg,
-    iasKt: tasToCas(s.vTAS, -s.z) * MS_TO_KT,
+    iasKt: casKt,
+    stbyKt: casKt,
     altFt: -s.z * M_TO_FT,
     vsFpm: verticalSpeed(s) * MS_TO_FPM,
     fpaDeg: flightPathAngleDeg(s),

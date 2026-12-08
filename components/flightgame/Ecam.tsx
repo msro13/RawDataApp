@@ -8,7 +8,7 @@ import { Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from "rea
 
 import { GearLights } from "@/components/flightgame/controls/GearLever";
 import { detent } from "@/components/flightgame/haptics";
-import { Poly, sameProps, Seg, tightenDots } from "@/components/flightgame/pfd/prims";
+import { FillTri, Poly, sameProps, Seg, tightenDots } from "@/components/flightgame/pfd/prims";
 import { alpha, AUTOBRK, COLORS as C, PFD_FONT as FONT, PFD_FONT_BOLD as FONT_BOLD } from "@/components/flightgame/theme";
 import { confId } from "@/sim/aircraft/aero";
 import { idleFor, leverThrust, n1ForFraction, thrustRatings } from "@/sim/aircraft/engines";
@@ -16,6 +16,7 @@ import type { AircraftProfile, AutobrakeMode } from "@/sim/aircraft/profile";
 import type { AircraftState } from "@/sim/aircraft/state";
 import { autobrakeDecelLit } from "@/sim/aircraft/systems";
 import { gearNotDown, type OverspeedLimit } from "@/sim/aircraft/warnings";
+import type { EcamLine } from "@/sim/failures/airdata";
 import { M_TO_FT } from "@/sim/units";
 import { isa } from "@/sim/world/atmosphere";
 
@@ -34,6 +35,8 @@ export type PanelData = {
   gearPos: number;
   gearNotDown: boolean;
   overspeed: OverspeedLimit | null; // the OVER SPEED warning and its limit
+  // A failure's E/WD lines (UNRELIABLE SPEED: sim/failures/airdata.ts).
+  ecam?: readonly EcamLine[];
 };
 
 // E/WD index positions: slats 18/22/27°, flaps 10/15/20/40°.
@@ -292,21 +295,60 @@ function dotted(label: string, value: string, font: number, width: number): stri
   return textWidth(one.length, font) <= width ? one : `${label}\n${value.padStart(n - 1, ".")}`;
 }
 
-// The red warnings over the AUTO BRK pushbuttons while they last.
-function Warnings({ data, font, width }: { data: PanelData; font: number; width: number }) {
-  const line = { fontSize: font, lineHeight: font * 1.32 };
+// The E/WD's colours for a failure's lines: titles and their notes amber,
+// conditions white, actions cyan.
+const ECAM_COLOR: Record<EcamLine["kind"], string> = { title: C.amber, note: C.amber, condition: C.white, action: C.cyan };
+
+// The red warnings over the AUTO BRK pushbuttons while they last, then a
+// failure's E/WD lines, as many as the column holds: when there are more,
+// the E/WD's green arrow under the last.
+function Warnings({ data, font, width, height }: { data: PanelData; font: number; width: number; height: number }) {
+  const lineH = font * 1.32;
+  const line = { fontSize: font, lineHeight: lineH };
   // The warning on one line if it fits, otherwise split evenly in two.
   const warning = textWidth(17, font) <= width ? "L/G GEAR NOT DOWN" : "L/G GEAR\nNOT DOWN";
   const os = data.overspeed;
+  const rows: { text: string; color: string }[] = [];
+  if (os) {
+    rows.push({ text: "OVER SPEED", color: C.red });
+    rows.push({ text: dotted(`-${os.limit}`, os.value, font, width), color: C.cyan });
+  }
+  if (data.gearNotDown) rows.push({ text: warning, color: C.red });
+  for (const l of data.ecam ?? []) {
+    rows.push({ text: l.value ? dotted(l.text, l.value, font, width) : l.text, color: ECAM_COLOR[l.kind] });
+  }
+  // In lines (a row may break in two), the arrow taking the last.
+  const fit = Math.max(2, Math.floor(height / lineH));
+  const lines = (r: { text: string }) => r.text.split("\n").length;
+  let shown = rows;
+  if (rows.reduce((n, r) => n + lines(r), 0) > fit) {
+    shown = [];
+    let used = 0;
+    for (const r of rows) {
+      if (used + lines(r) > fit - 1) break;
+      shown.push(r);
+      used += lines(r);
+    }
+  }
   return (
     <View>
-      {os && (
-        <>
-          <Text style={[styles.memo, line, { color: C.red }]}>OVER SPEED</Text>
-          <Text style={[styles.memo, line, { color: C.cyan }]}>{dotted(`-${os.limit}`, os.value, font, width)}</Text>
-        </>
-      )}
-      {data.gearNotDown && <Text style={[styles.memo, line, { color: C.red }]}>{warning}</Text>}
+      {shown.map((r, i) => (
+        <Text key={i} style={[styles.memo, line, { color: r.color }]}>
+          {r.text}
+        </Text>
+      ))}
+      {shown.length < rows.length && <OverflowArrow h={lineH} />}
+    </View>
+  );
+}
+
+// The E/WD's overflow arrow: more lines than it shows.
+function OverflowArrow({ h }: { h: number }) {
+  const w = h * 0.7;
+  return (
+    <View style={{ width: w, height: h, marginLeft: 1 }}>
+      <Seg k={1} x1={w / 2} y1={h * 0.1} x2={w / 2} y2={h * 0.62} w={Math.max(1.4, h * 0.12)} color={C.green} />
+      <FillTri k={1} x={w * 0.1} y={h * 0.55} w={w * 0.8} h={h * 0.38} dir="down" color={C.green} />
     </View>
   );
 }
@@ -435,12 +477,15 @@ function AutobrakeColumn({
   data: PanelData;
   onPress?: (mode: PbMode) => void;
 }) {
-  if (data.gearNotDown || data.overspeed) {
+  const ecam = (data.ecam?.length ?? 0) > 0;
+  if (data.gearNotDown || data.overspeed || ecam) {
     const text = width - 3;
-    const font = clamp((text / 15 - 0.5) / 0.65, 7, 10);
+    // A failure's E/WD lines are longer ("NAV IAS DISCREPANCY") and more:
+    // four to the column at least.
+    const font = clamp(Math.min((text / (ecam ? 19 : 15) - 0.5) / 0.65, ecam ? height / (4 * 1.32) : 10), 7, 10);
     return (
       <View style={[styles.memos, { width, height }]}>
-        <Warnings data={data} font={font} width={text} />
+        <Warnings data={data} font={font} width={text} height={height} />
       </View>
     );
   }
@@ -476,8 +521,9 @@ function Strip({
     const n1W = dialW * 2 + 14;
     // A narrow strip (a phone in landscape) keeps room for the AUTO BRK
     // pushbuttons: the LDG GEAR lights give way (the gear lever shows the
-    // gear too) and the flaps display narrows.
-    if (width - 2 * pad - flapsW - lightsW - n1W - DIVIDER - 4 < AUTOBRK_MIN_W) {
+    // gear too) and the flaps display narrows. So they do for a failure's
+    // E/WD lines.
+    if (data.ecam?.length || width - 2 * pad - flapsW - lightsW - n1W - DIVIDER - 4 < AUTOBRK_MIN_W) {
       lightsW = 0;
       flapsW = clamp(width - 2 * pad - n1W - DIVIDER - 4 - AUTOBRK_MIN_W, 60, flapsW);
     }

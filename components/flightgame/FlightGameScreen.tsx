@@ -76,9 +76,10 @@ import {
   windLabel,
 } from "@/components/flightgame/setup/weather";
 import { lerpLive, unwrapDeg, type PfdLive } from "@/components/flightgame/pfd/live";
+import Isis from "@/components/flightgame/pfd/Isis";
 import PFD, { PFD_SILL, pfdFrame, type PFDData } from "@/components/flightgame/pfd/PFD";
 import { useGameLoop } from "@/components/flightgame/useGameLoop";
-import { detent, gearFeel } from "@/components/flightgame/haptics";
+import { BUFFET_TAP_MS, buffetFeel, detent, gearFeel } from "@/components/flightgame/haptics";
 import { DebriefOverlay } from "@/components/flightgame/debrief/DebriefCard";
 import { logApproach } from "@/components/flightgame/debrief/logStore";
 import type { LandingKind } from "@/components/flightgame/landing/history";
@@ -130,6 +131,9 @@ import { failureReport, type FailureReport } from "@/sim/failures/assess";
 import { DRILLS, drillPlan, surprisePlan } from "@/sim/failures/catalog";
 import { failureAlerted, failureInit, type FailureRun } from "@/sim/failures/engine";
 import { gpwsDrillStart } from "@/sim/failures/gpwsStarts";
+import { profileStore } from "@/components/tester/store";
+import { adrTasKt, airDataEcam, pfKtOf, speedAutoflight, speedStartState, type AirDataOut, type Side } from "@/sim/failures/airdata";
+import { stallAutoflight, stallBuffet, stallStartState, vswKt } from "@/sim/failures/stall";
 import { egpwsAutoflight, egpwsStartState, type TerrainAlert } from "@/sim/failures/terrain";
 import { isFailureId, isGpwsCautionId, type CalloutId, type WsAhead } from "@/sim/failures/types";
 import { pwsPlot } from "@/sim/failures/windshear";
@@ -144,7 +148,7 @@ import {
   type GameStart,
 } from "@/sim/headless/scenarios";
 import type { RaSectors, TrafficPlot } from "@/sim/world/traffic";
-import { MS_TO_FPM, MS_TO_KT, R2D } from "@/sim/units";
+import { KT_TO_MS, MS_TO_FPM, MS_TO_KT, R2D } from "@/sim/units";
 import { isa, tasToCas } from "@/sim/world/atmosphere";
 import { GAME_RUNWAY_ID } from "@/sim/world/runways";
 import { CALM, windFrom, windInit, type Turbulence, type WindState } from "@/sim/world/wind";
@@ -169,7 +173,19 @@ const ND_MODE_NAME: Record<NdMode, string> = { LS: "LS", NAV: "NAV", ARC: "ARC" 
 
 // fdOn: the EFIS FD pushbutton's light; af and t: the autoflight's state
 // and the game's time, for the FCU's windows.
-type Hud = { pfd: PFDData; panel: PanelData; nd: NdData; fdOn: boolean; af: AutoflightState; t: number };
+// altLaw: the flight controls in alternate law (a failure's).
+// isis: the standby instrument's airspeed (ADR 3's probe) and altitude, in
+// the UNRELIABLE SPEED drill.
+type Hud = {
+  pfd: PFDData;
+  panel: PanelData;
+  nd: NdData;
+  fdOn: boolean;
+  af: AutoflightState;
+  t: number;
+  altLaw: boolean;
+  isis: { kt: number; altFt: number } | null;
+};
 // What the displays show at time t (s), with the heading unwrapped (see
 // pfd/live.ts); returns the FMA's memory of its modes too (a new one is
 // boxed for 10 s).
@@ -194,6 +210,8 @@ function hudOf(
       fdOn: af.af.fd1 || af.af.fd2,
       af: af.af,
       t,
+      altLaw: false,
+      isis: null,
       panel: panelData(AIRCRAFT, s, overspeed),
       nd: {
         gsKt: groundSpeed(s) * MS_TO_KT,
@@ -257,6 +275,16 @@ const LAND_COLS = {
   phone: { thrust: 0.115, lever: 0.075, stick: 0.15 },
   tablet: { thrust: 0.11, lever: 0.06, stick: 0.17 },
 } as const;
+// The UNRELIABLE SPEED drill's standby instrument (pfd/Isis.tsx; 8 Dec
+// 2026). Landscape: right of the ND, the displays leaving it `share` of a
+// display's side where they would take the whole width, and it at most
+// `max` of one. Portrait: at the head of the stick's row, beside the
+// thrust levers and under the PFD's speed scale, as tall as the stick's
+// panel, which keeps STICK_ZONE_MIN of its width (the stick's full travel:
+// Sidestick's 64 dp at 0.85 of the half width).
+const ISIS_LAND = { share: 0.5, max: 0.62 } as const;
+const STICK_ZONE_MIN = 152;
+const ISIS_MIN = 44; // smaller, it is not shown
 // iPad (an iOS window at least TABLET_MIN both ways; decided 18 Nov 2026,
 // the user: the iPhone's layouts, with the PFD and the ND side by side).
 // Portrait: PAD_VIEW_SHARE of the height in view under the bar, then the
@@ -434,6 +462,10 @@ export default function FlightGameScreen() {
   // A memory-item drill (Home's Memory items): its own start, its failure;
   // or a surprise failure on the chosen approach (the setup's choice).
   const drillId = mode === "drill" && isFailureId(failure) ? failure : null;
+  // The side the player flies from in a drill that cares (UNRELIABLE
+  // SPEED: their PFD's ADR, their AP): their Profile's seat; the first
+  // officer's without one (the game's sidestick is the right seat's).
+  const [pfSide] = useState((): Side => (profileStore.get()?.role === "Captain" ? 1 : 2));
   const surprise = !landing && drillId === null && fail === "surprise";
   const safeArea = useSafeAreaInsets();
   const insets = useMemo(() => ({ ...safeArea, ...previewInsets(inset) }), [safeArea, inset]);
@@ -467,18 +499,28 @@ export default function FlightGameScreen() {
   // A GPWS caution drill: its own situation on final (gpwsStarts.ts).
   const gpwsDrill = drillId !== null && isGpwsCautionId(drillId) ? drillId : null;
   const gpwsStart = useMemo(() => (gpwsDrill ? gpwsDrillStart(gpwsDrill) : null), [gpwsDrill]);
+  // A drill that starts slow at idle in alternate law (STALL RECOVERY): in
+  // cloud, the AP, the FDs and the A/THR off, in a turn, the speedbrakes out.
+  const stall = drillId !== null && DRILLS[drillId].stallStart === true;
+  // A drill that starts descending on vectors (UNRELIABLE SPEED): in
+  // cloud, AP1 in V/S and the A/THR in SPEED, CONF 1, the speedbrakes out.
+  const speedDrill = drillId !== null && DRILLS[drillId].speedStart === true;
   const startState = useCallback(
     () =>
       gpwsStart
         ? gpwsStart.state
         : challengeStart
         ? landingGameStart(AIRCRAFT)
-        : vectors
-          ? egpwsStartState()
-          : coupled && start
-            ? gameCoupledStart(start)
-            : flightGameStart(start),
-    [gpwsStart, challengeStart, vectors, coupled, start]
+        : speedDrill
+          ? speedStartState()
+          : stall
+          ? stallStartState()
+          : vectors
+            ? egpwsStartState()
+            : coupled && start
+              ? gameCoupledStart(start)
+              : flightGameStart(start),
+    [gpwsStart, challengeStart, speedDrill, stall, vectors, coupled, start]
   );
   // What Statistics calls this flight's landing (landing/history.ts).
   const historyLabel = useMemo((): { kind: LandingKind; title: string; detail: string } => {
@@ -514,12 +556,16 @@ export default function FlightGameScreen() {
         ? { af: gpwsStart.af, ctx: gpwsStart.ctx }
         : challengeStart
         ? landingGameAutoflight()
-        : vectors
-          ? egpwsAutoflight()
-          : coupled && start
-            ? gameCoupledAutoflight(start)
-            : gameAutoflight(start),
-    [gpwsStart, challengeStart, vectors, coupled, start]
+        : speedDrill
+          ? speedAutoflight(pfSide)
+          : stall
+          ? stallAutoflight()
+          : vectors
+            ? egpwsAutoflight()
+            : coupled && start
+              ? gameCoupledAutoflight(start)
+              : gameAutoflight(start),
+    [gpwsStart, challengeStart, speedDrill, pfSide, stall, vectors, coupled, start]
   );
   // The landing game: the first time, how to land, until Start; the
   // countdown (3, 2, 1, then 0 for GO; null when done), the touchdown's
@@ -567,14 +613,16 @@ export default function FlightGameScreen() {
   // AHEAD's caution drawn to turn into the warning or not), or a surprise
   // drawn for each approach (none at all a quarter of the time).
   const newFailure = useCallback((): FailureRun | null => {
-    if (drillId) return failureInit(drillPlan(drillId, { seed: Math.floor(Math.random() * 2 ** 31) }));
+    if (drillId) return failureInit(drillPlan(drillId, { seed: Math.floor(Math.random() * 2 ** 31), pfSide }));
     if (!surprise) return null;
     const plan = surprisePlan(start ?? DEFAULT_SURPRISE_START, Math.floor(Math.random() * 2 ** 31));
     return plan ? failureInit(plan) : null;
-  }, [drillId, surprise, start]);
+  }, [drillId, surprise, start, pfSide]);
   const [firstFailure] = useState(newFailure);
   const failureRef = useRef<FailureRun | null>(firstFailure);
   const failureShowRef = useRef<FailureShow>(NO_FAILURE_SHOW);
+  // UNRELIABLE SPEED's air data, as the last step left it.
+  const airDataRef = useRef<AirDataOut | null>(null);
   // The callout chips tapped, for the next step; the chips on the screen.
   const tapsRef = useRef<CalloutId[]>([]);
   const [chips, setChips] = useState<CalloutId[] | null>(null);
@@ -704,6 +752,7 @@ export default function FlightGameScreen() {
   const [ndMode, setNdMode] = useState<NdMode>("ARC");
   const [ndRange, setNdRange] = useState(ND_DEFAULT_RANGE);
   const thrustRef = useRef<number>(first.thrustCmd);
+  const buffetTapRef = useRef(-Infinity); // the game's time of the last buffet tap
   const rudderRef = useRef(0); // the pedals, −1..1, right +
   // A LOSS OF BRAKING's brake controls (sim/failures/brakes.ts): the toe
   // brakes, 0..1; A/SKID & N/W STRG; the parking brake, on while held. The
@@ -899,10 +948,17 @@ export default function FlightGameScreen() {
       timeRef.current += dt;
       // The wheels meeting the runway, felt: harder landings, stronger.
       gearFeel(before, stateRef.current, dt);
+      // The stall's buffet, felt (alternate law, past the warning's α).
+      const buffet = stallBuffet(AIRCRAFT, stateRef.current);
+      if (buffet > 0 && timeRef.current - buffetTapRef.current >= BUFFET_TAP_MS / 1000) {
+        buffetTapRef.current = timeRef.current;
+        buffetFeel(buffet);
+      }
       // A failure: its messages, its voices, the callout chips and, at its
       // end, the debrief (scored and kept for Statistics); the simulation
       // stops there, as in the Challenge.
       const fo = r.failure;
+      airDataRef.current = fo?.airData ?? null;
       if (fo) {
         failureShowRef.current = {
           windshear: fo.windshear,
@@ -975,7 +1031,13 @@ export default function FlightGameScreen() {
       const l = liveRef.current;
       l.prev = l.cur;
       l.cur = pfdLive(stateRef.current, headingRef.current, af, AIRCRAFT);
-      overspeedRef.current = overspeedWarning(AIRCRAFT, stateRef.current, overspeedRef.current !== null);
+      // UNRELIABLE SPEED: the player's speed scale and the OVER SPEED
+      // warning on their side's ADR, the standby instrument's on ADR 3's
+      // probe.
+      const pfKt = airDataRef.current ? pfKtOf(airDataRef.current) : undefined;
+      if (pfKt !== undefined) l.cur.iasKt = pfKt;
+      if (airDataRef.current) l.cur.stbyKt = airDataRef.current.adrKt[2];
+      overspeedRef.current = overspeedWarning(AIRCRAFT, stateRef.current, overspeedRef.current !== null, pfKt);
       trendRef.current += (stateRef.current.vDot - trendRef.current) * (1 - Math.exp(-dt / TREND_TAU_S));
       const wk = 1 - Math.exp(-dt / ND_WIND_TAU_S);
       windRef.current = {
@@ -1015,6 +1077,31 @@ export default function FlightGameScreen() {
         }
         h.hud.pfd.raSectors = show.raSectors;
         h.hud.pfd.terrain = show.terrain;
+        // UNRELIABLE SPEED (sim/failures/airdata.ts): the player's PFD and
+        // ND on their side's ADR, its speed and trend, its TAS and the wind
+        // the ADIRU works out with it; alternate law (VSW's barber pole,
+        // the amber X's), THR LK on the FMA, the E/WD's lines.
+        const ad = airDataRef.current;
+        if (ad) {
+          const s = stateRef.current;
+          const pfd = h.hud.pfd;
+          pfd.iasKt = pfKtOf(ad);
+          pfd.speedTrendKt = s.onGround ? 0 : ad.pfRateKtS * 10;
+          if (ad.altLaw) {
+            pfd.vswKt = vswKt(AIRCRAFT, s);
+            pfd.vAlphaProtKt = undefined;
+            pfd.vAlphaMaxKt = undefined;
+          }
+          if (ad.thrLk && pfd.fma) pfd.fma = { ...pfd.fma, thrust: ["THR LK"] };
+          const tasKt = adrTasKt(pfKtOf(ad), -s.z);
+          const dTas = s.vTAS - tasKt * KT_TO_MS;
+          const hdg = noseHeading(s);
+          const w = windFrom(windRef.current.n + dTas * Math.cos(hdg), windRef.current.e + dTas * Math.sin(hdg));
+          h.hud.nd = { ...h.hud.nd, tasKt, windFromDeg: w.fromDeg, windKt: w.speedKt };
+          h.hud.panel = { ...h.hud.panel, ecam: airDataEcam(ad) };
+          h.hud.altLaw = ad.altLaw;
+          h.hud.isis = { kt: ad.adrKt[2], altFt: pfd.altFt };
+        }
         // A LOSS OF BRAKING's panel, from the touchdown: its needles.
         const brk = run?.brk;
         if (brk && run.onsetT !== null) {
@@ -1105,6 +1192,7 @@ export default function FlightGameScreen() {
     failureRef.current = newFailure();
     failureReportedRef.current = false;
     failureShowRef.current = NO_FAILURE_SHOW;
+    airDataRef.current = null;
     gpwsLitRef.current = null;
     setGpwsLit(null);
     tapsRef.current = [];
@@ -1355,7 +1443,12 @@ export default function FlightGameScreen() {
   const lGsMaxH = layout.h * GS_MAX_SHARE.landscape - gsPadH;
   const lGsH0 = stripHeight(isLandscape ? gsScale("all", lMidW - 2 * GS_GAP, lGsMaxH, gsCap) : 0);
   const lFit = (lBottom - RUDDER_H - lStripH - lGsH0 - lViewTop) / (lShown - PFD_SILL.crown / 1000);
-  const lCap = Math.min(lMidW / 2, tablet ? W * PAD_LAND_SHARE : Infinity);
+  // In the UNRELIABLE SPEED drill the standby instrument stands right of
+  // the ND, toward the gear lever, where the centre panel has it: where
+  // the displays would take the whole width they leave it ISIS_SHARE of
+  // one's side (ISIS_LAND).
+  const lIsisShare = speedDrill ? ISIS_LAND.share : 0;
+  const lCap = Math.min((lMidW - (speedDrill ? 3 * PAD : 0)) / (2 + lIsisShare), tablet ? W * PAD_LAND_SHARE : Infinity);
   const lS = Math.max(0, Math.floor(Math.min(lFit, lCap)));
   // The FCU no wider than the edge's level part over the pair.
   const lGsS = isLandscape ? gsScale("all", 2 * lS - 2 * (PAIR_FALL_INSET * lS) / 1000 - 2 * GS_GAP, lGsMaxH, gsCap) : 0;
@@ -1363,9 +1456,14 @@ export default function FlightGameScreen() {
   const lPfdH = Math.round(lS * lShown);
   const lRowW = 2 * lS;
   const lY0 = lBottom - RUDDER_H - lStripH - lPfdH; // the displays' top
-  const lX0 = Math.round(insets.left + lLeftW + (lMidW - lRowW) / 2);
   const lCt = Math.round(lY0 + (PFD_SILL.crown * lS) / 1000); // the controls' top: the strip's foot
   const lCH = lBottom - lCt;
+  // The standby instrument's side (none out of the drill), up to
+  // ISIS_LAND.max of a display's where there is room; the displays and it
+  // are centred together between the columns.
+  const lIsisFit = speedDrill ? Math.floor(Math.min(lS * ISIS_LAND.max, lMidW - lRowW - 3 * PAD, lCH - 2 * PAD)) : 0;
+  const lIsisW = lIsisFit >= ISIS_MIN ? lIsisFit : 0;
+  const lX0 = Math.round(insets.left + lLeftW + (lMidW - lRowW - (lIsisW > 0 ? lIsisW + PAD : 0)) / 2);
   const lRightX = insets.left + W - lRightW + PAD; // the right column's left
   // The levers stretched on a phone; on an iPad, at their own height.
   const lLeverH = Math.round(
@@ -1499,6 +1597,13 @@ export default function FlightGameScreen() {
   const leversH = Math.round(pedH * PHONE_LEVERS_H);
   const panelW = rightW - 2 * STICK_MARGIN;
   const panelH = pedH - leversH - 2 * STICK_MARGIN;
+  // The UNRELIABLE SPEED drill's standby instrument at the head of the
+  // stick's row (ISIS_LAND's note), the stick's panel beside it.
+  const pIsisW = speedDrill ? Math.floor(Math.min(panelH, panelW - STICK_ZONE_MIN - STICK_MARGIN)) : 0;
+  const pIsisShown = pIsisW >= ISIS_MIN;
+  const stickW = pIsisShown ? panelW - pIsisW - STICK_MARGIN : panelW;
+  const isisData = hud.isis ?? { kt: hud.pfd.iasKt, altFt: hud.pfd.altFt };
+  const isis = (size: number) => <Isis size={size} live={live} kt={isisData.kt} altFt={isisData.altFt} />;
   const pedestal = (
     <>
       <View style={[styles.row, styles.plateRow, styles.divider, { height: pedH }]}>
@@ -1515,11 +1620,12 @@ export default function FlightGameScreen() {
           />
         </View>
         <View style={{ width: rightW }}>
-          <View style={{ margin: STICK_MARGIN }}>
+          <View style={[styles.row, styles.stickRow, { margin: STICK_MARGIN, gap: STICK_MARGIN }]}>
+            {pIsisShown && isis(pIsisW)}
             <Sidestick
-              size={Math.max(80, Math.min(panelW, panelH))}
+              size={Math.max(80, Math.min(stickW, panelH))}
               travelScale={travelScale}
-              zoneWidth={panelW}
+              zoneWidth={stickW}
               zoneHeight={panelH}
               onChange={onStickChange}
               onTakeover={onTakeover}
@@ -1590,6 +1696,7 @@ export default function FlightGameScreen() {
       live={live}
       leverMct={AIRCRAFT.leverMct}
       compactFma
+      altLaw={stall || hud.altLaw}
     />
   );
   // The ND, its EFIS knobs under it (room for its knobs at a size to turn:
@@ -1718,6 +1825,7 @@ export default function FlightGameScreen() {
         </View>
         <View style={[styles.rudderRow, { height: RUDDER_H }]}>{pedals(Math.min(lRowW, RUDDER_MAX_W))}</View>
       </View>
+      {lIsisW > 0 && <View style={[styles.at, { left: lX0 + lRowW + PAD, top: lCt + PAD }]}>{isis(lIsisW)}</View>}
       <View style={[styles.at, styles.row, { left: insets.left + PAD, top: lCt + PAD, height: lCH - 2 * PAD, gap: PAD }]}>
         <ThrustLever
           key={`thr${controlsKey}`}
@@ -1881,6 +1989,9 @@ const styles = StyleSheet.create({
   },
   row: {
     flexDirection: "row",
+  },
+  stickRow: {
+    alignItems: "center",
   },
   rowCentre: {
     flexDirection: "row",

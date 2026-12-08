@@ -1,7 +1,8 @@
 // One step of the flight game, as the screen runs it 60 times a second and
 // the headless tests fly it: the wind (and a failure's microburst), the
 // crew's pushbutton presses, the autoflight, the flight model, the landing
-// recorder and the failure's memory items (a TCAS drill's intruder too). Pure: the screen keeps the
+// recorder and the failure's memory items (a TCAS drill's intruder, an
+// UNRELIABLE SPEED's air data too). Pure: the screen keeps the
 // world in refs and draws it; the tests script the crew.
 import { FWC_INIT, fwcStep, type FwcOut, type FwcState } from "../aircraft/fwc";
 import { ilsAntennaUpM, radioHeightOr } from "../aircraft/gear";
@@ -12,6 +13,7 @@ import { applyCommand, autoflightStep, type AutoflightContext, type AutoflightOu
 import type { Command } from "../content/schema";
 import { brakeStep, type BrakeControls } from "../failures/brakes";
 import { groundSpeed } from "../aircraft/kinematics";
+import { airDataCautions, pfKtOf } from "../failures/airdata";
 import { failureAir, failureStep, type FailureOut, type FailureRun } from "../failures/engine";
 import type { CalloutId } from "../failures/types";
 import { addAir } from "../world/microburst";
@@ -85,9 +87,17 @@ export function gameTick(
     groundElevM === setup.ctx.env.groundElevM ? setup.ctx : { ...setup.ctx, env: { ...setup.ctx.env, groundElevM } };
   const air = windAt(setup.wind, w.weather, w.s, dt, groundElevM);
   const wind = w.failure ? addAir(air.air, failureAir(w.failure.plan, w.s, groundElevM)) : air.air;
+  // UNRELIABLE SPEED (sim/failures/airdata.ts): the PF's side's FMGC flies
+  // on its ADR's speed once its probe ices; once the ADRs cannot be voted
+  // the AP and the A/THR are off (no pushbutton engages them), the thrust
+  // locked (THR LK) until the levers move, the flight controls in
+  // alternate law.
+  const speed = w.failure?.speed ?? null;
+  const afCtx = speed && speed.iced ? { ...ctx, adrCasKt: speed.pfKt } : ctx;
   let af0 = w.af.af;
-  for (const cmd of commands) af0 = applyCommand(p, af0, w.s, cmd, ctx);
-  const af = autoflightStep(p, af0, w.s, { lever: c.thrust, stickX: c.stickX, stickY: c.stickY }, ctx, dt);
+  for (const cmd of commands) af0 = applyCommand(p, af0, w.s, cmd, afCtx);
+  if (speed && speed.lost) af0 = { ...af0, ap1: false, ap2: false, athr: "OFF" };
+  const af = autoflightStep(p, af0, w.s, { lever: c.thrust, stickX: c.stickX, stickY: c.stickY }, afCtx, dt);
   const before = w.s;
   const apOn = af.af.ap1 || af.af.ap2;
   // A LOSS OF BRAKING: the brakes as the failure leaves them and the crew
@@ -119,8 +129,11 @@ export function gameTick(
       // In an autoland's FLARE the AP decrabs with the rudder.
       rudder: af.rudder !== undefined && apOn ? af.rudder : c.rudder,
       ap: c.ap ?? af.ap,
-      athr: af.athr,
+      athr: speed && speed.thrLk !== null ? speed.thrLk : af.athr,
       athrOff: af.athrOff,
+      // STALL RECOVERY, and UNRELIABLE SPEED once the ADRs disagree: the
+      // flight controls in alternate law.
+      ...(w.failure?.plan.altLaw || speed?.lost ? { law: "ALTERNATE" as const } : {}),
     },
     dt,
     { groundElevM, wind }
@@ -158,6 +171,15 @@ export function gameTick(
     locDots: rx && rx.locValid ? rx.locDots : null,
     gsDots: rx && rx.gsValid ? rx.gsDots : null,
     dt,
+    // UNRELIABLE SPEED: its OVERSPEED on the PF's side's ADR, its
+    // cautions, THR LK.
+    ...(failure?.airData
+      ? {
+          adrCasKt: pfKtOf(failure.airData),
+          cautions: airDataCautions(failure.airData),
+          thrLocked: failure.airData.thrLk,
+        }
+      : {}),
   });
   return {
     world: { s, af, weather: air.state, record, failure: failure ? failure.run : null, fwc: fwc.state },

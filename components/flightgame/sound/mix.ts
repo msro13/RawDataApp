@@ -9,6 +9,7 @@
 import { groundSpeed, verticalSpeed } from "@/sim/aircraft/kinematics";
 import type { AircraftProfile } from "@/sim/aircraft/profile";
 import type { AircraftState } from "@/sim/aircraft/state";
+import { stallBuffet } from "@/sim/failures/stall";
 import { MS_TO_FPM, MS_TO_KT } from "@/sim/units";
 import { tasToCas } from "@/sim/world/atmosphere";
 
@@ -32,10 +33,12 @@ export function mixFor(p: AircraftProfile, s: AircraftState): Mix {
   const drag = 0.5 * s.gearPos + 0.8 * s.speedbrakePos + 0.6 * s.groundSpoilerPos;
   const moving = Math.abs(s.confPos - s.confTarget) > 1e-3 || (s.gearPos > 0 && s.gearPos < 1);
   const roll = s.onGround ? groundSpeed(s) : 0;
+  // The airframe's buffet past the stall warning's α (alternate law).
+  const stall = stallBuffet(p, s);
   return {
     engine: { gain: 0.16 + 0.24 * power, rate: 1 + ENGINE_PITCH * (s.n1 - ENGINE_REF_N1) },
     wind: { gain: 1.1 * Math.min(q2, 1.2), rate: 0.8 + 0.3 * q },
-    buffet: { gain: clamp(1.8 * drag * q2, 0, 1), rate: 0.8 + 0.4 * q },
+    buffet: { gain: Math.max(clamp(1.8 * drag * q2, 0, 1), stall), rate: stall > 0 ? 0.6 + 0.3 * stall : 0.8 + 0.4 * q },
     runway: { gain: 0.7 * clamp(roll / 30, 0, 1), rate: clamp(roll / RUNWAY_REF_MS, 0.2, 1.5) },
     reverse: { gain: 1.4 * s.reverser * (0.2 + 0.8 * power), rate: 0.8 + 0.4 * power },
     hydraulic: { gain: moving ? 0.25 : 0, rate: 1 },

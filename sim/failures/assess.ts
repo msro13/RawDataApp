@@ -5,7 +5,9 @@
 import { beyond, scoreOf, sinkItem, verdict, type ReportItem, type Verdict } from "../game/score";
 import { DRILLS, precautionMiss, precautionsDone, WS_AHEAD_NOT_FLOWN, WS_AHEAD_PRECAUTIONS } from "./catalog";
 import type { ItemSpec, ItemState } from "./check";
-import type { EgpwsRun, FailureRun, GpwsRun } from "./engine";
+import type { EgpwsRun, FailureRun, GpwsRun, SpeedRun, StallRun } from "./engine";
+import { SPEED_MSA_FT } from "./airdata";
+import { OVERSPEED_KT } from "../aircraft/warnings";
 import { ALIM_FT, EXCESS_FPM, TA_MANOEUVRE_FPM, type TcasRun } from "./tcas";
 import { RA_GREEN_TOP_FPM } from "../world/traffic";
 import { CALLOUT_TEXT, type FailureId } from "./types";
@@ -323,6 +325,8 @@ function tcasReport(run: FailureRun): FailureReport {
 
 export function failureReport(run: FailureRun): FailureReport | null {
   if (run.egpws) return egpwsReport(run, run.egpws);
+  if (run.stall) return run.onsetBy === "STALL" && run.done ? stallReport(run, run.stall) : null;
+  if (run.speed) return run.onsetBy === "UNRELIABLE_SPEED" && run.done ? speedReport(run, run.speed) : null;
   if (run.gpws) return run.onsetT !== null ? gpwsReport(run) : null;
   if (run.onsetBy === "LOSS_OF_BRAKING") return run.brk ? brakingReport(run, run.brk) : null;
   if (run.onsetBy === "TCAS_RA") return run.tcas ? tcasReport(run) : null;
@@ -673,4 +677,253 @@ function gpwsReport(run: FailureRun): FailureReport {
   return { failure: drill.id, title: drill.title, score, grade: crashed ? "Crash" : failureGrade(score), crashed, items };
 }
 
+// ---- STALL RECOVERY ----
+
+// The height lost from the warning to the lowest point: good within 500 ft,
+// fair within 1,000 ft (the game's estimates: from 5,000 ft clean, pushing
+// within a second or two and the thrust as the warning stops loses about
+// 200 ft; letting it stall for 5 s, about 650 ft; hands off, all of it).
+export const STALL_LOST_GOOD_FT = 500;
+export const STALL_LOST_FAIR_FT = 1000;
+const STALL_LOST_POINTS = 15;
+// The recovery's pull: good up to 2.0 g, a secondary stall poor.
+export const STALL_NZ_GOOD = 2.0;
+// FLAP 1 after out of the stall: good within 10 s, fair within 20 s.
+const FLAP1_GOOD_S = 10;
+const FLAP1_FAIR_S = 20;
+
+function stallItem(sp: ItemSpec, run: FailureRun, st: StallRun): ReportItem | null {
+  const label = `${sp.item} .... ${sp.value}`;
+  const pts = sp.points ?? 0;
+  const ref = sp.ref;
+  switch (sp.id) {
+    // When out of the stall (no longer any indication), not before: TOGA in
+    // the stall adds a nose-up moment (FCTM AO-020 p.246).
+    case "thrust":
+      if (st.thrustT === null) return { label, value: "left at idle", verdict: "poor", lost: pts, ref };
+      if (st.togaInStall) return { label, value: "TOGA in the stall", verdict: "poor", lost: pts, ref };
+      return st.thrustInStall
+        ? { label, value: `in the stall, at ${secs(st.thrustT)}`, verdict: "fair", lost: pts / 2, ref }
+        : { label, value: `out of the stall, at ${secs(st.thrustT)}`, verdict: "good", lost: 0, ref };
+    case "path": {
+      if (st.outT === null || run.crashed)
+        return { label, value: st.outT === null ? "still stalled" : "not recovered", verdict: "poor", lost: pts, ref };
+      if (st.secondT !== null) return { label, value: "stalled again", verdict: "poor", lost: pts, ref };
+      const value = `${st.maxNzOut.toFixed(1)} g at most`;
+      return st.maxNzOut > STALL_NZ_GOOD
+        ? { label, value, verdict: "fair", lost: pts / 2, ref }
+        : { label, value, verdict: "good", lost: 0, ref };
+    }
+    case "flap1": {
+      if (!run.onsetConfig || run.onsetConfig.flapsLever > 0)
+        return { label, value: "not clean", verdict: "info", lost: 0, ref };
+      if (st.flap1T === null || st.outT === null)
+        return { label, value: "not selected", verdict: "poor", lost: pts, ref };
+      const after = Math.max(0, st.flap1T - st.outT);
+      return {
+        label,
+        value: st.flap1T < st.outT ? "in the stall" : `${secs(after)} after`,
+        verdict: st.flap1T < st.outT ? "fair" : verdict(after, [0, FLAP1_GOOD_S], [0, FLAP1_FAIR_S]),
+        lost: st.flap1T < st.outT ? pts / 2 : after <= FLAP1_GOOD_S ? 0 : after <= FLAP1_FAIR_S ? pts / 2 : pts,
+        ref,
+      };
+    }
+    default:
+      return itemOf(sp, run.items[sp.id], run);
+  }
+}
+
+function stallReport(run: FailureRun, st: StallRun): FailureReport {
+  const drill = DRILLS.STALL;
+  const items: ReportItem[] = [];
+  for (const sp of drill.items) {
+    const it = stallItem(sp, run, st);
+    if (it) items.push(it);
+  }
+  const lost = Math.max(0, st.onsetAltFt - (Number.isFinite(st.minAltFt) ? st.minAltFt : st.onsetAltFt));
+  items.push({
+    label: "Height lost",
+    value: ft(lost),
+    verdict: verdict(lost, [0, STALL_LOST_GOOD_FT], [0, STALL_LOST_FAIR_FT]),
+    lost: beyond(
+      lost,
+      0,
+      STALL_LOST_GOOD_FT,
+      STALL_LOST_POINTS / 2 / (STALL_LOST_FAIR_FT - STALL_LOST_GOOD_FT),
+      STALL_LOST_POINTS,
+    ),
+  });
+  if (st.stalledS > 0) items.push({ label: "Stalled", value: `for ${secs(st.stalledS)}`, verdict: "info", lost: 0 });
+  const crashed = run.crashed;
+  if (crashed) items.push({ label: "Ground contact", value: "flown into the ground", verdict: "poor", lost: 100 });
+  const score = scoreOf(items, crashed);
+  return {
+    failure: "STALL",
+    title: drill.title,
+    score,
+    grade: crashed ? "Crash" : failureGrade(score),
+    crashed,
+    items,
+  };
+}
 export const VERDICTS: readonly Verdict[] = ["good", "fair", "poor", "info"];
+
+// ---- UNRELIABLE SPEED ----
+
+// The memory pitch and thrust: set within PT_GOOD_S of the alert (half the
+// points lost by PT_FAIR_S), held within PT_HOLD_GOOD_DEG over its first
+// seconds (half lost by PT_HOLD_FAIR_DEG). The level off: within
+// SPEED_LEVEL_GOOD_S of the memory pitch, fair to SPEED_LEVEL_FAIR_S (FCTM AO-034
+// p.278: without delay once stable; flying the memory values for long can
+// exceed the speed limits). The stall warning stopped within
+// STALL_RESPECT_GOOD_S, fair within STALL_RESPECT_FAIR_S, and no stall.
+// The true speed: over the limit by the warning's margin tolerated, then a
+// point a knot up to OVER_POINTS. A false OVERSPEED followed: FALSE_OS_POINTS.
+// Below the MSA: MSA_POINTS. Estimates.
+const PT_GOOD_S = 10;
+const PT_FAIR_S = 20;
+const PT_HOLD_GOOD_DEG = 1.5;
+const PT_HOLD_FAIR_DEG = 3;
+const SPEED_LEVEL_GOOD_S = 35;
+const SPEED_LEVEL_FAIR_S = 60;
+const STALL_RESPECT_GOOD_S = 3;
+const STALL_RESPECT_FAIR_S = 6;
+const OVER_POINTS = 15;
+const FALSE_OS_POINTS = 10;
+const MSA_POINTS = 20;
+
+const THRUST_TEXT = { TOGA: "TOGA", CLB: "CLB", IDLE: "idle", OTHER: "the levers between detents", LOCKED: "the thrust locked" } as const;
+const lostTo = (lost: number, pts: number): Verdict => (lost <= 0 ? "good" : lost <= pts / 2 ? "fair" : "poor");
+
+function speedItem(sp: ItemSpec, run: FailureRun, st: SpeedRun): ReportItem | null {
+  const pts = sp.points ?? 0;
+  const ref = sp.ref;
+  const state = run.items[sp.id];
+  switch (sp.id) {
+    case "pitchThrust": {
+      const tg = st.target ?? { pitchDeg: 10, thrust: "CLB" };
+      const label = `PITCH/THRUST .... ${tg.pitchDeg}°/${tg.thrust}`;
+      if (st.ptT === null) {
+        const value =
+          st.pitchT === null || st.pitchThrust === null
+            ? "not set"
+            : `${tg.pitchDeg}° with ${THRUST_TEXT[st.pitchThrust]}, not ${tg.thrust}`;
+        return { label, value, verdict: "poor", lost: pts, ref };
+      }
+      const mean = st.ptN > 0 ? st.ptErrSum / st.ptN : 0;
+      const lost =
+        beyond(st.ptT, 0, PT_GOOD_S, pts / 2 / (PT_FAIR_S - PT_GOOD_S), pts / 2) +
+        beyond(mean, 0, PT_HOLD_GOOD_DEG, pts / 2 / (PT_HOLD_FAIR_DEG - PT_HOLD_GOOD_DEG), pts / 2);
+      return { label, value: `at ${secs(st.ptT)}, held within ${mean.toFixed(1)}°`, verdict: lostTo(lost, pts), lost, ref };
+    }
+    case "flaps": {
+      const label = `${sp.item} .... ${sp.value}`;
+      if (!state) return null;
+      return state.broken
+        ? { label, value: "changed", verdict: "poor", lost: pts, ref }
+        : { label, value: "kept", verdict: "good", lost: 0, ref };
+    }
+    case "apfd":
+    case "athr": {
+      const label = `${sp.item} .... ${sp.value}`;
+      if (!state) return null;
+      if (state.doneT === null) {
+        return { label, value: sp.id === "apfd" ? "FDs left on" : "thrust left locked", verdict: "poor", lost: pts, ref };
+      }
+      return itemOf(sp, state, run);
+    }
+    case "gear":
+    case "speedbrakes":
+      // Already as the items want them at the alert.
+      if (state && !state.applies) {
+        const value = sp.id === "gear" ? "already up" : "already retracted";
+        return { label: `${sp.item} .... ${sp.value}`, value, verdict: "info", lost: 0, ref };
+      }
+      return itemOf(sp, state, run);
+    case "level": {
+      const label = `${sp.item} .... ${sp.value}`;
+      const lv = st.level;
+      if (lv === null) return { label, value: "not level", verdict: "poor", lost: pts, ref };
+      if (lv.altFt < SPEED_MSA_FT) {
+        return { label, value: `at ${ft(lv.altFt)}, below the MSA`, verdict: "poor", lost: pts, ref };
+      }
+      const after = lv.t - (st.ptT ?? 0);
+      const v = verdict(after, [0, SPEED_LEVEL_GOOD_S], [0, SPEED_LEVEL_FAIR_S]);
+      return {
+        label,
+        value: `at ${ft(lv.altFt)}, ${secs(Math.max(0, after))} after ${st.ptT === null ? "the alert" : "the memory pitch"}`,
+        verdict: v,
+        lost: v === "good" ? 0 : v === "fair" ? pts / 2 : pts,
+        ref,
+      };
+    }
+    case "stall": {
+      const label = `${sp.item} .... ${sp.value}`;
+      if (st.stallFirstT === null) return { label, value: "not triggered", verdict: "good", lost: 0, ref };
+      if (st.stalledS > 0) return { label, value: `stalled for ${secs(st.stalledS)}`, verdict: "poor", lost: pts, ref };
+      if (st.stallEndT === null) return { label, value: "still sounding", verdict: "poor", lost: pts, ref };
+      const dur = st.stallEndT - st.stallFirstT;
+      const v = verdict(dur, [0, STALL_RESPECT_GOOD_S], [0, STALL_RESPECT_FAIR_S]);
+      return { label, value: `stopped in ${secs(dur)}`, verdict: v, lost: v === "good" ? 0 : v === "fair" ? pts / 2 : pts, ref };
+    }
+    default:
+      return itemOf(sp, state, run);
+  }
+}
+
+function speedReport(run: FailureRun, st: SpeedRun): FailureReport {
+  const drill = DRILLS.UNRELIABLE_SPEED;
+  const items: ReportItem[] = [];
+  for (const sp of drill.items) {
+    const it = speedItem(sp, run, st);
+    if (it) items.push(it);
+  }
+  // The level off's pitch and thrust against the QRH's table.
+  const lv = st.level;
+  if (lv !== null) {
+    items.push({
+      label: `Level off pitch/thrust (QRH ${lv.table.conf}, ${lv.table.speed}: ${lv.table.pitchDeg.toFixed(1)}°/${lv.table.n1Pct.toFixed(1)}%)`,
+      value: `${lv.pitchDeg.toFixed(1)}°/${(lv.n1 * 100).toFixed(1)}% at ${Math.round(lv.casKt)} kt`,
+      verdict: "info",
+      lost: 0,
+      ref: "PRO-ABN-34 p.305; QRH p.71",
+    });
+  }
+  // The true speed, on the standby airspeed: over its limit by less than
+  // the warning's margin is no exceedance the FWC would call.
+  const over = st.overTrueKt;
+  const limit = st.overLimit ?? "VFE";
+  items.push(
+    over <= OVERSPEED_KT
+      ? { label: "Speed (standby)", value: over <= 0 ? "within the limits" : `within the ${limit} warning's margin`, verdict: "good", lost: 0 }
+      : {
+          label: "Speed (standby)",
+          value: `${limit} exceeded by ${Math.round(over)} kt, for ${secs(st.overTrueS)}`,
+          verdict: "poor",
+          lost: beyond(over, 0, OVERSPEED_KT, 1, OVER_POINTS),
+        }
+  );
+  const fos = st.falseOs;
+  const side = run.plan.airData?.pfSide ?? 2;
+  if (fos !== null) {
+    items.push(
+      fos.followed === true
+        ? { label: `False OVERSPEED (ADR ${side})`, value: `followed, at ${secs(fos.t)}`, verdict: "poor", lost: FALSE_OS_POINTS, ref: "FCTM AO-034 p.276" }
+        : { label: `False OVERSPEED (ADR ${side})`, value: `not followed, at ${secs(fos.t)}`, verdict: "good", lost: 0, ref: "FCTM AO-034 p.276" }
+    );
+  }
+  if (Number.isFinite(st.minAltFt) && st.minAltFt < SPEED_MSA_FT) {
+    items.push({ label: "MSA", value: `descended to ${ft(st.minAltFt)}`, verdict: "poor", lost: MSA_POINTS });
+  }
+  const crashed = run.crashed;
+  if (crashed) items.push({ label: "Ground contact", value: "flown into the ground", verdict: "poor", lost: 100 });
+  const score = scoreOf(items, crashed);
+  return {
+    failure: "UNRELIABLE_SPEED",
+    title: drill.title,
+    score,
+    grade: crashed ? "Crash" : failureGrade(score),
+    crashed,
+    items,
+  };
+}

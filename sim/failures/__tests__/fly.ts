@@ -2,6 +2,7 @@
 // (sim/game/tick.ts), with a scripted crew: one that does the memory items
 // and one that carries on with the approach.
 import { DETENT } from "../../aircraft/engines";
+import type { FwcOut } from "../../aircraft/fwc";
 import { ilsAntennaUpM, radioHeightOr } from "../../aircraft/gear";
 import { flightPathAngle, groundTrack, verticalSpeed } from "../../aircraft/kinematics";
 import { A320CEO_CFM56 as P } from "../../aircraft/profiles/a320ceo-cfm56";
@@ -27,6 +28,8 @@ import { CALM, windInit } from "../../world/wind";
 import { failureReport, type FailureReport } from "../assess";
 import { DRILLS } from "../catalog";
 import { failureInit, type FailureOut, type FailureRun } from "../engine";
+import { stallAutoflight, stallStartState } from "../stall";
+import { speedAutoflight, speedStartState } from "../airdata";
 import { gpwsDrillStart } from "../gpwsStarts";
 import { egpwsAutoflight, egpwsStartState } from "../terrain";
 import { isGpwsCautionId, type CalloutId, type FailurePlan } from "../types";
@@ -34,7 +37,7 @@ import { isGpwsCautionId, type CalloutId, type FailurePlan } from "../types";
 export const DT = 1 / 60;
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
-export type Sample = { t: number; s: AircraftState; out: FailureOut | null; controls: GameControls };
+export type Sample = { t: number; s: AircraftState; out: FailureOut | null; controls: GameControls; fwc: FwcOut };
 export type Flight = { samples: Sample[]; run: FailureRun | null; report: FailureReport | null; world: GameWorld };
 
 // What the crew sees at a step.
@@ -229,20 +232,32 @@ export function startWorld(
       setup: { p: P, wind: start.wind ?? CALM, ctx: g.ctx, vappKt: g.ctx.perf.vappKt },
     };
   }
+  // One that starts slow at idle in alternate law (STALL RECOVERY).
+  const stall = !surprise && plan !== null && DRILLS[plan.id].stallStart === true;
+  // One that starts descending on vectors, the AP on (UNRELIABLE SPEED).
+  const speed = !surprise && plan !== null && DRILLS[plan.id].speedStart === true;
   const s = challenge
     ? landingGameStart(P)
-    : vectors
-      ? egpwsStartState()
-      : coupled
-        ? gameCoupledStart(start)
-        : gameStartPlan(start).state;
+    : speed
+      ? speedStartState()
+      : stall
+        ? stallStartState()
+        : vectors
+          ? egpwsStartState()
+          : coupled
+            ? gameCoupledStart(start)
+            : gameStartPlan(start).state;
   const { af, ctx } = challenge
     ? landingGameAutoflight()
-    : vectors
-      ? egpwsAutoflight()
-      : coupled
-        ? gameCoupledAutoflight(start)
-        : gameAutoflight(start);
+    : speed
+      ? speedAutoflight(plan.airData?.pfSide)
+      : stall
+        ? stallAutoflight()
+        : vectors
+          ? egpwsAutoflight()
+          : coupled
+            ? gameCoupledAutoflight(start)
+            : gameAutoflight(start);
   return {
     world: { s, af: { af }, weather: windInit(seed), record: RECORD_INIT, failure: plan ? failureInit(plan) : null },
     setup: { p: P, wind: start.wind ?? CALM, ctx, vappKt: ctx.perf.vappKt },
@@ -263,7 +278,7 @@ export function fly(start: GameStart, plan: FailurePlan | null, crew: Crew, seco
     world = r.world;
     out = r.failure;
     fdPitchDeg = world.af.fd ? world.af.fd.pitchDeg : null;
-    samples.push({ t, s: world.s, out, controls: a.controls });
+    samples.push({ t, s: world.s, out, controls: a.controls, fwc: r.fwc });
     if (world.s.crashed || world.failure?.done) break;
   }
   const run = world.failure;

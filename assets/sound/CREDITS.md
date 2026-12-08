@@ -1,6 +1,6 @@
 # Flight game sounds
 
-- **Voices** (`v_*.wav`: height callouts, RETARD, the alerts, the TCAS and the EGPWS).
+- **Voices** (`v_*.wav`: height callouts, RETARD, the alerts, the TCAS, the EGPWS and the stall warning, its cricket synthesised by `voices.py`).
   Generated with [ElevenLabs](https://elevenlabs.io) (elevenlabs.io), the
   library voice The Curator, model `eleven_v4`, on 7 Dec 2026 (GLIDE SLOPE on
   8 Dec 2026), on the

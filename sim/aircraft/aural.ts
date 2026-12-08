@@ -45,7 +45,10 @@ export type TcasPhrase = "TRAFFIC TRAFFIC" | "CLIMB CLIMB" | "DESCEND DESCEND" |
 // The EGPWS's terrain look-ahead (sim/failures/terrain.ts): the caution and
 // the warning (FCOM PRO-ABN-34 p.278).
 export type EgpwsPhrase = "TERRAIN AHEAD" | "TERRAIN AHEAD PULL UP" | "GLIDE SLOPE";
-export type FailurePhrase = WindshearPhrase | TcasPhrase | EgpwsPhrase;
+// The stall warning (the cricket, then "STALL"; FCTM AO-020 p.246; the
+// STALL RECOVERY drill, sim/failures/stall.ts).
+export type StallPhrase = "STALL";
+export type FailurePhrase = WindshearPhrase | TcasPhrase | EgpwsPhrase | StallPhrase;
 export type Phrase = Callout | Alert | FailurePhrase;
 export type Say = { phrase: Phrase };
 

@@ -7,6 +7,9 @@ export type PfdLive = {
   // (see unwrapDeg); the scales label it modulo 360.
   headingDeg: number;
   iasKt: number;
+  // The standby airspeed (the ISIS, on the standby pitot, probe 3): the
+  // true one, but in an air data failure (sim/failures/airdata.ts).
+  stbyKt: number;
   altFt: number;
   vsFpm: number;
   fpaDeg: number;

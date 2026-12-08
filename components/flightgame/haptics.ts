@@ -30,6 +30,14 @@ export function knobTick() {
   Haptics.selectionAsync().catch(() => {});
 }
 
+// The stall's buffet (sim/failures/stall.ts, 0 to 1): a tap every
+// `BUFFET_TAP_MS` while it lasts, firmer the deeper the stall.
+export const BUFFET_TAP_MS = 110;
+export function buffetFeel(level: number) {
+  if (level <= 0.05) return;
+  impact(level < 0.5 ? Light : Medium);
+}
+
 // The main gear's touchdown, by the main wheels' sink rate (ft/min): a
 // light tap for a greaser, up to three heavy blows for a hard landing
 // (Airbus's 10 ft/s, 600 fpm, design sink rate), four for a crash.

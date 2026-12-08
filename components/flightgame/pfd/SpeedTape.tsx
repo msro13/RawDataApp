@@ -17,6 +17,9 @@ type Props = {
   vlsKt?: number;
   vAlphaProtKt?: number;
   vAlphaMaxKt?: number;
+  // Alternate law: the stall warning's speed, the top of a red and black
+  // barber pole in place of α-prot's and α-max's strips.
+  vswKt?: number;
   vmaxKt?: number;
   greenDotKt?: number;
   sKt?: number;
@@ -144,6 +147,7 @@ const Bands = React.memo(function Bands({
   vlsKt,
   vAlphaProtKt,
   vAlphaMaxKt,
+  vswKt,
   vmaxKt,
 }: {
   k: number;
@@ -153,9 +157,21 @@ const Bands = React.memo(function Bands({
   vlsKt?: number;
   vAlphaProtKt?: number;
   vAlphaMaxKt?: number;
+  vswKt?: number;
   vmaxKt?: number;
 }) {
   const band = { k, C, lo: C - (base + span) * PX_PER_KT, hi: C - (base - span) * PX_PER_KT };
+  if (vswKt !== undefined) {
+    // Alternate law: VLS's amber strip down to VSW, the red and black
+    // barber pole below it (general A320 knowledge).
+    return (
+      <>
+        {vmaxKt !== undefined && <Band {...band} from={vmaxKt} to={vmaxKt + 400} color={COLORS.red} stripe={COLORS.black} />}
+        {vlsKt !== undefined && vlsKt > vswKt && <Band {...band} from={vswKt} to={vlsKt} color={COLORS.amber} />}
+        <Band {...band} from={0} to={vswKt} color={COLORS.red} stripe={COLORS.black} />
+      </>
+    );
+  }
   return (
     <>
       {vmaxKt !== undefined && <Band {...band} from={vmaxKt} to={vmaxKt + 400} color={COLORS.red} stripe={COLORS.black} />}
@@ -283,6 +299,7 @@ const Tape = React.memo(function Tape({
   vlsKt,
   vAlphaProtKt,
   vAlphaMaxKt,
+  vswKt,
   vmaxKt,
   greenDotKt,
   sKt,
@@ -327,6 +344,7 @@ const Tape = React.memo(function Tape({
             vlsKt={fine(vlsKt)}
             vAlphaProtKt={fine(vAlphaProtKt)}
             vAlphaMaxKt={fine(vAlphaMaxKt)}
+            vswKt={fine(vswKt)}
             vmaxKt={fine(vmaxKt)}
           />
         </Animated.View>

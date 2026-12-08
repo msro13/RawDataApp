@@ -22,6 +22,14 @@
 //   with an AP below 200 ft RA, then the APs lost, the localizer more than
 //   ¼ dot off above 15 ft or the glideslope more than a dot off above
 //   100 ft.
+// - A failure's amber cautions (the UNRELIABLE SPEED drill's NAV IAS
+//   DISCREPANCY, NAV ADR DISAGREE, F/CTL ALTN LAW, AUTO FLT A/THR OFF, ENG
+//   THRUST LOCKED):
+//   each new one a single chime and MASTER CAUT; the thrust locked (THR
+//   LK), the single chime again every 5 s until the levers move (the
+//   FCOM's thrust lock, general knowledge for the interval). Its OVER
+//   SPEED on the ADR's speed (the PF's side's: false when its probe is
+//   iced).
 // - The altitude alert (general knowledge; the C-chord's page was not in
 //   the extracts): coming within 750 ft of the FCU altitude, a C-chord and
 //   the altitude window pulsing yellow until within 250 ft; once there,
@@ -44,6 +52,7 @@ export const ATTN_CONTROLS = {
 
 export const CAVALRY_SHORT_S = 1.5;
 export const MESSAGE_S = 9;
+export const THR_LK_CHIME_S = 5;
 const AUTOLAND_BELOW_FT = 200;
 const ALT_ALERT = { far: 750, near: 250 };
 
@@ -62,6 +71,10 @@ export type FwcState = {
   altAlert: "PULSE" | "AMBER" | null;
   altCaptured: boolean; // within 250 ft of the FCU altitude since it was set
   altTarget: number; // the FCU altitude it watches
+  // A failure's cautions at the last step, and THR LK's last chime (absent:
+  // none; the states before 8 Dec 2026).
+  cautions?: readonly string[];
+  thrLkChimeT?: number | null;
 };
 
 export const FWC_INIT: FwcState = {
@@ -110,6 +123,11 @@ export type FwcInput = {
   locDots: number | null;
   gsDots: number | null;
   dt: number;
+  // A failure's air data (sim/failures/airdata.ts): the CAS the FWC reads
+  // (the PF's side's ADR's), its amber cautions now, the thrust locked.
+  adrCasKt?: number;
+  cautions?: readonly string[];
+  thrLocked?: boolean;
 };
 
 const pressed = (commands: readonly Command[], id: string) => commands.some((c) => "press" in c && c.press === id);
@@ -164,13 +182,30 @@ export function fwcStep(w: FwcState, i: FwcInput): FwcOut {
     state.athrOffT = null;
     state.caut = false;
   }
+  // --- A failure's cautions: a single chime and MASTER CAUT for each new
+  // one; THR LK's chime again every THR_LK_CHIME_S ---
+  const cautions = i.cautions ?? [];
+  const before = w.cautions ?? [];
+  if (cautions.some((c) => !before.includes(c))) {
+    state.caut = true;
+    sounds.singleChime = true;
+  }
+  state.cautions = cautions;
+  if (i.thrLocked) {
+    if (w.thrLkChimeT == null) state.thrLkChimeT = t;
+    else if (t - w.thrLkChimeT >= THR_LK_CHIME_S) {
+      state.thrLkChimeT = t;
+      state.caut = true;
+      sounds.singleChime = true;
+    }
+  } else state.thrLkChimeT = null;
   if (cautPb) state.caut = false;
 
   // --- L/G GEAR NOT DOWN and OVER SPEED: the repetitive chime ---
   const gear = gearNotDown(p, s, raFt);
   if (!gear) state.crcSilenced = false;
   else if (warnPb) state.crcSilenced = true;
-  state.overspeed = overspeedWarning(p, s, w.overspeed) !== null;
+  state.overspeed = overspeedWarning(p, s, w.overspeed, i.adrCasKt) !== null;
   const gearWarn = gear && !state.crcSilenced;
   sounds.crc = gearWarn || state.overspeed;
 
