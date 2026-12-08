@@ -104,7 +104,7 @@ export const MEMORY_CARDS: readonly MemoryCard[] = [
       },
     ],
     ref: "FCOM PRO-ABN-34 p.278-279 · QRH 34.05A",
-    drills: ["GPWS_CAUTION"],
+    drills: ["GPWS_SINK_RATE", "GPWS_GLIDE_SLOPE", "GPWS_TOO_LOW_GEAR"],
   },
   {
     id: "windshear",

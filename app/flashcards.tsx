@@ -4,7 +4,7 @@
 // memory item (data/memoryitems.ts): the front what is heard and seen and
 // the callout, tapped over to the items; a swipe for the next. Learn shows
 // the actions; Test hides each until it is tapped. A card with a drill
-// offers it (Practice). `card` opens the deck at that card.
+// offers it (Practice; one of them at random, the GPWS cautions' three). `card` opens the deck at that card.
 import React, { useCallback, useMemo, useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -143,7 +143,7 @@ export default function FlashcardsScreen() {
         </GlassButton>
         {drills.length > 0 ? (
           <GlassButton
-            onPress={() => router.push({ pathname: "/flightgame/play", params: { mode: "drill", failure: drills[0] } })}
+            onPress={() => router.push({ pathname: "/flightgame/play", params: { mode: "drill", failure: drills[Math.floor(Math.random() * drills.length)] } })}
             radius={26}
             tint={tint}
             style={styles.practice}
