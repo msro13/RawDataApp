@@ -5,16 +5,18 @@
 // Decided 18 Nov 2026, the user: the approach and landing failures, from a
 // drill list on Home or as a surprise chosen on the setup screen.
 import type { Microburst } from "../world/microburst";
+import type { BrakePlan } from "./brakes";
+import type { Hill } from "./terrain";
 
-// The terrain drills (decided 8 Dec 2026, the user: the EGPWS warning and
-// the GPWS cautions on final, PRO-ABN-34 p.278-279): EGPWS_TERRAIN, and
-// one caution each in the others, drawn at random from Memory items' one
-// row (GPWS_CAUTION_IDS).
+// The GPWS cautions on final (decided 8 Dec 2026, the user, PRO-ABN-34
+// p.278-279): one drill each, drawn at random from Memory items' one row
+// (GPWS_CAUTION_IDS).
 export type FailureId =
   | "WINDSHEAR"
   | "WS_AHEAD"
   | "TCAS_RA"
-  | "EGPWS_TERRAIN"
+  | "EGPWS"
+  | "LOSS_OF_BRAKING"
   | "GPWS_SINK_RATE"
   | "GPWS_GLIDE_SLOPE"
   | "GPWS_TOO_LOW_GEAR";
@@ -22,12 +24,14 @@ export const FAILURE_IDS: readonly FailureId[] = [
   "WINDSHEAR",
   "WS_AHEAD",
   "TCAS_RA",
-  "EGPWS_TERRAIN",
+  "EGPWS",
+  "LOSS_OF_BRAKING",
   "GPWS_SINK_RATE",
   "GPWS_GLIDE_SLOPE",
   "GPWS_TOO_LOW_GEAR",
 ];
 export const isFailureId = (v: unknown): v is FailureId => FAILURE_IDS.includes(v as FailureId);
+
 // The GPWS cautions: the alert each drill gives.
 export type GpwsCaution = "SINK RATE" | "GLIDE SLOPE" | "TOO LOW GEAR";
 export const GPWS_CAUTION_IDS = ["GPWS_SINK_RATE", "GPWS_GLIDE_SLOPE", "GPWS_TOO_LOW_GEAR"] as const;
@@ -55,22 +59,13 @@ export type FailurePlan = {
   escalates: boolean;
   // The TCAS drill's intruder, crossing the final (null for the others).
   traffic: TrafficPlan | null;
-  // The EGPWS drill's high ground (sim/failures/terrain.ts); absent or
-  // null for the others.
-  ridge?: Ridge | null;
+  // LOSS OF BRAKING: whether the alternate braking works (absent for the
+  // others).
+  brakes?: BrakePlan | null;
+  // EGPWS: the hill under the vectors (absent for the others).
+  hill?: Hill | null;
   // A GPWS caution drill's alert; absent or null for the others.
   gpws?: GpwsCaution | null;
-};
-
-// The EGPWS drill's high ground: a ridge across the final course, its crest
-// crestNm from the threshold, crestFt above the sea, its slopes falling off
-// along the course with sigmaNm and across it beyond halfWidthNm. Made up
-// for the drill (the game's land keeps off every approach).
-export type Ridge = {
-  crestNm: number;
-  crestFt: number;
-  sigmaNm: number;
-  halfWidthNm: number;
 };
 
 // Where the TCAS drill's intruder meets the aircraft: on the final course
@@ -95,13 +90,17 @@ export type CalloutId =
   | "GO_AROUND_FLAPS"
   | "PULL_UP_TOGA"
   | "TCAS_I_HAVE_CONTROL"
-  | "UNRELIABLE_SPEED";
+  | "UNRELIABLE_SPEED"
+  | "LOSS_OF_BRAKING"
+  | "NO_DECEL";
 export const CALLOUT_TEXT: Record<CalloutId, string> = {
   WINDSHEAR_TOGA: "WINDSHEAR TOGA",
   GO_AROUND_FLAPS: "GO AROUND – FLAPS",
   PULL_UP_TOGA: "PULL UP TOGA",
   TCAS_I_HAVE_CONTROL: "TCAS, I HAVE CONTROL",
   UNRELIABLE_SPEED: "UNRELIABLE SPEED",
+  LOSS_OF_BRAKING: "LOSS OF BRAKING",
+  NO_DECEL: "NO DECEL",
 };
 export const isCalloutId = (v: unknown): v is CalloutId => typeof v === "string" && v in CALLOUT_TEXT;
 

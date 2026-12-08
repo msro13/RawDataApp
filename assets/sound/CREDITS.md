@@ -1,6 +1,6 @@
 # Flight game sounds
 
-- **Voices** (`v_*.wav`: height callouts, RETARD, the alerts and the TCAS).
+- **Voices** (`v_*.wav`: height callouts, RETARD, the alerts, the TCAS and the EGPWS).
   Generated with [ElevenLabs](https://elevenlabs.io) (elevenlabs.io), the
   library voice The Curator, model `eleven_v4`, on 7 Dec 2026, on the
   account's free plan. ElevenLabs' free plan requires this credit and grants

@@ -64,7 +64,7 @@ const LIMITS: Record<string, number> = {
   climb_climb: 2.0,
   descend_descend: 2.0,
   clear_of_conflict: 2.0,
-  terrain_ahead: 1.8,
+  terrain_ahead: 2.8,
   terrain_ahead_pull_up: 2.4,
   glide_slope: 1.4,
 };

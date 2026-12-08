@@ -8,10 +8,12 @@ import { A320CEO_CFM56 as P } from "../../aircraft/profiles/a320ceo-cfm56";
 import type { AircraftState } from "../../aircraft/state";
 import { AF_CONTROLS } from "../../autoflight/autoflight";
 import type { Command } from "../../content/schema";
-import { RECORD_INIT } from "../../game/landing";
+import { landingGameAutoflight, landingGameStart, RECORD_INIT } from "../../game/landing";
 import { gameTick, type GameControls, type GameWorld } from "../../game/tick";
 import {
   gameAutoflight,
+  gameCoupledAutoflight,
+  gameCoupledStart,
   efisFdCommands,
   gameStartPlan,
   gameVappKt,
@@ -25,8 +27,9 @@ import { CALM, windInit } from "../../world/wind";
 import { failureReport, type FailureReport } from "../assess";
 import { DRILLS } from "../catalog";
 import { failureInit, type FailureOut, type FailureRun } from "../engine";
-import { drillStart } from "../starts";
-import type { CalloutId, FailurePlan } from "../types";
+import { gpwsDrillStart } from "../gpwsStarts";
+import { egpwsAutoflight, egpwsStartState } from "../terrain";
+import { isGpwsCautionId, type CalloutId, type FailurePlan } from "../types";
 
 export const DT = 1 / 60;
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -212,11 +215,34 @@ export function startWorld(
   seed = 1,
   surprise = false
 ): { world: GameWorld; setup: Parameters<typeof gameTick>[4] } {
-  // A drill starts where its own start puts it (sim/failures/starts.ts:
-  // coupled, the terrain drills' situations); a surprise as the pilot flies.
-  const drill = !surprise && plan !== null && DRILLS[plan.id].coupled === true ? drillStart(plan.id) : null;
-  const s = drill ? drill.state : gameStartPlan(start).state;
-  const { af, ctx } = drill ?? gameAutoflight(start);
+  const coupled = !surprise && plan !== null && DRILLS[plan.id].coupled === true;
+  // A drill that starts as the Challenge does (LOSS OF BRAKING): 400 ft,
+  // the A/THR active.
+  const challenge = !surprise && plan !== null && DRILLS[plan.id].challengeStart === true;
+  // One that starts on radar vectors (EGPWS): its own start, the AP on.
+  const vectors = !surprise && plan !== null && DRILLS[plan.id].vectorsStart === true;
+  // A GPWS caution drill: its own situation on final (gpwsStarts.ts).
+  if (!surprise && plan !== null && isGpwsCautionId(plan.id)) {
+    const g = gpwsDrillStart(plan.id);
+    return {
+      world: { s: g.state, af: { af: g.af }, weather: windInit(seed), record: RECORD_INIT, failure: failureInit(plan) },
+      setup: { p: P, wind: start.wind ?? CALM, ctx: g.ctx, vappKt: g.ctx.perf.vappKt },
+    };
+  }
+  const s = challenge
+    ? landingGameStart(P)
+    : vectors
+      ? egpwsStartState()
+      : coupled
+        ? gameCoupledStart(start)
+        : gameStartPlan(start).state;
+  const { af, ctx } = challenge
+    ? landingGameAutoflight()
+    : vectors
+      ? egpwsAutoflight()
+      : coupled
+        ? gameCoupledAutoflight(start)
+        : gameAutoflight(start);
   return {
     world: { s, af: { af }, weather: windInit(seed), record: RECORD_INIT, failure: plan ? failureInit(plan) : null },
     setup: { p: P, wind: start.wind ?? CALM, ctx, vappKt: ctx.perf.vappKt },

@@ -42,9 +42,8 @@ export type WindshearPhrase = "WINDSHEAR" | "GO AROUND WINDSHEAR AHEAD" | "MONIT
 // The TCAS's voices (sim/world/traffic.ts, the TCAS drill): the TA, the
 // corrective RA, its end.
 export type TcasPhrase = "TRAFFIC TRAFFIC" | "CLIMB CLIMB" | "DESCEND DESCEND" | "CLEAR OF CONFLICT";
-// The EGPWS drills' voices (sim/failures/engine.ts): the look-ahead's
-// caution and warning over the drill's ridge, and mode 5's GLIDE SLOPE
-// (Honeywell MK V/VII; the Airbus wording "TERRAIN AHEAD").
+// The EGPWS's terrain look-ahead (sim/failures/terrain.ts): the caution and
+// the warning (FCOM PRO-ABN-34 p.278).
 export type EgpwsPhrase = "TERRAIN AHEAD" | "TERRAIN AHEAD PULL UP" | "GLIDE SLOPE";
 export type FailurePhrase = WindshearPhrase | TcasPhrase | EgpwsPhrase;
 export type Phrase = Callout | Alert | FailurePhrase;

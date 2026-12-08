@@ -15,7 +15,7 @@ import * as fm from "../integrator";
 import { A320CEO_CFM56 as P } from "../profiles/a320ceo-cfm56";
 import type { AircraftState } from "../state";
 import { autobrakeDecelLit, systemsStep } from "../systems";
-import { casKt, fly, type Pilot } from "./sim";
+import { fly, type Pilot } from "./sim";
 
 const VAPP = 136;
 
