@@ -1,26 +1,28 @@
 # Makes Fly the Bus's app icons from the user's picture (decided 8 Dec 2026,
 # the user: "change the icon to the one I will attach", then "the picture
-# itself" over Liquid Glass layers redrawn from it). The picture is the
-# attitude sphere the icon has shown since 28 Nov 2026, rendered as glass:
-# a light blue sky over a terracotta ground, the white horizon, the golden
-# aircraft symbol above it (pitch +2.5°), the cyan track index and the green
+# itself" over Liquid Glass layers redrawn from it; replaced the same day by
+# a new picture, "Replace the current icon with this one": its face only,
+# with the speck in its sky removed). The picture is the attitude sphere the
+# icon has shown since 28 Nov 2026, rendered as glass: a light blue sky over
+# a terracotta ground with the pitch scale's 10° and 20° marks, the white
+# horizon bar, the aircraft symbol (two black wings and the centre square,
+# rimmed in gold) on it, the clear glass track index above it and the green
 # bird under it (FPA -3°, drift to the right).
 #
 # Until then this script drew the icon in vectors and wrote an Icon Composer
 # file for iOS 26 (assets/icon/AppIcon.icon, with Xcode's previews in
-# scripts/icon/previews/); both are in git history.
+# scripts/icon/previews/); both are in git history, with the first picture.
 #
-# The picture, scripts/icon/source.jpg (1680 x 1644, Display P3), is the
-# icon as a glass slab on white: the slab's front face, a 1548-pixel square
-# at (66, 46), is the icon. It is cropped 18 pixels inside the face's edge,
-# so the slab's rim is left out and iOS's own rounded mask frames it (the
-# wings and the horizon run off the sides, as they do past the slab in the
-# picture). Its corners, where the slab's own rounded corners and the white
-# beyond them would show, are painted over in the sky's and the ground's
-# colours next to them: iOS's mask hides them anyway, but the favicon, the
-# web's icons and some Android launchers show the whole square. It is also
-# converted to sRGB: the PNGs carry no colour profile, and Expo's resizing
-# would read P3's numbers as sRGB.
+# The picture, scripts/icon/source.jpg (2048 x 2012, sRGB; the user's PNG,
+# its transparent background left black), is the icon as a glass slab: the
+# slab's front face, 1895 x 1907 pixels at (76, 47), is the icon. Its middle
+# square is cut 20 pixels inside the face's edge, so the slab's rim and the
+# bright line round the face are left out and iOS's own rounded mask frames
+# it. Its corners, where the face's own rounded corners and the rim beyond
+# them would show, are painted over in the colours next to them: iOS's mask
+# hides them anyway, but the favicon, the web's icons and some Android
+# launchers show the whole square. A dark speck in the sky (SPECK) is
+# painted over from the sky round it.
 #
 # Writes:
 # - assets/images/icon.png (1024, opaque): the icon for iOS, where iOS
@@ -43,13 +45,16 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 SOURCE = os.path.join(ROOT, "scripts/icon/source.jpg")
 
 # The slab's front face in the picture (left, top, right, bottom), measured
-# from the bright edge it has on every side, and how far inside it to cut.
-FACE = (66, 46, 1614, 1594)
-INSET = 18
+# from the bright line it has on every side, and how far inside it to cut
+# its middle square (1855 pixels).
+FACE = (76, 47, 1971, 1954)
+INSET = 20
+# The speck in the sky (left, top, right, bottom, with a margin round it).
+SPECK = (912, 183, 954, 230)
 # The corners painted over: outside a rounded square of this radius (in the
-# cut square's 1512 pixels; the face's own corner is about 200, iOS's mask
-# about 340), with the colours within about BLUR pixels.
-FILL_RADIUS = 300
+# cut square's pixels; the face's own corner is about 380, iOS's mask about
+# 415), with the colours within about BLUR pixels.
+FILL_RADIUS = 380
 BLUR = 48
 SIZE = 1024
 # iOS's corner, for the splash's rounded square.
@@ -59,7 +64,7 @@ VIEW = round(SIZE * 72 / 108)
 
 
 def picture():
-    """The icon's square, in sRGB, at its own size (1512 pixels)."""
+    """The icon's square, in sRGB, at its own size (1855 pixels)."""
     from PIL import Image, ImageCms
 
     img = Image.open(SOURCE)
@@ -74,8 +79,34 @@ def picture():
         )
     else:
         img = img.convert("RGB")
+    img = speck_removed(img)
     left, top, right, bottom = FACE
-    return corners_filled(img.crop((left + INSET, top + INSET, right - INSET, bottom - INSET)))
+    side = min(right - left, bottom - top) - 2 * INSET
+    x0, y0 = round((left + right - side) / 2), round((top + bottom - side) / 2)
+    return corners_filled(img.crop((x0, y0, x0 + side, y0 + side)))
+
+
+def speck_removed(img):
+    """The picture with SPECK painted over: a smooth patch through the sky
+    along the box's four sides (a Coons patch, which carries the sky's
+    gradient on through it), with the picture's own grain."""
+    import numpy as np
+    from PIL import Image
+
+    x0, y0, x1, y1 = SPECK
+    a = np.asarray(img, dtype=np.float64).copy()
+    m = 3  # each side: the mean of the m pixels just outside the box
+    top = a[y0 - m : y0, x0:x1].mean(axis=0)
+    bottom = a[y1 : y1 + m, x0:x1].mean(axis=0)
+    left = a[y0:y1, x0 - m : x0].mean(axis=1)
+    right = a[y0:y1, x1 : x1 + m].mean(axis=1)
+    u = np.linspace(0, 1, x1 - x0)[None, :, None]
+    v = np.linspace(0, 1, y1 - y0)[:, None, None]
+    corners = (1 - u) * (1 - v) * top[0] + u * (1 - v) * top[-1] + (1 - u) * v * bottom[0] + u * v * bottom[-1]
+    patch = (1 - v) * top[None] + v * bottom[None] + (1 - u) * left[:, None] + u * right[:, None] - corners
+    grain = np.random.default_rng(8122026).normal(0, 1.75, patch.shape[:2])[..., None]
+    a[y0:y1, x0:x1] = patch + grain
+    return Image.fromarray(np.clip(np.rint(a), 0, 255).astype(np.uint8), "RGB")
 
 
 def blur(a, r, passes=3):
