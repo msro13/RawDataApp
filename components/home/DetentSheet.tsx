@@ -21,6 +21,11 @@
 // background shape under the content draws the inset and the corners, so
 // nothing is laid out again while it moves, and it settles on a gentle
 // spring with no bounce, carrying on a fling's speed.
+//
+// On an iPad (`clearTabBar`; 8 Dec 2026, the user) its content stops above
+// the tab bar at every height, so the bar shows on the sheet's own dark
+// background instead of over a card; `maxWidth` widens the content for
+// Home's two columns (columns.ts).
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Image, Platform, Pressable, StyleSheet, View, type LayoutChangeEvent, type ViewStyle } from "react-native";
 import { GestureDetector, useNativeGesture, usePanGesture } from "react-native-gesture-handler";
@@ -37,7 +42,7 @@ import Animated, {
 import { scheduleOnRN } from "react-native-worklets";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { HOME } from "@/components/flightgame/theme";
+import { HOME, SPACING } from "@/components/flightgame/theme";
 import { SHEET_CONTENT, SheetHeader, WEB_TAB_BAR } from "@/components/tester/Sheet";
 import { useHydrated } from "@/components/ui/useHydrated";
 
@@ -59,12 +64,16 @@ export default function DetentSheet({
   right,
   peek,
   low,
+  maxWidth,
+  clearTabBar = false,
   children,
 }: {
   title: string;
   right?: React.ReactNode;
   peek?: React.ReactNode; // under the title, shown low too (Home's greeting)
   low?: React.ReactNode; // in the body's place, shown only low
+  maxWidth?: number; // the content's, in place of SHEET_CONTENT's
+  clearTabBar?: boolean; // the content stops above the tab bar (an iPad)
   children: React.ReactNode; // faded out as the sheet goes low
 }) {
   const insets = useSafeAreaInsets();
@@ -226,9 +235,11 @@ export default function DetentSheet({
     if (low - above < 1) return { opacity: 0 };
     return { opacity: interpolate(y, [above + 0.6 * (low - above), low], [0, 1], Extrapolation.CLAMP) };
   });
+  // On an iPad it stops above the tab bar, which takes the page's foot.
   const clipStyle = useAnimatedStyle(() => {
     const y = Math.max(0, pos.get());
-    return { height: Math.max(0, page.get() - y - insetAt(tops.get(), y)) };
+    const m = insetAt(tops.get(), y);
+    return { height: Math.max(0, page.get() - y - (clearTabBar ? Math.max(m, footInset) : m)) };
   });
 
   const step = (dir: 1 | -1) => goTo(Math.max(0, Math.min(last, index + dir)));
@@ -259,7 +270,11 @@ export default function DetentSheet({
                 overScrollMode="never"
                 showsVerticalScrollIndicator={index === 0}
                 keyboardShouldPersistTaps="handled"
-                contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + SHEET_CONTENT.tabBarRoom + below }]}
+                contentContainerStyle={[
+                  styles.content,
+                  maxWidth ? { maxWidth } : null,
+                  { paddingBottom: (clearTabBar ? SPACING.xl : insets.bottom + SHEET_CONTENT.tabBarRoom) + below },
+                ]}
               >
                 <SheetHeader title={title} right={hydrated ? right : null} />
                 {hydrated ? peek : null}

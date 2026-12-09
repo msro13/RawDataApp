@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Platform, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 
 import { debriefOfEntry, sameSetup, shortResult } from "@/components/flightgame/debrief/log";
@@ -14,6 +14,7 @@ import { savedChoices } from "@/components/flightgame/setup/saved";
 import ApproachCard from "@/components/home/ApproachCard";
 import ChallengeCard from "@/components/home/ChallengeCard";
 import ChallengePeek from "@/components/home/ChallengePeek";
+import { homeLayout } from "@/components/home/columns";
 import DetentSheet from "@/components/home/DetentSheet";
 import { bestRanked, challengeFigures } from "@/components/ranking/ranking";
 import { refreshStanding, standingStore } from "@/components/ranking/standing";
@@ -38,7 +39,9 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
 // feedback.
 // A sheet over the airport, dragged between two heights, its cards in
 // Flighty's colours (18 Nov 2026, the user); low, the Challenge in one
-// line with its Fly button (28 Nov 2026, the user).
+// line with its Fly button (28 Nov 2026, the user). On an iPad the
+// Challenge and the approach side by side, above the tab bar (8 Dec 2026,
+// the user; components/home/columns.ts).
 export default function HomeTab() {
   const router = useRouter();
   const profile = useTesterProfile();
@@ -82,7 +85,12 @@ export default function HomeTab() {
       : null;
   const flyChallenge = () => router.push({ pathname: "/flightgame/play", params: { mode: "landing" } });
   // The onboarding ends in the Challenge, over Home (app/onboarding.tsx).
-  const { start } = useLocalSearchParams<{ start?: string }>();
+  const { start, ipad } = useLocalSearchParams<{ start?: string; ipad?: string }>();
+  const window = useWindowDimensions();
+  const layout = homeLayout(Platform.OS, window.width, window.height, ipad === "1");
+  const two = layout.columns === 2;
+  const challenge = <ChallengeCard figures={figures} onFly={flyChallenge} onRanking={() => router.push("/ranking")} fill={two} />;
+  const approach = <ApproachCard saved={saved} last={last} onSetup={() => router.push("/setup")} fill={two} />;
   useEffect(() => {
     if (start !== "challenge") return;
     router.setParams({ start: undefined });
@@ -106,9 +114,20 @@ export default function HomeTab() {
         ) : null
       }
       low={<ChallengePeek figures={figures} onFly={flyChallenge} />}
+      maxWidth={layout.maxWidth}
+      clearTabBar={layout.clearTabBar}
     >
-      <ChallengeCard figures={figures} onFly={flyChallenge} onRanking={() => router.push("/ranking")} />
-      <ApproachCard saved={saved} last={last} onSetup={() => router.push("/setup")} />
+      {two ? (
+        <View style={styles.pair}>
+          {challenge}
+          {approach}
+        </View>
+      ) : (
+        <>
+          {challenge}
+          {approach}
+        </>
+      )}
 
       <Tiles>
         <Tile
@@ -171,6 +190,11 @@ export default function HomeTab() {
 }
 
 const styles = StyleSheet.create({
+  pair: {
+    flexDirection: "row",
+    alignItems: "stretch",
+    gap: SPACING.md,
+  },
   hello: {
     gap: 4,
     marginTop: -SPACING.sm,

@@ -3,7 +3,9 @@
 // approach", what Setup chooses, the last approach drawn from the side on
 // an inset instrument (profileView.ts; before the first, Setup's defaults,
 // 3 NM straight in), and one button, Setup (8 Dec 2026, the user, on a
-// screenshot: the words, and Fly it again gone).
+// screenshot: the words, and Fly it again gone). `fill`: beside the
+// Challenge on an iPad (columns.ts), as tall as it, the side view taking
+// the height the card has over its words and its button.
 import React, { useState } from "react";
 import { StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
@@ -22,14 +24,16 @@ export default function ApproachCard({
   saved,
   last,
   onSetup,
+  fill = false,
 }: {
   saved: SetupChoices | null;
   last?: { text: string; tone: Tone } | null; // how this approach went the last time it was flown
   onSetup: () => void;
+  fill?: boolean;
 }) {
   const c = saved ?? DEFAULT_CHOICES;
   return (
-    <View style={[styles.card, gradientOf(HOME_CARD.approach)]}>
+    <View style={[styles.card, gradientOf(HOME_CARD.approach), fill && styles.fill]}>
       <Text style={styles.title}>Create your approach</Text>
       <Text style={styles.detail}>Distance, interception angle, wind, turbulence…</Text>
       {saved && last ? (
@@ -40,7 +44,7 @@ export default function ApproachCard({
           </Text>
         </View>
       ) : null}
-      <Profile choices={c} />
+      <Profile choices={c} fill={fill} />
       <View style={styles.buttons}>
         <CardButton icon="tune" label="Setup" onPress={onSetup} />
       </View>
@@ -49,18 +53,26 @@ export default function ApproachCard({
 }
 
 // The side view. Decoration for a screen reader: the card's text says it.
-function Profile({ choices }: { choices: SetupChoices }) {
-  const [w, setW] = useState(0);
-  const h = Math.round(Math.min(Math.max(w * 0.46, 150), 220));
+// Its height follows its width; filling a card, it takes what the card
+// leaves it, at least the least it has on a phone.
+const PROFILE_MIN_H = 150;
+function Profile({ choices, fill }: { choices: SetupChoices; fill: boolean }) {
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  const w = size.w;
+  const h = fill ? size.h : Math.round(Math.min(Math.max(w * 0.46, PROFILE_MIN_H), 220));
   const v = profileView(choices, w, h);
   return (
     <View
-      style={[styles.instrument, { height: h }]}
-      onLayout={(e: LayoutChangeEvent) => setW(Math.round(e.nativeEvent.layout.width))}
+      style={[styles.instrument, fill ? styles.instrumentFill : { height: h }]}
+      onLayout={(e: LayoutChangeEvent) => {
+        const { width, height } = e.nativeEvent.layout;
+        const next = { w: Math.round(width), h: Math.round(height) };
+        setSize((s) => (s.w === next.w && s.h === next.h ? s : next));
+      }}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
-      {w > 0 && (
+      {w > 0 && h > 0 && (
         <>
           {v.cloudY !== null && (
             <>
@@ -152,6 +164,13 @@ const styles = StyleSheet.create({
     borderCurve: "continuous",
     overflow: "hidden",
     marginTop: SPACING.md,
+  },
+  instrumentFill: {
+    flexGrow: 1,
+    minHeight: PROFILE_MIN_H,
+  },
+  fill: {
+    flex: 1,
   },
   header: {
     position: "absolute",
