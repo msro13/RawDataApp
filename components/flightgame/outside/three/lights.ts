@@ -34,6 +34,7 @@ export const LIGHT_COLOUR: Record<LightColour, Color> = {
   white: new Color(C.lightWhite),
   green: new Color(C.lightGreen),
   red: new Color(C.lightRed),
+  blue: new Color(C.lightBlue),
 };
 
 // Shared by every list of lights: the focal length (px), the pixel ratio,

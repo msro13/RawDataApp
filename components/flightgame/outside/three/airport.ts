@@ -5,6 +5,12 @@
 // apron, the land round it and woods beyond; the towns, hills and the
 // airport's small things round it in surroundings.ts. The runway's
 // markings and lights are the 2D scene's (scene.ts), so the two agree.
+// For Home's picture only (`still`; 9 Dec 2026, the user, on a screenshot of
+// Home: "more detailed and realistic airport buildings and elements", the
+// game to stay as it is), the airport in more detail (buildings.ts): the
+// terminal's glass pier and hall, airbridges, the tower, light posts,
+// airliners in their airlines' colours, the taxiways' shoulders, blue edge
+// and green centreline lights and signs, the apron's painted lines.
 //
 // Built in the runway's own axes (x along it from the threshold, z right
 // of its centreline, y up), turned onto the runway's course; the flat
@@ -37,9 +43,11 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { OUTSIDE as C } from "@/components/flightgame/theme";
 
 import { LIGHTS, RUNWAY_QUADS, RWY_HALF, RWY_LEN, WIDE, type Light } from "../scene";
+import { airbridges, airliners, controlTower, lightPosts, richAirlinerGeometry, signs, TAILS, terminal, type Sign } from "./buildings";
 import { box, flat, lambert, layer, LAYER, rect, repeat, standing, type P } from "./shapes";
 import { builtUp, surroundings, type Windsock } from "./surroundings";
 import {
+  apronTexture,
   asphaltTexture,
   canopyTexture,
   claddingTexture,
@@ -242,9 +250,12 @@ export type AirportOptions = {
   ends?: [string, string];
   // The real airport's shapes over its picture (maleShapes: Velana's).
   site?: "male";
+  // Home's picture: the made-up airport in more detail (buildings.ts),
+  // rendered once, never in the game.
+  still?: boolean;
 };
 
-export function buildAirport(courseRad: number, { generic = true, ends = ["09", "27"], site }: AirportOptions = {}): Airport {
+export function buildAirport(courseRad: number, { generic = true, ends = ["09", "27"], site, still = false }: AirportOptions = {}): Airport {
   const group = new Group();
   group.rotation.y = Math.PI / 2 - courseRad;
 
@@ -253,7 +264,9 @@ export function buildAirport(courseRad: number, { generic = true, ends = ["09", 
 
   // The paving, layer on layer.
   if (generic) {
-    group.add(layer(flat([APRON, HANGAR_APRON, CARGO_APRON, rect(300, 480, -520, -440)]), lambert("#ffffff", concrete), LAYER.apron));
+    // The still's apron runs to the pier's face, its slabs weathered.
+    const apron = still ? rect(APRON[0][0], APRON[1][0], APRON[0][1], TERMINAL.r1 - 1) : APRON;
+    group.add(layer(flat([apron, HANGAR_APRON, CARGO_APRON, rect(300, 480, -520, -440)]), lambert("#ffffff", still ? apronTexture() : concrete), LAYER.apron));
     const taxi: P[][] = [rect(-60, RWY_LEN + 60, TWY_R - TWY_HALF, TWY_R + TWY_HALF), RAPID];
     for (const c of CONNECTORS) taxi.push(rect(c - 12, c + 12, TWY_R, -RWY_HALF + 1));
     for (const a of STANDS) taxi.push(rect(a - 6, a + 6, -230, TWY_R));
@@ -308,31 +321,39 @@ export function buildAirport(courseRad: number, { generic = true, ends = ["09", 
     return { group, lights: [...LIGHTS, ...farEndLights()] };
   }
   group.add(layer(flat(yellowLines()), lambert("#d9b43a"), LAYER.marking));
+  if (still) {
+    // The taxiways' shoulders, under them; the apron's painted lines.
+    group.add(layer(flat(shoulders()), lambert("#a3a29b", asphalt), LAYER.apron - 0.5));
+    const lines = apronMarkings();
+    group.add(layer(flat(lines.yellow), lambert("#d9b43a"), LAYER.marking));
+    group.add(layer(flat(lines.red), lambert("#b8362e"), LAYER.marking));
+  }
 
   // The terminal, its roof, the tower, the hangars, a fuel farm, a fire
   // station, the cargo shed.
   const t = TERMINAL;
-  const facade = facadeTexture();
   const roof = lambert("#8d9296");
-  const long = lambert("#ffffff", repeat(facade, (t.a1 - t.a0) / 40, 1));
-  const short = lambert("#ffffff", repeat(facade, (t.r1 - t.r0) / 40, 1));
-  group.add(standing(new Mesh(box(t.a0, t.a1, t.r0, t.r1, t.h), [short, short, roof, roof, long, long])));
-  group.add(standing(new Mesh(box(t.a0 + 200, t.a1 - 200, t.r0 - 25, t.r0, 9), lambert("#b9bdc1"))));
-  for (const a of STANDS) group.add(standing(new Mesh(box(a - 2, a + 2, t.r1, t.r1 + 14, 3, 3.2), lambert("#aeb3b8"))));
-
-  const tower = new Group();
-  const shaft = new CylinderGeometry(3, 3.6, 34, 16);
-  shaft.translate(0, 17, 0);
-  const cab = new CylinderGeometry(6.8, 5.6, 5, 16);
-  cab.translate(0, 36.5, 0);
-  const cap = new CylinderGeometry(7.4, 7.4, 0.9, 16);
-  cap.translate(0, 39.4, 0);
-  tower.add(new Mesh(shaft, lambert("#d5d7d9")), new Mesh(cab, lambert("#30404c")), new Mesh(cap, lambert("#e1e3e5")));
-  tower.position.set(1700, 0, -470);
-  tower.children.forEach((c) => standing(c as Mesh));
-  group.add(tower);
-
   const cladding = claddingTexture();
+  const parked = STANDS.slice(0, -1);
+  const standR = t.r1 + 34;
+  if (still) {
+    // The still's (buildings.ts): the glass pier and its hall, the
+    // airbridges, the tower, the light posts, the signs.
+    group.add(terminal(t, { cladding }));
+    group.add(airbridges(parked, standR, t.r1));
+    group.add(controlTower(1700, -470));
+    group.add(lightPosts(MASTS, LAMPS));
+    for (const mesh of signs(holdingSigns(ends))) group.add(mesh);
+  } else {
+    const facade = facadeTexture();
+    const long = lambert("#ffffff", repeat(facade, (t.a1 - t.a0) / 40, 1));
+    const short = lambert("#ffffff", repeat(facade, (t.r1 - t.r0) / 40, 1));
+    group.add(standing(new Mesh(box(t.a0, t.a1, t.r0, t.r1, t.h), [short, short, roof, roof, long, long])));
+    group.add(standing(new Mesh(box(t.a0 + 200, t.a1 - 200, t.r0 - 25, t.r0, 9), lambert("#b9bdc1"))));
+    for (const a of STANDS) group.add(standing(new Mesh(box(a - 2, a + 2, t.r1, t.r1 + 14, 3, 3.2), lambert("#aeb3b8"))));
+    group.add(gameTower());
+  }
+
   for (const [a0, a1] of [
     [1780, 1880],
     [1900, 2000],
@@ -342,7 +363,9 @@ export function buildAirport(courseRad: number, { generic = true, ends = ["09", 
     const r1 = -270;
     const walls = lambert("#ffffff", repeat(cladding, w / 20, 1));
     const ends = lambert("#ffffff", repeat(cladding, d / 20, 1));
-    group.add(standing(new Mesh(box(a0, a1, r1 - d, r1, 11), [ends, ends, roof, roof, walls, walls])));
+    // The still's show their doors toward the apron.
+    const front = still ? lambert("#a2aab0", repeat(cladding, w / 7, 1)) : walls;
+    group.add(standing(new Mesh(box(a0, a1, r1 - d, r1, 11), [ends, ends, roof, roof, front, walls])));
     // The arched roof: half a cylinder along the hangar, flattened.
     const arch = new CylinderGeometry(w / 2, w / 2, d, 24, 1, false, -Math.PI / 2, Math.PI);
     arch.rotateX(-Math.PI / 2);
@@ -363,22 +386,30 @@ export function buildAirport(courseRad: number, { generic = true, ends = ["09", 
   const shedShort = lambert("#ffffff", repeat(cladding, (shed.r1 - shed.r0) / 20, 1));
   group.add(standing(new Mesh(box(shed.a0, shed.a1, shed.r0, shed.r1, shed.h), [shedShort, shedShort, roof, roof, shedLong, shedLong])));
 
-  // Aircraft at the stands, noses to the terminal; two freighters, larger,
-  // at the cargo shed.
-  const parked = STANDS.slice(0, -1);
-  const fleet = new InstancedMesh(airlinerGeometry(), new MeshLambertMaterial({ vertexColors: true }), parked.length + FREIGHTERS.length);
-  const m = new Matrix4();
-  parked.forEach((a, i) => {
-    m.makeTranslation(a, 0, t.r1 + 34);
-    fleet.setMatrixAt(i, m);
-    fleet.setColorAt(i, new Color(1, 1, 1));
-  });
-  FREIGHTERS.forEach((a, i) => {
-    m.makeScale(1.3, 1.3, 1.3).setPosition(a, 0, shed.r1 + 52);
-    fleet.setMatrixAt(parked.length + i, m);
-    fleet.setColorAt(parked.length + i, new Color(0.88, 0.9, 0.93));
-  });
-  group.add(standing(fleet));
+  if (still) {
+    // Aircraft at the stands, noses to the terminal, in their airlines'
+    // colours; two freighters, larger, at the cargo shed.
+    const { body, tail } = richAirlinerGeometry();
+    const at = parked.map((a) => new Matrix4().makeTranslation(a, 0, standR));
+    for (const a of FREIGHTERS) at.push(new Matrix4().makeScale(1.3, 1.3, 1.3).setPosition(a, 0, shed.r1 + 52));
+    for (const mesh of airliners(at, body, tail, [...TAILS.slice(0, parked.length), "#d6d9dc", "#f2a900"])) group.add(mesh);
+  } else {
+    // Aircraft at the stands, noses to the terminal; two freighters, larger,
+    // at the cargo shed.
+    const fleet = new InstancedMesh(airlinerGeometry(), new MeshLambertMaterial({ vertexColors: true }), parked.length + FREIGHTERS.length);
+    const m = new Matrix4();
+    parked.forEach((a, i) => {
+      m.makeTranslation(a, 0, standR);
+      fleet.setMatrixAt(i, m);
+      fleet.setColorAt(i, new Color(1, 1, 1));
+    });
+    FREIGHTERS.forEach((a, i) => {
+      m.makeScale(1.3, 1.3, 1.3).setPosition(a, 0, shed.r1 + 52);
+      fleet.setMatrixAt(parked.length + i, m);
+      fleet.setColorAt(parked.length + i, new Color(0.88, 0.9, 0.93));
+    });
+    group.add(standing(fleet));
+  }
 
   const wood = woods();
   group.add(layer(flat(wood.floors, 64), lambert("#ffffff", canopyTexture()), LAYER.woods));
@@ -389,12 +420,117 @@ export function buildAirport(courseRad: number, { generic = true, ends = ["09", 
   const around = surroundings(courseRad, {
     asphalt,
     stands: parked,
-    standR: t.r1 + 34,
+    standR,
     connectors: CONNECTORS,
+    holdingSigns: !still,
   });
   group.add(around.group);
 
-  return { group, lights: [...LIGHTS, ...farEndLights()], radar: around.radar, windsock: around.windsock };
+  const lights = [...LIGHTS, ...farEndLights(), ...(still ? taxiwayLights() : [])];
+  return { group, lights, radar: around.radar, windsock: around.windsock };
+}
+
+// The game's tower: a shaft, its cab and cap.
+function gameTower(): Group {
+  const tower = new Group();
+  const shaft = new CylinderGeometry(3, 3.6, 34, 16);
+  shaft.translate(0, 17, 0);
+  const cab = new CylinderGeometry(6.8, 5.6, 5, 16);
+  cab.translate(0, 36.5, 0);
+  const cap = new CylinderGeometry(7.4, 7.4, 0.9, 16);
+  cap.translate(0, 39.4, 0);
+  tower.add(new Mesh(shaft, lambert("#d5d7d9")), new Mesh(cab, lambert("#30404c")), new Mesh(cap, lambert("#e1e3e5")));
+  tower.position.set(1700, 0, -470);
+  tower.children.forEach((c) => standing(c as Mesh));
+  return tower;
+}
+
+// ---- Home's still: the taxiways' and the apron's details (9 Dec 2026) ----
+
+// The floodlight masts: at the head of the stands between the airbridges
+// and on the apron's front, clear of the aircraft and the taxiway's
+// wingtips; on the cargo apron by its shed.
+const MASTS: { a: number; r: number; facing: 1 | -1 }[] = [
+  ...[560, 735, 905, 1075, 1245, 1500].map((a) => ({ a, r: TERMINAL.r1 + 6, facing: 1 as const })),
+  ...[560, 735, 905, 1075, 1245, 1500].map((a) => ({ a, r: -262, facing: -1 as const })),
+  ...[2440, 2610, 2790].map((a) => ({ a, r: CARGO_SHED.r1 + 10, facing: 1 as const })),
+];
+// The lamp posts along the forecourt's road and over the car park
+// (surroundings.ts's).
+const LAMPS: [number, number][] = [
+  ...Array.from({ length: 19 }, (_, k): [number, number] => [650 + 45 * k, -513]),
+  ...Array.from({ length: 12 }, (_, k): [number, number] => [670 + 60 * k, -540]),
+  ...Array.from({ length: 12 }, (_, k): [number, number] => [670 + 60 * k, -568]),
+];
+
+// The shoulders, 7.5 m paved either side of the parallel taxiway where no
+// apron meets it, and along the links to the runway.
+function shoulders(): P[][] {
+  const w = 7.5;
+  const q: P[][] = [rect(-60, RWY_LEN + 60, TWY_R + TWY_HALF, TWY_R + TWY_HALF + w)];
+  let from = -60;
+  for (const [a0, a1] of [
+    [APRON[0][0], APRON[1][0]],
+    [HANGAR_APRON[0][0], HANGAR_APRON[1][0]],
+    [CARGO_APRON[0][0], CARGO_APRON[1][0]],
+  ]) {
+    q.push(rect(from, a0, TWY_R - TWY_HALF - w, TWY_R - TWY_HALF));
+    from = a1;
+  }
+  q.push(rect(from, RWY_LEN + 60, TWY_R - TWY_HALF - w, TWY_R - TWY_HALF));
+  for (const c of CONNECTORS) q.push(rect(c - 12 - w, c + 12 + w, TWY_R + TWY_HALF, -RWY_HALF - 2));
+  return q;
+}
+
+// The apron's lines: its taxilane's centreline behind the aircraft and a
+// stop bar at each stand's nose wheel (yellow); round each stand the line
+// that keeps the vehicles clear of the aircraft (red).
+function apronMarkings(): { yellow: P[][]; red: P[][] } {
+  const w = 0.2;
+  const yellow: P[][] = [rect(APRON[0][0] + 10, APRON[1][0] - 10, -330 - w, -330 + w)];
+  const red: P[][] = [];
+  for (const a of STANDS) {
+    yellow.push(rect(a - 2, a + 2, -408 - w, -408 + w));
+    const [a0, a1, r0, r1] = [a - 25, a + 25, TERMINAL.r1 + 3, -362];
+    red.push(rect(a0, a1, r0 - w, r0 + w), rect(a0, a1, r1 - w, r1 + w), rect(a0 - w, a0 + w, r0, r1), rect(a1 - w, a1 + w, r0, r1));
+  }
+  return { yellow, red };
+}
+
+// The taxiways' lights: blue along their edges every 30 m (none where an
+// apron meets them), green down the links' and the rapid exit's
+// centrelines every 15 m.
+function taxiwayLights(): Light[] {
+  const l: Light[] = [];
+  const near = (a: number, list: number[], d: number) => list.some((c) => Math.abs(a - c) < d);
+  const aprons = [APRON, HANGAR_APRON, CARGO_APRON].map((p) => [p[0][0], p[1][0]]);
+  const rapid = [RAPID[0][0] - 10, RAPID[2][0] + 10];
+  for (let a = -60; a <= RWY_LEN + 60; a += 30) {
+    if (!near(a, CONNECTORS, 16) && !(a > rapid[0] && a < rapid[1])) l.push([a, TWY_R + TWY_HALF + 1, "blue"]);
+    if (!aprons.some(([a0, a1]) => a > a0 - 8 && a < a1 + 8)) l.push([a, TWY_R - TWY_HALF - 1, "blue"]);
+  }
+  for (const c of CONNECTORS) {
+    for (let r = TWY_R + TWY_HALF + 6; r < -RWY_HALF - 6; r += 25) l.push([c - 13, r, "blue"], [c + 13, r, "blue"]);
+    for (let r = TWY_R + 8; r < -RWY_HALF + 10; r += 15) l.push([c, r, "green"]);
+  }
+  const [x0, z0] = [(RAPID[0][0] + RAPID[1][0]) / 2, -RWY_HALF + 8];
+  const [x1, z1] = [(RAPID[2][0] + RAPID[3][0]) / 2, TWY_R];
+  const n = Math.floor(Math.hypot(x1 - x0, z1 - z0) / 15);
+  for (let k = 0; k <= n; k++) l.push([x0 + ((x1 - x0) * k) / n, z0 + ((z1 - z0) * k) / n, "green"]);
+  return l;
+}
+
+// The signs at each link's holding point, on its left as an aircraft
+// comes toward the runway: the runway's, red (the far end's number first,
+// to the left), and the link's name, A1 to A4 from the threshold.
+function holdingSigns(ends: [string, string]): Sign[] {
+  const list: Sign[] = [];
+  CONNECTORS.forEach((c, i) => {
+    const r = -RWY_HALF - 64;
+    list.push({ a: c + 17, r, text: `${ends[1]}-${ends[0]}`, kind: "runway" });
+    list.push({ a: c + 21.2, r, text: `A${i + 1}`, kind: "location" });
+  });
+  return list;
 }
 
 // The red lights across the far end, besides the 2D scene's.

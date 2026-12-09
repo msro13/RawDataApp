@@ -185,6 +185,18 @@ export const HOME = {
   scrim: "rgba(0, 0, 0, 0.6)",
 } as const;
 
+// Home's sheet (9 Dec 2026, the user, on a screenshot of Home: "a color
+// gradient and liquid glassy"; of the choices, the subtle one): glass, the
+// lagoon's azure at its top melting into the deep navy below, the airport
+// showing faintly through at the top. `tint` lies over the glass (Liquid
+// Glass on iOS 26, a dark blur before and on the web); `solid` takes its
+// place with Reduce Transparency on; `edge` is its rim.
+export const HOME_SHEET = {
+  tint: "linear-gradient(180deg, rgba(18, 104, 148, 0.46) 0%, rgba(11, 58, 84, 0.7) 32%, rgba(10, 30, 43, 0.92) 78%, rgba(10, 30, 43, 0.96) 100%)",
+  solid: "linear-gradient(180deg, #0F4D6C 0%, #0C3248 32%, #0A1E2B 78%)",
+  edge: "rgba(170, 225, 248, 0.26)",
+} as const;
+
 // A verdict's or a tone's colour on the post-flight cards, the logbook and
 // Home (good, fair, poor; info is said, not judged): one map since 1 Dec
 // 2026 (the debrief and the report had one each).
@@ -270,6 +282,7 @@ export const OUTSIDE = {
   lightWhite: "#fff6dc",
   lightGreen: "#5cff7c",
   lightRed: "#ff3b2f",
+  lightBlue: "#5b8cff", // a taxiway's edge lights (the 3D view's)
   frame: "#2a3138", // the glareshield's edge along the foot of the view
 };
 

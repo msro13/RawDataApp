@@ -22,10 +22,12 @@
 // nothing is laid out again while it moves, and it settles on a gentle
 // spring with no bounce, carrying on a fling's speed.
 //
-// On an iPad (`clearTabBar`; 8 Dec 2026, the user) its content stops above
-// the tab bar at every height, so the bar shows on the sheet's own dark
-// background instead of over a card; `maxWidth` widens the content for
-// Home's two columns (columns.ts).
+// `maxWidth` widens the content for Home's two columns on an iPad
+// (columns.ts; 8 Dec 2026, the user). Where the app draws the tab bar (the
+// web, an iPad: components/tabs) the sheet stops low above it.
+//
+// The sheet is glass with a colour gradient over it (SheetGlass; 9 Dec
+// 2026, the user), its rim a fine light edge.
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Image, Platform, Pressable, StyleSheet, View, type LayoutChangeEvent, type ViewStyle } from "react-native";
 import { GestureDetector, useNativeGesture, usePanGesture } from "react-native-gesture-handler";
@@ -42,15 +44,18 @@ import Animated, {
 import { scheduleOnRN } from "react-native-worklets";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { HOME, SPACING } from "@/components/flightgame/theme";
-import { SHEET_CONTENT, SheetHeader, WEB_TAB_BAR } from "@/components/tester/Sheet";
+import { HOME, HOME_SHEET } from "@/components/flightgame/theme";
+import { drawsTabPill, tabPillRoom } from "@/components/tabs/pill";
+import { SHEET_CONTENT, SheetHeader } from "@/components/tester/Sheet";
 import { useHydrated } from "@/components/ui/useHydrated";
 
 import { DETENTS, detentTops, NAMES, OPENS, rubberBand, snapIndex } from "./detents";
+import SheetGlass from "./SheetGlass";
 
 const BACKDROP = require("@/assets/images/home-backdrop.jpg");
 
 const INSET = 10; // the floating sheet's margin, partly open
+const PILL = drawsTabPill(Platform.OS, Platform.OS === "ios" && Platform.isPad);
 // iOS's sheets: no bounce, done in about half a second (Reanimated's gentle
 // spring, a little longer).
 const SPRING = { duration: 600, dampingRatio: 1 } as const;
@@ -65,7 +70,6 @@ export default function DetentSheet({
   peek,
   low,
   maxWidth,
-  clearTabBar = false,
   children,
 }: {
   title: string;
@@ -73,7 +77,6 @@ export default function DetentSheet({
   peek?: React.ReactNode; // under the title, shown low too (Home's greeting)
   low?: React.ReactNode; // in the body's place, shown only low
   maxWidth?: number; // the content's, in place of SHEET_CONTENT's
-  clearTabBar?: boolean; // the content stops above the tab bar (an iPad)
   children: React.ReactNode; // faded out as the sheet goes low
 }) {
   const insets = useSafeAreaInsets();
@@ -81,8 +84,9 @@ export default function DetentSheet({
   const [pageH, setPageH] = useState(0);
   const [index, setIndex] = useState(Math.min(remembered, DETENTS.length - 1));
   const last = DETENTS.length - 1;
-  // Low, the sheet shows as much above the tab bar on the web as on iOS.
-  const footInset = insets.bottom + (Platform.OS === "web" ? WEB_TAB_BAR : 0);
+  // Low, the sheet shows as much above the app's tab bar (the web's, an
+  // iPad's) as above an iPhone's, which iOS counts in the inset.
+  const footInset = PILL ? tabPillRoom(insets.bottom) : insets.bottom;
   const { tops: restTops, full: fullTop } = detentTops(Math.max(pageH, 1), insets.top, footInset);
   const tops = useSharedValue<number[]>(restTops);
   const page = useSharedValue(pageH);
@@ -235,11 +239,10 @@ export default function DetentSheet({
     if (low - above < 1) return { opacity: 0 };
     return { opacity: interpolate(y, [above + 0.6 * (low - above), low], [0, 1], Extrapolation.CLAMP) };
   });
-  // On an iPad it stops above the tab bar, which takes the page's foot.
   const clipStyle = useAnimatedStyle(() => {
     const y = Math.max(0, pos.get());
     const m = insetAt(tops.get(), y);
-    return { height: Math.max(0, page.get() - y - (clearTabBar ? Math.max(m, footInset) : m)) };
+    return { height: Math.max(0, page.get() - y - m) };
   });
 
   const step = (dir: 1 | -1) => goTo(Math.max(0, Math.min(last, index + dir)));
@@ -260,7 +263,9 @@ export default function DetentSheet({
           onMoveShouldSetResponderCapture={() => followingRef.current}
           onResponderTerminationRequest={() => !followingRef.current}
         >
-          <Animated.View pointerEvents="none" style={[styles.background, backgroundStyle]} />
+          <Animated.View pointerEvents="none" style={[styles.background, backgroundStyle]}>
+            <SheetGlass />
+          </Animated.View>
           <Animated.View ref={domRef} style={[styles.clip, clipStyle]}>
             <GestureDetector gesture={native}>
               <Animated.ScrollView
@@ -273,7 +278,7 @@ export default function DetentSheet({
                 contentContainerStyle={[
                   styles.content,
                   maxWidth ? { maxWidth } : null,
-                  { paddingBottom: (clearTabBar ? SPACING.xl : insets.bottom + SHEET_CONTENT.tabBarRoom) + below },
+                  { paddingBottom: insets.bottom + SHEET_CONTENT.tabBarRoom + below },
                 ]}
               >
                 <SheetHeader title={title} right={hydrated ? right : null} />
@@ -352,10 +357,12 @@ const styles = StyleSheet.create({
   background: {
     position: "absolute",
     top: 0,
-    backgroundColor: HOME.sheet,
     borderTopLeftRadius: HOME.sheetRadius,
     borderTopRightRadius: HOME.sheetRadius,
     borderCurve: "continuous",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: HOME_SHEET.edge,
+    overflow: "hidden",
   },
   content: {
     paddingHorizontal: SHEET_CONTENT.paddingHorizontal,

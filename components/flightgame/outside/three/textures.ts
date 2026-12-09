@@ -293,3 +293,188 @@ export function cloudTexture(): Texture {
   const { c } = painted(size, [128, 128, 128], [[noiseField(size, 4, 5, 61), 0.45], [noiseField(size, 16, 3, 62), 0.25]], 0.02, 63);
   return texture(c, false);
 }
+
+// A curtain wall of glass (the terminal's), 24 m a tile across and one
+// storey, 8 m, top to bottom: tinted panes catching the sky, lighter at
+// the top, mullions every 1.5 m, a transom and the floor's spandrel, a few
+// panes darker (blinds) or brighter (the sun).
+export function curtainWallTexture(): Texture {
+  const W = 512;
+  const H = 256;
+  const { c, ctx } = canvas(W, H);
+  const sky = ctx.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, "#9fb8c9");
+  sky.addColorStop(0.45, "#5f7d93");
+  sky.addColorStop(1, "#33495a");
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, W, H);
+  const pane = W / 16; // 1.5 m
+  const r = rng(91);
+  for (let k = 0; k < 16; k++) {
+    const u = r();
+    if (u < 0.18) {
+      ctx.fillStyle = `rgba(20, 30, 38, ${0.25 + 0.25 * r()})`;
+      ctx.fillRect(k * pane, 0, pane, H);
+    } else if (u > 0.9) {
+      ctx.fillStyle = `rgba(230, 240, 246, ${0.15 + 0.15 * r()})`;
+      ctx.fillRect(k * pane, 0, pane, H);
+    }
+  }
+  // A diagonal sheen across the panes.
+  const sheen = ctx.createLinearGradient(0, 0, W, H);
+  sheen.addColorStop(0.2, "rgba(255, 255, 255, 0)");
+  sheen.addColorStop(0.35, "rgba(255, 255, 255, 0.12)");
+  sheen.addColorStop(0.5, "rgba(255, 255, 255, 0)");
+  ctx.fillStyle = sheen;
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = "#d4d9dc";
+  for (let k = 0; k <= 16; k++) ctx.fillRect(k * pane - 2, 0, 4, H);
+  ctx.fillRect(0, Math.round(H * 0.62), W, 3);
+  ctx.fillStyle = "#aeb5ba";
+  ctx.fillRect(0, H - 22, W, 22); // the spandrel at the floor below
+  ctx.fillStyle = "#d4d9dc";
+  ctx.fillRect(0, 0, W, 5);
+  return texture(c);
+}
+
+// A building's plain base, 20 m a tile across, one storey (5 m): dark
+// cladding panels, a service door or two.
+export function serviceTexture(): Texture {
+  const { c, ctx } = canvas(256, 64);
+  ctx.fillStyle = "#6f777d";
+  ctx.fillRect(0, 0, 256, 64);
+  ctx.fillStyle = "rgba(30, 36, 40, 0.35)";
+  for (let x = 0; x < 256; x += 32) ctx.fillRect(x, 0, 2, 64);
+  ctx.fillStyle = "#4b5257";
+  ctx.fillRect(40, 18, 34, 46);
+  ctx.fillRect(170, 26, 22, 38);
+  ctx.fillStyle = "#c6ccd0";
+  ctx.fillRect(0, 0, 256, 4);
+  return texture(c);
+}
+
+// The taxiways' signs on one canvas: each `text` on a cell of its own, red
+// with white letters (a runway's: mandatory) or black with yellow letters
+// in a yellow frame (a location); `rects` where each lies (u0, v0, u1, v1).
+export type SignKind = "runway" | "location";
+export function signAtlas(signs: { text: string; kind: SignKind }[]): { texture: Texture; rects: [number, number, number, number][] } {
+  const CW = 256;
+  const CH = 96;
+  const cols = 4;
+  const rows = Math.max(1, Math.ceil(signs.length / cols));
+  const { c, ctx } = canvas(CW * cols, CH * rows);
+  ctx.fillStyle = "#1c1c1c";
+  ctx.fillRect(0, 0, c.width, c.height);
+  const rects: [number, number, number, number][] = [];
+  signs.forEach(({ text, kind }, i) => {
+    const x = (i % cols) * CW;
+    const y = Math.floor(i / cols) * CH;
+    ctx.fillStyle = kind === "runway" ? "#c4232b" : "#141414";
+    ctx.fillRect(x + 2, y + 2, CW - 4, CH - 4);
+    if (kind === "location") {
+      ctx.strokeStyle = "#f5c518";
+      ctx.lineWidth = 6;
+      ctx.strokeRect(x + 12, y + 12, CW - 24, CH - 24);
+    }
+    ctx.fillStyle = kind === "runway" ? "#ffffff" : "#f5c518";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = "bold 64px Helvetica, Arial, sans-serif";
+    ctx.fillText(text, x + CW / 2, y + CH / 2 + 3);
+    // Flipped: the canvas's top is the texture's top (flipY).
+    rects.push([x / c.width, 1 - (y + CH) / c.height, (x + CW) / c.width, 1 - y / c.height]);
+  });
+  return { texture: texture(c), rects };
+}
+
+// ---- Home's still only (airport.ts's `still`; 9 Dec 2026) ----
+
+// An apron of concrete slabs, 20 m a tile: 5 m slabs each a shade of its
+// own (a few newer, lighter), dark joints and their sealant, oil and fuel
+// stains, faint tyre marks, a fine grain.
+export function apronTexture(): Texture {
+  const size = 512;
+  const slab = size / 4;
+  const { c, ctx } = painted(size, [182, 180, 172], [[noiseField(size, 4, 4, 141), 0.12], [noiseField(size, 128, 1, 142), 0.08]], 0.08, 143);
+  const r = rng(144);
+  for (let i = 0; i < 4; i++) {
+    for (let j = 0; j < 4; j++) {
+      const u = r();
+      ctx.fillStyle = u < 0.15 ? `rgba(236, 232, 220, ${0.18 + 0.1 * r()})` : `rgba(${u < 0.5 ? "70, 70, 64" : "255, 252, 240"}, ${0.03 + 0.05 * r()})`;
+      ctx.fillRect(i * slab, j * slab, slab, slab);
+    }
+  }
+  // Stains, soft at their edges, wrapped round the tile's sides.
+  const stain = (x: number, y: number, rad: number, a: number) => {
+    for (const [dx, dy] of [[0, 0], [-size, 0], [size, 0], [0, -size], [0, size]]) {
+      const g = ctx.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, rad);
+      g.addColorStop(0, `rgba(38, 36, 32, ${a})`);
+      g.addColorStop(1, "rgba(38, 36, 32, 0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.ellipse(x + dx, y + dy, rad, rad * (0.5 + 0.5 * r()), r() * Math.PI, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  };
+  for (let k = 0; k < 14; k++) stain(r() * size, r() * size, 6 + 26 * r(), 0.06 + 0.16 * r());
+  // Tyre marks: faint dark streaks, mostly one way.
+  ctx.strokeStyle = "rgba(30, 30, 28, 0.07)";
+  for (let k = 0; k < 10; k++) {
+    const x = r() * size;
+    ctx.lineWidth = 3 + 4 * r();
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.bezierCurveTo(x + 30 * (r() - 0.5), size / 3, x + 40 * (r() - 0.5), (2 * size) / 3, x + 20 * (r() - 0.5), size);
+    ctx.stroke();
+  }
+  // The joints: sealant, then the joint in it.
+  ctx.fillStyle = "rgba(52, 50, 46, 0.35)";
+  for (let k = 0; k < 4; k++) {
+    ctx.fillRect(k * slab - 2, 0, 5, size);
+    ctx.fillRect(0, k * slab - 2, size, 5);
+  }
+  ctx.fillStyle = "rgba(40, 38, 34, 0.7)";
+  for (let k = 0; k < 4; k++) {
+    ctx.fillRect(k * slab, 0, 1.5, size);
+    ctx.fillRect(0, k * slab, size, 1.5);
+  }
+  return texture(c);
+}
+
+// An airfield's grass, 30 m a tile: a mown lawn's greens with clumps,
+// lighter and yellower dry patches and darker damp ones, clover's
+// specks.
+export function stillGrassTexture(): Texture {
+  const size = 512;
+  const { c, ctx } = painted(
+    size,
+    [92, 112, 60],
+    [
+      [noiseField(size, 6, 4, 151), 0.3],
+      [noiseField(size, 32, 3, 152), 0.22],
+      [noiseField(size, 128, 1, 153), 0.16],
+    ],
+    0.14,
+    154,
+  );
+  const dry = noiseField(size, 5, 3, 155);
+  const img = ctx.getImageData(0, 0, size, size);
+  for (let i = 0; i < size * size; i++) {
+    // Toward straw where the dry field is high.
+    const t = Math.max(0, (dry[i] - 0.58) * 2.2);
+    img.data[i * 4] += (150 - img.data[i * 4]) * t * 0.6;
+    img.data[i * 4 + 1] += (138 - img.data[i * 4 + 1]) * t * 0.5;
+    img.data[i * 4 + 2] += (78 - img.data[i * 4 + 2]) * t * 0.5;
+  }
+  ctx.putImageData(img, 0, 0);
+  const r = rng(156);
+  for (let i = 0; i < 2600; i++) {
+    const u = r();
+    ctx.fillStyle =
+      u < 0.4 ? `rgba(48, 70, 34, ${0.1 + 0.15 * r()})` : u < 0.75 ? `rgba(160, 170, 96, ${0.08 + 0.12 * r()})` : `rgba(210, 214, 190, ${0.05 + 0.08 * r()})`;
+    const x = r() * size;
+    const y = r() * size;
+    for (const [dx, dy] of [[0, 0], [-size, 0], [0, -size], [-size, -size]]) ctx.fillRect(x + dx, y + dy, 1 + 2 * r(), 1 + 3 * r());
+  }
+  return texture(c);
+}
