@@ -1,9 +1,8 @@
-// The windshield drawn by Unity (the spike: unity/Windshield, Windshield.cs),
-// in place of the web view's Three.js. Unity is told the view's size and
-// where the nose points (noseLine, as WindshieldCanvas), the weather and the
-// scene (nature: the mountains, the storm over the airport; the testers'
-// only view since build 56), and gets the pilots' eyes and the attitude on
-// every frame of the app's. Its view is a rectangle down to the glareshield's level edge: the
+// The windshield drawn by Unity (unity/Windshield, Windshield.cs: the
+// airport, the mountains, the storm over it), in place of the web view's
+// Three.js. Unity is told the view's size and where the nose points
+// (noseLine, as WindshieldCanvas) and the weather, and gets the pilots' eyes
+// and the attitude on every frame of the app's. Its view is a rectangle down to the glareshield's level edge: the
 // eased sides of the sill show the displays' black under them. Leaving it
 // pauses Unity, kept in memory; coming back starts it again.
 import React, { useEffect, useRef } from "react";
@@ -25,8 +24,6 @@ type Props = {
   topInset: number;
   sill?: Sill;
 };
-
-const scene = "nature";
 
 const f = (n: number, d: number) => n.toFixed(d);
 
@@ -53,7 +50,6 @@ export default function UnityWindshield({ width, height, live, weather, topInset
   const sendAll = () => {
     toUnity("OnView", told.current.view);
     toUnity("OnWeather", told.current.sky);
-    toUnity("OnScene", scene);
   };
 
   useEffect(() => toUnity("OnView", view), [view]);
@@ -84,7 +80,6 @@ export default function UnityWindshield({ width, height, live, weather, topInset
     return () => cancelAnimationFrame(raf);
   }, [live]);
 
-  // Unity's own figures (its stats, once a second) are not shown.
   const onUnityMessage = (e: UnityMessageEvent) => {
     let msg: { event?: string } | null = null;
     try {

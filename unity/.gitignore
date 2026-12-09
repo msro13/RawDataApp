@@ -9,7 +9,7 @@ Windshield/[Uu]ser[Ss]ettings/
 Windshield/Assets/ThirdParty/
 Windshield/Assets/ThirdParty.meta
 builds/
-# Made by SpikeBuild.cs on every build.
+# Made by WindshieldBuild.cs on every build.
 Windshield/Assets/Generated/
 Windshield/Assets/Generated.meta
 Windshield/Assets/Resources/

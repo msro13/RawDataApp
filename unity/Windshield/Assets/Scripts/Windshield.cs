@@ -1,10 +1,10 @@
-// The windshield in Unity, for the spike that measures Unity against the
-// Three.js view (components/flightgame/outside) on the iPhone: the game's
-// runway, its lights and PAPI, the sky, fog and cloud base, the camera set as
-// three/camera.ts sets it, and the frame rate and memory sent back to the app
-// once a second. The nature scene (Nature.unity, Scatter.cs) is loaded beside
-// it on request. Round C (9 Dec 2026, the user: "an almost finished pro
-// looking sim"): the lights glow (HDR, bloom: SpikeBuild's volume), the sun
+// The game's windshield in Unity (the app's on iOS since 9 Dec 2026, the
+// user's choice: components/flightgame/outside/unity): the game's runway,
+// its lights and PAPI, the sky, fog and cloud base, the camera set as
+// three/camera.ts sets it; the nature scene (Nature.unity: the mountains,
+// Scatter.cs's woods, the storm and the cumulus) loaded beside it at the
+// start. Round C (9 Dec 2026, the user: "an almost finished pro
+// looking sim"): the lights glow (HDR, bloom: WindshieldBuild's volume), the sun
 // casts shadows, the runway has its number, centreline and touchdown zone
 // lights and the approach lights' sequenced flashers, and an airport stands
 // beside it (Airport.cs: taxiways, the apron, the terminal and its jet
@@ -15,15 +15,10 @@
 //   OnView    "w,h,nose"           the view's size and where the nose points, pt from its top (noseLine)
 //   OnPose    "x,y,z,hdg,pitch,bank"  the pilots' eyes, m (x east, y up, z north of the threshold), and the attitude, degrees
 //   OnWeather "visM,cloudBaseFt"   cloudBaseFt -1 for none
-//   OnScene   "runway" or "nature"
-// and gets JSON: {"event":"ready"} and {"event":"stats",...}, the stats
-// with where each frame's time went (the CPU's threads, the GPU, the wait
-// for the display), the frame rate asked for and the screen's (round B,
-// 9 Dec 2026: build 54 held 30 fps exactly, both views alike).
+// and gets JSON: {"event":"ready"} once started.
 using System.Globalization;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.Profiling;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
@@ -81,21 +76,6 @@ public class Windshield : MonoBehaviour
     // as it was, all but hid the runway 2.8 NM out (9 Dec 2026).
     const float LinearFog = 0.6f;
 
-    string scene = "runway";
-    bool natureLoaded, natureBusy;
-
-    // The frame rate over each second, the slowest frame in it.
-    int frames;
-    float windowStart, worstMs, sumMs;
-    int poses;
-    // Where each frame's time went (FrameTimingManager, on with the player's
-    // frame timing stats): the main thread, the render thread, the GPU, and
-    // the main thread's wait for the display, ms, summed over the second.
-    readonly FrameTiming[] timing = new FrameTiming[1];
-    double cpuMs, renderMs, gpuMs, waitMs;
-    int timed;
-    uint syncInterval;
-
     void Awake()
     {
         Application.targetFrameRate = 60;
@@ -128,7 +108,7 @@ public class Windshield : MonoBehaviour
         Airport.Build(runway, HalfWidth, Mat, MeshObject);
         BuildClouds();
         ApplyWeather();
-        windowStart = Time.realtimeSinceStartup;
+        SceneManager.LoadSceneAsync("Nature", LoadSceneMode.Additive);
         RNBridge.Send("{\"event\":\"ready\"}");
     }
 
@@ -152,7 +132,6 @@ public class Windshield : MonoBehaviour
         // pitch about x, then bank about z), then the look down. Unity's
         // axes are left-handed: pitch up and bank right are negative.
         attitude = Quaternion.Euler(-v[4], v[3], -v[5]) * Quaternion.Euler(LookDownDeg, 0f, 0f);
-        poses++;
     }
 
     public void OnWeather(string csv)
@@ -164,11 +143,6 @@ public class Windshield : MonoBehaviour
         ApplyWeather();
     }
 
-    public void OnScene(string name)
-    {
-        scene = name == "nature" ? "nature" : "runway";
-    }
-
     // ---- Each frame ----
 
     void Update()
@@ -178,8 +152,6 @@ public class Windshield : MonoBehaviour
         UpdatePapi();
         UpdateStrobe();
         UpdateCloud();
-        UpdateScene();
-        CountFrame();
     }
 
     // Off centre, as placeCamera: the focal length from the width, the
@@ -232,74 +204,6 @@ public class Windshield : MonoBehaviour
         bool solid = inside || below || visibilityM < 8000f;
         cam.clearFlags = solid ? CameraClearFlags.SolidColor : CameraClearFlags.Skybox;
         cam.backgroundColor = RenderSettings.fogColor;
-    }
-
-    void UpdateScene()
-    {
-        if (natureBusy) return;
-        if (scene == "nature" && !natureLoaded)
-        {
-            natureBusy = true;
-            SceneManager.LoadSceneAsync("Nature", LoadSceneMode.Additive).completed += _ =>
-            {
-                natureLoaded = true;
-                natureBusy = false;
-            };
-        }
-        else if (scene == "runway" && natureLoaded)
-        {
-            natureBusy = true;
-            SceneManager.UnloadSceneAsync("Nature").completed += _ =>
-            {
-                natureLoaded = false;
-                natureBusy = false;
-                Resources.UnloadUnusedAssets();
-            };
-        }
-    }
-
-    void CountFrame()
-    {
-        FrameTimingManager.CaptureFrameTimings();
-        if (FrameTimingManager.GetLatestTimings(1, timing) > 0)
-        {
-            cpuMs += timing[0].cpuMainThreadFrameTime;
-            renderMs += timing[0].cpuRenderThreadFrameTime;
-            gpuMs += timing[0].gpuFrameTime;
-            waitMs += timing[0].cpuMainThreadPresentWaitTime;
-            syncInterval = timing[0].syncInterval;
-            timed++;
-        }
-        float ms = Time.unscaledDeltaTime * 1000f;
-        frames++;
-        sumMs += ms;
-        if (ms > worstMs) worstMs = ms;
-        float now = Time.realtimeSinceStartup;
-        float span = now - windowStart;
-        if (span < 1f) return;
-        double unityMB = Profiler.GetTotalAllocatedMemoryLong() / 1048576.0;
-        double reservedMB = Profiler.GetTotalReservedMemoryLong() / 1048576.0;
-        int t = Mathf.Max(1, timed);
-        // The closing brace added after the format: "{21:F0}}}" would have
-        // read "}}" as part of the number's format and lost it, and the app
-        // dropped every stats message of build 55 as broken JSON.
-        string json = string.Format(Inv,
-            "{{\"event\":\"stats\",\"fps\":{0:F1},\"avgMs\":{1:F2},\"worstMs\":{2:F1},\"footprintMB\":{3:F0},\"unityMB\":{4:F0},\"reservedMB\":{5:F0},\"scene\":\"{6}\",\"trees\":{7},\"tris\":{8},\"source\":\"{9}\",\"poses\":{10},\"renderScale\":{11:F2},\"px\":\"{12}x{13}\"," +
-            "\"timed\":{14},\"cpuMs\":{15:F1},\"renderMs\":{16:F1},\"gpuMs\":{17:F1},\"waitMs\":{18:F1},\"sync\":{19},\"targetFps\":{20},\"refreshHz\":{21:F0}",
-            frames / span, sumMs / frames, worstMs, RNBridge.FootprintMB(), unityMB, reservedMB,
-            natureLoaded ? "nature" : "runway", Scatter.VisibleInstances, Scatter.VisibleTriangles, Scatter.Source, poses,
-            GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset u ? u.renderScale : 1f,
-            cam.pixelWidth, cam.pixelHeight,
-            timed, cpuMs / t, renderMs / t, gpuMs / t, waitMs / t, syncInterval,
-            Application.targetFrameRate, Screen.currentResolution.refreshRateRatio.value) + "}";
-        RNBridge.Send(json);
-        frames = 0;
-        sumMs = 0f;
-        worstMs = 0f;
-        poses = 0;
-        cpuMs = renderMs = gpuMs = waitMs = 0;
-        timed = 0;
-        windowStart = now;
     }
 
     // ---- The scene ----

@@ -1,5 +1,5 @@
 // The models the nature scene scatters (Scatter.cs), chosen by the build
-// (SpikeBuild.cs): from the low-poly pack where it was imported, else made up
+// (WindshieldBuild.cs): from the low-poly pack where it was imported, else made up
 // (LowPoly.cs).
 using System;
 using UnityEngine;

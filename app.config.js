@@ -3,14 +3,29 @@
 // APP_VARIANT=development (the EAS development profile, `npm run android`
 // and `npm run ios`) gives the dev client its own name and app ID, so it
 // installs next to the preview build instead of replacing it.
-// UNITY_SPIKE=1 (the EAS `unity-spike` profile, the windshield spike's
-// branch only) adds the Unity bridge's plugin, which embeds the
-// UnityFramework built by the "Unity windshield" workflow, unzipped into
-// unity/builds/ios.
+// The game's windshield on iOS is Unity's (unity/, since 9 Dec 2026): the Unity
+// bridge's plugin embeds the UnityFramework that the "Unity windshield"
+// workflow built, which `npm run unity:fetch` puts in unity/builds/ios. The
+// plugin is added only when the framework is there. Only its iOS half is
+// applied: its Android half would add a Unity Android library that the app
+// does not have, and package.json's expo.autolinking keeps the bridge off
+// Android.
 const { execSync } = require("child_process");
+const fs = require("fs");
+const path = require("path");
 
 const IS_DEV = process.env.APP_VARIANT === "development";
-const UNITY_SPIKE = process.env.UNITY_SPIKE === "1";
+
+function withUnityIos(config) {
+  const withExpoUnity = require("@dolami-inc/react-native-expo-unity/app.plugin.js");
+  // The Android mods as they were (a copy: withMod adds to the same object).
+  const android = config.mods?.android ? { ...config.mods.android } : undefined;
+  const out = withExpoUnity(config);
+  const mods = { ...out.mods };
+  if (android) mods.android = android;
+  else delete mods.android;
+  return { ...out, mods };
+}
 
 function gitCommit() {
   try {
@@ -24,7 +39,9 @@ function gitCommit() {
   }
 }
 
-module.exports = ({ config }) => ({
+const hasUnity = (root) => fs.existsSync(path.join(root, "unity/builds/ios/UnityFramework.framework"));
+
+module.exports = ({ config, projectRoot = process.cwd() }) => ({
   ...config,
   ...(IS_DEV && {
     name: `${config.name} (Dev)`,
@@ -34,6 +51,6 @@ module.exports = ({ config }) => ({
     },
     android: { ...config.android, package: `${config.android.package}.dev` },
   }),
-  ...(UNITY_SPIKE && { plugins: [...(config.plugins ?? []), "@dolami-inc/react-native-expo-unity"] }),
+  ...(hasUnity(projectRoot) && { plugins: [...(config.plugins ?? []), withUnityIos] }),
   extra: { ...config.extra, gitCommit: gitCommit() },
 });

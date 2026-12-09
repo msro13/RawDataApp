@@ -19,11 +19,11 @@ import type { OutsideViewProps } from "./OutsideView.web";
 import { unity } from "./unity/native";
 import UnityWindshield from "./unity/UnityWindshield";
 
-// The game's windshield in a build with Unity (unity/): Unity's nature
-// scene, the only view the testers see (build 56, 9 Dec 2026, the user:
-// "Unity scenery only", no figures); elsewhere the web view's.
+// The game's windshield in a build with Unity (unity/, the iOS builds since
+// build 56, 9 Dec 2026, the user: "Unity scenery only"): Unity's airport,
+// mountains and storm; elsewhere, and in Setup's preview, the web view's.
 export default function OutsideView(props: OutsideViewProps) {
-  if (props.spike && unity) {
+  if (props.game && unity) {
     const { width, height, live, weather, topInset = 0, sill } = props;
     return <UnityWindshield width={width} height={height} live={live} weather={weather} topInset={topInset} sill={sill} />;
   }

@@ -31,13 +31,6 @@
     "production": {
       "autoIncrement": true,
       "channel": "production"
-    },
-    "unity-spike": {
-      "extends": "production",
-      "channel": "unity-spike",
-      "env": {
-        "UNITY_SPIKE": "1"
-      }
     }
   },
   "submit": {

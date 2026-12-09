@@ -1775,7 +1775,7 @@ export default function FlightGameScreen() {
   // is the display's); the bar over its sky, under the status bar's place.
   const view = (
     <View pointerEvents="none" style={[styles.view, { height: viewCanvasH }]}>
-      <OutsideView width={viewW} height={viewCanvasH} live={live} weather={windshieldWeather} topInset={insets.top + barH} sill={sill} spike />
+      <OutsideView width={viewW} height={viewCanvasH} live={live} weather={windshieldWeather} topInset={insets.top + barH} sill={sill} game />
     </View>
   );
   const barOver = (

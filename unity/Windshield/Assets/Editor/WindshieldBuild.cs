@@ -1,7 +1,7 @@
-// Builds the windshield spike's Unity side from nothing, for the CI
+// Builds the game's windshield in Unity from nothing, for the CI
 // (.github/workflows/unity-windshield.yml), with no hand work in the editor:
 //   Unity -batchmode -nographics -quit -buildTarget iOS -projectPath unity/Windshield \
-//         -executeMethod SpikeBuild.Export
+//         -executeMethod WindshieldBuild.Export
 // It sets up URP for phones, paints the textures, makes the materials, saves
 // the two scenes (Runway: the camera, the sun and Windshield.cs, which draws
 // the runway; Nature: the terrain with its mountains, Scatter.cs's woods and
@@ -9,7 +9,7 @@
 // and a thunderstorm over the airport with fair-weather cumulus round it;
 // round C: HDR with bloom and a light grade, the sun's shadows, the
 // airport's materials), and exports the Xcode project to unity/builds/xcode (or
-// SPIKE_OUT), with the Data folder in UnityFramework and NativeCallProxy.h
+// WINDSHIELD_OUT), with the Data folder in UnityFramework and NativeCallProxy.h
 // public, as @dolami-inc/react-native-expo-unity needs. Everything it makes
 // lies in Assets/Generated, Assets/Resources, Assets/Scenes and
 // Assets/Settings, none of it committed.
@@ -30,7 +30,7 @@ using UnityEngine.Rendering.Universal;
 using UnityEditor.iOS.Xcode;
 #endif
 
-public static class SpikeBuild
+public static class WindshieldBuild
 {
     const string Gen = "Assets/Generated";
     const string Mats = "Assets/Resources/Materials";
@@ -56,7 +56,7 @@ public static class SpikeBuild
         }
         catch (Exception e)
         {
-            Debug.LogError("[SpikeBuild] " + e);
+            Debug.LogError("[WindshieldBuild] " + e);
             EditorApplication.Exit(1);
         }
     }
@@ -106,15 +106,15 @@ public static class SpikeBuild
             }
             catch (Exception e)
             {
-                Debug.LogWarning("[SpikeBuild] URP's global settings left to URP: " + e.Message);
+                Debug.LogWarning("[WindshieldBuild] URP's global settings left to URP: " + e.Message);
             }
             AssetDatabase.SaveAssets();
-            Debug.Log("[SpikeBuild] URP set up");
+            Debug.Log("[WindshieldBuild] URP set up");
             return true;
         }
         catch (Exception e)
         {
-            Debug.LogWarning("[SpikeBuild] URP could not be set up, the built-in pipeline instead: " + e);
+            Debug.LogWarning("[WindshieldBuild] URP could not be set up, the built-in pipeline instead: " + e);
             GraphicsSettings.defaultRenderPipeline = null;
             return false;
         }
@@ -128,7 +128,7 @@ public static class SpikeBuild
         var field = so.FindProperty("postProcessData");
         if (field == null)
         {
-            Debug.Log("[SpikeBuild] post-processing: no postProcessData on the renderer (this URP's own)");
+            Debug.Log("[WindshieldBuild] post-processing: no postProcessData on the renderer (this URP's own)");
             return;
         }
         if (field.objectReferenceValue == null)
@@ -140,7 +140,7 @@ public static class SpikeBuild
                 so.ApplyModifiedPropertiesWithoutUndo();
             }
         }
-        Debug.Log("[SpikeBuild] post-processing data: " + (field.objectReferenceValue != null ? field.objectReferenceValue.name : "none"));
+        Debug.Log("[WindshieldBuild] post-processing data: " + (field.objectReferenceValue != null ? field.objectReferenceValue.name : "none"));
     }
 
     // The main light's shadows, by the asset's serialized names (some have
@@ -151,7 +151,7 @@ public static class SpikeBuild
         void Set(string name, Action<SerializedProperty> set)
         {
             var p = so.FindProperty(name);
-            if (p == null) { Debug.LogWarning("[SpikeBuild] no " + name + " on the URP asset"); return; }
+            if (p == null) { Debug.LogWarning("[WindshieldBuild] no " + name + " on the URP asset"); return; }
             set(p);
         }
         Set("m_MainLightShadowsSupported", p => p.boolValue = true);
@@ -161,7 +161,7 @@ public static class SpikeBuild
         Set("m_SoftShadowsSupported", p => p.boolValue = true);
         so.ApplyModifiedPropertiesWithoutUndo();
         EditorUtility.SetDirty(asset);
-        Debug.Log($"[SpikeBuild] shadows: {asset.shadowDistance} m, {asset.shadowCascadeCount} cascades, main light {asset.supportsMainLightShadows}");
+        Debug.Log($"[WindshieldBuild] shadows: {asset.shadowDistance} m, {asset.shadowCascadeCount} cascades, main light {asset.supportsMainLightShadows}");
     }
 
     // ---- Textures and materials ----
@@ -586,7 +586,7 @@ public static class SpikeBuild
         {
             set.kinds = fromPack.ToArray();
             set.source = "pack";
-            Debug.Log("[SpikeBuild] nature from the low-poly pack: " + string.Join(", ", fromPack.Select(k => k.name)));
+            Debug.Log("[WindshieldBuild] nature from the low-poly pack: " + string.Join(", ", fromPack.Select(k => k.name)));
             return set;
         }
         var trunk = Save(Gen + "/Materials", "Trunk", lit, new Color(0.36f, 0.25f, 0.17f), null, true);
@@ -605,7 +605,7 @@ public static class SpikeBuild
             Kind("Rock", LowPoly.Rock(), new[] { stone }, 1.5f, 7f, 0.15f, false),
         };
         set.source = "procedural";
-        Debug.Log("[SpikeBuild] nature made up (the low-poly pack not imported)");
+        Debug.Log("[WindshieldBuild] nature made up (the low-poly pack not imported)");
         return set;
     }
 
@@ -678,8 +678,6 @@ public static class SpikeBuild
         PlayerSettings.SetManagedStrippingLevel(ios, ManagedStrippingLevel.Low);
         PlayerSettings.stripEngineCode = true;
         PlayerSettings.colorSpace = ColorSpace.Linear;
-        // Where each frame's time goes (FrameTimingManager, in Windshield's stats).
-        PlayerSettings.enableFrameTimingStats = true;
         PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.iOS, false);
         PlayerSettings.SetGraphicsAPIs(BuildTarget.iOS, new[] { GraphicsDeviceType.Metal });
         PlayerSettings.SplashScreen.show = false;
@@ -715,7 +713,7 @@ public static class SpikeBuild
 
     static void Build()
     {
-        string output = Environment.GetEnvironmentVariable("SPIKE_OUT");
+        string output = Environment.GetEnvironmentVariable("WINDSHIELD_OUT");
         if (string.IsNullOrEmpty(output)) output = Path.GetFullPath(Path.Combine(Application.dataPath, "../../builds/xcode"));
         var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
         {
@@ -726,7 +724,7 @@ public static class SpikeBuild
             options = BuildOptions.None,
         });
         var s = report.summary;
-        Debug.Log($"[SpikeBuild] build {s.result}: {s.totalErrors} errors, {s.totalWarnings} warnings, {s.totalSize / 1048576} MB, to {output}");
+        Debug.Log($"[WindshieldBuild] build {s.result}: {s.totalErrors} errors, {s.totalWarnings} warnings, {s.totalSize / 1048576} MB, to {output}");
         if (s.result != BuildResult.Succeeded) EditorApplication.Exit(1);
     }
 
@@ -752,7 +750,7 @@ public static class SpikeBuild
         proj.SetBuildProperty(fw, "ENABLE_BITCODE", "NO");
         proj.SetBuildProperty(fw, "IPHONEOS_DEPLOYMENT_TARGET", IosMin);
         File.WriteAllText(projPath, proj.WriteToString());
-        Debug.Log("[SpikeBuild] Data in UnityFramework, NativeCallProxy.h public");
+        Debug.Log("[WindshieldBuild] Data in UnityFramework, NativeCallProxy.h public");
 #endif
     }
 }

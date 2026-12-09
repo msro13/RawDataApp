@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Inside GameCI's Unity image (unityci/editor:ubuntu-<version>-ios-<n>), from
 # .github/workflows/unity-windshield.yml: activates the Unity licence, exports
-# the windshield's Xcode project (unity/Windshield, SpikeBuild.Export) to
+# the windshield's Xcode project (unity/Windshield, WindshieldBuild.Export) to
 # unity/builds/xcode, and gives the licence back however the export ends.
 #
 # The licence, from the repository's Actions secrets:
@@ -50,7 +50,7 @@ mkdir -p unity/builds
 "${RUN[@]}" -batchmode -nographics -quit -logFile - \
   -buildTarget iOS \
   -projectPath unity/Windshield \
-  -executeMethod SpikeBuild.Export
+  -executeMethod WindshieldBuild.Export
 
 test -d unity/builds/xcode/Unity-iPhone.xcodeproj
 echo "Exported: $(du -sh unity/builds/xcode | cut -f1)"

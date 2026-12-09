@@ -1,6 +1,6 @@
 // From @dolami-inc/react-native-expo-unity 0.5.15 (plugin/NativeCallProxy.h), MIT License,
 // Copyright (c) 2026 Fahrezi. The bridge needs it inside UnityFramework,
-// its header public (SpikeBuild.cs sets that on the Xcode export).
+// its header public (WindshieldBuild.cs sets that on the Xcode export).
 #import <Foundation/Foundation.h>
 
 @protocol NativeCallsProtocol

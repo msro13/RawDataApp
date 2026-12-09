@@ -16,11 +16,6 @@ public class Scatter : MonoBehaviour
     public ScatterSet set;
     public Terrain terrain;
 
-    // For the stats line: what the last frame drew, and where the models came from.
-    public static int VisibleInstances;
-    public static int VisibleTriangles;
-    public static string Source = "none";
-
     const float CellM = 2000f;
     const float RadiusM = 14000f;
     const float DrawM = 16000f; // the fog has hidden them before this
@@ -39,8 +34,6 @@ public class Scatter : MonoBehaviour
     {
         public Bounds bounds;
         public readonly List<Batch> batches = new List<Batch>();
-        public int triangles;
-        public int instances;
     }
 
     readonly List<Cell> cells = new List<Cell>();
@@ -48,23 +41,9 @@ public class Scatter : MonoBehaviour
     RenderParams[][] parameters;
     int[] kindTriangles;
 
-    void OnEnable()
-    {
-        VisibleInstances = 0;
-        VisibleTriangles = 0;
-    }
-
-    void OnDisable()
-    {
-        VisibleInstances = 0;
-        VisibleTriangles = 0;
-        Source = "none";
-    }
-
     void Start()
     {
         if (set == null || set.kinds == null || set.kinds.Length == 0) return;
-        Source = set.source;
         kindTriangles = new int[set.kinds.Length];
         parameters = new RenderParams[set.kinds.Length][];
         for (int k = 0; k < set.kinds.Length; k++)
@@ -166,8 +145,6 @@ public class Scatter : MonoBehaviour
             cell.batches.Add(batch);
         }
         batch.matrices[batch.count++] = m;
-        cell.triangles += kindTriangles[kind];
-        cell.instances++;
     }
 
     void Update()
@@ -176,7 +153,6 @@ public class Scatter : MonoBehaviour
         if (cam == null || parameters == null) return;
         GeometryUtility.CalculateFrustumPlanes(cam, planes);
         Vector3 eye = cam.transform.position;
-        int tris = 0, instances = 0;
         foreach (var cell in cells)
         {
             if ((cell.bounds.ClosestPoint(eye) - eye).sqrMagnitude > DrawM * DrawM) continue;
@@ -192,10 +168,6 @@ public class Scatter : MonoBehaviour
                     Graphics.RenderMeshInstanced(p, mesh, s, b.matrices, b.count);
                 }
             }
-            tris += cell.triangles;
-            instances += cell.instances;
         }
-        VisibleTriangles = tris;
-        VisibleInstances = instances;
     }
 }
