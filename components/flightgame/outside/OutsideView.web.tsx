@@ -23,7 +23,6 @@ export type OutsideViewProps = {
   weather: OutsideWeather;
   topInset?: number; // under the status bar and the game's bar
   sill?: Sill; // the glareshield's edge over the displays (sill.ts)
-  spike?: boolean; // the game's windshield: Unity's in a build with it (unity/)
 };
 
 export default function OutsideView({ width, height, live, weather, topInset = 0, sill }: OutsideViewProps) {
