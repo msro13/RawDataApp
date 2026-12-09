@@ -27,7 +27,8 @@ export type ModeRow = ViewStats & { memMB: number; peakMB: number; jsFps: number
 export const HEAT = ["nominal", "fair", "serious", "critical"];
 export const heatName = (n: number) => HEAT[n] ?? "unknown";
 
-type State = { mode: WindshieldMode; rows: Partial<Record<WindshieldMode, ModeRow>> };
+// problem: the last thing from Unity the app could not read, for the panel.
+type State = { mode: WindshieldMode; rows: Partial<Record<WindshieldMode, ModeRow>>; problem?: string };
 
 let state: State = { mode: "threejs", rows: {} };
 const listeners = new Set<() => void>();
@@ -68,8 +69,14 @@ export function sample(memMB: number, jsFps: number, heat: number, lowPower: boo
   emit();
 }
 
+export function reportUnityProblem(problem: string) {
+  if (problem === state.problem) return;
+  state = { ...state, problem };
+  emit();
+}
+
 export function resetRows() {
-  state = { ...state, rows: {} };
+  state = { ...state, rows: {}, problem: undefined };
   latest = null;
   emit();
 }

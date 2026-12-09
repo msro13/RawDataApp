@@ -116,12 +116,21 @@ public static class SpikeBuild
 
     // ---- Textures and materials ----
 
-    static Texture2D Painted(string name, int size, Func<float, float, Color> paint)
+    // A matte texture is for a terrain layer: URP's Terrain/Lit takes a
+    // layer's gloss from its texture's alpha wherever the texture's format
+    // has one (the phone's ASTC has: TerrainLitPasses.hlsl, _SmoothnessN
+    // locked to 1), so a texture without alpha made the ground a mirror of
+    // the pale sky, white on final (build 55, 9 Dec 2026). Alpha 0: matte.
+    static Texture2D Painted(string name, int size, Func<float, float, Color> paint, bool matte = false)
     {
-        var tex = new Texture2D(size, size, TextureFormat.RGB24, true);
+        var tex = new Texture2D(size, size, matte ? TextureFormat.RGBA32 : TextureFormat.RGB24, true);
         for (int y = 0; y < size; y++)
             for (int x = 0; x < size; x++)
-                tex.SetPixel(x, y, paint(x / (float)size, y / (float)size));
+            {
+                var c = paint(x / (float)size, y / (float)size);
+                if (matte) c.a = 0f;
+                tex.SetPixel(x, y, c);
+            }
         tex.Apply();
         string path = Gen + "/Textures/" + name + ".png";
         File.WriteAllBytes(path, tex.EncodeToPNG());
@@ -131,6 +140,11 @@ public static class SpikeBuild
         importer.wrapMode = TextureWrapMode.Repeat;
         importer.anisoLevel = 4;
         importer.mipmapEnabled = true;
+        if (matte)
+        {
+            importer.alphaSource = TextureImporterAlphaSource.FromInput;
+            importer.alphaIsTransparency = false;
+        }
         importer.SaveAndReimport();
         return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
     }
@@ -144,7 +158,7 @@ public static class SpikeBuild
         return (Mathf.PerlinNoise(x + seed, z + seed * 0.7f) + Mathf.PerlinNoise(y + seed * 1.3f, w + seed * 0.3f)) * 0.5f;
     }
 
-    static Texture2D grass, asphalt, rock;
+    static Texture2D grass, grassMatte, asphalt, rock;
 
     static float Smooth(float e0, float e1, float x)
     {
@@ -200,11 +214,13 @@ public static class SpikeBuild
 
     static void Materials(Shader lit, Shader unlit)
     {
-        grass = Painted("Grass", 256, (u, v) =>
+        Func<float, float, Color> grassPaint = (u, v) =>
         {
             float n = Tile(u, v, 6f, 3f) * 0.6f + Tile(u, v, 24f, 11f) * 0.4f;
             return Color.Lerp(new Color(0.24f, 0.36f, 0.16f), new Color(0.42f, 0.52f, 0.25f), n);
-        });
+        };
+        grass = Painted("Grass", 256, grassPaint);
+        grassMatte = Painted("GrassTerrain", 256, grassPaint, true);
         asphalt = Painted("Asphalt", 256, (u, v) =>
         {
             float n = Tile(u, v, 10f, 5f) * 0.5f + Tile(u, v, 48f, 9f) * 0.5f;
@@ -222,7 +238,7 @@ public static class SpikeBuild
         {
             float n = Tile(u, v, 8f, 21f) * 0.55f + Tile(u, v, 40f, 2f) * 0.45f;
             return Color.Lerp(new Color(0.36f, 0.34f, 0.31f), new Color(0.56f, 0.53f, 0.48f), n);
-        });
+        }, true);
         Save(Mats, "PapiWhite", unlit, Color.white);
         Save(Mats, "CloudBelow", unlit, new Color(0.56f, 0.59f, 0.63f));
         Save(Mats, "CloudTop", unlit, new Color(0.93f, 0.94f, 0.96f));
@@ -293,9 +309,9 @@ public static class SpikeBuild
                 heights[j, i] = Mathf.Clamp01(Hill(x, z) / top);
             }
         td.SetHeights(0, 0, heights);
-        var layer = new TerrainLayer { diffuseTexture = grass, tileSize = new Vector2(20f, 20f) };
+        var layer = new TerrainLayer { diffuseTexture = grassMatte, tileSize = new Vector2(20f, 20f), smoothness = 0f, metallic = 0f };
         AssetDatabase.CreateAsset(layer, Gen + "/Grass.terrainlayer");
-        var rockLayer = new TerrainLayer { diffuseTexture = rock, tileSize = new Vector2(60f, 60f) };
+        var rockLayer = new TerrainLayer { diffuseTexture = rock, tileSize = new Vector2(60f, 60f), smoothness = 0f, metallic = 0f };
         AssetDatabase.CreateAsset(rockLayer, Gen + "/Rock.terrainlayer");
         td.terrainLayers = new[] { layer, rockLayer };
         // Rock up the mountains and on their steep sides, grass below.

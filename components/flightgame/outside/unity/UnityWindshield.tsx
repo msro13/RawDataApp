@@ -15,7 +15,7 @@ import { poseOf } from "../livePose";
 import { eyeHeightM, noseLine, type OutsideWeather } from "../scene";
 import type { Sill } from "../sill";
 import { NativeUnityView, toUnity, unity, type UnityMessageEvent } from "./native";
-import { reportViewStats, type WindshieldMode } from "./spike";
+import { reportUnityProblem, reportViewStats, type WindshieldMode } from "./spike";
 
 type Props = {
   width: number;
@@ -82,10 +82,13 @@ export default function UnityWindshield({ width, height, live, weather, topInset
   useEffect(() => toUnity("OnWeather", sky), [sky]);
   useEffect(() => toUnity("OnScene", scene), [scene]);
 
-  // Back from the Three.js view: Unity was paused when its view went.
+  // Back from the Three.js view: Unity was paused when its view went (the
+  // bridge pauses it as its view leaves the window; paused here too, in
+  // case the view is kept for reuse and never leaves).
   useEffect(() => {
     unity?.pauseUnity(false);
     sendAll(); // it reads the ref: once on mount
+    return () => unity?.pauseUnity(true);
   }, []);
 
   // The pose on every frame it changes, and again after a restart (ready),
@@ -109,6 +112,7 @@ export default function UnityWindshield({ width, height, live, weather, topInset
     try {
       msg = JSON.parse(e.nativeEvent.message);
     } catch {
+      reportUnityProblem(`unreadable message: ${e.nativeEvent.message.slice(0, 60)}`);
       return;
     }
     if (msg?.event === "ready") {

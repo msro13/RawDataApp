@@ -20,8 +20,12 @@ import { unity } from "./unity/native";
 import { reportViewStats, useSpike } from "./unity/spike";
 import UnityWindshield from "./unity/UnityWindshield";
 
-// The windshield spike: the Three.js view's figures, once a second.
-const threeStats = (s: { fps: number; worstMs: number; detail: string }) => reportViewStats("threejs", s);
+// The windshield spike: the Three.js view's figures, once a second, and
+// whether Unity had been started by then (it stays in memory, paused, once
+// it has: build 54's Three.js figures, 30 fps, came after it had, build
+// 55's, 60, before).
+const threeStats = (s: { fps: number; worstMs: number; detail: string }) =>
+  reportViewStats("threejs", { ...s, detail: `${s.detail} · Unity ${unity?.isInitialized() ? "started, paused" : "not started"}` });
 
 // The game's windshield in a build with Unity (the spike, unity/): the view
 // the readout's switch chose (SpikeHud), Unity's or the web view's.

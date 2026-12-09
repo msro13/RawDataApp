@@ -8,7 +8,7 @@
 import React, { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { MONO, RADIUS, SPACING, TYPE, UI } from "@/components/flightgame/theme";
+import { COLORS, MONO, RADIUS, SPACING, TYPE, UI } from "@/components/flightgame/theme";
 import { availableMB, footprintMB, lowPowerMode, thermalState } from "@/modules/ftb-probe";
 
 import { unity } from "./native";
@@ -19,7 +19,7 @@ export const spikeAvailable = unity !== null;
 const mb = (n: number) => (n < 0 ? "–" : `${Math.round(n)}`);
 
 export default function SpikeHud({ top }: { top: number }) {
-  const { mode, rows } = useSpike();
+  const { mode, rows, problem } = useSpike();
   const [open, setOpen] = useState(true);
   const [left, setLeft] = useState(-1);
   const [phone, setPhone] = useState({ heat: -1, lowPower: null as boolean | null });
@@ -82,6 +82,7 @@ export default function SpikeHud({ top }: { top: number }) {
               </View>
             );
           })}
+          {problem ? <Text style={[styles.cell, styles.problem]}>{`Unity: ${problem}`}</Text> : null}
           <View style={styles.foot}>
             <Text style={[styles.cell, styles.detail, styles.footText]}>
               {`Heat ${heatName(phone.heat)} · Low Power ${phone.lowPower === null ? "unknown" : phone.lowPower ? "on" : "off"} · ${mb(left)} MB left before iOS ends the app`}
@@ -122,6 +123,7 @@ const styles = StyleSheet.create({
   name: { color: UI.label },
   live: { color: UI.accent },
   detail: { color: UI.label },
+  problem: { color: COLORS.amber },
   foot: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: SPACING.sm },
   footText: { flex: 1 },
   reset: { ...TYPE.label, color: UI.accent },

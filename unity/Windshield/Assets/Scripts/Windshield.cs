@@ -247,15 +247,18 @@ public class Windshield : MonoBehaviour
         double unityMB = Profiler.GetTotalAllocatedMemoryLong() / 1048576.0;
         double reservedMB = Profiler.GetTotalReservedMemoryLong() / 1048576.0;
         int t = Mathf.Max(1, timed);
+        // The closing brace added after the format: "{21:F0}}}" would have
+        // read "}}" as part of the number's format and lost it, and the app
+        // dropped every stats message of build 55 as broken JSON.
         string json = string.Format(Inv,
             "{{\"event\":\"stats\",\"fps\":{0:F1},\"avgMs\":{1:F2},\"worstMs\":{2:F1},\"footprintMB\":{3:F0},\"unityMB\":{4:F0},\"reservedMB\":{5:F0},\"scene\":\"{6}\",\"trees\":{7},\"tris\":{8},\"source\":\"{9}\",\"poses\":{10},\"renderScale\":{11:F2},\"px\":\"{12}x{13}\"," +
-            "\"timed\":{14},\"cpuMs\":{15:F1},\"renderMs\":{16:F1},\"gpuMs\":{17:F1},\"waitMs\":{18:F1},\"sync\":{19},\"targetFps\":{20},\"refreshHz\":{21:F0}}}",
+            "\"timed\":{14},\"cpuMs\":{15:F1},\"renderMs\":{16:F1},\"gpuMs\":{17:F1},\"waitMs\":{18:F1},\"sync\":{19},\"targetFps\":{20},\"refreshHz\":{21:F0}",
             frames / span, sumMs / frames, worstMs, RNBridge.FootprintMB(), unityMB, reservedMB,
             natureLoaded ? "nature" : "runway", Scatter.VisibleInstances, Scatter.VisibleTriangles, Scatter.Source, poses,
             GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset u ? u.renderScale : 1f,
             cam.pixelWidth, cam.pixelHeight,
             timed, cpuMs / t, renderMs / t, gpuMs / t, waitMs / t, syncInterval,
-            Application.targetFrameRate, Screen.currentResolution.refreshRateRatio.value);
+            Application.targetFrameRate, Screen.currentResolution.refreshRateRatio.value) + "}";
         RNBridge.Send(json);
         frames = 0;
         sumMs = 0f;
