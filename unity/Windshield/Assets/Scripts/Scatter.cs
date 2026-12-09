@@ -79,8 +79,9 @@ public class Scatter : MonoBehaviour
                 var mat = kind.materials[Mathf.Min(s, kind.materials.Length - 1)];
                 parameters[k][s] = new RenderParams(mat)
                 {
-                    shadowCastingMode = ShadowCastingMode.Off,
-                    receiveShadows = false,
+                    // Round C: the woods cast the sun's shadows near the eye.
+                    shadowCastingMode = ShadowCastingMode.On,
+                    receiveShadows = true,
                     layer = gameObject.layer,
                 };
             }
@@ -138,10 +139,11 @@ public class Scatter : MonoBehaviour
         return y - o.y > TreeLineM || td.GetSteepness(u, v) > SteepDeg;
     }
 
-    // The runway's strip and the approach under the final kept clear.
+    // The runway's strip, the airport (Airport.cs: west to its fuel farm,
+    // east to its hangars) and the approach under the final kept clear.
     static bool Kept(float x, float z)
     {
-        if (Mathf.Abs(x) < 220f && z > -400f && z < 3400f) return true;
+        if (x > -820f && x < 440f && z > -400f && z < 3400f) return true;
         if (z < 0f && z > -12000f && Mathf.Abs(x) < 160f - z * 0.06f) return true;
         return false;
     }

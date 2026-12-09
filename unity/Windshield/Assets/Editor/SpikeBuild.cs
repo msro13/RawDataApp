@@ -6,7 +6,9 @@
 // the two scenes (Runway: the camera, the sun and Windshield.cs, which draws
 // the runway; Nature: the terrain with its mountains, Scatter.cs's woods and
 // rocks, from the low-poly pack where the CI imported it, else LowPoly.cs's,
-// and a thunderstorm over the airport), and exports the Xcode project to unity/builds/xcode (or
+// and a thunderstorm over the airport with fair-weather cumulus round it;
+// round C: HDR with bloom and a light grade, the sun's shadows, the
+// airport's materials), and exports the Xcode project to unity/builds/xcode (or
 // SPIKE_OUT), with the Data folder in UnityFramework and NativeCallProxy.h
 // public, as @dolami-inc/react-native-expo-unity needs. Everything it makes
 // lies in Assets/Generated, Assets/Resources, Assets/Scenes and
@@ -66,21 +68,25 @@ public static class SpikeBuild
         AssetDatabase.Refresh();
     }
 
-    // URP, as a phone would have it: no HDR, no shadows, 4× MSAA.
+    // URP for phones, 4× MSAA; round C (9 Dec 2026, "pro looking"): HDR,
+    // so the lights glow through the bloom, and the sun's soft shadows to
+    // 2.5 km in two cascades.
     static bool Pipeline()
     {
         try
         {
             var data = ScriptableObject.CreateInstance<UniversalRendererData>();
             AssetDatabase.CreateAsset(data, "Assets/Settings/WindshieldRenderer.asset");
+            PostProcessing(data);
             var asset = UniversalRenderPipelineAsset.Create(data);
-            asset.supportsHDR = false;
+            asset.supportsHDR = true;
             asset.msaaSampleCount = 4;
             asset.renderScale = 1f;
-            asset.shadowDistance = 0f;
+            asset.shadowDistance = 2500f;
             asset.supportsCameraDepthTexture = false;
             asset.supportsCameraOpaqueTexture = false;
             AssetDatabase.CreateAsset(asset, "Assets/Settings/WindshieldURP.asset");
+            Shadows(asset);
             GraphicsSettings.defaultRenderPipeline = asset;
             for (int i = 0; i < QualitySettings.names.Length; i++)
             {
@@ -112,6 +118,50 @@ public static class SpikeBuild
             GraphicsSettings.defaultRenderPipeline = null;
             return false;
         }
+    }
+
+    // The renderer's post-processing resources, where this URP keeps them on
+    // the renderer and has not filled them in itself.
+    static void PostProcessing(UniversalRendererData data)
+    {
+        var so = new SerializedObject(data);
+        var field = so.FindProperty("postProcessData");
+        if (field == null)
+        {
+            Debug.Log("[SpikeBuild] post-processing: no postProcessData on the renderer (this URP's own)");
+            return;
+        }
+        if (field.objectReferenceValue == null)
+        {
+            var pp = AssetDatabase.LoadAssetAtPath<ScriptableObject>("Packages/com.unity.render-pipelines.universal/Runtime/Data/PostProcessData.asset");
+            if (pp != null)
+            {
+                field.objectReferenceValue = pp;
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
+        }
+        Debug.Log("[SpikeBuild] post-processing data: " + (field.objectReferenceValue != null ? field.objectReferenceValue.name : "none"));
+    }
+
+    // The main light's shadows, by the asset's serialized names (some have
+    // no public setter): 2048 px, soft, two cascades split at a fifth.
+    static void Shadows(UniversalRenderPipelineAsset asset)
+    {
+        var so = new SerializedObject(asset);
+        void Set(string name, Action<SerializedProperty> set)
+        {
+            var p = so.FindProperty(name);
+            if (p == null) { Debug.LogWarning("[SpikeBuild] no " + name + " on the URP asset"); return; }
+            set(p);
+        }
+        Set("m_MainLightShadowsSupported", p => p.boolValue = true);
+        Set("m_MainLightShadowmapResolution", p => p.intValue = 2048);
+        Set("m_ShadowCascadeCount", p => p.intValue = 2);
+        Set("m_Cascade2Split", p => p.floatValue = 0.2f);
+        Set("m_SoftShadowsSupported", p => p.boolValue = true);
+        so.ApplyModifiedPropertiesWithoutUndo();
+        EditorUtility.SetDirty(asset);
+        Debug.Log($"[SpikeBuild] shadows: {asset.shadowDistance} m, {asset.shadowCascadeCount} cascades, main light {asset.supportsMainLightShadows}");
     }
 
     // ---- Textures and materials ----
@@ -200,6 +250,11 @@ public static class SpikeBuild
         return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
     }
 
+    // How much brighter than white the lights are, in sRGB (Unity turns a
+    // material's colour into linear light: 1.65 becomes about 3).
+    const float Glow = 1.65f;
+    static Color Hdr(Color c, float k) => new Color(c.r * k, c.g * k, c.b * k, 1f);
+
     static Material Save(string folder, string name, Shader shader, Color color, Texture2D tex = null, bool instanced = false)
     {
         var m = new Material(shader) { name = name, color = color, enableInstancing = instanced };
@@ -230,16 +285,37 @@ public static class SpikeBuild
         Save(Mats, "Ground", lit, Color.white, grass);
         Save(Mats, "Asphalt", lit, Color.white, asphalt);
         Save(Mats, "Marking", lit, new Color(0.88f, 0.88f, 0.86f));
-        Save(Mats, "LightWhite", unlit, new Color(1f, 0.97f, 0.86f));
-        Save(Mats, "LightGreen", unlit, new Color(0.3f, 1f, 0.45f));
-        Save(Mats, "LightRed", unlit, new Color(1f, 0.18f, 0.12f));
-        Save(Mats, "PapiRed", unlit, new Color(1f, 0.12f, 0.08f));
+        // The lights brighter than white (about 3 in linear light, the bloom
+        // taking what is over 1.1), the strobe brighter still.
+        Save(Mats, "LightWhite", unlit, Hdr(new Color(1f, 0.97f, 0.86f), Glow));
+        Save(Mats, "LightGreen", unlit, Hdr(new Color(0.3f, 1f, 0.45f), Glow));
+        Save(Mats, "LightRed", unlit, Hdr(new Color(1f, 0.18f, 0.12f), Glow));
+        Save(Mats, "PapiRed", unlit, Hdr(new Color(1f, 0.12f, 0.08f), Glow));
+        Save(Mats, "Strobe", unlit, Hdr(Color.white, 2.2f));
+        // The airport's (Airport.cs).
+        var concrete = Painted("Concrete", 256, (u, v) =>
+        {
+            float n = Tile(u, v, 8f, 41f) * 0.5f + Tile(u, v, 40f, 7f) * 0.5f;
+            float g = Mathf.Lerp(0.5f, 0.62f, n);
+            // Slabs 5 m square: the texture spans 20 m.
+            float ju = Mathf.Abs(u * 4f - Mathf.Round(u * 4f)), jv = Mathf.Abs(v * 4f - Mathf.Round(v * 4f));
+            if (Mathf.Min(ju, jv) < 0.012f) g *= 0.8f;
+            return new Color(g, g * 0.99f, g * 0.96f);
+        });
+        Save(Mats, "Concrete", lit, Color.white, concrete);
+        Save(Mats, "TaxiLine", lit, new Color(0.95f, 0.74f, 0.1f));
+        Save(Mats, "Wall", lit, new Color(0.86f, 0.85f, 0.81f));
+        Save(Mats, "Glass", lit, new Color(0.15f, 0.21f, 0.27f));
+        Save(Mats, "Roof", lit, new Color(0.42f, 0.44f, 0.46f));
+        Save(Mats, "JetWhite", lit, new Color(0.95f, 0.95f, 0.96f));
+        Save(Mats, "JetTail", lit, new Color(0.02f, 0.42f, 0.72f));
+        Save(Mats, "JetGrey", lit, new Color(0.55f, 0.56f, 0.58f));
         rock = Painted("Rock", 256, (u, v) =>
         {
             float n = Tile(u, v, 8f, 21f) * 0.55f + Tile(u, v, 40f, 2f) * 0.45f;
             return Color.Lerp(new Color(0.36f, 0.34f, 0.31f), new Color(0.56f, 0.53f, 0.48f), n);
         }, true);
-        Save(Mats, "PapiWhite", unlit, Color.white);
+        Save(Mats, "PapiWhite", unlit, Hdr(Color.white, Glow));
         Save(Mats, "CloudBelow", unlit, new Color(0.56f, 0.59f, 0.63f));
         Save(Mats, "CloudTop", unlit, new Color(0.93f, 0.94f, 0.96f));
         var sky = new Material(Shader.Find("Skybox/Panoramic")) { name = "Sky" };
@@ -276,15 +352,51 @@ public static class SpikeBuild
         cam.clearFlags = CameraClearFlags.Skybox;
         cam.nearClipPlane = 0.3f;
         cam.farClipPlane = 60000f;
+        cam.allowHDR = true;
+        var camData = camGo.GetComponent<UniversalAdditionalCameraData>();
+        if (camData == null) camData = camGo.AddComponent<UniversalAdditionalCameraData>();
+        camData.renderPostProcessing = true;
+        camData.renderShadows = true;
+        PostVolume();
         var sun = new GameObject("Sun").AddComponent<Light>();
         sun.type = LightType.Directional;
         sun.intensity = 1.15f;
         sun.color = new Color(1f, 0.96f, 0.9f);
-        sun.shadows = LightShadows.None;
+        sun.shadows = LightShadows.Soft;
+        sun.shadowStrength = 0.7f;
         sun.transform.rotation = Quaternion.Euler(48f, 140f, 0f);
         RenderSettings.sun = sun;
         new GameObject("Windshield").AddComponent<Windshield>();
         EditorSceneManager.SaveScene(scene, RunwayScene);
+    }
+
+    // The look (round C): the bloom on what is brighter than white (the
+    // lights), a touch more contrast and colour, a light vignette.
+    static void PostVolume()
+    {
+        var profile = ScriptableObject.CreateInstance<VolumeProfile>();
+        AssetDatabase.CreateAsset(profile, Gen + "/Look.asset");
+        var bloom = profile.Add<Bloom>(true);
+        bloom.threshold.Override(1.1f);
+        bloom.intensity.Override(0.8f);
+        bloom.scatter.Override(0.6f);
+        var grade = profile.Add<ColorAdjustments>(true);
+        grade.contrast.Override(10f);
+        grade.saturation.Override(12f);
+        var vignette = profile.Add<Vignette>(true);
+        vignette.intensity.Override(0.18f);
+        vignette.smoothness.Override(0.45f);
+        foreach (var c in profile.components)
+        {
+            c.hideFlags = HideFlags.HideInInspector | HideFlags.HideInHierarchy;
+            AssetDatabase.AddObjectToAsset(c, profile);
+        }
+        EditorUtility.SetDirty(profile);
+        AssetDatabase.SaveAssets();
+        var volume = new GameObject("Look").AddComponent<Volume>();
+        volume.isGlobal = true;
+        volume.priority = 1f;
+        volume.sharedProfile = profile;
     }
 
     static void Nature(bool urp, Shader lit)
@@ -358,6 +470,16 @@ public static class SpikeBuild
         stormRenderer.sharedMaterials = new[] { stormBase, stormHigh };
         stormRenderer.shadowCastingMode = ShadowCastingMode.Off;
         stormRenderer.receiveShadows = false;
+
+        // Fair-weather cumulus round it (LowPoly.Cumulus), lit by the sun.
+        var cumulusMesh = LowPoly.Cumulus();
+        AssetDatabase.CreateAsset(cumulusMesh, Gen + "/Meshes/Cumulus.asset");
+        var cumulus = new GameObject("Cumulus");
+        cumulus.AddComponent<MeshFilter>().sharedMesh = cumulusMesh;
+        var cumulusRenderer = cumulus.AddComponent<MeshRenderer>();
+        cumulusRenderer.sharedMaterial = Save(Gen + "/Materials", "Cumulus", lit, new Color(0.97f, 0.97f, 0.99f));
+        cumulusRenderer.shadowCastingMode = ShadowCastingMode.Off;
+        cumulusRenderer.receiveShadows = false;
 
         var set = ScatterKinds(lit);
         AssetDatabase.CreateAsset(set, Gen + "/ScatterSet.asset");
