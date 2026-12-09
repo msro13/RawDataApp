@@ -413,8 +413,9 @@ function apronVehicles(stands: number[], r: number, list: Thing[]) {
 // ---- The airport's small things ----
 
 // The PAPI's boxes, the glideslope's mast, the localizer's aerial, the
-// holding points' signs, the windsock's pole and the radar's tower: one
-// mesh, coloured through its vertices.
+// holding points' signs (`connectors`: none in Home's still, which has its
+// own, airport.ts), the windsock's pole and the radar's tower: one mesh,
+// coloured through its vertices.
 function details(connectors: number[]): BufferGeometry {
   const parts: BufferGeometry[] = [];
   const add = (g: BufferGeometry, colour: string) => parts.push(coloured(g, colour));
@@ -505,10 +506,17 @@ export type Surroundings = { group: Group; radar: Object3D; windsock: Windsock }
 
 // The land round the airport and the airport's small things; `stands` the
 // stands with an aircraft, `standR` how far right of the centreline they
-// are; `connectors` the taxiways onto the runway.
+// are; `connectors` the taxiways onto the runway, `holdingSigns` whether
+// their signs are these (Home's still has its own).
 export function surroundings(
   courseRad: number,
-  { asphalt, stands, standR, connectors }: { asphalt: Texture; stands: number[]; standR: number; connectors: number[] }
+  {
+    asphalt,
+    stands,
+    standR,
+    connectors,
+    holdingSigns = true,
+  }: { asphalt: Texture; stands: number[]; standR: number; connectors: number[]; holdingSigns?: boolean }
 ): Surroundings {
   const group = new Group();
 
@@ -534,7 +542,7 @@ export function surroundings(
   group.add(instanced(unitBox(), houses));
   group.add(instanced(roofPrism(), houses.map((h) => ({ ...h, colour: pick(ROOFS, rand()) })), true));
 
-  group.add(standing(new Mesh(details(connectors), new MeshLambertMaterial({ vertexColors: true }))));
+  group.add(standing(new Mesh(details(holdingSigns ? connectors : []), new MeshLambertMaterial({ vertexColors: true }))));
   const sock = windsock(courseRad);
   group.add(sock.pivot);
   const radar = radarAerial();

@@ -282,6 +282,7 @@ export const OUTSIDE = {
   lightWhite: "#fff6dc",
   lightGreen: "#5cff7c",
   lightRed: "#ff3b2f",
+  lightBlue: "#5b8cff", // a taxiway's edge lights (the 3D view's)
   frame: "#2a3138", // the glareshield's edge along the foot of the view
 };
 
