@@ -6,7 +6,9 @@
 // the terminal with a glass front and jet bridges, airliners at the stands
 // (two of them wide bodies), the tower, the landside's offices and car park,
 // a fuel farm, and east of the runway two hangars with a cargo apron and its
-// freighter. Each material is one mesh: about a dozen draw calls in all.
+// freighter; round 2, the taxiway's blue edge lights, the blast pad's
+// chevrons, the apron's floodlight masts and a turning radar. Each material
+// is one mesh: about a dozen draw calls in all.
 using System;
 using UnityEngine;
 
@@ -34,6 +36,8 @@ public static class Airport
         var jetWhite = new MeshBuilder();
         var jetTail = new MeshBuilder();
         var jetGrey = new MeshBuilder();
+        var blue = new MeshBuilder();
+        var radar = new MeshBuilder();
 
         // The parallel taxiway and its links to the runway.
         taxi.Quad(new Vector3(TaxiX - TaxiHalf, 0.015f, -60f), new Vector3(TaxiX + TaxiHalf, 0.015f, 3060f), 10f);
@@ -43,6 +47,28 @@ public static class Airport
             taxi.Quad(new Vector3(TaxiX + TaxiHalf, 0.017f, z - TaxiHalf), new Vector3(-halfWidth, 0.017f, z + TaxiHalf), 10f);
             yellow.Quad(new Vector3(TaxiX + TaxiHalf, 0.03f, z - 0.4f), new Vector3(-halfWidth - 6f, 0.03f, z + 0.4f), 0f);
         }
+
+        // The taxiway's blue edge lights, every 60 m (none across its links'
+        // mouths, none on the apron's side along the apron), and along its links.
+        var edge = new Vector3(0.5f, 0.45f, 0.5f);
+        float[] links = { -30f, 700f, 1500f, 2300f, 3030f };
+        for (float z = -60f; z <= 3060f; z += 60f)
+        {
+            bool atLink = false;
+            foreach (float l in links) atLink |= Mathf.Abs(z - l) < TaxiHalf + 5f;
+            if (!atLink) blue.Box(new Vector3(TaxiX + TaxiHalf + 1.5f, 0.3f, z), edge);
+            if (z < 990f || z > 2010f) blue.Box(new Vector3(TaxiX - TaxiHalf - 1.5f, 0.3f, z), edge);
+        }
+        foreach (float z in links)
+            for (float x = TaxiX + TaxiHalf + 30f; x < -halfWidth - 20f; x += 30f)
+            {
+                blue.Box(new Vector3(x, 0.3f, z - TaxiHalf - 1.5f), edge);
+                blue.Box(new Vector3(x, 0.3f, z + TaxiHalf + 1.5f), edge);
+            }
+
+        // The blast pad's yellow chevrons before the threshold, pointing in.
+        Chevron(yellow, -8f, 40f);
+        Chevron(yellow, -30f, 28f);
 
         // The apron, its stands' lead-in lines, the jet bridges and airliners.
         concrete.Quad(new Vector3(ApronWest, 0.012f, 1000f), new Vector3(TaxiX - TaxiHalf, 0.012f, 2000f), 20f);
@@ -54,6 +80,13 @@ public static class Airport
             wall.Box(new Vector3((TerminalFront + NoseX + 2f) / 2f, 4.6f, z - 4.5f), new Vector3(NoseX + 2f - TerminalFront, 2.8f, 3f));
             jetGrey.Box(new Vector3(NoseX - 1f, 2.2f, z - 4.5f), new Vector3(0.8f, 4.4f, 0.8f));
             Jet(jetWhite, jetTail, jetGrey, new Vector3(NoseX + 19.6f * s, 0f, z), 270f, s);
+        }
+
+        // The apron's floodlight masts.
+        foreach (float z in new[] { 1050f, 1380f, 1620f, 1950f })
+        {
+            jetGrey.Box(new Vector3(ApronWest + 6f, 15f, z), new Vector3(0.8f, 30f, 0.8f));
+            jetGrey.Box(new Vector3(ApronWest + 6.5f, 30.5f, z), new Vector3(1.4f, 1.6f, 5f));
         }
 
         // The terminal: concrete and a glass front, its roof over both.
@@ -87,6 +120,11 @@ public static class Airport
                     (cars.NextDouble() < 0.5 ? jetGrey : cars.NextDouble() < 0.5 ? wall : jetTail)
                         .Box(new Vector3(x, 0.75f, z), new Vector3(4.4f, 1.5f, 1.8f));
 
+        // The approach radar on its tower, west of the terminal, turning.
+        wall.Box(new Vector3(-760f, 9f, 1000f), new Vector3(5f, 18f, 5f));
+        radar.Box(new Vector3(0f, 0f, 0f), new Vector3(13f, 2.2f, 0.6f));
+        radar.Box(new Vector3(0f, -1.6f, 0f), new Vector3(1f, 1.4f, 1f));
+
         // The fuel farm, west of the runway's far end.
         foreach (var at in new[] { new Vector2(-700f, 2600f), new Vector2(-735f, 2600f), new Vector2(-700f, 2635f), new Vector2(-735f, 2635f) })
             wall.Cylinder(new Vector3(at.x, 7f, at.y), 12f, 14f, Quaternion.Euler(-90f, 0f, 0f), 16);
@@ -113,6 +151,20 @@ public static class Airport
         Put("Airliners", jetWhite, "JetWhite", true);
         Put("Airliners' tails", jetTail, "JetTail", true);
         Put("Airliners' engines", jetGrey, "JetGrey", true);
+        Put("Taxiway lights", blue, "LightBlue", false);
+        var antenna = meshObject("Radar", radar.Build(), mat("JetGrey"), runway, true);
+        antenna.transform.localPosition = new Vector3(-760f, 20.4f, 1000f);
+        antenna.AddComponent<Spin>();
+    }
+
+    // A chevron in two yellow bars, its point apexZ m along (negative:
+    // before the threshold), its arms back at 45° to halfSpan m each side.
+    static void Chevron(MeshBuilder b, float apexZ, float halfSpan)
+    {
+        float len = halfSpan * Mathf.Sqrt(2f);
+        float off = halfSpan / 2f;
+        b.Box(new Vector3(off, 0.04f, apexZ - off), new Vector3(len, 0.02f, 2.4f), Quaternion.Euler(0f, 45f, 0f));
+        b.Box(new Vector3(-off, 0.04f, apexZ - off), new Vector3(len, 0.02f, 2.4f), Quaternion.Euler(0f, -45f, 0f));
     }
 
     // A narrow-body airliner about an A320's size (37 m long, 34 m across)

@@ -208,7 +208,7 @@ public static class SpikeBuild
         return (Mathf.PerlinNoise(x + seed, z + seed * 0.7f) + Mathf.PerlinNoise(y + seed * 1.3f, w + seed * 0.3f)) * 0.5f;
     }
 
-    static Texture2D grass, grassMatte, asphalt, rock;
+    static Texture2D grass, grassMatte, asphalt, rock, dryMatte, snow;
 
     static float Smooth(float e0, float e1, float x)
     {
@@ -255,6 +255,17 @@ public static class SpikeBuild
     const float Glow = 1.65f;
     static Color Hdr(Color c, float k) => new Color(c.r * k, c.g * k, c.b * k, 1f);
 
+    // Simple Lit's sun glints (its specular colour on): the glass and the
+    // airliners' paint.
+    static void Shiny(Material m, float smoothness)
+    {
+        m.EnableKeyword("_SPECULAR_COLOR");
+        if (m.HasProperty("_SpecColor")) m.SetColor("_SpecColor", new Color(0.55f, 0.55f, 0.55f));
+        if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", smoothness);
+        if (m.HasProperty("_SpecularHighlights")) m.SetFloat("_SpecularHighlights", 1f);
+        EditorUtility.SetDirty(m);
+    }
+
     static Material Save(string folder, string name, Shader shader, Color color, Texture2D tex = null, bool instanced = false)
     {
         var m = new Material(shader) { name = name, color = color, enableInstancing = instanced };
@@ -292,6 +303,17 @@ public static class SpikeBuild
         Save(Mats, "LightRed", unlit, Hdr(new Color(1f, 0.18f, 0.12f), Glow));
         Save(Mats, "PapiRed", unlit, Hdr(new Color(1f, 0.12f, 0.08f), Glow));
         Save(Mats, "Strobe", unlit, Hdr(Color.white, 2.2f));
+        Save(Mats, "LightBlue", unlit, Hdr(new Color(0.2f, 0.45f, 1f), Glow));
+        // The tyres' rubber: dark smudges fading to the asphalt at the sides
+        // (the texture spans the 24 m across once).
+        var rubber = Painted("Rubber", 256, (u, v) =>
+        {
+            float dark = Mathf.Lerp(0.08f, 0.17f, Tile(u, v, 14f, 23f) * 0.6f + Tile(u, v, 60f, 5f) * 0.4f);
+            float fade = Mathf.Pow(Mathf.Sin(Mathf.PI * u), 1.5f) * 0.85f;
+            float g = Mathf.Lerp(0.215f, dark, fade);
+            return new Color(g, g, g * 1.04f);
+        });
+        Save(Mats, "Rubber", lit, Color.white, rubber);
         // The airport's (Airport.cs).
         var concrete = Painted("Concrete", 256, (u, v) =>
         {
@@ -305,10 +327,10 @@ public static class SpikeBuild
         Save(Mats, "Concrete", lit, Color.white, concrete);
         Save(Mats, "TaxiLine", lit, new Color(0.95f, 0.74f, 0.1f));
         Save(Mats, "Wall", lit, new Color(0.86f, 0.85f, 0.81f));
-        Save(Mats, "Glass", lit, new Color(0.15f, 0.21f, 0.27f));
+        Shiny(Save(Mats, "Glass", lit, new Color(0.15f, 0.21f, 0.27f)), 0.75f);
         Save(Mats, "Roof", lit, new Color(0.42f, 0.44f, 0.46f));
-        Save(Mats, "JetWhite", lit, new Color(0.95f, 0.95f, 0.96f));
-        Save(Mats, "JetTail", lit, new Color(0.02f, 0.42f, 0.72f));
+        Shiny(Save(Mats, "JetWhite", lit, new Color(0.95f, 0.95f, 0.96f)), 0.6f);
+        Shiny(Save(Mats, "JetTail", lit, new Color(0.02f, 0.42f, 0.72f)), 0.6f);
         Save(Mats, "JetGrey", lit, new Color(0.55f, 0.56f, 0.58f));
         rock = Painted("Rock", 256, (u, v) =>
         {
@@ -316,6 +338,17 @@ public static class SpikeBuild
             return Color.Lerp(new Color(0.36f, 0.34f, 0.31f), new Color(0.56f, 0.53f, 0.48f), n);
         }, true);
         Save(Mats, "PapiWhite", unlit, Hdr(Color.white, Glow));
+        // Round 2's terrain layers: drier grass in patches, snow on the peaks.
+        dryMatte = Painted("DryGrass", 256, (u, v) =>
+        {
+            float n = Tile(u, v, 7f, 13f) * 0.6f + Tile(u, v, 30f, 29f) * 0.4f;
+            return Color.Lerp(new Color(0.34f, 0.36f, 0.19f), new Color(0.5f, 0.48f, 0.28f), n);
+        }, true);
+        snow = Painted("Snow", 256, (u, v) =>
+        {
+            float n = Tile(u, v, 9f, 31f) * 0.5f + Tile(u, v, 36f, 3f) * 0.5f;
+            return Color.Lerp(new Color(0.8f, 0.84f, 0.9f), new Color(0.96f, 0.97f, 1f), n);
+        }, true);
         Save(Mats, "CloudBelow", unlit, new Color(0.56f, 0.59f, 0.63f));
         Save(Mats, "CloudTop", unlit, new Color(0.93f, 0.94f, 0.96f));
         var sky = new Material(Shader.Find("Skybox/Panoramic")) { name = "Sky" };
@@ -425,19 +458,31 @@ public static class SpikeBuild
         AssetDatabase.CreateAsset(layer, Gen + "/Grass.terrainlayer");
         var rockLayer = new TerrainLayer { diffuseTexture = rock, tileSize = new Vector2(60f, 60f), smoothness = 0f, metallic = 0f };
         AssetDatabase.CreateAsset(rockLayer, Gen + "/Rock.terrainlayer");
-        td.terrainLayers = new[] { layer, rockLayer };
-        // Rock up the mountains and on their steep sides, grass below.
+        var dryLayer = new TerrainLayer { diffuseTexture = dryMatte, tileSize = new Vector2(26f, 26f), smoothness = 0f, metallic = 0f };
+        AssetDatabase.CreateAsset(dryLayer, Gen + "/DryGrass.terrainlayer");
+        var snowLayer = new TerrainLayer { diffuseTexture = snow, tileSize = new Vector2(40f, 40f), smoothness = 0f, metallic = 0f };
+        AssetDatabase.CreateAsset(snowLayer, Gen + "/Snow.terrainlayer");
+        td.terrainLayers = new[] { layer, rockLayer, dryLayer, snowLayer };
+        // Rock up the mountains and on their steep sides, snow on the peaks
+        // where it can lie, grass below in patches of drier grass (so the
+        // plain does not show its tiles).
         const int amRes = 512;
         td.alphamapResolution = amRes;
-        var alpha = new float[amRes, amRes, 2];
+        var alpha = new float[amRes, amRes, 4];
         for (int j = 0; j < amRes; j++)
             for (int i = 0; i < amRes; i++)
             {
                 float u = (i + 0.5f) / amRes, v = (j + 0.5f) / amRes;
                 float h = td.GetInterpolatedHeight(u, v);
-                float r = Mathf.Max(Smooth(550f, 1100f, h), Smooth(26f, 40f, td.GetSteepness(u, v)) * Smooth(150f, 400f, h));
-                alpha[j, i, 0] = 1f - r;
+                float steep = td.GetSteepness(u, v);
+                float snowy = Smooth(1350f, 1600f, h) * (1f - Smooth(34f, 48f, steep));
+                float r = Mathf.Max(Smooth(550f, 1100f, h), Smooth(26f, 40f, steep) * Smooth(150f, 400f, h)) * (1f - snowy);
+                float g = 1f - snowy - r;
+                float dry = 0.8f * Smooth(0.42f, 0.68f, Mathf.PerlinNoise(u * size / 700f + 3.7f, v * size / 700f + 8.1f));
+                alpha[j, i, 0] = g * (1f - dry);
                 alpha[j, i, 1] = r;
+                alpha[j, i, 2] = g * dry;
+                alpha[j, i, 3] = snowy;
             }
         td.SetAlphamaps(0, 0, alpha);
         AssetDatabase.CreateAsset(td, Gen + "/NatureTerrain.asset");
