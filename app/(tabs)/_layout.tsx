@@ -1,6 +1,15 @@
+import { Platform } from "react-native";
 import { NativeTabs } from "expo-router/unstable-native-tabs";
 
 import { HOME } from "@/components/flightgame/theme";
+import FloatingTabs from "@/components/tabs/FloatingTabs";
+import { drawsTabPill } from "@/components/tabs/pill";
+
+// An iPad draws the app's own pill, floating at the bottom as an iPhone's
+// tab bar does on iOS 26 (9 Dec 2026, the user, on a screenshot of Home on
+// an iPad running iPadOS 16: the system's bar lay flat across the foot,
+// over the cards; iPadOS 18 and 26 put it at the top).
+const PILL = drawsTabPill(Platform.OS, Platform.OS === "ios" && Platform.isPad);
 
 // The dashboard's bottom menu (decided 13 Nov 2026, the user: Home,
 // Logbook (the approach route: the approaches, the Challenge and the memory
@@ -10,6 +19,7 @@ import { HOME } from "@/components/flightgame/theme";
 // has its native bar, the web a plain one. The approach setup, the game and
 // Task Sharing open over the tabs, full screen.
 export default function TabsLayout() {
+  if (PILL) return <FloatingTabs />;
   return (
     <NativeTabs tintColor={HOME.accent} minimizeBehavior="onScrollDown">
       <NativeTabs.Trigger name="home">

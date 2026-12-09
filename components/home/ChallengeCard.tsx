@@ -5,6 +5,9 @@
 // one tap and the Ranking beside it. The figures come from
 // ranking.ts, challengeFigures. `fill`: as tall as the approach card beside
 // it on an iPad (columns.ts), its buttons at its foot.
+// Its name, Buttery Touchdowns, on THE CHALLENGE's line where the card is
+// wide enough (an iPad's), else under it; and only "Wind calm. No
+// excuses." under them (9 Dec 2026, the user, on a screenshot of Home).
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 
@@ -27,9 +30,11 @@ export default function ChallengeCard({
 }) {
   return (
     <View style={[styles.card, gradientOf(LOOK), fill && styles.fill]}>
-      <Text style={styles.kicker}>THE CHALLENGE</Text>
-      <Text style={styles.title}>The Smoothest Landing</Text>
-      <Text style={styles.detail}>You start at 400 ft, stable, wind calm. No excuses.</Text>
+      <View style={styles.heading}>
+        <Text style={styles.kicker}>THE CHALLENGE</Text>
+        <Text style={styles.title}>Buttery Touchdowns</Text>
+      </View>
+      <Text style={styles.detail}>Wind calm. No excuses.</Text>
       <View style={styles.figures}>
         {figures.map((f) => (
           <View key={f.label} style={styles.figure} accessible accessibilityLabel={`${f.label}: ${f.value === "–" ? "none yet" : f.value}`}>
@@ -58,6 +63,13 @@ const styles = StyleSheet.create({
     padding: SPACING.lg + 4,
     gap: 4,
   },
+  // The two words on one line where they fit, sharing a baseline.
+  heading: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "baseline",
+    columnGap: SPACING.md,
+  },
   kicker: {
     color: LOOK.text,
     fontSize: 15,
@@ -68,7 +80,6 @@ const styles = StyleSheet.create({
     color: LOOK.text,
     fontSize: 24,
     fontWeight: "700",
-    marginTop: 2,
   },
   detail: {
     color: LOOK.text2,
