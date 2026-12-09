@@ -131,7 +131,8 @@ export const RUNWAY_QUADS: [a0: number, a1: number, r0: number, r1: number, kind
 // The lights: the approach lights (a barrette of five every 30 m out to
 // 900 m, a crossbar at 300 m), the green threshold lights, the white edge
 // lights every 60 m. (The PAPI's colours change: drawScene adds it.)
-export type LightColour = "white" | "green" | "red";
+// Blue: the taxiways' edges (the 3D view's made-up airport only).
+export type LightColour = "white" | "green" | "red" | "blue";
 export type Light = [a: number, r: number, colour: LightColour];
 export const LIGHTS: Light[] = (() => {
   const l: Light[] = [];
@@ -540,7 +541,7 @@ function paintScene(
   // cloud, where they are what the pilot sees first. Squares a few pixels
   // across, batched by colour and brightness.
   const glow = 0.4 * clamp(1 - vis / 3000, 0, 1);
-  const dots: Record<LightColour, number[][]> = { white: [], green: [], red: [] }; // [x, y, rad] by brightness
+  const dots: Record<LightColour, number[][]> = { white: [], green: [], red: [], blue: [] }; // [x, y, rad] by brightness
   for (const [a, r, colour] of [...LIGHTS, ...papi]) {
     const v = at(a, r, 0.4);
     if (v.x < NEAR_M) continue;
@@ -551,8 +552,8 @@ function paintScene(
     if (level === 0) continue;
     (dots[colour][level] ??= []).push(p.x, p.y, clamp((f * 0.22) / d, 0.5, 2.2));
   }
-  const lightFill: Record<LightColour, string> = { white: C.lightWhite, green: C.lightGreen, red: C.lightRed };
-  for (const colour of ["white", "green", "red"] as LightColour[]) {
+  const lightFill: Record<LightColour, string> = { white: C.lightWhite, green: C.lightGreen, red: C.lightRed, blue: C.lightBlue };
+  for (const colour of ["white", "green", "red", "blue"] as LightColour[]) {
     ctx.fillStyle = lightFill[colour];
     dots[colour].forEach((xs, level) => {
       if (!xs) return;

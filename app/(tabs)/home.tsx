@@ -34,14 +34,15 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
 // with the pilot's best, their place on the ranking and its Fly button
 // (28 Nov 2026, the user: the game that brings pilots in, the easiest
 // choice), then the next approach drawn on its card and flown in one tap,
-// the Task Sharing quiz beside Statistics, Flight phases beside the Memory
+// the Task Sharing quiz beside Statistics, Tasksharing (the flight phases;
+// renamed 9 Dec 2026, the user) beside the Memory
 // items drills (the failures, 18 Nov 2026), then the procedures and the
 // feedback.
 // A sheet over the airport, dragged between two heights, its cards in
 // Flighty's colours (18 Nov 2026, the user); low, the Challenge in one
 // line with its Fly button (28 Nov 2026, the user). On an iPad the
-// Challenge and the approach side by side, above the tab bar (8 Dec 2026,
-// the user; components/home/columns.ts).
+// Challenge and the approach side by side (8 Dec 2026, the user;
+// components/home/columns.ts).
 export default function HomeTab() {
   const router = useRouter();
   const profile = useTesterProfile();
@@ -115,7 +116,6 @@ export default function HomeTab() {
       }
       low={<ChallengePeek figures={figures} onFly={flyChallenge} />}
       maxWidth={layout.maxWidth}
-      clearTabBar={layout.clearTabBar}
     >
       {two ? (
         <View style={styles.pair}>
@@ -153,7 +153,7 @@ export default function HomeTab() {
         <Tile
           icon="groups"
           look={HOME_CARD.flightPhases}
-          title="Flight phases"
+          title="Tasksharing"
           detail="Who does what, as CM1 and CM2"
           onPress={() => router.push("/tasksharing")}
         />

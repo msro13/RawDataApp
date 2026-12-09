@@ -8,7 +8,8 @@ import Sheet from "@/components/tester/Sheet";
 
 // The procedures' tab (Task Sharing, renamed Procedures on 13 Nov 2026):
 // its screens open over the tabs. One way to each (1 Dec 2026, the user):
-// the flight phases (with how many changes the tester's airline has made
+// the flight phases, called Tasksharing as on Home (9 Dec 2026, the user)
+// (with how many changes the tester's airline has made
 // to the Airbus default, edited there), the quiz; Progress is on Home and
 // the phases' page.
 export default function ProceduresTab() {
@@ -19,7 +20,7 @@ export default function ProceduresTab() {
     <Sheet title="Procedures">
       <ActionCard
         icon="groups"
-        title="Flight phases"
+        title="Tasksharing"
         detail={`${phases.length} phases: who does what, as CM1 and CM2 · ${
           changes ? `${changes} change${changes === 1 ? "" : "s"} for your airline` : "edit any phase to match your airline"
         }`}

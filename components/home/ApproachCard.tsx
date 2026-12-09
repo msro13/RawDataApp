@@ -34,7 +34,7 @@ export default function ApproachCard({
   const c = saved ?? DEFAULT_CHOICES;
   return (
     <View style={[styles.card, gradientOf(HOME_CARD.approach), fill && styles.fill]}>
-      <Text style={styles.title}>Create your approach</Text>
+      <Text style={styles.title}>Customised approach</Text>
       <Text style={styles.detail}>Distance, interception angle, wind, turbulence…</Text>
       {saved && last ? (
         <View style={styles.last} accessible accessibilityLabel={`Last time: ${last.text}`}>

@@ -10,13 +10,12 @@ import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-n
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { HOME, SPACING } from "@/components/flightgame/theme";
+import { TAB_BAR_ROOM } from "@/components/tabs/pill";
 import { useHydrated } from "@/components/ui/useHydrated";
 
-const TAB_BAR_ROOM = 110; // under the last card: the Liquid Glass tab bar floats there
-// The web's floating tab bar (app/(tabs)/_layout.web.tsx): 20 pt up from
-// the foot, 66 pt high. iOS counts its own tab bar in the safe area's
-// bottom inset; the web's is drawn over the page.
-export const WEB_TAB_BAR = 86;
+// Under the last card the tab bar floats: an iPhone counts its own in the
+// safe area's bottom inset; the app's pill (the web's and an iPad's,
+// components/tabs) is drawn over the page, within TAB_BAR_ROOM.
 
 export default function Sheet({
   title,

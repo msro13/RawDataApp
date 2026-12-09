@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { homeLayout, WIDE_MAX_WIDTH } from "../home/columns";
+import { drawsTabPill, TAB_BAR_ROOM, tabPillRoom } from "../tabs/pill";
 import { DETENTS, detentTops, OPENS, rubberBand, snapIndex } from "../home/detents";
 import { glideslopeFt, INTERCEPT_NM, PAD, profileFt, profileView, RANGE_NM } from "../home/profileView";
 import { gameStartPlan } from "../../sim/headless/scenarios";
@@ -168,7 +169,6 @@ describe("Home on an iPad", () => {
     ]) {
       const l = homeLayout("ios", w, h);
       assert.equal(l.columns, 2, `${w}×${h}`);
-      assert.equal(l.clearTabBar, true);
       assert.equal(l.maxWidth, WIDE_MAX_WIDTH);
     }
   });
@@ -180,18 +180,41 @@ describe("Home on an iPad", () => {
       [440, 956], // the largest
       [956, 440],
     ]) {
-      assert.deepEqual(homeLayout("ios", w, h), { columns: 1, clearTabBar: false }, `${w}×${h}`);
+      assert.deepEqual(homeLayout("ios", w, h), { columns: 1 }, `${w}×${h}`);
     }
   });
 
-  it("keeps one column in a narrow iPad window, still above the tab bar", () => {
-    assert.deepEqual(homeLayout("ios", 678, 1024), { columns: 1, clearTabBar: true }); // Split View, half
-    assert.equal(homeLayout("ios", 375, 1366).clearTabBar, false); // a third: a phone's
+  it("keeps one column in a narrow iPad window", () => {
+    assert.deepEqual(homeLayout("ios", 678, 1024), { columns: 1 }); // Split View, half
+    assert.deepEqual(homeLayout("ios", 375, 1366), { columns: 1 }); // a third: a phone's
   });
 
   it("leaves Android and the web as they were, unless the web asks for the iPad's (ipad=1)", () => {
     assert.equal(homeLayout("android", 1280, 800).columns, 1);
     assert.equal(homeLayout("web", 1440, 900).columns, 1);
     assert.equal(homeLayout("web", 1024, 1366, true).columns, 2);
+  });
+});
+
+// The tab bar on an iPad (components/tabs; 9 Dec 2026, the user, on a
+// screenshot of Home on an iPad on iPadOS 16: "like it shows up on an
+// iPhone"): the app's floating pill, as on the web; an iPhone and Android
+// keep the system's bar.
+describe("The floating tab bar", () => {
+  it("is drawn by the app on an iPad and the web only", () => {
+    assert.equal(drawsTabPill("ios", true), true);
+    assert.equal(drawsTabPill("web", false), true);
+    assert.equal(drawsTabPill("ios", false), false);
+    assert.equal(drawsTabPill("android", false), false);
+  });
+
+  it("takes the web's 86 pt at the foot, more over a home indicator's inset", () => {
+    assert.equal(tabPillRoom(0), 86); // an iPad with a home button, the web
+    assert.equal(tabPillRoom(20), 86); // an iPad with Face ID: the pill over the indicator, as on an iPhone
+    assert.equal(tabPillRoom(34), 100);
+  });
+
+  it("leaves the pages' room under their last card", () => {
+    for (const inset of [0, 20]) assert.ok(tabPillRoom(inset) + 12 <= inset + TAB_BAR_ROOM, `${inset}`);
   });
 });

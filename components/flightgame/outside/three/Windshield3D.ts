@@ -35,6 +35,7 @@ import {
 import {
   abs,
   dot,
+  float,
   length,
   max,
   mix,
@@ -44,9 +45,11 @@ import {
   positionView,
   positionWorld,
   pow,
+  sin,
   smoothstep,
   sRGBTransferEOTF,
   sRGBTransferOETF,
+  step,
   texture,
   uniform,
   vec2,
@@ -64,7 +67,7 @@ import { newCamera, onRunway, placeCamera } from "./camera";
 import { LightPoints, lightUniforms } from "./lights";
 import { hillsGeometry, RADAR_TURN_MS, type Windsock } from "./surroundings";
 import { Terrain3D, type TerrainSource } from "./terrain";
-import { cloudTexture, grassTexture, landTexture } from "./textures";
+import { cloudTexture, grassTexture, landTexture, stillGrassTexture } from "./textures";
 
 const D2R = Math.PI / 180;
 
@@ -86,6 +89,10 @@ export type Windshield3DOptions = {
   terrain?: TerrainSource;
   runwayEnds?: [string, string];
   forceWebGL?: boolean; // WebGL 2 even where WebGPU is had (a test)
+  // The picture behind Home (scripts/backdrop): the airport in more detail
+  // and the airfield's grass mown in stripes, never in the game (9 Dec
+  // 2026, the user).
+  still?: boolean;
   onLost?: () => void; // the GPU device was lost: the 2D scene instead
 };
 
@@ -159,7 +166,7 @@ export class Windshield3D {
 
   private constructor(
     canvas: HTMLCanvasElement,
-    { ils = GAME_ILS, terrain, runwayEnds = GAME_RUNWAY_ENDS, forceWebGL = false, onLost }: Windshield3DOptions = {}
+    { ils = GAME_ILS, terrain, runwayEnds = GAME_RUNWAY_ENDS, forceWebGL = false, onLost, still = false }: Windshield3DOptions = {}
   ) {
     this.ils = ils;
     this.onLost = onLost;
@@ -216,7 +223,7 @@ export class Windshield3D {
 
     // The land: one plane under the eye, to the horizon; its grass and its
     // fields placed by where they are, so it can follow the eye.
-    const grass = grassTexture();
+    const grass = still ? stillGrassTexture() : grassTexture();
     const land = landTexture();
     this.textures.push(grass, land);
     const dn = Math.cos(ils.runwayCourseRad);
@@ -229,7 +236,10 @@ export class Windshield3D {
     const dx = max(max(along.negate().sub(1200), along.sub(RWY_LEN + 700)), 0);
     const dz = max(abs(across).sub(750), 0);
     const k = smoothstep(0, 900, length(vec2(dx, dz)));
-    const landColour = g.mul(mix(vec3(1), fields, k));
+    // The still's airfield mown in stripes 12 m wide along the runway,
+    // fading out with the airfield.
+    const mown = still ? mix(float(1.045), float(0.955), step(0, sin(across.mul(Math.PI / 12)))).mul(k.oneMinus()).add(k) : float(1);
+    const landColour = g.mul(mix(vec3(1), fields, k)).mul(mown);
     const groundMat = new MeshLambertNodeMaterial({ depthTest: false });
     groundMat.colorNode = landColour;
     // In pieces: a GPU can drop a single triangle this large as it clips it.
@@ -265,7 +275,7 @@ export class Windshield3D {
 
     // The airport: with the real ground, only the runway (the rest is in
     // the ground's picture).
-    const airport = buildAirport(ils.runwayCourseRad, { generic: !terrain, ends: runwayEnds, site: terrain ? "male" : undefined });
+    const airport = buildAirport(ils.runwayCourseRad, { generic: !terrain, ends: runwayEnds, site: terrain ? "male" : undefined, still });
     airport.group.position.copy(onRunway(0, 0, 0, ils));
     scene.add(airport.group);
     this.radar = airport.radar ?? null;
