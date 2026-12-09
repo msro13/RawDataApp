@@ -17,28 +17,20 @@ import OutsideCanvas from "./OutsideCanvas";
 import { SEND_MS } from "./poseTrack";
 import type { OutsideViewProps } from "./OutsideView.web";
 import { unity } from "./unity/native";
-import { reportViewStats, useSpike } from "./unity/spike";
 import UnityWindshield from "./unity/UnityWindshield";
 
-// The windshield spike: the Three.js view's figures, once a second, and
-// whether Unity had been started by then (it stays in memory, paused, once
-// it has: build 54's Three.js figures, 30 fps, came after it had, build
-// 55's, 60, before).
-const threeStats = (s: { fps: number; worstMs: number; detail: string }) =>
-  reportViewStats("threejs", { ...s, detail: `${s.detail} · Unity ${unity?.isInitialized() ? "started, paused" : "not started"}` });
-
-// The game's windshield in a build with Unity (the spike, unity/): the view
-// the readout's switch chose (SpikeHud), Unity's or the web view's.
+// The game's windshield in a build with Unity (unity/): Unity's nature
+// scene, the only view the testers see (build 56, 9 Dec 2026, the user:
+// "Unity scenery only", no figures); elsewhere the web view's.
 export default function OutsideView(props: OutsideViewProps) {
-  const { mode } = useSpike();
-  if (props.spike && unity && mode !== "threejs") {
+  if (props.spike && unity) {
     const { width, height, live, weather, topInset = 0, sill } = props;
-    return <UnityWindshield width={width} height={height} live={live} weather={weather} topInset={topInset} sill={sill} scene={mode} />;
+    return <UnityWindshield width={width} height={height} live={live} weather={weather} topInset={topInset} sill={sill} />;
   }
   return <WebOutsideView {...props} />;
 }
 
-function WebOutsideView({ width, height, live, weather, topInset = 0, sill, spike }: OutsideViewProps) {
+function WebOutsideView({ width, height, live, weather, topInset = 0, sill }: OutsideViewProps) {
   const [sent, setSent] = useState(() => ({ pose: poseOf(live.get()), t: performance.now() }));
   useEffect(() => {
     let raf = 0;
@@ -71,7 +63,6 @@ function WebOutsideView({ width, height, live, weather, topInset = 0, sill, spik
         weather={weather}
         topInset={topInset}
         sill={sill}
-        onStats={spike && unity ? threeStats : undefined}
         dom={{ scrollEnabled: false, style: { width, height, backgroundColor: "transparent" } }}
       />
     </View>

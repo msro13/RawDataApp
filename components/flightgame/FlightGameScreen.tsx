@@ -63,7 +63,6 @@ import GameNavDisplay, {
 } from "@/components/flightgame/nd/GameNavDisplay";
 import { ndRoute, toWaypoint, type NdRoute } from "@/components/flightgame/nd/route";
 import OutsideView from "@/components/flightgame/outside/OutsideView";
-import SpikeHud, { spikeAvailable } from "@/components/flightgame/outside/unity/SpikeHud";
 import { SHOULDER, shoulderReach, sillDepth, sillFall, type Sill } from "@/components/flightgame/outside/sill";
 import SwipeHint, { Notice } from "@/components/flightgame/SwipeHint";
 import { howToLandDue, noteHowToLandSeen, noteSwipeHintShown, noteSwiped, swipeHintDue } from "@/components/flightgame/hints";
@@ -1779,8 +1778,6 @@ export default function FlightGameScreen() {
       <OutsideView width={viewW} height={viewCanvasH} live={live} weather={windshieldWeather} topInset={insets.top + barH} sill={sill} spike />
     </View>
   );
-  // The windshield spike's switch and figures, in a build with Unity.
-  const spikeHud = spikeAvailable ? <SpikeHud top={insets.top + barH + NOTICE_GAP} /> : null;
   const barOver = (
     <View
       pointerEvents="box-none"
@@ -1804,7 +1801,6 @@ export default function FlightGameScreen() {
       {gsPortrait}
       {view}
       {barOver}
-      {spikeHud}
       <View pointerEvents="none" style={[styles.notice, { top: top + barH + NOTICE_GAP }]}>
         {notice}
       </View>
@@ -1911,7 +1907,6 @@ export default function FlightGameScreen() {
       {gsLandscape}
       {view}
       {barOver}
-      {spikeHud}
       <View pointerEvents="none" style={[styles.notice, { top: insets.top + barH + NOTICE_GAP }]}>
         {notice}
       </View>
