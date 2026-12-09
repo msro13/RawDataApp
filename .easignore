@@ -1,7 +1,8 @@
-# What EAS uploads for a build of this branch (the windshield spike, never
-# merged): .gitignore's rules, then Unity's, but with the UnityFramework the
-# bridge embeds (unity/builds/ios, which git ignores) sent along. Builds run
-# with EAS_NO_VCS=1 so these rules, not git's, choose the files.
+# What EAS uploads for a build: .gitignore's rules, then Unity's, but with
+# the Unity windshield's framework (unity/builds/ios, which git ignores and
+# `npm run unity:fetch` fills) sent along. iOS builds run with EAS_NO_VCS=1,
+# so these rules, not git's, choose the files (scripts/unity/check.mjs stops
+# an iOS build without the framework). Keep them in step with .gitignore.
 
 # Learn more https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files
 
@@ -63,7 +64,7 @@ docs/sources/
 # Headless simulation runs (npm run sim:run)
 .sim-out/
 
-# ---- the Unity spike's ----
+# ---- the Unity windshield's ----
 .git/
 # unity/.gitignore's, but the UnityFramework the bridge embeds is sent
 unity/Windshield/[Ll]ibrary/

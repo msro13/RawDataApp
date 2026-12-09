@@ -26,8 +26,6 @@ export type WindshieldCanvasProps = {
   weather: OutsideWeather;
   topInset: number;
   sill?: Sill;
-  // Once a second, the frames drawn and the longest (the windshield spike).
-  onStats?: (s: { fps: number; worstMs: number; detail: string }) => void;
 };
 
 // The 3D view's pixels a CSS pixel, at most; the 2D scene's.
@@ -53,15 +51,15 @@ function forceWebGL(): boolean {
 
 const full = { position: "absolute", left: 0, top: 0, display: "block", pointerEvents: "none" } as const;
 
-export default function WindshieldCanvas({ width, height, poseAt, weather, topInset, sill, onStats }: WindshieldCanvasProps) {
+export default function WindshieldCanvas({ width, height, poseAt, weather, topInset, sill }: WindshieldCanvasProps) {
   const glRef = useRef<HTMLCanvasElement | null>(null);
   const edgeRef = useRef<HTMLCanvasElement | null>(null);
   const flatRef = useRef<HTMLCanvasElement | null>(null);
   const [flat, setFlat] = useState(noWebGL2); // the 2D scene
   const engine = useRef<Windshield3D | null>(null);
-  const latest = useRef({ width, height, poseAt, weather, topInset, sill, onStats });
+  const latest = useRef({ width, height, poseAt, weather, topInset, sill });
   useEffect(() => {
-    latest.current = { width, height, poseAt, weather, topInset, sill, onStats };
+    latest.current = { width, height, poseAt, weather, topInset, sill };
   });
 
   // The 3D view, once it is ready. Where it fails all the same (no GPU
@@ -117,30 +115,9 @@ export default function WindshieldCanvas({ width, height, poseAt, weather, topIn
     let raf = 0;
     const pacer = new FramePacer();
     const ctx2d = flat ? flatRef.current?.getContext("2d") : null;
-    // The spike's figures: frames drawn, the longest gap between two.
-    let drawn = 0;
-    let since = 0;
-    let lastDraw = 0;
-    let worst = 0;
-    const count = (t: number) => {
-      const p = latest.current;
-      if (!p.onStats) return;
-      if (lastDraw > 0) worst = Math.max(worst, t - lastDraw);
-      lastDraw = t;
-      drawn++;
-      if (since === 0) since = t;
-      if (t - since < 1000) return;
-      const px = `${Math.round(p.width * Math.min(window.devicePixelRatio || 1, MAX_DPR_3D))}x${Math.round(p.height * Math.min(window.devicePixelRatio || 1, MAX_DPR_3D))}`;
-      const api = engine.current ? engine.current.api : "2D canvas";
-      p.onStats({ fps: (drawn * 1000) / (t - since), worstMs: worst, detail: `${api} ${px} px` });
-      drawn = 0;
-      since = t;
-      worst = 0;
-    };
     const frame = (t: number) => {
       raf = requestAnimationFrame(frame);
       if (!pacer.draw(t)) return;
-      count(t);
       const p = latest.current;
       if (p.width <= 0 || p.height <= 0) return;
       const pose = p.poseAt();

@@ -1,8 +1,8 @@
-// The windshield drawn by Unity (the spike: unity/Windshield, Windshield.cs),
-// in place of the web view's Three.js. Unity is told the view's size and
-// where the nose points (noseLine, as WindshieldCanvas), the weather and the
-// scene, and gets the pilots' eyes and the attitude on every frame of the
-// app's. Its view is a rectangle down to the glareshield's level edge: the
+// The windshield drawn by Unity (unity/Windshield, Windshield.cs: the
+// airport, the mountains, the storm over it), in place of the web view's
+// Three.js. Unity is told the view's size and where the nose points
+// (noseLine, as WindshieldCanvas) and the weather, and gets the pilots' eyes
+// and the attitude on every frame of the app's. Its view is a rectangle down to the glareshield's level edge: the
 // eased sides of the sill show the displays' black under them. Leaving it
 // pauses Unity, kept in memory; coming back starts it again.
 import React, { useEffect, useRef } from "react";
@@ -15,7 +15,6 @@ import { poseOf } from "../livePose";
 import { eyeHeightM, noseLine, type OutsideWeather } from "../scene";
 import type { Sill } from "../sill";
 import { NativeUnityView, toUnity, unity, type UnityMessageEvent } from "./native";
-import { reportViewStats, type WindshieldMode } from "./spike";
 
 type Props = {
   width: number;
@@ -24,7 +23,6 @@ type Props = {
   weather: OutsideWeather;
   topInset: number;
   sill?: Sill;
-  scene: Exclude<WindshieldMode, "threejs">;
 };
 
 const f = (n: number, d: number) => n.toFixed(d);
@@ -37,19 +35,7 @@ function poseCsv(live: PfdLiveValue): string {
   return [f(x, 2), f(eyeHeightM(p), 2), f(z, 2), f(p.headingDeg, 3), f(p.pitchDeg, 3), f(p.bankDeg, 3)].join(",");
 }
 
-type UnityStats = {
-  event: "stats";
-  fps: number;
-  worstMs: number;
-  scene: string;
-  trees: number;
-  tris: number;
-  source: string;
-  px: string;
-  renderScale: number;
-};
-
-export default function UnityWindshield({ width, height, live, weather, topInset, sill, scene }: Props) {
+export default function UnityWindshield({ width, height, live, weather, topInset, sill }: Props) {
   const viewH = Math.max(1, Math.round(sill ? sill.y : height));
   const nose = noseLine(width, topInset, viewH);
   const view = `${f(width, 1)},${f(viewH, 1)},${f(nose, 1)}`;
@@ -57,24 +43,25 @@ export default function UnityWindshield({ width, height, live, weather, topInset
 
   // What Unity was last told, sent again when it says it is ready (what
   // comes before it starts is dropped).
-  const told = useRef({ view, sky, scene });
+  const told = useRef({ view, sky });
   useEffect(() => {
-    told.current = { view, sky, scene };
+    told.current = { view, sky };
   });
   const sendAll = () => {
     toUnity("OnView", told.current.view);
     toUnity("OnWeather", told.current.sky);
-    toUnity("OnScene", told.current.scene);
   };
 
   useEffect(() => toUnity("OnView", view), [view]);
   useEffect(() => toUnity("OnWeather", sky), [sky]);
-  useEffect(() => toUnity("OnScene", scene), [scene]);
 
-  // Back from the Three.js view: Unity was paused when its view went.
+  // Back in the game: Unity was paused when its view went (the bridge
+  // pauses it as its view leaves the window; paused here too, in case the
+  // view is kept for reuse and never leaves).
   useEffect(() => {
     unity?.pauseUnity(false);
     sendAll(); // it reads the ref: once on mount
+    return () => unity?.pauseUnity(true);
   }, []);
 
   // The pose on every frame it changes, and again after a restart (ready),
@@ -103,11 +90,6 @@ export default function UnityWindshield({ width, height, live, weather, topInset
     if (msg?.event === "ready") {
       lastPose.current = "";
       sendAll();
-    } else if (msg?.event === "stats") {
-      const s = msg as UnityStats;
-      const mode: WindshieldMode = s.scene === "nature" ? "nature" : "runway";
-      const nature = mode === "nature" ? ` · ${s.source}: ${s.trees} trees, ${Math.round(s.tris / 1000)}k tris` : "";
-      reportViewStats(mode, { fps: s.fps, worstMs: s.worstMs, detail: `Metal ${s.px} px${nature}` });
     }
   };
   if (!NativeUnityView) return null;

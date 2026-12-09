@@ -4,7 +4,7 @@
 # Asset Library CLI (experimental), into the Unity project, for the nature
 # scene. Needs a Unity service account in the Actions secrets
 # UNITY_SERVICE_ACCOUNT_ID and UNITY_SERVICE_ACCOUNT_SECRET; without one, or
-# if the pack is not in the Asset Library, SpikeBuild makes up its own
+# if the pack is not in the Asset Library, WindshieldBuild makes up its own
 # low-poly trees and rocks and the stats say "procedural".
 set -uo pipefail
 cd "$(dirname "$0")"

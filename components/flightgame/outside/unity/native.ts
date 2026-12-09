@@ -1,8 +1,8 @@
-// Unity in the app (the windshield spike): the bridge's native module and
+// Unity in the app (the game's windshield on iOS): the bridge's native module and
 // view (@dolami-inc/react-native-expo-unity, Unity as a Library), reached
 // directly rather than through its JS, which throws where the module is not
 // in the build. `unity` is null on the web, on Android and in any build
-// without the bridge: the game then shows the Three.js view only.
+// without the framework (app.config.js): the game then shows the Three.js view.
 import { requireNativeView, requireOptionalNativeModule } from "expo";
 import type { ComponentType } from "react";
 import type { ViewProps } from "react-native";
@@ -30,5 +30,5 @@ export const NativeUnityView: ComponentType<NativeUnityViewProps> | null = unity
   : null;
 
 // Every message goes to the scene's GameObject "Windshield" (Windshield.cs).
-export const toUnity = (method: "OnView" | "OnPose" | "OnWeather" | "OnScene", message: string) =>
+export const toUnity = (method: "OnView" | "OnPose" | "OnWeather", message: string) =>
   unity?.postMessage("Windshield", method, message);

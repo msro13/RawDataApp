@@ -15,6 +15,8 @@
     "test:server": "tsx --test 'server/**/__tests__/*.test.ts'",
     "test:intake": "node --test scripts/intake/__tests__/*.test.mjs",
     "sim:run": "tsx sim/headless/cli.ts",
+    "unity:fetch": "node scripts/unity/fetch.mjs",
+    "eas-build-pre-install": "node scripts/unity/check.mjs",
     "intake:inventory": "node scripts/intake/inventory.mjs",
     "intake:split": "node scripts/intake/split-pdf.mjs",
     "intake:render": "node scripts/intake/render-pages.mjs",
@@ -87,6 +89,13 @@
       "exclude": [
         "typescript"
       ]
+    },
+    "autolinking": {
+      "android": {
+        "exclude": [
+          "@dolami-inc/react-native-expo-unity"
+        ]
+      }
     }
   }
 }

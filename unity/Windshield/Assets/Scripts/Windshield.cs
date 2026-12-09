@@ -1,21 +1,24 @@
-// The windshield in Unity, for the spike that measures Unity against the
-// Three.js view (components/flightgame/outside) on the iPhone: the game's
-// runway, its lights and PAPI, the sky, fog and cloud base, the camera set as
-// three/camera.ts sets it, and the frame rate and memory sent back to the app
-// once a second. The nature scene (Nature.unity, Scatter.cs) is loaded beside
-// it on request.
+// The game's windshield in Unity (the app's on iOS since 9 Dec 2026, the
+// user's choice: components/flightgame/outside/unity): the game's runway,
+// its lights and PAPI, the sky, fog and cloud base, the camera set as
+// three/camera.ts sets it; the nature scene (Nature.unity: the mountains,
+// Scatter.cs's woods, the storm and the cumulus) loaded beside it at the
+// start. Round C (9 Dec 2026, the user: "an almost finished pro
+// looking sim"): the lights glow (HDR, bloom: WindshieldBuild's volume), the sun
+// casts shadows, the runway has its number, centreline and touchdown zone
+// lights and the approach lights' sequenced flashers, and an airport stands
+// beside it (Airport.cs: taxiways, the apron, the terminal and its jet
+// bridges, parked airliners, the tower, hangars, a fuel farm).
 //
 // The app (components/flightgame/outside/unity) sends, to the GameObject
 // "Windshield":
 //   OnView    "w,h,nose"           the view's size and where the nose points, pt from its top (noseLine)
 //   OnPose    "x,y,z,hdg,pitch,bank"  the pilots' eyes, m (x east, y up, z north of the threshold), and the attitude, degrees
 //   OnWeather "visM,cloudBaseFt"   cloudBaseFt -1 for none
-//   OnScene   "runway" or "nature"
-// and gets JSON: {"event":"ready"} and {"event":"stats",...}.
+// and gets JSON: {"event":"ready"} once started.
 using System.Globalization;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.Profiling;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
@@ -46,22 +49,32 @@ public class Windshield : MonoBehaviour
     readonly Vector3[] papiAt = new Vector3[4];
     Material papiRed, papiWhite;
     GameObject cloudBelow, cloudTop;
+    // The approach lights' sequenced flashers ("the rabbit"): one flash
+    // running in to the threshold twice a second.
+    Transform strobe;
+    Renderer strobeRenderer;
+    const float StrobeFrom = 900f;
+    const float StrobeTo = 330f;
+    const float StrobeCycle = 0.5f;
 
     float viewW = 390f, viewH = 300f, nose = 40f;
     Vector3 eye = new Vector3(0f, 300f, -5700f);
     Quaternion attitude = Quaternion.identity;
     float visibilityM = 10000f;
     float cloudBaseM = -1f;
-    readonly Color haze = new Color(0.72f, 0.78f, 0.84f);
-    readonly Color overcast = new Color(0.56f, 0.59f, 0.63f);
-
-    string scene = "runway";
-    bool natureLoaded, natureBusy;
-
-    // The frame rate over each second, the slowest frame in it.
-    int frames;
-    float windowStart, worstMs, sumMs;
-    int poses;
+    // The Three.js view's colours (theme.ts: skyHorizon, fog, overcast).
+    static readonly Color SkyHorizon = new Color32(0xb7, 0xca, 0xdb, 0xff);
+    static readonly Color FogGrey = new Color32(0xb3, 0xb9, 0xbf, 0xff);
+    static readonly Color Overcast = new Color32(0x8e, 0x96, 0x9e, 0xff);
+    // The setup's clearest weather, 10 km, is "10 km or more": a fair day's
+    // 40 km, as three/Windshield3D.ts's setWeather has it.
+    const float ClearM = 10000f;
+    const float FairDayM = 40000f;
+    // Unity mixes the fog in linear light, where the same density looks
+    // thicker than the Three.js view's (mixed in sRGB): 0.6 of it leaves a
+    // dark thing about as much of its colour. Build 54's 3 / 10 km, taken
+    // as it was, all but hid the runway 2.8 NM out (9 Dec 2026).
+    const float LinearFog = 0.6f;
 
     void Awake()
     {
@@ -74,7 +87,12 @@ public class Windshield : MonoBehaviour
         cam = Camera.main;
         cam.nearClipPlane = NearM;
         cam.farClipPlane = FarM;
-        cam.allowHDR = false;
+        // HDR, so the lights can be brighter than white and glow (bloom).
+        cam.allowHDR = true;
+        var camData = cam.GetComponent<UniversalAdditionalCameraData>();
+        if (camData == null) camData = cam.gameObject.AddComponent<UniversalAdditionalCameraData>();
+        camData.renderPostProcessing = true;
+        camData.renderShadows = true;
 
         // As the Three.js view, at most 2 pixels a point (MAX_DPR_3D): an
         // iPhone's 3 would draw 2.25 times the pixels.
@@ -87,9 +105,10 @@ public class Windshield : MonoBehaviour
         BuildGround();
         BuildRunway();
         BuildLights();
+        Airport.Build(runway, HalfWidth, Mat, MeshObject);
         BuildClouds();
         ApplyWeather();
-        windowStart = Time.realtimeSinceStartup;
+        SceneManager.LoadSceneAsync("Nature", LoadSceneMode.Additive);
         RNBridge.Send("{\"event\":\"ready\"}");
     }
 
@@ -113,7 +132,6 @@ public class Windshield : MonoBehaviour
         // pitch about x, then bank about z), then the look down. Unity's
         // axes are left-handed: pitch up and bank right are negative.
         attitude = Quaternion.Euler(-v[4], v[3], -v[5]) * Quaternion.Euler(LookDownDeg, 0f, 0f);
-        poses++;
     }
 
     public void OnWeather(string csv)
@@ -125,11 +143,6 @@ public class Windshield : MonoBehaviour
         ApplyWeather();
     }
 
-    public void OnScene(string name)
-    {
-        scene = name == "nature" ? "nature" : "runway";
-    }
-
     // ---- Each frame ----
 
     void Update()
@@ -137,9 +150,8 @@ public class Windshield : MonoBehaviour
         cam.transform.SetPositionAndRotation(eye, attitude);
         cam.projectionMatrix = Projection();
         UpdatePapi();
+        UpdateStrobe();
         UpdateCloud();
-        UpdateScene();
-        CountFrame();
     }
 
     // Off centre, as placeCamera: the focal length from the width, the
@@ -164,6 +176,20 @@ public class Windshield : MonoBehaviour
         }
     }
 
+    // One flash a cycle, from the farthest barrette in, then dark a fifth
+    // of the cycle.
+    void UpdateStrobe()
+    {
+        if (strobe == null) return;
+        int count = Mathf.RoundToInt((StrobeFrom - StrobeTo) / 30f) + 1;
+        float phase = Mathf.Repeat(Time.time, StrobeCycle) / (StrobeCycle * 0.8f);
+        bool on = phase < 1f;
+        strobeRenderer.enabled = on;
+        if (!on) return;
+        int k = Mathf.Min(count - 1, Mathf.FloorToInt(phase * count));
+        strobe.localPosition = new Vector3(0f, 1.3f, -(StrobeFrom - 30f * k));
+    }
+
     void UpdateCloud()
     {
         bool cloud = cloudBaseM > 0f;
@@ -171,60 +197,13 @@ public class Windshield : MonoBehaviour
         bool inside = cloud && eye.y >= cloudBaseM && eye.y < cloudBaseM + 18f; // its ragged bottom, CLOUD_RAGGED_FT
         cloudBelow.SetActive(cloud);
         cloudTop.SetActive(cloud);
-        RenderSettings.fogDensity = inside ? 3f / 60f : 3f / visibilityM; // 5 % left at the visibility
-        RenderSettings.fogColor = below || inside ? overcast : haze;
+        float vis = visibilityM >= ClearM ? FairDayM : visibilityM;
+        // 5 % left at the visibility, as the Three.js view leaves it.
+        RenderSettings.fogDensity = inside ? 3f / 60f : LinearFog * 3f / vis;
+        RenderSettings.fogColor = inside ? Overcast : vis < 5000f ? FogGrey : cloud ? Color.Lerp(Overcast, FogGrey, 0.5f) : SkyHorizon;
         bool solid = inside || below || visibilityM < 8000f;
         cam.clearFlags = solid ? CameraClearFlags.SolidColor : CameraClearFlags.Skybox;
         cam.backgroundColor = RenderSettings.fogColor;
-    }
-
-    void UpdateScene()
-    {
-        if (natureBusy) return;
-        if (scene == "nature" && !natureLoaded)
-        {
-            natureBusy = true;
-            SceneManager.LoadSceneAsync("Nature", LoadSceneMode.Additive).completed += _ =>
-            {
-                natureLoaded = true;
-                natureBusy = false;
-            };
-        }
-        else if (scene == "runway" && natureLoaded)
-        {
-            natureBusy = true;
-            SceneManager.UnloadSceneAsync("Nature").completed += _ =>
-            {
-                natureLoaded = false;
-                natureBusy = false;
-                Resources.UnloadUnusedAssets();
-            };
-        }
-    }
-
-    void CountFrame()
-    {
-        float ms = Time.unscaledDeltaTime * 1000f;
-        frames++;
-        sumMs += ms;
-        if (ms > worstMs) worstMs = ms;
-        float now = Time.realtimeSinceStartup;
-        float span = now - windowStart;
-        if (span < 1f) return;
-        double unityMB = Profiler.GetTotalAllocatedMemoryLong() / 1048576.0;
-        double reservedMB = Profiler.GetTotalReservedMemoryLong() / 1048576.0;
-        string json = string.Format(Inv,
-            "{{\"event\":\"stats\",\"fps\":{0:F1},\"avgMs\":{1:F2},\"worstMs\":{2:F1},\"footprintMB\":{3:F0},\"unityMB\":{4:F0},\"reservedMB\":{5:F0},\"scene\":\"{6}\",\"trees\":{7},\"tris\":{8},\"source\":\"{9}\",\"poses\":{10},\"renderScale\":{11:F2},\"px\":\"{12}x{13}\"}}",
-            frames / span, sumMs / frames, worstMs, RNBridge.FootprintMB(), unityMB, reservedMB,
-            natureLoaded ? "nature" : "runway", Scatter.VisibleInstances, Scatter.VisibleTriangles, Scatter.Source, poses,
-            GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset u ? u.renderScale : 1f,
-            cam.pixelWidth, cam.pixelHeight);
-        RNBridge.Send(json);
-        frames = 0;
-        sumMs = 0f;
-        worstMs = 0f;
-        poses = 0;
-        windowStart = now;
     }
 
     // ---- The scene ----
@@ -243,17 +222,21 @@ public class Windshield : MonoBehaviour
 
     static Material Mat(string name) => Resources.Load<Material>("Materials/" + name);
 
-    GameObject MeshObject(string name, Mesh mesh, Material mat, Transform parent)
+    // Everything on the ground takes the sun's shadows; what stands up
+    // casts them (cast).
+    GameObject MeshObject(string name, Mesh mesh, Material mat, Transform parent, bool cast)
     {
         var go = new GameObject(name);
         go.transform.SetParent(parent, false);
         go.AddComponent<MeshFilter>().sharedMesh = mesh;
         var r = go.AddComponent<MeshRenderer>();
         r.sharedMaterial = mat;
-        r.shadowCastingMode = ShadowCastingMode.Off;
-        r.receiveShadows = false;
+        r.shadowCastingMode = cast ? ShadowCastingMode.On : ShadowCastingMode.Off;
+        r.receiveShadows = true;
         return go;
     }
+
+    GameObject MeshObject(string name, Mesh mesh, Material mat, Transform parent) => MeshObject(name, mesh, mat, parent, false);
 
     // The plain land, 80 km across (the nature scene's terrain lies over it).
     void BuildGround()
@@ -273,6 +256,10 @@ public class Windshield : MonoBehaviour
         var asphalt = new MeshBuilder();
         asphalt.Quad(new Vector3(-HalfWidth, 0.02f, -60f), new Vector3(HalfWidth, 0.02f, RunwayLength + 60f), 10f);
         MeshObject("Asphalt", asphalt.Build(), Mat("Asphalt"), runway);
+        // The tyres' rubber, dark down the middle of the touchdown zone.
+        var rubber = new MeshBuilder();
+        rubber.Quad(new Vector3(-12f, 0.03f, 120f), new Vector3(12f, 0.03f, 960f), 24f);
+        MeshObject("Rubber", rubber.Build(), Mat("Rubber"), runway);
 
         var m = new MeshBuilder();
         void Mark(float a0, float a1, float r0, float r1)
@@ -286,8 +273,12 @@ public class Windshield : MonoBehaviour
             Mark(6f, 36f, r - 0.9f, r + 0.9f);
             Mark(6f, 36f, -r - 0.9f, -r + 0.9f);
         }
-        // The centreline's 30 m dashes, 20 m apart.
-        for (float a = 60f; a + 30f < RunwayLength - 60f; a += 50f) Mark(a, a + 30f, -0.45f, 0.45f);
+        // The runway's number, 36, after the stripes: 18 m long, as wide as
+        // the rest (WIDE).
+        Digit(m, '3', -5.5f, 48f);
+        Digit(m, '6', 5.5f, 48f);
+        // The centreline's 30 m dashes, 20 m apart, from beyond the number.
+        for (float a = 80f; a + 30f < RunwayLength - 60f; a += 50f) Mark(a, a + 30f, -0.45f, 0.45f);
         // The aiming point.
         Mark(300f, 360f, 6f, 10f);
         Mark(300f, 360f, -10f, -6f);
@@ -305,6 +296,31 @@ public class Windshield : MonoBehaviour
         Mark(0f, RunwayLength, 21.6f, 22.5f);
         Mark(0f, RunwayLength, -22.5f, -21.6f);
         MeshObject("Markings", m.Build(), Mat("Marking"), runway);
+    }
+
+    // A digit in seven bars, its foot a0 m along, centred xc m across; read
+    // from the approach.
+    static void Digit(MeshBuilder m, char d, float xc, float a0)
+    {
+        const float W = 6f, H = 18f, T = 1.4f;
+        float l = xc - W / 2f, r = xc + W / 2f, mid = a0 + H / 2f, top = a0 + H;
+        void Bar(float x0, float x1, float b0, float b1) => m.Quad(new Vector3(x0, 0.04f, b0), new Vector3(x1, 0.04f, b1), 0f);
+        string on = d switch
+        {
+            '0' => "abcdef", '1' => "bc", '2' => "abged", '3' => "abgcd", '4' => "fgbc",
+            '5' => "afgcd", '6' => "afgedc", '7' => "abc", '8' => "abcdefg", _ => "abcdfg",
+        };
+        foreach (char s in on)
+            switch (s)
+            {
+                case 'a': Bar(l, r, top - T, top); break;
+                case 'b': Bar(r - T, r, mid, top); break;
+                case 'c': Bar(r - T, r, a0, mid); break;
+                case 'd': Bar(l, r, a0, a0 + T); break;
+                case 'e': Bar(l, l + T, a0, mid); break;
+                case 'f': Bar(l, l + T, mid, top); break;
+                case 'g': Bar(l, r, mid - T / 2f, mid + T / 2f); break;
+            }
     }
 
     void BuildLights()
@@ -332,9 +348,32 @@ public class Windshield : MonoBehaviour
         for (float r = -15f; r <= 15f; r += 1.5f)
             if (Mathf.Abs(r) > 2.5f) white.Box(new Vector3(r * Wide, 0.8f, -300f), light);
 
+        // In the pavement: the centreline every 15 m (red and white from
+        // 900 m before the end, red the last 300), and the touchdown zone's
+        // barrettes every 30 m to 900 m.
+        var inset = new Vector3(0.7f, 0.12f, 0.7f);
+        int n = 0;
+        for (float a = 7.5f; a < RunwayLength; a += 15f, n++)
+        {
+            float left = RunwayLength - a;
+            bool isRed = left < 300f || (left < 900f && n % 2 == 1);
+            (isRed ? red : white).Box(new Vector3(0f, 0.06f, a), inset);
+        }
+        for (float a = 60f; a <= 900f; a += 30f)
+            for (int side = -1; side <= 1; side += 2)
+                for (int j = 0; j < 3; j++)
+                    white.Box(new Vector3(side * (9f + 1.5f * j) * Wide, 0.06f, a), inset);
+
         MeshObject("Lights white", white.Build(), Mat("LightWhite"), runway);
         MeshObject("Lights green", green.Build(), Mat("LightGreen"), runway);
         MeshObject("Lights red", red.Build(), Mat("LightRed"), runway);
+
+        var flash = new MeshBuilder();
+        flash.Box(Vector3.zero, new Vector3(2.2f, 1.2f, 2.2f));
+        var strobeGo = MeshObject("Strobe", flash.Build(), Mat("Strobe"), runway);
+        strobe = strobeGo.transform;
+        strobeRenderer = strobeGo.GetComponent<Renderer>();
+        strobeRenderer.receiveShadows = false;
 
         papiRed = Mat("PapiRed");
         papiWhite = Mat("PapiWhite");
@@ -382,6 +421,10 @@ public class MeshBuilder
     readonly List<Vector2> uv = new List<Vector2>();
     readonly List<int> t = new List<int>();
 
+    // Where Box, Cylinder and Tri put what they make (a jet's place, its
+    // heading and size); Quad ignores it.
+    public Matrix4x4 place = Matrix4x4.identity;
+
     // A level quad facing up from corner a to corner c (y from a); its
     // texture repeating every uvM metres (0: stretched once).
     public void Quad(Vector3 a, Vector3 c, float uvM)
@@ -414,32 +457,69 @@ public class MeshBuilder
         (t[last - 3 + 1], t[last - 3 + 2]) = (t[last - 3 + 2], t[last - 3 + 1]);
     }
 
-    public void Box(Vector3 c, Vector3 size)
+    public void Box(Vector3 c, Vector3 size) => Box(c, size, Quaternion.identity);
+
+    // A box turned by rot about its centre c.
+    public void Box(Vector3 c, Vector3 size, Quaternion rot)
     {
         Vector3 h = size * 0.5f;
-        Face(c, Vector3.up, Vector3.right, Vector3.forward, h);
-        Face(c, Vector3.down, Vector3.forward, Vector3.right, h);
-        Face(c, Vector3.right, Vector3.forward, Vector3.up, h);
-        Face(c, Vector3.left, Vector3.up, Vector3.forward, h);
-        Face(c, Vector3.forward, Vector3.up, Vector3.right, h);
-        Face(c, Vector3.back, Vector3.right, Vector3.up, h);
+        Face(c, rot, Vector3.up, Vector3.right, Vector3.forward, h);
+        Face(c, rot, Vector3.down, Vector3.forward, Vector3.right, h);
+        Face(c, rot, Vector3.right, Vector3.forward, Vector3.up, h);
+        Face(c, rot, Vector3.left, Vector3.up, Vector3.forward, h);
+        Face(c, rot, Vector3.forward, Vector3.up, Vector3.right, h);
+        Face(c, rot, Vector3.back, Vector3.right, Vector3.up, h);
     }
 
-    // A box's face: normal nrm, spanned by u and w (u × w = nrm, clockwise
-    // from outside as Unity draws a front face).
-    void Face(Vector3 c, Vector3 nrm, Vector3 u, Vector3 w, Vector3 h)
+    // A box's face: normal nrm, spanned by u and w (Cross(u, w) = -nrm, so
+    // each triangle's Cross(b - a, c - a) points out: Unity's front face).
+    void Face(Vector3 c, Quaternion rot, Vector3 nrm, Vector3 u, Vector3 w, Vector3 h)
     {
-        Vector3 centre = c + Vector3.Scale(nrm, h);
-        Vector3 du = Vector3.Scale(u, h);
-        Vector3 dw = Vector3.Scale(w, h);
+        Vector3 centre = c + rot * Vector3.Scale(nrm, h);
+        Vector3 du = rot * Vector3.Scale(u, h);
+        Vector3 dw = rot * Vector3.Scale(w, h);
+        Vector3 nn = place.MultiplyVector(rot * nrm).normalized;
         int i = v.Count;
-        v.Add(centre - du - dw);
-        v.Add(centre - du + dw);
-        v.Add(centre + du + dw);
-        v.Add(centre + du - dw);
-        for (int k = 0; k < 4; k++) { n.Add(nrm); uv.Add(Vector2.zero); }
+        v.Add(place.MultiplyPoint3x4(centre - du - dw));
+        v.Add(place.MultiplyPoint3x4(centre - du + dw));
+        v.Add(place.MultiplyPoint3x4(centre + du + dw));
+        v.Add(place.MultiplyPoint3x4(centre + du - dw));
+        for (int k = 0; k < 4; k++) { n.Add(nn); uv.Add(Vector2.zero); }
         t.Add(i); t.Add(i + 1); t.Add(i + 2);
         t.Add(i); t.Add(i + 2); t.Add(i + 3);
+    }
+
+    // A prism of sides faces round an axis along rot's forward, len long,
+    // centred on c, its ends capped; lit flat.
+    public void Cylinder(Vector3 c, float r, float len, Quaternion rot, int sides)
+    {
+        float hl = len * 0.5f;
+        Vector3 P(float a, float z) => c + rot * new Vector3(Mathf.Cos(a) * r, Mathf.Sin(a) * r, z);
+        Vector3 front = c + rot * new Vector3(0f, 0f, hl);
+        Vector3 back = c + rot * new Vector3(0f, 0f, -hl);
+        for (int k = 0; k < sides; k++)
+        {
+            float a0 = k * Mathf.PI * 2f / sides, a1 = (k + 1) * Mathf.PI * 2f / sides;
+            Vector3 p00 = P(a0, -hl), p01 = P(a0, hl), p10 = P(a1, -hl), p11 = P(a1, hl);
+            Tri(p00, p11, p01);
+            Tri(p00, p10, p11);
+            Tri(front, p01, p11);
+            Tri(back, p10, p00);
+        }
+    }
+
+    // One triangle, placed, lit flat; Cross(b - a, c - a) points out.
+    public void Tri(Vector3 a, Vector3 b, Vector3 c)
+    {
+        a = place.MultiplyPoint3x4(a);
+        b = place.MultiplyPoint3x4(b);
+        c = place.MultiplyPoint3x4(c);
+        var nrm = Vector3.Cross(b - a, c - a).normalized;
+        int i = v.Count;
+        v.Add(a); v.Add(b); v.Add(c);
+        n.Add(nrm); n.Add(nrm); n.Add(nrm);
+        uv.Add(Vector2.zero); uv.Add(Vector2.zero); uv.Add(Vector2.zero);
+        t.Add(i); t.Add(i + 1); t.Add(i + 2);
     }
 
     public Mesh Build()

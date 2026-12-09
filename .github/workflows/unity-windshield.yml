@@ -1,8 +1,11 @@
-# The windshield spike's Unity side (unity/, the user's choice of 8 Dec 2026:
-# measure a Unity windshield against the Three.js one on the iPhone before
-# porting anything): the Xcode project exported on Linux in GameCI's Unity
-# image, then UnityFramework.framework built on macOS, kept as the
-# "UnityFramework" artifact for the app's EAS build (unity/builds/ios).
+# The game's windshield in Unity (unity/, the iOS app's since 9 Dec 2026):
+# the Xcode project exported on Linux in GameCI's Unity image, then
+# UnityFramework.framework built on macOS and published as the release
+# unity-<the unity/ folder's git tree hash, 12 characters> (UnityFramework.zip),
+# which `npm run unity:fetch` unzips into unity/builds/ios for the app's iOS
+# EAS builds (scripts/unity/fetch.mjs). A tree already built is not built
+# again (the release job), so merging a branch whose Unity side was built
+# costs nothing.
 #
 # Secrets (Settings → Secrets and variables → Actions):
 #   UNITY_EMAIL, UNITY_PASSWORD   a Unity account, Personal licence, no two-step verification
@@ -10,28 +13,58 @@
 #   UNITY_SERVICE_ACCOUNT_ID, UNITY_SERVICE_ACCOUNT_SECRET
 #                                 optional: the low-poly pack from Unity's Asset Library
 #
-# Runs when unity/ or this file changes on the spike's branch (a
-# workflow_dispatch trigger only works from the default branch).
+# Runs when unity/ or this file changes on main or a claude/ branch, or by
+# hand (force: build again even if the release exists).
 name: Unity windshield
 
 on:
   push:
-    branches: [claude/sleepy-franklin-1rfouj]
+    branches: [main, "claude/**"]
     paths: [unity/**, .github/workflows/unity-windshield.yml]
   workflow_dispatch:
+    inputs:
+      force:
+        description: Build again even if the release exists
+        type: boolean
+        default: false
 
 concurrency:
   group: unity-windshield-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: write # the release
 
 env:
   UNITY_IMAGE: unityci/editor:ubuntu-6000.3.30f1-ios-4
 
 jobs:
+  # The release this commit's Unity side would be, and whether it is there.
+  release:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      built: ${{ steps.tag.outputs.built }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          tag="unity-$(git rev-parse HEAD:unity | cut -c1-12)"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          built=false
+          if [ "$FORCE" != "true" ] && gh release view "$tag" --json assets --jq '.assets[].name' 2>/dev/null | grep -qx UnityFramework.zip; then
+            built=true
+            echo "::notice::$tag is already built."
+          fi
+          echo "built=$built" >> "$GITHUB_OUTPUT"
+
   export:
+    needs: release
+    if: needs.release.outputs.built != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -89,7 +122,7 @@ jobs:
           retention-days: 3
 
   framework:
-    needs: export
+    needs: [release, export]
     runs-on: macos-15
     timeout-minutes: 45
     steps:
@@ -102,11 +135,18 @@ jobs:
         run: tar -C unity/builds -xzf unity/builds/xcode.tgz
       - name: Build UnityFramework
         run: unity/ci/framework.sh
-      - uses: actions/upload-artifact@v4
-        with:
-          name: UnityFramework
-          path: unity/builds/UnityFramework.zip
-          retention-days: 14
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.release.outputs.tag }}
+        run: |
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --target "$GITHUB_SHA" --latest=false \
+              --title "Unity windshield $TAG" \
+              --notes "UnityFramework.framework for the app's iOS builds, from unity/ at $GITHUB_SHA (npm run unity:fetch)."
+          fi
+          gh release upload "$TAG" unity/builds/UnityFramework.zip --clobber
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
