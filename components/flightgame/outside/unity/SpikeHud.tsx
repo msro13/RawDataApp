@@ -2,15 +2,17 @@
 // the switch between the Three.js view and Unity's two scenes, and for each
 // view tried its frame rate, its longest frame, the JS thread's frame rate
 // and the app's memory, now and at most (the physical footprint iOS ends an
-// app on, modules/ftb-probe). Shown only in a build with Unity in it.
+// app on, modules/ftb-probe), and the phone's heat and Low Power Mode, which
+// can each hold a view to 30 frames a second. Shown only in a build with
+// Unity in it.
 import React, { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { MONO, RADIUS, SPACING, TYPE, UI } from "@/components/flightgame/theme";
-import { availableMB, footprintMB } from "@/modules/ftb-probe";
+import { availableMB, footprintMB, lowPowerMode, thermalState } from "@/modules/ftb-probe";
 
 import { unity } from "./native";
-import { MODES, resetRows, sample, setWindshieldMode, useSpike } from "./spike";
+import { heatName, MODES, resetRows, sample, setWindshieldMode, useSpike } from "./spike";
 
 export const spikeAvailable = unity !== null;
 
@@ -20,6 +22,7 @@ export default function SpikeHud({ top }: { top: number }) {
   const { mode, rows } = useSpike();
   const [open, setOpen] = useState(true);
   const [left, setLeft] = useState(-1);
+  const [phone, setPhone] = useState({ heat: -1, lowPower: null as boolean | null });
 
   // Once a second: the memory and the JS thread's frames.
   useEffect(() => {
@@ -31,8 +34,11 @@ export default function SpikeHud({ top }: { top: number }) {
       frames++;
       const now = performance.now();
       if (now - start < 1000) return;
-      sample(footprintMB(), (frames * 1000) / (now - start));
+      const heat = thermalState();
+      const lowPower = lowPowerMode();
+      sample(footprintMB(), (frames * 1000) / (now - start), heat, lowPower === true);
       setLeft(availableMB());
+      setPhone((p) => (p.heat === heat && p.lowPower === lowPower ? p : { heat, lowPower }));
       frames = 0;
       start = now;
     };
@@ -67,7 +73,9 @@ export default function SpikeHud({ top }: { top: number }) {
                 <Text style={[styles.cell, styles.name, m === mode && styles.live]}>{label}</Text>
                 <Text style={styles.cell}>
                   {r
-                    ? `${r.fps.toFixed(0)} fps · worst ${r.worstMs.toFixed(0)} ms · JS ${r.jsFps.toFixed(0)} · ${mb(r.memMB)} MB (max ${mb(r.peakMB)})`
+                    ? `${r.fps.toFixed(0)} fps · worst ${r.worstMs.toFixed(0)} ms · JS ${r.jsFps.toFixed(0)} · ${mb(r.memMB)} MB (max ${mb(r.peakMB)})` +
+                      (r.heat > 0 ? ` · ${heatName(r.heat)}` : "") +
+                      (r.lowPower ? " · Low Power" : "")
                     : "not tried"}
                 </Text>
                 {r?.detail ? <Text style={[styles.cell, styles.detail]}>{r.detail}</Text> : null}
@@ -75,7 +83,9 @@ export default function SpikeHud({ top }: { top: number }) {
             );
           })}
           <View style={styles.foot}>
-            <Text style={[styles.cell, styles.detail]}>{`${mb(left)} MB left before iOS ends the app`}</Text>
+            <Text style={[styles.cell, styles.detail, styles.footText]}>
+              {`Heat ${heatName(phone.heat)} · Low Power ${phone.lowPower === null ? "unknown" : phone.lowPower ? "on" : "off"} · ${mb(left)} MB left before iOS ends the app`}
+            </Text>
             <Pressable onPress={resetRows} accessibilityRole="button">
               <Text style={styles.reset}>Reset</Text>
             </Pressable>
@@ -112,6 +122,7 @@ const styles = StyleSheet.create({
   name: { color: UI.label },
   live: { color: UI.accent },
   detail: { color: UI.label },
-  foot: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  foot: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: SPACING.sm },
+  footText: { flex: 1 },
   reset: { ...TYPE.label, color: UI.accent },
 });

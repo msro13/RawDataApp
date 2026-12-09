@@ -11,7 +11,10 @@
 //   OnPose    "x,y,z,hdg,pitch,bank"  the pilots' eyes, m (x east, y up, z north of the threshold), and the attitude, degrees
 //   OnWeather "visM,cloudBaseFt"   cloudBaseFt -1 for none
 //   OnScene   "runway" or "nature"
-// and gets JSON: {"event":"ready"} and {"event":"stats",...}.
+// and gets JSON: {"event":"ready"} and {"event":"stats",...}, the stats
+// with where each frame's time went (the CPU's threads, the GPU, the wait
+// for the display), the frame rate asked for and the screen's (round B,
+// 9 Dec 2026: build 54 held 30 fps exactly, both views alike).
 using System.Globalization;
 using System.Collections.Generic;
 using UnityEngine;
@@ -52,8 +55,19 @@ public class Windshield : MonoBehaviour
     Quaternion attitude = Quaternion.identity;
     float visibilityM = 10000f;
     float cloudBaseM = -1f;
-    readonly Color haze = new Color(0.72f, 0.78f, 0.84f);
-    readonly Color overcast = new Color(0.56f, 0.59f, 0.63f);
+    // The Three.js view's colours (theme.ts: skyHorizon, fog, overcast).
+    static readonly Color SkyHorizon = new Color32(0xb7, 0xca, 0xdb, 0xff);
+    static readonly Color FogGrey = new Color32(0xb3, 0xb9, 0xbf, 0xff);
+    static readonly Color Overcast = new Color32(0x8e, 0x96, 0x9e, 0xff);
+    // The setup's clearest weather, 10 km, is "10 km or more": a fair day's
+    // 40 km, as three/Windshield3D.ts's setWeather has it.
+    const float ClearM = 10000f;
+    const float FairDayM = 40000f;
+    // Unity mixes the fog in linear light, where the same density looks
+    // thicker than the Three.js view's (mixed in sRGB): 0.6 of it leaves a
+    // dark thing about as much of its colour. Build 54's 3 / 10 km, taken
+    // as it was, all but hid the runway 2.8 NM out (9 Dec 2026).
+    const float LinearFog = 0.6f;
 
     string scene = "runway";
     bool natureLoaded, natureBusy;
@@ -62,6 +76,13 @@ public class Windshield : MonoBehaviour
     int frames;
     float windowStart, worstMs, sumMs;
     int poses;
+    // Where each frame's time went (FrameTimingManager, on with the player's
+    // frame timing stats): the main thread, the render thread, the GPU, and
+    // the main thread's wait for the display, ms, summed over the second.
+    readonly FrameTiming[] timing = new FrameTiming[1];
+    double cpuMs, renderMs, gpuMs, waitMs;
+    int timed;
+    uint syncInterval;
 
     void Awake()
     {
@@ -171,8 +192,10 @@ public class Windshield : MonoBehaviour
         bool inside = cloud && eye.y >= cloudBaseM && eye.y < cloudBaseM + 18f; // its ragged bottom, CLOUD_RAGGED_FT
         cloudBelow.SetActive(cloud);
         cloudTop.SetActive(cloud);
-        RenderSettings.fogDensity = inside ? 3f / 60f : 3f / visibilityM; // 5 % left at the visibility
-        RenderSettings.fogColor = below || inside ? overcast : haze;
+        float vis = visibilityM >= ClearM ? FairDayM : visibilityM;
+        // 5 % left at the visibility, as the Three.js view leaves it.
+        RenderSettings.fogDensity = inside ? 3f / 60f : LinearFog * 3f / vis;
+        RenderSettings.fogColor = inside ? Overcast : vis < 5000f ? FogGrey : cloud ? Color.Lerp(Overcast, FogGrey, 0.5f) : SkyHorizon;
         bool solid = inside || below || visibilityM < 8000f;
         cam.clearFlags = solid ? CameraClearFlags.SolidColor : CameraClearFlags.Skybox;
         cam.backgroundColor = RenderSettings.fogColor;
@@ -204,6 +227,16 @@ public class Windshield : MonoBehaviour
 
     void CountFrame()
     {
+        FrameTimingManager.CaptureFrameTimings();
+        if (FrameTimingManager.GetLatestTimings(1, timing) > 0)
+        {
+            cpuMs += timing[0].cpuMainThreadFrameTime;
+            renderMs += timing[0].cpuRenderThreadFrameTime;
+            gpuMs += timing[0].gpuFrameTime;
+            waitMs += timing[0].cpuMainThreadPresentWaitTime;
+            syncInterval = timing[0].syncInterval;
+            timed++;
+        }
         float ms = Time.unscaledDeltaTime * 1000f;
         frames++;
         sumMs += ms;
@@ -213,17 +246,23 @@ public class Windshield : MonoBehaviour
         if (span < 1f) return;
         double unityMB = Profiler.GetTotalAllocatedMemoryLong() / 1048576.0;
         double reservedMB = Profiler.GetTotalReservedMemoryLong() / 1048576.0;
+        int t = Mathf.Max(1, timed);
         string json = string.Format(Inv,
-            "{{\"event\":\"stats\",\"fps\":{0:F1},\"avgMs\":{1:F2},\"worstMs\":{2:F1},\"footprintMB\":{3:F0},\"unityMB\":{4:F0},\"reservedMB\":{5:F0},\"scene\":\"{6}\",\"trees\":{7},\"tris\":{8},\"source\":\"{9}\",\"poses\":{10},\"renderScale\":{11:F2},\"px\":\"{12}x{13}\"}}",
+            "{{\"event\":\"stats\",\"fps\":{0:F1},\"avgMs\":{1:F2},\"worstMs\":{2:F1},\"footprintMB\":{3:F0},\"unityMB\":{4:F0},\"reservedMB\":{5:F0},\"scene\":\"{6}\",\"trees\":{7},\"tris\":{8},\"source\":\"{9}\",\"poses\":{10},\"renderScale\":{11:F2},\"px\":\"{12}x{13}\"," +
+            "\"timed\":{14},\"cpuMs\":{15:F1},\"renderMs\":{16:F1},\"gpuMs\":{17:F1},\"waitMs\":{18:F1},\"sync\":{19},\"targetFps\":{20},\"refreshHz\":{21:F0}}}",
             frames / span, sumMs / frames, worstMs, RNBridge.FootprintMB(), unityMB, reservedMB,
             natureLoaded ? "nature" : "runway", Scatter.VisibleInstances, Scatter.VisibleTriangles, Scatter.Source, poses,
             GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset u ? u.renderScale : 1f,
-            cam.pixelWidth, cam.pixelHeight);
+            cam.pixelWidth, cam.pixelHeight,
+            timed, cpuMs / t, renderMs / t, gpuMs / t, waitMs / t, syncInterval,
+            Application.targetFrameRate, Screen.currentResolution.refreshRateRatio.value);
         RNBridge.Send(json);
         frames = 0;
         sumMs = 0f;
         worstMs = 0f;
         poses = 0;
+        cpuMs = renderMs = gpuMs = waitMs = 0;
+        timed = 0;
         windowStart = now;
     }
 

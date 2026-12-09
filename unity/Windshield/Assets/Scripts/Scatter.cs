@@ -2,8 +2,10 @@
 // (Low-Poly Simple Nature Pack, JustCreate) where the build found them, else
 // made-up low-poly ones (LowPoly.cs), set over the terrain round the airport
 // with GPU instancing, in cells of 2 km so the camera's view leaves out the
-// cells behind it. About as many triangles as the Three.js view draws
-// (262,000 a frame, measured 30 Nov 2026), so the two compare like for like.
+// cells behind it. Round A had about as many triangles as the Three.js view
+// draws (262,000 a frame, measured 30 Nov 2026); round B a third of them
+// (9 Dec 2026, the user: fewer trees), and no trees above the tree line or
+// on the mountains' steep sides.
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -23,6 +25,8 @@ public class Scatter : MonoBehaviour
     const float RadiusM = 14000f;
     const float DrawM = 16000f; // the fog has hidden them before this
     const int Chunk = 1023;
+    const float TreeLineM = 450f;
+    const float SteepDeg = 30f;
 
     class Batch
     {
@@ -109,6 +113,7 @@ public class Scatter : MonoBehaviour
                 // Woods in patches, the rocks and bushes anywhere.
                 if (kind.isTree && Mathf.PerlinNoise(x / 1400f + 17.3f, z / 1400f + 4.1f) < 0.48f) continue;
                 float y = terrain != null ? terrain.SampleHeight(new Vector3(x, 0f, z)) + terrain.transform.position.y : 0f;
+                if (kind.isTree && TooHigh(x, y, z)) continue;
                 float h = Mathf.Lerp(kind.minHeight, kind.maxHeight, (float)rnd.NextDouble());
                 float s = h / meshHeight;
                 float yaw = (float)(rnd.NextDouble() * 360.0);
@@ -120,6 +125,17 @@ public class Scatter : MonoBehaviour
             }
         }
         cells.AddRange(byCell.Values);
+    }
+
+    // Above the tree line, or too steep for woods.
+    bool TooHigh(float x, float y, float z)
+    {
+        if (terrain == null) return false;
+        var td = terrain.terrainData;
+        var o = terrain.transform.position;
+        float u = (x - o.x) / td.size.x, v = (z - o.z) / td.size.z;
+        if (u < 0f || u > 1f || v < 0f || v > 1f) return false;
+        return y - o.y > TreeLineM || td.GetSteepness(u, v) > SteepDeg;
     }
 
     // The runway's strip and the approach under the final kept clear.

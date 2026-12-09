@@ -1,6 +1,9 @@
 // The app's memory, for the windshield spike's readout (components/
 // flightgame/outside/unity): its physical footprint, which Xcode's memory
-// gauge shows and iOS ends an app on, and what is left before that limit.
+// gauge shows and iOS ends an app on, and what is left before that limit;
+// and the phone's heat (ProcessInfo's thermal state: 0 nominal, 1 fair,
+// 2 serious, 3 critical) and Low Power Mode, either of which can hold a
+// view to 30 frames a second.
 import Darwin
 import ExpoModulesCore
 import os
@@ -22,6 +25,14 @@ public class FtbProbeModule: Module {
 
     Function("availableMB") { () -> Double in
       return Double(os_proc_available_memory()) / 1_048_576.0
+    }
+
+    Function("thermalState") { () -> Int in
+      return ProcessInfo.processInfo.thermalState.rawValue
+    }
+
+    Function("lowPowerMode") { () -> Bool in
+      return ProcessInfo.processInfo.isLowPowerModeEnabled
     }
   }
 }

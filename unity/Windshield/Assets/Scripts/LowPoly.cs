@@ -2,6 +2,7 @@
 // the build has not got the low-poly pack: a conifer (three cones on a
 // trunk), a broadleaf (a lumpy crown on a trunk) and a rock. Each 1 m high,
 // its foot at the origin; trees have two submeshes, the trunk then the crown.
+// And the nature scene's thunderstorm over the airport, in metres (Storm).
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -34,6 +35,48 @@ public static class LowPoly
         return Flat.Build("Rock", rock);
     }
 
+    // A cumulonimbus (round B, 9 Dec 2026, the user: "a black cloud above
+    // the airport"), round its foot: its base flat and dark 650 m up, about
+    // 5 km round each way, so the final passes under it (the glide slope is
+    // at 600 ft where the base begins); its tower to about 9 km, narrowing;
+    // its anvil spreading east at the top. Two submeshes: the dark base and
+    // the tower's foot, then the tower above 4 km and the anvil, greyer.
+    public const float StormBaseM = 650f;
+
+    public static Mesh Storm()
+    {
+        var rnd = new System.Random(7);
+        float R(float a, float b) => a + (b - a) * (float)rnd.NextDouble();
+        var dark = new Flat();
+        var high = new Flat();
+        int seed = 100;
+        // The base, flat underneath but for a few ragged puffs.
+        for (int i = 0; i < 60; i++)
+        {
+            float ang = R(0f, Mathf.PI * 2f), rr = 3800f * Mathf.Sqrt(R(0f, 1f));
+            var c = new Vector3(Mathf.Sin(ang) * rr, StormBaseM + R(250f, 500f), Mathf.Cos(ang) * rr);
+            var size = new Vector3(R(700f, 1200f), R(300f, 520f), R(700f, 1200f));
+            Blob(dark, c, size, seed++, StormBaseM + (i % 6 == 0 ? -R(40f, 90f) : 0f));
+        }
+        // The tower.
+        for (int i = 0; i < 70; i++)
+        {
+            float h = R(900f, 8600f), t = (h - 900f) / 7700f;
+            float ang = R(0f, Mathf.PI * 2f), rr = Mathf.Lerp(3000f, 2000f, t) * Mathf.Sqrt(R(0.15f, 1f));
+            var c = new Vector3(Mathf.Sin(ang) * rr, h, Mathf.Cos(ang) * rr);
+            float s = Mathf.Lerp(1500f, 1100f, t) * R(0.8f, 1.2f);
+            Blob(h < 4000f ? dark : high, c, new Vector3(s, s * R(0.75f, 1f), s), seed++, StormBaseM);
+        }
+        // The anvil, flat, drawn out downwind.
+        for (int i = 0; i < 50; i++)
+        {
+            float ang = R(0f, Mathf.PI * 2f), rr = Mathf.Sqrt(R(0f, 1f));
+            var c = new Vector3(Mathf.Sin(ang) * rr * 9000f + 3000f, R(9000f, 10400f), Mathf.Cos(ang) * rr * 6000f);
+            Blob(high, c, new Vector3(R(1800f, 2800f), R(350f, 600f), R(1500f, 2400f)), seed++, float.NegativeInfinity);
+        }
+        return Flat.Build("Storm", dark, high);
+    }
+
     static void Prism(Flat f, float y0, float y1, float r, int sides)
     {
         for (int i = 0; i < sides; i++)
@@ -62,8 +105,9 @@ public static class LowPoly
         }
     }
 
-    // An octahedron split once and its corners pushed about: a lumpy ball.
-    static void Blob(Flat f, Vector3 c, Vector3 size, int seed)
+    // An octahedron split once and its corners pushed about: a lumpy ball;
+    // none of it below floor (a cloud's flat base).
+    static void Blob(Flat f, Vector3 c, Vector3 size, int seed, float floor = float.NegativeInfinity)
     {
         var rnd = new System.Random(seed);
         Vector3[] o = { Vector3.up, Vector3.down, Vector3.left, Vector3.right, Vector3.forward, Vector3.back };
@@ -77,6 +121,7 @@ public static class LowPoly
             {
                 float k = 0.82f + 0.3f * (float)rnd.NextDouble();
                 p = c + Vector3.Scale(d * k, size);
+                p.y = Mathf.Max(p.y, floor);
                 jitter[key] = p;
             }
             return p;
@@ -112,6 +157,7 @@ public static class LowPoly
             var verts = new List<Vector3>();
             var norms = new List<Vector3>();
             foreach (var p in parts) { verts.AddRange(p.v); norms.AddRange(p.n); }
+            if (verts.Count > 65000) m.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
             m.SetVertices(verts);
             m.SetNormals(norms);
             m.subMeshCount = parts.Length;

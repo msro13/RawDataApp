@@ -47,7 +47,18 @@ type UnityStats = {
   source: string;
   px: string;
   renderScale: number;
+  // Where the frames' time went, ms on average (FrameTimingManager; 0 where
+  // it could not tell), the frame rate asked for and the screen's.
+  timed: number;
+  cpuMs: number;
+  renderMs: number;
+  gpuMs: number;
+  waitMs: number;
+  targetFps: number;
+  refreshHz: number;
 };
+
+const ms = (n: number) => (n > 0 ? n.toFixed(1) : "–");
 
 export default function UnityWindshield({ width, height, live, weather, topInset, sill, scene }: Props) {
   const viewH = Math.max(1, Math.round(sill ? sill.y : height));
@@ -107,7 +118,9 @@ export default function UnityWindshield({ width, height, live, weather, topInset
       const s = msg as UnityStats;
       const mode: WindshieldMode = s.scene === "nature" ? "nature" : "runway";
       const nature = mode === "nature" ? ` · ${s.source}: ${s.trees} trees, ${Math.round(s.tris / 1000)}k tris` : "";
-      reportViewStats(mode, { fps: s.fps, worstMs: s.worstMs, detail: `Metal ${s.px} px${nature}` });
+      const times = s.timed > 0 ? ` · CPU ${ms(s.cpuMs)} · render ${ms(s.renderMs)} · GPU ${ms(s.gpuMs)} · wait ${ms(s.waitMs)} ms` : "";
+      const pace = ` · asks ${s.targetFps} of ${Math.round(s.refreshHz)} Hz`;
+      reportViewStats(mode, { fps: s.fps, worstMs: s.worstMs, detail: `Metal ${s.px} px${nature}${times}${pace}` });
     }
   };
   if (!NativeUnityView) return null;

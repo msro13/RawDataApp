@@ -19,8 +19,13 @@ export type ViewStats = {
   detail?: string; // the renderer, the trees and triangles drawn
 };
 
-// One view's readout: its last second, the app's memory then and at most.
-export type ModeRow = ViewStats & { memMB: number; peakMB: number; jsFps: number };
+// One view's readout: its last second, the app's memory then and at most,
+// the phone's heat at most while it drew (0 nominal to 3 critical, -1
+// unknown) and whether Low Power Mode was on.
+export type ModeRow = ViewStats & { memMB: number; peakMB: number; jsFps: number; heat: number; lowPower: boolean };
+
+export const HEAT = ["nominal", "fair", "serious", "critical"];
+export const heatName = (n: number) => HEAT[n] ?? "unknown";
 
 type State = { mode: WindshieldMode; rows: Partial<Record<WindshieldMode, ModeRow>> };
 
@@ -46,12 +51,19 @@ export function reportViewStats(mode: WindshieldMode, stats: ViewStats) {
 }
 
 // Once a second (SpikeHud): the drawn view's last figures with the app's
-// memory and the JS thread's frame rate, into its row.
-export function sample(memMB: number, jsFps: number) {
+// memory, the JS thread's frame rate and the phone's state, into its row.
+export function sample(memMB: number, jsFps: number, heat: number, lowPower: boolean) {
   const mode = state.mode;
   const stats = latest?.mode === mode ? latest.stats : { fps: 0, worstMs: 0 };
   const prev = state.rows[mode];
-  const row: ModeRow = { ...stats, memMB, peakMB: Math.max(prev?.peakMB ?? 0, memMB), jsFps };
+  const row: ModeRow = {
+    ...stats,
+    memMB,
+    peakMB: Math.max(prev?.peakMB ?? 0, memMB),
+    jsFps,
+    heat: Math.max(prev?.heat ?? -1, heat),
+    lowPower: (prev?.lowPower ?? false) || lowPower,
+  };
   state = { ...state, rows: { ...state.rows, [mode]: row } };
   emit();
 }

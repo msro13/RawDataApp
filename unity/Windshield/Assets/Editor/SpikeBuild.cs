@@ -4,9 +4,9 @@
 //         -executeMethod SpikeBuild.Export
 // It sets up URP for phones, paints the textures, makes the materials, saves
 // the two scenes (Runway: the camera, the sun and Windshield.cs, which draws
-// the runway; Nature: the terrain with its hills and Scatter.cs's woods and
-// rocks, from the low-poly pack where the CI imported it,
-// else LowPoly.cs's), and exports the Xcode project to unity/builds/xcode (or
+// the runway; Nature: the terrain with its mountains, Scatter.cs's woods and
+// rocks, from the low-poly pack where the CI imported it, else LowPoly.cs's,
+// and a thunderstorm over the airport), and exports the Xcode project to unity/builds/xcode (or
 // SPIKE_OUT), with the Data folder in UnityFramework and NativeCallProxy.h
 // public, as @dolami-inc/react-native-expo-unity needs. Everything it makes
 // lies in Assets/Generated, Assets/Resources, Assets/Scenes and
@@ -144,7 +144,47 @@ public static class SpikeBuild
         return (Mathf.PerlinNoise(x + seed, z + seed * 0.7f) + Mathf.PerlinNoise(y + seed * 1.3f, w + seed * 0.3f)) * 0.5f;
     }
 
-    static Texture2D grass, asphalt;
+    static Texture2D grass, asphalt, rock;
+
+    static float Smooth(float e0, float e1, float x)
+    {
+        float t = Mathf.Clamp01((x - e0) / (e1 - e0));
+        return t * t * (3f - 2f * t);
+    }
+
+    // The sky as the Three.js view grades it (three/Windshield3D.ts: the
+    // horizon's colour, then the middle's at a quarter of the way up by the
+    // sine of the elevation, then the top's), mixed in linear light, on a
+    // latitude-longitude panorama for Skybox/Panoramic (build 54's
+    // procedural sky was paler than the Three.js view's).
+    static Texture2D SkyGradient()
+    {
+        Color horizon = ((Color)new Color32(0xb7, 0xca, 0xdb, 0xff)).linear;
+        Color top = ((Color)new Color32(0x3f, 0x78, 0xc0, 0xff)).linear;
+        Color mid = Color.Lerp(horizon, top, 0.6f);
+        const float midAt = 0.25f;
+        const int w = 8, h = 512;
+        var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+        for (int y = 0; y < h; y++)
+        {
+            float e = Mathf.Sin(((y + 0.5f) / h - 0.5f) * Mathf.PI);
+            Color c = Color.Lerp(Color.Lerp(horizon, mid, Smooth(0f, midAt, e)), top, Smooth(midAt * 0.5f, 0.9f, e));
+            for (int x = 0; x < w; x++) tex.SetPixel(x, y, c.gamma);
+        }
+        tex.Apply();
+        string path = Gen + "/Textures/Sky.png";
+        File.WriteAllBytes(path, tex.EncodeToPNG());
+        UnityEngine.Object.DestroyImmediate(tex);
+        AssetDatabase.ImportAsset(path);
+        var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+        importer.mipmapEnabled = false;
+        importer.wrapModeU = TextureWrapMode.Repeat;
+        importer.wrapModeV = TextureWrapMode.Clamp;
+        importer.textureCompression = TextureImporterCompression.Uncompressed;
+        importer.npotScale = TextureImporterNPOTScale.None;
+        importer.SaveAndReimport();
+        return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+    }
 
     static Material Save(string folder, string name, Shader shader, Color color, Texture2D tex = null, bool instanced = false)
     {
@@ -178,15 +218,19 @@ public static class SpikeBuild
         Save(Mats, "LightGreen", unlit, new Color(0.3f, 1f, 0.45f));
         Save(Mats, "LightRed", unlit, new Color(1f, 0.18f, 0.12f));
         Save(Mats, "PapiRed", unlit, new Color(1f, 0.12f, 0.08f));
+        rock = Painted("Rock", 256, (u, v) =>
+        {
+            float n = Tile(u, v, 8f, 21f) * 0.55f + Tile(u, v, 40f, 2f) * 0.45f;
+            return Color.Lerp(new Color(0.36f, 0.34f, 0.31f), new Color(0.56f, 0.53f, 0.48f), n);
+        });
         Save(Mats, "PapiWhite", unlit, Color.white);
         Save(Mats, "CloudBelow", unlit, new Color(0.56f, 0.59f, 0.63f));
         Save(Mats, "CloudTop", unlit, new Color(0.93f, 0.94f, 0.96f));
-        var sky = new Material(Shader.Find("Skybox/Procedural")) { name = "Sky" };
-        sky.SetFloat("_SunSize", 0.03f);
-        sky.SetFloat("_AtmosphereThickness", 0.9f);
-        sky.SetColor("_SkyTint", new Color(0.5f, 0.55f, 0.65f));
-        sky.SetColor("_GroundColor", new Color(0.55f, 0.6f, 0.65f));
-        sky.SetFloat("_Exposure", 1.25f);
+        var sky = new Material(Shader.Find("Skybox/Panoramic")) { name = "Sky" };
+        sky.SetTexture("_MainTex", SkyGradient());
+        sky.SetFloat("_Mapping", 1f); // latitude-longitude
+        sky.SetFloat("_ImageType", 0f); // all round
+        sky.SetFloat("_Exposure", 1f);
         AssetDatabase.CreateAsset(sky, Mats + "/Sky.mat");
         AssetDatabase.SaveAssets();
     }
@@ -203,8 +247,8 @@ public static class SpikeBuild
         // Fog on in the saved scene, so its shader variants are built.
         RenderSettings.fog = true;
         RenderSettings.fogMode = FogMode.Exponential;
-        RenderSettings.fogDensity = 0.0003f;
-        RenderSettings.fogColor = new Color(0.72f, 0.78f, 0.84f);
+        RenderSettings.fogDensity = 0.00005f;
+        RenderSettings.fogColor = new Color32(0xb7, 0xca, 0xdb, 0xff);
     }
 
     static void Runway()
@@ -232,11 +276,11 @@ public static class SpikeBuild
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         Lighting();
 
-        // The terrain: 40.96 km square round the runway, its hills in a ring
-        // from 5 km abeam and 11 km ahead and behind the runway's middle, as
-        // outside/three/surroundings.ts, clear of the approach from the south.
+        // The terrain: 40.96 km square round the runway, its mountains in a
+        // ring from 5 km abeam and 11 km ahead and behind the runway's
+        // middle, clear of the approach from the south (Hill).
         const int res = 513;
-        const float size = 40960f, top = 800f;
+        const float size = 40960f, top = 2000f;
         var origin = new Vector3(-size / 2f, -0.1f, 1500f - size / 2f);
         var td = new TerrainData { heightmapResolution = res };
         td.size = new Vector3(size, top, size);
@@ -251,7 +295,23 @@ public static class SpikeBuild
         td.SetHeights(0, 0, heights);
         var layer = new TerrainLayer { diffuseTexture = grass, tileSize = new Vector2(20f, 20f) };
         AssetDatabase.CreateAsset(layer, Gen + "/Grass.terrainlayer");
-        td.terrainLayers = new[] { layer };
+        var rockLayer = new TerrainLayer { diffuseTexture = rock, tileSize = new Vector2(60f, 60f) };
+        AssetDatabase.CreateAsset(rockLayer, Gen + "/Rock.terrainlayer");
+        td.terrainLayers = new[] { layer, rockLayer };
+        // Rock up the mountains and on their steep sides, grass below.
+        const int amRes = 512;
+        td.alphamapResolution = amRes;
+        var alpha = new float[amRes, amRes, 2];
+        for (int j = 0; j < amRes; j++)
+            for (int i = 0; i < amRes; i++)
+            {
+                float u = (i + 0.5f) / amRes, v = (j + 0.5f) / amRes;
+                float h = td.GetInterpolatedHeight(u, v);
+                float r = Mathf.Max(Smooth(550f, 1100f, h), Smooth(26f, 40f, td.GetSteepness(u, v)) * Smooth(150f, 400f, h));
+                alpha[j, i, 0] = 1f - r;
+                alpha[j, i, 1] = r;
+            }
+        td.SetAlphamaps(0, 0, alpha);
         AssetDatabase.CreateAsset(td, Gen + "/NatureTerrain.asset");
         var terrainGo = Terrain.CreateTerrainGameObject(td);
         terrainGo.name = "Terrain";
@@ -270,6 +330,19 @@ public static class SpikeBuild
         terrain.shadowCastingMode = ShadowCastingMode.Off;
         terrain.drawTreesAndFoliage = false;
 
+        // The thunderstorm over the airport (LowPoly.Storm), over the runway's middle.
+        var stormMesh = LowPoly.Storm();
+        AssetDatabase.CreateAsset(stormMesh, Gen + "/Meshes/Storm.asset");
+        var stormBase = Save(Gen + "/Materials", "StormBase", lit, new Color(0.07f, 0.075f, 0.09f));
+        var stormHigh = Save(Gen + "/Materials", "StormHigh", lit, new Color(0.2f, 0.21f, 0.24f));
+        var storm = new GameObject("Storm");
+        storm.transform.position = new Vector3(0f, 0f, 1500f);
+        storm.AddComponent<MeshFilter>().sharedMesh = stormMesh;
+        var stormRenderer = storm.AddComponent<MeshRenderer>();
+        stormRenderer.sharedMaterials = new[] { stormBase, stormHigh };
+        stormRenderer.shadowCastingMode = ShadowCastingMode.Off;
+        stormRenderer.receiveShadows = false;
+
         var set = ScatterKinds(lit);
         AssetDatabase.CreateAsset(set, Gen + "/ScatterSet.asset");
         var scatter = new GameObject("Nature").AddComponent<Scatter>();
@@ -279,27 +352,41 @@ public static class SpikeBuild
         EditorSceneManager.SaveScene(scene, NatureScene);
     }
 
-    // The hills' height, m, at x east and z north of the threshold.
+    // Round B's mountains (9 Dec 2026, the user: more high terrain round the
+    // airport), to 1,900 m where round A's hills stopped at 760.
+    const float MountainM = 1900f;
+    const float AheadM = 520f;
+
+    // The mountains' height, m, at x east and z north of the threshold, laid
+    // out as outside/three/surroundings.ts's hillHeight: from 5 km abeam and
+    // 11 km ahead and behind the runway's middle; none within 18° of the
+    // final's course (the game starts at most 15 NM out, 3 NM to its side),
+    // fully there from 50°; at most 520 m straight ahead, where a go-around
+    // climbs to 3,000 ft; gone by the terrain's edges, which would show.
     static float Hill(float x, float z)
     {
-        float a = (z - 1500f) / 11000f, r = x / 5000f;
-        float ring = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.8f, 1.3f, Mathf.Sqrt(a * a + r * r)));
-        // None within 18° of the final's course, from the south.
-        float fromSouth = Mathf.Abs(Mathf.DeltaAngle(Mathf.Atan2(x, z) * Mathf.Rad2Deg, 180f));
-        float clear = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(18f, 32f, fromSouth));
-        // Low straight ahead, for a go-around.
-        float ahead = Mathf.Abs(Mathf.DeltaAngle(Mathf.Atan2(x, z - 3000f) * Mathf.Rad2Deg, 0f));
-        float cap = Mathf.Lerp(520f, 760f, Mathf.InverseLerp(20f, 40f, ahead));
-        float n = 0f, amp = 1f, sum = 0f, f = 1f / 7000f;
-        for (int o = 0; o < 4; o++)
+        float a = z - 1500f;
+        float d = Mathf.Sqrt(a * a + x * x);
+        float theta = Mathf.Atan2(x, a); // 0 ahead, ±π back down the approach
+        float across = Mathf.Abs(Mathf.Sin(theta));
+        float inner = 11000f - 6000f * across * across;
+        float edge = Mathf.Max(Mathf.Abs(x), Mathf.Abs(a));
+        float envelope = Smooth(inner, inner + 4000f, d) * (1f - Smooth(14500f, 19500f, edge));
+        float offApproach = Smooth(18f * Mathf.Deg2Rad, 50f * Mathf.Deg2Rad, Mathf.PI - Mathf.Abs(theta));
+        float offAhead = Mathf.Lerp(AheadM / MountainM, 1f, Smooth(10f * Mathf.Deg2Rad, 40f * Mathf.Deg2Rad, Mathf.Abs(theta)));
+        // Ridged noise: sharp crests over broad valleys.
+        float n = 0f, amp = 1f, sum = 0f, f = 1f / 9000f;
+        for (int o = 0; o < 5; o++)
         {
-            n += Mathf.PerlinNoise(x * f + 31.7f + o * 7.1f, z * f + 12.9f + o * 3.3f) * amp;
+            float p = 1f - Mathf.Abs(2f * Mathf.PerlinNoise(x * f + 31.7f + o * 7.1f, z * f + 12.9f + o * 3.3f) - 1f);
+            n += p * p * amp;
             sum += amp;
             amp *= 0.5f;
-            f *= 2f;
+            f *= 2.1f;
         }
         n /= sum;
-        float hills = ring * clear * Mathf.Min(cap, 760f * Mathf.Clamp01(n * 1.6f - 0.35f));
+        float shaped = Mathf.Pow(Smooth(0.22f, 0.8f, n), 1.2f);
+        float hills = MountainM * envelope * offApproach * offAhead * shaped;
         // A gentle roll everywhere beyond the airport.
         float far = Mathf.InverseLerp(1500f, 4000f, Mathf.Min(Mathf.Abs(x), Mathf.Abs(z - 1500f) * 0.5f + Mathf.Abs(x)));
         float roll = far * 18f * Mathf.PerlinNoise(x / 1800f + 5.5f, z / 1800f + 9.1f);
@@ -408,6 +495,8 @@ public static class SpikeBuild
         PlayerSettings.SetManagedStrippingLevel(ios, ManagedStrippingLevel.Low);
         PlayerSettings.stripEngineCode = true;
         PlayerSettings.colorSpace = ColorSpace.Linear;
+        // Where each frame's time goes (FrameTimingManager, in Windshield's stats).
+        PlayerSettings.enableFrameTimingStats = true;
         PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.iOS, false);
         PlayerSettings.SetGraphicsAPIs(BuildTarget.iOS, new[] { GraphicsDeviceType.Metal });
         PlayerSettings.SplashScreen.show = false;
