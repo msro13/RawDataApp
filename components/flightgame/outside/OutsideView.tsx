@@ -12,37 +12,29 @@
 import React, { useEffect, useState } from "react";
 import { View } from "react-native";
 
-import type { PfdLive } from "@/components/flightgame/pfd/live";
-import { GAME_ILS } from "@/sim/world/runways";
-
+import { poseOf, samePose } from "./livePose";
 import OutsideCanvas from "./OutsideCanvas";
 import { SEND_MS } from "./poseTrack";
-import type { OutsidePose } from "./scene";
 import type { OutsideViewProps } from "./OutsideView.web";
+import { unity } from "./unity/native";
+import { reportViewStats, useSpike } from "./unity/spike";
+import UnityWindshield from "./unity/UnityWindshield";
 
-// The game's runway's height: the PFD's altitude is above the sea.
-const RUNWAY_FT = GAME_ILS.thresholdElevation_m / 0.3048;
+// The windshield spike: the Three.js view's figures, once a second.
+const threeStats = (s: { fps: number; worstMs: number; detail: string }) => reportViewStats("threejs", s);
 
-const poseOf = (v: PfdLive): OutsidePose => ({
-  northM: v.northM,
-  eastM: v.eastM,
-  heightFt: v.altFt - RUNWAY_FT, // above the runway, as the view's frame
-  eyeFt: v.eyeFt >= 0 ? v.eyeFt : undefined,
-  headingDeg: v.headingDeg,
-  pitchDeg: v.pitchDeg,
-  bankDeg: v.bankDeg,
-});
+// The game's windshield in a build with Unity (the spike, unity/): the view
+// the readout's switch chose (SpikeHud), Unity's or the web view's.
+export default function OutsideView(props: OutsideViewProps) {
+  const { mode } = useSpike();
+  if (props.spike && unity && mode !== "threejs") {
+    const { width, height, live, weather, topInset = 0, sill } = props;
+    return <UnityWindshield width={width} height={height} live={live} weather={weather} topInset={topInset} sill={sill} scene={mode} />;
+  }
+  return <WebOutsideView {...props} />;
+}
 
-const same = (a: OutsidePose, b: OutsidePose) =>
-  a.northM === b.northM &&
-  a.eastM === b.eastM &&
-  a.heightFt === b.heightFt &&
-  a.eyeFt === b.eyeFt &&
-  a.headingDeg === b.headingDeg &&
-  a.pitchDeg === b.pitchDeg &&
-  a.bankDeg === b.bankDeg;
-
-export default function OutsideView({ width, height, live, weather, topInset = 0, sill }: OutsideViewProps) {
+function WebOutsideView({ width, height, live, weather, topInset = 0, sill, spike }: OutsideViewProps) {
   const [sent, setSent] = useState(() => ({ pose: poseOf(live.get()), t: performance.now() }));
   useEffect(() => {
     let raf = 0;
@@ -55,7 +47,7 @@ export default function OutsideView({ width, height, live, weather, topInset = 0
       // Every other frame at 60 a second, every fourth at 120.
       if (now - lastT < SEND_MS - 4) return;
       const pose = poseOf(live.get());
-      const still = same(pose, last);
+      const still = samePose(pose, last);
       if (still && !moved) return;
       moved = !still;
       last = pose;
@@ -75,6 +67,7 @@ export default function OutsideView({ width, height, live, weather, topInset = 0
         weather={weather}
         topInset={topInset}
         sill={sill}
+        onStats={spike && unity ? threeStats : undefined}
         dom={{ scrollEnabled: false, style: { width, height, backgroundColor: "transparent" } }}
       />
     </View>

@@ -22,6 +22,7 @@
   },
   "dependencies": {
     "@clerk/expo": "^4.17.3",
+    "@dolami-inc/react-native-expo-unity": "0.5.15",
     "@expo/ui": "~58.1.0",
     "@expo/vector-icons": "^15.1.1",
     "@react-native-picker/picker": "2.11.4",

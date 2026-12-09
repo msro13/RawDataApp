@@ -10,7 +10,7 @@ import type { DOMProps } from "expo/dom";
 import { PoseTrack } from "./poseTrack";
 import type { OutsidePose, OutsideWeather } from "./scene";
 import type { Sill } from "./sill";
-import WindshieldCanvas from "./WindshieldCanvas";
+import WindshieldCanvas, { type WindshieldCanvasProps } from "./WindshieldCanvas";
 
 export default function OutsideCanvas({
   width,
@@ -20,6 +20,7 @@ export default function OutsideCanvas({
   weather,
   topInset,
   sill,
+  onStats,
 }: {
   width: number;
   height: number;
@@ -28,6 +29,7 @@ export default function OutsideCanvas({
   weather: OutsideWeather;
   topInset: number;
   sill?: Sill; // the glareshield's edge: the view is clear below it
+  onStats?: WindshieldCanvasProps["onStats"]; // the windshield spike's figures, once a second
   dom?: DOMProps;
 }) {
   const track = useRef<PoseTrack | null>(null);
@@ -37,5 +39,7 @@ export default function OutsideCanvas({
     (track.current ??= new PoseTrack()).push(pose, poseT, performance.now());
   }, [pose, poseT]);
   const poseAt = useCallback((): OutsidePose => track.current?.at(performance.now()) ?? latest.current, []);
-  return <WindshieldCanvas width={width} height={height} poseAt={poseAt} weather={weather} topInset={topInset} sill={sill} />;
+  return (
+    <WindshieldCanvas width={width} height={height} poseAt={poseAt} weather={weather} topInset={topInset} sill={sill} onStats={onStats} />
+  );
 }
