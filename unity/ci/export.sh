@@ -20,9 +20,11 @@ if command -v unity-editor >/dev/null; then RUN=(unity-editor); elif command -v 
 CLIENT=$(find /opt/unity -type f -name Unity.Licensing.Client 2>/dev/null | head -1 || true)
 echo "Unity: $("$EDITOR" -version 2>/dev/null || echo unknown)  licensing client: ${CLIENT:-none}"
 
+# Signed in with the account, the seat is given back with it (--return-ulf
+# only returns a licence file: "Ulf license file not found", run 2 of 9 Dec 2026).
 give_back() {
-  if [ -n "$CLIENT" ] && [ -n "${UNITY_EMAIL:-}" ]; then
-    "$CLIENT" --return-ulf || true
+  if [ "${ACTIVATED:-}" = account ]; then
+    "$CLIENT" --deactivate-all --username "$UNITY_EMAIL" --password "$UNITY_PASSWORD" || true
   fi
   # The files the container made, back to the runner's user (its cache and upload).
   if [ -n "${HOST_UID:-}" ]; then chown -R "$HOST_UID:${HOST_GID:-$HOST_UID}" unity || true; fi
@@ -31,8 +33,8 @@ trap give_back EXIT
 
 if [ -n "${UNITY_EMAIL:-}" ] && [ -n "${UNITY_PASSWORD:-}" ] && [ -n "$CLIENT" ]; then
   echo "Activating the Personal licence with the account"
-  "$CLIENT" --help 2>&1 | grep -iE "personal|activate|return" || true
   "$CLIENT" --activate-all --include-personal --username "$UNITY_EMAIL" --password "$UNITY_PASSWORD"
+  ACTIVATED=account
 elif [ -n "${UNITY_LICENSE:-}" ]; then
   echo "Activating with the licence file"
   mkdir -p ~/.local/share/unity3d/Unity
