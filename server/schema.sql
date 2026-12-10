@@ -108,3 +108,16 @@ CREATE TABLE IF NOT EXISTS challenge_ranking (
   updated_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS challenge_ranking_order ON challenge_ranking (g_x100, achieved_at);
+
+-- The command upgrade interview (10 Dec 2026, the user: an AI fleet
+-- manager, server/interview): no transcript is kept, only each signed-in
+-- pilot's turns and tokens per day (UTC), for the daily limit and the bill.
+-- Deleting the account deletes it.
+CREATE TABLE IF NOT EXISTS interview_usage (
+  account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  day TEXT NOT NULL,                  -- YYYY-MM-DD, UTC
+  turns INTEGER NOT NULL DEFAULT 0,   -- the fleet manager's turns asked for that day
+  input_tokens INTEGER NOT NULL DEFAULT 0,
+  output_tokens INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (account_id, day)
+);

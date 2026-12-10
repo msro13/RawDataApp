@@ -256,6 +256,15 @@ export const HOME_CARD = {
     text: "#ffffff",
     text2: "rgba(255, 228, 196, 0.88)",
   },
+  // The command upgrade interview (10 Dec 2026): the lagoon's pink into a
+  // deep violet, the colour of a panel's suit rather than the cockpit's.
+  // White on its lightest end 7.6:1, text2 5.5:1 or better.
+  interview: {
+    color: "#5a2470",
+    gradient: "linear-gradient(135deg, #8a2f7c 0%, #5a2470 55%, #2c1240 100%)",
+    text: "#ffffff",
+    text2: "rgba(246, 222, 255, 0.88)",
+  },
   button: "rgba(255, 255, 255, 0.12)",
   buttonPressed: "rgba(255, 255, 255, 0.24)",
   buttonEdge: "rgba(255, 255, 255, 0.26)",

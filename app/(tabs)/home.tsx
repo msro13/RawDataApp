@@ -15,6 +15,8 @@ import ApproachCard from "@/components/home/ApproachCard";
 import ChallengeCard from "@/components/home/ChallengeCard";
 import ChallengePeek from "@/components/home/ChallengePeek";
 import { homeLayout } from "@/components/home/columns";
+import { interviewStore } from "@/components/interview/historyStore";
+import { tileLine } from "@/components/interview/interview";
 import DetentSheet from "@/components/home/DetentSheet";
 import { bestRanked, challengeFigures } from "@/components/ranking/ranking";
 import { refreshStanding, standingStore } from "@/components/ranking/standing";
@@ -74,6 +76,7 @@ export default function HomeTab() {
     }, [userId]),
   );
   const debriefs = failureHistoryStore.use() ?? [];
+  const interviews = interviewStore.use() ?? [];
   const [saved, setSaved] = useState<SetupChoices | null>(null);
   // Setup may have changed the choices meanwhile.
   useFocusEffect(useCallback(() => setSaved(savedChoices()), []));
@@ -167,6 +170,15 @@ export default function HomeTab() {
               : "Windshear on the approach: act from memory"
           }
           onPress={() => router.push("/memoryitems")}
+        />
+      </Tiles>
+      <Tiles>
+        <Tile
+          icon="record-voice-over"
+          look={HOME_CARD.interview}
+          title="Command interview"
+          detail={tileLine(interviews)}
+          onPress={() => router.push("/interview")}
         />
       </Tiles>
 

@@ -1,5 +1,5 @@
 // What every endpoint shares: JSON responses, the request's JSON body, and
-// its fields checked (server/auth, server/ranking).
+// its fields checked (server/auth, server/ranking, server/interview).
 export const json = (status: number, body: unknown, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), {
     status,
@@ -22,9 +22,11 @@ export function text(v: unknown, field: string, max: number, required = false): 
   return v.trim() || null;
 }
 
-export async function readJson(request: Request): Promise<Record<string, unknown>> {
+// `max`: the largest body taken, in characters (an interview's transcript
+// is longer than the rest's requests).
+export async function readJson(request: Request, max = MAX_BODY): Promise<Record<string, unknown>> {
   const raw = await request.text();
-  if (raw.length > MAX_BODY) throw new BadRequest("The request is too large");
+  if (raw.length > max) throw new BadRequest("The request is too large");
   let body: unknown;
   try {
     body = JSON.parse(raw);
