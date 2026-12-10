@@ -1,74 +1,85 @@
 import React, { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { HOME, SPACING } from "@/components/flightgame/theme";
+import { INK, SPACING } from "@/components/flightgame/theme";
 import Conversation from "@/components/interview/Conversation";
 import { interviewById, removeInterview } from "@/components/interview/historyStore";
+import { InkScreen, RoundButton, TextLink } from "@/components/interview/Ink";
 import { FOCUS_INFO, ratingsLine } from "@/components/interview/interview";
-import { Card, Row } from "@/components/tester/Cards";
-import Sheet, { DoneButton } from "@/components/tester/Sheet";
 
 const dateOf = (iso: string) => new Date(iso).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
 
-// A past interview, read back (from app/interview/index.tsx): what was
-// asked and answered, the coach's feedback on each answer (a tap opens its
-// better answer) and the verdict; Delete asks for a second tap.
+// A past interview, read back (from app/interview/index.tsx), in the
+// black-and-white look (INK): what was asked and answered, the coach's
+// feedback on each answer (a tap opens its better answer) and the verdict;
+// Delete asks for a second tap.
 export default function InterviewReview() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const [entry] = useState(() => interviewById(id));
   const [confirm, setConfirm] = useState(false);
 
   return (
-    <Sheet title="Interview" modal right={<DoneButton onPress={() => router.back()} label="Back" />}>
-      {entry ? (
-        <>
-          <Text style={styles.meta}>
-            {FOCUS_INFO[entry.setup.focus].label} · {entry.questions} questions · Airbus {entry.setup.aircraft}
-          </Text>
-          <Text style={styles.meta2}>
-            {dateOf(entry.at)} · {ratingsLine(entry)}
-          </Text>
-          <View style={styles.conversation}>
-            <Conversation entry={entry} />
-          </View>
-          <Card>
-            <Row
-              first
-              icon="delete-outline"
-              destructive
-              title={confirm ? "Tap again to delete" : "Delete this interview"}
-              detail={confirm ? "It is kept on this device only" : undefined}
+    <InkScreen left={<RoundButton icon="chevron-left" label="Back to your interviews" onPress={() => router.back()} />}>
+      <ScrollView style={styles.flex} contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + SPACING.xl }]}>
+        {entry ? (
+          <>
+            <Text style={styles.headline} accessibilityRole="header">
+              {`${FOCUS_INFO[entry.setup.focus].label} · ${entry.setup.aircraft}`}
+            </Text>
+            <Text style={styles.meta}>{`${dateOf(entry.at)} · ${entry.questions} questions`}</Text>
+            <Text style={styles.meta}>{ratingsLine(entry)}</Text>
+            <View style={styles.conversation}>
+              <Conversation entry={entry} />
+            </View>
+            <TextLink
+              title={confirm ? "Tap again to delete it from this device" : "Delete this interview"}
+              tint={INK.weak}
               onPress={() => {
                 if (!confirm) return setConfirm(true);
                 removeInterview(entry.id);
                 router.back();
               }}
             />
-          </Card>
-        </>
-      ) : (
-        <Text style={styles.meta2}>This interview is no longer on this device.</Text>
-      )}
-    </Sheet>
+          </>
+        ) : (
+          <Text style={styles.meta}>This interview is no longer on this device.</Text>
+        )}
+      </ScrollView>
+    </InkScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  meta: {
-    color: HOME.text,
-    fontSize: 17,
-    fontWeight: "600",
+  flex: {
+    flex: 1,
+  },
+  content: {
+    paddingHorizontal: SPACING.lg,
+    paddingTop: SPACING.md,
+    gap: SPACING.xs,
+    width: "100%",
+    maxWidth: 720,
+    alignSelf: "center",
+  },
+  headline: {
+    color: INK.text,
+    fontSize: 30,
+    lineHeight: 36,
+    fontWeight: "700",
+    letterSpacing: -0.5,
     marginHorizontal: SPACING.xs,
   },
-  meta2: {
-    color: HOME.text2,
-    fontSize: 14,
+  meta: {
+    color: INK.text2,
+    fontSize: 16,
     marginHorizontal: SPACING.xs,
-    marginTop: -SPACING.sm,
   },
   conversation: {
-    marginVertical: SPACING.md,
+    marginTop: SPACING.xl,
+    marginBottom: SPACING.lg,
   },
 });
