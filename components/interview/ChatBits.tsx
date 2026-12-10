@@ -1,29 +1,30 @@
-// The interview's conversation on the dark sheet: the fleet manager's
-// bubbles on the left with their initials, the pilot's on the right in the
-// accent, the coach's feedback under each answer (a card of its own: what
-// the fleet manager does not say), the closing verdict, and the fleet
-// manager writing.
+// The interview's conversation on black (the INK look, theme.ts): the
+// fleet manager's bubbles on the left in dark grey with their initials,
+// the pilot's on the right in white with black text, the coach's feedback
+// under each answer (a card of its own, its rim fine, the rating its only
+// colour), the closing verdict, and the fleet manager writing.
 import React, { useEffect, useState } from "react";
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
 
-import { alpha, HOME, HOME_CARD, SPACING } from "@/components/flightgame/theme";
-import { gradientOf } from "@/components/tester/Cards";
+import { INK, SPACING } from "@/components/flightgame/theme";
 
 import { INTERVIEWER, RATING_INFO, VERDICT_INFO, type Feedback, type Overall, type Rating, type Verdict } from "./interview";
 
 export const RATING_TINT: Record<Rating, string> = {
-  strong: HOME.green,
-  good: HOME.accent,
-  fair: HOME.orange,
-  weak: HOME.red,
+  strong: INK.strong,
+  good: INK.good,
+  fair: INK.fair,
+  weak: INK.weak,
 };
-export const VERDICT_TINT: Record<Verdict, string> = { recommend: HOME.green, borderline: HOME.orange, not_yet: HOME.red };
+export const VERDICT_TINT: Record<Verdict, string> = { recommend: INK.strong, borderline: INK.fair, not_yet: INK.weak };
 
 export function InterviewerAvatar({ size = 32 }: { size?: number }) {
   return (
-    <View style={[styles.avatar, gradientOf(HOME_CARD.interview), { width: size, height: size, borderRadius: size / 2 }]}>
-      <Text style={[styles.avatarText, { fontSize: size * 0.38 }]}>{INTERVIEWER.initials}</Text>
+    <View style={[styles.avatar, { width: size, height: size, borderRadius: size / 2 }]}>
+      <Text allowFontScaling={false} style={[styles.avatarText, { fontSize: size * 0.36 }]}>
+        {INTERVIEWER.initials}
+      </Text>
     </View>
   );
 }
@@ -60,10 +61,11 @@ export function CandidateBubble({ text }: { text: string }) {
   );
 }
 
+// A rating: its colour in a dot, its name in white, on a dark pill.
 export function RatingPill({ rating }: { rating: Rating }) {
-  const tint = RATING_TINT[rating];
   return (
-    <View style={[styles.pill, { backgroundColor: tint }]}>
+    <View style={styles.pill}>
+      <View style={[styles.pillDot, { backgroundColor: RATING_TINT[rating] }]} />
       <Text style={styles.pillText}>{RATING_INFO[rating].label}</Text>
     </View>
   );
@@ -80,13 +82,12 @@ export function FeedbackCard({ feedback, open: startOpen = false }: { feedback: 
     setWas(startOpen);
     setOpen(startOpen);
   }
-  const tint = RATING_TINT[feedback.rating];
   return (
-    <View style={[styles.feedback, { borderColor: alpha(tint, 0.45), backgroundColor: alpha(tint, 0.08) }]}>
+    <View style={styles.feedback}>
       <View style={styles.feedbackTop}>
-        <MaterialIcons name="school" size={18} color={tint} />
-        <Text style={[styles.feedbackTitle, { color: tint }]}>Coach</Text>
-        <View style={{ flex: 1 }} />
+        <MaterialIcons name="school" size={18} color={INK.text2} />
+        <Text style={styles.feedbackTitle}>Coach</Text>
+        <View style={styles.flex} />
         <RatingPill rating={feedback.rating} />
       </View>
       <Text style={styles.feedbackText} selectable>
@@ -94,7 +95,7 @@ export function FeedbackCard({ feedback, open: startOpen = false }: { feedback: 
       </Text>
       {feedback.english ? (
         <View style={styles.english}>
-          <MaterialIcons name="translate" size={16} color={HOME.text2} />
+          <MaterialIcons name="translate" size={16} color={INK.text2} />
           <Text style={styles.englishText} selectable>
             {feedback.english}
           </Text>
@@ -105,10 +106,9 @@ export function FeedbackCard({ feedback, open: startOpen = false }: { feedback: 
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
         hitSlop={6}
-        style={styles.betterToggle}
-      >
+        style={styles.betterToggle}>
         <Text style={styles.betterLabel}>A better answer</Text>
-        <MaterialIcons name={open ? "expand-less" : "expand-more"} size={22} color={HOME.text2} />
+        <MaterialIcons name={open ? "expand-less" : "expand-more"} size={22} color={INK.text2} />
       </Pressable>
       {open ? (
         <Text style={styles.betterText} selectable>
@@ -119,12 +119,13 @@ export function FeedbackCard({ feedback, open: startOpen = false }: { feedback: 
   );
 }
 
-// The fleet manager's closing word on the whole interview.
+// The fleet manager's closing word on the whole interview: the verdict as
+// the headline, then why, what went well and what to work on.
 export function OverallCard({ overall }: { overall: Overall }) {
   const tint = VERDICT_TINT[overall.verdict];
   return (
-    <View style={[styles.overall, gradientOf(HOME_CARD.interview)]}>
-      <Text style={styles.overallLabel}>THE PANEL&apos;S VERDICT</Text>
+    <View style={styles.overall}>
+      <Text style={styles.overallLabel}>The panel&apos;s verdict</Text>
       <View style={styles.verdictRow}>
         <View style={[styles.verdictDot, { backgroundColor: tint }]} />
         <Text style={styles.verdict}>{VERDICT_INFO[overall.verdict].label}</Text>
@@ -140,7 +141,7 @@ function ListBlock({ title, icon, items }: { title: string; icon: "thumb-up" | "
   return (
     <View style={styles.list}>
       <View style={styles.listTitleRow}>
-        <MaterialIcons name={icon} size={16} color={HOME_CARD.interview.text2} />
+        <MaterialIcons name={icon} size={16} color={INK.text2} />
         <Text style={styles.listTitle}>{title}</Text>
       </View>
       {items.map((s, i) => (
@@ -178,12 +179,16 @@ export function TypingBubble() {
 }
 
 const styles = StyleSheet.create({
+  flex: {
+    flex: 1,
+  },
   avatar: {
     alignItems: "center",
     justifyContent: "center",
+    backgroundColor: INK.raised,
   },
   avatarText: {
-    color: HOME_CARD.interview.text,
+    color: INK.text,
     fontWeight: "700",
     letterSpacing: 0.5,
   },
@@ -198,7 +203,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   who: {
-    color: HOME.text2,
+    color: INK.text2,
     fontSize: 12,
     fontWeight: "600",
     marginLeft: SPACING.sm,
@@ -208,58 +213,68 @@ const styles = StyleSheet.create({
     maxWidth: "85%",
   },
   bubble: {
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 20,
+    paddingHorizontal: 16,
+    paddingVertical: 11,
+    borderRadius: 22,
     borderCurve: "continuous",
   },
   theirs: {
-    backgroundColor: HOME.card,
+    backgroundColor: INK.card,
     borderBottomLeftRadius: 6,
   },
   mine: {
-    backgroundColor: HOME.accent,
+    backgroundColor: INK.button,
     borderBottomRightRadius: 6,
   },
   theirText: {
-    color: HOME.text,
-    fontSize: 16,
-    lineHeight: 22,
+    color: INK.text,
+    fontSize: 17,
+    lineHeight: 23,
   },
   myText: {
-    color: HOME.onAccent,
-    fontSize: 16,
-    lineHeight: 22,
+    color: INK.onButton,
+    fontSize: 17,
+    lineHeight: 23,
   },
   typing: {
     flexDirection: "row",
     gap: 6,
-    paddingVertical: 16,
+    paddingVertical: 17,
   },
   dot: {
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: HOME.text2,
+    backgroundColor: INK.text2,
   },
   pill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
     paddingHorizontal: 10,
-    paddingVertical: 3,
+    paddingVertical: 4,
     borderRadius: 999,
+    backgroundColor: INK.raised,
+  },
+  pillDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
   },
   pillText: {
-    color: HOME.onAccent,
-    fontSize: 12,
-    fontWeight: "700",
-    letterSpacing: 0.3,
+    color: INK.text,
+    fontSize: 13,
+    fontWeight: "600",
   },
   feedback: {
-    marginLeft: SPACING.xl,
-    padding: SPACING.md,
+    marginLeft: SPACING.xl + SPACING.sm,
+    padding: SPACING.lg,
     gap: SPACING.sm,
-    borderRadius: 18,
+    borderRadius: 22,
     borderCurve: "continuous",
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: INK.edge,
+    backgroundColor: INK.bg,
   },
   feedbackTop: {
     flexDirection: "row",
@@ -267,27 +282,28 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   feedbackTitle: {
-    fontSize: 13,
-    fontWeight: "700",
-    letterSpacing: 0.4,
+    color: INK.text2,
+    fontSize: 15,
+    fontWeight: "600",
   },
   feedbackText: {
-    color: HOME.text,
-    fontSize: 15,
-    lineHeight: 21,
+    color: INK.text,
+    fontSize: 16,
+    lineHeight: 22,
   },
   english: {
     flexDirection: "row",
     gap: SPACING.sm,
-    padding: SPACING.sm,
-    borderRadius: 10,
-    backgroundColor: alpha("#000000", 0.18),
+    padding: SPACING.md,
+    borderRadius: 14,
+    borderCurve: "continuous",
+    backgroundColor: INK.card,
   },
   englishText: {
     flex: 1,
-    color: HOME.text2,
-    fontSize: 14,
-    lineHeight: 19,
+    color: INK.text2,
+    fontSize: 15,
+    lineHeight: 20,
     fontStyle: "italic",
   },
   betterToggle: {
@@ -297,52 +313,53 @@ const styles = StyleSheet.create({
     minHeight: 32,
   },
   betterLabel: {
-    color: HOME.text2,
-    fontSize: 13,
-    fontWeight: "700",
-    letterSpacing: 0.4,
-    textTransform: "uppercase",
+    color: INK.text,
+    fontSize: 15,
+    fontWeight: "600",
   },
   betterText: {
-    color: HOME.text,
-    fontSize: 15,
-    lineHeight: 21,
+    color: INK.text2,
+    fontSize: 16,
+    lineHeight: 22,
   },
   overall: {
-    padding: SPACING.lg,
-    gap: SPACING.sm,
-    borderRadius: HOME.cardRadius,
+    padding: SPACING.xl,
+    gap: SPACING.md,
+    borderRadius: INK.cardRadius,
     borderCurve: "continuous",
+    backgroundColor: INK.card,
   },
   overallLabel: {
-    color: HOME_CARD.interview.text2,
-    fontSize: 12,
-    fontWeight: "700",
-    letterSpacing: 0.8,
+    color: INK.text2,
+    fontSize: 15,
+    fontWeight: "500",
   },
   verdictRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: SPACING.sm,
+    gap: SPACING.md,
   },
   verdictDot: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
+    width: 14,
+    height: 14,
+    borderRadius: 7,
   },
   verdict: {
-    color: HOME_CARD.interview.text,
-    fontSize: 22,
+    flexShrink: 1,
+    color: INK.text,
+    fontSize: 30,
+    lineHeight: 34,
     fontWeight: "700",
+    letterSpacing: -0.4,
   },
   overallText: {
-    color: HOME_CARD.interview.text,
-    fontSize: 15,
-    lineHeight: 21,
+    color: INK.text2,
+    fontSize: 17,
+    lineHeight: 23,
   },
   list: {
-    gap: 4,
-    marginTop: SPACING.xs,
+    gap: 6,
+    marginTop: SPACING.sm,
   },
   listTitleRow: {
     flexDirection: "row",
@@ -350,15 +367,13 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   listTitle: {
-    color: HOME_CARD.interview.text2,
-    fontSize: 13,
-    fontWeight: "700",
-    letterSpacing: 0.4,
-    textTransform: "uppercase",
+    color: INK.text,
+    fontSize: 15,
+    fontWeight: "600",
   },
   listItem: {
-    color: HOME_CARD.interview.text,
-    fontSize: 15,
-    lineHeight: 21,
+    color: INK.text2,
+    fontSize: 16,
+    lineHeight: 22,
   },
 });

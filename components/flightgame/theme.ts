@@ -278,6 +278,35 @@ export const HOME_CARD = {
   instrument: "rgba(2, 16, 28, 0.62)", // the approach's side view, inset in its card
 } as const;
 
+// The command interview's look (10 Dec 2026, the user's screenshots of
+// another app: "change the color style to be like the one on this app"):
+// pure black, bold white headlines, grey secondary text, big white pill
+// buttons with black text, dark rounded cards, round dark buttons and
+// translucent glass labels over a picture. Colour only where it says
+// something (a rating, the verdict).
+export const INK = {
+  bg: "#000000",
+  card: "#1C1C1E", // a card, the fleet manager's bubble, a chip
+  cardPressed: "#2C2C2E",
+  raised: "#2C2C2E", // round buttons, the field, an inset in a card
+  edge: "rgba(255, 255, 255, 0.12)", // hairlines, a card's rim
+  text: "#FFFFFF",
+  text2: "rgba(235, 235, 245, 0.62)", // white on black 12:1 or better, text2 7:1
+  text3: "rgba(235, 235, 245, 0.38)",
+  button: "#FFFFFF", // the pill, the pilot's bubble, a chosen chip
+  buttonPressed: "#D1D1D6",
+  onButton: "#000000",
+  glass: "rgba(40, 40, 40, 0.42)", // a label over the picture (a blur under it)
+  glassEdge: "rgba(255, 255, 255, 0.28)",
+  // Saying something: the ratings and the verdict (on black, 8:1 or better).
+  strong: "#30D158",
+  good: "#64D2FF",
+  fair: "#FFD60A",
+  weak: "#FF6961",
+  cardRadius: 28,
+  pillHeight: 60,
+} as const;
+
 // The windshield's outside view (outside/scene.ts): a day sky, grass, the
 // runway and its markings, its lights, the fog and the cloud.
 export const OUTSIDE = {

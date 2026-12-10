@@ -5,14 +5,14 @@ import { MaterialIcons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useAccount } from "@/components/account/useAccount";
-import { HOME, SPACING } from "@/components/flightgame/theme";
+import { INK, SPACING } from "@/components/flightgame/theme";
 import { askTurn, InterviewError } from "@/components/interview/api";
 import { InterviewerAvatar } from "@/components/interview/ChatBits";
 import Conversation from "@/components/interview/Conversation";
 import { interviewById, saveInterview } from "@/components/interview/historyStore";
 import { answerProblem, currentQuestion, INTERVIEWER, MAX_ANSWER, nextStep, type InterviewEntry } from "@/components/interview/interview";
+import { Footer, InkScreen, PillButton, RoundButton, TextLink } from "@/components/interview/Ink";
 import KeyboardScreen from "@/components/interview/KeyboardScreen";
-import { ActionCard } from "@/components/tester/Cards";
 import { useHydrated } from "@/components/ui/useHydrated";
 
 // Where trying again cannot help: the day's turns spent, the server without
@@ -25,9 +25,10 @@ const FEW_LEFT = 10;
 // The web's text area starts two rows high; the app's field one.
 const WEB_ONE_ROW = Platform.OS === "web" ? ({ rows: 1 } as object) : {};
 
-// The interview itself (from app/interview/index.tsx, by its id): the fleet
-// manager's questions and the pilot's answers as a chat, the coach's
-// feedback on each answer, the verdict at the end. Each turn is saved as it
+// The interview itself (from app/interview/index.tsx, by its id), in the
+// black-and-white look (INK): the fleet manager's questions and the
+// pilot's answers as a chat, the coach's feedback on each answer, the
+// verdict at the end. Each turn is saved as it
 // comes, so the pilot can leave and carry on later; a turn that failed is
 // tried again from here (or the answer taken back to change it).
 export default function InterviewChat() {
@@ -84,11 +85,11 @@ export default function InterviewChat() {
 
   if (!entry) {
     return (
-      <Frame insetTop={insets.top} onBack={() => router.back()} title="Command interview" subtitle="">
+      <InkScreen left={<RoundButton icon="chevron-left" label="Back to your interviews" onPress={() => router.back()} />}>
         <View style={styles.missing}>
           <Text style={styles.missingText}>This interview is no longer on this device.</Text>
         </View>
-      </Frame>
+      </InkScreen>
     );
   }
 
@@ -121,12 +122,26 @@ export default function InterviewChat() {
   const answerPending = entry.turns[entry.turns.length - 1]?.role === "candidate";
 
   return (
-    <Frame insetTop={insets.top} onBack={() => router.back()} title={INTERVIEWER.name} subtitle={subtitle}>
+    <InkScreen
+      left={<RoundButton icon="chevron-left" label="Back to your interviews" onPress={() => router.back()} />}
+      center={
+        <View style={styles.who} accessibilityRole="header">
+          <InterviewerAvatar size={34} />
+          <View style={styles.whoText}>
+            <Text style={styles.whoName} numberOfLines={1}>
+              {INTERVIEWER.name}
+            </Text>
+            <Text style={styles.whoSub} numberOfLines={1}>
+              {subtitle}
+            </Text>
+          </View>
+        </View>
+      }>
       <KeyboardScreen rest={step === "over" ? 0 : insets.bottom}>
         <ScrollView
           ref={scroll}
           style={styles.scroll}
-          contentContainerStyle={[styles.content, step === "over" && { paddingBottom: insets.bottom + SPACING.xl }]}
+          contentContainerStyle={styles.content}
           keyboardDismissMode="interactive"
           keyboardShouldPersistTaps="handled"
           onContentSizeChange={() => {
@@ -151,25 +166,20 @@ export default function InterviewChat() {
 
           {error ? (
             <View style={styles.error} accessibilityLiveRegion="polite">
-              <MaterialIcons name="error-outline" size={20} color={HOME.red} />
-              <View style={styles.errorBody}>
-                <Text style={styles.errorText}>{error.message}</Text>
-                <View style={styles.errorButtons}>
-                  {!FINAL.has(error.code) ? <TextButton title="Try again" onPress={() => void ask(entry)} /> : null}
-                  {answerPending ? <TextButton title="Change my answer" onPress={takeBack} /> : null}
-                </View>
+              <Text style={styles.errorText}>{error.message}</Text>
+              <View style={styles.errorButtons}>
+                {!FINAL.has(error.code) ? <TextLink title="Try again" tint={INK.text} onPress={() => void ask(entry)} /> : null}
+                {answerPending ? <TextLink title="Change my answer" tint={INK.text} onPress={takeBack} /> : null}
               </View>
-            </View>
-          ) : null}
-
-          {step === "over" && hydrated ? (
-            <View style={styles.after}>
-              <ActionCard icon="replay" title="Another interview" detail="New questions, the same panel" onPress={() => router.back()} />
             </View>
           ) : null}
         </ScrollView>
 
-        {step !== "over" ? (
+        {step === "over" ? (
+          <Footer>
+            <PillButton title="Another interview" onPress={() => router.back()} />
+          </Footer>
+        ) : (
           <View style={styles.composer}>
             <View style={styles.fieldRow}>
               <TextInput
@@ -177,7 +187,9 @@ export default function InterviewChat() {
                 onChangeText={setDraft}
                 multiline
                 placeholder={step === "answer" ? "Your answer" : `${INTERVIEWER.name} is speaking`}
-                placeholderTextColor={HOME.text3}
+                placeholderTextColor={INK.text3}
+                selectionColor={INK.text}
+                keyboardAppearance="dark"
                 style={styles.field}
                 autoCapitalize="sentences"
                 autoCorrect
@@ -194,8 +206,8 @@ export default function InterviewChat() {
                 accessibilityLabel="Send the answer"
                 accessibilityState={{ disabled: !canSend }}
                 hitSlop={6}
-                style={({ pressed }) => [styles.send, !canSend && styles.sendOff, pressed && { backgroundColor: HOME.accentPressed }]}>
-                {busy ? <ActivityIndicator color={HOME.onAccent} /> : hydrated ? <MaterialIcons name="arrow-upward" size={24} color={HOME.onAccent} /> : null}
+                style={({ pressed }) => [styles.send, !canSend && styles.sendOff, pressed && { backgroundColor: INK.buttonPressed }]}>
+                {busy ? <ActivityIndicator color={INK.onButton} /> : hydrated ? <MaterialIcons name="arrow-upward" size={26} color={INK.onButton} /> : null}
               </Pressable>
             </View>
             {draft.trim().length > COUNT_FROM ? (
@@ -204,89 +216,29 @@ export default function InterviewChat() {
               <Text style={styles.hint}>{remaining === 1 ? "1 answer left today" : `${remaining} answers left today`}</Text>
             ) : null}
           </View>
-        ) : null}
+        )}
       </KeyboardScreen>
-    </Frame>
-  );
-}
-
-// The sheet with its bar: back to the interviews, the fleet manager's face,
-// name and where the interview is.
-function Frame({ insetTop, onBack, title, subtitle, children }: { insetTop: number; onBack: () => void; title: string; subtitle: string; children: React.ReactNode }) {
-  const hydrated = useHydrated();
-  // An iOS modal sheet starts below the status bar; elsewhere a modal is
-  // the whole screen (as components/tester/Sheet.tsx).
-  const top = Platform.OS === "ios" ? 0 : insetTop;
-  return (
-    <View style={[styles.root, { paddingTop: top }]}>
-      <View style={styles.bar}>
-        <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel="Back to your interviews" hitSlop={10} style={styles.back}>
-          {hydrated ? <MaterialIcons name="chevron-left" size={32} color={HOME.accent} /> : null}
-        </Pressable>
-        <View style={styles.barMiddle} accessibilityRole="header">
-          <InterviewerAvatar size={34} />
-          <View style={styles.barText}>
-            <Text style={styles.barTitle} numberOfLines={1}>
-              {title}
-            </Text>
-            {subtitle ? (
-              <Text style={styles.barSubtitle} numberOfLines={1}>
-                {subtitle}
-              </Text>
-            ) : null}
-          </View>
-        </View>
-        <View style={styles.back} />
-      </View>
-      {children}
-    </View>
-  );
-}
-
-function TextButton({ title, onPress }: { title: string; onPress: () => void }) {
-  return (
-    <Pressable onPress={onPress} accessibilityRole="button" hitSlop={8} style={styles.textButton}>
-      <Text style={styles.textButtonText}>{title}</Text>
-    </Pressable>
+    </InkScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: HOME.sheet,
-  },
-  bar: {
+  who: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: SPACING.sm,
-    paddingVertical: SPACING.sm,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: HOME.edge,
-  },
-  back: {
-    width: 44,
-    height: 44,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  barMiddle: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
     gap: SPACING.sm,
+    maxWidth: "100%",
   },
-  barText: {
+  whoText: {
     flexShrink: 1,
   },
-  barTitle: {
-    color: HOME.text,
+  whoName: {
+    color: INK.text,
     fontSize: 16,
     fontWeight: "600",
   },
-  barSubtitle: {
-    color: HOME.text2,
+  whoSub: {
+    color: INK.text2,
     fontSize: 13,
     fontVariant: ["tabular-nums"],
   },
@@ -296,7 +248,7 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: SPACING.lg,
     paddingTop: SPACING.lg,
-    paddingBottom: SPACING.lg,
+    paddingBottom: SPACING.xl,
     gap: SPACING.md,
     width: "100%",
     maxWidth: 720,
@@ -309,51 +261,35 @@ const styles = StyleSheet.create({
     padding: SPACING.xl,
   },
   missingText: {
-    color: HOME.text2,
-    fontSize: 16,
+    color: INK.text2,
+    fontSize: 17,
     textAlign: "center",
   },
   error: {
-    flexDirection: "row",
-    gap: SPACING.sm,
-    padding: SPACING.md,
-    borderRadius: 16,
-    backgroundColor: HOME.card,
-  },
-  errorBody: {
-    flex: 1,
     gap: SPACING.xs,
+    padding: SPACING.lg,
+    borderRadius: 22,
+    borderCurve: "continuous",
+    backgroundColor: INK.card,
   },
   errorText: {
-    color: HOME.text,
-    fontSize: 15,
-    lineHeight: 20,
+    color: INK.text,
+    fontSize: 16,
+    lineHeight: 22,
   },
   errorButtons: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: SPACING.lg,
-  },
-  textButton: {
-    minHeight: 32,
-    justifyContent: "center",
-  },
-  textButtonText: {
-    color: HOME.accent,
-    fontSize: 15,
-    fontWeight: "600",
-  },
-  after: {
-    marginTop: SPACING.sm,
+    gap: SPACING.xl,
   },
   composer: {
-    paddingHorizontal: SPACING.md,
-    paddingTop: SPACING.sm,
+    paddingHorizontal: SPACING.lg,
+    paddingTop: SPACING.md,
     paddingBottom: SPACING.sm,
     gap: SPACING.xs,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: HOME.edge,
-    backgroundColor: HOME.sheet,
+    borderTopColor: INK.edge,
+    backgroundColor: INK.bg,
     width: "100%",
     maxWidth: 720,
     alignSelf: "center",
@@ -365,35 +301,35 @@ const styles = StyleSheet.create({
   },
   field: {
     flex: 1,
-    minHeight: 44,
+    minHeight: 48,
     maxHeight: 160,
-    paddingHorizontal: SPACING.md,
-    paddingTop: 11,
-    paddingBottom: 11,
-    borderRadius: 22,
-    backgroundColor: HOME.field,
-    color: HOME.text,
-    fontSize: 16,
-    lineHeight: 21,
+    paddingHorizontal: SPACING.lg,
+    paddingTop: 13,
+    paddingBottom: 13,
+    borderRadius: 24,
+    backgroundColor: INK.card,
+    color: INK.text,
+    fontSize: 17,
+    lineHeight: 22,
   },
   send: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: HOME.accent,
+    backgroundColor: INK.button,
   },
   sendOff: {
-    opacity: 0.4,
+    opacity: 0.3,
   },
   hint: {
-    color: HOME.text3,
-    fontSize: 12,
-    marginLeft: SPACING.md,
+    color: INK.text3,
+    fontSize: 13,
+    marginLeft: SPACING.lg,
     fontVariant: ["tabular-nums"],
   },
   hintBad: {
-    color: HOME.red,
+    color: INK.weak,
   },
 });
