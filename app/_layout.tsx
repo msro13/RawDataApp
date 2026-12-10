@@ -56,6 +56,8 @@ export default function RootLayout() {
         {/* The memory items as flashcards, from Memory items (8 Dec 2026). */}
         <Stack.Screen name="flashcards" options={{ presentation: "modal", statusBarStyle: "light" }} />
         <Stack.Screen name="debrief" options={{ presentation: "modal", statusBarStyle: "light" }} />
+        {/* The command upgrade interview with the AI fleet manager (10 Dec 2026). */}
+        <Stack.Screen name="interview" options={{ presentation: "modal", statusBarStyle: "light" }} />
         {/* Signing in from Profile, a modal (the onboarding shows the same sheet itself). */}
         <Stack.Screen name="account" options={{ presentation: "modal", statusBarStyle: "light" }} />
         <Stack.Screen name="tasksharing" />

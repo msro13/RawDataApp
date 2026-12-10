@@ -1,0 +1,74 @@
+// The command upgrade interview between the app and the server (10 Dec
+// 2026, the user: an AI fleet manager interviewing a first officer for
+// command, text only, always in English, with feedback after every answer,
+// for a generic airline). The server keeps nothing of the interview: the
+// app sends the whole transcript with each answer and gets the fleet
+// manager's next turn. The app imports these types (components/interview).
+export const INTERVIEW_PATH = "/api/interview/turn";
+
+export const FOCUSES = ["mixed", "leadership", "technical", "scenarios"] as const;
+export type Focus = (typeof FOCUSES)[number];
+
+// How many planned questions: a quick round or the full interview.
+export const LENGTHS = { short: 5, full: 10 } as const;
+export type Length = keyof typeof LENGTHS;
+
+// The Airbus types the fleet manager can run (the Profile's aircraft; any
+// other answer interviews for the A320).
+export const INTERVIEW_AIRCRAFT = ["A320", "A330", "A340", "A350", "A380"] as const;
+export type InterviewAircraft = (typeof INTERVIEW_AIRCRAFT)[number];
+
+export type InterviewSetup = {
+  aircraft: InterviewAircraft;
+  focus: Focus;
+  length: Length;
+  seed: number; // picks the plan's questions: the same seed, the same plan
+  name: string | null; // the pilot's username, for the greeting
+};
+
+export const RATINGS = ["strong", "good", "fair", "weak"] as const;
+export type Rating = (typeof RATINGS)[number];
+
+// The coach's word on one answer, which the fleet manager does not say.
+export type Feedback = {
+  rating: Rating;
+  assessment: string;
+  betterAnswer: string; // a model answer, in the first person
+  english: string | null; // the worst sentences put right, when the English was off
+};
+
+export const VERDICTS = ["recommend", "borderline", "not_yet"] as const;
+export type Verdict = (typeof VERDICTS)[number];
+
+// The closing turn's word on the whole interview.
+export type Overall = {
+  verdict: Verdict;
+  summary: string;
+  strengths: string[];
+  workOn: string[];
+};
+
+export type InterviewerTurn = {
+  role: "interviewer";
+  feedback: Feedback | null; // on the answer just given; none on the opening
+  message: string; // what the fleet manager says
+  questionNumber: number; // the planned question it asks (a follow-up keeps it)
+  finished: boolean;
+  overall: Overall | null; // on the closing turn
+};
+export type CandidateTurn = { role: "candidate"; text: string };
+export type Turn = InterviewerTurn | CandidateTurn;
+
+export type TurnRequest = { setup: InterviewSetup; turns: Turn[] };
+export type TurnResponse = {
+  turn: InterviewerTurn;
+  questions: number; // the plan's length
+  remainingToday: number; // turns left today for this pilot
+};
+
+// Limits on what the app sends.
+export const MAX_ANSWER = 2000; // characters in one answer
+export const MAX_TURN_TEXT = 4000; // characters in any text of an interviewer's turn
+// Answers in one interview: each question, a follow-up each, and room to
+// ask for a repeat.
+export const maxAnswers = (length: Length) => LENGTHS[length] * 2 + 4;

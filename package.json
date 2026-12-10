@@ -23,6 +23,7 @@
     "intake:tile": "node scripts/intake/tile-image.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.19.0",
     "@clerk/expo": "^4.17.3",
     "@dolami-inc/react-native-expo-unity": "0.5.15",
     "@expo/ui": "~58.1.0",

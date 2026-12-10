@@ -1,0 +1,356 @@
+// The command upgrade interview, the server's half (server/interview): the
+// plan drawn from the bank, the conversation the model is given, the turn
+// it answers checked, signed-in pilots only with a daily limit, and the
+// request to Claude through the SDK.
+//
+// Run with: npm run test:server
+//
+import assert from "node:assert/strict";
+import { before, describe, it } from "node:test";
+
+import { handleAuth } from "../auth/handlers";
+import type { Db } from "../db";
+import { BANK } from "../interview/bank";
+import { handleInterview, type InterviewConfig } from "../interview/handlers";
+import { askInterviewer, INTERVIEW_MODEL } from "../interview/model";
+import { messagesOf, planOf, SYSTEM_PROMPT, turnJson, type PromptMessage } from "../interview/prompt";
+import {
+  FOCUSES,
+  INTERVIEW_PATH,
+  LENGTHS,
+  maxAnswers,
+  type InterviewerTurn,
+  type InterviewSetup,
+  type Length,
+  type Turn,
+  type TurnResponse,
+} from "../interview/protocol";
+import worker from "../worker/index";
+import { clerkKeys, d1Over, fakeClerk, ISSUER, req, signToken, sqlite, type ClerkKeys } from "./fixtures";
+
+let clerk: ClerkKeys;
+before(async () => {
+  clerk = await clerkKeys();
+});
+
+const SETUP: InterviewSetup = { aircraft: "A320", focus: "mixed", length: "short", seed: 42, name: "Miguel" };
+
+const opening: InterviewerTurn = {
+  role: "interviewer",
+  feedback: null,
+  message: "Good morning, I'm Captain Morgan. Tell me why you are here today.",
+  questionNumber: 1,
+  finished: false,
+  overall: null,
+};
+const answer = (text: string): Turn => ({ role: "candidate", text });
+const next = (n: number, extra: Partial<InterviewerTurn> = {}): InterviewerTurn => ({
+  role: "interviewer",
+  feedback: { rating: "good", assessment: "Sound.", betterAnswer: "I would…", english: null },
+  message: `Question ${n}?`,
+  questionNumber: n,
+  finished: false,
+  overall: null,
+  ...extra,
+});
+
+// The model as the tests want it: what it was asked, and its answer.
+function fakeModel(output: (messages: PromptMessage[]) => unknown = () => ({ ...next(2) })) {
+  const asked: PromptMessage[][] = [];
+  const ask: InterviewConfig["ask"] = async (messages) => {
+    asked.push(messages);
+    return { output: output(messages), usage: { input: 1200, output: 300 } };
+  };
+  return { asked, ask };
+}
+
+const config = (o: Partial<InterviewConfig> = {}): InterviewConfig => ({
+  issuer: ISSUER,
+  secretKey: "sk_test_x",
+  keys: clerk.keys,
+  fetch: fakeClerk().fetchFn,
+  apiKey: "sk-ant-test",
+  ...o,
+});
+// Valid for days: one test asks again "tomorrow".
+const token = (sub = "user_a") => signToken(clerk.signing, { sub, expires: "3d" });
+
+async function call(db: Db, cfg: InterviewConfig, body: unknown, t?: string | null) {
+  const res = await handleInterview(req("POST", INTERVIEW_PATH, t === null ? undefined : (t ?? (await token())), body), db, cfg);
+  assert.ok(res, "handled");
+  return { status: res.status, body: (await res.json()) as TurnResponse & { error?: string; message?: string } };
+}
+
+describe("the interview's plan", () => {
+  it("draws the focus's questions by the seed, an opener first, none twice", () => {
+    for (const focus of FOCUSES) {
+      for (const length of Object.keys(LENGTHS) as Length[]) {
+        for (const seed of [1, 2, 3, 99, 123456]) {
+          const plan = planOf({ focus, length, seed });
+          assert.equal(plan.length, LENGTHS[length], `${focus} ${length}`);
+          assert.equal(plan[0].opener, true, "the first question opens");
+          assert.equal(new Set(plan.map((q) => q.id)).size, plan.length, "no question twice");
+          assert.deepEqual(planOf({ focus, length, seed }), plan, "the same seed, the same plan");
+        }
+      }
+    }
+  });
+
+  it("asks what the focus is about", () => {
+    const cats = (focus: (typeof FOCUSES)[number]) => new Set(planOf({ focus, length: "full", seed: 7 }).map((q) => q.cat));
+    assert.deepEqual([...cats("scenarios")].sort(), ["personal", "scenario"]);
+    assert.ok(!cats("leadership").has("technical"));
+    assert.ok(cats("technical").has("technical") && cats("technical").has("performance") && cats("technical").has("regulations"));
+    assert.ok(cats("mixed").has("scenario") && cats("mixed").has("operations"));
+  });
+
+  it("changes with the seed", () => {
+    const plans = new Set([1, 2, 3, 4, 5, 6].map((seed) => planOf({ focus: "mixed", length: "full", seed }).map((q) => q.id).join()));
+    assert.ok(plans.size >= 5, "six seeds, nearly six plans");
+  });
+
+  it("has a bank with unique IDs and the scenarios marked", () => {
+    assert.equal(new Set(BANK.map((q) => q.id)).size, BANK.length);
+    assert.ok(BANK.filter((q) => q.cat === "scenario" && q.people).length >= 10);
+    assert.ok(BANK.filter((q) => q.opener).length >= 3);
+  });
+});
+
+describe("the conversation the model is given", () => {
+  it("opens on the setup and the plan, then the turns as the model wrote them", () => {
+    const turns: Turn[] = [opening, answer("I am ready for command."), next(2), answer("Fuel policy…")];
+    const m = messagesOf(SETUP, turns);
+    assert.equal(m.length, 5);
+    assert.equal(m[0].role, "user");
+    assert.match(m[0].content, /Miguel, a first officer on the A320/);
+    assert.match(m[0].content, /Plan: 5 questions/);
+    for (const q of planOf(SETUP)) assert.ok(m[0].content.includes(q.q), q.id);
+    assert.deepEqual(
+      m.slice(1).map((x) => x.role),
+      ["assistant", "user", "assistant", "user"]
+    );
+    assert.deepEqual(JSON.parse(m[1].content), { feedback: null, message: opening.message, questionNumber: 1, finished: false, overall: null });
+    assert.equal(m[4].content, "Fuel policy…");
+  });
+
+  it("writes a turn's fields in the schema's order, whatever order they came in", () => {
+    const t = { overall: null, finished: false, questionNumber: 2, message: "Next?", role: "interviewer", feedback: null } as InterviewerTurn;
+    assert.equal(turnJson(t), '{"feedback":null,"message":"Next?","questionNumber":2,"finished":false,"overall":null}');
+  });
+
+  it("keeps the brief free of anything that changes between interviews (it is cached)", () => {
+    assert.doesNotMatch(SYSTEM_PROMPT, /A320|Miguel|\d{4}-\d{2}-\d{2}/);
+  });
+});
+
+describe("a turn of the interview", () => {
+  it("opens the interview for a signed-in pilot and counts the turn", async () => {
+    const { db, raw } = sqlite();
+    const model = fakeModel(() => ({ ...opening, feedback: { rating: "weak", assessment: "x", betterAnswer: "y", english: null } }));
+    const { status, body } = await call(db, config({ ask: model.ask }), { setup: SETUP, turns: [] });
+    assert.equal(status, 200);
+    assert.equal(model.asked.length, 1);
+    assert.equal(model.asked[0].length, 1, "the setup alone");
+    assert.equal(body.turn.message, opening.message);
+    assert.equal(body.turn.feedback, null, "nothing to judge on the opening");
+    assert.equal(body.questions, 5);
+    assert.equal(body.remainingToday, 79);
+    const usage = raw.prepare("SELECT turns, input_tokens, output_tokens FROM interview_usage").all();
+    assert.deepEqual(usage.map((r) => ({ ...r })), [{ turns: 1, input_tokens: 1200, output_tokens: 300 }]);
+  });
+
+  it("answers an answer with feedback and the next question", async () => {
+    const { db } = sqlite();
+    const model = fakeModel();
+    const { status, body } = await call(db, config({ ask: model.ask }), { setup: SETUP, turns: [opening, answer("Because I am ready.")] });
+    assert.equal(status, 200);
+    assert.equal(model.asked[0].length, 3);
+    assert.equal(body.turn.feedback?.rating, "good");
+    assert.equal(body.turn.questionNumber, 2);
+  });
+
+  it("closes with the verdict, and keeps the closing's overall only", async () => {
+    const { db } = sqlite();
+    const overall = { verdict: "recommend", summary: "Ready.", strengths: ["Calm"], workOn: ["Fuel figures"] };
+    const closing = fakeModel(() => ({ ...next(5), finished: true, overall }));
+    const done = await call(db, config({ ask: closing.ask }), { setup: SETUP, turns: [opening, answer("…")] });
+    assert.equal(done.body.turn.finished, true);
+    assert.deepEqual(done.body.turn.overall, overall);
+    const early = fakeModel(() => ({ ...next(2), overall }));
+    const notYet = await call(db, config({ ask: early.ask }), { setup: SETUP, turns: [opening, answer("…")] });
+    assert.equal(notYet.body.turn.overall, null, "no verdict before the end");
+  });
+
+  it("keeps the question number within the plan", async () => {
+    const { db } = sqlite();
+    const model = fakeModel(() => ({ ...next(2), questionNumber: 40 }));
+    const { body } = await call(db, config({ ask: model.ask }), { setup: SETUP, turns: [opening, answer("…")] });
+    assert.equal(body.turn.questionNumber, 5);
+  });
+
+  it("ends the interview at the answers' limit", async () => {
+    const { db } = sqlite();
+    const turns: Turn[] = [];
+    for (let i = 0; i < maxAnswers("short"); i++) turns.push(next(1), answer("again"));
+    turns[0] = opening;
+    const { body } = await call(db, config({ ask: fakeModel().ask }), { setup: SETUP, turns });
+    assert.equal(body.turn.finished, true);
+    turns.push(next(5), answer("more"));
+    const over = await call(db, config({ ask: fakeModel().ask }), { setup: SETUP, turns });
+    assert.equal(over.status, 400);
+  });
+
+  it("refuses a transcript out of order, finished, or too long an answer", async () => {
+    const { db } = sqlite();
+    const cfg = config({ ask: fakeModel().ask });
+    const bad = async (turns: unknown[], why: RegExp) => {
+      const { status, body } = await call(db, cfg, { setup: SETUP, turns });
+      assert.equal(status, 400);
+      assert.match(body.message ?? "", why);
+    };
+    await bad([answer("Hello")], /interviewer's/);
+    await bad([opening], /candidate's answer/);
+    await bad([opening, answer("x"), next(2)], /candidate's answer/);
+    await bad([{ ...opening, finished: true }, answer("x")], /over/);
+    await bad([opening, answer("x".repeat(2001))], /at most 2000/);
+    const wrongSetup = await call(db, cfg, { setup: { ...SETUP, focus: "chat" }, turns: [] });
+    assert.equal(wrongSetup.status, 400);
+  });
+
+  it("is for signed-in pilots only, and closed without the API key", async () => {
+    const { db } = sqlite();
+    const model = fakeModel();
+    assert.equal((await call(db, config({ ask: model.ask }), { setup: SETUP, turns: [] }, null)).status, 401);
+    const closed = await call(db, config({ ask: model.ask, apiKey: undefined }), { setup: SETUP, turns: [] });
+    assert.equal(closed.status, 503);
+    assert.equal(closed.body.error, "not_configured");
+    assert.equal(model.asked.length, 0, "the model never asked");
+    const get = await handleInterview(req("GET", INTERVIEW_PATH, await token()), db, config());
+    assert.equal(get?.status, 405);
+  });
+
+  it("stops at the daily limit, each pilot their own, and gives a failed turn back", async () => {
+    const { db, raw } = sqlite();
+    const ok = config({ ask: fakeModel().ask, dailyTurns: 2 });
+    assert.equal((await call(db, ok, { setup: SETUP, turns: [] })).status, 200);
+    const failing = config({
+      dailyTurns: 2,
+      ask: async () => {
+        throw new Error("down");
+      },
+    });
+    assert.equal((await call(db, failing, { setup: SETUP, turns: [] })).status, 500);
+    const second = await call(db, ok, { setup: SETUP, turns: [] });
+    assert.equal(second.status, 200, "the failed turn was given back");
+    assert.equal(second.body.remainingToday, 0);
+    const third = await call(db, ok, { setup: SETUP, turns: [] });
+    assert.equal(third.status, 429);
+    assert.equal(third.body.error, "daily_limit");
+    assert.equal((await call(db, ok, { setup: SETUP, turns: [] }, await token("user_b"))).status, 200, "another pilot");
+    // A new day, a new count.
+    const tomorrow = config({ ask: fakeModel().ask, dailyTurns: 2, now: () => new Date(Date.now() + 86_400_000) });
+    assert.equal((await call(db, tomorrow, { setup: SETUP, turns: [] })).status, 200);
+    assert.equal((raw.prepare("SELECT COUNT(*) AS n FROM interview_usage").get() as { n: number }).n, 3);
+  });
+
+  it("forgets the pilot's usage with the account", async () => {
+    const { db, raw } = sqlite();
+    const cfg = config({ ask: fakeModel().ask });
+    await call(db, cfg, { setup: SETUP, turns: [] });
+    const res = await handleAuth(req("DELETE", "/api/account", await token()), db, cfg);
+    assert.equal(res?.status, 200);
+    assert.equal((raw.prepare("SELECT COUNT(*) AS n FROM interview_usage").get() as { n: number }).n, 0);
+  });
+
+  it("says when the model's answer does not read", async () => {
+    const { db } = sqlite();
+    const model = fakeModel(() => ({ message: 42 }));
+    const { status, body } = await call(db, config({ ask: model.ask }), { setup: SETUP, turns: [] });
+    assert.equal(status, 502);
+    assert.equal(body.error, "model_failed");
+  });
+
+  it("is routed by the Worker, whose health says whether the key is set", async () => {
+    const { raw } = sqlite();
+    const env = { DB: d1Over(raw), CLERK_ISSUER: ISSUER };
+    const health = await worker.fetch(req("GET", "/api/health"), env);
+    assert.equal(((await health.json()) as { interviewer: boolean }).interviewer, false);
+    const closed = await worker.fetch(req("POST", INTERVIEW_PATH, await token(), { setup: SETUP, turns: [] }), env);
+    assert.equal(closed.status, 503);
+    const withKey = await worker.fetch(req("GET", "/api/health"), { ...env, ANTHROPIC_API_KEY: "sk-ant-x" });
+    assert.equal(((await withKey.json()) as { interviewer: boolean }).interviewer, true);
+  });
+});
+
+// Claude through the SDK, against a stand-in for Anthropic's API.
+describe("the request to Claude", () => {
+  function anthropic(reply: (body: Record<string, unknown>) => Response) {
+    const sent: { url: string; headers: Headers; body: Record<string, unknown> }[] = [];
+    const fetchFn = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      sent.push({ url: String(input), headers: new Headers(init?.headers), body });
+      return reply(body);
+    }) as typeof fetch;
+    return { sent, fetchFn };
+  }
+  const message = (content: unknown[], stop = "end_turn") =>
+    Response.json({
+      id: "msg_1",
+      type: "message",
+      role: "assistant",
+      model: INTERVIEW_MODEL,
+      content,
+      stop_reason: stop,
+      stop_sequence: null,
+      usage: { input_tokens: 100, cache_read_input_tokens: 900, cache_creation_input_tokens: 50, output_tokens: 250 },
+    });
+
+  it("asks Sonnet 5.5 for a turn in the schema, the brief cached, at low effort", async () => {
+    const turn = { feedback: null, message: "Welcome.", questionNumber: 1, finished: false, overall: null };
+    const api = anthropic(() => message([{ type: "thinking", thinking: "", signature: "sig" }, { type: "text", text: JSON.stringify(turn) }]));
+    const reply = await askInterviewer(messagesOf(SETUP, []), { apiKey: "sk-ant-test", fetch: api.fetchFn, user: "acc_1" });
+    assert.deepEqual(reply.output, turn);
+    assert.deepEqual(reply.usage, { input: 1050, output: 250 });
+    assert.equal(api.sent.length, 1);
+    const { url, headers, body } = api.sent[0];
+    assert.match(url, /\/v1\/messages/);
+    // The key, as the SDK sends it (a bearer token since API version 2026-10-21).
+    assert.ok(headers.get("x-api-key") === "sk-ant-test" || headers.get("authorization") === "Bearer sk-ant-test");
+    assert.match(headers.get("anthropic-beta") ?? "", /server-side-fallback-2026-07-01/);
+    assert.equal(body.model, "claude-sonnet-5-5");
+    assert.equal(body.fallbacks, "default");
+    assert.deepEqual(body.thinking, { type: "adaptive" });
+    const out = body.output_config as { effort: string; format: { type: string; schema: { required: string[] } } };
+    assert.equal(out.effort, "low");
+    assert.equal(out.format.type, "json_schema");
+    assert.deepEqual(out.format.schema.required, ["feedback", "message", "questionNumber", "finished", "overall"]);
+    const system = body.system as { text: string; cache_control: unknown }[];
+    assert.equal(system[0].text, SYSTEM_PROMPT);
+    assert.deepEqual(system[0].cache_control, { type: "ephemeral" });
+    assert.deepEqual(body.cache_control, { type: "ephemeral" });
+    assert.deepEqual(body.metadata, { user_id: "acc_1" });
+    assert.equal(body.temperature, undefined);
+  });
+
+  it("turns a refusal, a busy API and a refused key into the interview's errors", async () => {
+    const msgs = messagesOf(SETUP, []);
+    const refused = anthropic(() => message([{ type: "text", text: "" }], "refusal"));
+    await assert.rejects(askInterviewer(msgs, { apiKey: "k", fetch: refused.fetchFn }), { code: "declined" });
+    const busy = anthropic(() => Response.json({ type: "error", error: { type: "rate_limit_error", message: "slow down" } }, { status: 429 }));
+    await assert.rejects(askInterviewer(msgs, { apiKey: "k", fetch: busy.fetchFn }), { code: "busy", status: 503 });
+    const badKey = anthropic(() => Response.json({ type: "error", error: { type: "authentication_error", message: "bad key" } }, { status: 401 }));
+    await assert.rejects(askInterviewer(msgs, { apiKey: "k", fetch: badKey.fetchFn }), { code: "not_configured" });
+    const cut = anthropic(() => message([{ type: "text", text: '{"feedback":' }], "max_tokens"));
+    await assert.rejects(askInterviewer(msgs, { apiKey: "k", fetch: cut.fetchFn }), { code: "model_failed" });
+  });
+
+  it("serves a whole turn through the handler with the SDK", async () => {
+    const { db } = sqlite();
+    const turn = { feedback: null, message: "Welcome, take a seat.", questionNumber: 1, finished: false, overall: null };
+    const api = anthropic(() => message([{ type: "text", text: JSON.stringify(turn) }]));
+    const { status, body } = await call(db, config({ modelFetch: api.fetchFn }), { setup: SETUP, turns: [] });
+    assert.equal(status, 200);
+    assert.equal(body.turn.message, "Welcome, take a seat.");
+    assert.equal((api.sent[0].body.messages as unknown[]).length, 1);
+  });
+});

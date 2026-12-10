@@ -1,0 +1,210 @@
+// The command upgrade interview (10 Dec 2026, the user): an AI fleet
+// manager interviews a first officer for command, and a coach gives
+// feedback on each answer.
+//
+//   POST /api/interview/turn  the fleet manager's next turn, for the
+//                             interview's setup and its transcript so far
+//                             (none: the opening)
+//
+// Signed-in pilots only (Clerk's session token), so the API key on the
+// Worker is spent on the app's own testers, and a daily number of turns
+// each (INTERVIEW_DAILY_TURNS, DAILY_TURNS by default): a full interview
+// is about a dozen. The server keeps no transcript: only the day's count
+// of turns and tokens per account (interview_usage, gone with the account).
+import type { Db } from "../db";
+import { AuthError, clerkUserOf } from "../auth/clerk";
+import { ensureAccount, type AuthConfig } from "../auth/handlers";
+import { BadRequest, failure, json, readJson, text } from "../http";
+import { askInterviewer, ModelError, type ModelOptions, type ModelReply } from "./model";
+import { messagesOf, planOf } from "./prompt";
+import type { PromptMessage } from "./prompt";
+import {
+  FOCUSES,
+  INTERVIEW_AIRCRAFT,
+  INTERVIEW_PATH,
+  LENGTHS,
+  MAX_ANSWER,
+  MAX_TURN_TEXT,
+  maxAnswers,
+  RATINGS,
+  VERDICTS,
+  type Feedback,
+  type InterviewerTurn,
+  type InterviewSetup,
+  type Overall,
+  type Turn,
+  type TurnResponse,
+} from "./protocol";
+
+export const DAILY_TURNS = 80;
+const MAX_BODY = 200 * 1024; // a full interview's transcript, with room
+
+export type InterviewConfig = AuthConfig & {
+  apiKey?: string; // ANTHROPIC_API_KEY: without it the interviewer is closed
+  dailyTurns?: number;
+  // The model, replaceable in the tests (default: Claude through the SDK).
+  ask?: (messages: PromptMessage[], o: ModelOptions) => Promise<ModelReply>;
+  modelFetch?: typeof fetch; // the SDK's fetch, in the tests
+};
+
+const oneOf = <T extends string>(v: unknown, values: readonly T[], field: string): T => {
+  if (typeof v !== "string" || !values.includes(v as T)) throw new BadRequest(`${field} must be one of ${values.join(", ")}`);
+  return v as T;
+};
+
+const NAME = /^[A-Za-z0-9._-]{1,20}$/;
+
+function setupOf(v: unknown): InterviewSetup {
+  if (typeof v !== "object" || v === null || Array.isArray(v)) throw new BadRequest("setup is required");
+  const o = v as Record<string, unknown>;
+  const seed = o.seed;
+  if (typeof seed !== "number" || !Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) throw new BadRequest("seed must be a whole number");
+  const name = text(o.name, "name", 20);
+  return {
+    aircraft: oneOf(o.aircraft, INTERVIEW_AIRCRAFT, "aircraft"),
+    focus: oneOf(o.focus, FOCUSES, "focus"),
+    length: oneOf(o.length, Object.keys(LENGTHS) as (keyof typeof LENGTHS)[], "length"),
+    seed,
+    name: name && NAME.test(name) ? name : null,
+  };
+}
+
+// A text of the model's (sent back by the app, or fresh from the model):
+// any string, cut to the limit.
+const said = (v: unknown, field: string): string => {
+  if (typeof v !== "string") throw new BadRequest(`${field} must be text`);
+  return v.slice(0, MAX_TURN_TEXT);
+};
+const saidList = (v: unknown, field: string): string[] => {
+  if (!Array.isArray(v)) throw new BadRequest(`${field} must be a list`);
+  return v.slice(0, 5).map((s, i) => said(s, `${field}[${i}]`));
+};
+
+function feedbackOf(v: unknown): Feedback | null {
+  if (v === null || v === undefined) return null;
+  if (typeof v !== "object" || Array.isArray(v)) throw new BadRequest("feedback must be an object");
+  const o = v as Record<string, unknown>;
+  return {
+    rating: oneOf(o.rating, RATINGS, "feedback.rating"),
+    assessment: said(o.assessment, "feedback.assessment"),
+    betterAnswer: said(o.betterAnswer, "feedback.betterAnswer"),
+    english: o.english === null || o.english === undefined || o.english === "" ? null : said(o.english, "feedback.english"),
+  };
+}
+
+function overallOf(v: unknown): Overall | null {
+  if (v === null || v === undefined) return null;
+  if (typeof v !== "object" || Array.isArray(v)) throw new BadRequest("overall must be an object");
+  const o = v as Record<string, unknown>;
+  return {
+    verdict: oneOf(o.verdict, VERDICTS, "overall.verdict"),
+    summary: said(o.summary, "overall.summary"),
+    strengths: saidList(o.strengths, "overall.strengths"),
+    workOn: saidList(o.workOn, "overall.workOn"),
+  };
+}
+
+// An interviewer's turn, from the app's transcript or the model's answer.
+export function interviewerTurnOf(v: unknown, questions: number): InterviewerTurn {
+  if (typeof v !== "object" || v === null || Array.isArray(v)) throw new BadRequest("a turn must be an object");
+  const o = v as Record<string, unknown>;
+  const n = o.questionNumber;
+  if (typeof n !== "number" || !Number.isFinite(n)) throw new BadRequest("questionNumber must be a number");
+  const finished = o.finished === true;
+  return {
+    role: "interviewer",
+    feedback: feedbackOf(o.feedback),
+    message: said(o.message, "message"),
+    questionNumber: Math.min(Math.max(Math.round(n), 1), questions),
+    finished,
+    overall: finished ? overallOf(o.overall) : null,
+  };
+}
+
+// The transcript: the fleet manager first, then answer and turn in turn,
+// ending on an answer; none finished.
+function turnsOf(v: unknown, setup: InterviewSetup, questions: number): Turn[] {
+  if (!Array.isArray(v)) throw new BadRequest("turns must be a list");
+  const turns = v.map((t, i): Turn => {
+    const o = (typeof t === "object" && t !== null ? t : {}) as Record<string, unknown>;
+    const want = i % 2 === 0 ? "interviewer" : "candidate";
+    if (o.role !== want) throw new BadRequest(`turn ${i + 1} must be the ${want}'s`);
+    if (want === "candidate") {
+      const answer = text(o.text, `turn ${i + 1}'s text`, MAX_ANSWER, true);
+      return { role: "candidate", text: answer };
+    }
+    const turn = interviewerTurnOf(o, questions);
+    if (turn.finished) throw new BadRequest("The interview is over");
+    return turn;
+  });
+  if (turns.length % 2 === 1) throw new BadRequest("The last turn must be the candidate's answer");
+  if (turns.length / 2 > maxAnswers(setup.length)) throw new BadRequest("The interview is over: start a new one");
+  return turns;
+}
+
+const today = (now: Date) => now.toISOString().slice(0, 10);
+
+async function turn(request: Request, db: Db, cfg: InterviewConfig): Promise<Response> {
+  if (!cfg.apiKey) return failure(503, "not_configured", "The interviewer is not open yet");
+  const userId = await clerkUserOf(request, cfg, cfg.now?.());
+  const body = await readJson(request, MAX_BODY);
+  const setup = setupOf(body.setup);
+  const questions = planOf(setup).length;
+  const turns = turnsOf(body.turns, setup, questions);
+
+  const account = await ensureAccount(db, cfg, userId);
+  const day = today(cfg.now?.() ?? new Date());
+  const limit = cfg.dailyTurns ?? DAILY_TURNS;
+  // The turn is counted before the model is asked, so two at once cannot
+  // both pass the limit; given back if the model fails.
+  const counted = await db.run(
+    `INSERT INTO interview_usage (account_id, day, turns, input_tokens, output_tokens) VALUES (?, ?, 1, 0, 0)
+     ON CONFLICT (account_id, day) DO UPDATE SET turns = interview_usage.turns + 1
+     WHERE interview_usage.turns < ?`,
+    [account.id, day, limit]
+  );
+  if (counted.changes === 0) return failure(429, "daily_limit", "That's all the interviews for today. The fleet manager is back tomorrow.");
+
+  let reply: ModelReply;
+  try {
+    reply = await (cfg.ask ?? askInterviewer)(messagesOf(setup, turns), { apiKey: cfg.apiKey, fetch: cfg.modelFetch, user: account.id });
+  } catch (e) {
+    await db.run("UPDATE interview_usage SET turns = turns - 1 WHERE account_id = ? AND day = ? AND turns > 0", [account.id, day]);
+    throw e;
+  }
+  await db.run("UPDATE interview_usage SET input_tokens = input_tokens + ?, output_tokens = output_tokens + ? WHERE account_id = ? AND day = ?", [
+    reply.usage.input,
+    reply.usage.output,
+    account.id,
+    day,
+  ]);
+  let next: InterviewerTurn;
+  try {
+    next = interviewerTurnOf(reply.output, questions);
+  } catch (e) {
+    if (e instanceof BadRequest) throw new ModelError("model_failed", "The interviewer's answer did not read. Try again.");
+    throw e;
+  }
+  // The opening has nothing to judge; past the answers' limit the
+  // interview ends here, whatever the model says.
+  if (turns.length === 0) next.feedback = null;
+  if (!next.finished && turns.length / 2 >= maxAnswers(setup.length)) next.finished = true;
+  const used = (await db.first<{ turns: number }>("SELECT turns FROM interview_usage WHERE account_id = ? AND day = ?", [account.id, day]))?.turns ?? limit;
+  const res: TurnResponse = { turn: next, questions, remainingToday: Math.max(0, limit - used) };
+  return json(200, res);
+}
+
+// The interview's response, or null for any other path.
+export async function handleInterview(request: Request, db: Db, cfg: InterviewConfig): Promise<Response | null> {
+  if (new URL(request.url).pathname !== INTERVIEW_PATH) return null;
+  if (request.method !== "POST") return failure(405, "method_not_allowed", "Use POST");
+  try {
+    return await turn(request, db, cfg);
+  } catch (e) {
+    if (e instanceof BadRequest) return failure(400, "bad_request", e.message);
+    if (e instanceof AuthError) return failure(e.status, e.code, e.message);
+    if (e instanceof ModelError) return failure(e.status, e.code, e.message);
+    console.error("interview:", (e as Error).message); // never the tokens or the answers
+    return failure(500, "server_error", "Something went wrong");
+  }
+}

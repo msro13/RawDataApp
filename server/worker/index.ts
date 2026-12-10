@@ -6,15 +6,21 @@
 // instance's public keys (CLERK_ISSUER, a var). Its one secret, set on the
 // Worker and never in the repo: CLERK_SECRET_KEY (sk_…, Clerk's Backend
 // API: the user's email and name, and deleting the user). The Challenge's
-// ranking is server/ranking.
+// ranking is server/ranking. The command upgrade interview (server/interview,
+// 10 Dec 2026) needs a second secret, ANTHROPIC_API_KEY (Claude, for the
+// fleet manager); without it the interviewer answers that it is not open.
+// INTERVIEW_DAILY_TURNS, a var, may change each pilot's daily turns.
 import { handleAuth, type AuthConfig } from "../auth/handlers";
 import { fromD1, type D1Like } from "../db";
+import { handleInterview } from "../interview/handlers";
 import { handleRanking } from "../ranking/handlers";
 
 export type Env = {
   DB: D1Like;
   CLERK_ISSUER: string;
   CLERK_SECRET_KEY?: string;
+  ANTHROPIC_API_KEY?: string;
+  INTERVIEW_DAILY_TURNS?: string;
 };
 
 const json = (status: number, body: unknown) =>
@@ -29,11 +35,18 @@ export default {
     const path = new URL(request.url).pathname;
     if (path === "/api/health" && request.method === "GET") {
       // Whether the settings are there, never their values.
-      return json(200, { ok: true, clerkIssuer: !!env.CLERK_ISSUER, clerkSecret: !!env.CLERK_SECRET_KEY });
+      return json(200, { ok: true, clerkIssuer: !!env.CLERK_ISSUER, clerkSecret: !!env.CLERK_SECRET_KEY, interviewer: !!env.ANTHROPIC_API_KEY });
     }
     if (!env.CLERK_ISSUER) return json(503, { error: "not_configured", message: "The server has no Clerk instance yet" });
     const db = fromD1(env.DB);
     const cfg = authConfig(env);
-    return (await handleRanking(request, db, cfg)) ?? (await handleAuth(request, db, cfg)) ?? json(404, { error: "not_found" });
+    const daily = Number(env.INTERVIEW_DAILY_TURNS);
+    const interview = { ...cfg, apiKey: env.ANTHROPIC_API_KEY || undefined, dailyTurns: Number.isInteger(daily) && daily > 0 ? daily : undefined };
+    return (
+      (await handleRanking(request, db, cfg)) ??
+      (await handleInterview(request, db, interview)) ??
+      (await handleAuth(request, db, cfg)) ??
+      json(404, { error: "not_found" })
+    );
   },
 };
