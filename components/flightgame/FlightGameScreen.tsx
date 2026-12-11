@@ -85,7 +85,7 @@ import { DebriefOverlay } from "@/components/flightgame/debrief/DebriefCard";
 import { logApproach } from "@/components/flightgame/debrief/logStore";
 import type { LandingKind } from "@/components/flightgame/landing/history";
 import { landingHistoryStore, noteLanding } from "@/components/flightgame/landing/historyStore";
-import { bestRanked, challengeSubtitle } from "@/components/ranking/ranking";
+import { bestRanked, challengeSubtitle, NEW_BEST } from "@/components/ranking/ranking";
 import { useReportRanking } from "@/components/ranking/useReportRanking";
 import { Countdown, HowToLand, ReportCard } from "@/components/flightgame/landing/LandingOverlay";
 import CalloutChips from "@/components/flightgame/failures/CalloutChips";
@@ -1983,6 +1983,7 @@ export default function FlightGameScreen() {
           <ReportCard
             report={report.report}
             subtitle={report.subtitle}
+            newBest={report.subtitle === NEW_BEST}
             footnote={ranking.line}
             onFootnote={ranking.onPress}
             onReplay={replay ? onReplay : undefined}

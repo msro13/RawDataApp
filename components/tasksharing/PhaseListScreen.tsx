@@ -45,7 +45,7 @@ export default function PhaseListScreen() {
       style={({ pressed }) => [styles.tile, { backgroundColor: pressed ? colors.pressed : colors.card }]}
     >
       <View style={[styles.number, { backgroundColor: colors.iconBg }]}>
-        <MaterialIcons name={icon} size={20} color={colors.text} />
+        <MaterialIcons name={icon} size={20} color={HOME.sky} />
       </View>
       <Text style={styles.tileTitle}>{title}</Text>
       <Text style={styles.tileSub}>{sub}</Text>

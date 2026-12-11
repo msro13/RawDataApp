@@ -183,6 +183,7 @@ export default function HomeTab() {
         <Row
           first
           icon="insights"
+          tint={HOME.sky}
           title="Progress"
           detail={
             runs.length

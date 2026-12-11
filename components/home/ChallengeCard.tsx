@@ -5,16 +5,18 @@
 // one tap and the Ranking beside it. The figures come from
 // ranking.ts, challengeFigures. `fill`: as tall as the approach card beside
 // it on an iPad (columns.ts), its buttons at its foot.
-// Black and white since 11 Dec 2026 (INK): Fly Now! the page's one white
+// Black and white since 11 Dec 2026 (INK), in the light of the sunset behind
+// the sheet (LIGHT): Fly Now! the page's one white
 // pill. Its name, Buttery Touchdowns, on The Challenge's line where the card is
 // wide enough (an iPad's), else under it; and only "Wind calm. No
 // excuses." under them (9 Dec 2026, the user, on a screenshot of Home).
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 
-import { INK, SPACING } from "@/components/flightgame/theme";
+import { INK, LIGHT, SPACING } from "@/components/flightgame/theme";
 import type { Figure } from "@/components/ranking/ranking";
 import { PillButton } from "@/components/ui/Ink";
+import { gradient } from "@/components/ui/gradient";
 
 export default function ChallengeCard({
   figures,
@@ -28,7 +30,7 @@ export default function ChallengeCard({
   fill?: boolean;
 }) {
   return (
-    <View style={[styles.card, fill && styles.fill]}>
+    <View style={[styles.card, gradient(LIGHT.sunset), fill && styles.fill]}>
       <View style={styles.heading}>
         <Text style={styles.kicker}>The Challenge</Text>
         <Text style={styles.title}>Buttery Touchdowns</Text>
@@ -70,7 +72,7 @@ const styles = StyleSheet.create({
     columnGap: SPACING.md,
   },
   kicker: {
-    color: INK.text2,
+    color: INK.sunlit,
     fontSize: 15,
     fontWeight: "500",
   },
@@ -97,7 +99,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.md + 2,
     borderRadius: INK.insetRadius,
     borderCurve: "continuous",
-    backgroundColor: INK.raised,
+    backgroundColor: INK.litInset,
   },
   value: {
     color: INK.text,

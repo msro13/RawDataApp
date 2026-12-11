@@ -42,7 +42,7 @@ export default function CircleButton({ icon, initials, photo, label, onPress, si
           </Text>
         )
       ) : icon ? (
-        <MaterialIcons name={MATERIAL[icon]} size={size * 0.54} color={HOME.text} />
+        <MaterialIcons name={MATERIAL[icon]} size={size * 0.54} color={HOME.sky} />
       ) : null}
     </Pressable>
   );

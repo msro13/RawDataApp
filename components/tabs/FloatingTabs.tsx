@@ -50,10 +50,11 @@ const TabButton = React.forwardRef<React.ComponentRef<typeof Pressable>, ButtonP
   // browser renders a plain element (React's hydration error #418); the
   // trigger's press navigates.
   const colour = isFocused ? HOME.text : HOME.text2;
+  const glyph = isFocused ? HOME.sky : HOME.text2;
   const hydrated = useHydrated(); // the icon font: see useHydrated
   let icon: React.ReactNode = <View style={styles.icon} />;
-  if (Platform.OS === "ios") icon = <SymbolView name={sf} size={22} tintColor={colour} style={styles.icon} />;
-  else if (hydrated) icon = <MaterialIcons name={md} size={24} color={colour} />;
+  if (Platform.OS === "ios") icon = <SymbolView name={sf} size={22} tintColor={glyph} style={styles.icon} />;
+  else if (hydrated) icon = <MaterialIcons name={md} size={24} color={glyph} />;
   return (
     <Pressable
       ref={ref}

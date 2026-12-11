@@ -100,11 +100,13 @@ export function challengeLine([best, place]: [Figure, Figure]): string {
   return parts.filter(Boolean).join(" · ") || "From 400 ft, as softly as you can";
 }
 
+export const NEW_BEST = "New best!";
+
 // The report's line under the grade: new best, the best before, or the
 // first Challenge. `g` is this landing's figure, null when it does not count.
 export function challengeSubtitle(a: { g: number | null; bestBefore: number | null; first: boolean }): string {
   if (a.first) return "Your first Challenge";
-  if (a.g !== null && (a.bestBefore === null || a.g < a.bestBefore)) return "New best!";
+  if (a.g !== null && (a.bestBefore === null || a.g < a.bestBefore)) return NEW_BEST;
   return a.bestBefore === null ? "" : `Your best ${formatG(a.bestBefore)}`;
 }
 

@@ -1,6 +1,7 @@
 import React from "react";
 import { useRouter } from "expo-router";
 
+import { HOME } from "@/components/flightgame/theme";
 import { changeCount } from "@/components/tasksharing/procedures";
 import { useProcedures } from "@/components/tasksharing/stores";
 import { ActionCard, Card, Row, SectionLabel } from "@/components/tester/Cards";
@@ -28,7 +29,7 @@ export default function ProceduresTab() {
       />
       <SectionLabel>Train</SectionLabel>
       <Card>
-        <Row first icon="quiz" title="Quiz" detail="10 questions, the ones you missed first" onPress={() => router.push("/tasksharing/quiz")} />
+        <Row first icon="quiz" tint={HOME.sky} title="Quiz" detail="10 questions, the ones you missed first" onPress={() => router.push("/tasksharing/quiz")} />
       </Card>
     </Sheet>
   );

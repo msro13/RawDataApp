@@ -26,7 +26,7 @@ export function MemoryCardFront({ card, onFlip, kicker }: { card: MemoryCard; on
       >
         <View style={styles.frontTop}>
           <View style={styles.iconWell}>
-            <MaterialIcons name={icon} size={26} color={HOME.text} />
+            <MaterialIcons name={icon} size={26} color={HOME.sky} />
           </View>
           <Text style={styles.phase}>{kicker ?? card.phase}</Text>
           <View style={styles.stepsBadge}>

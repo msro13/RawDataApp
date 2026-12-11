@@ -140,10 +140,20 @@ export const AUTOBRK = {
 // Dec 2026, from the user's screenshots of another app). Pure black, bold
 // white headlines, grey secondary text, big white pill buttons with black
 // text, dark rounded cards, round dark buttons and translucent glass labels
-// over a picture. Colour only where it says something (a rating, a
-// verdict, a caution), in a dot or an icon rather than a fill. Its pieces:
-// components/ui/Ink.tsx. The cockpit's displays and panels keep the
-// aircraft's colours (COLORS, EFIS, FCU and the others above).
+// over a picture. A verdict's colours (green, yellow, red) say something:
+// a rating, a result, a caution, in a dot or an icon rather than a fill.
+// And a little colour of the app's own since the evening of 11 Dec 2026 (the
+// user: "adding some color (not much) to the screens"), the icon's two
+// halves: `sky`, its blue, on what is here or leads on (the chosen tab, a
+// slider's and a step's filled part, a tile's icon, the stars to give, a
+// link), never a fill
+// under text, never a verdict, and not among the interview's ratings, whose
+// cyan is its neighbour; and the sunset of Home's picture, a light on the
+// Challenge and its ranking (LIGHT below). No orange beyond that: a solid
+// one sits beside the red verdict and the bronze, and is a caution to a
+// pilot. Its pieces: components/ui/Ink.tsx. The cockpit's displays and
+// panels keep the aircraft's colours (COLORS, EFIS, FCU and the others
+// above).
 export const INK = {
   bg: "#000000",
   card: "#1C1C1E", // a card, the fleet manager's bubble, a chip
@@ -165,6 +175,11 @@ export const INK = {
   good: "#64D2FF",
   fair: "#FFD60A",
   weak: "#FF6961",
+  // The app's own colour: on black 8.3:1, a card 6.7:1, an inset 5.5:1.
+  sky: "#5AA5FF",
+  skyOnWhite: "#0A5FD0", // the same on the white card: 5.9:1
+  sunlit: "#FFC7A1", // the few words in the sunset's light: on a card 11.3:1
+  litInset: "rgba(255, 255, 255, 0.08)", // an inset in the sunset's light: raised, the light coming through
   cardRadius: 28,
   insetRadius: 20, // a panel inside a card
   pillHeight: 60,
@@ -192,13 +207,16 @@ export const HOME = {
   green: INK.strong, // good, done, on
   orange: INK.fair, // fair, a caution
   red: INK.weak, // poor, destructive
+  sky: INK.sky, // here, or the way on
+  skyOnWhite: INK.skyOnWhite,
+  sunlit: INK.sunlit,
   // The ranking's first three places (app/ranking.tsx).
   gold: "#FFD60A",
   silver: "#D1D1D6",
   bronze: "#D69A66",
   grabber: "rgba(255, 255, 255, 0.4)", // the sheet's handle (Home)
   glassEdge: "rgba(255, 255, 255, 0.16)",
-  tabBar: "rgba(28, 28, 30, 0.82)", // the web's floating tab bar
+  tabBar: "rgba(28, 28, 30, 0.92)", // the web's floating tab bar: the chosen tab's blue 3:1 over a white pill
   tabOn: "rgba(255, 255, 255, 0.14)", // its chosen tab
   sheetRadius: 38,
   cardRadius: INK.cardRadius,
@@ -215,7 +233,18 @@ export const HOME = {
 export const HOME_SHEET = {
   tint: "linear-gradient(180deg, rgba(0, 0, 0, 0.66) 0%, rgba(0, 0, 0, 0.84) 30%, rgba(0, 0, 0, 0.94) 75%, rgba(0, 0, 0, 0.97) 100%)",
   solid: INK.bg,
-  edge: "rgba(255, 255, 255, 0.2)",
+  edge: "rgba(255, 199, 161, 0.36)", // INK.sunlit: the sunset on the glass's edge
+} as const;
+
+// The sunset of Home's picture falling on a card from its top left, where
+// the sun stands in it: a radial gradient laid on the card's own fill
+// (components/ui/gradient.ts). Only on the Challenge (its card, its line on
+// the low sheet, How to land) and the pilot's place on its ranking. At its
+// peak on a card white keeps 12:1 and text2 5:1: no fainter text in it,
+// and no stronger. It ends in its own colour at nothing, not in
+// `transparent`, which greys the middle.
+export const LIGHT = {
+  sunset: "radial-gradient(circle at 12% 0%, rgba(255, 122, 61, 0.2) 0%, rgba(255, 122, 61, 0) 62%)",
 } as const;
 
 // A verdict's or a tone's colour on the post-flight cards, the logbook and

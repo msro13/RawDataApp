@@ -345,7 +345,7 @@ const styles = StyleSheet.create({
     backgroundColor: HOME.fieldEdge,
   },
   dotOn: {
-    backgroundColor: HOME.accent,
+    backgroundColor: HOME.sky,
   },
   scroll: {
     paddingHorizontal: INK.margin,

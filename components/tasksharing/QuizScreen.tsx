@@ -244,7 +244,7 @@ function QuizRun({ phaseId, pool }: { phaseId?: string; pool: QuizItem[] }) {
             style={[
               styles.progressFill,
               {
-                backgroundColor: colors.accent,
+                backgroundColor: colors.sky,
                 width: `${((currentIdx + 1) / allItems.length) * 100}%`,
               },
             ]}
@@ -463,6 +463,7 @@ const lightColors = {
   text: "#000000",
   secondaryText: "#8e8e93",
   accent: "#007AFF",
+  sky: "#007AFF",
   valueText: "#007AFF",
   correctBg: "rgba(52, 199, 89, 0.15)",
   incorrectBg: "rgba(255, 59, 48, 0.15)",
@@ -481,6 +482,7 @@ const darkColors: typeof lightColors = {
   text: HOME.text,
   secondaryText: HOME.text2,
   accent: HOME.accent,
+  sky: HOME.sky,
   valueText: HOME.text2,
   correctBg: alpha(HOME.green, 0.15),
   incorrectBg: alpha(HOME.red, 0.15),

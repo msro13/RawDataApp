@@ -1,4 +1,4 @@
-// A slider on the app's dark cards, white, for the web and Android (iOS has SwiftUI's,
+// A slider on the app's dark cards, its filled part the app's sky blue, for the web and Android (iOS has SwiftUI's,
 // Slider.ios.tsx): a track, its filled part and a round thumb; a touch
 // anywhere on it moves the thumb there, and dragging follows the finger
 // (React Native's touch responder; the track and thumb take no touches, so
@@ -69,7 +69,7 @@ const styles = StyleSheet.create({
   },
   fill: {
     height: TRACK,
-    backgroundColor: HOME.accent,
+    backgroundColor: HOME.sky,
   },
   thumb: {
     position: "absolute",

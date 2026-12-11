@@ -255,7 +255,7 @@ const styles = StyleSheet.create({
   },
   dotOn: {
     width: 22,
-    backgroundColor: INK.text,
+    backgroundColor: INK.sky,
   },
   foot: {
     flexDirection: "row",

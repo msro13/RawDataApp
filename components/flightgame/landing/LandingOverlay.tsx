@@ -12,8 +12,9 @@ import React from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import ReplayBubble from "@/components/flightgame/replay/ReplayBubble";
-import { HOME, INK, SPACING, VERDICT_TINT } from "@/components/flightgame/theme";
+import { HOME, INK, LIGHT, SPACING, VERDICT_TINT } from "@/components/flightgame/theme";
 import { Dot, PillButton } from "@/components/ui/Ink";
+import { gradient } from "@/components/ui/gradient";
 import type { ReportItem, Verdict } from "@/sim/game/score";
 
 const BADGE = 150;
@@ -60,7 +61,7 @@ export function ReportCard({
 }: {
   report: ScoredReport;
   best?: number | null; // the best before this landing
-  newBest?: boolean;
+  newBest?: boolean; // its line in the Challenge's light
   subtitle?: string; // in place of the best: Statistics' date and setup
   kicker?: string; // the card's title
   footnote?: string; // under the figures: the Challenge's line for the ranking
@@ -82,7 +83,7 @@ export function ReportCard({
             {report.score}
             <Text style={styles.outOf}> / 100</Text>
           </Text>
-          <Text style={styles.best}>
+          <Text style={[styles.best, newBest && styles.sunlit]}>
             {subtitle ?? (newBest ? "New best!" : best !== null ? `Best ${best}` : "")}
           </Text>
           <View style={styles.items}>
@@ -137,9 +138,9 @@ const HOW_TO_LAND: { title: string; text: string }[] = [
 export function HowToLand({ onStart }: { onStart: () => void }) {
   return (
     <View style={[styles.fill, styles.dim]}>
-      <View style={styles.card} accessibilityViewIsModal>
+      <View style={[styles.card, gradient(LIGHT.sunset)]} accessibilityViewIsModal>
         <ScrollView style={styles.scroll} contentContainerStyle={styles.cardBody} bounces={false}>
-          <Text style={styles.kicker}>The Challenge</Text>
+          <Text style={[styles.kicker, styles.sunlit]}>The Challenge</Text>
           <Text style={styles.howTitle}>How to land</Text>
           <View style={styles.steps}>
             {HOW_TO_LAND.map((s, k) => (
@@ -232,6 +233,10 @@ const styles = StyleSheet.create({
     color: HOME.text2,
     fontSize: 15,
     fontWeight: "500",
+  },
+  // The Challenge's own words, as on Home's card.
+  sunlit: {
+    color: HOME.sunlit,
   },
   gradeRow: {
     flexDirection: "row",

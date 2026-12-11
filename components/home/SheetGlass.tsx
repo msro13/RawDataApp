@@ -12,8 +12,7 @@ import { GlassView } from "expo-glass-effect";
 
 import { HOME, HOME_SHEET } from "@/components/flightgame/theme";
 import { liquidGlass, useReduceTransparency } from "@/components/ios/Glass";
-
-const gradient = (g: string) => ({ [Platform.OS === "web" ? "backgroundImage" : "experimental_backgroundImage"]: g }) as ViewStyle;
+import { gradient } from "@/components/ui/gradient";
 
 // The web's backdrop filter ignores its parent's clip.
 const webCorners: ViewStyle | null = Platform.OS === "web" ? { borderRadius: HOME.sheetRadius } : null;

@@ -27,11 +27,14 @@ export function FieldLabel({ children }: { children: string }) {
 }
 
 // `tint`: the icon's colour where it says something (a result, a place on
-// the ranking); white otherwise.
+// the ranking) or, the app's blue, where the row is the page's way on;
+// white otherwise, as a long list in colour would be a lot of it.
+// `titleTint`: the title's, for the pilot's own place.
 export function Row({
   icon,
   tint = HOME.text,
   title,
+  titleTint = HOME.text,
   detail,
   value,
   onPress,
@@ -41,6 +44,7 @@ export function Row({
   icon: Icon;
   tint?: string;
   title: string;
+  titleTint?: string;
   detail?: string;
   value?: string;
   onPress?: () => void;
@@ -56,7 +60,7 @@ export function Row({
     >
       <IconWell icon={icon} tint={destructive ? HOME.red : tint} />
       <View style={styles.rowText}>
-        <Text style={[styles.rowTitle, destructive && { color: HOME.red }]}>{title}</Text>
+        <Text style={[styles.rowTitle, { color: destructive ? HOME.red : titleTint }]}>{title}</Text>
         {detail ? <Text style={styles.rowDetail}>{detail}</Text> : null}
       </View>
       {value ? <Text style={styles.value}>{value}</Text> : null}
@@ -74,7 +78,8 @@ function IconWell({ icon, tint = HOME.text }: { icon: Icon; tint?: string }) {
   );
 }
 
-// The page's main action: a tall white card, black on it.
+// The page's main action: a tall white card, black on it, its icon in the
+// app's blue.
 export function ActionCard({ icon, title, detail, onPress }: { icon: Icon; title: string; detail: string; onPress: () => void }) {
   return (
     <Pressable
@@ -83,7 +88,7 @@ export function ActionCard({ icon, title, detail, onPress }: { icon: Icon; title
       accessibilityLabel={title}
       style={({ pressed }) => [styles.action, pressed && { backgroundColor: HOME.accentPressed }]}
     >
-      <MaterialIcons name={icon} size={32} color={HOME.onAccent} />
+      <MaterialIcons name={icon} size={32} color={HOME.skyOnWhite} />
       <View style={styles.actionText}>
         <Text style={styles.actionTitle}>{title}</Text>
         <Text style={styles.actionDetail}>{detail}</Text>
@@ -94,7 +99,7 @@ export function ActionCard({ icon, title, detail, onPress }: { icon: Icon; title
 }
 
 // Half the page's width: one thing to do, with its icon, name and a line
-// about it (Home's Quiz, Logbook, Tasksharing and Memory items). Two go in
+// about it, its icon in the app's blue (Home's Quiz, Logbook, Tasksharing and Memory items). Two go in
 // a `Tiles` row; alone in one, it takes its width.
 export function Tile({ icon, title, detail, onPress }: { icon: Icon; title: string; detail: string; onPress: () => void }) {
   return (
@@ -105,7 +110,7 @@ export function Tile({ icon, title, detail, onPress }: { icon: Icon; title: stri
       style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
     >
       <View style={styles.tileTop}>
-        <IconWell icon={icon} />
+        <IconWell icon={icon} tint={HOME.sky} />
         <MaterialIcons name="chevron-right" size={24} color={HOME.text3} />
       </View>
       <Text style={styles.tileTitle}>{title}</Text>
