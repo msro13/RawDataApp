@@ -45,7 +45,7 @@ describe("the replay's camera", () => {
         const s = shotAt(frame(t), aspect);
         const dist = Math.hypot(s.along, s.right);
         const halfW = dist * Math.tan((s.vFovDeg / 2) * (Math.PI / 180)) * aspect;
-        assert.ok(halfW > 22, `${halfW} m each side at ${aspect}`);
+        assert.ok(halfW > 25, `${halfW} m each side at ${aspect}`);
         assert.ok(s.vFovDeg <= 62.001);
       }
     }
