@@ -106,7 +106,7 @@ export default function FeedbackForm() {
               accessibilityLabel={`${n} of 5`}
               accessibilityState={{ checked: f.rating === n }}
             >
-              <MaterialIcons name={f.rating !== null && n <= f.rating ? "star" : "star-border"} size={40} color={f.rating !== null && n <= f.rating ? HOME.text : HOME.text3} />
+              <MaterialIcons name={f.rating !== null && n <= f.rating ? "star" : "star-border"} size={40} color={f.rating === null || n <= f.rating ? HOME.sky : HOME.text3} />
             </Pressable>
           ))}
         </View>

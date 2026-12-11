@@ -7,13 +7,14 @@
 import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { INK, SPACING } from "@/components/flightgame/theme";
+import { INK, LIGHT, SPACING } from "@/components/flightgame/theme";
 import { challengeLine, type Figure } from "@/components/ranking/ranking";
+import { gradient } from "@/components/ui/gradient";
 
 export default function ChallengePeek({ figures, onFly }: { figures: [Figure, Figure]; onFly: () => void }) {
   const line = challengeLine(figures);
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, gradient(LIGHT.sunset)]}>
       <View style={styles.words} accessible accessibilityLabel={`The Challenge: ${line}`}>
         <Text style={styles.title} numberOfLines={1}>
           The Challenge

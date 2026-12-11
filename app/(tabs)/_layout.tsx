@@ -21,7 +21,12 @@ const PILL = drawsTabPill(Platform.OS, Platform.OS === "ios" && Platform.isPad);
 export default function TabsLayout() {
   if (PILL) return <FloatingTabs />;
   return (
-    <NativeTabs tintColor={HOME.accent} minimizeBehavior="onScrollDown">
+    <NativeTabs
+      tintColor={HOME.accent}
+      iconColor={{ selected: HOME.sky }}
+      labelStyle={{ selected: { color: HOME.text } }}
+      minimizeBehavior="onScrollDown"
+    >
       <NativeTabs.Trigger name="home">
         <NativeTabs.Trigger.Icon sf="house.fill" md="home" />
         <NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>

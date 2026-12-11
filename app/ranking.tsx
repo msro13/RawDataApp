@@ -4,7 +4,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 
 import { useAccount } from "@/components/account/useAccount";
 import { landingHistoryStore } from "@/components/flightgame/landing/historyStore";
-import { HOME, SPACING } from "@/components/flightgame/theme";
+import { HOME, LIGHT, SPACING } from "@/components/flightgame/theme";
 import { fetchRanking, rankingAvailable, type FetchedBoard } from "@/components/ranking/api";
 import { bestRanked, formatG, ordinal, standingOf, type RankingEntry } from "@/components/ranking/ranking";
 import { standingStore } from "@/components/ranking/standing";
@@ -12,6 +12,7 @@ import { syncRanking, useSyncError } from "@/components/ranking/sync";
 import { Card, Row, SectionLabel } from "@/components/tester/Cards";
 import Sheet from "@/components/tester/Sheet";
 import { useTesterProfile } from "@/components/tester/store";
+import { gradient } from "@/components/ui/gradient";
 
 const MEDAL = [HOME.gold, HOME.silver, HOME.bronze];
 
@@ -25,8 +26,9 @@ function EntryRow({ e, first }: { e: RankingEntry; first: boolean }) {
     <Row
       first={first}
       icon={e.position <= 3 ? "emoji-events" : e.me ? "person" : "flight-land"}
-      tint={e.position <= 3 ? MEDAL[e.position - 1] : undefined}
+      tint={e.position <= 3 ? MEDAL[e.position - 1] : e.me ? HOME.sunlit : undefined}
       title={`${e.position}. ${e.name}${e.me ? " (you)" : ""}`}
+      titleTint={e.me ? HOME.sunlit : undefined}
       detail={[day(e.landedAt), e.score === null ? null : `Score ${e.score}`].filter(Boolean).join(" · ")}
       value={formatG(e.g)}
     />
@@ -88,7 +90,7 @@ export default function RankingScreen() {
   let you: React.ReactNode;
   if (me) {
     you = (
-      <View style={styles.summary}>
+      <View style={[styles.summary, gradient(LIGHT.sunset)]}>
         {[
           { value: ordinal(me.position), label: `of ${board!.total}` },
           { value: formatG(me.g), label: "Your best" },
@@ -105,7 +107,7 @@ export default function RankingScreen() {
     // tap tries again), the sign-in refused, or not sent yet.
     const refused = localBest && syncError?.landingId === localBest.id ? syncError.message : null;
     you = (
-      <Card>
+      <Card style={gradient(LIGHT.sunset)}>
         <Row
           first
           icon="emoji-events"
@@ -126,7 +128,7 @@ export default function RankingScreen() {
     );
   } else if (account.available) {
     you = (
-      <Card>
+      <Card style={gradient(LIGHT.sunset)}>
         <Row
           first
           icon="person"
@@ -138,7 +140,7 @@ export default function RankingScreen() {
     );
   } else {
     you = (
-      <Card>
+      <Card style={gradient(LIGHT.sunset)}>
         <Row first icon="phone-iphone" title="Ranked on iPhone and iPad" detail="Pilots signed in on an iPhone or iPad are ranked; here you can look." />
       </Card>
     );
@@ -202,17 +204,17 @@ const styles = StyleSheet.create({
     lineHeight: 23,
     marginBottom: SPACING.xs,
   },
+  // The place and the best on one card, one light over both.
   summary: {
     flexDirection: "row",
-    gap: SPACING.md,
+    borderRadius: HOME.cardRadius,
+    borderCurve: "continuous",
+    backgroundColor: HOME.card,
   },
   stat: {
     flex: 1,
     alignItems: "center",
     paddingVertical: SPACING.lg,
-    borderRadius: HOME.cardRadius,
-    borderCurve: "continuous",
-    backgroundColor: HOME.card,
   },
   statValue: {
     color: HOME.text,

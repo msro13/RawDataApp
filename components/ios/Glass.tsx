@@ -39,6 +39,7 @@ const LIGHT = {
   separator: "rgba(60, 60, 67, 0.2)",
   fill: "rgba(120, 120, 128, 0.12)",
   blue: "#007AFF",
+  sky: "#007AFF",
   orange: "#FF9500",
   green: "#34C759",
   red: "#FF3B30",
@@ -61,6 +62,7 @@ const DARK: typeof LIGHT = {
   separator: HOME.edge,
   fill: HOME.field,
   blue: HOME.accent,
+  sky: HOME.sky, // here, or the way on
   orange: HOME.orange,
   green: HOME.green,
   red: HOME.red,

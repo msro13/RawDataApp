@@ -51,7 +51,7 @@ export default function CircleButton({ icon, initials, photo, label, onPress, si
       style={[styles.button, { width: size, height: size }]}
     >
       {icon ? (
-        <SymbolView name={SYMBOL[icon]} size={size * 0.46} tintColor={HOME.text} weight="medium" />
+        <SymbolView name={SYMBOL[icon]} size={size * 0.46} tintColor={HOME.sky} weight="medium" />
       ) : null}
     </InkButton>
   );

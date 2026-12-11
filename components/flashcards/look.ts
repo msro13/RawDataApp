@@ -1,7 +1,8 @@
 // The flashcards' look, the app's black and white (INK, theme.ts; 11 Dec
 // 2026, the user; the lagoon's colours in glass before): each procedure's
 // icon, the cards' shapes and their shadow. Colour only for a verdict and a
-// caution.
+// caution, and the app's blue on the procedure's icon and the deck's place
+// (INK.sky).
 import type { MaterialIcons } from "@expo/vector-icons";
 
 import type { CardActor, CardTone } from "@/data/memoryitems";

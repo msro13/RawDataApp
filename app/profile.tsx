@@ -53,7 +53,7 @@ export default function ProfileScreen() {
           />
           {photoPicking ? (
             <View style={styles.badge} pointerEvents="none">
-              <MaterialIcons name="photo-camera" size={15} color={HOME.text} />
+              <MaterialIcons name="photo-camera" size={15} color={HOME.sky} />
             </View>
           ) : null}
         </View>

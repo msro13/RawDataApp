@@ -64,7 +64,7 @@ export default function PhaseListScreen() {
       style={styles.tile}
     >
       <View style={[styles.number, { backgroundColor: p.fill }]}>
-        <SymbolView name={symbol} size={18} tintColor={p.text} weight="semibold" />
+        <SymbolView name={symbol} size={18} tintColor={p.sky} weight="semibold" />
       </View>
       <Text style={styles.tileTitle}>{title}</Text>
       <Text style={styles.tileSub}>{sub}</Text>

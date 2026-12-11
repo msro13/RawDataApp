@@ -144,7 +144,7 @@ const styles = StyleSheet.create({
     color: HOME.text2,
   },
   link: {
-    color: HOME.accent,
+    color: HOME.sky,
     textDecorationLine: "underline",
   },
   footer: {
@@ -160,6 +160,6 @@ const styles = StyleSheet.create({
     ...TYPE.detail,
     fontSize: 15,
     lineHeight: 44, // a thumb's height each
-    color: HOME.accent,
+    color: HOME.sky,
   },
 });

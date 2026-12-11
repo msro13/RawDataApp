@@ -266,7 +266,7 @@ export default function QuizScreen({ phaseId }: { phaseId?: string }) {
           <View
             style={[
               styles.trackFill,
-              { backgroundColor: p.blue, width: `${((currentIdx + 1) / allItems.length) * 100}%` },
+              { backgroundColor: p.sky, width: `${((currentIdx + 1) / allItems.length) * 100}%` },
             ]}
           />
         </View>
