@@ -69,7 +69,7 @@ export type Shot = {
 };
 
 const D2R = Math.PI / 180;
-const FRAMED_M = 46; // what the window is as wide as, at the aircraft (it is 38 m long)
+const FRAMED_M = 53; // what the window is as wide as, at the aircraft (it is 44.5 m long)
 const H_FOV_MAX = 46;
 const V_FOV_MAX = 62;
 

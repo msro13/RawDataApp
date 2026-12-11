@@ -1,9 +1,9 @@
 // The landing's replay in 3D: the windshield's own airport and weather
-// (Windshield3D) with the aircraft in it (a320.ts), its shadow on the
+// (Windshield3D) with the aircraft in it (a321.ts), its shadow on the
 // runway, the tyres' smoke where they touched, and the camera beside it
 // (replay/shot.ts). Everything it draws follows from the moment alone, so
 // it can be played again, or from anywhere.
-import { CanvasTexture, Mesh, MeshBasicMaterial, PlaneGeometry, Sprite, SpriteMaterial, Vector3 } from "three";
+import { CanvasTexture, Mesh, MeshBasicMaterial, PlaneGeometry, Sprite, SpriteMaterial, Vector3, type BufferGeometry } from "three";
 
 import { A320CEO_CFM56 } from "@/sim/aircraft/profiles/a320ceo-cfm56";
 import type { ReplayFrame, ReplayTrack } from "@/sim/game/replay";
@@ -11,22 +11,22 @@ import { GAME_ILS } from "@/sim/world/runways";
 
 import { frameAt, shotAt, touchdowns } from "../../replay/shot";
 import type { OutsideWeather } from "../scene";
-import { planOutline, ReplayAircraft } from "./a320";
+import { NOSE_Z, planTriangles, ReplayAircraft, TAIL_Z } from "./a321";
 import { toFrame } from "./camera";
 import { LAYER } from "./shapes";
 import { SUN, Windshield3D, type Windshield3DOptions } from "./Windshield3D";
 
 const D2R = Math.PI / 180;
-const SHADOW_M = 44;
+const SHADOW_M = 50;
 const PUFFS = 9; // a wheel pair
 const PUFF_STEP_M = 1.3;
 const PUFF_S = 1.8;
-const MIDDLE_AFT_M = 2.5; // the fuselage's middle, behind the centre of gravity
+const MIDDLE_AFT_M = (NOSE_Z + TAIL_Z) / 2; // the fuselage's middle, behind the centre of gravity
 const MAIN = A320CEO_CFM56.landingGear!.main;
 
 // The outline from above, soft at its edges (few pixels, smoothed as they
 // are drawn).
-function shadowTexture(): CanvasTexture {
+function shadowTexture(body: BufferGeometry): CanvasTexture {
   const px = 160;
   const c = document.createElement("canvas");
   c.width = c.height = px;
@@ -34,7 +34,7 @@ function shadowTexture(): CanvasTexture {
   ctx.setTransform(px / SHADOW_M, 0, 0, px / SHADOW_M, px / 2, px / 2);
   ctx.fillStyle = "#000";
   ctx.beginPath();
-  for (const poly of planOutline()) {
+  for (const poly of planTriangles(body)) {
     // All wound one way, so where two overlap stays filled.
     let area = 0;
     poly.forEach(([x, z], i) => {
@@ -65,12 +65,11 @@ type Puff = { sprite: Sprite; t: number; at: Vector3; spread: Vector3; size: num
 
 export class Replay3D {
   static async create(canvas: HTMLCanvasElement, track: ReplayTrack, weather: OutsideWeather, options: Windshield3DOptions = {}): Promise<Replay3D> {
-    const view = await Windshield3D.create(canvas, options);
+    const [view, aircraft] = await Promise.all([Windshield3D.create(canvas, options), ReplayAircraft.create()]);
     view.setWeather(weather);
-    return new Replay3D(view, track, weather);
+    return new Replay3D(view, aircraft, track, weather);
   }
 
-  private aircraft = new ReplayAircraft();
   private shadow: Mesh;
   private shadowMat: MeshBasicMaterial;
   private puffs: Puff[] = [];
@@ -81,6 +80,7 @@ export class Replay3D {
 
   private constructor(
     private view: Windshield3D,
+    private aircraft: ReplayAircraft,
     private track: ReplayTrack,
     weather: OutsideWeather
   ) {
@@ -89,7 +89,7 @@ export class Replay3D {
     view.add(this.aircraft.object);
 
     // The shadow lies on the paving like its markings, over them.
-    this.shadowMat = new MeshBasicMaterial({ map: shadowTexture(), transparent: true, depthTest: false, depthWrite: false });
+    this.shadowMat = new MeshBasicMaterial({ map: shadowTexture(this.aircraft.body), transparent: true, depthTest: false, depthWrite: false });
     this.shadow = new Mesh(new PlaneGeometry(SHADOW_M, SHADOW_M).rotateX(-Math.PI / 2), this.shadowMat);
     this.shadow.renderOrder = LAYER.marking + 1;
     this.shadow.frustumCulled = false;

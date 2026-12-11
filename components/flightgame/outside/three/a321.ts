@@ -1,0 +1,218 @@
+// The replay's aircraft: the user's A321 (11 Dec 2026; assets/
+// airbus-a321-232), baked by scripts/aircraft/bake.mjs into a321.data.ts, in
+// the place of the plain shapes it began with. The model is still; what
+// moves in a landing is added here where the model leaves room for it: the
+// main legs on their shock absorbers, the flaps in the wing's notches, the
+// spoilers and the reverser doors.
+//
+// Its origin is the flight model's centre of gravity, its nose along −z (y
+// up, metres). The flight is the A320's, so the wheels stand where that
+// profile has them (the main ones 1.4 m behind the origin, 3.0 m under it
+// with the legs extended); the A321's longer fuselage reaches 21.6 m ahead
+// of it and 22.9 m behind, its nose wheels 15.6 m ahead.
+import {
+  BoxGeometry,
+  BufferAttribute,
+  BufferGeometry,
+  CylinderGeometry,
+  DoubleSide,
+  Group,
+  Mesh,
+  MeshLambertMaterial,
+  Quaternion,
+  SRGBColorSpace,
+  TextureLoader,
+  Vector3,
+  type Material,
+  type Texture,
+} from "three";
+
+import { A320CEO_CFM56 } from "@/sim/aircraft/profiles/a320ceo-cfm56";
+import type { ReplayFrame } from "@/sim/game/replay";
+
+import { BODY, MAIN_LEFT, MAIN_RIGHT, NOSE_GEAR, TEXTURE_PNG, type PackedPart } from "./a321.data";
+import { standing } from "./shapes";
+
+const D2R = Math.PI / 180;
+const MAIN = A320CEO_CFM56.landingGear!.main;
+const GREY = "#9c9fa0"; // the model's wing
+const PANEL = "#c3c9ce"; // a spoiler's, seen against it
+const WHITE = "#eef1f3";
+
+export const NOSE_Z = -21.6; // the nose's tip and the tail's, m
+export const TAIL_Z = 22.9;
+
+// ---- The baked model ----
+
+function bytes(base64: string): ArrayBuffer {
+  const text = atob(base64);
+  const out = new Uint8Array(text.length);
+  for (let i = 0; i < text.length; i++) out[i] = text.charCodeAt(i);
+  return out.buffer;
+}
+
+// As floats: the GPU wants its corners in fours of bytes, which the packed
+// ones are not.
+export function unpack(part: PackedPart): BufferGeometry {
+  const floats = (a: ArrayLike<number>, over: number) => Float32Array.from(a, (v) => v / over);
+  const g = new BufferGeometry();
+  g.setAttribute("position", new BufferAttribute(floats(new Int16Array(bytes(part.pos)), 1000), 3));
+  g.setAttribute("normal", new BufferAttribute(floats(new Int8Array(bytes(part.nor)), 127), 3));
+  g.setAttribute("uv", new BufferAttribute(floats(new Uint16Array(bytes(part.uv)), 65535), 2));
+  g.setAttribute("color", new BufferAttribute(floats(new Uint8Array(bytes(part.col)), 255), 3));
+  g.setIndex(new BufferAttribute(new Uint16Array(bytes(part.index)), 1));
+  return g;
+}
+
+async function paint(): Promise<Texture> {
+  const t = await new TextureLoader().loadAsync(TEXTURE_PNG);
+  t.colorSpace = SRGBColorSpace;
+  t.flipY = false; // as glTF has it
+  t.anisotropy = 4;
+  return t;
+}
+
+// ---- What moves ----
+
+// A panel hinged along a line from a to b (a to the left of b): its own z
+// runs aft of the hinge, so turning it about x by + lowers it, by − raises
+// it. From `ahead` m before the hinge, `thick` there, to an edge `deep` m
+// behind it at each end.
+function hinged(a: Vector3, b: Vector3, ahead: number, deep: [number, number], thick: number, material: Material): { hinge: Group; panel: Mesh } {
+  const along = b.clone().sub(a);
+  const w = along.length() / 2;
+  const hinge = new Group();
+  hinge.position.copy(a).add(b).multiplyScalar(0.5);
+  hinge.quaternion.copy(new Quaternion().setFromUnitVectors(new Vector3(1, 0, 0), along.normalize()));
+  const g = new BoxGeometry(2 * w, thick, 1);
+  const p = g.getAttribute("position");
+  for (let i = 0; i < p.count; i++) {
+    const aft = p.getZ(i) > 0;
+    p.setZ(i, aft ? deep[p.getX(i) < 0 ? 0 : 1] : -ahead);
+    if (aft) p.setY(i, p.getY(i) * 0.2);
+  }
+  g.computeVertexNormals();
+  const panel = standing(new Mesh(g, material));
+  hinge.add(panel);
+  return { hinge, panel };
+}
+
+// Where the model's right wing ends ahead of its flaps: the notches' edges
+// (the inboard flap's, the outboard one's), the middle of the wing's
+// thickness and its upper side there, and how deep the notch is.
+type Edge = { x: number; y: number; top: number; z: number; deep: number };
+const FLAPS: [Edge, Edge][] = [
+  [{ x: 2.1, y: 0.26, top: 0.82, z: 2.04, deep: 0.8 }, { x: 5.99, y: 0.73, top: 0.92, z: 2.12, deep: 0.7 }],
+  [{ x: 6.05, y: 0.73, top: 0.92, z: 2.12, deep: 0.7 }, { x: 12.83, y: 1.42, top: 1.6, z: 4.59, deep: 0.52 }],
+];
+const FLAP_AHEAD = 0.75; // m of the flap inside the wing, run out as it extends
+const SPOILERS = [[0.5, 0.95], [0.02, 0.24], [0.26, 0.48], [0.5, 0.72], [0.74, 0.96]]; // along the edges: the first the inboard one's
+const SPOILER_DEEP = 0.8;
+
+const ENGINE = { x: 5.94, y: -0.69, z: -1.7, r: 1.06 }; // its middle, where the doors hinge
+const mix = (a: Edge, b: Edge, k: number): Edge => ({
+  x: a.x + (b.x - a.x) * k,
+  y: a.y + (b.y - a.y) * k,
+  top: a.top + (b.top - a.top) * k,
+  z: a.z + (b.z - a.z) * k,
+  deep: a.deep + (b.deep - a.deep) * k,
+});
+
+export class ReplayAircraft {
+  static async create(): Promise<ReplayAircraft> {
+    return new ReplayAircraft(await paint());
+  }
+
+  readonly object = new Group();
+  readonly body: BufferGeometry;
+  private gear = new Group();
+  private legs: Mesh[] = []; // the main gear's legs and wheels
+  private flaps: Mesh[] = [];
+  private spoilers: Mesh[] = [];
+  private doors: Mesh[] = [];
+
+  private constructor(map: Texture) {
+    const o = this.object;
+    const painted = new MeshLambertMaterial({ map, vertexColors: true, side: DoubleSide });
+    const grey = new MeshLambertMaterial({ color: GREY, side: DoubleSide });
+    const panel = new MeshLambertMaterial({ color: PANEL, side: DoubleSide });
+    const white = new MeshLambertMaterial({ color: WHITE, side: DoubleSide });
+
+    this.body = unpack(BODY);
+    o.add(standing(new Mesh(this.body, painted)));
+
+    // The gear: the nose's rigid, as in the flight model; the main legs
+    // whole, pushed up by the touchdown into a sleeve under the wing.
+    this.gear.add(standing(new Mesh(unpack(NOSE_GEAR), painted)));
+    for (const [s, part] of [[-1, MAIN_LEFT], [1, MAIN_RIGHT]] as const) {
+      const leg = standing(new Mesh(unpack(part), painted));
+      this.legs.push(leg);
+      this.gear.add(leg, standing(new Mesh(new CylinderGeometry(0.19, 0.19, 1.5, 12).translate(s * MAIN.halfTrackM, -0.45, MAIN.aftM), grey)));
+    }
+    o.add(this.gear);
+
+    for (const s of [-1, 1]) {
+      // The wing's right end to the right on both sides.
+      const pair = (a: Edge, b: Edge, y: "y" | "top", dy = 0): [Vector3, Vector3] => {
+        const [p, q] = [a, b].map((e) => new Vector3(s * e.x, e[y] + dy, e.z));
+        return s > 0 ? [p, q] : [q, p];
+      };
+      for (const [a, b] of FLAPS) {
+        const f = hinged(...pair(a, b, "y"), FLAP_AHEAD, s > 0 ? [a.deep, b.deep] : [b.deep, a.deep], 0.2, grey);
+        this.flaps.push(f.panel);
+        o.add(f.hinge);
+      }
+      SPOILERS.forEach(([from, to], i) => {
+        const [a, b] = FLAPS[i === 0 ? 0 : 1];
+        const [p, q] = [mix(a, b, from), mix(a, b, to)].map((e) => ({ ...e, z: e.z - SPOILER_DEEP - 0.05 }));
+        const f = hinged(...pair(p, q, "top", 0.03), 0, [SPOILER_DEEP, SPOILER_DEEP], 0.05, panel);
+        this.spoilers.push(f.panel);
+        o.add(f.hinge);
+      });
+      // The CFM56's four reverser doors round the nacelle, hinged at their
+      // aft edge, their fronts swinging out.
+      for (let k = 0; k < 4; k++) {
+        const round = new Group();
+        round.position.set(s * ENGINE.x, ENGINE.y, ENGINE.z);
+        round.rotation.z = (45 + 90 * k) * D2R;
+        const door = standing(new Mesh(new BoxGeometry(1.05, 0.06, 1.15).translate(0, 0, -0.575), white));
+        door.position.y = ENGINE.r;
+        this.doors.push(door);
+        round.add(door);
+        o.add(round);
+      }
+    }
+  }
+
+  set(f: ReplayFrame): void {
+    this.gear.visible = f.gear > 0.5;
+    for (const leg of this.legs) leg.position.y = f.strut;
+    // CONF 1 to FULL: the ladder's six places, the flaps' angle at each.
+    const ANGLE = [0, 0, 10, 15, 20, 35];
+    const i = Math.min(4, Math.floor(f.conf));
+    const deg = ANGLE[i] + (ANGLE[i + 1] - ANGLE[i]) * (f.conf - i);
+    const out = Math.min(1, deg / 15); // they run aft first, under the wing
+    for (const p of this.flaps) {
+      p.position.set(0, -0.22 * out, FLAP_AHEAD * out);
+      p.rotation.x = deg * D2R;
+    }
+    for (const p of this.spoilers) {
+      p.visible = f.spoilers > 0.01;
+      p.rotation.x = -50 * f.spoilers * D2R;
+    }
+    for (const d of this.doors) {
+      d.visible = f.rev > 0.01;
+      d.rotation.x = 52 * f.rev * D2R;
+    }
+  }
+}
+
+// The body seen from above, its triangles (x right, z aft, from the centre
+// of gravity): what its shadow is painted from.
+export function planTriangles(g: BufferGeometry): [x: number, z: number][][] {
+  const p = g.getAttribute("position");
+  const index = g.getIndex()!;
+  const out: [number, number][][] = [];
+  for (let i = 0; i < index.count; i += 3) out.push([0, 1, 2].map((c): [number, number] => [p.getX(index.getX(i + c)), p.getZ(index.getX(i + c))]));
+  return out;
+}
