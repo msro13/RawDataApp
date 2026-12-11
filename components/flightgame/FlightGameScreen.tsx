@@ -80,6 +80,7 @@ import Isis from "@/components/flightgame/pfd/Isis";
 import PFD, { PFD_SILL, pfdFrame, type PFDData } from "@/components/flightgame/pfd/PFD";
 import { useGameLoop } from "@/components/flightgame/useGameLoop";
 import { BUFFET_TAP_MS, buffetFeel, detent, gearFeel } from "@/components/flightgame/haptics";
+import ReplayOverlay from "@/components/flightgame/replay/ReplayOverlay";
 import { DebriefOverlay } from "@/components/flightgame/debrief/DebriefCard";
 import { logApproach } from "@/components/flightgame/debrief/logStore";
 import type { LandingKind } from "@/components/flightgame/landing/history";
@@ -137,6 +138,7 @@ import { stallAutoflight, stallBuffet, stallStartState, vswKt } from "@/sim/fail
 import { egpwsAutoflight, egpwsStartState, type TerrainAlert } from "@/sim/failures/terrain";
 import { isFailureId, isGpwsCautionId, type CalloutId, type WsAhead } from "@/sim/failures/types";
 import { pwsPlot } from "@/sim/failures/windshear";
+import { REPLAY_INIT, replayStep, replayTrack, type ReplayRecord, type ReplayTrack } from "@/sim/game/replay";
 import { gameTick, type GameSetup } from "@/sim/game/tick";
 import {
   efisFdCommands,
@@ -150,7 +152,7 @@ import {
 import type { RaSectors, TrafficPlot } from "@/sim/world/traffic";
 import { KT_TO_MS, MS_TO_FPM, MS_TO_KT, R2D } from "@/sim/units";
 import { isa, tasToCas } from "@/sim/world/atmosphere";
-import { GAME_RUNWAY_ID } from "@/sim/world/runways";
+import { GAME_ILS, GAME_RUNWAY_ID } from "@/sim/world/runways";
 import { CALM, windFrom, windInit, type Turbulence, type WindState } from "@/sim/world/wind";
 
 // The free-flight game flies the A320 of the training session: slats and
@@ -583,6 +585,13 @@ export default function FlightGameScreen() {
     bestBefore: number | null;
   } | null>(null);
   const ranking = useReportRanking(report);
+  // The landing's replay (sim/game/replay.ts): recorded on every flight,
+  // offered by whichever debrief ends one that touched down, played over it.
+  const replayRef = useRef<ReplayRecord>(REPLAY_INIT);
+  const [replay, setReplay] = useState<ReplayTrack | null>(null);
+  const [replaying, setReplaying] = useState(false);
+  const onReplay = useCallback(() => setReplaying(true), []);
+  const onReplayDone = useCallback(() => setReplaying(false), []);
   // An approach (not the landing game): its recorder from the start, and
   // the debrief once it has ended (sim/game/approach.ts), kept in the
   // Approach tab's log.
@@ -946,6 +955,7 @@ export default function FlightGameScreen() {
         cChord: heard.cChord || r.fwc.sounds.cChord,
       };
       timeRef.current += dt;
+      replayRef.current = replayStep(replayRef.current, before, stateRef.current, dt, { p: AIRCRAFT, ils: autoflight.ctx.ils ?? GAME_ILS });
       // The wheels meeting the runway, felt: harder landings, stronger.
       gearFeel(before, stateRef.current, dt);
       // The stall's buffet, felt (alternate law, past the warning's α).
@@ -984,6 +994,7 @@ export default function FlightGameScreen() {
           if (rep) {
             const best = bestLike(failureHistoryStore.get(), rep, failureMode);
             noteFailure({ mode: failureMode, title: rep.title, detail: historyLabel.title, report: rep });
+            setReplay(replayTrack(replayRef.current));
             setFailureDebrief({ report: rep, best, newBest: best !== null && rep.score > best });
             chipsKeyRef.current = "";
             setChips(null);
@@ -1002,6 +1013,7 @@ export default function FlightGameScreen() {
         if (facts) {
           debriefedRef.current = true;
           setDebrief(facts);
+          setReplay(replayTrack(replayRef.current));
           resetSound();
           noteApproach(facts);
         }
@@ -1022,6 +1034,7 @@ export default function FlightGameScreen() {
           noteLanding({ ...historyLabel, report: rep, ...(check ? { rankingG: check.g } : {}) });
           if (check) {
             const subtitle = challengeSubtitle({ g: check.g, bestBefore: rankedBefore, first });
+            setReplay(replayTrack(replayRef.current));
             setReport({ report: rep, subtitle, check, bestBefore: rankedBefore });
             resetSound(); // the simulation stops: so do its sounds
           }
@@ -1181,6 +1194,9 @@ export default function FlightGameScreen() {
     const s = startState();
     recordRef.current = RECORD_INIT;
     reportedRef.current = false;
+    replayRef.current = REPLAY_INIT;
+    setReplay(null);
+    setReplaying(false);
     autobrakePbRef.current = null;
     pedalsRef.current = 0;
     askidOffRef.current = false;
@@ -1775,7 +1791,10 @@ export default function FlightGameScreen() {
   // is the display's); the bar over its sky, under the status bar's place.
   const view = (
     <View pointerEvents="none" style={[styles.view, { height: viewCanvasH }]}>
-      <OutsideView width={viewW} height={viewCanvasH} live={live} weather={windshieldWeather} topInset={insets.top + barH} sill={sill} game />
+      {/* Away while the replay draws the same airport over it: one at a time on the GPU. */}
+      {!replaying && (
+        <OutsideView width={viewW} height={viewCanvasH} live={live} weather={windshieldWeather} topInset={insets.top + barH} sill={sill} game />
+      )}
     </View>
   );
   const barOver = (
@@ -1952,6 +1971,7 @@ export default function FlightGameScreen() {
             kicker={`${failureDebrief.report.title} · memory items`}
             best={failureDebrief.best}
             newBest={failureDebrief.newBest}
+            onReplay={replay ? onReplay : undefined}
             actions={[
               { label: "Exit", onPress: onClose },
               { label: "Fly it again", onPress: onReset, primary: true },
@@ -1965,6 +1985,7 @@ export default function FlightGameScreen() {
             subtitle={report.subtitle}
             footnote={ranking.line}
             onFootnote={ranking.onPress}
+            onReplay={replay ? onReplay : undefined}
             actions={[
               { label: "Exit", onPress: onClose },
               { label: "Ranking", onPress: onRanking },
@@ -1972,7 +1993,8 @@ export default function FlightGameScreen() {
             ]}
           />
         )}
-        {!landing && debriefShown && <DebriefOverlay debrief={debriefShown} onAgain={onReset} onExit={onClose} />}
+        {!landing && debriefShown && <DebriefOverlay debrief={debriefShown} onReplay={replay ? onReplay : undefined} onAgain={onReset} onExit={onClose} />}
+        {replaying && replay && <ReplayOverlay track={replay} weather={windshieldWeather} insets={insets} onClose={onReplayDone} />}
       </View>
     </View>
   );

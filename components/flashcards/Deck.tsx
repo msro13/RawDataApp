@@ -21,6 +21,8 @@ import Animated, {
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 
+import { INK } from "@/components/flightgame/theme";
+
 import { CARD } from "./look";
 
 const SPRING = { damping: 22, stiffness: 190, mass: 0.9 };
@@ -171,6 +173,6 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFill,
     borderRadius: CARD.radius,
     borderCurve: "continuous",
-    backgroundColor: "#04121A",
+    backgroundColor: INK.bg,
   },
 });

@@ -24,16 +24,13 @@ export const COLORS = {
   black: "#000000",
 };
 
-// The screens around the displays: always dark, like the flight deck.
+// What the game lays over and around its displays (its top bar, notices,
+// callouts and the controls' captions): the app's black and white (INK)
+// over a picture, white on black glass.
 export const UI = {
-  bg: "#0b0f14",
-  card: "#121821",
-  field: "#0d131b", // pickers and segmented controls inside a card
-  edge: "#1f2833",
-  label: "#8b98a8",
-  text: "#e8edf2",
-  accent: "#22b8f0",
-  onAccent: "#06121a", // text and icons on the accent
+  label: "#A3A3A8",
+  text: "#FFFFFF",
+  chip: "#2C2C2E", // a callout to tap
   glass: "rgba(255, 255, 255, 0.1)", // buttons over the displays
   glassPressed: "rgba(255, 255, 255, 0.24)",
   glassEdge: "rgba(255, 255, 255, 0.18)",
@@ -50,7 +47,7 @@ export const UI = {
   danger: "#ff453a", // a button asking for its second tap, to end the approach
   knob: "#1b2026", // the EFIS knobs under the ND
   knobEdge: "#56616c",
-  hint: "rgba(10, 14, 20, 0.9)", // a first-time hint's pill over a display
+  hint: "rgba(0, 0, 0, 0.88)", // a first-time hint's pill over a display
 };
 
 // The EFIS control panel under the game's ND, as the A320's (decided 15 Nov
@@ -137,158 +134,22 @@ export const AUTOBRK = {
   unlit: 0.13, // the opacity of an unlit legend
 };
 
-// The tester's onboarding and the tabbed dashboard (Home, Approach,
-// Procedures, Feedback), Setup, Profile and the sheets: dark, the content
-// on a rounded sheet over the backdrop (decided 12 Nov 2026, the user),
-// in the Tropical lagoon colours of the app icon (decided 28 Nov 2026, the
-// user: "dark with lagoon accents"): deep-sea surfaces where iOS's greys
-// were, azure for the accent, aqua, yellow and coral where its green,
-// orange and red were (good, fair and poor keep their order), pink for the
-// fourth tint. The displays keep the Airbus colours (COLORS).
-// Legibility (WCAG, 28 Nov 2026, the user: "improve the colours and the
-// text's legibility"): the cards a step lighter than the sheet, so they
-// stand off it; text2 7:1 or better on a card, text3 4.6:1 on a card and
-// 5.6:1 on the sheet; every tint as text 4.7:1 or better on a card and
-// 6.7:1 on the sheet; onAccent on any tint 7.5:1 or better (white on the
-// tints is 1.4–3:1: never white text or icons on a tint).
-export const HOME = {
-  backdrop: "#04121A", // around the sheet; the splash screen's colour too (app.json)
-  sheet: "#0A1E2B",
-  card: "#163A4D",
-  cardPressed: "#1E485D",
-  field: "#1E485D", // inputs inside a card
-  fieldEdge: "#33657D", // a solid edge, a selected segment, a track (white on it 6.4:1)
-  edge: "rgba(140, 205, 225, 0.22)",
-  text: "#FFFFFF",
-  text2: "rgba(226, 244, 248, 0.78)",
-  text3: "rgba(226, 244, 248, 0.58)",
-  accent: "#38BDF8",
-  accentPressed: "#1FA6E3",
-  onAccent: "#04121A",
-  green: "#3DDAD0", // the lagoon's aqua: good, done, on
-  orange: "#FFD93D", // its yellow: fair, a caution
-  red: "#FF7A6E", // its coral: poor, destructive
-  indigo: "#FF70B8", // its pink: the fourth tint
-  neutral: "#8FB3C0", // a row icon's well with no colour of its own (Profile)
-  // The ranking's first three places (app/ranking.tsx).
-  gold: "#C99A06",
-  silver: "#8E8E93",
-  bronze: "#A2845E",
-  grabber: "rgba(226, 244, 248, 0.4)", // the sheet's handle (Home)
-  glass: "rgba(255, 255, 255, 0.12)", // round buttons off iOS
-  glassEdge: "rgba(255, 255, 255, 0.16)",
-  tabBar: "rgba(14, 40, 54, 0.82)", // the web's floating tab bar
-  sheetRadius: 38,
-  cardRadius: 22,
-  // Over the cockpit, under the post-flight cards (the debrief's and the
-  // report's: one since 1 Dec 2026).
-  scrim: "rgba(0, 0, 0, 0.6)",
-} as const;
-
-// Home's sheet (9 Dec 2026, the user, on a screenshot of Home: "a color
-// gradient and liquid glassy"; of the choices, the subtle one): glass, the
-// lagoon's azure at its top melting into the deep navy below, the airport
-// showing faintly through at the top. `tint` lies over the glass (Liquid
-// Glass on iOS 26, a dark blur before and on the web); `solid` takes its
-// place with Reduce Transparency on; `edge` is its rim.
-export const HOME_SHEET = {
-  tint: "linear-gradient(180deg, rgba(18, 104, 148, 0.46) 0%, rgba(11, 58, 84, 0.7) 32%, rgba(10, 30, 43, 0.92) 78%, rgba(10, 30, 43, 0.96) 100%)",
-  solid: "linear-gradient(180deg, #0F4D6C 0%, #0C3248 32%, #0A1E2B 78%)",
-  edge: "rgba(170, 225, 248, 0.26)",
-} as const;
-
-// A verdict's or a tone's colour on the post-flight cards, the logbook and
-// Home (good, fair, poor; info is said, not judged): one map since 1 Dec
-// 2026 (the debrief and the report had one each).
-export const VERDICT_TINT = { good: HOME.green, fair: HOME.orange, poor: HOME.red, info: HOME.text2 } as const;
-
-// Home's cards, after Flighty's Passport (decided 18 Nov 2026, the user's
-// screenshot): deep gradients with light text, or a pale one with dark
-// text, and translucent white buttons with a fine edge; their colours the
-// Tropical lagoon's since 28 Nov 2026 (azure, coral, aqua, teal, yellow,
-// amber, pink). `color` is the gradient's mean, for anything that cannot
-// draw one. Contrast (WCAG): white on each dark card's lightest end 4.8:1
-// or better, text2 4:1 or better; the pale cards' text 12:1 or better.
-export const HOME_CARD = {
-  approach: {
-    color: "#075a8a",
-    gradient: "linear-gradient(200deg, #04293f 0%, #075a8a 50%, #0a78b0 100%)",
-    text: "#ffffff",
-    text2: "rgba(220, 242, 255, 0.86)",
-  },
-  // The Challenge, Home's first card since 28 Nov 2026 (the user: the game
-  // that brings pilots in comes first), with its ranking on it: the coral
-  // of the icon's ground into the ranking's pink and a deep plum, so it
-  // reads as the game rather than a warning's red. Its lightest end takes
-  // white at 5:1.
-  challenge: {
-    color: "#a8285a",
-    gradient: "linear-gradient(135deg, #c73f3a 0%, #a8285a 55%, #55123d 100%)",
-    text: "#ffffff",
-    text2: "rgba(255, 222, 232, 0.9)",
-  },
-  taskSharing: {
-    color: "#c6f4ef",
-    gradient: "linear-gradient(160deg, #e3fbf8 0%, #a9ede6 100%)",
-    text: "#06303a",
-    text2: "rgba(6, 48, 58, 0.75)",
-    light: true, // a pale card: its icon on a white well
-  },
-  // Home's second row (18 Nov 2026, the user): Statistics and Flight phases.
-  statistics: {
-    color: "#0f4f4a",
-    gradient: "linear-gradient(135deg, #138078 0%, #0f4f4a 55%, #0a312e 100%)",
-    text: "#ffffff",
-    text2: "rgba(204, 245, 238, 0.86)",
-  },
-  flightPhases: {
-    color: "#ffe164",
-    gradient: "linear-gradient(160deg, #ffe98a 0%, #ffd93d 100%)",
-    text: "#3a2a04",
-    text2: "rgba(58, 42, 4, 0.78)",
-    light: true,
-  },
-  // Memory items (18 Nov 2026): the failures' drills, amber like a
-  // caution. Text2 on its lightest 6.5:1 (WCAG).
-  memoryItems: {
-    color: "#6b3a07",
-    gradient: "linear-gradient(135deg, #9a5410 0%, #6b3a07 55%, #43240a 100%)",
-    text: "#ffffff",
-    text2: "rgba(255, 228, 196, 0.88)",
-  },
-  // The command upgrade interview (10 Dec 2026): the lagoon's pink into a
-  // deep violet, the colour of a panel's suit rather than the cockpit's.
-  // White on its lightest end 7.6:1, text2 5.5:1 or better.
-  interview: {
-    color: "#5a2470",
-    gradient: "linear-gradient(135deg, #8a2f7c 0%, #5a2470 55%, #2c1240 100%)",
-    text: "#ffffff",
-    text2: "rgba(246, 222, 255, 0.88)",
-  },
-  button: "rgba(255, 255, 255, 0.12)",
-  buttonPressed: "rgba(255, 255, 255, 0.24)",
-  buttonEdge: "rgba(255, 255, 255, 0.26)",
-  // A card's one main action, filled (the Challenge's Fly): white, the
-  // dark text on it 18:1.
-  buttonFilled: "#FFFFFF",
-  buttonFilledPressed: "rgba(255, 255, 255, 0.8)",
-  figure: "rgba(255, 255, 255, 0.12)", // a figure's box on a card (the Challenge's best and place)
-  iconWell: "rgba(255, 255, 255, 0.16)", // an icon's square on a dark card
-  iconWellLight: "rgba(255, 255, 255, 0.72)", // on the pale one
-  instrument: "rgba(2, 16, 28, 0.62)", // the approach's side view, inset in its card
-} as const;
-
-// The command interview's look (10 Dec 2026, the user's screenshots of
-// another app: "change the color style to be like the one on this app"):
-// pure black, bold white headlines, grey secondary text, big white pill
-// buttons with black text, dark rounded cards, round dark buttons and
-// translucent glass labels over a picture. Colour only where it says
-// something (a rating, the verdict).
+// The app's look: black and white (decided 11 Dec 2026, the user: "replace
+// the current color style and palette from all the app to make it like the
+// one on the latest interview functionality"; the interview's own since 10
+// Dec 2026, from the user's screenshots of another app). Pure black, bold
+// white headlines, grey secondary text, big white pill buttons with black
+// text, dark rounded cards, round dark buttons and translucent glass labels
+// over a picture. Colour only where it says something (a rating, a
+// verdict, a caution), in a dot or an icon rather than a fill. Its pieces:
+// components/ui/Ink.tsx. The cockpit's displays and panels keep the
+// aircraft's colours (COLORS, EFIS, FCU and the others above).
 export const INK = {
   bg: "#000000",
   card: "#1C1C1E", // a card, the fleet manager's bubble, a chip
   cardPressed: "#2C2C2E",
   raised: "#2C2C2E", // round buttons, the field, an inset in a card
+  raisedPressed: "#3A3A3C",
   edge: "rgba(255, 255, 255, 0.12)", // hairlines, a card's rim
   text: "#FFFFFF",
   text2: "rgba(235, 235, 245, 0.62)", // white on black 12:1 or better, text2 7:1
@@ -296,6 +157,7 @@ export const INK = {
   button: "#FFFFFF", // the pill, the pilot's bubble, a chosen chip
   buttonPressed: "#D1D1D6",
   onButton: "#000000",
+  onButton2: "rgba(0, 0, 0, 0.62)", // a second line on white
   glass: "rgba(40, 40, 40, 0.42)", // a label over the picture (a blur under it)
   glassEdge: "rgba(255, 255, 255, 0.28)",
   // Saying something: the ratings and the verdict (on black, 8:1 or better).
@@ -304,8 +166,68 @@ export const INK = {
   fair: "#FFD60A",
   weak: "#FF6961",
   cardRadius: 28,
+  insetRadius: 20, // a panel inside a card
   pillHeight: 60,
+  pillHeightSmall: 50, // side by side on a card over the cockpit
+  fieldHeight: 52,
+  margin: 20, // the pages' side margins
 } as const;
+
+// INK by what the app's pages use it for (Home and its tabs, onboarding,
+// Setup, Profile, the sheets, Tasksharing, the cards over the cockpit).
+export const HOME = {
+  backdrop: INK.bg, // behind every page; the splash screen's colour too (app.json)
+  sheet: INK.bg, // a page, and a card over the cockpit
+  card: INK.card,
+  cardPressed: INK.cardPressed,
+  field: INK.raised, // what is inset in a card: a segmented control, an icon's well
+  fieldEdge: "#48484A", // a track
+  edge: INK.edge,
+  text: INK.text,
+  text2: INK.text2,
+  text3: "rgba(235, 235, 245, 0.52)", // the smallest print and chevrons: 4.6:1 on a card
+  accent: INK.button,
+  accentPressed: INK.buttonPressed,
+  onAccent: INK.onButton,
+  green: INK.strong, // good, done, on
+  orange: INK.fair, // fair, a caution
+  red: INK.weak, // poor, destructive
+  // The ranking's first three places (app/ranking.tsx).
+  gold: "#FFD60A",
+  silver: "#D1D1D6",
+  bronze: "#D69A66",
+  grabber: "rgba(255, 255, 255, 0.4)", // the sheet's handle (Home)
+  glassEdge: "rgba(255, 255, 255, 0.16)",
+  tabBar: "rgba(28, 28, 30, 0.82)", // the web's floating tab bar
+  tabOn: "rgba(255, 255, 255, 0.14)", // its chosen tab
+  sheetRadius: 38,
+  cardRadius: INK.cardRadius,
+  // Over the cockpit, under the post-flight cards (the debrief's and the
+  // report's: one since 1 Dec 2026).
+  scrim: "rgba(0, 0, 0, 0.6)",
+} as const;
+
+// Home's sheet: black glass over the airport (11 Dec 2026, with the black
+// and white; the lagoon's azure from 9 Dec 2026), the picture showing
+// faintly through at its top. `tint` lies over the glass (Liquid Glass on
+// iOS 26, a dark blur before and on the web); `solid` takes its place with
+// Reduce Transparency on; `edge` is its rim.
+export const HOME_SHEET = {
+  tint: "linear-gradient(180deg, rgba(0, 0, 0, 0.66) 0%, rgba(0, 0, 0, 0.84) 30%, rgba(0, 0, 0, 0.94) 75%, rgba(0, 0, 0, 0.97) 100%)",
+  solid: INK.bg,
+  edge: "rgba(255, 255, 255, 0.2)",
+} as const;
+
+// A verdict's or a tone's colour on the post-flight cards, the logbook and
+// Home (good, fair, poor; info is said, not judged): one map since 1 Dec
+// 2026 (the debrief and the report had one each).
+export const VERDICT_TINT = { good: HOME.green, fair: HOME.orange, poor: HOME.red, info: "#A3A3A8" } as const;
+
+// Who does it, on Tasksharing's pages: the left seat's or the pilot
+// flying's in white, the right seat's or the pilot monitoring's in grey
+// (black text on it 8:1), both in white. The column, or the word on the
+// badge, says it too.
+export const ROLE_TINT = { left: INK.button, right: "#A3A3A8", both: INK.button } as const;
 
 // The windshield's outside view (outside/scene.ts): a day sky, grass, the
 // runway and its markings, its lights, the fog and the cloud.

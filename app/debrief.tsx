@@ -2,12 +2,13 @@ import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 
-import { DebriefBody, DebriefButton } from "@/components/flightgame/debrief/DebriefCard";
+import { DebriefBody } from "@/components/flightgame/debrief/DebriefCard";
 import { flyAgainParams } from "@/components/flightgame/debrief/flyAgain";
 import { debriefOfEntry, setupText, whenFlown } from "@/components/flightgame/debrief/log";
 import { useApproachLog } from "@/components/flightgame/debrief/logStore";
 import { HOME, SPACING } from "@/components/flightgame/theme";
-import Sheet, { DoneButton } from "@/components/tester/Sheet";
+import Sheet from "@/components/tester/Sheet";
+import { PillButton } from "@/components/ui/Ink";
 
 // A logged approach's debrief, a modal sheet from the Approach tab: when
 // and how it was set up, the debrief as it showed after the approach, and
@@ -17,21 +18,18 @@ export default function DebriefRoute() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const entry = useApproachLog().find((e) => e.id === id);
-  const done = <DoneButton onPress={() => (router.canGoBack() ? router.back() : router.replace("/approach"))} />;
   return (
-    <Sheet title="Debrief" modal right={done}>
+    <Sheet title="Debrief" modal onClose={() => (router.canGoBack() ? router.back() : router.replace("/approach"))}>
       {entry ? (
         <>
           <View>
             <DebriefBody debrief={debriefOfEntry(entry)} kicker={whenFlown(entry.at)} setup={setupText(entry.setup)} />
           </View>
-          <View style={styles.again}>
-            <DebriefButton
-              label="Fly it again"
-              primary
-              onPress={() => router.replace({ pathname: "/flightgame/play", params: flyAgainParams(entry.setup) })}
-            />
-          </View>
+          <PillButton
+            title="Fly it again"
+            onPress={() => router.replace({ pathname: "/flightgame/play", params: flyAgainParams(entry.setup) })}
+            style={styles.again}
+          />
         </>
       ) : (
         <Text style={styles.gone}>This approach is no longer in the log.</Text>
@@ -42,7 +40,6 @@ export default function DebriefRoute() {
 
 const styles = StyleSheet.create({
   again: {
-    flexDirection: "row",
     marginTop: SPACING.sm,
   },
   gone: {

@@ -1,8 +1,8 @@
 // A round button on the dashboard's sheet: an icon, or the tester's
-// initials (the avatar). Translucent off iOS; Liquid Glass on iOS
-// (CircleButton.ios.tsx), same props. The avatar is a solid azure circle
-// with dark initials on both (28 Nov 2026, the user: a glass circle all but
-// vanished on the dark sheet, leaving the letters alone). With the pilot's photo
+// initials (the avatar): a dark circle (INK) with a Material icon, an SF
+// Symbol on iOS (CircleButton.ios.tsx), same props. The avatar is white
+// with black initials, the pilot's own colour (as their bubbles in the
+// interview). With the pilot's photo
 // (tester/photo.ts), the photo fills it instead of the initials.
 import React from "react";
 import { Pressable, StyleSheet, Text } from "react-native";
@@ -19,7 +19,7 @@ export const MATERIAL: Record<CircleButtonProps["icon"] & string, keyof typeof M
   plus: "add",
 };
 
-export default function CircleButton({ icon, initials, photo, label, onPress, size = 52 }: CircleButtonProps) {
+export default function CircleButton({ icon, initials, photo, label, onPress, size = 46 }: CircleButtonProps) {
   return (
     <Pressable
       onPress={onPress}
@@ -42,7 +42,7 @@ export default function CircleButton({ icon, initials, photo, label, onPress, si
           </Text>
         )
       ) : icon ? (
-        <MaterialIcons name={MATERIAL[icon]} size={size * 0.46} color={HOME.text} />
+        <MaterialIcons name={MATERIAL[icon]} size={size * 0.54} color={HOME.text} />
       ) : null}
     </Pressable>
   );
@@ -52,13 +52,10 @@ const styles = StyleSheet.create({
   button: {
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: HOME.glass,
-    borderWidth: 1,
-    borderColor: HOME.glassEdge,
+    backgroundColor: HOME.field,
   },
   avatar: {
     backgroundColor: HOME.accent,
-    borderColor: HOME.accent,
   },
   pressed: {
     opacity: 0.7,

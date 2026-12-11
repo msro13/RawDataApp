@@ -10,7 +10,7 @@ import { bestRanked, formatG, ordinal, standingOf, type RankingEntry } from "@/c
 import { standingStore } from "@/components/ranking/standing";
 import { syncRanking, useSyncError } from "@/components/ranking/sync";
 import { Card, Row, SectionLabel } from "@/components/tester/Cards";
-import Sheet, { DoneButton } from "@/components/tester/Sheet";
+import Sheet from "@/components/tester/Sheet";
 import { useTesterProfile } from "@/components/tester/store";
 
 const MEDAL = [HOME.gold, HOME.silver, HOME.bronze];
@@ -25,7 +25,7 @@ function EntryRow({ e, first }: { e: RankingEntry; first: boolean }) {
     <Row
       first={first}
       icon={e.position <= 3 ? "emoji-events" : e.me ? "person" : "flight-land"}
-      tint={e.position <= 3 ? MEDAL[e.position - 1] : e.me ? HOME.accent : HOME.field}
+      tint={e.position <= 3 ? MEDAL[e.position - 1] : undefined}
       title={`${e.position}. ${e.name}${e.me ? " (you)" : ""}`}
       detail={[day(e.landedAt), e.score === null ? null : `Score ${e.score}`].filter(Boolean).join(" · ")}
       value={formatG(e.g)}
@@ -80,7 +80,6 @@ export default function RankingScreen() {
     }, [load])
   );
 
-  const done = <DoneButton onPress={() => router.back()} />;
   const flyChallenge = () => router.push({ pathname: "/flightgame/play", params: { mode: "landing" } });
   const me = board?.me ?? null;
   const meShown = !!me && board!.entries.some((e) => e.me);
@@ -110,7 +109,7 @@ export default function RankingScreen() {
         <Row
           first
           icon="emoji-events"
-          tint={refused || board?.tokenRefused ? HOME.orange : HOME.red}
+          tint={refused || board?.tokenRefused ? HOME.orange : undefined}
           title={localBest ? `Your best: ${formatG(localBest.rankingG)}${refused ? ", not sent" : ""}` : "Fly the Challenge"}
           detail={
             board?.tokenRefused
@@ -147,7 +146,7 @@ export default function RankingScreen() {
 
   return (
     <View style={styles.fill}>
-      <Sheet title="Ranking" modal right={done}>
+      <Sheet title="Ranking" modal onClose={() => router.back()}>
         <Text style={styles.lead}>{"The Challenge's softest touchdowns: each pilot's best landing, the lowest load factor first."}</Text>
         {!rankingAvailable() ? (
           <Card>
@@ -199,8 +198,9 @@ const styles = StyleSheet.create({
   },
   lead: {
     color: HOME.text2,
-    fontSize: 15,
-    lineHeight: 20,
+    fontSize: 17,
+    lineHeight: 23,
+    marginBottom: SPACING.xs,
   },
   summary: {
     flexDirection: "row",
@@ -209,20 +209,21 @@ const styles = StyleSheet.create({
   stat: {
     flex: 1,
     alignItems: "center",
-    paddingVertical: SPACING.md,
+    paddingVertical: SPACING.lg,
     borderRadius: HOME.cardRadius,
     borderCurve: "continuous",
     backgroundColor: HOME.card,
   },
   statValue: {
     color: HOME.text,
-    fontSize: 26,
+    fontSize: 30,
     fontWeight: "700",
+    letterSpacing: -0.4,
     fontVariant: ["tabular-nums"],
   },
   statLabel: {
     color: HOME.text2,
-    fontSize: 13,
+    fontSize: 15,
     marginTop: 2,
   },
   spinner: {

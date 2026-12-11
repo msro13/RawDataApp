@@ -4,7 +4,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 
 import { debriefOfEntry, sameSetup, shortResult } from "@/components/flightgame/debrief/log";
 import { useApproachLog } from "@/components/flightgame/debrief/logStore";
-import { HOME, HOME_CARD, SPACING } from "@/components/flightgame/theme";
+import { HOME, SPACING } from "@/components/flightgame/theme";
 import { useAccount } from "@/components/account/useAccount";
 import { historySummary } from "@/components/flightgame/landing/history";
 import { landingHistoryStore } from "@/components/flightgame/landing/historyStore";
@@ -40,8 +40,9 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
 // renamed 9 Dec 2026, the user) beside the Memory
 // items drills (the failures, 18 Nov 2026), then the procedures and the
 // feedback.
-// A sheet over the airport, dragged between two heights, its cards in
-// Flighty's colours (18 Nov 2026, the user); low, the Challenge in one
+// A sheet of black glass over the airport, dragged between its heights, its
+// cards in the app's black and white (11 Dec 2026, the user; in Flighty's
+// colours from 18 Nov 2026); low, the Challenge in one
 // line with its Fly button (28 Nov 2026, the user). On an iPad the
 // Challenge and the approach side by side (8 Dec 2026, the user;
 // components/home/columns.ts).
@@ -135,14 +136,12 @@ export default function HomeTab() {
       <Tiles>
         <Tile
           icon="quiz"
-          look={HOME_CARD.taskSharing}
           title="Quiz"
           detail={bestQuiz === null ? `${QUIZ_LENGTH} questions on who does what` : `${QUIZ_LENGTH} questions · Best ${bestQuiz}%`}
           onPress={() => router.push("/tasksharing/quiz")}
         />
         <Tile
           icon="bar-chart"
-          look={HOME_CARD.statistics}
           title="Logbook"
           detail={
             landings.best === null
@@ -155,14 +154,12 @@ export default function HomeTab() {
       <Tiles>
         <Tile
           icon="groups"
-          look={HOME_CARD.flightPhases}
           title="Tasksharing"
           detail="Who does what, as CM1 and CM2"
           onPress={() => router.push("/tasksharing")}
         />
         <Tile
           icon="warning"
-          look={HOME_CARD.memoryItems}
           title="Memory items"
           detail={
             debriefs.length
@@ -175,7 +172,6 @@ export default function HomeTab() {
       <Tiles>
         <Tile
           icon="record-voice-over"
-          look={HOME_CARD.interview}
           title="Command interview"
           detail={tileLine(interviews)}
           onPress={() => router.push("/interview")}
@@ -215,7 +211,8 @@ const styles = StyleSheet.create({
   name: {
     color: HOME.text,
     fontSize: 22,
-    fontWeight: "600",
+    fontWeight: "700",
+    letterSpacing: -0.3,
   },
   seat: {
     color: HOME.text2,

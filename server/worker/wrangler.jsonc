@@ -1,6 +1,7 @@
 // The server's Cloudflare Worker (server/worker/index.ts). Secrets are set
-// on the Worker, not here: CLERK_SECRET_KEY, ANTHROPIC_API_KEY (the
-// command interview, server/interview).
+// on the Worker, not here: CLERK_SECRET_KEY, ANTHROPIC_API_KEY and
+// ELEVENLABS_API_KEY (the command interview and its voice, server/interview),
+// and INTERVIEW_GUEST_KEY while development builds interview signed out.
 {
   "name": "raw-data-api",
   "main": "index.ts",

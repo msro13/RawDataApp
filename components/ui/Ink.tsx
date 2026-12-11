@@ -1,8 +1,10 @@
-// The interview's pieces in its black-and-white look (INK in theme.ts, the
-// user's reference screenshots of 10 Dec 2026): the screen on pure black
-// with a round dark button at its top left, the big white pill, a grey
-// link under it, the footer over a hairline, option chips, and the glass
-// labels laid over a picture.
+// The app's pieces in its black-and-white look (INK in theme.ts; the
+// command interview's since 10 Dec 2026, from the user's reference
+// screenshots, the whole app's since 11 Dec 2026): the screen on pure black
+// with a round dark button at its top left, the big white pill (dark for a
+// second choice beside it, small on a card over the cockpit), a grey link
+// under it, the footer over a hairline, option chips, a rating's dot, and
+// the glass labels laid over a picture.
 import React from "react";
 import { Platform, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { BlurView } from "expo-blur";
@@ -48,23 +50,56 @@ export function RoundButton({ icon, label, onPress, size = 46 }: { icon: Icon; l
   );
 }
 
-// The page's one action: white, full width, black text.
-export function PillButton({ title, onPress, disabled }: { title: string; onPress: () => void; disabled?: boolean }) {
+// The page's one action: white, full width, black text. `dark`: a second
+// choice beside or under it; `small`: on a card over the cockpit, or
+// inside a page's card.
+export function PillButton({
+  title,
+  onPress,
+  disabled,
+  dark,
+  small,
+  style,
+  accessibilityLabel,
+}: {
+  title: string;
+  onPress: () => void;
+  disabled?: boolean;
+  dark?: boolean;
+  small?: boolean;
+  style?: StyleProp<ViewStyle>; // its place in its parent
+  accessibilityLabel?: string;
+}) {
   return (
     <Pressable
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled: !!disabled }}
-      style={({ pressed }) => [styles.pill, pressed && styles.pillPressed, disabled && styles.pillOff]}>
-      <Text style={styles.pillText}>{title}</Text>
+      style={({ pressed }) => [
+        styles.pill,
+        small && styles.pillSmall,
+        dark && styles.pillDark,
+        pressed && (dark ? styles.pillDarkPressed : styles.pillPressed),
+        disabled && styles.pillOff,
+        style,
+      ]}>
+      <Text style={[styles.pillText, small && styles.pillTextSmall, dark && styles.pillTextDark]} numberOfLines={1} adjustsFontSizeToFit>
+        {title}
+      </Text>
     </Pressable>
   );
 }
 
-export function TextLink({ title, onPress, tint = INK.text2 }: { title: string; onPress: () => void; tint?: string }) {
+// What a colour says, beside white words: a rating, a verdict, a result.
+export function Dot({ color, size = 10 }: { color: string; size?: number }) {
+  return <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color }} />;
+}
+
+export function TextLink({ title, onPress, tint = INK.text2, disabled }: { title: string; onPress: () => void; tint?: string; disabled?: boolean }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" hitSlop={8} style={styles.link}>
+    <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityState={{ disabled: !!disabled }} hitSlop={8} style={[styles.link, disabled && styles.pillOff]}>
       <Text style={[styles.linkText, { color: tint }]}>{title}</Text>
     </Pressable>
   );
@@ -156,10 +191,21 @@ const styles = StyleSheet.create({
     borderRadius: INK.pillHeight / 2,
     alignItems: "center",
     justifyContent: "center",
+    paddingHorizontal: SPACING.lg,
     backgroundColor: INK.button,
   },
   pillPressed: {
     backgroundColor: INK.buttonPressed,
+  },
+  pillSmall: {
+    height: INK.pillHeightSmall,
+    borderRadius: INK.pillHeightSmall / 2,
+  },
+  pillDark: {
+    backgroundColor: INK.raised,
+  },
+  pillDarkPressed: {
+    backgroundColor: INK.raisedPressed,
   },
   pillOff: {
     opacity: 0.35,
@@ -168,6 +214,12 @@ const styles = StyleSheet.create({
     color: INK.onButton,
     fontSize: 19,
     fontWeight: "600",
+  },
+  pillTextSmall: {
+    fontSize: 17,
+  },
+  pillTextDark: {
+    color: INK.text,
   },
   link: {
     minHeight: 36,

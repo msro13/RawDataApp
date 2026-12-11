@@ -5,6 +5,11 @@
 // app sends the whole transcript with each answer and gets the fleet
 // manager's next turn. The app imports these types (components/interview).
 export const INTERVIEW_PATH = "/api/interview/turn";
+// The fleet manager's words spoken (11 Dec 2026): { text } in, an MP3 out.
+export const VOICE_PATH = "/api/interview/voice";
+// A development build's key, in place of a sign-in (11 Dec 2026, the user:
+// to try the interview and its voice in the iOS simulator, signed out).
+export const GUEST_HEADER = "x-interview-guest";
 
 export const FOCUSES = ["mixed", "leadership", "technical", "scenarios"] as const;
 export type Focus = (typeof FOCUSES)[number];
@@ -69,6 +74,7 @@ export type TurnResponse = {
 // Limits on what the app sends.
 export const MAX_ANSWER = 2000; // characters in one answer
 export const MAX_TURN_TEXT = 4000; // characters in any text of an interviewer's turn
+export const MAX_SPOKEN = 2000; // characters in a message the voice says (the brief asks for 80 words)
 // Answers in one interview: each question, a follow-up each, and room to
 // ask for a repeat.
 export const maxAnswers = (length: Length) => LENGTHS[length] * 2 + 4;

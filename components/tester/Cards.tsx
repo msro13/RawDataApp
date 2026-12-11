@@ -1,10 +1,11 @@
-// The dashboard's building blocks on the dark sheet: a card, a section
-// label, a tappable row with an icon, a big action card, and a tile.
+// The pages' building blocks on black (INK): a card, a section's heading,
+// a field's label, a tappable row with an icon, the page's big action card,
+// and a tile.
 import React from "react";
-import { Platform, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
 
-import { alpha, HOME, HOME_CARD, SPACING } from "@/components/flightgame/theme";
+import { HOME, INK, SPACING } from "@/components/flightgame/theme";
 
 type Icon = keyof typeof MaterialIcons.glyphMap;
 
@@ -13,12 +14,23 @@ export function Card({ children, style }: { children: React.ReactNode; style?: S
 }
 
 export function SectionLabel({ children }: { children: string }) {
-  return <Text style={styles.section}>{children.toUpperCase()}</Text>;
+  return (
+    <Text style={styles.section} accessibilityRole="header">
+      {children}
+    </Text>
+  );
 }
 
+// Over one control or a question: smaller than a section's heading.
+export function FieldLabel({ children }: { children: string }) {
+  return <Text style={styles.fieldLabel}>{children}</Text>;
+}
+
+// `tint`: the icon's colour where it says something (a result, a place on
+// the ranking); white otherwise.
 export function Row({
   icon,
-  tint = HOME.accent,
+  tint = HOME.text,
   title,
   detail,
   value,
@@ -42,20 +54,27 @@ export function Row({
       accessibilityRole={onPress ? "button" : undefined}
       style={({ pressed }) => [styles.row, !first && styles.separator, pressed && styles.pressed]}
     >
-      <View style={[styles.icon, { backgroundColor: destructive ? HOME.red : tint }]}>
-        <MaterialIcons name={icon} size={19} color={HOME.onAccent} />
-      </View>
+      <IconWell icon={icon} tint={destructive ? HOME.red : tint} />
       <View style={styles.rowText}>
         <Text style={[styles.rowTitle, destructive && { color: HOME.red }]}>{title}</Text>
         {detail ? <Text style={styles.rowDetail}>{detail}</Text> : null}
       </View>
       {value ? <Text style={styles.value}>{value}</Text> : null}
-      {onPress && !destructive ? <MaterialIcons name="chevron-right" size={22} color={HOME.text3} /> : null}
+      {onPress && !destructive ? <MaterialIcons name="chevron-right" size={24} color={HOME.text3} /> : null}
     </Pressable>
   );
 }
 
-// The page's main action: a tall accent card.
+// An icon on a round dark well, as the round buttons.
+function IconWell({ icon, tint = HOME.text }: { icon: Icon; tint?: string }) {
+  return (
+    <View style={styles.icon}>
+      <MaterialIcons name={icon} size={20} color={tint} />
+    </View>
+  );
+}
+
+// The page's main action: a tall white card, black on it.
 export function ActionCard({ icon, title, detail, onPress }: { icon: Icon; title: string; detail: string; onPress: () => void }) {
   return (
     <Pressable
@@ -64,7 +83,7 @@ export function ActionCard({ icon, title, detail, onPress }: { icon: Icon; title
       accessibilityLabel={title}
       style={({ pressed }) => [styles.action, pressed && { backgroundColor: HOME.accentPressed }]}
     >
-      <MaterialIcons name={icon} size={34} color={HOME.onAccent} />
+      <MaterialIcons name={icon} size={32} color={HOME.onAccent} />
       <View style={styles.actionText}>
         <Text style={styles.actionTitle}>{title}</Text>
         <Text style={styles.actionDetail}>{detail}</Text>
@@ -74,87 +93,23 @@ export function ActionCard({ icon, title, detail, onPress }: { icon: Icon; title
   );
 }
 
-// A Flighty-style card's look (theme.ts HOME_CARD): its gradient over its
-// mean colour (React Native draws the gradient with
-// experimental_backgroundImage, the web with background-image).
-type CardLook = { color: string; gradient: string; text: string; text2: string; light?: boolean };
-export const gradientOf = (look: CardLook) =>
-  ({
-    backgroundColor: look.color,
-    [Platform.OS === "web" ? "backgroundImage" : "experimental_backgroundImage"]: look.gradient,
-  }) as ViewStyle;
-
 // Half the page's width: one thing to do, with its icon, name and a line
-// about it (Home's Task Sharing, Statistics, Flight phases and Memory items),
-// on a card in one of Flighty's looks. Two go in a `Tiles` row.
-export function Tile({
-  icon,
-  look,
-  title,
-  detail,
-  onPress,
-}: {
-  icon: Icon;
-  look: CardLook;
-  title: string;
-  detail: string;
-  onPress: () => void;
-}) {
-  const light = look.light === true;
+// about it (Home's Quiz, Logbook, Tasksharing and Memory items). Two go in
+// a `Tiles` row; alone in one, it takes its width.
+export function Tile({ icon, title, detail, onPress }: { icon: Icon; title: string; detail: string; onPress: () => void }) {
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`${title}. ${detail}`}
-      style={({ pressed }) => [styles.tile, gradientOf(look), pressed && styles.tilePressed]}
+      style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
     >
       <View style={styles.tileTop}>
-        <View style={[styles.icon, { backgroundColor: light ? HOME_CARD.iconWellLight : HOME_CARD.iconWell }]}>
-          <MaterialIcons name={icon} size={19} color={look.text} />
-        </View>
-        <MaterialIcons name="chevron-right" size={22} color={look.text2} />
+        <IconWell icon={icon} />
+        <MaterialIcons name="chevron-right" size={24} color={HOME.text3} />
       </View>
-      <Text style={[styles.tileTitle, { color: look.text }]}>{title}</Text>
-      <Text style={[styles.rowDetail, { color: look.text2 }]}>{detail}</Text>
-    </Pressable>
-  );
-}
-
-// A button on a Flighty-style card, as its "All Flight Stats": translucent
-// white with a fine edge, the label on the left, a chevron on the right.
-// `strong`: the card's main action, a little brighter; `filled`: the
-// page's main action, white with dark text (the Challenge's Fly).
-export function CardButton({
-  icon,
-  label,
-  onPress,
-  strong,
-  filled,
-}: {
-  icon?: Icon;
-  label: string;
-  onPress: () => void;
-  strong?: boolean;
-  filled?: boolean;
-}) {
-  const ink = filled ? HOME.onAccent : HOME.text;
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      style={({ pressed }) => [
-        styles.cardButton,
-        strong && styles.cardButtonStrong,
-        filled && styles.cardButtonFilled,
-        pressed && { backgroundColor: filled ? HOME_CARD.buttonFilledPressed : HOME_CARD.buttonPressed },
-      ]}
-    >
-      {icon ? <MaterialIcons name={icon} size={20} color={ink} /> : null}
-      <Text style={[styles.cardButtonText, { color: ink }]} numberOfLines={1}>
-        {label}
-      </Text>
-      <MaterialIcons name="chevron-right" size={24} color={ink} />
+      <Text style={styles.tileTitle}>{title}</Text>
+      <Text style={styles.tileDetail}>{detail}</Text>
     </Pressable>
   );
 }
@@ -165,26 +120,32 @@ export function Tiles({ children }: { children: React.ReactNode }) {
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: HOME.cardRadius,
+    borderRadius: INK.cardRadius,
     borderCurve: "continuous",
     backgroundColor: HOME.card,
     overflow: "hidden",
   },
   section: {
-    color: HOME.text2,
-    fontSize: 13,
+    color: HOME.text,
+    fontSize: 22,
+    fontWeight: "700",
+    letterSpacing: -0.3,
+    marginTop: SPACING.lg,
+  },
+  fieldLabel: {
+    color: HOME.text,
+    fontSize: 17,
     fontWeight: "600",
-    letterSpacing: 0.6,
     marginTop: SPACING.md,
-    marginLeft: SPACING.xs,
   },
   row: {
     flexDirection: "row",
     alignItems: "center",
     gap: SPACING.md,
-    minHeight: 56,
-    paddingHorizontal: SPACING.lg,
-    paddingVertical: SPACING.sm,
+    minHeight: 64,
+    paddingLeft: SPACING.lg,
+    paddingRight: SPACING.md,
+    paddingVertical: SPACING.md,
   },
   separator: {
     borderTopWidth: StyleSheet.hairlineWidth,
@@ -194,12 +155,12 @@ const styles = StyleSheet.create({
     backgroundColor: HOME.cardPressed,
   },
   icon: {
-    width: 32,
-    height: 32,
-    borderRadius: 9,
-    borderCurve: "continuous",
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     alignItems: "center",
     justifyContent: "center",
+    backgroundColor: INK.raised,
   },
   rowText: {
     flex: 1,
@@ -208,23 +169,26 @@ const styles = StyleSheet.create({
   rowTitle: {
     color: HOME.text,
     fontSize: 17,
+    fontWeight: "500",
   },
   rowDetail: {
     color: HOME.text2,
-    fontSize: 13,
-    lineHeight: 17,
+    fontSize: 15,
+    lineHeight: 20,
   },
   value: {
     color: HOME.text2,
     fontSize: 17,
+    fontVariant: ["tabular-nums"],
   },
   action: {
     flexDirection: "row",
     alignItems: "center",
     gap: SPACING.lg,
-    padding: 20,
+    paddingHorizontal: 20,
+    paddingVertical: SPACING.lg,
     minHeight: 96,
-    borderRadius: HOME.cardRadius,
+    borderRadius: INK.cardRadius,
     borderCurve: "continuous",
     backgroundColor: HOME.accent,
   },
@@ -234,13 +198,13 @@ const styles = StyleSheet.create({
   },
   actionTitle: {
     color: HOME.onAccent,
-    fontSize: 20,
-    fontWeight: "700",
+    fontSize: 19,
+    fontWeight: "600",
   },
   actionDetail: {
-    color: alpha(HOME.onAccent, 0.78),
-    fontSize: 14,
-    lineHeight: 19,
+    color: INK.onButton2,
+    fontSize: 15,
+    lineHeight: 20,
   },
   tiles: {
     flexDirection: "row",
@@ -250,7 +214,7 @@ const styles = StyleSheet.create({
     flex: 1,
     padding: SPACING.lg,
     gap: 3,
-    borderRadius: HOME.cardRadius,
+    borderRadius: INK.cardRadius,
     borderCurve: "continuous",
     backgroundColor: HOME.card,
   },
@@ -260,37 +224,14 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     marginBottom: SPACING.sm,
   },
-  tilePressed: {
-    opacity: 0.85,
-  },
-  cardButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: SPACING.md,
-    minHeight: 52,
-    paddingHorizontal: SPACING.lg,
-    borderRadius: 14,
-    borderCurve: "continuous",
-    borderWidth: 1,
-    borderColor: HOME_CARD.buttonEdge,
-    backgroundColor: HOME_CARD.button,
-  },
-  cardButtonStrong: {
-    backgroundColor: HOME_CARD.buttonPressed,
-  },
-  cardButtonFilled: {
-    backgroundColor: HOME_CARD.buttonFilled,
-    borderColor: HOME_CARD.buttonFilled,
-  },
-  cardButtonText: {
-    flex: 1,
-    color: HOME.text,
-    fontSize: 17,
-    fontWeight: "600",
-  },
   tileTitle: {
     color: HOME.text,
     fontSize: 17,
     fontWeight: "600",
+  },
+  tileDetail: {
+    color: HOME.text2,
+    fontSize: 15,
+    lineHeight: 20,
   },
 });

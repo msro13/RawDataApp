@@ -1,16 +1,18 @@
-// The dropdown and the segmented control on iOS: SwiftUI's menu picker
-// (the system's pop-up menu) and segmented picker, in the dark scheme.
-// With no value yet (null), the menu shows its placeholder, an option of
-// its own until one is chosen (a menu picker with no selection shows an
-// empty button), and the segmented picker lights no segment.
+// The dropdown on iOS: SwiftUI's menu picker (the system's pop-up menu), in
+// the dark scheme, white. With no value yet (null), the menu shows its
+// placeholder, an option of its own until one is chosen (a menu picker with
+// no selection shows an empty button). The segmented control is the app's
+// own (Segmented.tsx).
 import React from "react";
 import { StyleSheet, View } from "react-native";
 import { Host, Picker, Text as SwiftText } from "@expo/ui/swift-ui";
-import { labelsHidden, pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
+import { labelsHidden, pickerStyle, tag, tint } from "@expo/ui/swift-ui/modifiers";
 
-import { HOME, SPACING } from "@/components/flightgame/theme";
+import { HOME, INK, SPACING } from "@/components/flightgame/theme";
 
 import type { ChoiceProps } from "./Choice.types";
+
+export { Segmented } from "./Segmented";
 
 const NONE = ""; // the placeholder's tag
 
@@ -23,7 +25,7 @@ export function Dropdown<T extends string>({ value, options, onChange, labelOf =
           onSelectionChange={(v) => {
             if (v !== NONE) onChange(v as T);
           }}
-          modifiers={[pickerStyle("menu"), labelsHidden()]}
+          modifiers={[pickerStyle("menu"), labelsHidden(), tint(HOME.text)]}
         >
           {value === null ? <SwiftText modifiers={[tag(NONE)]}>{placeholder}</SwiftText> : null}
           {options.map((o) => (
@@ -37,34 +39,13 @@ export function Dropdown<T extends string>({ value, options, onChange, labelOf =
   );
 }
 
-export function Segmented<T extends string>({ value, options, onChange, labelOf = (v) => v }: ChoiceProps<T>) {
-  return (
-    <Host colorScheme="dark" matchContents={{ vertical: true }}>
-      <Picker<string | null>
-        selection={value}
-        onSelectionChange={(v) => {
-          if (v !== null) onChange(v as T);
-        }}
-        modifiers={[pickerStyle("segmented"), labelsHidden()]}
-      >
-        {options.map((o) => (
-          <SwiftText key={o} modifiers={[tag(o)]}>
-            {labelOf(o)}
-          </SwiftText>
-        ))}
-      </Picker>
-    </Host>
-  );
-}
-
 const styles = StyleSheet.create({
   field: {
-    minHeight: 52,
+    minHeight: INK.fieldHeight,
     justifyContent: "center",
     alignItems: "flex-start",
     paddingHorizontal: SPACING.sm,
-    borderRadius: 14,
-    borderCurve: "continuous",
-    backgroundColor: HOME.field,
+    borderRadius: INK.fieldHeight / 2,
+    backgroundColor: HOME.card,
   },
 });

@@ -4,23 +4,21 @@
 // phase is left or reset. Opened from a phase, it starts there. The iOS
 // twin is PracticeScreen.ios.tsx.
 import React, { useCallback, useState, useMemo, useRef } from "react";
-import {
-  View,
-  Text,
-  ScrollView,
-  TouchableOpacity,
-  StyleSheet,
-} from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColorScheme } from "@/components/ui/scheme";
 
 import { recordPractice, useProcedures } from "./stores";
-import { alpha, HOME, MONO } from "@/components/flightgame/theme";
+import { alpha, HOME, INK, MONO, ROLE_TINT } from "@/components/flightgame/theme";
+import { Card } from "@/components/tester/Cards";
+import { PillButton, RoundButton } from "@/components/ui/Ink";
 
 type Grade = "correct" | "incorrect";
 
 export default function PracticeScreen({ initialPhaseId }: { initialPhaseId?: string }) {
   const theme = useColorScheme() === "dark" ? "dark" : "light";
   const colors = theme === "dark" ? darkColors : lightColors;
+  const insets = useSafeAreaInsets();
   const { phases } = useProcedures();
 
   const [currentPhaseIdx, setCurrentPhaseIdx] = useState(() => Math.max(0, phases.findIndex((p) => p.id === initialPhaseId)));
@@ -71,231 +69,106 @@ export default function PracticeScreen({ initialPhaseId }: { initialPhaseId?: st
 
   return (
     <View style={[styles.container, { backgroundColor: colors.bg }]}>
-      {/* Progress header */}
-      <View style={[styles.progressBar, { backgroundColor: colors.card }]}>
-        <View style={styles.progressInfo}>
-          <Text style={[styles.phaseTitle, { color: colors.text }]}>
-            {phase.name}
-          </Text>
-          <Text style={[styles.progressText, { color: colors.secondaryText }]}>
-            {totalRevealed}/{allItems.length} revealed
-            {totalGraded > 0 &&
-              ` · ${totalCorrect}/${totalGraded} correct`}
-            {saved && " · saved"}
-          </Text>
-        </View>
-        <TouchableOpacity onPress={handleReset} style={styles.resetButton}>
-          <Text style={[styles.resetText, { color: colors.accent }]}>
-            Reset
-          </Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* Score bar */}
-      <View style={[styles.scoreBar, { backgroundColor: colors.card }]}>
-        <View style={styles.scoreTrack}>
-          {allItems.map((item) => {
-            const grade = selfGrades[item.id];
-            const revealed = revealedItems.has(item.id);
-            let bg = colors.scorePending;
-            if (grade === "correct") bg = colors.scoreCorrect;
-            else if (grade === "incorrect") bg = colors.scoreIncorrect;
-            else if (revealed) bg = colors.scoreRevealed;
-            return (
-              <View
-                key={item.id}
-                style={[styles.scoreDot, { backgroundColor: bg }]}
-              />
-            );
-          })}
-        </View>
-      </View>
-
-      <ScrollView contentInsetAdjustmentBehavior="automatic">
-        {phase.sections.map((section) => {
-          return (
-            <View key={section.id} style={styles.section}>
-              <Text
-                style={[styles.sectionTitle, { color: colors.secondaryText }]}
-              >
-                {section.title.toUpperCase()}
+      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
+        {/* The phase, how far through it, and a dot an item. */}
+        <Card style={styles.progress}>
+          <View style={styles.progressTop}>
+            <View style={styles.fill}>
+              <Text style={[styles.phaseTitle, { color: colors.text }]}>{phase.name}</Text>
+              <Text style={[styles.progressText, { color: colors.secondaryText }]}>
+                {totalRevealed}/{allItems.length} revealed
+                {totalGraded > 0 && ` · ${totalCorrect}/${totalGraded} correct`}
+                {saved && " · saved"}
               </Text>
+            </View>
+            <Pressable
+              onPress={handleReset}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.reset, { backgroundColor: pressed ? INK.raisedPressed : INK.raised }]}
+            >
+              <Text style={[styles.resetText, { color: colors.text }]}>Reset</Text>
+            </Pressable>
+          </View>
+          <View style={styles.dots}>
+            {allItems.map((item) => {
+              const grade = selfGrades[item.id];
+              const bg =
+                grade === "correct"
+                  ? colors.scoreCorrect
+                  : grade === "incorrect"
+                    ? colors.scoreIncorrect
+                    : revealedItems.has(item.id)
+                      ? colors.scoreRevealed
+                      : colors.scorePending;
+              return <View key={item.id} style={[styles.dot, { backgroundColor: bg }]} />;
+            })}
+          </View>
+        </Card>
 
+        {phase.sections.map((section) => (
+          <View key={section.id}>
+            <Text style={styles.sectionTitle}>{section.title}</Text>
+            <Card>
               {section.items.map((item, idx) => {
                 const revealed = revealedItems.has(item.id);
                 const grade = selfGrades[item.id];
-
+                const roleColor =
+                  item.role === "BOTH" ? colors.bothBadge : item.role === "CM1" || item.role === "PF" ? colors.leftBadge : colors.rightBadge;
                 return (
-                  <View key={item.id}>
+                  <Pressable
+                    key={item.id}
+                    onPress={() => !revealed && handleReveal(item.id)}
+                    style={({ pressed }) => [
+                      styles.item,
+                      idx > 0 && [styles.separator, { borderTopColor: colors.separator }],
+                      grade
+                        ? { backgroundColor: grade === "correct" ? colors.correctBg : colors.incorrectBg }
+                        : pressed && !revealed && { backgroundColor: HOME.cardPressed },
+                    ]}
+                  >
                     {item.condition && (
-                      <View
-                        style={[
-                          styles.conditionRow,
-                          { backgroundColor: colors.conditionBg },
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.conditionText,
-                            { color: colors.conditionText },
-                          ]}
-                        >
-                          {item.condition}
-                        </Text>
+                      <View style={[styles.condition, { backgroundColor: colors.conditionBg }]}>
+                        <Text style={[styles.conditionText, { color: colors.conditionText }]}>{item.condition}</Text>
                       </View>
                     )}
-                    <TouchableOpacity
-                      style={[
-                        styles.itemRow,
-                        {
-                          backgroundColor: grade
-                            ? grade === "correct"
-                              ? colors.correctBg
-                              : colors.incorrectBg
-                            : colors.card,
-                          borderBottomColor: colors.separator,
-                          borderBottomWidth:
-                            idx < section.items.length - 1
-                              ? StyleSheet.hairlineWidth
-                              : 0,
-                        },
-                      ]}
-                      onPress={() => !revealed && handleReveal(item.id)}
-                      activeOpacity={revealed ? 1 : 0.6}
-                    >
-                      <View style={styles.itemContent}>
-                        <Text
-                          style={[styles.actionText, { color: colors.text }]}
-                        >
-                          {item.action}
-                        </Text>
-                        {revealed ? (
-                          <View style={styles.revealedContent}>
-                            <View style={styles.revealedRow}>
-                              <View
-                                style={[
-                                  styles.roleBadge,
-                                  {
-                                    backgroundColor:
-                                      item.role === "BOTH"
-                                        ? colors.bothBadge
-                                        : item.role === "CM1" ||
-                                            item.role === "PF"
-                                          ? colors.leftBadge
-                                          : colors.rightBadge,
-                                  },
-                                ]}
-                              >
-                                <Text style={styles.roleBadgeText}>
-                                  {item.role}
-                                </Text>
-                              </View>
-                              {item.value ? (
-                                <Text
-                                  style={[
-                                    styles.valueText,
-                                    { color: colors.valueText },
-                                  ]}
-                                >
-                                  {item.value}
-                                </Text>
-                              ) : null}
-                            </View>
-                            {!grade && (
-                              <View style={styles.gradeButtons}>
-                                <TouchableOpacity
-                                  style={[
-                                    styles.gradeBtn,
-                                    { backgroundColor: colors.correctBtn },
-                                  ]}
-                                  onPress={() =>
-                                    handleGrade(item.id, "correct")
-                                  }
-                                >
-                                  <Text style={styles.gradeBtnText}>
-                                    Knew it
-                                  </Text>
-                                </TouchableOpacity>
-                                <TouchableOpacity
-                                  style={[
-                                    styles.gradeBtn,
-                                    { backgroundColor: colors.incorrectBtn },
-                                  ]}
-                                  onPress={() =>
-                                    handleGrade(item.id, "incorrect")
-                                  }
-                                >
-                                  <Text style={styles.gradeBtnText}>
-                                    Missed it
-                                  </Text>
-                                </TouchableOpacity>
-                              </View>
-                            )}
+                    <Text style={[styles.action, { color: colors.text }]}>{item.action}</Text>
+                    {revealed ? (
+                      <View style={styles.revealed}>
+                        <View style={styles.revealedRow}>
+                          <View style={[styles.role, { backgroundColor: roleColor }]}>
+                            <Text style={styles.roleText}>{item.role}</Text>
                           </View>
-                        ) : (
-                          <Text
-                            style={[
-                              styles.tapHint,
-                              { color: colors.secondaryText },
-                            ]}
-                          >
-                            Tap to reveal who does this
-                          </Text>
+                          {item.value ? <Text style={[styles.value, { color: colors.valueText }]}>{item.value}</Text> : null}
+                        </View>
+                        {!grade && (
+                          <View style={styles.gradeRow}>
+                            <PillButton small title="Knew it" onPress={() => handleGrade(item.id, "correct")} style={styles.fill} />
+                            <PillButton small dark title="Missed it" onPress={() => handleGrade(item.id, "incorrect")} style={styles.fill} />
+                          </View>
                         )}
                       </View>
-                    </TouchableOpacity>
-                  </View>
+                    ) : (
+                      <Text style={[styles.hintText, { color: colors.secondaryText }]}>Tap to reveal who does this</Text>
+                    )}
+                  </Pressable>
                 );
               })}
-            </View>
-          );
-        })}
-        <View style={{ height: 100 }} />
+            </Card>
+          </View>
+        ))}
       </ScrollView>
 
-      {/* Navigation footer */}
-      <View style={[styles.footer, { backgroundColor: colors.card, borderTopColor: colors.separator }]}>
-        <TouchableOpacity
-          onPress={handlePrevPhase}
-          disabled={currentPhaseIdx === 0}
-          style={styles.navButton}
-        >
-          <Text
-            style={[
-              styles.navButtonText,
-              {
-                color:
-                  currentPhaseIdx === 0
-                    ? colors.secondaryText
-                    : colors.accent,
-              },
-            ]}
-          >
-            Previous
-          </Text>
-        </TouchableOpacity>
-        <Text style={[styles.phaseCounter, { color: colors.secondaryText }]}>
+      {/* From phase to phase. */}
+      <View style={[styles.footer, { backgroundColor: colors.bg, borderTopColor: colors.separator, paddingBottom: Math.max(insets.bottom, 12) }]}>
+        <View style={currentPhaseIdx === 0 && styles.off}>
+          <RoundButton icon="chevron-left" label="Previous phase" onPress={handlePrevPhase} />
+        </View>
+        <Text style={[styles.phaseCounter, { color: colors.text }]}>
           {currentPhaseIdx + 1} / {phases.length}
         </Text>
-        <TouchableOpacity
-          onPress={handleNextPhase}
-          disabled={currentPhaseIdx === phases.length - 1}
-          style={styles.navButton}
-        >
-          <Text
-            style={[
-              styles.navButtonText,
-              {
-                color:
-                  currentPhaseIdx === phases.length - 1
-                    ? colors.secondaryText
-                    : colors.accent,
-              },
-            ]}
-          >
-            Next
-          </Text>
-        </TouchableOpacity>
+        <View style={currentPhaseIdx === phases.length - 1 && styles.off}>
+          <RoundButton icon="chevron-right" label="Next phase" onPress={handleNextPhase} />
+        </View>
       </View>
     </View>
   );
@@ -303,19 +176,15 @@ export default function PracticeScreen({ initialPhaseId }: { initialPhaseId?: st
 
 const lightColors = {
   bg: "#f2f2f7",
-  card: "#ffffff",
   text: "#000000",
   secondaryText: "#8e8e93",
   separator: "#c6c6c8",
-  accent: "#007AFF",
   leftBadge: "#007AFF",
   rightBadge: "#FF9500",
   bothBadge: "#34C759",
   valueText: "#007AFF",
   correctBg: "rgba(52, 199, 89, 0.1)",
   incorrectBg: "rgba(255, 59, 48, 0.1)",
-  correctBtn: "#34C759",
-  incorrectBtn: "#FF3B30",
   conditionBg: "#fff3cd",
   conditionText: "#856404",
   scorePending: "#e0e0e0",
@@ -326,23 +195,19 @@ const lightColors = {
 
 const darkColors: typeof lightColors = {
   bg: HOME.backdrop,
-  card: HOME.sheet,
   text: HOME.text,
   secondaryText: HOME.text2,
-  separator: HOME.field,
-  accent: HOME.accent,
-  leftBadge: HOME.accent,
-  rightBadge: HOME.orange,
-  bothBadge: HOME.green,
-  valueText: HOME.accent,
+  separator: HOME.edge,
+  leftBadge: ROLE_TINT.left,
+  rightBadge: ROLE_TINT.right,
+  bothBadge: ROLE_TINT.both,
+  valueText: HOME.text2,
   correctBg: alpha(HOME.green, 0.15),
   incorrectBg: alpha(HOME.red, 0.15),
-  correctBtn: HOME.green,
-  incorrectBtn: HOME.red,
-  conditionBg: alpha(HOME.orange, 0.16),
+  conditionBg: alpha(HOME.orange, 0.14),
   conditionText: HOME.orange,
-  scorePending: HOME.field,
-  scoreRevealed: HOME.fieldEdge,
+  scorePending: HOME.fieldEdge,
+  scoreRevealed: HOME.text2,
   scoreCorrect: HOME.green,
   scoreIncorrect: HOME.red,
 };
@@ -351,137 +216,134 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  progressBar: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
-  progressInfo: {
-    flex: 1,
-  },
   phaseTitle: {
-    fontSize: 17,
+    fontSize: 19,
     fontWeight: "600",
   },
   progressText: {
-    fontSize: 13,
+    fontSize: 15,
+    lineHeight: 20,
     marginTop: 2,
-  },
-  resetButton: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    fontVariant: ["tabular-nums"],
   },
   resetText: {
-    fontSize: 15,
-    fontWeight: "600",
-  },
-  scoreBar: {
-    paddingHorizontal: 16,
-    paddingBottom: 10,
-  },
-  scoreTrack: {
-    flexDirection: "row",
-    gap: 3,
-    flexWrap: "wrap",
-  },
-  scoreDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  section: {
-    marginTop: 16,
+    fontSize: 16,
+    fontWeight: "500",
   },
   sectionTitle: {
-    fontSize: 13,
-    fontWeight: "600",
-    paddingHorizontal: 16,
-    paddingBottom: 8,
-    letterSpacing: 0.5,
-  },
-  itemRow: {
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-  },
-  itemContent: {},
-  actionText: {
-    fontSize: 15,
-    fontWeight: "500",
-    fontFamily: MONO,
-  },
-  tapHint: {
-    fontSize: 13,
-    marginTop: 4,
-    fontStyle: "italic",
-  },
-  revealedContent: {
-    marginTop: 8,
+    color: HOME.text,
+    fontSize: 22,
+    fontWeight: "700",
+    letterSpacing: -0.3,
+    paddingHorizontal: 4,
+    paddingTop: 28,
+    paddingBottom: 12,
   },
   revealedRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
   },
-  roleBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 6,
-  },
-  roleBadgeText: {
-    color: HOME.onAccent,
-    fontSize: 13,
-    fontWeight: "700",
-  },
-  valueText: {
-    fontSize: 14,
-    fontWeight: "600",
-    flex: 1,
-  },
-  gradeButtons: {
-    flexDirection: "row",
-    gap: 10,
-    marginTop: 10,
-  },
-  gradeBtn: {
-    flex: 1,
-    paddingVertical: 8,
-    borderRadius: 8,
-    alignItems: "center",
-  },
-  gradeBtnText: {
-    color: HOME.onAccent,
-    fontSize: 14,
-    fontWeight: "600",
-  },
   footer: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    paddingBottom: 32,
+    justifyContent: "center",
+    gap: 24,
+    paddingTop: 12,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
-  navButton: {
-    paddingVertical: 6,
-    paddingHorizontal: 8,
-  },
-  navButtonText: {
-    fontSize: 16,
-    fontWeight: "600",
-  },
   phaseCounter: {
-    fontSize: 14,
-    fontWeight: "500",
-  },
-  conditionRow: {
-    paddingVertical: 4,
-    paddingHorizontal: 16,
+    fontSize: 17,
+    fontWeight: "600",
+    fontVariant: ["tabular-nums"],
   },
   conditionText: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: "600",
-    fontStyle: "italic",
+  },
+  revealed: {
+    marginTop: 10,
+  },
+  gradeRow: {
+    flexDirection: "row",
+    gap: 10,
+    marginTop: 14,
+  },
+  fill: {
+    flex: 1,
+  },
+  content: {
+    width: "100%",
+    maxWidth: 760,
+    alignSelf: "center",
+    paddingHorizontal: INK.margin,
+    paddingTop: 12,
+    paddingBottom: 40,
+  },
+  progress: {
+    padding: 20,
+    gap: 14,
+  },
+  progressTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  reset: {
+    height: 40,
+    paddingHorizontal: 16,
+    borderRadius: 20,
+    justifyContent: "center",
+  },
+  dots: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 4,
+  },
+  dot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  item: {
+    paddingVertical: 16,
+    paddingHorizontal: 20,
+  },
+  separator: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  condition: {
+    alignSelf: "flex-start",
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+    marginBottom: 8,
+  },
+  action: {
+    fontSize: 16,
+    fontWeight: "500",
+    fontFamily: MONO,
+  },
+  hintText: {
+    fontSize: 15,
+    marginTop: 4,
+  },
+  role: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 13,
+  },
+  roleText: {
+    color: HOME.onAccent,
+    fontSize: 14,
+    fontWeight: "700",
+  },
+  value: {
+    flex: 1,
+    fontSize: 16,
+  },
+  off: {
+    opacity: 0.35,
+    pointerEvents: "none",
   },
 });

@@ -72,7 +72,7 @@ import { cloudTexture, grassTexture, landTexture, stillGrassTexture } from "./te
 const D2R = Math.PI / 180;
 
 // The sun: from the south-south-east, 38° up.
-const SUN = new Vector3(Math.sin(160 * D2R) * Math.cos(38 * D2R), Math.sin(38 * D2R), -Math.cos(160 * D2R) * Math.cos(38 * D2R)).normalize();
+export const SUN = new Vector3(Math.sin(160 * D2R) * Math.cos(38 * D2R), Math.sin(38 * D2R), -Math.cos(160 * D2R) * Math.cos(38 * D2R)).normalize();
 const CLEAR_M = 10_000;
 const FAIR_DAY_M = 40_000;
 const SKY_R = 100_000;
@@ -145,6 +145,7 @@ export class Windshield3D {
   private inCloudMat: MeshBasicMaterial;
   private hemi: HemisphereLight;
   private sun: DirectionalLight;
+  private lights: LightPoints;
   private papi: LightPoints;
   private radar: Object3D | null = null;
   private windsock: Windsock | null = null;
@@ -294,7 +295,8 @@ export class Windshield3D {
     scene.add(this.hemi, this.sun, this.sun.target);
 
     // The lights; the PAPI's colours change with where the eye is.
-    airport.group.add(new LightPoints(airport.lights, this.lightU).sprite);
+    this.lights = new LightPoints(airport.lights, this.lightU);
+    airport.group.add(this.lights.sprite);
     this.papi = new LightPoints(papiLights({ northM: 0, eastM: 0, heightFt: 0, headingDeg: 0, pitchDeg: 0, bankDeg: 0 }, ils), this.lightU, true);
     airport.group.add(this.papi.sprite);
 
@@ -344,8 +346,40 @@ export class Windshield3D {
   // Draws the view for the pose, the nose pointing at `nose` (noseLine).
   render(pose: OutsidePose, nose: number) {
     if (!this.ok) return;
+    placeCamera(this.camera, this.w, this.h, nose, pose, this.ils);
+    this.draw(pose, this.w / 2 / Math.tan((H_FOV_DEG / 2) * D2R));
+  }
+
+  // Something more in the world (the replay's aircraft, Replay3D.ts), in
+  // the camera's frame (camera.ts). The lights then go behind it: from the
+  // cockpit nothing ever stands before them, so they take no depth test.
+  add(o: Object3D) {
+    this.scene.add(o);
+    for (const l of [this.lights, this.papi]) l.sprite.material.depthTest = true;
+  }
+
+  // Draws the view from a camera anywhere, looking at a point (the
+  // replay's, beside the aircraft).
+  renderFrom(eye: Vector3, at: Vector3, vFovDeg: number) {
+    if (!this.ok) return;
     const cam = this.camera;
-    placeCamera(cam, this.w, this.h, nose, pose, this.ils);
+    cam.fov = vFovDeg;
+    cam.aspect = this.w / this.h;
+    cam.position.copy(eye);
+    cam.up.set(0, 1, 0);
+    cam.lookAt(at);
+    cam.updateProjectionMatrix();
+    cam.updateMatrixWorld(true);
+    const ft = eye.y / FT;
+    const northM = this.ils.thresholdX_m - eye.z;
+    const eastM = this.ils.thresholdY_m + eye.x;
+    this.draw({ northM, eastM, heightFt: ft, eyeFt: ft, headingDeg: 0, pitchDeg: 0, bankDeg: 0 }, this.h / 2 / Math.tan((vFovDeg / 2) * D2R));
+  }
+
+  // The frame, the camera placed: `pose` where its eye is, `focal` its
+  // focal length in px.
+  private draw(pose: OutsidePose, focal: number) {
+    const cam = this.camera;
     const snap = (v: number, s: number) => Math.round(v / s) * s;
     this.sky.position.copy(cam.position);
     this.ground.position.set(snap(cam.position.x, 1000), 0, snap(cam.position.z, 1000));
@@ -358,7 +392,7 @@ export class Windshield3D {
     const thick = cloudOf(pose, this.weather);
     this.inCloud.visible = thick > 0;
     this.inCloudMat.opacity = thick;
-    this.lightU.focal.value = this.w / 2 / Math.tan((H_FOV_DEG / 2) * D2R);
+    this.lightU.focal.value = focal;
     this.lightU.dpr.value = this.dpr;
     this.papi.setColours(papiLights(pose, this.ils).map(([, , colour]) => colour));
     if (this.radar) this.radar.rotation.y = ((performance.now() % RADAR_TURN_MS) / RADAR_TURN_MS) * Math.PI * 2;

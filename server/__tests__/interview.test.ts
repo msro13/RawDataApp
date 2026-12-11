@@ -11,11 +11,12 @@ import { before, describe, it } from "node:test";
 import { handleAuth } from "../auth/handlers";
 import type { Db } from "../db";
 import { BANK } from "../interview/bank";
-import { handleInterview, type InterviewConfig } from "../interview/handlers";
+import { GUEST_USER, handleInterview, type InterviewConfig } from "../interview/handlers";
 import { askInterviewer, INTERVIEW_MODEL } from "../interview/model";
 import { messagesOf, planOf, SYSTEM_PROMPT, turnJson, type PromptMessage } from "../interview/prompt";
 import {
   FOCUSES,
+  GUEST_HEADER,
   INTERVIEW_PATH,
   LENGTHS,
   maxAnswers,
@@ -24,7 +25,10 @@ import {
   type Length,
   type Turn,
   type TurnResponse,
+  MAX_SPOKEN,
+  VOICE_PATH,
 } from "../interview/protocol";
+import { DEFAULT_VOICE, VOICE_MODEL } from "../interview/voice";
 import worker from "../worker/index";
 import { clerkKeys, d1Over, fakeClerk, ISSUER, req, signToken, sqlite, type ClerkKeys } from "./fixtures";
 
@@ -282,6 +286,57 @@ describe("a turn of the interview", () => {
   });
 });
 
+// For now (11 Dec 2026): a development build, signed out, with the guest key.
+describe("a guest's interview", () => {
+  const KEY = "guest-key";
+  const asGuest = (path: string, body: unknown, key: string | null, session?: string) => {
+    const r = req("POST", path, session, body);
+    if (key !== null) r.headers.set(GUEST_HEADER, key);
+    return r;
+  };
+  const OPEN = { setup: SETUP, turns: [] };
+
+  it("is taken with the key, without asking Clerk, every guest one account", async () => {
+    const { db } = sqlite();
+    const model = fakeModel(() => opening);
+    const noClerk = (async () => assert.fail("Clerk was asked")) as unknown as typeof fetch;
+    const cfg = config({ ask: model.ask, guestKey: KEY, dailyTurns: 2, fetch: noClerk });
+    for (const status of [200, 200, 429]) assert.equal((await handleInterview(asGuest(INTERVIEW_PATH, OPEN, KEY), db, cfg))?.status, status);
+    assert.deepEqual({ ...(await db.first("SELECT clerk_user_id, email FROM accounts")) }, { clerk_user_id: GUEST_USER, email: null });
+  });
+
+  it("is refused without the key, with a wrong one, or where the Worker has none", async () => {
+    const { db } = sqlite();
+    const model = fakeModel(() => opening);
+    for (const path of [INTERVIEW_PATH, VOICE_PATH]) {
+      const body = path === VOICE_PATH ? { text: "Hello" } : OPEN;
+      const open = config({ ask: model.ask, voiceKey: "xi", guestKey: KEY });
+      for (const key of [null, "", "wrong"]) assert.equal((await handleInterview(asGuest(path, body, key), db, open))?.status, 401);
+      for (const guestKey of [undefined, ""]) {
+        for (const key of [KEY, ""]) assert.equal((await handleInterview(asGuest(path, body, key), db, { ...open, guestKey }))?.status, 401);
+      }
+      // A bad session is not let in by the key.
+      assert.equal((await handleInterview(asGuest(path, body, KEY, "not-a-token"), db, open))?.status, 401);
+    }
+    assert.equal(model.asked.length, 0);
+  });
+
+  it("is let in by the Worker's INTERVIEW_GUEST_KEY", async () => {
+    const env = { DB: d1Over(sqlite().raw), CLERK_ISSUER: ISSUER, ANTHROPIC_API_KEY: "sk-ant-x" };
+    // Past the door, a body that does not read is refused for itself.
+    assert.equal((await worker.fetch(asGuest(INTERVIEW_PATH, {}, KEY), env)).status, 401);
+    assert.equal((await worker.fetch(asGuest(INTERVIEW_PATH, {}, KEY), { ...env, INTERVIEW_GUEST_KEY: KEY })).status, 400);
+  });
+
+  it("hears the fleet manager", async () => {
+    const { db } = sqlite();
+    const voiceFetch = (async () => new Response(new Uint8Array([1, 2, 3]))) as unknown as typeof fetch;
+    const res = await handleInterview(asGuest(VOICE_PATH, { text: "Hello" }, KEY), db, config({ voiceKey: "xi", voiceFetch, guestKey: KEY }));
+    assert.equal(res?.status, 200);
+    assert.equal(res?.headers.get("content-type"), "audio/mpeg");
+  });
+});
+
 // Claude through the SDK, against a stand-in for Anthropic's API.
 describe("the request to Claude", () => {
   function anthropic(reply: (body: Record<string, unknown>) => Response) {
@@ -352,5 +407,103 @@ describe("the request to Claude", () => {
     assert.equal(status, 200);
     assert.equal(body.turn.message, "Welcome, take a seat.");
     assert.equal((api.sent[0].body.messages as unknown[]).length, 1);
+  });
+});
+
+// The fleet manager's voice, against a stand-in for ElevenLabs.
+describe("the fleet manager's voice", () => {
+  const MP3 = new Uint8Array([0x49, 0x44, 0x33, 4]);
+  function eleven(reply: () => Response = () => new Response(MP3, { headers: { "content-type": "audio/mpeg" } })) {
+    const sent: { url: URL; headers: Headers; body: Record<string, unknown> }[] = [];
+    const voiceFetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      sent.push({ url: new URL(String(input)), headers: new Headers(init?.headers), body: JSON.parse(String(init?.body)) });
+      return reply();
+    }) as typeof fetch;
+    return { sent, voiceFetch };
+  }
+  const ask = async (db: Db, cfg: InterviewConfig, text: unknown, t?: string | null) => {
+    const res = await handleInterview(req("POST", VOICE_PATH, t === null ? undefined : (t ?? (await token())), { text }), db, cfg);
+    assert.ok(res, "handled");
+    return res;
+  };
+  const codeOf = async (res: Response) => ((await res.json()) as { error: string }).error;
+  const spoken = (raw: ReturnType<typeof sqlite>["raw"]) =>
+    raw.prepare("SELECT characters FROM interview_voice_usage").all().map((r) => (r as { characters: number }).characters);
+
+  it("speaks a message as an MP3 and counts its characters", async () => {
+    const { db, raw } = sqlite();
+    const api = eleven();
+    const res = await ask(db, config({ voiceKey: "el-test", voiceFetch: api.voiceFetch }), opening.message);
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get("content-type"), "audio/mpeg");
+    assert.deepEqual(new Uint8Array(await res.arrayBuffer()), MP3);
+    const { url, headers, body } = api.sent[0];
+    assert.equal(url.origin + url.pathname, `https://api.elevenlabs.io/v1/text-to-speech/${DEFAULT_VOICE}`);
+    assert.equal(headers.get("xi-api-key"), "el-test");
+    assert.equal(body.text, opening.message);
+    assert.equal(body.model_id, VOICE_MODEL);
+    assert.deepEqual(spoken(raw), [opening.message.length]);
+  });
+
+  it("takes the voice chosen on the Worker", async () => {
+    const { db } = sqlite();
+    const api = eleven();
+    await ask(db, config({ voiceKey: "k", voiceId: "other", voiceFetch: api.voiceFetch }), "Hello.");
+    assert.ok(api.sent[0].url.pathname.endsWith("/other"));
+  });
+
+  it("is for signed-in pilots only, closed without its key, and for a message's length", async () => {
+    const { db } = sqlite();
+    const api = eleven();
+    const cfg = config({ voiceKey: "k", voiceFetch: api.voiceFetch });
+    assert.equal((await ask(db, cfg, "Hello.", null)).status, 401);
+    const closed = await ask(db, config({ voiceFetch: api.voiceFetch }), "Hello.");
+    assert.equal(closed.status, 503);
+    assert.equal(await codeOf(closed), "voice_not_configured");
+    for (const bad of ["", 3, "x".repeat(MAX_SPOKEN + 1)]) assert.equal((await ask(db, cfg, bad)).status, 400);
+    assert.equal(api.sent.length, 0, "ElevenLabs never asked");
+  });
+
+  it("stops at the day's characters, each pilot their own, and gives a failure back", async () => {
+    const { db, raw } = sqlite();
+    const cfg = (voiceFetch: typeof fetch) => config({ voiceKey: "k", voiceFetch, dailyVoiceChars: 10 });
+    assert.equal((await ask(db, cfg(eleven().voiceFetch), "x".repeat(11))).status, 429, "longer than the day's, at once");
+    assert.equal((await ask(db, cfg(eleven().voiceFetch), "123456")).status, 200);
+    assert.equal((await ask(db, cfg(eleven(() => new Response("{}", { status: 500 })).voiceFetch), "1234")).status, 503);
+    assert.deepEqual(spoken(raw), [6], "the failure given back");
+    const over = await ask(db, cfg(eleven().voiceFetch), "12345");
+    assert.equal(over.status, 429);
+    assert.equal(await codeOf(over), "voice_limit");
+    assert.equal((await ask(db, cfg(eleven().voiceFetch), "1234")).status, 200, "up to the limit");
+    assert.equal((await ask(db, cfg(eleven().voiceFetch), "12345", await token("user_b"))).status, 200, "another pilot");
+  });
+
+  it("turns ElevenLabs' errors into the interview's", async () => {
+    const { db } = sqlite();
+    const code = async (status: number, c: string) =>
+      codeOf(await ask(db, config({ voiceKey: "k", voiceFetch: eleven(() => Response.json({ detail: { code: c } }, { status })).voiceFetch }), "Hello."));
+    assert.equal(await code(402, "insufficient_credits"), "voice_spent");
+    assert.equal(await code(401, "invalid_api_key"), "voice_not_configured");
+    assert.equal(await code(404, "voice_not_found"), "voice_not_configured");
+    assert.equal(await code(429, "rate_limit_exceeded"), "busy");
+    assert.equal(await code(422, "none"), "voice_failed");
+    const empty = await ask(db, config({ voiceKey: "k", voiceFetch: eleven(() => new Response(null)).voiceFetch }), "Hello.");
+    assert.equal(await codeOf(empty), "voice_failed", "no sound is a failure");
+    const down = (async () => {
+      throw new TypeError("down");
+    }) as typeof fetch;
+    assert.equal(await codeOf(await ask(db, config({ voiceKey: "k", voiceFetch: down }), "Hello.")), "voice_unreachable");
+  });
+
+  it("is routed by the Worker and forgotten with the account", async () => {
+    const { db, raw } = sqlite();
+    const env = { DB: d1Over(raw), CLERK_ISSUER: ISSUER };
+    assert.equal((await worker.fetch(req("POST", VOICE_PATH, await token(), { text: "Hello." }), env)).status, 503);
+    const health = await worker.fetch(req("GET", "/api/health"), { ...env, ELEVENLABS_API_KEY: "k" });
+    assert.equal(((await health.json()) as { voice: boolean }).voice, true);
+    const cfg = config({ voiceKey: "k", voiceFetch: eleven().voiceFetch });
+    await ask(db, cfg, "Hello.");
+    await handleAuth(req("DELETE", "/api/account", await token()), db, cfg);
+    assert.deepEqual(spoken(raw), []);
   });
 });

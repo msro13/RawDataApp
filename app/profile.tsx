@@ -9,14 +9,14 @@ import { useAccount } from "@/components/account/useAccount";
 import { STICK_SENSITIVITIES, type StickSensitivity } from "@/components/flightgame/controls/sensitivity";
 import { DEFAULT_CHOICES } from "@/components/flightgame/setup/choices";
 import { savedChoices, saveChoices } from "@/components/flightgame/setup/saved";
-import { HOME, SPACING } from "@/components/flightgame/theme";
+import { HOME, INK, SPACING } from "@/components/flightgame/theme";
 import { confirmAction } from "@/components/tasksharing/confirm";
-import { Card, Row, SectionLabel } from "@/components/tester/Cards";
+import { Card, FieldLabel, Row, SectionLabel } from "@/components/tester/Cards";
 import { Dropdown, Segmented } from "@/components/tester/Choice";
 import CircleButton from "@/components/tester/CircleButton";
 import { initialsOf } from "@/components/tester/CircleButton.types";
 import { AIRCRAFT, ROLE_NAME, ROLES, USERNAME_MAX, USERNAME_MIN, usernameProblem, type Aircraft, type TesterProfile } from "@/components/tester/profile";
-import Sheet, { DoneButton } from "@/components/tester/Sheet";
+import Sheet from "@/components/tester/Sheet";
 import { photoMenu, photoPicking } from "@/components/tester/pickPhoto";
 import { removePilotPhoto, resetPilotPhoto, setPilotPhoto, usePilotPhoto } from "@/components/tester/photoStore";
 import { resetProfile, saveProfile, useTesterProfile } from "@/components/tester/store";
@@ -36,12 +36,12 @@ export default function ProfileScreen() {
   const account = useAccount();
   const photo = usePilotPhoto();
   const [sens, setSens] = useState<StickSensitivity>(() => (savedChoices() ?? DEFAULT_CHOICES).sens);
-  const done = <DoneButton onPress={() => router.back()} />;
-  if (!profile) return <Sheet title="Profile" modal right={done}>{null}</Sheet>;
+  const close = () => router.back();
+  if (!profile) return <Sheet title="Profile" modal onClose={close}>{null}</Sheet>;
 
   const since = new Date(profile.createdAt).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
   return (
-    <Sheet title="Profile" modal right={done}>
+    <Sheet title="Profile" modal onClose={close}>
       <View style={styles.who}>
         <View>
           <CircleButton
@@ -61,9 +61,9 @@ export default function ProfileScreen() {
         <Text style={styles.since}>Beta tester since {since}</Text>
       </View>
 
-      <SectionLabel>Username</SectionLabel>
+      <FieldLabel>Username</FieldLabel>
       <UsernameField profile={profile} />
-      <SectionLabel>Current aircraft</SectionLabel>
+      <FieldLabel>Current aircraft</FieldLabel>
       <Dropdown
         value={profile.aircraft}
         options={AIRCRAFT}
@@ -72,7 +72,7 @@ export default function ProfileScreen() {
         labelOf={AIRCRAFT_LABEL}
         placeholder="Choose your aircraft"
       />
-      <SectionLabel>Seat</SectionLabel>
+      <FieldLabel>Seat</FieldLabel>
       <Segmented
         value={profile.role}
         options={ROLES}
@@ -81,7 +81,7 @@ export default function ProfileScreen() {
         labelOf={(r) => (r === "FO" ? "FO" : ROLE_NAME[r])}
       />
 
-      <SectionLabel>Sidestick sensitivity</SectionLabel>
+      <FieldLabel>Sidestick sensitivity</FieldLabel>
       <Segmented
         value={sens}
         options={STICK_SENSITIVITIES.map((s) => s.value)}
@@ -97,7 +97,7 @@ export default function ProfileScreen() {
       {account.available && account.signedIn ? (
         <Card>
           <Row first icon="account-circle" tint={HOME.green} title={account.name ?? "Signed in"} detail={account.email ?? undefined} />
-          <Row icon="logout" tint={HOME.neutral} title="Sign out" onPress={() => void account.signOut()} />
+          <Row icon="logout" title="Sign out" onPress={() => void account.signOut()} />
           <Row
             destructive
             icon="delete"
@@ -126,9 +126,9 @@ export default function ProfileScreen() {
 
       <SectionLabel>About</SectionLabel>
       <Card>
-        <Row first icon="privacy-tip" tint={HOME.neutral} title="Privacy policy" onPress={() => router.push("/privacy")} />
-        <Row icon="help" tint={HOME.neutral} title="Support" onPress={() => router.push("/support")} />
-        <Row icon="info" tint={HOME.neutral} title="Version" value={Constants.expoConfig?.version ?? "–"} />
+        <Row first icon="privacy-tip" title="Privacy policy" onPress={() => router.push("/privacy")} />
+        <Row icon="help" title="Support" onPress={() => router.push("/support")} />
+        <Row icon="info" title="Version" value={Constants.expoConfig?.version ?? "–"} />
       </Card>
 
       <Card style={{ marginTop: SPACING.md }}>
@@ -205,20 +205,19 @@ const styles = StyleSheet.create({
     gap: SPACING.sm,
   },
   username: {
-    minHeight: 52,
-    paddingHorizontal: SPACING.lg,
-    borderRadius: 14,
-    borderCurve: "continuous",
-    backgroundColor: HOME.field,
+    minHeight: INK.fieldHeight,
+    paddingHorizontal: 20,
+    borderRadius: INK.fieldHeight / 2,
+    backgroundColor: HOME.card,
     color: HOME.text,
     fontSize: 17,
-    fontWeight: "600",
+    fontWeight: "500",
   },
   rule: {
     color: HOME.text2,
     fontSize: 14,
     lineHeight: 19,
-    paddingHorizontal: SPACING.xs,
+    paddingHorizontal: 20,
   },
   problem: {
     color: HOME.red,
@@ -245,8 +244,9 @@ const styles = StyleSheet.create({
   },
   name: {
     color: HOME.text,
-    fontSize: 24,
+    fontSize: 26,
     fontWeight: "700",
+    letterSpacing: -0.4,
     marginTop: SPACING.xs,
   },
   since: {

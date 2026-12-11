@@ -4,7 +4,7 @@
 // what was done, how it went, its page), then the procedure in its order.
 // A swipe or the arrows go through them; the actions stay at the foot.
 import React, { useCallback, useMemo, useState } from "react";
-import { Modal, Platform, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
+import { Modal, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View, type LayoutChangeEvent } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MaterialIcons } from "@expo/vector-icons";
 import { BlurView } from "expo-blur";
@@ -12,18 +12,23 @@ import * as Haptics from "expo-haptics";
 import Animated, { FadeIn } from "react-native-reanimated";
 
 import { useReduceTransparency } from "@/components/ios/Glass";
-import { alpha, HOME, SPACING } from "@/components/flightgame/theme";
+import ReplayBubble from "@/components/flightgame/replay/ReplayBubble";
+import { HOME, INK, SPACING } from "@/components/flightgame/theme";
 import type { ReportAction } from "@/components/flightgame/landing/LandingOverlay";
+import { Dot, PillButton } from "@/components/ui/Ink";
 
 import CardSurface from "./CardSurface";
 import Deck from "./Deck";
 import { debriefCards, scoreTone, type DebriefCard, type DebriefItemCard, type DebriefReport, type DebriefSummaryCard } from "./debriefCards";
-import { CARD, glow, VERDICT_ICON, VERDICT_TINT } from "./look";
+import { CARD, VERDICT_ICON, VERDICT_TINT } from "./look";
 import { MemoryCardBack } from "./MemoryCardFaces";
 
 const tap = () => {
   if (Platform.OS !== "web") Haptics.selectionAsync().catch(() => {});
 };
+
+// A phone's landscape: the summary on fewer lines, without its button.
+const COMPACT_H = 340;
 
 export default function DebriefDeck({
   report,
@@ -32,6 +37,7 @@ export default function DebriefDeck({
   newBest = false,
   subtitle,
   actions,
+  onReplay,
   modal = false,
   onClose,
 }: {
@@ -41,12 +47,14 @@ export default function DebriefDeck({
   newBest?: boolean;
   subtitle?: string; // the Logbook's date in place of the best
   actions: ReportAction[];
+  onReplay?: () => void; // a drill that ended on the runway: its landing, seen from outside
   // Over a page with a tab bar (the Logbook): a modal of its own, over it
   // all, inside the safe area. In the game, an overlay of the cockpit.
   modal?: boolean;
   onClose?: () => void; // the modal's back gesture or button (Android)
 }) {
   const insets = useSafeAreaInsets();
+  const short = useWindowDimensions().height < 500; // a phone's landscape
   const cards = useMemo(() => debriefCards(report), [report]);
   const [index, setIndex] = useState(0);
   const [area, setArea] = useState({ w: 0, h: 0 });
@@ -79,7 +87,7 @@ export default function DebriefDeck({
       <View style={[styles.column, modal && { paddingTop: insets.top + SPACING.md, paddingBottom: insets.bottom + SPACING.md }]}>
         <View style={styles.head}>
           <Text style={styles.kicker} numberOfLines={1}>
-            {(kicker ?? `${report.title} · memory items`).toUpperCase()}
+            {kicker ?? `${report.title} · memory items`}
           </Text>
           {/* A dot a card, each item's in its verdict's colour: tapped, that card. */}
           <View style={styles.strip}>
@@ -95,6 +103,7 @@ export default function DebriefDeck({
               </Pressable>
             ))}
           </View>
+          {onReplay && <ReplayBubble onPress={onReplay} style={short && styles.replayShort} />}
         </View>
         <View style={styles.area} onLayout={onArea}>
           {w > 0 && h > 0 && (
@@ -107,7 +116,7 @@ export default function DebriefDeck({
               renderCard={(i) => {
                 const c = cards[i];
                 if (c.kind === "summary")
-                  return <SummaryFace c={c} best={best} newBest={newBest} subtitle={subtitle} onNext={() => go(1)} count={items.length} />;
+                  return <SummaryFace c={c} best={best} newBest={newBest} subtitle={subtitle} onNext={() => go(1)} count={items.length} compact={h < COMPACT_H} />;
                 if (c.kind === "item") return <ItemFace c={c} of={items.length} />;
                 return <MemoryCardBack card={c.card} heading="The procedure, in order" />;
               }}
@@ -125,16 +134,7 @@ export default function DebriefDeck({
             <MaterialIcons name="chevron-left" size={26} color={HOME.text} />
           </Pressable>
           {actions.map((a) => (
-            <Pressable
-              key={a.label}
-              onPress={a.onPress}
-              accessibilityRole="button"
-              style={({ pressed }) => [styles.button, a.primary ? styles.primary : styles.secondary, pressed && styles.pressed]}
-            >
-              <Text style={[styles.buttonText, a.primary && styles.buttonTextPrimary]} numberOfLines={1} adjustsFontSizeToFit>
-                {a.label}
-              </Text>
-            </Pressable>
+            <PillButton key={a.label} small dark={!a.primary} title={a.label} onPress={a.onPress} style={styles.button} />
           ))}
           <Pressable
             onPress={() => go(index + 1)}
@@ -158,7 +158,7 @@ export default function DebriefDeck({
 }
 
 const stripColour = (c: DebriefCard) =>
-  c.kind === "item" ? VERDICT_TINT[c.verdict] : c.kind === "summary" ? HOME.text : HOME.accent;
+  c.kind === "item" ? VERDICT_TINT[c.verdict] : HOME.text;
 const stripLabel = (c: DebriefCard) =>
   c.kind === "item" ? `${c.n}. ${c.item}: ${c.headline}` : c.kind === "summary" ? "Summary" : "The procedure";
 
@@ -168,6 +168,7 @@ function SummaryFace({
   newBest,
   subtitle,
   count,
+  compact,
   onNext,
 }: {
   c: DebriefSummaryCard;
@@ -175,35 +176,42 @@ function SummaryFace({
   newBest: boolean;
   subtitle?: string;
   count: number;
+  compact: boolean;
   onNext: () => void;
 }) {
   const tint = VERDICT_TINT[scoreTone(c.score, c.crashed)];
   return (
-    <CardSurface tint={tint} style={styles.fill}>
-      <View style={styles.summary}>
-        <Text style={styles.cardKicker}>{c.crashed ? "CRASHED" : "YOUR DEBRIEF"}</Text>
-        <Text style={[styles.grade, { color: tint }]}>{c.grade}</Text>
-        <View style={styles.scoreRow}>
-          <Text style={styles.score}>{c.score}</Text>
-          <Text style={styles.outOf}>/ 100</Text>
+    <CardSurface style={styles.fill}>
+      <View style={[styles.summary, compact && styles.summaryCompact]}>
+        {!compact && <Text style={styles.cardKicker}>{c.crashed ? "Crashed" : "Your debrief"}</Text>}
+        <View style={[styles.headline, compact && styles.headlineCompact]}>
+          <View style={[styles.gradeRow, compact && styles.gradeRowCompact]}>
+            <Dot color={tint} size={14} />
+            <Text style={styles.grade}>{c.grade}</Text>
+          </View>
+          <View style={styles.scoreRow}>
+            <Text style={[styles.score, compact && styles.scoreCompact]}>{c.score}</Text>
+            <Text style={styles.outOf}>/ 100</Text>
+          </View>
         </View>
-        {/* The score as a bar of light. */}
+        {/* The score as a bar, in its verdict's colour. */}
         <View style={styles.track}>
-          <View style={[styles.fillBar, { width: `${Math.max(2, c.score)}%`, backgroundColor: tint, boxShadow: glow(tint) }]} />
+          <View style={[styles.fillBar, { width: `${Math.max(2, c.score)}%`, backgroundColor: tint}]} />
         </View>
         <Text style={styles.best}>
           {subtitle ?? (newBest ? "New best!" : best !== null ? `Best ${best}` : "First time flown")}
         </Text>
-        <View style={styles.tally}>
+        <View style={[styles.tally, compact && styles.tallyCompact]}>
           <Tally n={c.tally.good} label="good" tint={VERDICT_TINT.good} />
           <Tally n={c.tally.fair} label="late or fair" tint={VERDICT_TINT.fair} />
           <Tally n={c.tally.poor} label="missed" tint={VERDICT_TINT.poor} />
         </View>
-        <Pressable onPress={onNext} style={({ pressed }) => [styles.next, pressed && styles.pressed]} accessibilityRole="button">
-          <Text style={styles.nextText}>Go through the {count} items</Text>
-          <MaterialIcons name="arrow-forward" size={18} color={HOME.text} />
-        </Pressable>
-        <Text style={styles.swipe}>or swipe the card</Text>
+        {!compact && (
+          <>
+            <PillButton small dark title={`Go through the ${count} items`} onPress={onNext} style={styles.next} />
+            <Text style={styles.swipe}>or swipe the card</Text>
+          </>
+        )}
       </View>
     </CardSurface>
   );
@@ -211,8 +219,9 @@ function SummaryFace({
 
 function Tally({ n, label, tint }: { n: number; label: string; tint: string }) {
   return (
-    <View style={[styles.tallyChip, { backgroundColor: alpha(tint, 0.14), borderColor: alpha(tint, 0.4) }]}>
-      <Text style={[styles.tallyN, { color: tint }]}>{n}</Text>
+    <View style={styles.tallyChip}>
+      <Dot color={tint} size={8} />
+      <Text style={styles.tallyN}>{n}</Text>
       <Text style={styles.tallyLabel}>{label}</Text>
     </View>
   );
@@ -221,29 +230,29 @@ function Tally({ n, label, tint }: { n: number; label: string; tint: string }) {
 function ItemFace({ c, of }: { c: DebriefItemCard; of: number }) {
   const tint = VERDICT_TINT[c.verdict];
   return (
-    <CardSurface tint={tint} style={styles.fill}>
+    <CardSurface style={styles.fill}>
       <View style={styles.itemCard}>
         <View style={styles.itemTop}>
           <Text style={styles.cardKicker}>
-            ITEM {c.n} OF {of}
+            Item {c.n} of {of}
           </Text>
-          <View style={[styles.pill, { backgroundColor: alpha(tint, 0.18), borderColor: alpha(tint, 0.5) }]}>
+          <View style={styles.pill}>
             <MaterialIcons name={VERDICT_ICON[c.verdict]} size={15} color={tint} />
-            <Text style={[styles.pillText, { color: tint }]}>{c.headline}</Text>
+            <Text style={styles.pillText}>{c.headline}</Text>
           </View>
         </View>
 
-        <Text style={styles.section}>{c.callout ? "THE CALLOUT" : c.action ? "THE QRH ASKS" : "THE FIGURE"}</Text>
+        <Text style={styles.section}>{c.callout ? "The callout" : c.action ? "The QRH asks" : "The figure"}</Text>
         <Text style={styles.itemName} adjustsFontSizeToFit numberOfLines={3}>
           {c.callout ? `“${c.action}”` : c.item}
         </Text>
-        {!c.callout && c.action ? <Text style={[styles.itemAction, { color: HOME.accent }]}>{c.action}</Text> : null}
+        {!c.callout && c.action ? <Text style={styles.itemAction}>{c.action}</Text> : null}
 
         <View style={styles.divider} />
 
-        <Text style={styles.section}>YOU</Text>
+        <Text style={styles.section}>You</Text>
         <View style={styles.youRow}>
-          <View style={[styles.youDot, { backgroundColor: tint, boxShadow: glow(tint) }]} />
+          <Dot color={tint} size={12} />
           <Text style={styles.youValue} adjustsFontSizeToFit numberOfLines={2}>
             {c.value}
           </Text>
@@ -267,7 +276,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   wash: {
-    backgroundColor: "rgba(4, 18, 26, 0.45)",
+    backgroundColor: "rgba(0, 0, 0, 0.5)",
   },
   column: {
     flex: 1,
@@ -283,11 +292,15 @@ const styles = StyleSheet.create({
     gap: SPACING.sm,
     paddingHorizontal: SPACING.lg,
   },
+  replayShort: {
+    position: "absolute",
+    top: 0,
+    right: SPACING.lg,
+  },
   kicker: {
-    color: HOME.text2,
-    fontSize: 12,
-    fontWeight: "700",
-    letterSpacing: 1.3,
+    color: HOME.text,
+    fontSize: 17,
+    fontWeight: "600",
   },
   strip: {
     flexDirection: "row",
@@ -318,46 +331,22 @@ const styles = StyleSheet.create({
     paddingTop: SPACING.md,
   },
   arrow: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: INK.pillHeightSmall,
+    height: INK.pillHeightSmall,
+    borderRadius: INK.pillHeightSmall / 2,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "rgba(255, 255, 255, 0.12)",
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.16)",
+    backgroundColor: INK.raised,
   },
   disabled: {
     opacity: 0.35,
   },
   button: {
     flex: 1,
-    height: 48,
-    borderRadius: 24,
-    alignItems: "center",
-    justifyContent: "center",
     paddingHorizontal: SPACING.sm,
   },
-  secondary: {
-    backgroundColor: "rgba(255, 255, 255, 0.12)",
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.16)",
-  },
-  primary: {
-    backgroundColor: HOME.accent,
-    boxShadow: `0px 6px 20px ${alpha(HOME.accent, 0.45)}`,
-  },
   pressed: {
-    opacity: 0.7,
-  },
-  buttonText: {
-    color: HOME.text,
-    fontSize: 16,
-    fontWeight: "600",
-  },
-  buttonTextPrimary: {
-    color: HOME.onAccent,
-    fontWeight: "700",
+    backgroundColor: INK.raisedPressed,
   },
   summary: {
     flex: 1,
@@ -367,14 +356,19 @@ const styles = StyleSheet.create({
   },
   cardKicker: {
     color: HOME.text2,
-    fontSize: 12,
-    fontWeight: "700",
-    letterSpacing: 1.3,
+    fontSize: 15,
+    fontWeight: "600",
   },
   grade: {
-    fontSize: 44,
-    fontWeight: "800",
-    letterSpacing: -0.5,
+    color: HOME.text,
+    fontSize: 34,
+    fontWeight: "700",
+    letterSpacing: -0.6,
+  },
+  gradeRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
     marginTop: SPACING.sm,
   },
   scoreRow: {
@@ -384,10 +378,10 @@ const styles = StyleSheet.create({
   },
   score: {
     color: HOME.text,
-    fontSize: 64,
-    fontWeight: "800",
+    fontSize: 72,
+    fontWeight: "700",
     fontVariant: ["tabular-nums"],
-    letterSpacing: -1,
+    letterSpacing: -2,
   },
   outOf: {
     color: HOME.text2,
@@ -396,14 +390,15 @@ const styles = StyleSheet.create({
   },
   track: {
     alignSelf: "stretch",
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: "rgba(255, 255, 255, 0.12)",
+    height: 6,
+    borderRadius: 3,
+    overflow: "hidden",
+    backgroundColor: HOME.fieldEdge,
     marginTop: SPACING.md,
   },
   fillBar: {
-    height: 8,
-    borderRadius: 4,
+    height: 6,
+    borderRadius: 3,
   },
   best: {
     color: HOME.text2,
@@ -420,43 +415,31 @@ const styles = StyleSheet.create({
   },
   tallyChip: {
     flexDirection: "row",
-    alignItems: "baseline",
-    gap: 5,
-    borderWidth: 1,
-    borderRadius: 999,
+    alignItems: "center",
+    gap: 6,
+    height: 36,
+    borderRadius: 18,
     paddingHorizontal: 12,
-    paddingVertical: 6,
+    backgroundColor: INK.raised,
   },
   tallyN: {
-    fontSize: 17,
-    fontWeight: "800",
+    color: HOME.text,
+    fontSize: 16,
+    fontWeight: "700",
     fontVariant: ["tabular-nums"],
   },
   tallyLabel: {
-    color: HOME.text,
-    fontSize: 13,
+    color: HOME.text2,
+    fontSize: 14,
   },
   next: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
     marginTop: SPACING.xl,
-    paddingHorizontal: SPACING.lg,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: "rgba(255, 255, 255, 0.12)",
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.2)",
-  },
-  nextText: {
-    color: HOME.text,
-    fontSize: 15,
-    fontWeight: "600",
+    paddingHorizontal: SPACING.xl,
   },
   swipe: {
     color: HOME.text3,
-    fontSize: 12,
-    marginTop: 6,
+    fontSize: 13,
+    marginTop: SPACING.sm,
   },
   itemCard: {
     flex: 1,
@@ -471,33 +454,35 @@ const styles = StyleSheet.create({
   pill: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 5,
-    borderWidth: 1,
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    gap: 6,
+    height: 36,
+    borderRadius: 18,
+    paddingHorizontal: 12,
+    backgroundColor: INK.raised,
   },
   pillText: {
-    fontSize: 13,
-    fontWeight: "700",
+    color: HOME.text,
+    fontSize: 15,
+    fontWeight: "600",
   },
   section: {
-    color: HOME.text3,
-    fontSize: 11,
-    fontWeight: "700",
-    letterSpacing: 1.2,
+    color: HOME.text2,
+    fontSize: 15,
+    fontWeight: "600",
   },
   itemName: {
     color: HOME.text,
-    fontSize: 28,
-    lineHeight: 32,
-    fontWeight: "800",
+    fontSize: 30,
+    lineHeight: 35,
+    fontWeight: "700",
+    letterSpacing: -0.5,
     marginTop: 6,
   },
   itemAction: {
+    color: HOME.text,
     fontSize: 20,
-    fontWeight: "800",
-    marginTop: 4,
+    fontWeight: "600",
+    marginTop: 6,
   },
   divider: {
     height: StyleSheet.hairlineWidth,
@@ -510,11 +495,6 @@ const styles = StyleSheet.create({
     gap: 10,
     marginTop: 8,
   },
-  youDot: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-  },
   youValue: {
     flex: 1,
     color: HOME.text,
@@ -523,9 +503,8 @@ const styles = StyleSheet.create({
     fontVariant: ["tabular-nums"],
   },
   lost: {
-    color: HOME.red,
-    fontSize: 14,
-    fontWeight: "600",
+    color: HOME.text2,
+    fontSize: 15,
     marginTop: 6,
     marginLeft: 22,
   },
@@ -537,7 +516,28 @@ const styles = StyleSheet.create({
   },
   ref: {
     color: HOME.text3,
-    fontSize: 12,
+    fontSize: 13,
     flexShrink: 1,
+  },
+  summaryCompact: {
+    padding: SPACING.lg,
+  },
+  headlineCompact: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: SPACING.xl,
+  },
+  gradeRowCompact: {
+    marginTop: 0,
+  },
+  scoreCompact: {
+    fontSize: 44,
+    letterSpacing: -1,
+  },
+  tallyCompact: {
+    marginTop: SPACING.lg,
+  },
+  headline: {
+    alignItems: "center",
   },
 });

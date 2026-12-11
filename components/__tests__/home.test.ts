@@ -8,6 +8,7 @@ import { describe, it } from "node:test";
 
 import { homeLayout, WIDE_MAX_WIDTH } from "../home/columns";
 import { drawsTabPill, TAB_BAR_ROOM, tabPillRoom } from "../tabs/pill";
+import { backdropFrame, PICTURE, THRESHOLD } from "../home/backdrop";
 import { DETENTS, detentTops, OPENS, rubberBand, snapIndex } from "../home/detents";
 import { glideslopeFt, INTERCEPT_NM, PAD, profileFt, profileView, RANGE_NM } from "../home/profileView";
 import { gameStartPlan } from "../../sim/headless/scenarios";
@@ -159,6 +160,33 @@ describe("Home's sheet", () => {
 // Home on an iPad (components/home/columns.ts; 8 Dec 2026, the user, on a
 // screenshot of Home on an iPad): the Challenge and the approach side by
 // side, the cards above the tab bar; every phone as it was.
+// The picture behind Home (components/home/backdrop.ts): it covers the page,
+// its runway in view above the sheet as Home opens.
+describe("Home's picture", () => {
+  const pages: [string, number, number, number, number][] = [
+    ["iPhone SE", 375, 667, 20, 0],
+    ["iPhone 13", 390, 844, 47, 34],
+    ["iPhone Pro Max", 440, 956, 62, 34],
+    ["iPhone turned", 844, 390, 0, 21],
+    ["iPad mini", 744, 1133, 24, 20],
+    ["iPad Pro 13", 1032, 1376, 24, 20],
+    ["iPad Pro 13 turned", 1376, 1032, 24, 20],
+  ];
+  for (const [name, w, h, top, bottom] of pages) {
+    it(`covers the page and shows the runway above the sheet: ${name}`, () => {
+      const middle = detentTops(h, top, bottom).tops[DETENTS.indexOf(OPENS)];
+      const f = backdropFrame(w, h, middle);
+      assert.ok(f.left <= 0.01 && f.top <= 0.01, "top left");
+      assert.ok(f.left + f.width >= w - 0.01 && f.top + f.height >= h - 0.01, "bottom right");
+      assert.ok(Math.abs(f.width / f.height - PICTURE.width / PICTURE.height) < 1e-6, "not stretched");
+      const y = f.top + THRESHOLD.y * f.height;
+      assert.ok(y > top && y < middle - 10, `the threshold at ${y}, the sheet at ${middle}`);
+      const x = f.left + THRESHOLD.x * f.width;
+      assert.ok(x > w * 0.4 && x < w * 0.6, `the runway at ${x} of ${w}`);
+    });
+  }
+});
+
 describe("Home on an iPad", () => {
   it("puts the Challenge and the approach side by side on an iPad, upright or turned", () => {
     for (const [w, h] of [

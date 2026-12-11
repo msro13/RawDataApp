@@ -11,8 +11,9 @@ import { InterviewerAvatar } from "@/components/interview/ChatBits";
 import Conversation from "@/components/interview/Conversation";
 import { interviewById, saveInterview } from "@/components/interview/historyStore";
 import { answerProblem, currentQuestion, INTERVIEWER, MAX_ANSWER, nextStep, type InterviewEntry } from "@/components/interview/interview";
-import { Footer, InkScreen, PillButton, RoundButton, TextLink } from "@/components/interview/Ink";
+import { Footer, InkScreen, PillButton, RoundButton, TextLink } from "@/components/ui/Ink";
 import KeyboardScreen from "@/components/interview/KeyboardScreen";
+import { useVoice } from "@/components/interview/useVoice";
 import { useHydrated } from "@/components/ui/useHydrated";
 
 // Where trying again cannot help: the day's turns spent, the server without
@@ -43,6 +44,7 @@ export default function InterviewChat() {
   const [error, setError] = useState<InterviewError | null>(null);
   const [draft, setDraft] = useState("");
   const [remaining, setRemaining] = useState<number | null>(null);
+  const voice = useVoice(account.getToken, demo);
 
   // Scrolling: to the end after an answer (the answer and the fleet manager
   // writing), to the top of the new turn after a reply (the feedback first).
@@ -98,6 +100,7 @@ export default function InterviewChat() {
   const canSend = step === "answer" && !busy && problem === null;
   const send = () => {
     if (!canSend) return;
+    voice.stop();
     const next: InterviewEntry = { ...entry, turns: [...entry.turns, { role: "candidate", text: draft.trim() }] };
     saveInterview(next);
     pending.current = "end";
@@ -153,6 +156,7 @@ export default function InterviewChat() {
             <View onLayout={(e) => (columnY.current = e.nativeEvent.layout.y)}>
               <Conversation
                 entry={entry}
+                voice={voice}
                 typing={busy}
                 openLatest
                 onLatestLayout={(y) => {

@@ -49,7 +49,7 @@ const TabButton = React.forwardRef<React.ComponentRef<typeof Pressable>, ButtonP
   // Not the href: the web's static page would render a link where the
   // browser renders a plain element (React's hydration error #418); the
   // trigger's press navigates.
-  const colour = isFocused ? HOME.accent : HOME.text;
+  const colour = isFocused ? HOME.text : HOME.text2;
   const hydrated = useHydrated(); // the icon font: see useHydrated
   let icon: React.ReactNode = <View style={styles.icon} />;
   if (Platform.OS === "ios") icon = <SymbolView name={sf} size={22} tintColor={colour} style={styles.icon} />;
@@ -151,7 +151,7 @@ const styles = StyleSheet.create({
     borderRadius: TAB_PILL.radius - TAB_PILL.padding,
   },
   tabOn: {
-    backgroundColor: "rgba(255, 255, 255, 0.1)",
+    backgroundColor: HOME.tabOn,
   },
   icon: {
     width: 24,

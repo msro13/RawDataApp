@@ -22,7 +22,7 @@ import Animated, {
 } from "react-native-reanimated";
 
 import type { DisplayPage } from "@/components/flightgame/PageDots";
-import { COLORS, RADIUS, SPACING, UI } from "@/components/flightgame/theme";
+import { RADIUS, SPACING, UI } from "@/components/flightgame/theme";
 
 const DRIFT = 9; // how far the chevrons drift, pt
 const PERIOD_MS = 1100;
@@ -122,7 +122,7 @@ const styles = StyleSheet.create({
   chevron: {
     width: CHEVRON,
     height: CHEVRON,
-    borderColor: COLORS.cyan,
+    borderColor: UI.text,
   },
   chevronLeft: {
     borderLeftWidth: 2,

@@ -1,6 +1,6 @@
 // The Task Sharing phases on iOS: the same content as PhaseListScreen.tsx
-// (the user's procedures, with Practice, Quiz and Progress as tinted
-// Liquid Glass tiles, the phases as a glass list with their edits and best
+// (the user's procedures, with Practice, Quiz and Progress as
+// dark tiles, the phases as a list on a card with their edits and best
 // practice result, the deleted phases to restore, and a reset of
 // everything). On the iPad (a window 760 pt wide or more) the list is a
 // sidebar and the chosen phase's duties sit beside it.
@@ -12,14 +12,15 @@ import { SymbolView, type SFSymbol } from "expo-symbols";
 
 // The iOS screen itself (the import without .ios types as the shared one).
 import BrowseScreen from "@/components/tasksharing/BrowseScreen.ios";
-import { Glass, GlassButton, HoverPressable, backdrop, usePalette } from "@/components/ios/Glass";
+import { HoverPressable, InkButton, InkPanel, backdrop, usePalette } from "@/components/ios/Glass";
 import { getPhaseStats } from "@/data/tasksharing";
 
 import { confirmAction } from "./confirm";
 import { summarize } from "./history";
 import { changeCount, EMPTY_OVERRIDES, isDefault, withPhaseRestored } from "./procedures";
 import { useHistory, useProcedures } from "./stores";
-import { alpha, HOME } from "@/components/flightgame/theme";
+import { HOME, INK } from "@/components/flightgame/theme";
+import { Dot } from "@/components/ui/Ink";
 
 const SPLIT_MIN = 760;
 const SIDEBAR_W = 360;
@@ -50,23 +51,24 @@ export default function PhaseListScreen() {
 
   const tile = (
     symbol: SFSymbol,
-    color: string,
     title: string,
     sub: string,
     pathname: "/tasksharing/practice" | "/tasksharing/quiz" | "/tasksharing/progress"
   ) => (
-    <GlassButton
+    <InkButton
       onPress={() => router.push({ pathname })}
       accessibilityLabel={title}
-      tint={color}
-      radius={24}
+      tint={HOME.card}
+      radius={INK.cardRadius}
       containerStyle={styles.tileBox}
       style={styles.tile}
     >
-      <SymbolView name={symbol} size={24} tintColor={HOME.onAccent} weight="semibold" />
+      <View style={[styles.number, { backgroundColor: p.fill }]}>
+        <SymbolView name={symbol} size={18} tintColor={p.text} weight="semibold" />
+      </View>
       <Text style={styles.tileTitle}>{title}</Text>
       <Text style={styles.tileSub}>{sub}</Text>
-    </GlassButton>
+    </InkButton>
   );
 
   const list = (
@@ -76,14 +78,14 @@ export default function PhaseListScreen() {
       contentContainerStyle={styles.content}
     >
       <View style={styles.modes}>
-        {tile("hand.tap.fill", p.blue, "Practice", "Tap to reveal", "/tasksharing/practice")}
-        {tile("questionmark.bubble.fill", p.orange, "Quiz", "Test yourself", "/tasksharing/quiz")}
-        {tile("chart.bar.fill", p.green, "Progress", "Your results", "/tasksharing/progress")}
+        {tile("hand.tap.fill", "Practice", "Tap to reveal", "/tasksharing/practice")}
+        {tile("questionmark.bubble.fill", "Quiz", "Test yourself", "/tasksharing/quiz")}
+        {tile("chart.bar.fill", "Progress", "Your results", "/tasksharing/progress")}
       </View>
 
-      <Text style={[styles.sectionHeader, { color: p.secondary }]}>FLIGHT PHASES</Text>
+      <Text style={styles.sectionHeader}>Flight phases</Text>
 
-      <Glass radius={24} clip style={styles.list}>
+      <InkPanel clip>
         {phases.map((phase, index) => {
           const stats = getPhaseStats(phase);
           const roleLabel = phase.sections[0]?.roleLabeling === "CM1_CM2" ? "CM1 / CM2" : "PF / PM";
@@ -98,53 +100,54 @@ export default function PhaseListScreen() {
               accessibilityState={{ selected: on }}
               style={({ pressed, hovered }) => [
                 styles.row,
-                on ? { backgroundColor: p.blue } : pressed || hovered ? { backgroundColor: p.fill } : null,
+                on ? { backgroundColor: p.blue } : pressed || hovered ? { backgroundColor: HOME.cardPressed } : null,
               ]}
             >
-              <View style={[styles.number, { backgroundColor: on ? HOME.onAccent : p.fill }]}>
-                <Text style={[styles.numberText, { color: p.blue }]}>{index + 1}</Text>
+              <View style={[styles.number, { backgroundColor: p.fill }]}>
+                <Text style={[styles.numberText, { color: p.text }]}>{index + 1}</Text>
               </View>
               <View style={styles.info}>
                 <Text style={[styles.name, { color: on ? HOME.onAccent : p.text }]}>{phase.name}</Text>
-                <Text style={[styles.meta, { color: on ? alpha(HOME.onAccent, 0.8) : p.secondary }]}>
+                <Text style={[styles.meta, { color: on ? INK.onButton2 : p.secondary }]}>
                   {stats.total} items · {roleLabel}
                   {edited ? " · edited" : ""}
                 </Text>
               </View>
               {best !== undefined && (
-                <View style={[styles.best, { backgroundColor: on ? alpha(HOME.onAccent, 0.25) : best >= 90 ? p.green : best >= 70 ? p.orange : p.red }]}>
-                  <Text style={styles.bestText}>{best}%</Text>
+                <View style={styles.best}>
+                  <Dot color={best >= 90 ? p.green : best >= 70 ? p.orange : p.red} size={8} />
+                  <Text style={[styles.bestText, { color: on ? HOME.onAccent : p.text }]}>{best}%</Text>
                 </View>
               )}
-              {!split && <SymbolView name="chevron.right" size={14} tintColor={p.secondary} weight="semibold" />}
+              {!split && <SymbolView name="chevron.right" size={14} tintColor={HOME.text3} weight="semibold" />}
               {index < phases.length - 1 && !on && <View style={[styles.separator, { backgroundColor: p.separator }]} />}
             </HoverPressable>
           );
         })}
-      </Glass>
+      </InkPanel>
 
       {deleted.length > 0 && (
         <>
-          <Text style={[styles.sectionHeader, { color: p.secondary }]}>DELETED PHASES</Text>
-          <Glass radius={24} clip style={styles.list}>
+          <Text style={styles.sectionHeader}>Deleted phases</Text>
+          <InkPanel clip>
             {deleted.map((phase, index) => (
               <View key={phase.id} style={styles.row}>
                 <View style={styles.info}>
                   <Text style={[styles.name, styles.struck, { color: p.secondary }]}>{phase.name}</Text>
                 </View>
-                <GlassButton
+                <InkButton
                   onPress={() => update(withPhaseRestored(overrides, phase.id))}
-                  radius={16}
+                  radius={20}
                   style={styles.restore}
                   accessibilityLabel={`Restore ${phase.name}`}
                 >
-                  <SymbolView name="arrow.uturn.backward" size={13} tintColor={p.blue} weight="semibold" />
-                  <Text style={[styles.restoreText, { color: p.blue }]}>Restore</Text>
-                </GlassButton>
+                  <SymbolView name="arrow.uturn.backward" size={14} tintColor={p.text} weight="semibold" />
+                  <Text style={[styles.restoreText, { color: p.text }]}>Restore</Text>
+                </InkButton>
                 {index < deleted.length - 1 && <View style={[styles.separator, { backgroundColor: p.separator }]} />}
               </View>
             ))}
-          </Glass>
+          </InkPanel>
         </>
       )}
 
@@ -185,8 +188,8 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    paddingHorizontal: 16,
-    paddingTop: 8,
+    paddingHorizontal: INK.margin,
+    paddingTop: 12,
     paddingBottom: 40,
   },
   modes: {
@@ -198,96 +201,98 @@ const styles = StyleSheet.create({
   },
   tile: {
     alignItems: "center",
+    gap: 2,
     paddingVertical: 16,
     paddingHorizontal: 8,
-    gap: 3,
   },
   tileTitle: {
-    color: HOME.onAccent,
-    fontSize: 16,
-    fontWeight: "700",
-    marginTop: 4,
+    color: HOME.text,
+    fontSize: 17,
+    fontWeight: "600",
+    marginTop: 10,
   },
   tileSub: {
-    color: alpha(HOME.onAccent, 0.78),
-    fontSize: 11,
+    color: HOME.text2,
+    fontSize: 13,
+    textAlign: "center",
   },
   sectionHeader: {
-    fontSize: 13,
-    fontWeight: "600",
-    letterSpacing: 0.5,
+    color: HOME.text,
+    fontSize: 22,
+    fontWeight: "700",
+    letterSpacing: -0.3,
     paddingHorizontal: 4,
-    paddingTop: 26,
-    paddingBottom: 8,
-  },
-  list: {
-    paddingVertical: 4,
+    paddingTop: 28,
+    paddingBottom: 12,
   },
   row: {
     flexDirection: "row",
     alignItems: "center",
-    paddingVertical: 12,
-    paddingHorizontal: 16,
     gap: 12,
+    minHeight: 64,
+    paddingVertical: 12,
+    paddingLeft: 16,
+    paddingRight: 16,
   },
   number: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    borderCurve: "continuous",
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     alignItems: "center",
     justifyContent: "center",
   },
   numberText: {
-    fontSize: 15,
-    fontWeight: "700",
+    fontSize: 16,
+    fontWeight: "600",
+    fontVariant: ["tabular-nums"],
   },
   info: {
     flex: 1,
   },
   name: {
-    fontSize: 16,
+    fontSize: 17,
     fontWeight: "500",
   },
   struck: {
     textDecorationLine: "line-through",
   },
   meta: {
-    fontSize: 13,
+    fontSize: 15,
+    lineHeight: 20,
     marginTop: 2,
   },
   best: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 999,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
   },
   bestText: {
-    color: HOME.onAccent,
-    fontSize: 12,
-    fontWeight: "700",
+    fontSize: 17,
+    fontVariant: ["tabular-nums"],
   },
   restore: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 5,
-    paddingHorizontal: 12,
-    height: 32,
+    gap: 6,
+    height: 40,
+    paddingHorizontal: 16,
   },
   restoreText: {
-    fontSize: 14,
-    fontWeight: "600",
+    fontSize: 16,
+    fontWeight: "500",
   },
   resetAll: {
     alignItems: "center",
-    paddingVertical: 20,
+    justifyContent: "center",
+    minHeight: 44,
+    marginTop: 20,
   },
   resetAllText: {
-    fontSize: 14,
-    fontWeight: "600",
+    fontSize: 17,
   },
   separator: {
     position: "absolute",
-    left: 64,
+    left: 66,
     right: 0,
     bottom: 0,
     height: StyleSheet.hairlineWidth,

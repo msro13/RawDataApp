@@ -6,7 +6,7 @@ import { bestByFailure } from "@/components/flightgame/failures/history";
 import { failureHistoryStore } from "@/components/flightgame/failures/historyStore";
 import { HOME, SPACING } from "@/components/flightgame/theme";
 import { ActionCard, Card, Row, SectionLabel } from "@/components/tester/Cards";
-import Sheet, { DoneButton } from "@/components/tester/Sheet";
+import Sheet from "@/components/tester/Sheet";
 import { TONE } from "@/components/flashcards/look";
 import { MEMORY_CARDS, stepCount } from "@/data/memoryitems";
 import { DRILLS, GPWS_CAUTION_ROW } from "@/sim/failures/catalog";
@@ -54,10 +54,9 @@ const ROWS: readonly DrillRow[] = [
 export default function MemoryItemsScreen() {
   const router = useRouter();
   const best = bestByFailure(failureHistoryStore.use() ?? []);
-  const done = <DoneButton onPress={() => router.back()} />;
   return (
     <View style={styles.fill}>
-      <Sheet title="Memory items" modal right={done}>
+      <Sheet title="Memory items" modal onClose={() => router.back()}>
         <Text style={styles.intro}>
           The failure comes on the approach, in its descent or on the landing roll: act from memory with the cockpit&apos;s controls, in the
           QRH&apos;s order, and tap the callout. The debrief times each item against the QRH.
@@ -80,7 +79,6 @@ export default function MemoryItemsScreen() {
                 key={row.key}
                 first={i === 0}
                 icon={ICON[row.ids[0]]}
-                tint={HOME.orange}
                 title={row.title}
                 detail={row.detail}
                 value={b === undefined ? undefined : `Best ${b}`}
@@ -102,7 +100,6 @@ export default function MemoryItemsScreen() {
               key={c.id}
               first={i === 0}
               icon={TONE[c.tone].icon}
-              tint={TONE[c.tone].tint}
               title={c.title}
               detail={`${stepCount(c)} items · ${c.phase}`}
               onPress={() => router.push({ pathname: "/flashcards", params: { card: c.id } })}
@@ -120,9 +117,9 @@ const styles = StyleSheet.create({
   },
   intro: {
     color: HOME.text2,
-    fontSize: 15,
-    lineHeight: 20,
-    marginHorizontal: SPACING.xs,
+    fontSize: 17,
+    lineHeight: 23,
+    marginBottom: SPACING.xs,
   },
   note: {
     color: HOME.text2,

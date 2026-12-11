@@ -5,17 +5,16 @@
 // one tap and the Ranking beside it. The figures come from
 // ranking.ts, challengeFigures. `fill`: as tall as the approach card beside
 // it on an iPad (columns.ts), its buttons at its foot.
-// Its name, Buttery Touchdowns, on THE CHALLENGE's line where the card is
+// Black and white since 11 Dec 2026 (INK): Fly Now! the page's one white
+// pill. Its name, Buttery Touchdowns, on The Challenge's line where the card is
 // wide enough (an iPad's), else under it; and only "Wind calm. No
 // excuses." under them (9 Dec 2026, the user, on a screenshot of Home).
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 
-import { HOME_CARD, SPACING } from "@/components/flightgame/theme";
+import { INK, SPACING } from "@/components/flightgame/theme";
 import type { Figure } from "@/components/ranking/ranking";
-import { CardButton, gradientOf } from "@/components/tester/Cards";
-
-const LOOK = HOME_CARD.challenge;
+import { PillButton } from "@/components/ui/Ink";
 
 export default function ChallengeCard({
   figures,
@@ -29,9 +28,9 @@ export default function ChallengeCard({
   fill?: boolean;
 }) {
   return (
-    <View style={[styles.card, gradientOf(LOOK), fill && styles.fill]}>
+    <View style={[styles.card, fill && styles.fill]}>
       <View style={styles.heading}>
-        <Text style={styles.kicker}>THE CHALLENGE</Text>
+        <Text style={styles.kicker}>The Challenge</Text>
         <Text style={styles.title}>Buttery Touchdowns</Text>
       </View>
       <Text style={styles.detail}>Wind calm. No excuses.</Text>
@@ -48,8 +47,8 @@ export default function ChallengeCard({
         ))}
       </View>
       <View style={[styles.buttons, fill && styles.foot]}>
-        <CardButton filled icon="flight-land" label="Fly Now!" onPress={onFly} />
-        <CardButton icon="leaderboard" label="Ranking" onPress={onRanking} />
+        <PillButton title="Fly Now!" onPress={onFly} />
+        <PillButton dark title="Ranking" onPress={onRanking} />
       </View>
     </View>
   );
@@ -57,11 +56,11 @@ export default function ChallengeCard({
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 26,
+    borderRadius: INK.cardRadius,
     borderCurve: "continuous",
-    overflow: "hidden",
     padding: SPACING.lg + 4,
     gap: 4,
+    backgroundColor: INK.card,
   },
   // The two words on one line where they fit, sharing a baseline.
   heading: {
@@ -71,18 +70,18 @@ const styles = StyleSheet.create({
     columnGap: SPACING.md,
   },
   kicker: {
-    color: LOOK.text,
+    color: INK.text2,
     fontSize: 15,
     fontWeight: "500",
-    letterSpacing: 1.2,
   },
   title: {
-    color: LOOK.text,
-    fontSize: 24,
+    color: INK.text,
+    fontSize: 26,
     fontWeight: "700",
+    letterSpacing: -0.4,
   },
   detail: {
-    color: LOOK.text2,
+    color: INK.text2,
     fontSize: 15,
     lineHeight: 20,
   },
@@ -96,23 +95,23 @@ const styles = StyleSheet.create({
     gap: 2,
     paddingVertical: SPACING.md,
     paddingHorizontal: SPACING.md + 2,
-    borderRadius: 16,
+    borderRadius: INK.insetRadius,
     borderCurve: "continuous",
-    backgroundColor: HOME_CARD.figure,
+    backgroundColor: INK.raised,
   },
   value: {
-    color: LOOK.text,
+    color: INK.text,
     fontSize: 26,
     fontWeight: "700",
     fontVariant: ["tabular-nums"],
   },
   label: {
-    color: LOOK.text2,
+    color: INK.text2,
     fontSize: 13,
     fontWeight: "500",
   },
   buttons: {
-    gap: SPACING.sm + 2,
+    gap: SPACING.sm,
     marginTop: SPACING.lg,
   },
   fill: {

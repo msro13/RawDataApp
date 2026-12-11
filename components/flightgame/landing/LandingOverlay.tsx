@@ -11,7 +11,9 @@
 import React from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
-import { HOME, SPACING, VERDICT_TINT } from "@/components/flightgame/theme";
+import ReplayBubble from "@/components/flightgame/replay/ReplayBubble";
+import { HOME, INK, SPACING, VERDICT_TINT } from "@/components/flightgame/theme";
+import { Dot, PillButton } from "@/components/ui/Ink";
 import type { ReportItem, Verdict } from "@/sim/game/score";
 
 const BADGE = 150;
@@ -53,6 +55,7 @@ export function ReportCard({
   kicker = "Landing report",
   footnote,
   onFootnote,
+  onReplay,
   actions,
 }: {
   report: ScoredReport;
@@ -62,6 +65,7 @@ export function ReportCard({
   kicker?: string; // the card's title
   footnote?: string; // under the figures: the Challenge's line for the ranking
   onFootnote?: () => void; // the line tapped: sign in, or send again
+  onReplay?: () => void; // the landing just flown, seen from outside
   actions: ReportAction[];
 }) {
   const accent = report.crashed ? HOME.red : report.score >= 75 ? HOME.green : report.score >= 40 ? HOME.orange : HOME.red;
@@ -70,7 +74,10 @@ export function ReportCard({
       <View style={styles.card} accessibilityViewIsModal>
         <ScrollView style={styles.scroll} contentContainerStyle={styles.cardBody} bounces={false}>
           <Text style={styles.kicker}>{kicker}</Text>
-          <Text style={[styles.grade, { color: accent }]}>{report.grade}</Text>
+          <View style={styles.gradeRow}>
+            <Dot color={accent} size={14} />
+            <Text style={styles.grade}>{report.grade}</Text>
+          </View>
           <Text style={styles.score}>
             {report.score}
             <Text style={styles.outOf}> / 100</Text>
@@ -81,7 +88,7 @@ export function ReportCard({
           <View style={styles.items}>
             {report.items.map((i, k) => (
               <View key={i.label} style={[styles.item, k > 0 && styles.itemEdge]}>
-                <View style={[styles.dot, { backgroundColor: VERDICT_COLOUR[i.verdict] }]} />
+                <Dot color={VERDICT_COLOUR[i.verdict]} />
                 {i.ref ? (
                   <View style={styles.labelCol}>
                     <Text style={styles.label}>{i.label}</Text>
@@ -107,6 +114,7 @@ export function ReportCard({
               <Text style={styles.footnote}>{footnote}</Text>
             )
           ) : null}
+          {onReplay && <ReplayBubble onPress={onReplay} style={styles.replay} />}
         </ScrollView>
         <Buttons actions={actions} />
       </View>
@@ -157,20 +165,7 @@ function Buttons({ actions }: { actions: ReportAction[] }) {
   return (
     <View style={styles.buttons}>
       {actions.map((a) => (
-        <Pressable
-          key={a.label}
-          onPress={a.onPress}
-          accessibilityRole="button"
-          style={({ pressed }) =>
-            a.primary
-              ? [styles.button, styles.primary, pressed && styles.pressedPrimary]
-              : [styles.button, styles.secondary, pressed && styles.pressed]
-          }
-        >
-          <Text style={[styles.buttonText, !a.primary && styles.buttonTextSecondary]} numberOfLines={1} adjustsFontSizeToFit>
-            {a.label}
-          </Text>
-        </Pressable>
+        <PillButton key={a.label} small dark={!a.primary} title={a.label} onPress={a.onPress} style={styles.button} />
       ))}
     </View>
   );
@@ -212,9 +207,16 @@ const styles = StyleSheet.create({
     maxHeight: "90%",
     backgroundColor: HOME.sheet,
     borderRadius: HOME.cardRadius,
+    borderCurve: "continuous",
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: HOME.edge,
     overflow: "hidden",
+  },
+  // Level with the kicker.
+  replay: {
+    position: "absolute",
+    top: 9,
+    right: 12,
   },
   // The body scrolls in what the buttons leave of the card's height.
   scroll: {
@@ -222,26 +224,33 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   cardBody: {
-    padding: SPACING.lg,
+    padding: 20,
     paddingBottom: SPACING.sm,
     alignItems: "center",
   },
   kicker: {
     color: HOME.text2,
-    fontSize: 13,
-    fontWeight: "600",
-    textTransform: "uppercase",
-    letterSpacing: 1,
+    fontSize: 15,
+    fontWeight: "500",
+  },
+  gradeRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: SPACING.md,
+    marginTop: 4,
   },
   grade: {
-    fontSize: 40,
-    fontWeight: "800",
-    marginTop: 4,
+    flexShrink: 1,
+    color: HOME.text,
+    fontSize: 36,
+    fontWeight: "700",
+    letterSpacing: -0.6,
   },
   score: {
     color: HOME.text,
-    fontSize: 34,
+    fontSize: 30,
     fontWeight: "700",
+    letterSpacing: -0.4,
     fontVariant: ["tabular-nums"],
   },
   outOf: {
@@ -259,33 +268,29 @@ const styles = StyleSheet.create({
   items: {
     alignSelf: "stretch",
     backgroundColor: HOME.card,
-    borderRadius: 14,
+    borderRadius: INK.insetRadius,
+    borderCurve: "continuous",
     marginTop: SPACING.md,
-    paddingHorizontal: SPACING.md,
+    paddingHorizontal: SPACING.lg,
   },
   item: {
     flexDirection: "row",
     alignItems: "center",
-    paddingVertical: 9,
-    gap: 10,
+    paddingVertical: 11,
+    gap: SPACING.md,
   },
   itemEdge: {
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: HOME.edge,
   },
-  dot: {
-    width: 9,
-    height: 9,
-    borderRadius: 4.5,
-  },
   label: {
     color: HOME.text,
-    fontSize: 15,
+    fontSize: 16,
     flexShrink: 1,
   },
   value: {
     color: HOME.text2,
-    fontSize: 15,
+    fontSize: 16,
     marginLeft: "auto",
     fontVariant: ["tabular-nums"],
   },
@@ -299,12 +304,12 @@ const styles = StyleSheet.create({
   },
   ref: {
     color: HOME.text3,
-    fontSize: 12,
+    fontSize: 13,
   },
   footnote: {
     color: HOME.text2,
-    fontSize: 14,
-    marginTop: SPACING.sm,
+    fontSize: 15,
+    marginTop: SPACING.md,
     textAlign: "center",
   },
   footnoteLink: {
@@ -316,8 +321,9 @@ const styles = StyleSheet.create({
   },
   howTitle: {
     color: HOME.text,
-    fontSize: 28,
+    fontSize: 30,
     fontWeight: "700",
+    letterSpacing: -0.4,
     marginTop: 4,
   },
   steps: {
@@ -348,7 +354,7 @@ const styles = StyleSheet.create({
   },
   stepTitle: {
     color: HOME.text,
-    fontSize: 16,
+    fontSize: 17,
     fontWeight: "600",
   },
   stepText: {
@@ -365,30 +371,6 @@ const styles = StyleSheet.create({
   },
   button: {
     flex: 1,
-    height: 48,
-    borderRadius: 24,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  secondary: {
-    backgroundColor: HOME.field,
-  },
-  primary: {
-    backgroundColor: HOME.accent,
-  },
-  pressed: {
-    backgroundColor: HOME.cardPressed,
-  },
-  pressedPrimary: {
-    backgroundColor: HOME.accentPressed,
-  },
-  // On the accent, dark; on the secondary button's dark field, white.
-  buttonTextSecondary: {
-    color: HOME.text,
-  },
-  buttonText: {
-    color: HOME.onAccent,
-    fontSize: 17,
-    fontWeight: "600",
+    paddingHorizontal: SPACING.sm,
   },
 });

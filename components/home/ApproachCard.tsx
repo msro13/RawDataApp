@@ -1,6 +1,5 @@
-// Home's approach card, in the look of Flighty's Passport (theme.ts
-// HOME_CARD.approach; decided 18 Nov 2026, the user): "Create your
-// approach", what Setup chooses, the last approach drawn from the side on
+// Home's approach card, in the app's black and white (INK; 11 Dec 2026, the
+// user): "Customised approach", what Setup chooses, the last approach drawn from the side on
 // an inset instrument (profileView.ts; before the first, Setup's defaults,
 // 3 NM straight in), and one button, Setup (8 Dec 2026, the user, on a
 // screenshot: the words, and Fly it again gone). `fill`: beside the
@@ -10,11 +9,11 @@ import React, { useState } from "react";
 import { StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
 
-import { alpha, COLORS, HOME_CARD, PFD_FONT, PFD_FONT_BOLD, SPACING } from "@/components/flightgame/theme";
+import { alpha, COLORS, INK, PFD_FONT, PFD_FONT_BOLD, SPACING } from "@/components/flightgame/theme";
 import { DEFAULT_CHOICES, type SetupChoices } from "@/components/flightgame/setup/choices";
 import { RUNWAY_ID } from "@/components/flightgame/setup/describe";
 import { TONE_COLOUR } from "@/components/flightgame/debrief/DebriefCard";
-import { CardButton, gradientOf } from "@/components/tester/Cards";
+import { PillButton } from "@/components/ui/Ink";
 import type { Tone } from "@/sim/game/approach";
 import { windText } from "@/sim/world/wind";
 
@@ -33,7 +32,7 @@ export default function ApproachCard({
 }) {
   const c = saved ?? DEFAULT_CHOICES;
   return (
-    <View style={[styles.card, gradientOf(HOME_CARD.approach), fill && styles.fill]}>
+    <View style={[styles.card, fill && styles.fill]}>
       <Text style={styles.title}>Customised approach</Text>
       <Text style={styles.detail}>Distance, interception angle, wind, turbulence…</Text>
       {saved && last ? (
@@ -46,7 +45,7 @@ export default function ApproachCard({
       ) : null}
       <Profile choices={c} fill={fill} />
       <View style={styles.buttons}>
-        <CardButton icon="tune" label="Setup" onPress={onSetup} />
+        <PillButton dark title="Setup" onPress={onSetup} />
       </View>
     </View>
   );
@@ -152,15 +151,15 @@ function Line({ a, b }: { a: Pt; b: Pt }) {
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 26,
+    borderRadius: INK.cardRadius,
     borderCurve: "continuous",
-    overflow: "hidden",
     padding: SPACING.lg + 4,
     gap: 4,
+    backgroundColor: INK.card,
   },
   instrument: {
-    backgroundColor: HOME_CARD.instrument,
-    borderRadius: 16,
+    backgroundColor: COLORS.black,
+    borderRadius: INK.insetRadius,
     borderCurve: "continuous",
     overflow: "hidden",
     marginTop: SPACING.md,
@@ -268,18 +267,17 @@ const styles = StyleSheet.create({
     transform: [{ rotate: "90deg" }], // the glyph points up: towards the runway
   },
   title: {
-    color: HOME_CARD.approach.text,
-    fontSize: 24,
+    color: INK.text,
+    fontSize: 26,
     fontWeight: "700",
-    marginTop: 2,
+    letterSpacing: -0.4,
   },
   detail: {
-    color: HOME_CARD.approach.text2,
+    color: INK.text2,
     fontSize: 15,
     lineHeight: 20,
   },
   buttons: {
-    gap: SPACING.sm + 2,
     marginTop: SPACING.lg,
   },
   last: {
@@ -295,7 +293,7 @@ const styles = StyleSheet.create({
   },
   lastText: {
     flexShrink: 1,
-    color: HOME_CARD.approach.text,
+    color: INK.text,
     fontSize: 15,
     fontWeight: "600",
   },

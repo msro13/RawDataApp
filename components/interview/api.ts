@@ -1,11 +1,13 @@
 // The interview's endpoint on our server (server/interview/handlers.ts):
-// the fleet manager's next turn for the interview so far, with Clerk's
-// session token. In a development build on the web, `demo` plays a
+// the fleet manager's next turn for the interview so far, and their words
+// spoken, with Clerk's session token; signed out, a development build may
+// go as a guest (GUEST_KEY). In a development build on the web, `demo` plays a
 // scripted interview instead (demo.ts), for the preview.
 import { API_URL } from "@/components/account/config";
-import { INTERVIEW_PATH } from "@/server/interview/protocol";
+import { GUEST_HEADER, INTERVIEW_PATH, VOICE_PATH } from "@/server/interview/protocol";
 
 import { demoTurn } from "./demo";
+import { demoVoice } from "./demoVoice";
 import { parseTurnReply, type InterviewEntry, type TurnReply } from "./interview";
 
 type GetToken = () => Promise<string | null>;
@@ -21,29 +23,51 @@ export class InterviewError extends Error {
 
 export const interviewAvailable = () => API_URL !== null;
 
-export async function askTurn(entry: InterviewEntry, getToken: GetToken, demo = false): Promise<TurnReply> {
-  if (demo) return demoTurn(entry);
+// For now (11 Dec 2026, the user: to try the interview in the iOS simulator
+// without signing in): the Worker's INTERVIEW_GUEST_KEY, kept in .env.local,
+// which git ignores. Development builds only: the key must never ship.
+const GUEST_KEY = __DEV__ ? (process.env.EXPO_PUBLIC_INTERVIEW_GUEST_KEY ?? "") : "";
+export const guestsAllowed = GUEST_KEY !== "";
+
+// One request to the interview, signed in or a guest's; what is not a good answer throws.
+async function post(path: string, body: unknown, getToken: GetToken): Promise<Response> {
   if (!API_URL) throw new InterviewError("The interviewer is not open yet.", "not_configured");
   const token = await getToken().catch(() => null);
-  if (!token) throw new InterviewError("Sign in to talk to the fleet manager.", "no_session");
+  if (!token && !guestsAllowed) throw new InterviewError("Sign in to talk to the fleet manager.", "no_session");
   let res: Response;
   try {
-    res = await fetch(`${API_URL}${INTERVIEW_PATH}`, {
+    res = await fetch(`${API_URL}${path}`, {
       method: "POST",
-      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-      body: JSON.stringify({ setup: entry.setup, turns: entry.turns }),
+      headers: { ...(token ? { authorization: `Bearer ${token}` } : { [GUEST_HEADER]: GUEST_KEY }), "content-type": "application/json" },
+      body: JSON.stringify(body),
     });
   } catch {
     throw new InterviewError("No connection. Check it and try again.", "offline");
   }
-  const body = (await res.json().catch(() => null)) as Record<string, unknown> | null;
-  if (!res.ok) {
-    const code = typeof body?.error === "string" ? body.error : `http_${res.status}`;
-    if (code === "invalid_session" || code === "no_session") throw new InterviewError("Your sign-in could not be checked. Sign out and in again, in Profile.", code);
-    const message = typeof body?.message === "string" && body.message ? body.message : `The server answered ${res.status}.`;
-    throw new InterviewError(message, code);
-  }
-  const reply = parseTurnReply(body);
+  if (res.ok) return res;
+  const error = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+  const code = typeof error?.error === "string" ? error.error : `http_${res.status}`;
+  if (!token && code === "no_session") throw new InterviewError("The server does not know this build's guest key (INTERVIEW_GUEST_KEY).", code);
+  if (code === "invalid_session" || code === "no_session") throw new InterviewError("Your sign-in could not be checked. Sign out and in again, in Profile.", code);
+  const message = typeof error?.message === "string" && error.message ? error.message : `The server answered ${res.status}.`;
+  throw new InterviewError(message, code);
+}
+
+export async function askTurn(entry: InterviewEntry, getToken: GetToken, demo = false): Promise<TurnReply> {
+  if (demo) return demoTurn(entry);
+  const res = await post(INTERVIEW_PATH, { setup: entry.setup, turns: entry.turns }, getToken);
+  const reply = parseTurnReply(await res.json().catch(() => null));
   if (!reply) throw new InterviewError("The fleet manager's answer did not read. Try again.", "unreadable");
   return reply;
+}
+
+// One of the fleet manager's messages spoken, as an MP3.
+export async function askVoice(text: string, getToken: GetToken, demo = false): Promise<ArrayBuffer> {
+  if (demo) return demoVoice();
+  const res = await post(VOICE_PATH, { text }, getToken);
+  try {
+    return await res.arrayBuffer();
+  } catch {
+    throw new InterviewError("No connection. Check it and try again.", "offline");
+  }
 }

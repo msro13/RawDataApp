@@ -1,6 +1,6 @@
 // Practice on iOS: the same exercise as PracticeScreen.tsx (reveal who does
-// each item, grade yourself, phase by phase), with a glass progress card,
-// glass section cards and a floating glass toolbar for the phases.
+// each item, grade yourself, phase by phase), with a progress card, a
+// card a section and a floating glass toolbar for the phases.
 // The phases are the user's procedures (stores.ts); a session is saved to
 // the history as in PracticeScreen.tsx.
 import React, { useCallback, useMemo, useRef, useState } from "react";
@@ -10,20 +10,18 @@ import { GlassContainer } from "expo-glass-effect";
 import * as Haptics from "expo-haptics";
 import { SymbolView } from "expo-symbols";
 
-import { Glass, GlassButton, HoverPressable, backdrop, usePalette } from "@/components/ios/Glass";
+import { Glass, GlassButton, HoverPressable, InkButton, InkPanel, backdrop, usePalette } from "@/components/ios/Glass";
 
 import { recordPractice, useProcedures } from "./stores";
-import { HOME } from "@/components/flightgame/theme";
+import { alpha, HOME, INK } from "@/components/flightgame/theme";
+import { PillButton } from "@/components/ui/Ink";
 
 type Grade = "correct" | "incorrect";
 
 export default function PracticeScreen({ initialPhaseId }: { initialPhaseId?: string }) {
   const p = usePalette();
   const insets = useSafeAreaInsets();
-  const graded = {
-    correct: p.dark ? "rgba(48, 209, 88, 0.16)" : "rgba(52, 199, 89, 0.12)",
-    incorrect: p.dark ? "rgba(255, 69, 58, 0.16)" : "rgba(255, 59, 48, 0.1)",
-  };
+  const graded = { correct: alpha(p.green, 0.15), incorrect: alpha(p.red, 0.15) };
   const { phases } = useProcedures();
 
   // As in PracticeScreen.tsx.
@@ -82,7 +80,7 @@ export default function PracticeScreen({ initialPhaseId }: { initialPhaseId?: st
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 96 }]}
       >
         <View style={styles.top}>
-          <Glass radius={22} style={styles.progress}>
+          <InkPanel style={styles.progress}>
             <View style={styles.progressTop}>
               <View style={styles.fill}>
                 <Text style={[styles.phaseTitle, { color: p.text }]}>{phase.name}</Text>
@@ -92,10 +90,10 @@ export default function PracticeScreen({ initialPhaseId }: { initialPhaseId?: st
                   {saved && " · saved"}
                 </Text>
               </View>
-              <GlassButton onPress={handleReset} radius={17} style={styles.reset} accessibilityLabel="Reset">
-                <SymbolView name="arrow.counterclockwise" size={13} tintColor={p.blue} weight="semibold" />
-                <Text style={[styles.resetText, { color: p.blue }]}>Reset</Text>
-              </GlassButton>
+              <InkButton onPress={handleReset} radius={20} style={styles.reset} accessibilityLabel="Reset">
+                <SymbolView name="arrow.counterclockwise" size={15} tintColor={p.text} weight="semibold" />
+                <Text style={[styles.resetText, { color: p.text }]}>Reset</Text>
+              </InkButton>
             </View>
             <View style={styles.dots}>
               {allItems.map((item) => {
@@ -107,22 +105,22 @@ export default function PracticeScreen({ initialPhaseId }: { initialPhaseId?: st
                       ? p.red
                       : revealedItems.has(item.id)
                         ? p.secondary
-                        : p.fill;
+                        : HOME.fieldEdge;
                 return <View key={item.id} style={[styles.dot, { backgroundColor: bg }]} />;
               })}
             </View>
-          </Glass>
+          </InkPanel>
         </View>
 
         {phase.sections.map((section) => (
           <View key={section.id} style={styles.section}>
-            <Text style={[styles.sectionTitle, { color: p.secondary }]}>{section.title.toUpperCase()}</Text>
-            <Glass radius={22} clip>
+            <Text style={styles.sectionTitle}>{section.title}</Text>
+            <InkPanel clip>
               {section.items.map((item, idx) => {
                 const revealed = revealedItems.has(item.id);
                 const grade = selfGrades[item.id];
                 const roleColor =
-                  item.role === "BOTH" ? p.green : item.role === "CM1" || item.role === "PF" ? p.blue : p.orange;
+                  item.role === "BOTH" ? p.both : item.role === "CM1" || item.role === "PF" ? p.left : p.right;
                 return (
                   <HoverPressable
                     key={item.id}
@@ -133,7 +131,7 @@ export default function PracticeScreen({ initialPhaseId }: { initialPhaseId?: st
                       grade
                         ? { backgroundColor: graded[grade] }
                         : pressed || (hovered && !revealed)
-                          ? { backgroundColor: p.fill }
+                          ? { backgroundColor: HOME.cardPressed }
                           : null,
                     ]}
                   >
@@ -149,32 +147,12 @@ export default function PracticeScreen({ initialPhaseId }: { initialPhaseId?: st
                           <View style={[styles.role, { backgroundColor: roleColor }]}>
                             <Text style={styles.roleText}>{item.role}</Text>
                           </View>
-                          {item.value ? <Text style={[styles.value, { color: p.blue }]}>{item.value}</Text> : null}
+                          {item.value ? <Text style={[styles.value, { color: p.value }]}>{item.value}</Text> : null}
                         </View>
                         {!grade && (
                           <View style={styles.gradeRow}>
-                            <GlassButton
-                              onPress={() => handleGrade(item.id, "correct")}
-                              tint={p.green}
-                              radius={14}
-                              containerStyle={styles.fill}
-                              style={styles.gradeButton}
-                              accessibilityLabel="Knew it"
-                            >
-                              <SymbolView name="checkmark" size={14} tintColor={HOME.onAccent} weight="bold" />
-                              <Text style={styles.gradeText}>Knew it</Text>
-                            </GlassButton>
-                            <GlassButton
-                              onPress={() => handleGrade(item.id, "incorrect")}
-                              tint={p.red}
-                              radius={14}
-                              containerStyle={styles.fill}
-                              style={styles.gradeButton}
-                              accessibilityLabel="Missed it"
-                            >
-                              <SymbolView name="xmark" size={14} tintColor={HOME.onAccent} weight="bold" />
-                              <Text style={styles.gradeText}>Missed it</Text>
-                            </GlassButton>
+                            <PillButton small title="Knew it" onPress={() => handleGrade(item.id, "correct")} style={styles.fill} />
+                            <PillButton small dark title="Missed it" onPress={() => handleGrade(item.id, "incorrect")} style={styles.fill} />
                           </View>
                         )}
                       </View>
@@ -190,7 +168,7 @@ export default function PracticeScreen({ initialPhaseId }: { initialPhaseId?: st
                   </HoverPressable>
                 );
               })}
-            </Glass>
+            </InkPanel>
           </View>
         ))}
       </ScrollView>
@@ -234,41 +212,43 @@ const styles = StyleSheet.create({
     alignSelf: "center",
   },
   top: {
-    paddingHorizontal: 12,
-    paddingTop: 6,
-    paddingBottom: 4,
+    paddingHorizontal: INK.margin,
+    paddingTop: 12,
   },
   progress: {
-    padding: 14,
-    gap: 10,
+    padding: 20,
+    gap: 14,
   },
   progressTop: {
     flexDirection: "row",
     alignItems: "center",
+    gap: 12,
   },
   phaseTitle: {
-    fontSize: 17,
+    fontSize: 19,
     fontWeight: "600",
   },
   progressText: {
-    fontSize: 13,
+    fontSize: 15,
+    lineHeight: 20,
     marginTop: 2,
+    fontVariant: ["tabular-nums"],
   },
   reset: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 5,
-    paddingHorizontal: 12,
-    height: 34,
+    gap: 6,
+    paddingHorizontal: 16,
+    height: 40,
   },
   resetText: {
-    fontSize: 15,
-    fontWeight: "600",
+    fontSize: 16,
+    fontWeight: "500",
   },
   dots: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: 3,
+    gap: 4,
   },
   dot: {
     width: 8,
@@ -276,34 +256,34 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   section: {
-    paddingHorizontal: 12,
+    paddingHorizontal: INK.margin,
   },
   sectionTitle: {
-    fontSize: 13,
-    fontWeight: "600",
-    letterSpacing: 0.5,
-    paddingHorizontal: 8,
-    paddingTop: 18,
-    paddingBottom: 8,
+    color: HOME.text,
+    fontSize: 22,
+    fontWeight: "700",
+    letterSpacing: -0.3,
+    paddingHorizontal: 4,
+    paddingTop: 28,
+    paddingBottom: 12,
   },
   item: {
-    paddingVertical: 12,
-    paddingHorizontal: 16,
+    paddingVertical: 16,
+    paddingHorizontal: 20,
   },
   condition: {
     alignSelf: "flex-start",
     paddingHorizontal: 10,
-    paddingVertical: 3,
-    borderRadius: 999,
-    marginBottom: 6,
+    paddingVertical: 4,
+    borderRadius: 12,
+    marginBottom: 8,
   },
   conditionText: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: "600",
-    fontStyle: "italic",
   },
   action: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: "500",
     fontFamily: "Menlo",
   },
@@ -314,10 +294,10 @@ const styles = StyleSheet.create({
     marginTop: 5,
   },
   hintText: {
-    fontSize: 13,
+    fontSize: 15,
   },
   revealed: {
-    marginTop: 8,
+    marginTop: 10,
   },
   revealedRow: {
     flexDirection: "row",
@@ -331,35 +311,22 @@ const styles = StyleSheet.create({
   },
   roleText: {
     color: HOME.onAccent,
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: "700",
   },
   value: {
     flex: 1,
-    fontSize: 14,
-    fontWeight: "600",
+    fontSize: 16,
   },
   gradeRow: {
     flexDirection: "row",
     gap: 10,
-    marginTop: 10,
-  },
-  gradeButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    height: 38,
-  },
-  gradeText: {
-    color: HOME.onAccent,
-    fontSize: 14,
-    fontWeight: "600",
+    marginTop: 14,
   },
   separator: {
     position: "absolute",
-    left: 16,
-    right: 16,
+    left: 20,
+    right: 0,
     bottom: 0,
     height: StyleSheet.hairlineWidth,
   },
@@ -382,7 +349,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   counterText: {
-    fontSize: 15,
+    fontSize: 17,
     fontWeight: "600",
     fontVariant: ["tabular-nums"],
   },

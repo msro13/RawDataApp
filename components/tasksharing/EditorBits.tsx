@@ -12,7 +12,6 @@ export type EditorColors = {
   text: string;
   secondary: string;
   field: string; // an input's or an unselected segment's background
-  border: string;
   accent: string; // the selected segment and the Add button
   onAccent: string;
 };
@@ -29,7 +28,7 @@ export function RoleSegment({
   colors: EditorColors;
 }) {
   return (
-    <View style={[styles.segment, { borderColor: colors.border, backgroundColor: colors.field }]}>
+    <View style={[styles.segment, { backgroundColor: colors.field }]}>
       {roleOptions(labeling).map((role) => {
         const on = role === value;
         return (
@@ -40,7 +39,7 @@ export function RoleSegment({
             accessibilityState={{ selected: on }}
             style={[styles.segmentItem, on && { backgroundColor: colors.accent }]}
           >
-            <Text style={[styles.segmentText, { color: on ? colors.onAccent : colors.secondary }]}>{role === "BOTH" ? "Both" : role}</Text>
+            <Text style={[styles.segmentText, { color: on ? colors.onAccent : colors.text }]}>{role === "BOTH" ? "Both" : role}</Text>
           </Pressable>
         );
       })}
@@ -66,7 +65,7 @@ export function AddActionForm({
   const [condition, setCondition] = useState("");
   const [role, setRole] = useState<CrewRole>(roleOptions(labeling)[0]);
   const ready = action.trim().length > 0;
-  const input = [styles.input, { color: colors.text, backgroundColor: colors.field, borderColor: colors.border }];
+  const input = [styles.input, { color: colors.text, backgroundColor: colors.field}];
   return (
     <View style={styles.form}>
       <TextInput
@@ -124,8 +123,7 @@ export function AddActionForm({
 const styles = StyleSheet.create({
   segment: {
     flexDirection: "row",
-    borderWidth: 1,
-    borderRadius: 9,
+    borderRadius: 22,
     padding: 2,
     alignSelf: "flex-start",
   },
@@ -133,25 +131,23 @@ const styles = StyleSheet.create({
   segmentItem: {
     minHeight: 40,
     justifyContent: "center",
-    paddingHorizontal: 11,
-    paddingVertical: 5,
-    borderRadius: 7,
+    paddingHorizontal: 13,
+    borderRadius: 20,
   },
   segmentText: {
-    fontSize: 13,
-    fontWeight: "700",
+    fontSize: 15,
+    fontWeight: "600",
   },
   form: {
-    gap: 8,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    gap: 10,
+    padding: 16,
   },
   input: {
-    borderWidth: 1,
-    borderRadius: 9,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    fontSize: 15,
+    borderRadius: 16,
+    minHeight: 52,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    fontSize: 17,
   },
   formRow: {
     flexDirection: "row",
@@ -168,16 +164,15 @@ const styles = StyleSheet.create({
   formButton: {
     minHeight: 44,
     justifyContent: "center",
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 9,
+    paddingHorizontal: 16,
+    borderRadius: 22,
   },
   addButton: {
     minWidth: 64,
     alignItems: "center",
   },
   formButtonText: {
-    fontSize: 15,
+    fontSize: 17,
     fontWeight: "600",
   },
 });

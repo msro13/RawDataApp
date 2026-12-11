@@ -9,12 +9,13 @@ import { Linking, Platform, Pressable, Share, StyleSheet, Switch, Text, TextInpu
 import Constants from "expo-constants";
 import { MaterialIcons } from "@expo/vector-icons";
 
-import { HOME, SPACING } from "@/components/flightgame/theme";
+import { HOME, INK, SPACING } from "@/components/flightgame/theme";
 import { createStore } from "@/components/storage/store";
 import { flagsStore } from "@/components/tasksharing/stores";
-import { Card, SectionLabel } from "@/components/tester/Cards";
+import { Card, FieldLabel, SectionLabel } from "@/components/tester/Cards";
 import { seatLine } from "@/components/tester/profile";
 import { useTesterProfile } from "@/components/tester/store";
+import { PillButton, TextLink } from "@/components/ui/Ink";
 
 import {
   AREAS,
@@ -34,6 +35,9 @@ import {
 } from "./questions";
 
 const sentStore = createStore<SentFeedback[]>("feedback-sent.json", parseSent, [], serializeSent);
+
+// The web's switch has a teal thumb of its own.
+const WEB_THUMB = Platform.OS === "web" ? { activeThumbColor: HOME.text, thumbColor: HOME.text } : null;
 
 export default function FeedbackForm() {
   const profile = useTesterProfile();
@@ -78,9 +82,7 @@ export default function FeedbackForm() {
         <Text style={styles.thanksText}>
           Your answers are in Mail, ready to send. Every one is read, and they decide what comes next.
         </Text>
-        <Pressable onPress={() => setJustSent(false)} accessibilityRole="button" style={styles.again}>
-          <Text style={styles.againText}>Write another</Text>
-        </Pressable>
+        <TextLink title="Write another" onPress={() => setJustSent(false)} />
       </Card>
     );
   }
@@ -92,7 +94,7 @@ export default function FeedbackForm() {
         {sent.length > 0 ? ` You have sent ${sent.length} so far, thank you.` : ""}
       </Text>
 
-      <SectionLabel>How useful is it for your training?</SectionLabel>
+      <FieldLabel>How useful is it for your training?</FieldLabel>
       <Card style={styles.pad}>
         <View style={styles.stars} accessibilityRole="radiogroup" accessibilityLabel="How useful, 1 to 5">
           {[1, 2, 3, 4, 5].map((n) => (
@@ -104,19 +106,19 @@ export default function FeedbackForm() {
               accessibilityLabel={`${n} of 5`}
               accessibilityState={{ checked: f.rating === n }}
             >
-              <MaterialIcons name={f.rating !== null && n <= f.rating ? "star" : "star-border"} size={40} color={f.rating !== null && n <= f.rating ? HOME.orange : HOME.text3} />
+              <MaterialIcons name={f.rating !== null && n <= f.rating ? "star" : "star-border"} size={40} color={f.rating !== null && n <= f.rating ? HOME.text : HOME.text3} />
             </Pressable>
           ))}
         </View>
       </Card>
 
-      <SectionLabel>What should we improve first?</SectionLabel>
+      <FieldLabel>What should we improve first?</FieldLabel>
       <Chips options={AREAS} selected={f.improve} onToggle={(id) => toggle("improve", id)} />
 
-      <SectionLabel>What should we add next?</SectionLabel>
+      <FieldLabel>What should we add next?</FieldLabel>
       <Chips options={FEATURES} selected={f.features} onToggle={(id) => toggle("features", id)} />
 
-      <SectionLabel>What would you change in the screens?</SectionLabel>
+      <FieldLabel>What would you change in the screens?</FieldLabel>
       <TextInput
         value={f.screens}
         onChangeText={(screens) => set({ screens })}
@@ -128,13 +130,13 @@ export default function FeedbackForm() {
         accessibilityLabel="What would you change in the screens"
       />
 
-      <SectionLabel>How do you use it?</SectionLabel>
+      <FieldLabel>How do you use it?</FieldLabel>
       <Chips options={USAGE} selected={f.usage ? [f.usage] : []} onToggle={(id) => set({ usage: f.usage === id ? null : id })} />
 
-      <SectionLabel>Would you recommend it to a colleague?</SectionLabel>
+      <FieldLabel>Would you recommend it to a colleague?</FieldLabel>
       <Chips options={RECOMMEND} selected={f.recommend ? [f.recommend] : []} onToggle={(id) => set({ recommend: f.recommend === id ? null : id })} />
 
-      <SectionLabel>Anything else?</SectionLabel>
+      <FieldLabel>Anything else?</FieldLabel>
       <TextInput
         value={f.other}
         onChangeText={(other) => set({ other })}
@@ -180,19 +182,10 @@ export default function FeedbackForm() {
 
       <Card style={[styles.pad, styles.contact]}>
         <Text style={styles.contactText}>You may write back to me about this</Text>
-        <Switch value={f.contact} onValueChange={(contact) => set({ contact })} trackColor={{ true: HOME.green }} />
+        <Switch value={f.contact} onValueChange={(contact) => set({ contact })} trackColor={{ true: HOME.green }} {...WEB_THUMB} />
       </Card>
 
-      <Pressable
-        onPress={send}
-        disabled={!canSend}
-        accessibilityRole="button"
-        accessibilityState={{ disabled: !canSend }}
-        style={({ pressed }) => [styles.button, !canSend && styles.buttonOff, pressed && styles.buttonPressed]}
-      >
-        <MaterialIcons name="send" size={20} color={HOME.onAccent} />
-        <Text style={styles.buttonText}>Send feedback</Text>
-      </Pressable>
+      <PillButton title="Send feedback" onPress={send} disabled={!canSend} style={styles.send} />
       <Text style={styles.small}>Opens Mail with your answers, your username and the app version; nothing is sent until you tap Send there.</Text>
     </View>
   );
@@ -226,12 +219,12 @@ const styles = StyleSheet.create({
   },
   intro: {
     color: HOME.text2,
-    fontSize: 15,
-    lineHeight: 21,
+    fontSize: 17,
+    lineHeight: 23,
     marginTop: -SPACING.sm,
   },
   pad: {
-    padding: SPACING.lg,
+    padding: 20,
   },
   stars: {
     flexDirection: "row",
@@ -246,23 +239,21 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    minHeight: 38,
-    paddingHorizontal: 14,
-    borderRadius: 19,
-    backgroundColor: HOME.card,
-    borderWidth: 1,
-    borderColor: HOME.edge,
+    minHeight: 40,
+    paddingHorizontal: SPACING.lg,
+    borderRadius: 20,
+    backgroundColor: HOME.field,
   },
   chipOn: {
     backgroundColor: HOME.accent,
-    borderColor: HOME.accent,
   },
   chipPressed: {
-    backgroundColor: HOME.cardPressed,
+    backgroundColor: INK.raisedPressed,
   },
   chipText: {
     color: HOME.text,
-    fontSize: 15,
+    fontSize: 16,
+    fontWeight: "500",
   },
   chipTextOn: {
     color: HOME.onAccent,
@@ -270,14 +261,14 @@ const styles = StyleSheet.create({
   },
   text: {
     minHeight: 96,
-    padding: SPACING.lg,
-    paddingTop: SPACING.md,
+    padding: 20,
+    paddingTop: SPACING.lg,
     borderRadius: HOME.cardRadius,
     borderCurve: "continuous",
     backgroundColor: HOME.card,
     color: HOME.text,
-    fontSize: 16,
-    lineHeight: 21,
+    fontSize: 17,
+    lineHeight: 22,
     textAlignVertical: "top",
   },
   flag: {
@@ -297,20 +288,20 @@ const styles = StyleSheet.create({
   },
   flagAction: {
     color: HOME.text,
-    fontSize: 15,
-    fontWeight: "600",
+    fontSize: 17,
+    fontWeight: "500",
   },
   flagValue: {
-    color: HOME.accent,
+    color: HOME.text2,
     fontWeight: "500",
   },
   flagMeta: {
     color: HOME.text2,
-    fontSize: 13,
+    fontSize: 15,
   },
   flagNote: {
     color: HOME.text2,
-    fontSize: 13,
+    fontSize: 15,
     fontStyle: "italic",
   },
   flagRemove: {
@@ -329,34 +320,15 @@ const styles = StyleSheet.create({
   contactText: {
     flex: 1,
     color: HOME.text,
-    fontSize: 16,
-  },
-  button: {
-    flexDirection: "row",
-    gap: SPACING.sm,
-    minHeight: 56,
-    borderRadius: 28,
-    borderCurve: "continuous",
-    backgroundColor: HOME.accent,
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: SPACING.sm,
-  },
-  buttonOff: {
-    opacity: 0.35,
-  },
-  buttonPressed: {
-    backgroundColor: HOME.accentPressed,
-  },
-  buttonText: {
-    color: HOME.onAccent,
     fontSize: 17,
-    fontWeight: "700",
+  },
+  send: {
+    marginTop: SPACING.sm,
   },
   small: {
     color: HOME.text3,
-    fontSize: 12,
-    lineHeight: 16,
+    fontSize: 13,
+    lineHeight: 18,
     textAlign: "center",
   },
   thanks: {
@@ -366,22 +338,14 @@ const styles = StyleSheet.create({
   },
   thanksTitle: {
     color: HOME.text,
-    fontSize: 24,
+    fontSize: 30,
     fontWeight: "700",
+    letterSpacing: -0.4,
   },
   thanksText: {
     color: HOME.text2,
-    fontSize: 15,
-    lineHeight: 21,
-    textAlign: "center",
-  },
-  again: {
-    minHeight: 44,
-    justifyContent: "center",
-  },
-  againText: {
-    color: HOME.accent,
     fontSize: 17,
-    fontWeight: "600",
+    lineHeight: 23,
+    textAlign: "center",
   },
 });

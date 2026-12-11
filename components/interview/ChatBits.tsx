@@ -4,12 +4,13 @@
 // under each answer (a card of its own, its rim fine, the rating its only
 // colour), the closing verdict, and the fleet manager writing.
 import React, { useEffect, useState } from "react";
-import { Animated, Easing, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Animated, Easing, Pressable, StyleSheet, Text, View } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
 
 import { INK, SPACING } from "@/components/flightgame/theme";
 
 import { INTERVIEWER, RATING_INFO, VERDICT_INFO, type Feedback, type Overall, type Rating, type Verdict } from "./interview";
+import type { VoiceState } from "./useVoice";
 
 export const RATING_TINT: Record<Rating, string> = {
   strong: INK.strong,
@@ -29,22 +30,55 @@ export function InterviewerAvatar({ size = 32 }: { size?: number }) {
   );
 }
 
-export function InterviewerBubble({ text, named }: { text: string; named?: boolean }) {
+// `children`: what goes under the bubble (its play button), read apart from
+// the words by VoiceOver.
+export function InterviewerBubble({ text, named, children }: { text: string; named?: boolean; children?: React.ReactNode }) {
   return (
-    <View style={styles.left} accessible accessibilityLabel={`${INTERVIEWER.name}: ${text}`}>
-      <InterviewerAvatar />
-      <View style={styles.leftColumn}>
-        {named ? (
-          <Text style={styles.who}>
-            {INTERVIEWER.name} · {INTERVIEWER.role}
-          </Text>
-        ) : null}
-        <View style={[styles.bubble, styles.theirs]}>
-          <Text style={styles.theirText} selectable>
-            {text}
-          </Text>
+    <View style={styles.leftColumn}>
+      <View style={styles.left} accessible accessibilityLabel={`${INTERVIEWER.name}: ${text}`}>
+        <InterviewerAvatar />
+        <View style={styles.words}>
+          {named ? (
+            <Text style={styles.who}>
+              {INTERVIEWER.name} · {INTERVIEWER.role}
+            </Text>
+          ) : null}
+          <View style={[styles.bubble, styles.theirs]}>
+            <Text style={styles.theirText} selectable>
+              {text}
+            </Text>
+          </View>
         </View>
       </View>
+      {children}
+    </View>
+  );
+}
+
+// The fleet manager's message spoken (ElevenLabs): Listen, then Stop while
+// it loads or plays; why not, if it could not be.
+export function VoiceButton({ state, onPress }: { state: VoiceState; onPress: () => void }) {
+  const phase = state?.phase;
+  const on = phase === "loading" || phase === "speaking";
+  return (
+    <View style={styles.voice}>
+      <Pressable
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={on ? "Stop the voice" : "Listen to this message"}
+        accessibilityState={{ busy: phase === "loading" }}
+        hitSlop={6}
+        style={({ pressed }) => [styles.voiceButton, pressed && { backgroundColor: INK.raisedPressed }]}>
+        <View style={styles.voiceIcon}>
+          {phase === "loading" ? <ActivityIndicator size="small" color={INK.text} /> : <MaterialIcons name={on ? "stop" : "play-arrow"} size={20} color={INK.text} />}
+        </View>
+        <Text style={styles.voiceLabel}>{on ? "Stop" : "Listen"}</Text>
+      </Pressable>
+      {state?.phase === "failed" ? (
+        <Text style={styles.voiceError} accessibilityLiveRegion="polite">
+          {state.message}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -199,8 +233,42 @@ const styles = StyleSheet.create({
     maxWidth: "88%",
   },
   leftColumn: {
+    gap: SPACING.sm,
+  },
+  words: {
     flexShrink: 1,
     gap: 4,
+  },
+  voice: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: SPACING.md,
+    marginLeft: 32 + SPACING.sm, // under the bubble, past the avatar
+  },
+  voiceButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    minHeight: 36,
+    paddingLeft: 10,
+    paddingRight: 14,
+    borderRadius: 18,
+    backgroundColor: INK.raised,
+  },
+  voiceIcon: {
+    width: 20,
+    alignItems: "center",
+  },
+  voiceLabel: {
+    color: INK.text,
+    fontSize: 15,
+    fontWeight: "600",
+  },
+  voiceError: {
+    flex: 1,
+    color: INK.text2,
+    fontSize: 14,
+    lineHeight: 19,
   },
   who: {
     color: INK.text2,

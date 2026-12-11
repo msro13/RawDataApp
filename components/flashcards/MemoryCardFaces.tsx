@@ -8,16 +8,16 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
 import Animated, { FadeIn, FadeInDown, useReducedMotion } from "react-native-reanimated";
 
-import { HOME, SPACING, alpha } from "@/components/flightgame/theme";
+import { HOME, INK, SPACING } from "@/components/flightgame/theme";
 import { stepCount, type CardStep, type MemoryCard } from "@/data/memoryitems";
 
 import CardSurface from "./CardSurface";
-import { ACTOR_LABEL, glow, TONE } from "./look";
+import { ACTOR_LABEL, TONE } from "./look";
 
 export function MemoryCardFront({ card, onFlip, kicker }: { card: MemoryCard; onFlip: () => void; kicker?: string }) {
-  const { tint, icon } = TONE[card.tone];
+  const { icon } = TONE[card.tone];
   return (
-    <CardSurface tint={tint} style={styles.fill}>
+    <CardSurface style={styles.fill}>
       <Pressable
         style={styles.front}
         onPress={onFlip}
@@ -25,25 +25,26 @@ export function MemoryCardFront({ card, onFlip, kicker }: { card: MemoryCard; on
         accessibilityLabel={`${card.title}. Turn over for the items.`}
       >
         <View style={styles.frontTop}>
-          <Text style={styles.phase}>{kicker ?? card.phase.toUpperCase()}</Text>
-          <View style={[styles.stepsBadge, { borderColor: alpha(tint, 0.5) }]}>
+          <View style={styles.iconWell}>
+            <MaterialIcons name={icon} size={26} color={HOME.text} />
+          </View>
+          <Text style={styles.phase}>{kicker ?? card.phase}</Text>
+          <View style={styles.stepsBadge}>
             <Text style={styles.stepsBadgeText}>{stepCount(card)} items</Text>
           </View>
-        </View>
-        <View style={[styles.iconWell, { backgroundColor: alpha(tint, 0.24), borderColor: alpha(tint, 0.55), boxShadow: glow(tint) }]}>
-          <MaterialIcons name={icon} size={38} color={tint} />
         </View>
         <Text style={styles.title} adjustsFontSizeToFit numberOfLines={2}>
           {card.title}
         </Text>
         {card.subtitle ? <Text style={styles.subtitle}>{card.subtitle}</Text> : null}
 
-        <View style={styles.cues}>
+        {/* Scrolled where the card is short (an iPhone SE): the callout stays. */}
+        <ScrollView style={styles.cues} contentContainerStyle={styles.cuesContent} showsVerticalScrollIndicator={false}>
           {card.hear && card.hear.length > 0 ? (
             <Cue icon="hearing" label="You hear">
               <View style={styles.chips}>
                 {card.hear.map((h) => (
-                  <View key={h} style={[styles.auralChip, { backgroundColor: alpha(tint, 0.16), borderColor: alpha(tint, 0.42) }]}>
+                  <View key={h} style={styles.auralChip}>
                     <Text style={styles.auralText}>{`“${h}”`}</Text>
                   </View>
                 ))}
@@ -59,12 +60,12 @@ export function MemoryCardFront({ card, onFlip, kicker }: { card: MemoryCard; on
               ))}
             </Cue>
           ) : null}
-        </View>
+        </ScrollView>
 
         <View style={styles.frontFoot}>
           {card.callout ? (
             <View style={styles.callout}>
-              <Text style={styles.calloutLabel}>YOUR CALLOUT</Text>
+              <Text style={styles.calloutLabel}>Your callout</Text>
               <Text style={styles.calloutText}>{card.callout}</Text>
             </View>
           ) : null}
@@ -101,9 +102,8 @@ export function MemoryCardBack({
   test?: boolean;
   heading?: string;
 }) {
-  const { tint } = TONE[card.tone];
   return (
-    <CardSurface tint={tint} style={styles.fill}>
+    <CardSurface style={styles.fill}>
       <Pressable
         onPress={onFlip}
         disabled={!onFlip}
@@ -112,7 +112,7 @@ export function MemoryCardBack({
         accessibilityLabel={onFlip ? `${card.title}. Turn back to the front.` : undefined}
       >
         <View style={styles.backHeadWords}>
-          <Text style={[styles.backKicker, { color: tint }]}>{heading.toUpperCase()}</Text>
+          <Text style={styles.backKicker}>{heading}</Text>
           <Text style={styles.backTitle} numberOfLines={1} adjustsFontSizeToFit>
             {card.title}
           </Text>
@@ -134,14 +134,13 @@ export function MemoryCardBack({
 
 // The items, numbered on across the blocks; each block under its condition.
 export function ProcedureSteps({ card, test = false }: { card: MemoryCard; test?: boolean }) {
-  const { tint } = TONE[card.tone];
   const reduce = useReducedMotion();
   // Each block's first number: the steps count on across the blocks.
   const starts = card.blocks.map((_, bi) => card.blocks.slice(0, bi).reduce((a, b) => a + b.steps.length, 0));
   return (
     <View style={styles.blocks}>
       {card.caution ? (
-        <View style={[styles.caution, { borderColor: alpha(HOME.orange, 0.45), backgroundColor: alpha(HOME.orange, 0.1) }]}>
+        <View style={styles.caution}>
           <MaterialIcons name="priority-high" size={16} color={HOME.orange} />
           <Text style={styles.cautionText}>{card.caution}</Text>
         </View>
@@ -150,9 +149,9 @@ export function ProcedureSteps({ card, test = false }: { card: MemoryCard; test?
         <View key={bi} style={[styles.block, b.reference && styles.blockReference]}>
           {b.when || b.reference ? (
             <View style={styles.when}>
-              <View style={[styles.whenBar, { backgroundColor: b.reference ? HOME.text3 : tint }]} />
-              <Text style={[styles.whenText, { color: b.reference ? HOME.text2 : tint }]}>{(b.when ?? "").toUpperCase()}</Text>
-              {b.reference ? <Text style={styles.refTag}>QRH, NOT MEMORY</Text> : null}
+              <View style={[styles.whenBar, b.reference && styles.whenBarReference]} />
+              <Text style={[styles.whenText, b.reference && styles.whenTextReference]}>{b.when ?? ""}</Text>
+              {b.reference ? <Text style={styles.refTag}>QRH, not memory</Text> : null}
             </View>
           ) : null}
           {b.steps.map((s, si) => {
@@ -160,7 +159,7 @@ export function ProcedureSteps({ card, test = false }: { card: MemoryCard; test?
             return (
               <Animated.View key={`${bi}-${k}`} entering={reduce ? undefined : FadeInDown.delay(60 + k * 45).springify().damping(18)}>
                 {/* Keyed by the mode: Test hides every action again. */}
-                <Step key={test ? "test" : "learn"} n={k} step={s} tint={b.reference ? HOME.text2 : tint} test={test} />
+                <Step key={test ? "test" : "learn"} n={k} step={s} test={test} />
               </Animated.View>
             );
           })}
@@ -174,11 +173,11 @@ export function ProcedureSteps({ card, test = false }: { card: MemoryCard; test?
 // longer ones with the action under its item.
 const INLINE_CHARS = 24;
 
-function Step({ n, step, tint, test }: { n: number; step: CardStep; tint: string; test: boolean }) {
+function Step({ n, step, test }: { n: number; step: CardStep; test: boolean }) {
   const [shown, setShown] = useState(!test);
   const inline = step.item.length + step.action.length + (step.actor && step.actor !== "PF" ? 5 : 0) <= INLINE_CHARS;
   const action = shown ? (
-    <Animated.Text entering={test ? FadeIn.duration(220) : undefined} style={[styles.action, { color: tint }, !inline && styles.actionBelow]}>
+    <Animated.Text entering={test ? FadeIn.duration(220) : undefined} style={[styles.action, !inline && styles.actionBelow]}>
       {step.action}
     </Animated.Text>
   ) : (
@@ -187,14 +186,14 @@ function Step({ n, step, tint, test }: { n: number; step: CardStep; tint: string
       hitSlop={8}
       accessibilityRole="button"
       accessibilityLabel={`Reveal the action for ${step.item}`}
-      style={({ pressed }) => [styles.hidden, { borderColor: alpha(tint, 0.5) }, !inline && styles.actionBelow, pressed && styles.hiddenPressed]}
+      style={({ pressed }) => [styles.hidden, !inline && styles.actionBelow, pressed && styles.hiddenPressed]}
     >
-      <Text style={[styles.hiddenText, { color: tint }]}>Tap to reveal</Text>
+      <Text style={styles.hiddenText}>Tap to reveal</Text>
     </Pressable>
   );
   return (
     <View style={styles.step}>
-      <View style={[styles.number, { backgroundColor: alpha(tint, 0.2), borderColor: alpha(tint, 0.5) }]}>
+      <View style={styles.number}>
         <Text style={styles.numberText}>{n}</Text>
       </View>
       <View style={styles.stepBody}>
@@ -233,42 +232,40 @@ const styles = StyleSheet.create({
   frontTop: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
+    gap: SPACING.md,
   },
   phase: {
+    flex: 1,
     color: HOME.text2,
-    fontSize: 12,
-    fontWeight: "700",
-    letterSpacing: 1.4,
+    fontSize: 15,
+    fontWeight: "500",
   },
   stepsBadge: {
-    borderWidth: 1,
     borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    backgroundColor: "rgba(255, 255, 255, 0.06)",
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    backgroundColor: HOME.field,
   },
   stepsBadgeText: {
     color: HOME.text,
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: "600",
     fontVariant: ["tabular-nums"],
   },
   iconWell: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    borderWidth: 1,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     alignItems: "center",
     justifyContent: "center",
-    marginTop: SPACING.xl,
+    backgroundColor: HOME.field,
   },
   title: {
     color: HOME.text,
     fontSize: 34,
     lineHeight: 38,
-    fontWeight: "800",
-    letterSpacing: -0.5,
+    fontWeight: "700",
+    letterSpacing: -0.6,
     marginTop: SPACING.lg,
   },
   subtitle: {
@@ -278,7 +275,11 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   cues: {
+    flexGrow: 0,
+    flexShrink: 1,
     marginTop: SPACING.xl,
+  },
+  cuesContent: {
     gap: SPACING.lg,
   },
   cue: {
@@ -290,11 +291,9 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   cueLabel: {
-    color: HOME.text3,
-    fontSize: 12,
-    fontWeight: "700",
-    letterSpacing: 1,
-    textTransform: "uppercase",
+    color: HOME.text2,
+    fontSize: 15,
+    fontWeight: "500",
   },
   chips: {
     flexDirection: "row",
@@ -302,20 +301,20 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   auralChip: {
-    borderWidth: 1,
     borderRadius: 999,
-    paddingHorizontal: 11,
-    paddingVertical: 5,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    backgroundColor: HOME.field,
   },
   auralText: {
     color: HOME.text,
-    fontSize: 14,
-    fontWeight: "600",
+    fontSize: 15,
+    fontWeight: "500",
   },
   seeText: {
     color: HOME.text,
-    fontSize: 15,
-    lineHeight: 20,
+    fontSize: 16,
+    lineHeight: 22,
   },
   frontFoot: {
     marginTop: "auto",
@@ -323,24 +322,21 @@ const styles = StyleSheet.create({
     paddingTop: SPACING.lg,
   },
   callout: {
-    borderRadius: 18,
+    borderRadius: INK.insetRadius,
     borderCurve: "continuous",
-    backgroundColor: "rgba(255, 255, 255, 0.1)",
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.18)",
+    backgroundColor: HOME.field,
     paddingHorizontal: SPACING.lg,
     paddingVertical: SPACING.md,
   },
   calloutLabel: {
-    color: HOME.text3,
-    fontSize: 11,
-    fontWeight: "700",
-    letterSpacing: 1.2,
+    color: HOME.text2,
+    fontSize: 13,
+    fontWeight: "500",
   },
   calloutText: {
     color: HOME.text,
     fontSize: 20,
-    fontWeight: "800",
+    fontWeight: "700",
     marginTop: 2,
   },
   hint: {
@@ -366,14 +362,15 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   backKicker: {
-    fontSize: 12,
-    fontWeight: "700",
-    letterSpacing: 1.4,
+    color: HOME.text2,
+    fontSize: 15,
+    fontWeight: "500",
   },
   backTitle: {
     color: HOME.text,
     fontSize: 22,
-    fontWeight: "800",
+    fontWeight: "700",
+    letterSpacing: -0.3,
     marginTop: 2,
   },
   flipButton: {
@@ -382,9 +379,7 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "rgba(255, 255, 255, 0.12)",
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.18)",
+    backgroundColor: HOME.field,
   },
   backBody: {
     paddingHorizontal: SPACING.xl,
@@ -398,15 +393,16 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "flex-start",
     gap: 8,
-    borderWidth: 1,
     borderRadius: 14,
+    borderCurve: "continuous",
     padding: SPACING.md,
+    backgroundColor: HOME.field,
   },
   cautionText: {
     flex: 1,
     color: HOME.text,
-    fontSize: 14,
-    lineHeight: 19,
+    fontSize: 15,
+    lineHeight: 20,
   },
   block: {
     gap: 10,
@@ -421,20 +417,26 @@ const styles = StyleSheet.create({
   },
   whenBar: {
     width: 3,
-    height: 14,
+    height: 16,
     borderRadius: 2,
+    backgroundColor: HOME.text,
+  },
+  whenBarReference: {
+    backgroundColor: HOME.text3,
   },
   whenText: {
     flexShrink: 1,
-    fontSize: 12,
-    fontWeight: "700",
-    letterSpacing: 1,
+    color: HOME.text,
+    fontSize: 15,
+    fontWeight: "600",
+  },
+  whenTextReference: {
+    color: HOME.text2,
   },
   refTag: {
     color: HOME.text3,
-    fontSize: 10,
-    fontWeight: "700",
-    letterSpacing: 0.8,
+    fontSize: 12,
+    fontWeight: "500",
     marginLeft: "auto",
   },
   step: {
@@ -445,7 +447,7 @@ const styles = StyleSheet.create({
     width: 26,
     height: 26,
     borderRadius: 13,
-    borderWidth: 1,
+    backgroundColor: HOME.field,
     alignItems: "center",
     justifyContent: "center",
     marginTop: -2,
@@ -466,9 +468,9 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   item: {
-    color: HOME.text,
+    color: HOME.text2,
     fontSize: 15,
-    fontWeight: "700",
+    fontWeight: "600",
     flexShrink: 1,
   },
   dots: {
@@ -478,8 +480,9 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   action: {
+    color: HOME.text,
     fontSize: 15,
-    fontWeight: "800",
+    fontWeight: "700",
     letterSpacing: 0.2,
   },
   actionBelow: {
@@ -488,28 +491,29 @@ const styles = StyleSheet.create({
   hidden: {
     borderWidth: 1,
     borderStyle: "dashed",
-    borderRadius: 8,
-    paddingHorizontal: 8,
+    borderColor: HOME.text3,
+    borderRadius: 999,
+    paddingHorizontal: 10,
     paddingVertical: 2,
-    backgroundColor: "rgba(255, 255, 255, 0.06)",
   },
   hiddenPressed: {
     opacity: 0.6,
   },
   hiddenText: {
+    color: HOME.text,
     fontSize: 13,
-    fontWeight: "700",
+    fontWeight: "600",
   },
   actor: {
     borderRadius: 6,
     paddingHorizontal: 5,
     paddingVertical: 1,
-    backgroundColor: alpha(HOME.indigo, 0.22),
+    backgroundColor: HOME.fieldEdge,
   },
   actorText: {
-    color: HOME.indigo,
+    color: HOME.text,
     fontSize: 10,
-    fontWeight: "800",
+    fontWeight: "700",
     letterSpacing: 0.5,
   },
   note: {

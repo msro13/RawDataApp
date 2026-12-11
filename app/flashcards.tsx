@@ -1,6 +1,6 @@
 // The memory items as flashcards, a modal from Memory items (decided 8 Dec
 // 2026, the user: review a procedure before or after flying its drill, the
-// items in the right order, in the app's glass look). A deck of every
+// items in the right order). A deck of every
 // memory item (data/memoryitems.ts): the front what is heard and seen and
 // the callout, tapped over to the items; a swipe for the next. Learn shows
 // the actions; Test hides each until it is tapped. A card with a drill
@@ -14,11 +14,11 @@ import * as Haptics from "expo-haptics";
 
 import Deck from "@/components/flashcards/Deck";
 import FlipCard from "@/components/flashcards/FlipCard";
-import { CARD, pageBackdrop, TONE } from "@/components/flashcards/look";
+import { CARD } from "@/components/flashcards/look";
 import { MemoryCardBack, MemoryCardFront } from "@/components/flashcards/MemoryCardFaces";
-import { Glass, GlassButton } from "@/components/ios/Glass";
 import PageHead from "@/components/PageHead";
-import { HOME, SPACING } from "@/components/flightgame/theme";
+import { INK, SPACING } from "@/components/flightgame/theme";
+import { PillButton, RoundButton } from "@/components/ui/Ink";
 import { useHydrated } from "@/components/ui/useHydrated";
 import { cardDrills, MEMORY_CARDS } from "@/data/memoryitems";
 
@@ -42,7 +42,6 @@ export default function FlashcardsScreen() {
 
   const card = MEMORY_CARDS[index];
   const drills = cardDrills(card);
-  const tint = TONE[card.tone].tint;
 
   const go = useCallback((i: number) => {
     const t = Math.max(0, Math.min(MEMORY_CARDS.length - 1, i));
@@ -66,21 +65,22 @@ export default function FlashcardsScreen() {
   const onArea = (e: LayoutChangeEvent) => setArea({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height });
   const close = () => (router.canGoBack() ? router.back() : router.replace("/home"));
 
+  // An iOS modal sheet starts below the status bar (as InkScreen).
+  const top = Platform.OS === "ios" ? SPACING.sm : insets.top + SPACING.sm;
+
   return (
-    <View style={[styles.page, { experimental_backgroundImage: pageBackdrop(tint), paddingTop: insets.top + SPACING.sm }]}>
+    <View style={[styles.page, { paddingTop: top }]}>
       <PageHead title="Memory items flashcards" />
       {/* The bar: close, where in the deck, Learn or Test. */}
       <View style={styles.bar}>
-        <GlassButton onPress={close} radius={20} style={styles.round} accessibilityLabel="Close" hitSlop={6}>
-          {hydrated && <MaterialIcons name="close" size={22} color={HOME.text} />}
-        </GlassButton>
+        <View style={styles.round}>{hydrated && <RoundButton icon="close" label="Close" onPress={close} />}</View>
         <View style={styles.barTitle}>
           <Text style={styles.title}>Memory items</Text>
           <Text style={styles.count}>
             {index + 1} of {MEMORY_CARDS.length}
           </Text>
         </View>
-        <Glass radius={20} style={styles.segment}>
+        <View style={styles.segment}>
           {(["Learn", "Test"] as const).map((m) => {
             const on = (m === "Test") === test;
             return (
@@ -98,7 +98,7 @@ export default function FlashcardsScreen() {
               </Pressable>
             );
           })}
-        </Glass>
+        </View>
       </View>
 
       <View style={styles.area} onLayout={onArea}>
@@ -127,55 +127,66 @@ export default function FlashcardsScreen() {
       <View style={styles.dots}>
         {MEMORY_CARDS.map((c, i) => (
           <Pressable key={c.id} onPress={() => go(i)} hitSlop={5} accessibilityRole="button" accessibilityLabel={c.title}>
-            <View
-              style={[
-                styles.dot,
-                i === index && [styles.dotOn, { backgroundColor: TONE[c.tone].tint }],
-              ]}
-            />
+            <View style={[styles.dot, i === index && styles.dotOn]} />
           </Pressable>
         ))}
       </View>
 
       <View style={[styles.foot, { paddingBottom: insets.bottom + SPACING.md }]}>
-        <GlassButton onPress={() => go(index - 1)} disabled={index === 0} radius={26} style={styles.roundBig} accessibilityLabel="Previous card">
-          {hydrated && <MaterialIcons name="chevron-left" size={28} color={HOME.text} />}
-        </GlassButton>
+        <Arrow icon="chevron-left" label="Previous card" onPress={() => go(index - 1)} disabled={index === 0} hydrated={hydrated} />
         {drills.length > 0 ? (
-          <GlassButton
+          <PillButton
+            title="Practice"
             onPress={() => router.push({ pathname: "/flightgame/play", params: { mode: "drill", failure: drills[Math.floor(Math.random() * drills.length)] } })}
-            radius={26}
-            tint={tint}
-            style={styles.practice}
+            style={styles.action}
             accessibilityLabel={`Practice ${card.title} in the simulator`}
-          >
-            {hydrated && <MaterialIcons name="play-arrow" size={22} color={HOME.onAccent} />}
-            <Text style={styles.practiceText}>Practice</Text>
-          </GlassButton>
+          />
         ) : (
-          <GlassButton onPress={() => flip(index)} radius={26} style={styles.practice} accessibilityLabel="Turn the card over">
-            {hydrated && <MaterialIcons name="flip" size={20} color={HOME.text} />}
-            <Text style={[styles.practiceText, styles.flipText]}>{flipped[index] ? "Front" : "Items"}</Text>
-          </GlassButton>
+          <PillButton
+            dark
+            title={flipped[index] ? "Front" : "Items"}
+            onPress={() => flip(index)}
+            style={styles.action}
+            accessibilityLabel="Turn the card over"
+          />
         )}
-        <GlassButton
-          onPress={() => go(index + 1)}
-          disabled={index === MEMORY_CARDS.length - 1}
-          radius={26}
-          style={styles.roundBig}
-          accessibilityLabel="Next card"
-        >
-          {hydrated && <MaterialIcons name="chevron-right" size={28} color={HOME.text} />}
-        </GlassButton>
+        <Arrow icon="chevron-right" label="Next card" onPress={() => go(index + 1)} disabled={index === MEMORY_CARDS.length - 1} hydrated={hydrated} />
       </View>
     </View>
+  );
+}
+
+function Arrow({
+  icon,
+  label,
+  onPress,
+  disabled,
+  hydrated,
+}: {
+  icon: "chevron-left" | "chevron-right";
+  label: string;
+  onPress: () => void;
+  disabled: boolean;
+  hydrated: boolean;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      style={({ pressed }) => [styles.arrow, pressed && styles.arrowPressed, disabled && styles.arrowOff]}
+    >
+      {hydrated && <MaterialIcons name={icon} size={32} color={INK.text} />}
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   page: {
     flex: 1,
-    backgroundColor: HOME.backdrop,
+    backgroundColor: INK.bg,
   },
   bar: {
     flexDirection: "row",
@@ -184,44 +195,45 @@ const styles = StyleSheet.create({
     gap: SPACING.md,
   },
   round: {
-    width: 40,
-    height: 40,
-    alignItems: "center",
-    justifyContent: "center",
+    width: 46,
+    height: 46,
   },
   barTitle: {
     flex: 1,
   },
   title: {
-    color: HOME.text,
+    color: INK.text,
     fontSize: 17,
     fontWeight: "700",
   },
   count: {
-    color: HOME.text2,
+    color: INK.text2,
     fontSize: 13,
     fontVariant: ["tabular-nums"],
   },
   segment: {
     flexDirection: "row",
     padding: 3,
+    borderRadius: 23,
+    backgroundColor: INK.raised,
   },
   segmentItem: {
-    paddingHorizontal: 14,
-    height: 34,
-    borderRadius: 17,
+    paddingHorizontal: SPACING.lg,
+    height: 40,
+    borderRadius: 20,
     justifyContent: "center",
   },
   segmentOn: {
-    backgroundColor: "rgba(255, 255, 255, 0.2)",
+    backgroundColor: INK.button,
   },
   segmentText: {
-    color: HOME.text2,
-    fontSize: 14,
-    fontWeight: "600",
+    color: INK.text,
+    fontSize: 16,
+    fontWeight: "500",
   },
   segmentTextOn: {
-    color: HOME.text,
+    color: INK.onButton,
+    fontWeight: "600",
   },
   area: {
     flex: 1,
@@ -239,39 +251,37 @@ const styles = StyleSheet.create({
     width: 7,
     height: 7,
     borderRadius: 4,
-    backgroundColor: "rgba(255, 255, 255, 0.28)",
+    backgroundColor: INK.raisedPressed,
   },
   dotOn: {
     width: 22,
+    backgroundColor: INK.text,
   },
   foot: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-    gap: SPACING.lg,
-    paddingTop: SPACING.md,
-  },
-  roundBig: {
-    width: 52,
-    height: 52,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  practice: {
-    height: 52,
-    minWidth: 150,
+    gap: SPACING.md,
+    width: "100%",
+    maxWidth: CARD.maxWidth + 2 * SPACING.xl,
+    alignSelf: "center",
     paddingHorizontal: SPACING.xl,
-    flexDirection: "row",
+    paddingTop: SPACING.lg,
+  },
+  arrow: {
+    width: INK.pillHeight,
+    height: INK.pillHeight,
+    borderRadius: INK.pillHeight / 2,
     alignItems: "center",
     justifyContent: "center",
-    gap: 6,
+    backgroundColor: INK.raised,
   },
-  practiceText: {
-    color: HOME.onAccent,
-    fontSize: 17,
-    fontWeight: "700",
+  arrowPressed: {
+    backgroundColor: INK.raisedPressed,
   },
-  flipText: {
-    color: HOME.text,
+  arrowOff: {
+    opacity: 0.35,
+  },
+  action: {
+    flex: 1,
   },
 });

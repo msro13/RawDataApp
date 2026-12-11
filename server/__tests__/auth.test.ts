@@ -171,7 +171,7 @@ describe("the Worker", () => {
   it("reports its configuration without its secrets, and refuses to serve without a Clerk instance", async () => {
     const { raw } = sqlite();
     const health = await worker.fetch(req("GET", "/api/health"), env(raw, { CLERK_ISSUER: "" }));
-    assert.deepEqual(await health.json(), { ok: true, clerkIssuer: false, clerkSecret: false, interviewer: false });
+    assert.deepEqual(await health.json(), { ok: true, clerkIssuer: false, clerkSecret: false, interviewer: false, voice: false });
     assert.equal((await worker.fetch(req("GET", "/api/me"), env(raw, { CLERK_ISSUER: "" }))).status, 503);
     assert.equal((await worker.fetch(req("GET", "/api/nothing"), env(raw))).status, 404);
     assert.equal((await worker.fetch(req("GET", "/api/me"), env(raw))).status, 401);

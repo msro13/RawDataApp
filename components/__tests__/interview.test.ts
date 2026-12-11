@@ -9,6 +9,7 @@ import { describe, it } from "node:test";
 
 import {
   answerProblem,
+  canSpeak,
   currentQuestion,
   interviewAircraftOf,
   isFinished,
@@ -23,6 +24,7 @@ import {
   parseTurnReply,
   ratingsLine,
   ratingsOf,
+  voiceFileName,
   tileLine,
   withEntry,
   type InterviewEntry,
@@ -171,5 +173,21 @@ describe("the demo interview", () => {
     }
     assert.equal(nextStep(e), "over");
     assert.ok(overallOf(e));
+  });
+});
+
+describe("the fleet manager's voice", () => {
+  it("keeps each message's recording under its own name", () => {
+    const name = voiceFileName("Why command?");
+    assert.match(name, /^interview-voice-[0-9a-f]{16}\.mp3$/);
+    assert.equal(voiceFileName("Why command?"), name);
+    const others = ["Why command", "why command?", "", "Tell me about fuel."].map(voiceFileName);
+    assert.equal(new Set([name, ...others]).size, 5);
+  });
+
+  it("speaks what the server would take", () => {
+    assert.equal(canSpeak("Good morning."), true);
+    assert.equal(canSpeak("  "), false);
+    assert.equal(canSpeak("x".repeat(2001)), false);
   });
 });

@@ -6,18 +6,22 @@ import { StyleSheet, View, type LayoutChangeEvent } from "react-native";
 
 import { SPACING } from "@/components/flightgame/theme";
 
-import { CandidateBubble, FeedbackCard, InterviewerBubble, OverallCard, TypingBubble } from "./ChatBits";
-import { overallOf, type InterviewEntry } from "./interview";
+import { CandidateBubble, FeedbackCard, InterviewerBubble, OverallCard, TypingBubble, VoiceButton } from "./ChatBits";
+import { canSpeak, overallOf, type InterviewEntry } from "./interview";
+import type { Voice } from "./useVoice";
 
 // `onLatestLayout`: where the fleet manager's newest turn starts (its
 // feedback card, if it has one) in the column, for the chat to scroll to.
+// `voice`: the play button under each of the fleet manager's messages.
 export default function Conversation({
   entry,
+  voice,
   typing,
   openLatest,
   onLatestLayout,
 }: {
   entry: InterviewEntry;
+  voice: Voice;
   typing?: boolean;
   openLatest?: boolean;
   onLatestLayout?: (y: number) => void;
@@ -41,7 +45,9 @@ export default function Conversation({
             style={styles.column}
             onLayout={i === last && onLatestLayout ? (e: LayoutChangeEvent) => onLatestLayout(e.nativeEvent.layout.y) : undefined}>
             {t.feedback ? <FeedbackCard feedback={t.feedback} open={openLatest === true && i === latest} /> : null}
-            <InterviewerBubble text={t.message} named={i === 0} />
+            <InterviewerBubble text={t.message} named={i === 0}>
+              {canSpeak(t.message) ? <VoiceButton state={voice.state?.turn === i ? voice.state : null} onPress={() => voice.toggle(i, t.message)} /> : null}
+            </InterviewerBubble>
           </View>
         )
       )}

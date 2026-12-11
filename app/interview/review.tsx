@@ -3,10 +3,12 @@ import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useAccount } from "@/components/account/useAccount";
 import { INK, SPACING } from "@/components/flightgame/theme";
 import Conversation from "@/components/interview/Conversation";
 import { interviewById, removeInterview } from "@/components/interview/historyStore";
-import { InkScreen, RoundButton, TextLink } from "@/components/interview/Ink";
+import { useVoice } from "@/components/interview/useVoice";
+import { InkScreen, RoundButton, TextLink } from "@/components/ui/Ink";
 import { FOCUS_INFO, ratingsLine } from "@/components/interview/interview";
 
 const dateOf = (iso: string) => new Date(iso).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
@@ -18,9 +20,10 @@ const dateOf = (iso: string) => new Date(iso).toLocaleDateString(undefined, { we
 export default function InterviewReview() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { id, demo } = useLocalSearchParams<{ id?: string; demo?: string }>();
   const [entry] = useState(() => interviewById(id));
   const [confirm, setConfirm] = useState(false);
+  const voice = useVoice(useAccount().getToken, __DEV__ && demo === "1");
 
   return (
     <InkScreen left={<RoundButton icon="chevron-left" label="Back to your interviews" onPress={() => router.back()} />}>
@@ -33,13 +36,14 @@ export default function InterviewReview() {
             <Text style={styles.meta}>{`${dateOf(entry.at)} · ${entry.questions} questions`}</Text>
             <Text style={styles.meta}>{ratingsLine(entry)}</Text>
             <View style={styles.conversation}>
-              <Conversation entry={entry} />
+              <Conversation entry={entry} voice={voice} />
             </View>
             <TextLink
               title={confirm ? "Tap again to delete it from this device" : "Delete this interview"}
               tint={INK.weak}
               onPress={() => {
                 if (!confirm) return setConfirm(true);
+                voice.stop();
                 removeInterview(entry.id);
                 router.back();
               }}
