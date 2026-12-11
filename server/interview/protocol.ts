@@ -7,6 +7,9 @@
 export const INTERVIEW_PATH = "/api/interview/turn";
 // The fleet manager's words spoken (11 Dec 2026): { text } in, an MP3 out.
 export const VOICE_PATH = "/api/interview/voice";
+// A development build's key, in place of a sign-in (11 Dec 2026, the user:
+// to try the interview and its voice in the iOS simulator, signed out).
+export const GUEST_HEADER = "x-interview-guest";
 
 export const FOCUSES = ["mixed", "leadership", "technical", "scenarios"] as const;
 export type Focus = (typeof FOCUSES)[number];

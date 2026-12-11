@@ -11,11 +11,12 @@ import { before, describe, it } from "node:test";
 import { handleAuth } from "../auth/handlers";
 import type { Db } from "../db";
 import { BANK } from "../interview/bank";
-import { handleInterview, type InterviewConfig } from "../interview/handlers";
+import { GUEST_USER, handleInterview, type InterviewConfig } from "../interview/handlers";
 import { askInterviewer, INTERVIEW_MODEL } from "../interview/model";
 import { messagesOf, planOf, SYSTEM_PROMPT, turnJson, type PromptMessage } from "../interview/prompt";
 import {
   FOCUSES,
+  GUEST_HEADER,
   INTERVIEW_PATH,
   LENGTHS,
   maxAnswers,
@@ -282,6 +283,57 @@ describe("a turn of the interview", () => {
     assert.equal(closed.status, 503);
     const withKey = await worker.fetch(req("GET", "/api/health"), { ...env, ANTHROPIC_API_KEY: "sk-ant-x" });
     assert.equal(((await withKey.json()) as { interviewer: boolean }).interviewer, true);
+  });
+});
+
+// For now (11 Dec 2026): a development build, signed out, with the guest key.
+describe("a guest's interview", () => {
+  const KEY = "guest-key";
+  const asGuest = (path: string, body: unknown, key: string | null, session?: string) => {
+    const r = req("POST", path, session, body);
+    if (key !== null) r.headers.set(GUEST_HEADER, key);
+    return r;
+  };
+  const OPEN = { setup: SETUP, turns: [] };
+
+  it("is taken with the key, without asking Clerk, every guest one account", async () => {
+    const { db } = sqlite();
+    const model = fakeModel(() => opening);
+    const noClerk = (async () => assert.fail("Clerk was asked")) as unknown as typeof fetch;
+    const cfg = config({ ask: model.ask, guestKey: KEY, dailyTurns: 2, fetch: noClerk });
+    for (const status of [200, 200, 429]) assert.equal((await handleInterview(asGuest(INTERVIEW_PATH, OPEN, KEY), db, cfg))?.status, status);
+    assert.deepEqual({ ...(await db.first("SELECT clerk_user_id, email FROM accounts")) }, { clerk_user_id: GUEST_USER, email: null });
+  });
+
+  it("is refused without the key, with a wrong one, or where the Worker has none", async () => {
+    const { db } = sqlite();
+    const model = fakeModel(() => opening);
+    for (const path of [INTERVIEW_PATH, VOICE_PATH]) {
+      const body = path === VOICE_PATH ? { text: "Hello" } : OPEN;
+      const open = config({ ask: model.ask, voiceKey: "xi", guestKey: KEY });
+      for (const key of [null, "", "wrong"]) assert.equal((await handleInterview(asGuest(path, body, key), db, open))?.status, 401);
+      for (const guestKey of [undefined, ""]) {
+        for (const key of [KEY, ""]) assert.equal((await handleInterview(asGuest(path, body, key), db, { ...open, guestKey }))?.status, 401);
+      }
+      // A bad session is not let in by the key.
+      assert.equal((await handleInterview(asGuest(path, body, KEY, "not-a-token"), db, open))?.status, 401);
+    }
+    assert.equal(model.asked.length, 0);
+  });
+
+  it("is let in by the Worker's INTERVIEW_GUEST_KEY", async () => {
+    const env = { DB: d1Over(sqlite().raw), CLERK_ISSUER: ISSUER, ANTHROPIC_API_KEY: "sk-ant-x" };
+    // Past the door, a body that does not read is refused for itself.
+    assert.equal((await worker.fetch(asGuest(INTERVIEW_PATH, {}, KEY), env)).status, 401);
+    assert.equal((await worker.fetch(asGuest(INTERVIEW_PATH, {}, KEY), { ...env, INTERVIEW_GUEST_KEY: KEY })).status, 400);
+  });
+
+  it("hears the fleet manager", async () => {
+    const { db } = sqlite();
+    const voiceFetch = (async () => new Response(new Uint8Array([1, 2, 3]))) as unknown as typeof fetch;
+    const res = await handleInterview(asGuest(VOICE_PATH, { text: "Hello" }, KEY), db, config({ voiceKey: "xi", voiceFetch, guestKey: KEY }));
+    assert.equal(res?.status, 200);
+    assert.equal(res?.headers.get("content-type"), "audio/mpeg");
   });
 });
 

@@ -16,6 +16,12 @@
 // and of the characters spoken (interview_voice_usage, limited the same
 // way: INTERVIEW_DAILY_VOICE_CHARS, DAILY_VOICE_CHARS by default). The app
 // keeps each recording, so hearing one again asks nothing.
+//
+// For now (11 Dec 2026, the user: to try it in the simulator, signed out) a
+// request without a session is taken too if it carries the guest key
+// (GUEST_HEADER, the Worker's secret INTERVIEW_GUEST_KEY): every guest is
+// one account, GUEST_USER, with one pilot's daily limits between them.
+// Without that secret there are no guests.
 import type { Db } from "../db";
 import { AuthError, clerkUserOf } from "../auth/clerk";
 import { ensureAccount, type AuthConfig } from "../auth/handlers";
@@ -25,6 +31,7 @@ import { messagesOf, planOf } from "./prompt";
 import type { PromptMessage } from "./prompt";
 import {
   FOCUSES,
+  GUEST_HEADER,
   INTERVIEW_AIRCRAFT,
   INTERVIEW_PATH,
   LENGTHS,
@@ -58,7 +65,20 @@ export type InterviewConfig = AuthConfig & {
   voiceId?: string;
   dailyVoiceChars?: number;
   voiceFetch?: typeof fetch; // ElevenLabs' stand-in, in the tests
+  guestKey?: string; // INTERVIEW_GUEST_KEY: without it, signed-in pilots only
 };
+
+export const GUEST_USER = "guest"; // no Clerk user's ID: those begin with user_
+
+// Whose request it is: the signed-in pilot's, or the guests' with their key.
+// Returns how to find their account, made once the request has read well.
+async function pilotOf(request: Request, db: Db, cfg: InterviewConfig): Promise<() => ReturnType<typeof ensureAccount>> {
+  const guest = !!cfg.guestKey && !request.headers.has("authorization") && request.headers.get(GUEST_HEADER) === cfg.guestKey;
+  // Clerk knows no guest: without the secret key it is not asked.
+  if (guest) return () => ensureAccount(db, { ...cfg, secretKey: undefined }, GUEST_USER);
+  const userId = await clerkUserOf(request, cfg, cfg.now?.());
+  return () => ensureAccount(db, cfg, userId);
+}
 
 const oneOf = <T extends string>(v: unknown, values: readonly T[], field: string): T => {
   if (typeof v !== "string" || !values.includes(v as T)) throw new BadRequest(`${field} must be one of ${values.join(", ")}`);
@@ -159,13 +179,13 @@ const today = (now: Date) => now.toISOString().slice(0, 10);
 
 async function turn(request: Request, db: Db, cfg: InterviewConfig): Promise<Response> {
   if (!cfg.apiKey) return failure(503, "not_configured", "The interviewer is not open yet");
-  const userId = await clerkUserOf(request, cfg, cfg.now?.());
+  const accountOf = await pilotOf(request, db, cfg);
   const body = await readJson(request, MAX_BODY);
   const setup = setupOf(body.setup);
   const questions = planOf(setup).length;
   const turns = turnsOf(body.turns, setup, questions);
 
-  const account = await ensureAccount(db, cfg, userId);
+  const account = await accountOf();
   const day = today(cfg.now?.() ?? new Date());
   const limit = cfg.dailyTurns ?? DAILY_TURNS;
   // The turn is counted before the model is asked, so two at once cannot
@@ -209,9 +229,9 @@ async function turn(request: Request, db: Db, cfg: InterviewConfig): Promise<Res
 
 async function voice(request: Request, db: Db, cfg: InterviewConfig): Promise<Response> {
   if (!cfg.voiceKey) return failure(503, "voice_not_configured", "The voice is not set up yet");
-  const userId = await clerkUserOf(request, cfg, cfg.now?.());
+  const accountOf = await pilotOf(request, db, cfg);
   const words = text((await readJson(request)).text, "text", MAX_SPOKEN, true);
-  const account = await ensureAccount(db, cfg, userId);
+  const account = await accountOf();
   const day = today(cfg.now?.() ?? new Date());
   const limit = cfg.dailyVoiceChars ?? DAILY_VOICE_CHARS;
   // Counted before it is spoken and given back if that fails, as a turn is.

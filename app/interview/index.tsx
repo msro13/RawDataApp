@@ -7,7 +7,7 @@ import { MaterialIcons } from "@expo/vector-icons";
 import { useAccount } from "@/components/account/useAccount";
 import { INK, SPACING } from "@/components/flightgame/theme";
 import { VERDICT_TINT } from "@/components/interview/ChatBits";
-import { interviewAvailable } from "@/components/interview/api";
+import { guestsAllowed, interviewAvailable } from "@/components/interview/api";
 import { interviewStore, saveInterview } from "@/components/interview/historyStore";
 import { Chips, Footer, GlassLabel, InkScreen, PillButton, RoundButton, TextLink } from "@/components/ui/Ink";
 import {
@@ -42,7 +42,8 @@ const PICTURE = require("@/assets/images/home-backdrop.jpg");
 // generic airline), in the black-and-white look of the user's reference
 // screenshots (INK): a picture with glass labels, the headline, the
 // interview's focus, length and aircraft, the interviews kept, and Start
-// at the foot (signed in: the server spends the API key on testers only),
+// at the foot (signed in, the server spending the API key on testers only,
+// or a development build with the guest key, api.ts),
 // with one left half-way to carry on under it. `demo=1` in a development
 // build plays a scripted interview (demo.ts).
 export default function InterviewHome() {
@@ -65,7 +66,7 @@ export default function InterviewHome() {
   };
   const unfinished = [...kept].reverse().find((e) => nextStep(e) !== "over" && e.turns.length > 0) ?? null;
   const past = [...kept].reverse().filter((e) => e !== unfinished && e.turns.length > 0);
-  const canStart = demo || (account.signedIn && interviewAvailable());
+  const canStart = demo || ((account.signedIn || guestsAllowed) && interviewAvailable());
 
   return (
     <InkScreen left={<RoundButton icon="close" label="Close" onPress={() => router.back()} />}>

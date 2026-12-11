@@ -1,9 +1,10 @@
 // The interview's endpoint on our server (server/interview/handlers.ts):
 // the fleet manager's next turn for the interview so far, and their words
-// spoken, with Clerk's session token. In a development build on the web, `demo` plays a
+// spoken, with Clerk's session token; signed out, a development build may
+// go as a guest (GUEST_KEY). In a development build on the web, `demo` plays a
 // scripted interview instead (demo.ts), for the preview.
 import { API_URL } from "@/components/account/config";
-import { INTERVIEW_PATH, VOICE_PATH } from "@/server/interview/protocol";
+import { GUEST_HEADER, INTERVIEW_PATH, VOICE_PATH } from "@/server/interview/protocol";
 
 import { demoTurn } from "./demo";
 import { demoVoice } from "./demoVoice";
@@ -22,16 +23,22 @@ export class InterviewError extends Error {
 
 export const interviewAvailable = () => API_URL !== null;
 
-// One signed-in request to the interview; what is not a good answer throws.
+// For now (11 Dec 2026, the user: to try the interview in the iOS simulator
+// without signing in): the Worker's INTERVIEW_GUEST_KEY, kept in .env.local,
+// which git ignores. Development builds only: the key must never ship.
+const GUEST_KEY = __DEV__ ? (process.env.EXPO_PUBLIC_INTERVIEW_GUEST_KEY ?? "") : "";
+export const guestsAllowed = GUEST_KEY !== "";
+
+// One request to the interview, signed in or a guest's; what is not a good answer throws.
 async function post(path: string, body: unknown, getToken: GetToken): Promise<Response> {
   if (!API_URL) throw new InterviewError("The interviewer is not open yet.", "not_configured");
   const token = await getToken().catch(() => null);
-  if (!token) throw new InterviewError("Sign in to talk to the fleet manager.", "no_session");
+  if (!token && !guestsAllowed) throw new InterviewError("Sign in to talk to the fleet manager.", "no_session");
   let res: Response;
   try {
     res = await fetch(`${API_URL}${path}`, {
       method: "POST",
-      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+      headers: { ...(token ? { authorization: `Bearer ${token}` } : { [GUEST_HEADER]: GUEST_KEY }), "content-type": "application/json" },
       body: JSON.stringify(body),
     });
   } catch {
@@ -40,6 +47,7 @@ async function post(path: string, body: unknown, getToken: GetToken): Promise<Re
   if (res.ok) return res;
   const error = (await res.json().catch(() => null)) as Record<string, unknown> | null;
   const code = typeof error?.error === "string" ? error.error : `http_${res.status}`;
+  if (!token && code === "no_session") throw new InterviewError("The server does not know this build's guest key (INTERVIEW_GUEST_KEY).", code);
   if (code === "invalid_session" || code === "no_session") throw new InterviewError("Your sign-in could not be checked. Sign out and in again, in Profile.", code);
   const message = typeof error?.message === "string" && error.message ? error.message : `The server answered ${res.status}.`;
   throw new InterviewError(message, code);

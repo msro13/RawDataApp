@@ -13,7 +13,8 @@
 // secret, ELEVENLABS_API_KEY (11 Dec 2026), gives the fleet manager a voice;
 // without it the interview is in writing only. ELEVENLABS_VOICE_ID and
 // INTERVIEW_DAILY_VOICE_CHARS, vars, may change the voice and each pilot's
-// daily characters.
+// daily characters. INTERVIEW_GUEST_KEY (11 Dec 2026), a secret too, lets a
+// development build interview without signing in; delete it to end that.
 import { handleAuth, type AuthConfig } from "../auth/handlers";
 import { fromD1, type D1Like } from "../db";
 import { handleInterview } from "../interview/handlers";
@@ -28,6 +29,7 @@ export type Env = {
   ELEVENLABS_API_KEY?: string;
   ELEVENLABS_VOICE_ID?: string;
   INTERVIEW_DAILY_VOICE_CHARS?: string;
+  INTERVIEW_GUEST_KEY?: string;
 };
 
 const json = (status: number, body: unknown) =>
@@ -66,6 +68,7 @@ export default {
       voiceKey: env.ELEVENLABS_API_KEY || undefined,
       voiceId: env.ELEVENLABS_VOICE_ID || undefined,
       dailyVoiceChars: count(env.INTERVIEW_DAILY_VOICE_CHARS),
+      guestKey: env.INTERVIEW_GUEST_KEY || undefined,
     };
     return (
       (await handleRanking(request, db, cfg)) ??
