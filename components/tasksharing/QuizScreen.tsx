@@ -29,7 +29,8 @@ import { airlineChoices, flagStatus, NOTE_MAX, ROLE_CHOICE, type QuizFlag } from
 import { summarize } from "./history";
 import { quizItems } from "./procedures";
 import { flagIncorrect, quizMemoryStore, recordAnswer, recordQuiz, setAirlineRole, useHistory, useProcedures } from "./stores";
-import { alpha, HOME, MONO } from "@/components/flightgame/theme";
+import { alpha, HOME, INK, MONO } from "@/components/flightgame/theme";
+import { PillButton } from "@/components/ui/Ink";
 
 type QuizItem = ReturnType<typeof quizItems>[number];
 type Missed = { item: QuizItem; answer: CrewRole };
@@ -168,7 +169,7 @@ function QuizRun({ phaseId, pool }: { phaseId?: string; pool: QuizItem[] }) {
         <Text style={[styles.finishedTitle, { color: colors.text }]}>
           Quiz Complete!
         </Text>
-        <Text style={[styles.finishedScore, { color: colors.accent }]}>
+        <Text style={[styles.finishedScore, { color: colors.text }]}>
           {score.correct} / {score.correct + score.incorrect}
         </Text>
         <Text style={[styles.finishedPct, { color: colors.secondaryText }]}>
@@ -176,7 +177,7 @@ function QuizRun({ phaseId, pool }: { phaseId?: string; pool: QuizItem[] }) {
           {sofar && sofar.count > 1 ? ` · best ${sofar.bestPct}% over ${sofar.count} quizzes` : " · saved to your progress"}
           {withdrawn > 0 ? ` · ${withdrawn} flagged, not counted` : ""}
         </Text>
-        <View style={styles.finishedBar}>
+        <View style={[styles.finishedBar, { backgroundColor: colors.progressBg }]}>
           <View
             style={[
               styles.finishedBarFill,
@@ -189,8 +190,8 @@ function QuizRun({ phaseId, pool }: { phaseId?: string; pool: QuizItem[] }) {
         </View>
         {missed.length > 0 ? (
           <View style={styles.missedList}>
-            <Text style={[styles.missedTitle, { color: colors.secondaryText }]}>
-              {missed.length === 1 ? "THE ONE YOU MISSED COMES BACK NEXT QUIZ" : `THE ${missed.length} YOU MISSED COME BACK NEXT QUIZ`}
+            <Text style={[styles.missedTitle, { color: colors.text }]}>
+              {missed.length === 1 ? "The one you missed comes back next quiz" : `The ${missed.length} you missed come back next quiz`}
             </Text>
             {missed.map(({ item, answer }) => (
               <View key={item.id} style={[styles.missedRow, { backgroundColor: colors.card }]}>
@@ -203,7 +204,7 @@ function QuizRun({ phaseId, pool }: { phaseId?: string; pool: QuizItem[] }) {
                     {item.phaseName} · you said {answer}
                   </Text>
                 </View>
-                <Text style={[styles.missedRole, { color: colors.correctBtn }]} accessibilityLabel={`The answer is ${item.role}`}>
+                <Text style={[styles.missedRole, { color: colors.text }]} accessibilityLabel={`The answer is ${item.role}`}>
                   {item.role}
                 </Text>
               </View>
@@ -214,21 +215,8 @@ function QuizRun({ phaseId, pool }: { phaseId?: string; pool: QuizItem[] }) {
         )}
         {/* The next quiz, or back to Home (the user, 18 Nov 2026). */}
         <View style={styles.endButtons}>
-          <TouchableOpacity
-            style={[styles.restartBtn, styles.endButton, { backgroundColor: colors.card }]}
-            onPress={() => router.dismissTo("/home")}
-            accessibilityRole="button"
-            accessibilityLabel="Exit to Home"
-          >
-            <Text style={[styles.restartBtnText, { color: colors.text }]}>Exit</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.restartBtn, styles.endButton, { backgroundColor: colors.accent }]}
-            onPress={handleRestart}
-            accessibilityRole="button"
-          >
-            <Text style={styles.restartBtnText}>Next quiz</Text>
-          </TouchableOpacity>
+          <PillButton dark title="Exit" onPress={() => router.dismissTo("/home")} accessibilityLabel="Exit to Home" style={styles.endButton} />
+          <PillButton title="Next quiz" onPress={handleRestart} style={styles.endButton} />
         </View>
       </ScrollView>
     );
@@ -240,7 +228,7 @@ function QuizRun({ phaseId, pool }: { phaseId?: string; pool: QuizItem[] }) {
   return (
     <View style={[styles.container, { backgroundColor: colors.bg }]}>
       {/* Progress */}
-      <View style={[styles.header, { backgroundColor: colors.card }]}>
+      <View style={styles.header}>
         <View style={styles.headerInfo}>
           <Text style={[styles.questionCounter, { color: colors.secondaryText }]}>
             Question {currentIdx + 1} of {allItems.length}
@@ -273,7 +261,7 @@ function QuizRun({ phaseId, pool }: { phaseId?: string; pool: QuizItem[] }) {
             </Text>
             <View style={styles.phaseEnd}>
               {isReview && (
-                <Text style={[styles.reviewBadge, { color: colors.accent, backgroundColor: colors.reviewBg }]}>
+                <Text style={[styles.reviewBadge, { color: colors.text, backgroundColor: colors.optionBg }]}>
                   Missed before
                 </Text>
               )}
@@ -283,9 +271,9 @@ function QuizRun({ phaseId, pool }: { phaseId?: string; pool: QuizItem[] }) {
                 hitSlop={10}
                 accessibilityRole="button"
                 accessibilityLabel={flag ? "Flagged" : "Flag this question: possibly incorrect, or different in my airline"}
-                style={[styles.flagButton, { backgroundColor: flagStep ? colors.reviewBg : colors.optionBg }]}
+                style={[styles.flagButton, { backgroundColor: flagStep ? colors.accent : colors.optionBg }]}
               >
-                <MaterialIcons name={flag ? "flag" : "outlined-flag"} size={18} color={flag ? colors.conditionText : flagStep ? colors.accent : colors.secondaryText} />
+                <MaterialIcons name={flag ? "flag" : "outlined-flag"} size={22} color={flag ? colors.conditionText : flagStep ? HOME.onAccent : colors.text} />
               </TouchableOpacity>
             </View>
           </View>
@@ -331,17 +319,14 @@ function QuizRun({ phaseId, pool }: { phaseId?: string; pool: QuizItem[] }) {
 
               let btnBg = colors.optionBg;
               let btnBorder = colors.optionBorder;
-              let textColor = colors.text;
 
               if (showResult) {
                 if (isCorrect) {
                   btnBg = colors.correctBg;
                   btnBorder = colors.correctBtn;
-                  textColor = colors.correctBtn;
                 } else if (isSelected && !isCorrect) {
                   btnBg = colors.incorrectBg;
                   btnBorder = colors.incorrectBtn;
-                  textColor = colors.incorrectBtn;
                 }
               }
 
@@ -359,7 +344,7 @@ function QuizRun({ phaseId, pool }: { phaseId?: string; pool: QuizItem[] }) {
                   disabled={showResult || flag !== null}
                   activeOpacity={0.7}
                 >
-                  <Text style={[styles.optionText, { color: textColor }]}>
+                  <Text style={[styles.optionText, { color: colors.text }]}>
                     {option}
                   </Text>
                   <Text
@@ -373,6 +358,9 @@ function QuizRun({ phaseId, pool }: { phaseId?: string; pool: QuizItem[] }) {
                           ? "Pilot Flying"
                           : "Pilot Monitoring"}
                   </Text>
+                  {showResult && (isCorrect || isSelected) && (
+                    <MaterialIcons name={isCorrect ? "check-circle" : "cancel"} size={26} color={isCorrect ? colors.correctBtn : colors.incorrectBtn} />
+                  )}
                 </TouchableOpacity>
               );
             })}
@@ -380,14 +368,14 @@ function QuizRun({ phaseId, pool }: { phaseId?: string; pool: QuizItem[] }) {
 
           {/* The flag's choices */}
           {flagStep && !flag && (
-            <View style={[styles.flagPanel, { borderColor: colors.optionBorder }]}>
+            <View style={[styles.flagPanel, { borderColor: HOME.edge }]}>
               {flagStep === "menu" && (
                 <>
                   <Text style={[styles.flagTitle, { color: colors.text }]}>Flag this question</Text>
                   <Text style={[styles.flagLead, { color: colors.secondaryText }]}>It won&apos;t count in this quiz.</Text>
                   <View style={styles.flagChoices}>
-                    <FlagChoice label="Possibly incorrect" colors={colors} onPress={() => setFlagStep("note")} />
-                    <FlagChoice label="Different in my airline" colors={colors} onPress={() => setFlagStep("role")} />
+                    <FlagChoice label="Possibly incorrect" onPress={() => setFlagStep("note")} />
+                    <FlagChoice label="Different in my airline" onPress={() => setFlagStep("role")} />
                   </View>
                 </>
               )}
@@ -404,14 +392,13 @@ function QuizRun({ phaseId, pool }: { phaseId?: string; pool: QuizItem[] }) {
                     placeholderTextColor={colors.secondaryText}
                     multiline
                     maxLength={NOTE_MAX}
-                    style={[styles.flagNote, { color: colors.text, backgroundColor: colors.optionBg, borderColor: colors.optionBorder }]}
+                    style={[styles.flagNote, { color: colors.text, backgroundColor: colors.optionBg }]}
                     accessibilityLabel="What looks wrong"
                   />
                   <View style={styles.flagChoices}>
                     <FlagChoice
                       label="Flag it"
                       strong
-                      colors={colors}
                       onPress={() => {
                         flagIncorrect(currentItem, note);
                         withdraw({ kind: "incorrect" });
@@ -431,7 +418,6 @@ function QuizRun({ phaseId, pool }: { phaseId?: string; pool: QuizItem[] }) {
                         <FlagChoice
                           key={r}
                           label={ROLE_CHOICE[r]}
-                          colors={colors}
                           onPress={() => {
                             setAirlineRole(currentItem, r);
                             withdraw({ kind: "airline", role: r });
@@ -442,7 +428,7 @@ function QuizRun({ phaseId, pool }: { phaseId?: string; pool: QuizItem[] }) {
                 </>
               )}
               <TouchableOpacity onPress={() => setFlagStep(null)} accessibilityRole="button" style={styles.flagCancel}>
-                <Text style={[styles.flagCancelText, { color: colors.accent }]}>Cancel</Text>
+                <Text style={[styles.flagCancelText, { color: colors.secondaryText }]}>Cancel</Text>
               </TouchableOpacity>
             </View>
           )}
@@ -450,30 +436,14 @@ function QuizRun({ phaseId, pool }: { phaseId?: string; pool: QuizItem[] }) {
           {/* Result feedback */}
           {(showResult || flag) && (
             <View style={styles.resultContainer}>
-              <Text
-                style={[
-                  styles.resultText,
-                  {
-                    color: flag
-                      ? colors.secondaryText
-                      : selectedAnswer === currentItem.role
-                        ? colors.correctBtn
-                        : colors.incorrectBtn,
-                  },
-                ]}
-              >
+              <Text style={[styles.resultText, { color: flag ? colors.secondaryText : colors.text }]}>
                 {flag
                   ? flagStatus(flag)
                   : selectedAnswer === currentItem.role
                     ? "Correct!"
                     : `Incorrect — the answer is ${currentItem.role}`}
               </Text>
-              <TouchableOpacity
-                style={[styles.nextBtn, { backgroundColor: colors.accent }]}
-                onPress={handleNext}
-              >
-                <Text style={styles.nextBtnText}>{currentIdx === allItems.length - 1 ? "Finish Quiz" : "Next Question"}</Text>
-              </TouchableOpacity>
+              <PillButton title={currentIdx === allItems.length - 1 ? "Finish quiz" : "Next question"} onPress={handleNext} />
             </View>
           )}
         </View>
@@ -482,32 +452,9 @@ function QuizRun({ phaseId, pool }: { phaseId?: string; pool: QuizItem[] }) {
   );
 }
 
-// One of the flag's choices: a full-width button, the last step's in the
-// accent colour.
-function FlagChoice({
-  label,
-  strong,
-  colors,
-  onPress,
-}: {
-  label: string;
-  strong?: boolean;
-  colors: typeof darkColors;
-  onPress: () => void;
-}) {
-  return (
-    <TouchableOpacity
-      onPress={onPress}
-      accessibilityRole="button"
-      activeOpacity={0.7}
-      style={[
-        styles.flagChoice,
-        strong ? { backgroundColor: colors.accent, borderColor: colors.accent } : { backgroundColor: colors.optionBg, borderColor: colors.optionBorder },
-      ]}
-    >
-      <Text style={[styles.flagChoiceText, { color: strong ? HOME.onAccent : colors.text }]}>{label}</Text>
-    </TouchableOpacity>
-  );
+// One of the flag's choices: a full-width pill, the last step's in white.
+function FlagChoice({ label, strong, onPress }: { label: string; strong?: boolean; onPress: () => void }) {
+  return <PillButton small dark={!strong} title={label} onPress={onPress} />;
 }
 
 const lightColors = {
@@ -526,26 +473,24 @@ const lightColors = {
   progressBg: "#e0e0e0",
   conditionBg: "#fff3cd",
   conditionText: "#856404",
-  reviewBg: "rgba(0, 122, 255, 0.12)",
 };
 
 const darkColors: typeof lightColors = {
   bg: HOME.backdrop,
-  card: HOME.sheet,
+  card: HOME.card,
   text: HOME.text,
   secondaryText: HOME.text2,
   accent: HOME.accent,
-  valueText: HOME.accent,
-  correctBg: alpha(HOME.green, 0.2),
-  incorrectBg: alpha(HOME.red, 0.2),
+  valueText: HOME.text2,
+  correctBg: alpha(HOME.green, 0.15),
+  incorrectBg: alpha(HOME.red, 0.15),
   correctBtn: HOME.green,
   incorrectBtn: HOME.red,
-  optionBg: HOME.card,
-  optionBorder: HOME.fieldEdge,
-  progressBg: HOME.field,
-  conditionBg: alpha(HOME.orange, 0.16),
+  optionBg: HOME.field,
+  optionBorder: "transparent",
+  progressBg: HOME.fieldEdge,
+  conditionBg: alpha(HOME.orange, 0.14),
   conditionText: HOME.orange,
-  reviewBg: alpha(HOME.accent, 0.2),
 };
 
 const styles = StyleSheet.create({
@@ -555,42 +500,52 @@ const styles = StyleSheet.create({
   centered: {
     alignItems: "center",
     justifyContent: "center",
-    padding: 32,
+    paddingHorizontal: INK.margin,
+    paddingVertical: 32,
   },
   header: {
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    width: "100%",
+    maxWidth: 680,
+    alignSelf: "center",
+    paddingHorizontal: 24,
+    paddingTop: 16,
+    paddingBottom: 12,
   },
   headerInfo: {
     flexDirection: "row",
     justifyContent: "space-between",
-    marginBottom: 8,
+    marginBottom: 10,
   },
   questionCounter: {
-    fontSize: 13,
-    fontWeight: "500",
+    fontSize: 15,
   },
   scoreText: {
-    fontSize: 13,
+    fontSize: 15,
     fontWeight: "600",
+    fontVariant: ["tabular-nums"],
   },
   progressTrack: {
-    height: 4,
-    borderRadius: 2,
+    height: 6,
+    borderRadius: 3,
     overflow: "hidden",
   },
   progressFill: {
     height: "100%",
-    borderRadius: 2,
+    borderRadius: 3,
   },
   cardContainer: {
     flexGrow: 1,
     justifyContent: "center",
-    paddingHorizontal: 16,
+    width: "100%",
+    maxWidth: 680,
+    alignSelf: "center",
+    paddingHorizontal: INK.margin,
+    paddingTop: 8,
     paddingBottom: 40,
   },
   questionCard: {
-    borderRadius: 16,
+    borderRadius: INK.cardRadius,
+    borderCurve: "continuous",
     padding: 24,
   },
   phaseRow: {
@@ -598,14 +553,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     gap: 8,
-    marginBottom: 12,
+    marginBottom: 16,
   },
   phaseLabel: {
     flexShrink: 1,
-    fontSize: 13,
-    fontWeight: "600",
-    textTransform: "uppercase",
-    letterSpacing: 0.5,
+    fontSize: 17,
   },
   phaseEnd: {
     flexDirection: "row",
@@ -613,49 +565,37 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   flagButton: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: "center",
     justifyContent: "center",
   },
   flagPanel: {
-    marginTop: 20,
-    paddingTop: 16,
+    marginTop: 24,
+    paddingTop: 20,
     borderTopWidth: StyleSheet.hairlineWidth,
     gap: 8,
   },
   flagTitle: {
-    fontSize: 17,
-    fontWeight: "600",
+    fontSize: 22,
+    fontWeight: "700",
+    letterSpacing: -0.3,
   },
   flagLead: {
-    fontSize: 14,
-    lineHeight: 19,
+    fontSize: 15,
+    lineHeight: 20,
   },
   flagChoices: {
-    gap: 8,
-    marginTop: 4,
-  },
-  flagChoice: {
-    minHeight: 46,
-    paddingHorizontal: 16,
-    borderRadius: 12,
-    borderWidth: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  flagChoiceText: {
-    fontSize: 16,
-    fontWeight: "600",
+    gap: 10,
+    marginTop: 8,
   },
   flagNote: {
-    minHeight: 72,
+    minHeight: 96,
     marginTop: 4,
-    padding: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-    fontSize: 16,
+    padding: 16,
+    borderRadius: INK.insetRadius,
+    fontSize: 17,
     textAlignVertical: "top",
   },
   flagCancel: {
@@ -665,42 +605,40 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   flagCancelText: {
-    fontSize: 16,
-    fontWeight: "600",
+    fontSize: 17,
   },
   reviewBadge: {
-    fontSize: 12,
-    fontWeight: "700",
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
+    fontSize: 14,
+    fontWeight: "600",
+    lineHeight: 32,
+    paddingHorizontal: 12,
+    borderRadius: 16,
     overflow: "hidden",
   },
   questionAction: {
-    fontSize: 22,
+    fontSize: 26,
     fontWeight: "700",
     fontFamily: MONO,
     marginBottom: 4,
   },
   questionValue: {
-    fontSize: 18,
-    fontWeight: "600",
+    fontSize: 19,
     marginBottom: 8,
   },
   conditionBadge: {
     alignSelf: "flex-start",
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 14,
     marginBottom: 8,
   },
   conditionText: {
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: "600",
   },
   questionPrompt: {
-    fontSize: 15,
-    marginTop: 16,
+    fontSize: 17,
+    marginTop: 20,
     marginBottom: 16,
   },
   answerButtons: {
@@ -709,64 +647,58 @@ const styles = StyleSheet.create({
   optionBtn: {
     flexDirection: "row",
     alignItems: "center",
-    padding: 16,
-    borderRadius: 12,
+    height: 64,
+    paddingHorizontal: 24,
+    borderRadius: 32,
     borderWidth: 2,
     gap: 12,
   },
   optionText: {
-    fontSize: 20,
+    fontSize: 19,
     fontWeight: "700",
-    width: 44,
+    width: 48,
   },
   optionDesc: {
-    fontSize: 15,
+    fontSize: 17,
     flex: 1,
   },
   resultContainer: {
-    marginTop: 20,
-    alignItems: "center",
+    marginTop: 24,
+    gap: 16,
   },
   resultText: {
-    fontSize: 17,
+    fontSize: 19,
     fontWeight: "600",
-    marginBottom: 16,
-  },
-  nextBtn: {
-    paddingHorizontal: 32,
-    paddingVertical: 12,
-    borderRadius: 10,
-  },
-  nextBtnText: {
-    color: HOME.onAccent,
-    fontSize: 16,
-    fontWeight: "600",
+    textAlign: "center",
   },
   finishedTitle: {
-    fontSize: 28,
+    fontSize: 34,
     fontWeight: "700",
-    marginBottom: 8,
+    letterSpacing: -0.6,
+    textAlign: "center",
   },
   finishedScore: {
-    fontSize: 48,
-    fontWeight: "800",
-    marginBottom: 4,
+    fontSize: 72,
+    fontWeight: "700",
+    letterSpacing: -2,
+    fontVariant: ["tabular-nums"],
   },
   finishedPct: {
-    fontSize: 18,
+    fontSize: 17,
+    lineHeight: 24,
+    textAlign: "center",
     marginBottom: 24,
   },
   finishedBar: {
     width: "100%",
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: "#e0e0e0",
+    height: 6,
+    borderRadius: 3,
     overflow: "hidden",
     marginBottom: 32,
   },
   finishedBarFill: {
     height: "100%",
-    borderRadius: 4,
+    borderRadius: 3,
   },
   finishedScroll: {
     flexGrow: 1,
@@ -776,40 +708,41 @@ const styles = StyleSheet.create({
   },
   missedList: {
     alignSelf: "stretch",
-    gap: 8,
+    gap: 10,
     marginBottom: 28,
   },
   missedTitle: {
-    fontSize: 12,
+    fontSize: 17,
     fontWeight: "600",
-    letterSpacing: 0.5,
     marginBottom: 2,
   },
   missedRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 12,
+    paddingHorizontal: 20,
+    paddingVertical: 14,
+    borderRadius: INK.insetRadius,
+    borderCurve: "continuous",
   },
   missedText: {
     flex: 1,
     gap: 2,
   },
   missedAction: {
-    fontSize: 15,
-    fontWeight: "700",
+    fontSize: 17,
+    fontWeight: "500",
   },
   missedPhase: {
-    fontSize: 13,
+    fontSize: 15,
+    lineHeight: 20,
   },
   missedRole: {
-    fontSize: 17,
-    fontWeight: "800",
+    fontSize: 19,
+    fontWeight: "700",
   },
   allRight: {
-    fontSize: 15,
+    fontSize: 17,
     textAlign: "center",
     marginBottom: 28,
   },
@@ -820,16 +753,5 @@ const styles = StyleSheet.create({
   },
   endButton: {
     flex: 1,
-    alignItems: "center",
-  },
-  restartBtn: {
-    paddingHorizontal: 32,
-    paddingVertical: 14,
-    borderRadius: 12,
-  },
-  restartBtnText: {
-    color: HOME.onAccent,
-    fontSize: 17,
-    fontWeight: "600",
   },
 });

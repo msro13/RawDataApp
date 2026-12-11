@@ -1,16 +1,16 @@
 // The approach's debrief on screen (sim/game/approach.ts makes it): the
-// headline and its line, then each section's rows with a dot for how each
-// went, and the limits they are judged on. Over the cockpit when an
+// headline, a dot beside it for how it went, and its line, then each
+// section's rows with a dot each, and the limits they are judged on. Over the cockpit when an
 // approach ends (DebriefOverlay, with Fly it again and Exit), and as a
 // page from the Approach tab's log (app/debrief.tsx).
 import React, { useEffect } from "react";
-import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { AccessibilityInfo, ScrollView, StyleSheet, Text, View } from "react-native";
 
-import { HOME, SPACING, VERDICT_TINT } from "@/components/flightgame/theme";
+import { HOME, INK, SPACING, VERDICT_TINT } from "@/components/flightgame/theme";
+import { Dot, PillButton } from "@/components/ui/Ink";
 import type { Debrief, Tone } from "@/sim/game/approach";
 
 export const TONE_COLOUR: Record<Tone, string> = VERDICT_TINT;
-const HEADLINE_COLOUR: Record<Tone, string> = { ...TONE_COLOUR, info: HOME.text };
 
 // The limits the rows are judged on, in one line under them.
 export const LIMITS_NOTE =
@@ -24,13 +24,16 @@ export function DebriefBody({ debrief, kicker = "Approach debrief", setup }: { d
     <>
       <Text style={styles.kicker}>{kicker}</Text>
       {setup ? <Text style={styles.setup}>{setup}</Text> : null}
-      <Text style={[styles.headline, { color: HEADLINE_COLOUR[debrief.tone] }]} accessibilityRole="header">
-        {debrief.headline}
-      </Text>
+      <View style={styles.headlineRow}>
+        {debrief.tone === "info" ? null : <Dot color={TONE_COLOUR[debrief.tone]} size={14} />}
+        <Text style={styles.headline} accessibilityRole="header">
+          {debrief.headline}
+        </Text>
+      </View>
       <Text style={styles.line}>{debrief.line}</Text>
       {debrief.sections.map((s) => (
         <View key={s.title} style={styles.section}>
-          <Text style={styles.sectionTitle}>{s.title.toUpperCase()}</Text>
+          <Text style={styles.sectionTitle}>{s.title}</Text>
           <View style={styles.rows}>
             {s.rows.map((r, k) => (
               <View
@@ -39,7 +42,7 @@ export function DebriefBody({ debrief, kicker = "Approach debrief", setup }: { d
                 accessible
                 accessibilityLabel={`${r.label}: ${r.value}. ${TONE_WORD[r.tone]}`}
               >
-                <View style={[styles.dot, { backgroundColor: TONE_COLOUR[r.tone] }]} />
+                <Dot color={TONE_COLOUR[r.tone]} />
                 <Text style={styles.label} numberOfLines={1}>
                   {r.label}
                 </Text>
@@ -71,27 +74,11 @@ export function DebriefOverlay({ debrief, onAgain, onExit }: { debrief: Debrief;
           <DebriefBody debrief={debrief} />
         </ScrollView>
         <View style={styles.buttons}>
-          <DebriefButton label="Exit" onPress={onExit} />
-          <DebriefButton label="Fly it again" onPress={onAgain} primary />
+          <PillButton small dark title="Exit" onPress={onExit} style={styles.button} />
+          <PillButton small title="Fly it again" onPress={onAgain} style={styles.button} />
         </View>
       </View>
     </View>
-  );
-}
-
-export function DebriefButton({ label, onPress, primary }: { label: string; onPress: () => void; primary?: boolean }) {
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      style={({ pressed }) => [
-        styles.button,
-        primary ? styles.primary : styles.secondary,
-        pressed && (primary ? styles.primaryPressed : styles.secondaryPressed),
-      ]}
-    >
-      <Text style={[styles.buttonText, !primary && styles.buttonTextSecondary]}>{label}</Text>
-    </Pressable>
   );
 }
 
@@ -119,15 +106,12 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   body: {
-    padding: SPACING.lg,
-    paddingBottom: SPACING.sm,
+    padding: 20,
   },
   kicker: {
     color: HOME.text2,
-    fontSize: 13,
-    fontWeight: "600",
-    textTransform: "uppercase",
-    letterSpacing: 1,
+    fontSize: 15,
+    fontWeight: "500",
   },
   setup: {
     color: HOME.text2,
@@ -135,104 +119,79 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     marginTop: SPACING.xs,
   },
-  headline: {
-    fontSize: 28,
-    fontWeight: "800",
+  headlineRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: SPACING.md,
     marginTop: SPACING.sm,
   },
-  line: {
+  headline: {
+    flexShrink: 1,
     color: HOME.text,
+    fontSize: 30,
+    lineHeight: 34,
+    fontWeight: "700",
+    letterSpacing: -0.4,
+  },
+  line: {
+    color: HOME.text2,
     fontSize: 17,
-    lineHeight: 22,
-    marginTop: 2,
+    lineHeight: 23,
+    marginTop: SPACING.xs,
   },
   section: {
-    marginTop: SPACING.lg,
+    marginTop: SPACING.xl,
   },
   sectionTitle: {
-    color: HOME.text2,
-    fontSize: 12,
+    color: HOME.text,
+    fontSize: 17,
     fontWeight: "600",
-    letterSpacing: 0.6,
-    marginBottom: SPACING.xs + 2,
-    marginLeft: SPACING.xs,
+    marginBottom: SPACING.sm,
   },
   rows: {
     backgroundColor: HOME.card,
-    borderRadius: 14,
+    borderRadius: INK.insetRadius,
     borderCurve: "continuous",
-    paddingHorizontal: SPACING.md,
+    paddingHorizontal: SPACING.lg,
   },
   row: {
     flexDirection: "row",
     alignItems: "center",
-    minHeight: 40,
+    minHeight: 46,
     paddingVertical: 8,
-    gap: 10,
+    gap: SPACING.md,
   },
   rowEdge: {
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: HOME.edge,
   },
-  dot: {
-    width: 9,
-    height: 9,
-    borderRadius: 4.5,
-  },
   label: {
     color: HOME.text,
-    fontSize: 15,
+    fontSize: 16,
     flexShrink: 0,
     maxWidth: "50%",
   },
   value: {
     flex: 1,
     color: HOME.text2,
-    fontSize: 15,
+    fontSize: 16,
     textAlign: "right",
     fontVariant: ["tabular-nums"],
   },
   note: {
-    color: HOME.text2,
-    fontSize: 12,
-    lineHeight: 16,
+    color: HOME.text3,
+    fontSize: 13,
+    lineHeight: 18,
     marginTop: SPACING.md,
-    marginHorizontal: SPACING.xs,
   },
   buttons: {
     flexDirection: "row",
     gap: SPACING.sm,
     padding: SPACING.lg,
-    paddingTop: SPACING.sm,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: HOME.edge,
   },
   button: {
     flex: 1,
-    height: 48,
-    borderRadius: 24,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  secondary: {
-    backgroundColor: HOME.field,
-  },
-  secondaryPressed: {
-    opacity: 0.7, // HOME has no grey lighter than the button's own
-  },
-  primary: {
-    backgroundColor: HOME.accent,
-  },
-  primaryPressed: {
-    backgroundColor: HOME.accentPressed,
-  },
-  // On the accent, dark; on the secondary button's dark field, white.
-  buttonTextSecondary: {
-    color: HOME.text,
-  },
-  buttonText: {
-    color: HOME.onAccent,
-    fontSize: 17,
-    fontWeight: "600",
   },
 });

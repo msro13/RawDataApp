@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { INK, SPACING } from "@/components/flightgame/theme";
 import Conversation from "@/components/interview/Conversation";
 import { interviewById, removeInterview } from "@/components/interview/historyStore";
-import { InkScreen, RoundButton, TextLink } from "@/components/interview/Ink";
+import { InkScreen, RoundButton, TextLink } from "@/components/ui/Ink";
 import { FOCUS_INFO, ratingsLine } from "@/components/interview/interview";
 
 const dateOf = (iso: string) => new Date(iso).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric" });

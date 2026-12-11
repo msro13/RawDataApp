@@ -11,7 +11,7 @@ import { InterviewerAvatar } from "@/components/interview/ChatBits";
 import Conversation from "@/components/interview/Conversation";
 import { interviewById, saveInterview } from "@/components/interview/historyStore";
 import { answerProblem, currentQuestion, INTERVIEWER, MAX_ANSWER, nextStep, type InterviewEntry } from "@/components/interview/interview";
-import { Footer, InkScreen, PillButton, RoundButton, TextLink } from "@/components/interview/Ink";
+import { Footer, InkScreen, PillButton, RoundButton, TextLink } from "@/components/ui/Ink";
 import KeyboardScreen from "@/components/interview/KeyboardScreen";
 import { useHydrated } from "@/components/ui/useHydrated";
 

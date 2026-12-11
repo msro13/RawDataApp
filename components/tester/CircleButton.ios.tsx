@@ -1,8 +1,6 @@
-// The dashboard's round buttons on iOS: Liquid Glass circles with SF
-// Symbols (a solid circle with Reduce Transparency; components/ios/Glass).
-// The avatar is a solid azure circle with dark initials, as iOS draws an
-// account's (28 Nov 2026, the user: its tinted glass all but vanished on
-// the dark sheet, leaving the letters alone). With the pilot's photo
+// The dashboard's round buttons on iOS: solid dark circles (INK) with SF
+// Symbols. The avatar is white with black initials, the pilot's own colour
+// (as their bubbles in the interview). With the pilot's photo
 // (tester/photo.ts), the photo fills it instead of the initials.
 import React from "react";
 import { Pressable, StyleSheet, Text } from "react-native";
@@ -11,7 +9,7 @@ import * as Haptics from "expo-haptics";
 import { SymbolView, type SFSymbol } from "expo-symbols";
 
 import { HOME } from "@/components/flightgame/theme";
-import { GlassButton } from "@/components/ios/Glass";
+import { InkButton } from "@/components/ios/Glass";
 
 import type { CircleButtonProps } from "./CircleButton.types";
 
@@ -21,7 +19,7 @@ const SYMBOL: Record<NonNullable<CircleButtonProps["icon"]>, SFSymbol> = {
   plus: "plus",
 };
 
-export default function CircleButton({ icon, initials, photo, label, onPress, size = 52 }: CircleButtonProps) {
+export default function CircleButton({ icon, initials, photo, label, onPress, size = 46 }: CircleButtonProps) {
   if (initials) {
     return (
       <Pressable
@@ -45,18 +43,17 @@ export default function CircleButton({ icon, initials, photo, label, onPress, si
     );
   }
   return (
-    <GlassButton
+    <InkButton
       onPress={onPress}
       accessibilityLabel={label}
       hitSlop={6}
-      scheme="dark"
       radius={size / 2}
       style={[styles.button, { width: size, height: size }]}
     >
       {icon ? (
-        <SymbolView name={SYMBOL[icon]} size={size * 0.44} tintColor={HOME.text} weight="medium" />
+        <SymbolView name={SYMBOL[icon]} size={size * 0.46} tintColor={HOME.text} weight="medium" />
       ) : null}
-    </GlassButton>
+    </InkButton>
   );
 }
 

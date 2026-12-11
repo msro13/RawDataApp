@@ -4,6 +4,7 @@ import { useRouter } from "expo-router";
 
 import PFD from "@/components/flightgame/pfd/PFD";
 import { pfdData } from "@/components/flightgame/pfd/pfdData";
+import { COLORS, INK, MONO } from "@/components/flightgame/theme";
 import { step } from "@/sim/aircraft/integrator";
 import type { AircraftState } from "@/sim/aircraft/state";
 import { SimClock, type Tick } from "@/sim/core/clock";
@@ -76,7 +77,7 @@ function TransportBar({ session }: { session: Session }) {
             session.publish();
           }}
         >
-          <Text style={styles.buttonText}>{x}×</Text>
+          <Text style={[styles.buttonText, frame.speed === x && styles.buttonTextActive]}>{x}×</Text>
         </Pressable>
       ))}
       <Pressable style={styles.button} onPress={session.restart}>
@@ -157,7 +158,7 @@ export default function SessionScreen() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: "#05070b" },
+  root: { flex: 1, backgroundColor: INK.bg },
   header: {
     flexDirection: "row",
     alignItems: "center",
@@ -166,8 +167,8 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   headerText: { flex: 1 },
-  title: { color: "#ffffff", fontSize: 20, fontWeight: "700" },
-  subtitle: { color: "#8e8e93", fontSize: 13, marginTop: 2 },
+  title: { color: INK.text, fontSize: 22, fontWeight: "700", letterSpacing: -0.3 },
+  subtitle: { color: INK.text2, fontSize: 15, marginTop: 2 },
   transport: {
     flexDirection: "row",
     alignItems: "center",
@@ -176,27 +177,29 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 10,
   },
-  clock: { color: "#00ff00", fontFamily: "Courier", fontSize: 20, marginRight: 8 },
+  clock: { color: COLORS.green, fontFamily: MONO, fontSize: 20, marginRight: 8 },
   button: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 6,
-    backgroundColor: "rgba(255,255,255,0.08)",
+    height: 40,
+    justifyContent: "center",
+    paddingHorizontal: 16,
+    borderRadius: 20,
+    backgroundColor: INK.raised,
   },
-  buttonActive: { backgroundColor: "#0a84ff" },
-  buttonText: { color: "#ffffff", fontSize: 14, fontWeight: "600" },
+  buttonActive: { backgroundColor: INK.button },
+  buttonText: { color: INK.text, fontSize: 16, fontWeight: "500" },
+  buttonTextActive: { color: INK.onButton, fontWeight: "600" },
   body: { flex: 1, flexDirection: "row", gap: 12, padding: 16, paddingTop: 0 },
   pfdArea: { flex: 1, alignItems: "center", justifyContent: "center", minHeight: 300 },
   events: {
     width: 280,
     flexGrow: 0, // a ScrollView grows by default on web
     flexShrink: 0,
-    backgroundColor: "rgba(255,255,255,0.04)",
-    borderRadius: 8,
+    backgroundColor: INK.card,
+    borderRadius: INK.cardRadius,
   },
-  eventsContent: { padding: 12, gap: 6 },
-  panelTitle: { color: "#ffffff", fontSize: 15, fontWeight: "700", marginBottom: 4 },
-  muted: { color: "#8e8e93", fontSize: 13 },
-  event: { color: "#e5e5ea", fontSize: 13, fontFamily: "Courier" },
-  eventTime: { color: "#8e8e93" },
+  eventsContent: { padding: 20, gap: 6 },
+  panelTitle: { color: INK.text, fontSize: 17, fontWeight: "600", marginBottom: 4 },
+  muted: { color: INK.text2, fontSize: 15 },
+  event: { color: INK.text, fontSize: 13, fontFamily: MONO },
+  eventTime: { color: INK.text2 },
 });

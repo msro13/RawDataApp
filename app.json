@@ -24,7 +24,7 @@
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "backgroundImage": "./assets/images/adaptive-icon-background.png",
-        "backgroundColor": "#04121A"
+        "backgroundColor": "#000000"
       },
       "package": "com.msro13.flighttrain"
     },
@@ -41,7 +41,7 @@
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 144,
           "resizeMode": "contain",
-          "backgroundColor": "#04121A"
+          "backgroundColor": "#000000"
         }
       ],
       "expo-font",

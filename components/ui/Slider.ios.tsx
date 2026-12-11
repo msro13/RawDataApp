@@ -1,4 +1,4 @@
-// The slider on iOS: SwiftUI's, tinted with the accent, in the dark scheme.
+// The slider on iOS: SwiftUI's, tinted white (the accent), in the dark scheme.
 // Same props as Slider.tsx; onChange only when the stepped value changes.
 import React from "react";
 import { Host, Slider as SwiftSlider } from "@expo/ui/swift-ui";

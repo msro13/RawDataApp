@@ -26,7 +26,8 @@ import {
   withRole,
 } from "./procedures";
 import { useProcedures } from "./stores";
-import { alpha, HOME, MONO } from "@/components/flightgame/theme";
+import { alpha, HOME, INK, MONO, ROLE_TINT } from "@/components/flightgame/theme";
+import { Card } from "@/components/tester/Cards";
 
 interface Props {
   phaseId: string;
@@ -51,9 +52,8 @@ export default function BrowseScreen({ phaseId }: Props) {
   const editorColors: EditorColors = {
     text: colors.text,
     secondary: colors.secondaryText,
-    field: colors.bg,
-    border: colors.separator,
-    accent: colors.leftBadge,
+    field: HOME.field,
+    accent: colors.accent,
     onAccent: HOME.onAccent,
   };
 
@@ -81,25 +81,25 @@ export default function BrowseScreen({ phaseId }: Props) {
     );
 
   return (
-    <ScrollView style={[styles.container, { backgroundColor: colors.bg }]} contentInsetAdjustmentBehavior="automatic">
+    <ScrollView style={[styles.container, { backgroundColor: colors.bg }]} contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
       {/* Practise or quiz this phase; Edit turns the editor on. */}
       <View style={styles.toolbar}>
         {!editing && (
           <>
             <Pressable
-              style={[styles.toolButton, { backgroundColor: colors.card, borderColor: colors.separator }]}
+              style={[styles.toolButton, { backgroundColor: HOME.field }]}
               onPress={() => router.push({ pathname: "/tasksharing/practice", params: { phaseId } })}
               accessibilityRole="button"
             >
-              <MaterialIcons name="touch-app" size={16} color={colors.leftBadge} />
+              <MaterialIcons name="touch-app" size={18} color={colors.text} />
               <Text style={[styles.toolText, { color: colors.text }]}>Practice</Text>
             </Pressable>
             <Pressable
-              style={[styles.toolButton, { backgroundColor: colors.card, borderColor: colors.separator }]}
+              style={[styles.toolButton, { backgroundColor: HOME.field }]}
               onPress={() => router.push({ pathname: "/tasksharing/quiz", params: { phaseId } })}
               accessibilityRole="button"
             >
-              <MaterialIcons name="quiz" size={16} color={colors.rightBadge} />
+              <MaterialIcons name="quiz" size={18} color={colors.text} />
               <Text style={[styles.toolText, { color: colors.text }]}>Quiz</Text>
             </Pressable>
           </>
@@ -111,14 +111,14 @@ export default function BrowseScreen({ phaseId }: Props) {
         )}
         <View style={styles.spacer} />
         <Pressable
-          style={[styles.toolButton, { backgroundColor: editing ? colors.leftBadge : colors.card, borderColor: editing ? colors.leftBadge : colors.separator }]}
+          style={[styles.toolButton, { backgroundColor: editing ? colors.accent : HOME.field }]}
           onPress={() => {
             setEditing((e) => !e);
             setAdding(null);
           }}
           accessibilityRole="button"
         >
-          <MaterialIcons name={editing ? "check" : "edit"} size={16} color={editing ? HOME.onAccent : colors.leftBadge} />
+          <MaterialIcons name={editing ? "check" : "edit"} size={18} color={editing ? HOME.onAccent : colors.text} />
           <Text style={[styles.toolText, { color: editing ? HOME.onAccent : colors.text }]}>{editing ? "Done" : "Edit"}</Text>
         </Pressable>
       </View>
@@ -129,127 +129,128 @@ export default function BrowseScreen({ phaseId }: Props) {
         const lastDefault = basePhase.sections.find((s) => s.id === section.id)?.items.at(-1)?.id ?? null;
 
         return (
-          <View key={section.id} style={styles.section}>
-            <Text style={[styles.sectionTitle, { color: colors.secondaryText }]}>{section.title.toUpperCase()}</Text>
+          <View key={section.id}>
+            <Text style={styles.sectionTitle}>{section.title}</Text>
 
-            {/* Column headers */}
-            <View style={[styles.headerRow, { backgroundColor: colors.headerBg }]}>
-              <View style={styles.roleColumn}>
-                <View style={[styles.roleBadge, { backgroundColor: colors.leftBadge }]}>
-                  <Text style={styles.roleBadgeText}>{leftLabel}</Text>
-                </View>
-              </View>
-              <View style={styles.actionColumn}>
-                <Text style={[styles.headerActionText, { color: colors.secondaryText }]}>ACTION</Text>
-              </View>
-              <View style={styles.roleColumn}>
-                <View style={[styles.roleBadge, { backgroundColor: colors.rightBadge }]}>
-                  <Text style={styles.roleBadgeText}>{rightLabel}</Text>
-                </View>
-              </View>
-            </View>
-
-            {/* Task items */}
-            {section.items.map((item, idx) => {
-              const isLeft = item.role === "CM1" || item.role === "PF";
-              const isRight = item.role === "CM2" || item.role === "PM";
-              const isBoth = item.role === "BOTH";
-              const last = idx === section.items.length - 1;
-
-              return (
-                <View key={item.id}>
-                  {item.condition && (
-                    <View style={[styles.conditionRow, { backgroundColor: colors.conditionBg }]}>
-                      <Text style={[styles.conditionText, { color: colors.conditionText }]}>{item.condition}</Text>
-                    </View>
-                  )}
-                  <View
-                    style={[
-                      styles.itemRow,
-                      {
-                        backgroundColor: colors.card,
-                        borderBottomColor: colors.separator,
-                        borderBottomWidth: last && !editing ? 0 : StyleSheet.hairlineWidth,
-                      },
-                      item.deleted && styles.deletedRow,
-                    ]}
-                  >
-                    {/* Left indicator */}
-                    <View style={styles.roleColumn}>
-                      {(isLeft || isBoth) && !item.deleted && (
-                        <View style={[styles.roleIndicator, { backgroundColor: isBoth ? colors.bothBadge : colors.leftBadge }]} />
-                      )}
-                    </View>
-
-                    {/* Action + Value */}
-                    <View style={styles.actionColumn}>
-                      <Text style={[styles.actionText, { color: colors.text }, item.deleted && styles.struck]} numberOfLines={2}>
-                        {item.action}
-                      </Text>
-                      {item.value ? (
-                        <Text style={[styles.valueText, { color: colors.valueText }, item.deleted && styles.struck]}>{item.value}</Text>
-                      ) : null}
-                      {item.custom && !editing && (
-                        <Text style={[styles.customText, { color: colors.secondaryText }]}>
-                          {item.custom === "added" ? "Added by you" : "Role changed by you"}
-                        </Text>
-                      )}
-                      {editing && !item.deleted && (
-                        <View style={styles.editRow}>
-                          <RoleSegment labeling={section.roleLabeling} value={item.role} onChange={(r) => setRole(item, r)} colors={editorColors} />
-                          {item.custom && (
-                            <Text style={[styles.customText, { color: colors.secondaryText }]}>{item.custom === "added" ? "added" : "changed"}</Text>
-                          )}
-                        </View>
-                      )}
-                    </View>
-
-                    {/* Right indicator, or the editor's delete / restore */}
-                    <View style={styles.roleColumn}>
-                      {editing ? (
-                        item.deleted ? (
-                          <Pressable onPress={() => update(withItemRestored(overrides, item.id))} hitSlop={8} accessibilityRole="button" accessibilityLabel="Restore">
-                            <MaterialIcons name="undo" size={22} color={colors.leftBadge} />
-                          </Pressable>
-                        ) : (
-                          <Pressable onPress={() => update(withItemDeleted(overrides, item))} hitSlop={8} accessibilityRole="button" accessibilityLabel="Delete">
-                            <MaterialIcons name="remove-circle-outline" size={22} color={colors.destructive} />
-                          </Pressable>
-                        )
-                      ) : (
-                        (isRight || isBoth) && (
-                          <View style={[styles.roleIndicator, { backgroundColor: isBoth ? colors.bothBadge : colors.rightBadge }]} />
-                        )
-                      )}
-                    </View>
+            <Card>
+              {/* Column headers */}
+              <View style={[styles.headerRow, { borderBottomColor: colors.separator }]}>
+                <View style={styles.roleColumn}>
+                  <View style={[styles.roleBadge, { backgroundColor: colors.leftBadge }]}>
+                    <Text style={styles.roleBadgeText}>{leftLabel}</Text>
                   </View>
                 </View>
-              );
-            })}
-
-            {editing &&
-              (adding === section.id ? (
-                <View style={[styles.addCard, { backgroundColor: colors.card }]}>
-                  <AddActionForm
-                    labeling={section.roleLabeling}
-                    colors={editorColors}
-                    onCancel={() => setAdding(null)}
-                    onAdd={(item) => {
-                      update(withAdded(overrides, { sectionId: section.id, after: lastDefault, ...item }));
-                      setAdding(null);
-                    }}
-                  />
+                <View style={styles.actionColumn}>
+                  <Text style={[styles.headerActionText, { color: colors.secondaryText }]}>Action</Text>
                 </View>
-              ) : (
-                <Pressable
-                  style={[styles.addRow, { backgroundColor: colors.card }]}
-                  onPress={() => setAdding(section.id)}
-                  accessibilityRole="button"
-                >
-                  <MaterialIcons name="add-circle-outline" size={20} color={colors.leftBadge} />
-                  <Text style={[styles.addText, { color: colors.leftBadge }]}>Add action</Text>
-                </Pressable>
-              ))}
+                <View style={styles.roleColumn}>
+                  <View style={[styles.roleBadge, { backgroundColor: colors.rightBadge }]}>
+                    <Text style={styles.roleBadgeText}>{rightLabel}</Text>
+                  </View>
+                </View>
+              </View>
+
+              {/* Task items */}
+              {section.items.map((item, idx) => {
+                const isLeft = item.role === "CM1" || item.role === "PF";
+                const isRight = item.role === "CM2" || item.role === "PM";
+                const isBoth = item.role === "BOTH";
+                const last = idx === section.items.length - 1;
+
+                return (
+                  <View key={item.id}>
+                    {item.condition && (
+                      <View style={[styles.conditionRow, { backgroundColor: colors.conditionBg }]}>
+                        <Text style={[styles.conditionText, { color: colors.conditionText }]}>{item.condition}</Text>
+                      </View>
+                    )}
+                    <View
+                      style={[
+                        styles.itemRow,
+                        {
+                          borderBottomColor: colors.separator,
+                          borderBottomWidth: last && !editing ? 0 : StyleSheet.hairlineWidth,
+                        },
+                        item.deleted && styles.deletedRow,
+                      ]}
+                    >
+                      {/* Left indicator */}
+                      <View style={styles.roleColumn}>
+                        {(isLeft || isBoth) && !item.deleted && (
+                          <View style={[styles.roleIndicator, { backgroundColor: isBoth ? colors.bothBadge : colors.leftBadge }]} />
+                        )}
+                      </View>
+
+                      {/* Action + Value */}
+                      <View style={styles.actionColumn}>
+                        <Text style={[styles.actionText, { color: colors.text }, item.deleted && styles.struck]} numberOfLines={2}>
+                          {item.action}
+                        </Text>
+                        {item.value ? (
+                          <Text style={[styles.valueText, { color: colors.valueText }, item.deleted && styles.struck]}>{item.value}</Text>
+                        ) : null}
+                        {item.custom && !editing && (
+                          <Text style={[styles.customText, { color: colors.secondaryText }]}>
+                            {item.custom === "added" ? "Added by you" : "Role changed by you"}
+                          </Text>
+                        )}
+                        {editing && !item.deleted && (
+                          <View style={styles.editRow}>
+                            <RoleSegment labeling={section.roleLabeling} value={item.role} onChange={(r) => setRole(item, r)} colors={editorColors} />
+                            {item.custom && (
+                              <Text style={[styles.customText, { color: colors.secondaryText }]}>{item.custom === "added" ? "added" : "changed"}</Text>
+                            )}
+                          </View>
+                        )}
+                      </View>
+
+                      {/* Right indicator, or the editor's delete / restore */}
+                      <View style={styles.roleColumn}>
+                        {editing ? (
+                          item.deleted ? (
+                            <Pressable onPress={() => update(withItemRestored(overrides, item.id))} hitSlop={8} accessibilityRole="button" accessibilityLabel="Restore">
+                              <MaterialIcons name="undo" size={24} color={colors.text} />
+                            </Pressable>
+                          ) : (
+                            <Pressable onPress={() => update(withItemDeleted(overrides, item))} hitSlop={8} accessibilityRole="button" accessibilityLabel="Delete">
+                              <MaterialIcons name="remove-circle-outline" size={24} color={colors.destructive} />
+                            </Pressable>
+                          )
+                        ) : (
+                          (isRight || isBoth) && (
+                            <View style={[styles.roleIndicator, { backgroundColor: isBoth ? colors.bothBadge : colors.rightBadge }]} />
+                          )
+                        )}
+                      </View>
+                    </View>
+                  </View>
+                );
+              })}
+
+              {editing &&
+                (adding === section.id ? (
+                  <View>
+                    <AddActionForm
+                      labeling={section.roleLabeling}
+                      colors={editorColors}
+                      onCancel={() => setAdding(null)}
+                      onAdd={(item) => {
+                        update(withAdded(overrides, { sectionId: section.id, after: lastDefault, ...item }));
+                        setAdding(null);
+                      }}
+                    />
+                  </View>
+                ) : (
+                  <Pressable
+                    style={({ pressed }) => [styles.addRow, pressed && { backgroundColor: HOME.cardPressed }]}
+                    onPress={() => setAdding(section.id)}
+                    accessibilityRole="button"
+                  >
+                    <MaterialIcons name="add-circle-outline" size={22} color={colors.text} />
+                    <Text style={[styles.addText, { color: colors.text }]}>Add action</Text>
+                  </Pressable>
+                ))}
+            </Card>
           </View>
         );
       })}
@@ -258,8 +259,8 @@ export default function BrowseScreen({ phaseId }: Props) {
         <View style={styles.phaseActions}>
           {changes > 0 && (
             <Pressable style={[styles.phaseAction, { backgroundColor: colors.card }]} onPress={resetPhase} accessibilityRole="button">
-              <MaterialIcons name="restart-alt" size={20} color={colors.leftBadge} />
-              <Text style={[styles.phaseActionText, { color: colors.leftBadge }]}>Reset this phase to the default</Text>
+              <MaterialIcons name="restart-alt" size={22} color={colors.text} />
+              <Text style={[styles.phaseActionText, { color: colors.text }]}>Reset this phase to the default</Text>
             </Pressable>
           )}
           {isDeleted ? (
@@ -268,8 +269,8 @@ export default function BrowseScreen({ phaseId }: Props) {
               onPress={() => update(withPhaseRestored(overrides, phase.id))}
               accessibilityRole="button"
             >
-              <MaterialIcons name="undo" size={20} color={colors.leftBadge} />
-              <Text style={[styles.phaseActionText, { color: colors.leftBadge }]}>Restore this deleted phase</Text>
+              <MaterialIcons name="undo" size={22} color={colors.text} />
+              <Text style={[styles.phaseActionText, { color: colors.text }]}>Restore this deleted phase</Text>
             </Pressable>
           ) : (
             <Pressable style={[styles.phaseAction, { backgroundColor: colors.card }]} onPress={deletePhase} accessibilityRole="button">
@@ -279,8 +280,6 @@ export default function BrowseScreen({ phaseId }: Props) {
           )}
         </View>
       )}
-
-      <View style={{ height: 40 }} />
     </ScrollView>
   );
 }
@@ -291,7 +290,7 @@ const lightColors = {
   text: "#000000",
   secondaryText: "#8e8e93",
   separator: "#c6c6c8",
-  headerBg: "#e8e8ed",
+  accent: "#007AFF",
   leftBadge: "#007AFF",
   rightBadge: "#FF9500",
   bothBadge: "#34C759",
@@ -303,17 +302,17 @@ const lightColors = {
 
 const darkColors: typeof lightColors = {
   bg: HOME.backdrop,
-  card: HOME.sheet,
+  card: HOME.card,
   text: HOME.text,
   secondaryText: HOME.text2,
-  separator: HOME.field,
-  headerBg: HOME.card,
-  leftBadge: HOME.accent,
-  rightBadge: HOME.orange,
-  bothBadge: HOME.green,
-  valueText: HOME.accent,
+  separator: HOME.edge,
+  accent: HOME.accent,
+  leftBadge: ROLE_TINT.left,
+  rightBadge: ROLE_TINT.right,
+  bothBadge: ROLE_TINT.both,
+  valueText: HOME.text2,
   destructive: HOME.red,
-  conditionBg: alpha(HOME.orange, 0.16),
+  conditionBg: alpha(HOME.orange, 0.14),
   conditionText: HOME.orange,
 };
 
@@ -325,7 +324,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    paddingHorizontal: 16,
     paddingTop: 12,
   },
   spacer: {
@@ -334,43 +332,40 @@ const styles = StyleSheet.create({
   toolButton: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 5,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth,
+    gap: 6,
+    height: 40,
+    paddingHorizontal: 16,
+    borderRadius: 20,
   },
   toolText: {
-    fontSize: 14,
-    fontWeight: "600",
+    fontSize: 16,
+    fontWeight: "500",
   },
   changes: {
-    fontSize: 13,
-  },
-  section: {
-    marginTop: 20,
+    fontSize: 15,
   },
   sectionTitle: {
-    fontSize: 13,
-    fontWeight: "600",
-    paddingHorizontal: 16,
-    paddingBottom: 8,
-    letterSpacing: 0.5,
+    color: HOME.text,
+    fontSize: 22,
+    fontWeight: "700",
+    letterSpacing: -0.3,
+    paddingHorizontal: 4,
+    paddingTop: 28,
+    paddingBottom: 12,
   },
   headerRow: {
     flexDirection: "row",
     alignItems: "center",
-    paddingVertical: 8,
+    paddingVertical: 12,
     paddingHorizontal: 8,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   headerActionText: {
-    fontSize: 11,
-    fontWeight: "600",
-    letterSpacing: 1,
+    fontSize: 15,
     textAlign: "center",
   },
   roleColumn: {
-    width: 44,
+    width: 52,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -379,9 +374,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   roleBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 12,
   },
   roleBadgeText: {
     color: HOME.onAccent,
@@ -391,9 +386,9 @@ const styles = StyleSheet.create({
   itemRow: {
     flexDirection: "row",
     alignItems: "center",
-    paddingVertical: 10,
+    paddingVertical: 12,
     paddingHorizontal: 8,
-    minHeight: 48,
+    minHeight: 56,
   },
   deletedRow: {
     opacity: 0.55,
@@ -404,21 +399,19 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   actionText: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: "500",
     fontFamily: MONO,
   },
   valueText: {
-    fontSize: 13,
-    fontWeight: "600",
+    fontSize: 15,
     marginTop: 2,
   },
   struck: {
     textDecorationLine: "line-through",
   },
   customText: {
-    fontSize: 11,
-    fontStyle: "italic",
+    fontSize: 13,
     marginTop: 2,
   },
   editRow: {
@@ -430,39 +423,43 @@ const styles = StyleSheet.create({
   addRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
+    gap: 10,
+    minHeight: 56,
+    paddingHorizontal: 20,
   },
   addText: {
-    fontSize: 15,
-    fontWeight: "600",
+    fontSize: 17,
+    fontWeight: "500",
   },
-  addCard: {},
   phaseActions: {
     marginTop: 28,
-    marginHorizontal: 16,
-    gap: 10,
+    gap: 12,
   },
   phaseAction: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    paddingVertical: 13,
-    borderRadius: 12,
+    height: INK.pillHeight,
+    borderRadius: INK.pillHeight / 2,
   },
   phaseActionText: {
-    fontSize: 15,
+    fontSize: 17,
     fontWeight: "600",
   },
   conditionRow: {
-    paddingVertical: 4,
-    paddingHorizontal: 16,
+    paddingVertical: 6,
+    paddingHorizontal: 20,
   },
   conditionText: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: "600",
-    fontStyle: "italic",
+  },
+  content: {
+    width: "100%",
+    maxWidth: 860,
+    alignSelf: "center",
+    paddingHorizontal: INK.margin,
+    paddingBottom: 40,
   },
 });

@@ -32,7 +32,7 @@ export default function CalloutChips({
       style={[styles.wrap, maxWidth !== undefined && { maxWidth }]}
     >
       <Text style={styles.kicker} accessibilityRole="header">
-        CALLOUT
+        Callout
       </Text>
       <View style={styles.row}>
         {chips.map((id) => (
@@ -71,9 +71,8 @@ const styles = StyleSheet.create({
   },
   kicker: {
     color: UI.text,
-    fontSize: 11,
-    fontWeight: "700",
-    letterSpacing: 1,
+    fontSize: 13,
+    fontWeight: "600",
   },
   row: {
     flexDirection: "row",
@@ -84,11 +83,9 @@ const styles = StyleSheet.create({
   chip: {
     minHeight: 40,
     justifyContent: "center",
-    paddingHorizontal: SPACING.md,
+    paddingHorizontal: SPACING.lg,
     borderRadius: RADIUS.full,
-    borderWidth: 1,
-    borderColor: UI.glassEdge,
-    backgroundColor: UI.hint,
+    backgroundColor: UI.chip,
   },
   chipCompact: {
     minHeight: 32,

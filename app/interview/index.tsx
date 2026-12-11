@@ -9,7 +9,7 @@ import { INK, SPACING } from "@/components/flightgame/theme";
 import { VERDICT_TINT } from "@/components/interview/ChatBits";
 import { interviewAvailable } from "@/components/interview/api";
 import { interviewStore, saveInterview } from "@/components/interview/historyStore";
-import { Chips, Footer, GlassLabel, InkScreen, PillButton, RoundButton, TextLink } from "@/components/interview/Ink";
+import { Chips, Footer, GlassLabel, InkScreen, PillButton, RoundButton, TextLink } from "@/components/ui/Ink";
 import {
   DEFAULT_CHOICE,
   FOCUS_INFO,

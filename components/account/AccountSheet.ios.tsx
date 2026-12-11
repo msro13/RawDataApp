@@ -13,13 +13,14 @@
 // to the app), it asks for the name the ranking shows and keeps it on the
 // account, for the pilot's other devices (the user's choice of that day).
 import React, { useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
+import { ActivityIndicator, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
 import Animated, { useAnimatedKeyboard, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import * as AppleAuthentication from "expo-apple-authentication";
 import { isClerkAPIResponseError, useAuth, useClerk, useSSO } from "@clerk/expo";
 import { useSignInWithApple } from "@clerk/expo/apple";
 
-import { HOME, SPACING } from "@/components/flightgame/theme";
+import { HOME, INK, SPACING } from "@/components/flightgame/theme";
+import { PillButton, TextLink } from "@/components/ui/Ink";
 import {
   ACCOUNT_NAME_KEY,
   accountUsername,
@@ -135,9 +136,9 @@ export default function AccountSheet({ onDone, skipLabel, currentName }: Account
           <Text style={[styles.rule, showProblem && styles.error]} accessibilityLiveRegion="polite">
             {showProblem ? problem : `${USERNAME_MIN} to ${USERNAME_MAX} letters, numbers, dots, dashes or underscores`}
           </Text>
-          <Button title="Continue" onPress={() => void confirmName()} disabled={busy || problem !== null} />
+          <PillButton title="Continue" onPress={() => void confirmName()} disabled={busy || problem !== null} />
           {error ? <Text style={styles.error}>{error}</Text> : null}
-          <Button title="Not now" plain onPress={() => onDone({ name: null })} disabled={busy} />
+          <TextLink title="Not now" onPress={() => onDone({ name: null })} disabled={busy} />
         </View>
       </KeyboardRoom>
     );
@@ -154,14 +155,14 @@ export default function AccountSheet({ onDone, skipLabel, currentName }: Account
         <AppleAuthentication.AppleAuthenticationButton
           buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
           buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.WHITE}
-          cornerRadius={14}
+          cornerRadius={INK.pillHeight / 2}
           style={styles.appleButton}
           onPress={busy ? () => {} : apple}
         />
-        <Button title="Continue with Google" onPress={google} disabled={busy} />
+        <PillButton dark title="Continue with Google" onPress={google} disabled={busy} />
         {busy ? <ActivityIndicator color={HOME.text2} /> : null}
         {error ? <Text style={styles.error}>{error}</Text> : null}
-        <Button title={skipLabel} plain onPress={() => onDone(null)} disabled={busy} />
+        <TextLink title={skipLabel} onPress={() => onDone(null)} disabled={busy} />
       </View>
     </View>
   );
@@ -192,44 +193,22 @@ function KeyboardRoom({ children }: { children: React.ReactNode }) {
   );
 }
 
-function Button({ title, onPress, disabled, plain }: { title: string; onPress: () => void; disabled?: boolean; plain?: boolean }) {
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      accessibilityRole="button"
-      style={({ pressed }) => [
-        styles.button,
-        plain ? styles.plain : { backgroundColor: pressed ? HOME.cardPressed : HOME.card },
-        disabled && styles.disabled,
-      ]}
-    >
-      <Text style={[styles.buttonText, plain && { color: HOME.accent }]}>{title}</Text>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   root: { flex: 1, gap: SPACING.md },
-  big: { color: HOME.text, fontSize: 28, fontWeight: "700" },
-  lead: { color: HOME.text2, fontSize: 16, lineHeight: 22 },
+  big: { color: HOME.text, fontSize: 30, fontWeight: "700", letterSpacing: -0.4 },
+  lead: { color: HOME.text2, fontSize: 17, lineHeight: 23 },
   space: { flex: 1 },
   buttons: { gap: SPACING.md },
-  appleButton: { height: 52, width: "100%" },
-  button: { minHeight: 52, borderRadius: 14, borderCurve: "continuous", alignItems: "center", justifyContent: "center", paddingHorizontal: SPACING.md },
-  plain: { backgroundColor: "transparent" },
-  disabled: { opacity: 0.4 },
-  buttonText: { color: HOME.text, fontSize: 17, fontWeight: "600" },
+  appleButton: { height: INK.pillHeight, width: "100%" },
   error: { color: HOME.red, fontSize: 15, lineHeight: 20 },
   field: {
-    minHeight: 52,
-    paddingHorizontal: SPACING.lg,
-    borderRadius: 14,
-    borderCurve: "continuous",
-    backgroundColor: HOME.field,
+    minHeight: INK.fieldHeight,
+    paddingHorizontal: 20,
+    borderRadius: INK.fieldHeight / 2,
+    backgroundColor: HOME.card,
     color: HOME.text,
     fontSize: 17,
-    fontWeight: "600",
+    fontWeight: "500",
   },
   rule: { color: HOME.text2, fontSize: 14, lineHeight: 19, paddingHorizontal: SPACING.xs },
   room: { marginTop: -SPACING.md }, // no gap of its own under the buttons

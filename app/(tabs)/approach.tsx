@@ -33,7 +33,7 @@ const OUTCOME_ICON: Record<Outcome, keyof typeof MaterialIcons.glyphMap> = {
   "go-around": "flight-takeoff",
   crash: "report",
 };
-const ROW_TINT: Record<Tone, string> = { ...TONE_COLOUR, info: HOME.accent };
+const ROW_TINT: Record<Tone, string> = { ...TONE_COLOUR, info: HOME.text };
 const PAGE = 20; // approaches shown, then "Show more"
 
 // The score's colour, as the report card's verdicts.
@@ -94,7 +94,6 @@ export default function ApproachTab() {
               <Row
                 first
                 icon="fact-check"
-                tint={HOME.green}
                 title="A debrief after each approach"
                 detail="Stable by the gate or not, the PM's callouts on final, the touchdown or the go-around: kept here to read again and fly again."
               />
@@ -109,7 +108,7 @@ export default function ApproachTab() {
                 <FlownRow key={e.id} entry={e} first={i === 0} onPress={() => router.push({ pathname: "/debrief", params: { id: e.id } })} />
               ))}
               {recent.length > shown && (
-                <Row icon="expand-more" tint={HOME.neutral} title={`Show ${Math.min(PAGE, recent.length - shown)} more`} onPress={() => setShown((n) => n + PAGE)} />
+                <Row icon="expand-more" title={`Show ${Math.min(PAGE, recent.length - shown)} more`} onPress={() => setShown((n) => n + PAGE)} />
               )}
             </Card>
           </>
@@ -223,7 +222,7 @@ function OtherLog({
           );
         })}
         {rows.length > shown && (
-          <Row icon="expand-more" tint={HOME.neutral} title={`Show ${Math.min(PAGE, rows.length - shown)} more`} onPress={onMore} />
+          <Row icon="expand-more" title={`Show ${Math.min(PAGE, rows.length - shown)} more`} onPress={onMore} />
         )}
       </Card>
     </>
@@ -285,25 +284,26 @@ const styles = StyleSheet.create({
     gap: SPACING.sm,
   },
   chip: {
-    minHeight: 36,
-    paddingHorizontal: SPACING.md,
-    borderRadius: 18,
+    minHeight: 40,
+    paddingHorizontal: SPACING.lg,
+    borderRadius: 20,
     justifyContent: "center",
-    backgroundColor: HOME.card,
+    backgroundColor: HOME.field,
   },
   chipOn: {
     backgroundColor: HOME.accent,
   },
   chipText: {
     color: HOME.text,
-    fontSize: 15,
-    fontWeight: "600",
+    fontSize: 16,
+    fontWeight: "500",
   },
   chipTextOn: {
     color: HOME.onAccent,
+    fontWeight: "600",
   },
   stats: {
-    padding: SPACING.lg,
+    padding: 20,
     gap: SPACING.md,
   },
   figures: {
@@ -316,14 +316,15 @@ const styles = StyleSheet.create({
   },
   figureValue: {
     color: HOME.text,
-    fontSize: 28,
+    fontSize: 30,
     fontWeight: "700",
+    letterSpacing: -0.4,
     fontVariant: ["tabular-nums"],
   },
   figureLabel: {
     color: HOME.text2,
-    fontSize: 13,
-    lineHeight: 17,
+    fontSize: 15,
+    lineHeight: 20,
   },
   ended: {
     color: HOME.text2,

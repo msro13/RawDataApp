@@ -1,4 +1,4 @@
-// A page of plain text in the dashboard's dark look (the HOME palette): the
+// A page of plain text in the app's black and white (INK): the
 // privacy policy and the support page that the App Store listing links to
 // (app/privacy.tsx, app/support.tsx). Headings, paragraphs and links, in a
 // column of readable width on a wide screen, with links to the other page
@@ -7,12 +7,12 @@
 // the edge swipe was the only way back (the design critique, 14 Nov 2026).
 import { Link, useRouter, type Href } from "expo-router";
 import React from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { MaterialIcons } from "@expo/vector-icons";
 
-import { HOME, SPACING, TYPE } from "@/components/flightgame/theme";
+import { HOME, INK, SPACING, TYPE } from "@/components/flightgame/theme";
 import PageHead from "@/components/PageHead";
+import { RoundButton } from "@/components/ui/Ink";
 import { useHydrated } from "@/components/ui/useHydrated";
 
 // Where people reach the developer (decided 10 Nov 2026, the user, the
@@ -56,15 +56,9 @@ export default function InfoPage({
       <ScrollView contentContainerStyle={styles.scroll}>
         <View style={styles.column}>
           {canGoBack && (
-            <Pressable
-              onPress={() => router.back()}
-              hitSlop={6}
-              accessibilityRole="button"
-              accessibilityLabel="Back"
-              style={({ pressed }) => [styles.back, pressed && styles.backPressed]}
-            >
-              <MaterialIcons name="chevron-left" size={30} color={HOME.text} />
-            </Pressable>
+            <View style={styles.back}>
+              <RoundButton icon="chevron-left" label="Back" onPress={() => router.back()} />
+            </View>
           )}
           <Text style={styles.title} accessibilityRole="header">
             {title}
@@ -111,22 +105,12 @@ const styles = StyleSheet.create({
     backgroundColor: HOME.sheet,
   },
   scroll: {
-    paddingHorizontal: 20, // as the dashboard's sheets
+    paddingHorizontal: INK.margin, // as the app's pages
     paddingVertical: SPACING.xl,
     alignItems: "center",
   },
   back: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    marginLeft: -6, // the chevron's own margin: its stroke on the text's edge
-    marginBottom: SPACING.md,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: HOME.glass,
-  },
-  backPressed: {
-    backgroundColor: HOME.cardPressed,
+    marginBottom: SPACING.lg,
   },
   column: {
     width: "100%",
@@ -134,11 +118,13 @@ const styles = StyleSheet.create({
   },
   title: {
     ...TYPE.title,
-    fontSize: 28,
+    fontSize: 34,
+    letterSpacing: -0.6,
     color: HOME.text,
   },
   updated: {
     ...TYPE.detail,
+    fontSize: 15,
     color: HOME.text2,
     marginTop: SPACING.xs,
   },
@@ -147,15 +133,15 @@ const styles = StyleSheet.create({
     gap: SPACING.sm,
   },
   heading: {
-    ...TYPE.label,
-    color: HOME.text2,
-    textTransform: "uppercase",
+    ...TYPE.title,
+    letterSpacing: -0.3,
+    color: HOME.text,
   },
   body: {
     ...TYPE.detail,
-    fontSize: 16,
-    lineHeight: 23,
-    color: HOME.text,
+    fontSize: 17,
+    lineHeight: 24,
+    color: HOME.text2,
   },
   link: {
     color: HOME.accent,

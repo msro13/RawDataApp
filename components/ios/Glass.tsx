@@ -1,6 +1,8 @@
-// The iOS look, used only by the iOS screens (*.ios.tsx): Liquid Glass
-// panels and buttons (iOS 26 and later; a material blur before), the system
-// palette, and a backdrop of soft colour for the glass to refract. After
+// The iOS screens' surfaces (*.ios.tsx). On the app's black pages, solid
+// dark ones (INK; 11 Dec 2026): InkPanel and InkButton, with the palette of
+// those pages (usePalette). Over a picture (the game's windshield, the tab
+// bar), Liquid Glass panels and buttons (iOS 26 and later; a material blur
+// before): Glass and GlassButton. After
 // Expo's guidance for expo-glass-effect: glass only where both the system
 // and the API have it; a solid surface with Reduce Transparency on; the
 // glass shapes itself by its radius and is never clipped from outside
@@ -23,7 +25,7 @@ import { useColorScheme } from "@/components/ui/scheme";
 import { BlurView } from "expo-blur";
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from "expo-glass-effect";
 import * as Haptics from "expo-haptics";
-import { alpha, HOME } from "@/components/flightgame/theme";
+import { alpha, HOME, INK, ROLE_TINT } from "@/components/flightgame/theme";
 
 // Both checks: some iOS 26 betas have the look without the API, and crash.
 const LIQUID = isLiquidGlassAvailable() && isGlassEffectAPIAvailable();
@@ -42,6 +44,10 @@ const LIGHT = {
   red: "#FF3B30",
   yellow: "#B25000",
   yellowFill: "rgba(255, 204, 0, 0.22)",
+  value: "#007AFF", // an action's response
+  left: "#007AFF", // who does it: CM1 or PF, CM2 or PM, both
+  right: "#FF9500",
+  both: "#34C759",
   backdrop:
     "radial-gradient(circle at 12% 0%, rgba(0, 122, 255, 0.28) 0%, rgba(0, 122, 255, 0) 55%), " +
     "radial-gradient(circle at 100% 38%, rgba(255, 149, 0, 0.16) 0%, rgba(255, 149, 0, 0) 45%), " +
@@ -49,21 +55,20 @@ const LIGHT = {
 };
 const DARK: typeof LIGHT = {
   dark: true,
-  // The Tropical lagoon colours of the dashboard (theme.ts, HOME).
+  // The app's black and white (theme.ts, HOME).
   text: HOME.text,
   secondary: HOME.text2,
   separator: HOME.edge,
-  fill: "rgba(140, 205, 225, 0.18)",
+  fill: HOME.field,
   blue: HOME.accent,
   orange: HOME.orange,
   green: HOME.green,
   red: HOME.red,
   yellow: HOME.orange,
-  yellowFill: alpha(HOME.orange, 0.16),
-  backdrop:
-    `radial-gradient(circle at 12% 0%, ${alpha(HOME.accent, 0.34)} 0%, ${alpha(HOME.accent, 0)} 55%), ` +
-    `radial-gradient(circle at 100% 40%, ${alpha(HOME.red, 0.14)} 0%, ${alpha(HOME.red, 0)} 45%), ` +
-    `linear-gradient(180deg, #0E2A3B 0%, ${HOME.sheet} 55%, ${HOME.backdrop} 100%)`,
+  yellowFill: alpha(HOME.orange, 0.14),
+  value: HOME.text2,
+  ...ROLE_TINT,
+  backdrop: "",
 };
 export type Palette = typeof LIGHT;
 
@@ -73,7 +78,7 @@ export function usePalette(): Palette {
 
 // The backdrop as a style, for a screen's root view or scroll view.
 export function backdrop(p: Palette): ViewStyle {
-  return { backgroundColor: p.dark ? "#000" : "#f2f2f7", experimental_backgroundImage: p.backdrop };
+  return p.dark ? { backgroundColor: HOME.backdrop } : { backgroundColor: "#f2f2f7", experimental_backgroundImage: p.backdrop };
 }
 
 // Whether the user has Reduce Transparency on (Settings, Accessibility).
@@ -131,7 +136,7 @@ export function Glass({ style, tint, interactive, clear, scheme, radius = 22, cl
   }
   // Reduce Transparency: neither glass nor blur, a solid surface.
   if (solid) {
-    return <View style={[shape, { backgroundColor: tint ?? (dark ? HOME.sheet : "#ffffff") }, outer]}>{content}</View>;
+    return <View style={[shape, { backgroundColor: tint ?? (dark ? HOME.card : "#ffffff") }, outer]}>{content}</View>;
   }
   if (LIQUID) {
     return (
@@ -162,6 +167,17 @@ export function Glass({ style, tint, interactive, clear, scheme, radius = 22, cl
   );
 }
 
+// A solid card on the app's black pages. `tint`: another fill (a chosen
+// one's white, a result's). `clip`: its content kept inside its corners.
+export function InkPanel({ style, tint, radius = INK.cardRadius, clip, children }: InkPanelProps) {
+  return (
+    <View style={[{ borderRadius: radius, borderCurve: "continuous", backgroundColor: tint ?? HOME.card }, clip && styles.clip, style]}>
+      {children}
+    </View>
+  );
+}
+type InkPanelProps = Pick<GlassProps, "style" | "tint" | "radius" | "clip" | "children">;
+
 type ButtonProps = GlassProps & {
   onPress: () => void;
   disabled?: boolean;
@@ -177,7 +193,36 @@ export function useHover() {
   return [hovered, { onPointerEnter: () => setHovered(true), onPointerLeave: () => setHovered(false) }] as const;
 }
 
+type PressProps = Pick<ButtonProps, "onPress" | "disabled" | "containerStyle" | "accessibilityLabel" | "hitSlop">;
+
 export function GlassButton({ onPress, disabled, containerStyle, accessibilityLabel, hitSlop, ...glass }: ButtonProps) {
+  // Liquid Glass answers the touch itself; the blur gets a press scale.
+  return (
+    <PressSurface {...{ onPress, disabled, containerStyle, accessibilityLabel, hitSlop }} pressStyle={LIQUID ? undefined : styles.pressScale}>
+      <Glass interactive {...glass} />
+    </PressSurface>
+  );
+}
+
+// A solid dark button on a black page or a card (a round one, a small pill);
+// `tint` fills it: white for the main one, black on it.
+export function InkButton({ onPress, disabled, containerStyle, accessibilityLabel, hitSlop, tint, ...panel }: PressProps & Omit<InkPanelProps, "clip">) {
+  return (
+    <PressSurface {...{ onPress, disabled, containerStyle, accessibilityLabel, hitSlop }} pressStyle={styles.pressDim}>
+      <InkPanel tint={tint ?? HOME.field} {...panel} />
+    </PressSurface>
+  );
+}
+
+function PressSurface({
+  onPress,
+  disabled,
+  containerStyle,
+  accessibilityLabel,
+  hitSlop,
+  pressStyle,
+  children,
+}: PressProps & { pressStyle?: ViewStyle; children: React.ReactNode }) {
   // Under the pointer the button lifts, as iPadOS buttons do.
   const [hovered, hover] = useHover();
   const [lift] = useState(() => new Animated.Value(1));
@@ -197,13 +242,9 @@ export function GlassButton({ onPress, disabled, containerStyle, accessibilityLa
         accessibilityLabel={accessibilityLabel}
         accessibilityState={{ disabled }}
         {...hover}
-        style={({ pressed }) => ({
-          // Liquid Glass answers the touch itself; the blur gets a press scale.
-          opacity: disabled ? 0.4 : 1,
-          transform: [{ scale: pressed && !LIQUID ? 0.97 : 1 }],
-        })}
+        style={({ pressed }) => [disabled && styles.disabled, pressed && pressStyle]}
       >
-        <Glass interactive {...glass} />
+        {children}
       </Pressable>
     </Animated.View>
   );
@@ -225,5 +266,14 @@ const styles = StyleSheet.create({
   },
   blur: {
     overflow: "hidden",
+  },
+  disabled: {
+    opacity: 0.4,
+  },
+  pressDim: {
+    opacity: 0.7,
+  },
+  pressScale: {
+    transform: [{ scale: 0.97 }],
   },
 });

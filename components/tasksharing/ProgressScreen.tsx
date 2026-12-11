@@ -10,7 +10,8 @@ import { useColorScheme } from "@/components/ui/scheme";
 import { confirmAction } from "./confirm";
 import { pct, summarize, untouched, whenText, type Run, type Summary } from "./history";
 import { clearHistory, useHistory, useProcedures } from "./stores";
-import { HOME } from "@/components/flightgame/theme";
+import { HOME, INK } from "@/components/flightgame/theme";
+import { Dot } from "@/components/ui/Ink";
 
 const CHART_RUNS = 20; // the latest quizzes over every phase
 
@@ -27,12 +28,15 @@ export default function ProgressScreen() {
   const result = (s: Summary | null) =>
     s ? (
       <View style={styles.result}>
-        <Text style={[styles.resultMain, { color: level(s.lastPct) }]}>{s.lastPct}%</Text>
+        <View style={styles.resultRow}>
+          <Dot color={level(s.lastPct)} size={8} />
+          <Text style={[styles.resultMain, { color: colors.text }]}>{s.lastPct}%</Text>
+        </View>
         <Text style={[styles.resultSub, { color: colors.secondaryText }]} numberOfLines={1}>
-          best {s.bestPct}% · {s.count}×
+          best {s.bestPct}%
         </Text>
         <Text style={[styles.resultSub, { color: colors.secondaryText }]} numberOfLines={1}>
-          {whenText(s.lastAt)}
+          {s.count}× · {whenText(s.lastAt)}
         </Text>
       </View>
     ) : (
@@ -42,13 +46,14 @@ export default function ProgressScreen() {
     );
 
   return (
-    <ScrollView style={[styles.container, { backgroundColor: colors.bg }]} contentInsetAdjustmentBehavior="automatic">
-      <Text style={[styles.sectionHeader, { color: colors.secondaryText }]}>QUIZ, ALL PHASES</Text>
+    <ScrollView style={[styles.container, { backgroundColor: colors.bg }]} contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
+      <Text style={styles.sectionHeader}>Quiz, all phases</Text>
       <View style={[styles.card, { backgroundColor: colors.card }]}>
         {overall ? (
           <>
             <View style={styles.headline}>
-              <Text style={[styles.big, { color: level(overall.lastPct) }]}>{overall.lastPct}%</Text>
+              <Text style={[styles.big, { color: colors.text }]}>{overall.lastPct}%</Text>
+              <Dot color={level(overall.lastPct)} size={12} />
               <View style={styles.headlineText}>
                 <Text style={[styles.headlineMain, { color: colors.text }]}>last quiz, {whenText(overall.lastAt)}</Text>
                 <Text style={[styles.headlineSub, { color: colors.secondaryText }]}>
@@ -63,12 +68,12 @@ export default function ProgressScreen() {
         )}
       </View>
 
-      <Text style={[styles.sectionHeader, { color: colors.secondaryText }]}>BY PHASE</Text>
+      <Text style={styles.sectionHeader}>By phase</Text>
       <View style={[styles.card, styles.table, { backgroundColor: colors.card }]}>
         <View style={[styles.row, styles.tableHeader, { borderBottomColor: colors.separator }]}>
-          <Text style={[styles.phaseName, styles.colHead, { color: colors.secondaryText }]}>PHASE</Text>
-          <Text style={[styles.colHead, styles.result, { color: colors.secondaryText }]}>PRACTICE</Text>
-          <Text style={[styles.colHead, styles.result, { color: colors.secondaryText }]}>QUIZ</Text>
+          <Text style={[styles.phaseName, styles.colHead, { color: colors.secondaryText }]}>Phase</Text>
+          <Text style={[styles.colHead, styles.result, { color: colors.secondaryText }]}>Practice</Text>
+          <Text style={[styles.colHead, styles.result, { color: colors.secondaryText }]}>Quiz</Text>
         </View>
         {phases.map((phase, i) => (
           <View
@@ -99,7 +104,6 @@ export default function ProgressScreen() {
           <Text style={[styles.clearText, { color: colors.destructive }]}>Clear history</Text>
         </Pressable>
       )}
-      <View style={{ height: 40 }} />
     </ScrollView>
   );
 }
@@ -140,10 +144,10 @@ const lightColors = {
 
 const darkColors: typeof lightColors = {
   bg: HOME.backdrop,
-  card: HOME.sheet,
+  card: HOME.card,
   text: HOME.text,
   secondaryText: HOME.text2,
-  separator: HOME.field,
+  separator: HOME.edge,
   good: HOME.green,
   fair: HOME.orange,
   poor: HOME.red,
@@ -155,17 +159,18 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   sectionHeader: {
-    fontSize: 13,
-    fontWeight: "600",
-    paddingHorizontal: 16,
-    paddingTop: 24,
-    paddingBottom: 8,
-    letterSpacing: 0.5,
+    color: HOME.text,
+    fontSize: 22,
+    fontWeight: "700",
+    letterSpacing: -0.3,
+    paddingHorizontal: 4,
+    paddingTop: 28,
+    paddingBottom: 12,
   },
   card: {
-    marginHorizontal: 16,
-    borderRadius: 14,
-    padding: 16,
+    borderRadius: INK.cardRadius,
+    borderCurve: "continuous",
+    padding: 20,
   },
   table: {
     paddingVertical: 4,
@@ -177,24 +182,25 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   big: {
-    fontSize: 40,
-    fontWeight: "800",
+    fontSize: 48,
+    fontWeight: "700",
+    letterSpacing: -1,
     fontVariant: ["tabular-nums"],
   },
   headlineText: {
     flex: 1,
   },
   headlineMain: {
-    fontSize: 15,
-    fontWeight: "600",
+    fontSize: 17,
+    fontWeight: "500",
   },
   headlineSub: {
-    fontSize: 13,
+    fontSize: 15,
     marginTop: 2,
   },
   empty: {
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: 17,
+    lineHeight: 24,
   },
   chart: {
     flexDirection: "row",
@@ -226,53 +232,65 @@ const styles = StyleSheet.create({
     position: "absolute",
     right: 0,
     bottom: 0,
-    fontSize: 11,
+    fontSize: 13,
   },
   row: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
   },
   tableHeader: {
     borderBottomWidth: StyleSheet.hairlineWidth,
-    paddingVertical: 6,
   },
   colHead: {
-    fontSize: 11,
-    fontWeight: "600",
-    letterSpacing: 0.5,
+    fontSize: 15,
+    fontWeight: "400",
   },
   phaseName: {
-    flex: 1.3,
-    fontSize: 14,
+    flex: 1.1,
+    fontSize: 16,
     fontWeight: "500",
     paddingRight: 8,
   },
   result: {
     flex: 1,
+    paddingRight: 4,
   },
   resultMain: {
-    fontSize: 16,
-    fontWeight: "700",
+    fontSize: 17,
+    fontWeight: "600",
     fontVariant: ["tabular-nums"],
   },
   resultSub: {
-    fontSize: 11,
+    fontSize: 13,
     marginTop: 1,
   },
   note: {
-    marginHorizontal: 16,
-    marginTop: 12,
-    fontSize: 13,
-    lineHeight: 18,
+    marginHorizontal: 4,
+    marginTop: 16,
+    fontSize: 15,
+    lineHeight: 20,
   },
   clear: {
     alignItems: "center",
-    paddingVertical: 24,
+    justifyContent: "center",
+    minHeight: 44,
+    marginTop: 20,
   },
   clearText: {
-    fontSize: 15,
-    fontWeight: "600",
+    fontSize: 17,
+  },
+  content: {
+    width: "100%",
+    maxWidth: 760,
+    alignSelf: "center",
+    paddingHorizontal: INK.margin,
+    paddingBottom: 40,
+  },
+  resultRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
   },
 });

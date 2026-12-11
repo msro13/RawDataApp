@@ -1,7 +1,7 @@
 // A phase's crew duties on iOS: the same content and editor as
 // BrowseScreen.tsx (the user's procedures, Edit to change who does an
 // action, delete, restore and add actions, reset or delete the phase),
-// each section a Liquid Glass card with the two roles' columns. Embedded:
+// each section a card with the two roles' columns. Embedded:
 // beside the iPad's phase sidebar, on its backdrop, where a deleted phase
 // hands back to the list (onDeleted) instead of going back.
 import React, { useMemo, useState } from "react";
@@ -9,7 +9,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { SymbolView } from "expo-symbols";
 
-import { Glass, GlassButton, backdrop, usePalette, type Palette } from "@/components/ios/Glass";
+import { InkButton, InkPanel, backdrop, usePalette, type Palette } from "@/components/ios/Glass";
 import type { CrewRole, TaskItem } from "@/data/tasksharing";
 
 import { confirmAction } from "./confirm";
@@ -25,7 +25,7 @@ import {
   withRole,
 } from "./procedures";
 import { useProcedures } from "./stores";
-import { HOME } from "@/components/flightgame/theme";
+import { HOME, INK } from "@/components/flightgame/theme";
 
 interface Props {
   phaseId: string;
@@ -42,7 +42,7 @@ function Role({ label, color }: { label: string; color: string }) {
 }
 
 const dot = (p: Palette, show: boolean, both: boolean, color: string) =>
-  show ? <View style={[styles.dot, { backgroundColor: both ? p.green : color }]} /> : null;
+  show ? <View style={[styles.dot, { backgroundColor: both ? p.both : color }]} /> : null;
 
 export default function BrowseScreen({ phaseId, embedded = false, onDeleted }: Props) {
   const router = useRouter();
@@ -58,7 +58,7 @@ export default function BrowseScreen({ phaseId, embedded = false, onDeleted }: P
     return m;
   }, [basePhase]);
   const changes = basePhase ? changeCount(overrides, basePhase) : 0;
-  const editorColors: EditorColors = { text: p.text, secondary: p.secondary, field: p.fill, border: p.separator, accent: p.blue, onAccent: HOME.onAccent };
+  const editorColors: EditorColors = { text: p.text, secondary: p.secondary, field: p.fill, accent: p.blue, onAccent: HOME.onAccent };
 
   if (!phase || !basePhase) {
     return (
@@ -83,10 +83,10 @@ export default function BrowseScreen({ phaseId, embedded = false, onDeleted }: P
       update(withPhaseReset(overrides, basePhase))
     );
   const toolButton = (symbol: React.ComponentProps<typeof SymbolView>["name"], label: string, onPress: () => void, tint?: string) => (
-    <GlassButton onPress={onPress} radius={17} tint={tint} style={styles.tool} accessibilityLabel={label}>
-      <SymbolView name={symbol} size={13} tintColor={tint ? HOME.onAccent : p.blue} weight="semibold" />
+    <InkButton onPress={onPress} radius={20} tint={tint} style={styles.tool} accessibilityLabel={label}>
+      <SymbolView name={symbol} size={15} tintColor={tint ? HOME.onAccent : p.text} weight="semibold" />
       <Text style={[styles.toolText, { color: tint ? HOME.onAccent : p.text }]}>{label}</Text>
-    </GlassButton>
+    </InkButton>
   );
 
   return (
@@ -111,15 +111,15 @@ export default function BrowseScreen({ phaseId, embedded = false, onDeleted }: P
         const lastDefault = basePhase.sections.find((s) => s.id === section.id)?.items.at(-1)?.id ?? null;
         return (
           <View key={section.id}>
-            <Text style={[styles.sectionTitle, { color: p.secondary }]}>{section.title.toUpperCase()}</Text>
-            <Glass radius={22} style={styles.card}>
+            <Text style={styles.sectionTitle}>{section.title}</Text>
+            <InkPanel clip>
               <View style={[styles.headerRow, { borderBottomColor: p.separator }]}>
                 <View style={styles.roleColumn}>
-                  <Role label={cm ? "CM1" : "PF"} color={p.blue} />
+                  <Role label={cm ? "CM1" : "PF"} color={p.left} />
                 </View>
-                <Text style={[styles.headerAction, { color: p.secondary }]}>ACTION</Text>
+                <Text style={[styles.headerAction, { color: p.secondary }]}>Action</Text>
                 <View style={styles.roleColumn}>
-                  <Role label={cm ? "CM2" : "PM"} color={p.orange} />
+                  <Role label={cm ? "CM2" : "PM"} color={p.right} />
                 </View>
               </View>
 
@@ -135,12 +135,12 @@ export default function BrowseScreen({ phaseId, embedded = false, onDeleted }: P
                       </View>
                     )}
                     <View style={styles.itemRow}>
-                      <View style={styles.roleColumn}>{!item.deleted && dot(p, left || both, both, p.blue)}</View>
+                      <View style={styles.roleColumn}>{!item.deleted && dot(p, left || both, both, p.left)}</View>
                       <View style={styles.actionColumn}>
                         <Text style={[styles.action, { color: p.text }, item.deleted && styles.struck]} numberOfLines={2}>
                           {item.action}
                         </Text>
-                        {item.value ? <Text style={[styles.value, { color: p.blue }, item.deleted && styles.struck]}>{item.value}</Text> : null}
+                        {item.value ? <Text style={[styles.value, { color: p.value }, item.deleted && styles.struck]}>{item.value}</Text> : null}
                         {item.custom && !editing && (
                           <Text style={[styles.customText, { color: p.secondary }]}>{item.custom === "added" ? "Added by you" : "Role changed by you"}</Text>
                         )}
@@ -157,7 +157,7 @@ export default function BrowseScreen({ phaseId, embedded = false, onDeleted }: P
                         {editing ? (
                           item.deleted ? (
                             <Pressable onPress={() => update(withItemRestored(overrides, item.id))} hitSlop={8} accessibilityRole="button" accessibilityLabel="Restore">
-                              <SymbolView name="arrow.uturn.backward.circle" size={24} tintColor={p.blue} />
+                              <SymbolView name="arrow.uturn.backward.circle" size={24} tintColor={p.text} />
                             </Pressable>
                           ) : (
                             <Pressable onPress={() => update(withItemDeleted(overrides, item))} hitSlop={8} accessibilityRole="button" accessibilityLabel="Delete">
@@ -165,7 +165,7 @@ export default function BrowseScreen({ phaseId, embedded = false, onDeleted }: P
                             </Pressable>
                           )
                         ) : (
-                          dot(p, right || both, both, p.orange)
+                          dot(p, right || both, both, p.right)
                         )}
                       </View>
                       {(idx < section.items.length - 1 || editing) && <View style={[styles.separator, { backgroundColor: p.separator }]} />}
@@ -187,11 +187,11 @@ export default function BrowseScreen({ phaseId, embedded = false, onDeleted }: P
                   />
                 ) : (
                   <Pressable style={styles.addRow} onPress={() => setAdding(section.id)} accessibilityRole="button">
-                    <SymbolView name="plus.circle.fill" size={20} tintColor={p.blue} />
-                    <Text style={[styles.addText, { color: p.blue }]}>Add action</Text>
+                    <SymbolView name="plus.circle.fill" size={20} tintColor={p.text} />
+                    <Text style={[styles.addText, { color: p.text }]}>Add action</Text>
                   </Pressable>
                 ))}
-            </Glass>
+            </InkPanel>
           </View>
         );
       })}
@@ -199,21 +199,21 @@ export default function BrowseScreen({ phaseId, embedded = false, onDeleted }: P
       {editing && (
         <View style={styles.phaseActions}>
           {changes > 0 && (
-            <GlassButton onPress={resetPhase} radius={22} style={styles.phaseAction} accessibilityLabel="Reset this phase">
-              <SymbolView name="arrow.counterclockwise" size={16} tintColor={p.blue} weight="semibold" />
-              <Text style={[styles.phaseActionText, { color: p.blue }]}>Reset this phase to the default</Text>
-            </GlassButton>
+            <InkButton onPress={resetPhase} radius={INK.pillHeight / 2} tint={HOME.card} style={styles.phaseAction} accessibilityLabel="Reset this phase">
+              <SymbolView name="arrow.counterclockwise" size={16} tintColor={p.text} weight="semibold" />
+              <Text style={[styles.phaseActionText, { color: p.text }]}>Reset this phase to the default</Text>
+            </InkButton>
           )}
           {isDeleted ? (
-            <GlassButton onPress={() => update(withPhaseRestored(overrides, phase.id))} radius={22} style={styles.phaseAction} accessibilityLabel="Restore this phase">
-              <SymbolView name="arrow.uturn.backward" size={16} tintColor={p.blue} weight="semibold" />
-              <Text style={[styles.phaseActionText, { color: p.blue }]}>Restore this deleted phase</Text>
-            </GlassButton>
+            <InkButton onPress={() => update(withPhaseRestored(overrides, phase.id))} radius={INK.pillHeight / 2} tint={HOME.card} style={styles.phaseAction} accessibilityLabel="Restore this phase">
+              <SymbolView name="arrow.uturn.backward" size={16} tintColor={p.text} weight="semibold" />
+              <Text style={[styles.phaseActionText, { color: p.text }]}>Restore this deleted phase</Text>
+            </InkButton>
           ) : (
-            <GlassButton onPress={deletePhase} radius={22} style={styles.phaseAction} accessibilityLabel="Delete this phase">
+            <InkButton onPress={deletePhase} radius={INK.pillHeight / 2} tint={HOME.card} style={styles.phaseAction} accessibilityLabel="Delete this phase">
               <SymbolView name="trash" size={16} tintColor={p.red} weight="semibold" />
               <Text style={[styles.phaseActionText, { color: p.red }]}>Delete this phase</Text>
-            </GlassButton>
+            </InkButton>
           )}
         </View>
       )}
@@ -229,64 +229,59 @@ const styles = StyleSheet.create({
     width: "100%",
     maxWidth: 860,
     alignSelf: "center",
-    paddingHorizontal: 12,
+    paddingHorizontal: INK.margin,
     paddingBottom: 40,
   },
   toolbar: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    paddingHorizontal: 4,
-    paddingTop: 10,
+    paddingTop: 12,
   },
   tool: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 5,
-    paddingHorizontal: 12,
-    height: 34,
+    gap: 6,
+    paddingHorizontal: 16,
+    height: 40,
   },
   toolText: {
-    fontSize: 14,
-    fontWeight: "600",
+    fontSize: 16,
+    fontWeight: "500",
   },
   changes: {
-    fontSize: 13,
+    fontSize: 15,
   },
   sectionTitle: {
-    fontSize: 13,
-    fontWeight: "600",
-    letterSpacing: 0.5,
-    paddingHorizontal: 8,
-    paddingTop: 22,
-    paddingBottom: 8,
-  },
-  card: {
-    paddingBottom: 4,
+    color: HOME.text,
+    fontSize: 22,
+    fontWeight: "700",
+    letterSpacing: -0.3,
+    paddingHorizontal: 4,
+    paddingTop: 28,
+    paddingBottom: 12,
   },
   headerRow: {
     flexDirection: "row",
     alignItems: "center",
-    paddingVertical: 10,
+    paddingVertical: 12,
     paddingHorizontal: 8,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   headerAction: {
     flex: 1,
-    fontSize: 11,
-    fontWeight: "600",
-    letterSpacing: 1,
+    fontSize: 15,
     textAlign: "center",
   },
   roleColumn: {
-    width: 48,
+    width: 52,
     alignItems: "center",
     justifyContent: "center",
   },
   role: {
     paddingHorizontal: 9,
-    paddingVertical: 3,
-    borderRadius: 999,
+    paddingVertical: 4,
+    borderRadius: 12,
   },
   roleText: {
     color: HOME.onAccent,
@@ -296,9 +291,9 @@ const styles = StyleSheet.create({
   itemRow: {
     flexDirection: "row",
     alignItems: "center",
-    paddingVertical: 10,
+    paddingVertical: 12,
     paddingHorizontal: 8,
-    minHeight: 50,
+    minHeight: 56,
   },
   deletedRow: {
     opacity: 0.55,
@@ -308,21 +303,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
   },
   action: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: "500",
     fontFamily: "Menlo",
   },
   value: {
-    fontSize: 13,
-    fontWeight: "600",
+    fontSize: 15,
     marginTop: 2,
   },
   struck: {
     textDecorationLine: "line-through",
   },
   customText: {
-    fontSize: 11,
-    fontStyle: "italic",
+    fontSize: 13,
     marginTop: 2,
   },
   editRow: {
@@ -345,9 +338,8 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   conditionText: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: "600",
-    fontStyle: "italic",
   },
   separator: {
     position: "absolute",
@@ -359,27 +351,27 @@ const styles = StyleSheet.create({
   addRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
+    gap: 10,
+    minHeight: 56,
+    paddingHorizontal: 20,
   },
   addText: {
-    fontSize: 15,
-    fontWeight: "600",
+    fontSize: 17,
+    fontWeight: "500",
   },
   phaseActions: {
     marginTop: 28,
-    gap: 10,
+    gap: 12,
   },
   phaseAction: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    height: 46,
+    height: INK.pillHeight,
   },
   phaseActionText: {
-    fontSize: 15,
+    fontSize: 17,
     fontWeight: "600",
   },
 });

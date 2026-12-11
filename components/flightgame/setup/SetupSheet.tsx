@@ -9,22 +9,22 @@
 //      A320's limits are spelled out.
 //   3. The turbulence and the ceiling (the visibility follows it), with the
 //      view from the windshield as the cloud breaks.
-// Dark (HOME); every step is kept for the next approach. Since 1 Dec 2026
+// Black and white (INK); every step is kept for the next approach. Since 1 Dec 2026
 // (the design critique's batch C, finding 6): the title and the preview
 // (the display, or the view) stay put above the controls, which scroll
 // under them; the wind's warnings come under the sliders, so a slider
 // never moves under the finger; the display's wind is said to be the
 // start's, at its altitude; the last step sums the approach up over Start.
 import React, { useMemo, useState } from "react";
-import { Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type LayoutChangeEvent } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Platform, ScrollView, StyleSheet, Text, useWindowDimensions, View, type LayoutChangeEvent } from "react-native";
 import Animated, { FadeInLeft, FadeInRight } from "react-native-reanimated";
 import { MaterialIcons } from "@expo/vector-icons";
 
 import type { PfdLive, PfdLiveValue } from "@/components/flightgame/pfd/live";
 import OutsideView from "@/components/flightgame/outside/OutsideView";
-import { alpha, COLORS, HOME, SPACING } from "@/components/flightgame/theme";
+import { COLORS, HOME, INK, SPACING } from "@/components/flightgame/theme";
 import { Segmented } from "@/components/tester/Choice";
+import { Footer, InkScreen, PillButton, RoundButton } from "@/components/ui/Ink";
 import Slider from "@/components/ui/Slider";
 import { GAME_GA_ACC_FT, GAME_GA_ALT_FT, gameStartPlan, type GameStart } from "@/sim/headless/scenarios";
 import { M_TO_FT } from "@/sim/units";
@@ -68,7 +68,6 @@ type Props = {
 };
 
 export default function SetupSheet({ choices, onChange, onStep, onStart, onClose }: Props) {
-  const insets = useSafeAreaInsets();
   const window = useWindowDimensions();
   const [step, setStep] = useState(0);
   const [forward, setForward] = useState(true);
@@ -77,9 +76,6 @@ export default function SetupSheet({ choices, onChange, onStep, onStart, onClose
     onStep();
     setStep(to);
   };
-  // An iOS sheet starts below the status bar; elsewhere the page is the
-  // whole screen.
-  const top = Platform.OS === "ios" ? SPACING.md : insets.top + SPACING.sm;
 
   const { start, plan } = useStart(choices);
   // The preview stays above the controls: no taller than a share of the
@@ -98,24 +94,15 @@ export default function SetupSheet({ choices, onChange, onStep, onStart, onClose
   const last = step === STEPS.length - 1;
 
   return (
-    <View style={[styles.root, { paddingTop: top }]}>
-      <View style={styles.bar}>
-        <Pressable
-          onPress={step === 0 ? onClose : () => go(step - 1)}
-          hitSlop={12}
-          accessibilityRole="button"
-          accessibilityLabel={step === 0 ? "Close" : "Back"}
-          style={styles.barButton}
-        >
-          <MaterialIcons name={step === 0 ? "close" : "chevron-left"} size={step === 0 ? 26 : 32} color={HOME.text} />
-        </Pressable>
+    <InkScreen
+      left={<RoundButton icon={step === 0 ? "close" : "chevron-left"} label={step === 0 ? "Close" : "Back"} onPress={step === 0 ? onClose : () => go(step - 1)} />}
+      center={
         <View style={styles.dots} accessibilityLabel={`Step ${step + 1} of ${STEPS.length}`}>
           {STEPS.map((s, i) => (
             <View key={s} style={[styles.dot, i <= step && styles.dotOn]} />
           ))}
         </View>
-        <View style={styles.barButton} />
-      </View>
+      }>
       <Animated.View key={`head${step}`} entering={(forward ? FadeInRight : FadeInLeft).duration(220)} style={styles.head}>
         <Text style={styles.title} accessibilityRole="header">
           {STEPS[step]}
@@ -127,21 +114,15 @@ export default function SetupSheet({ choices, onChange, onStep, onStart, onClose
           {page}
         </Animated.View>
       </ScrollView>
-      <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, SPACING.lg) }]}>
+      <Footer>
         {last && (
           <Text style={styles.recap} numberOfLines={2}>
             {recapText(choices)}
           </Text>
         )}
-        <Pressable
-          onPress={last ? onStart : () => go(step + 1)}
-          accessibilityRole="button"
-          style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]}
-        >
-          <Text style={styles.buttonText}>{last ? "Start approach" : `Next: ${STEPS[step + 1]}`}</Text>
-        </Pressable>
-      </View>
-    </View>
+        <PillButton title={last ? "Start approach" : `Next: ${STEPS[step + 1]}`} onPress={last ? onStart : () => go(step + 1)} />
+      </Footer>
+    </InkScreen>
   );
 }
 
@@ -159,10 +140,10 @@ function ApproachStep({ c, onChange }: StepProps) {
         {"\n"}
         {planText(plan)}
       </Text>
-      <Field label="DISTANCE ON FINAL" value={`${c.dist} NM`}>
+      <Field label="Distance on final" value={`${c.dist} NM`}>
         <Slider value={c.dist} min={DIST_MIN} max={DIST_MAX} step={1} onChange={(dist) => onChange({ dist })} label="Distance on final" valueText={`${c.dist} nautical miles`} />
       </Field>
-      <Field label="INTERCEPT" value={c.angle === 0 ? "Straight in" : `${c.angle}°`}>
+      <Field label="Intercept" value={c.angle === 0 ? "Straight in" : `${c.angle}°`}>
         <Slider
           value={c.angle}
           min={0}
@@ -173,7 +154,7 @@ function ApproachStep({ c, onChange }: StepProps) {
           valueText={c.angle === 0 ? "Straight in" : `${c.angle} degrees`}
         />
       </Field>
-      <Field label="JOIN FROM" value={c.angle === 0 ? "Straight in" : c.side === "L" ? "Left" : "Right"}>
+      <Field label="Join from" value={c.angle === 0 ? "Straight in" : c.side === "L" ? "Left" : "Right"}>
         {c.angle === 0 ? (
           <Text style={styles.note}>Straight in: already on the localizer, no side to choose.</Text>
         ) : (
@@ -214,13 +195,13 @@ function WindStep({ c, onChange }: StepProps) {
           </Text>
         )}
       </View>
-      <Field label="DIRECTION" value={`${String(w.fromDeg).padStart(3, "0")}°`}>
+      <Field label="Direction" value={`${String(w.fromDeg).padStart(3, "0")}°`}>
         <Slider value={w.fromDeg} min={WIND_LIMITS.dirStep} max={360} step={WIND_LIMITS.dirStep} onChange={(fromDeg) => set({ fromDeg })} label="Wind direction" valueText={`from ${w.fromDeg} degrees`} />
       </Field>
-      <Field label="SPEED" value={w.speedKt === 0 ? "Calm" : `${w.speedKt} kt`}>
+      <Field label="Speed" value={w.speedKt === 0 ? "Calm" : `${w.speedKt} kt`}>
         <Slider value={w.speedKt} min={0} max={WIND_LIMITS.maxKt} step={1} onChange={(speedKt) => set({ speedKt })} label="Wind speed" valueText={`${w.speedKt} knots`} />
       </Field>
-      <Field label="GUSTS" value={gust === 0 || w.speedKt === 0 ? "None" : `+${gust} kt · G${w.speedKt + gust}`}>
+      <Field label="Gusts" value={gust === 0 || w.speedKt === 0 ? "None" : `+${gust} kt · G${w.speedKt + gust}`}>
         <Slider value={gust} min={0} max={WIND_LIMITS.maxGustKt} step={1} onChange={(g) => set({ gust: g })} label="Gusts above the wind" valueText={`${gust} knots above the wind`} />
       </Field>
       {/* Under the sliders, so none moves as a warning comes or goes. */}
@@ -239,7 +220,7 @@ function ConditionsStep({ c, onChange }: StepProps) {
   return (
     <>
       <Text style={styles.lead}>How rough the air is, and where the cloud breaks.</Text>
-      <Field label="TURBULENCE" value={TURBULENCE.find((t) => t.value === c.turbulence)?.label ?? ""}>
+      <Field label="Turbulence" value={TURBULENCE.find((t) => t.value === c.turbulence)?.label ?? ""}>
         <Segmented<Turbulence>
           value={c.turbulence}
           options={TURBULENCE.map((t) => t.value)}
@@ -248,7 +229,7 @@ function ConditionsStep({ c, onChange }: StepProps) {
           labelOf={(v) => TURBULENCE.find((t) => t.value === v)?.label ?? v}
         />
       </Field>
-      <Field label="CEILING" value={c.ceilingFt === null ? "None" : `${c.ceilingFt.toLocaleString("en-GB")} ft`}>
+      <Field label="Ceiling" value={c.ceilingFt === null ? "None" : `${c.ceilingFt.toLocaleString("en-GB")} ft`}>
         <Slider
           value={index}
           min={0}
@@ -262,7 +243,7 @@ function ConditionsStep({ c, onChange }: StepProps) {
           {ceilingText(c.ceilingFt)} · {ceilingName(c.ceilingFt)}
         </Text>
       </Field>
-      <Field label="SURPRISE FAILURE" value={c.surprise ? "On" : "Off"}>
+      <Field label="Surprise failure" value={c.surprise ? "On" : "Off"}>
         <Segmented<"off" | "on">
           value={c.surprise ? "on" : "off"}
           options={["off", "on"]}
@@ -353,23 +334,6 @@ function BreakOutPreview({ ceilingFt, maxH }: { ceilingFt: number | null; maxH: 
 const BEZEL = 6;
 
 const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: HOME.sheet,
-  },
-  bar: {
-    height: 44,
-    paddingHorizontal: SPACING.md,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  barButton: {
-    width: 44,
-    height: 44,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   dots: {
     flexDirection: "row",
     gap: 6,
@@ -378,13 +342,13 @@ const styles = StyleSheet.create({
     width: 28,
     height: 4,
     borderRadius: 2,
-    backgroundColor: HOME.field,
+    backgroundColor: HOME.fieldEdge,
   },
   dotOn: {
     backgroundColor: HOME.accent,
   },
   scroll: {
-    paddingHorizontal: 20,
+    paddingHorizontal: INK.margin,
     paddingBottom: SPACING.xl,
   },
   page: {
@@ -395,24 +359,24 @@ const styles = StyleSheet.create({
   },
   title: {
     color: HOME.text,
-    fontSize: 32,
+    fontSize: 34,
     fontWeight: "700",
-    marginTop: SPACING.sm,
+    letterSpacing: -0.6,
   },
   lead: {
     color: HOME.text2,
-    fontSize: 15,
-    lineHeight: 20,
+    fontSize: 17,
+    lineHeight: 23,
     marginTop: -SPACING.xs,
   },
   plan: {
     color: HOME.text2,
-    fontSize: 13,
-    lineHeight: 19,
+    fontSize: 15,
+    lineHeight: 20,
   },
   bezel: {
     padding: BEZEL,
-    borderRadius: 18,
+    borderRadius: INK.cardRadius,
     borderCurve: "continuous",
     backgroundColor: COLORS.black,
     borderWidth: 1,
@@ -420,7 +384,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   window: {
-    borderRadius: 12,
+    borderRadius: INK.cardRadius - BEZEL,
     borderCurve: "continuous",
     overflow: "hidden",
     backgroundColor: COLORS.black,
@@ -432,8 +396,8 @@ const styles = StyleSheet.create({
     marginTop: SPACING.xs,
   },
   field: {
-    gap: SPACING.xs,
-    padding: SPACING.lg,
+    gap: SPACING.sm,
+    padding: 20,
     borderRadius: HOME.cardRadius,
     borderCurve: "continuous",
     backgroundColor: HOME.card,
@@ -444,10 +408,9 @@ const styles = StyleSheet.create({
     alignItems: "baseline",
   },
   label: {
-    color: HOME.text2,
-    fontSize: 13,
+    color: HOME.text,
+    fontSize: 17,
     fontWeight: "600",
-    letterSpacing: 0.6,
   },
   value: {
     color: HOME.text,
@@ -457,8 +420,8 @@ const styles = StyleSheet.create({
   },
   note: {
     color: HOME.text2,
-    fontSize: 14,
-    lineHeight: 19,
+    fontSize: 15,
+    lineHeight: 20,
   },
   windLine: {
     gap: 2,
@@ -477,51 +440,27 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: SPACING.sm,
     alignItems: "center",
-    padding: SPACING.md,
-    borderRadius: 12,
-    backgroundColor: alpha(HOME.orange, 0.12),
+    paddingHorizontal: 20,
+    paddingVertical: SPACING.md,
+    borderRadius: INK.insetRadius,
+    backgroundColor: HOME.card,
   },
   warningText: {
     flex: 1,
-    color: HOME.orange,
-    fontSize: 14,
+    color: HOME.text,
+    fontSize: 15,
+    lineHeight: 20,
   },
   head: {
-    paddingHorizontal: 20,
+    paddingHorizontal: INK.margin,
     gap: SPACING.md,
     paddingBottom: SPACING.md,
   },
   recap: {
     color: HOME.text2,
-    fontSize: 14,
-    lineHeight: 19,
+    fontSize: 15,
+    lineHeight: 20,
     textAlign: "center",
-    marginBottom: SPACING.sm,
-  },
-  footer: {
-    paddingHorizontal: 20,
-    paddingTop: SPACING.md,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: HOME.edge,
-    backgroundColor: HOME.sheet,
-  },
-  button: {
-    width: "100%",
-    maxWidth: 560,
-    alignSelf: "center",
-    minHeight: 56,
-    borderRadius: 28,
-    borderCurve: "continuous",
-    backgroundColor: HOME.accent,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  buttonPressed: {
-    backgroundColor: HOME.accentPressed,
-  },
-  buttonText: {
-    color: HOME.onAccent,
-    fontSize: 17,
-    fontWeight: "700",
+    marginBottom: SPACING.xs,
   },
 });

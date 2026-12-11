@@ -1,64 +1,50 @@
-// A dashboard tab's page: a dark sheet with large rounded top corners over
-// black, below the status bar, its large title and round buttons on the
-// first line (after the user's screenshot of a dark app, 12 Nov 2026).
-// It scrolls inside the sheet and keeps clear of the floating tab bar.
-// `modal`: the same page in a modal sheet (Profile), which brings its own
-// rounded edge. `fill`: the content grows to the sheet's height, so a child
-// with flex can place things down it (the sign-in sheet's buttons).
+// A page of the app on black (INK): its large title and round buttons on
+// the first line, its cards under it, scrolling. A dashboard tab's starts
+// below the status bar and keeps clear of the floating tab bar.
+// `modal`: a modal sheet's page (Profile, the Ranking), with a round close
+// button at its top left that stays put (`onClose`), as the interview's.
+// `fill`: the content grows to the page's height, so a child with flex can
+// place things down it (the sign-in sheet's buttons).
 import React from "react";
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { HOME, SPACING } from "@/components/flightgame/theme";
+import { HOME, INK, SPACING } from "@/components/flightgame/theme";
 import { TAB_BAR_ROOM } from "@/components/tabs/pill";
+import { InkScreen, RoundButton } from "@/components/ui/Ink";
 import { useHydrated } from "@/components/ui/useHydrated";
 
 // Under the last card the tab bar floats: an iPhone counts its own in the
 // safe area's bottom inset; the app's pill (the web's and an iPad's,
 // components/tabs) is drawn over the page, within TAB_BAR_ROOM.
 
-export default function Sheet({
-  title,
-  right,
-  modal,
-  fill,
-  children,
-}: {
+type SheetProps = {
   title: string;
   right?: React.ReactNode;
-  modal?: boolean;
   fill?: boolean;
   children: React.ReactNode;
-}) {
+} & ({ modal: true; onClose: () => void } | { modal?: false; onClose?: undefined });
+
+export default function Sheet({ title, right, modal, onClose, fill, children }: SheetProps) {
   const insets = useSafeAreaInsets();
   const hydrated = useHydrated(); // the content has icons: see useHydrated
-  // An iOS modal sheet starts below the status bar; elsewhere a modal is
-  // the whole screen.
-  const top = modal ? (Platform.OS === "ios" ? 0 : insets.top) : insets.top + SPACING.sm;
-  return (
-    <View style={[styles.backdrop, modal && styles.modalBackdrop, { paddingTop: top }]}>
-      <View style={[styles.sheet, modal && styles.modalSheet]}>
-        <ScrollView
-          automaticallyAdjustKeyboardInsets
-          keyboardDismissMode="interactive"
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={[styles.content, fill && styles.fill, { paddingBottom: insets.bottom + (modal ? SPACING.xl : TAB_BAR_ROOM) }]}>
-          <SheetHeader title={title} right={hydrated ? right : null} />
-          {hydrated ? children : null}
-        </ScrollView>
-      </View>
-    </View>
+  const page = (
+    <ScrollView
+      automaticallyAdjustKeyboardInsets
+      keyboardDismissMode="interactive"
+      keyboardShouldPersistTaps="handled"
+      contentContainerStyle={[
+        styles.content,
+        modal && styles.modalContent,
+        fill && styles.fill,
+        { paddingBottom: insets.bottom + (modal ? SPACING.xl : TAB_BAR_ROOM) },
+      ]}>
+      <SheetHeader title={title} right={hydrated ? right : null} />
+      {hydrated ? children : null}
+    </ScrollView>
   );
-}
-
-// A modal sheet's Done, at its title's right (one for every modal sheet
-// since 1 Dec 2026: each had its own copy).
-export function DoneButton({ onPress, label = "Done" }: { onPress: () => void; label?: string }) {
-  return (
-    <Pressable onPress={onPress} hitSlop={10} accessibilityRole="button" style={styles.done}>
-      <Text style={styles.doneText}>{label}</Text>
-    </Pressable>
-  );
+  if (modal) return <InkScreen left={<RoundButton icon="close" label="Close" onPress={onClose} />}>{page}</InkScreen>;
+  return <View style={[styles.page, { paddingTop: insets.top + SPACING.sm }]}>{page}</View>;
 }
 
 // A page's first line: its large title and round buttons (also Home's
@@ -76,7 +62,7 @@ export function SheetHeader({ title, right }: { title: string; right?: React.Rea
 
 // The page's padding, shared with Home's draggable sheet.
 export const SHEET_CONTENT = {
-  paddingHorizontal: 20,
+  paddingHorizontal: INK.margin,
   paddingTop: 24,
   gap: SPACING.md,
   maxWidth: 720,
@@ -84,42 +70,20 @@ export const SHEET_CONTENT = {
 } as const;
 
 const styles = StyleSheet.create({
-  done: {
-    minHeight: 44,
-    justifyContent: "center",
-    paddingHorizontal: SPACING.sm,
-  },
-  doneText: {
-    color: HOME.accent,
-    fontSize: 17,
-    fontWeight: "600",
-  },
-  backdrop: {
+  page: {
     flex: 1,
     backgroundColor: HOME.backdrop,
   },
-  modalBackdrop: {
-    backgroundColor: HOME.sheet,
-  },
-  modalSheet: {
-    borderTopLeftRadius: 0,
-    borderTopRightRadius: 0,
-  },
-  sheet: {
-    flex: 1,
-    backgroundColor: HOME.sheet,
-    borderTopLeftRadius: HOME.sheetRadius,
-    borderTopRightRadius: HOME.sheetRadius,
-    borderCurve: "continuous",
-    overflow: "hidden",
-  },
   content: {
-    paddingHorizontal: 20,
-    paddingTop: 24,
+    paddingHorizontal: INK.margin,
+    paddingTop: SPACING.lg,
     gap: SPACING.md,
     width: "100%",
     maxWidth: 720,
     alignSelf: "center",
+  },
+  modalContent: {
+    paddingTop: SPACING.xs,
   },
   fill: {
     flexGrow: 1,
@@ -127,7 +91,7 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: "row",
     alignItems: "center",
-    marginBottom: SPACING.md,
+    marginBottom: SPACING.sm,
     minHeight: 56,
   },
   title: {
@@ -135,7 +99,7 @@ const styles = StyleSheet.create({
     color: HOME.text,
     fontSize: 34,
     fontWeight: "700",
-    letterSpacing: 0.3,
+    letterSpacing: -0.6,
   },
   right: {
     flexDirection: "row",

@@ -1,7 +1,6 @@
 // The quiz on iOS: the same questions as QuizScreen.tsx (who performs each
-// item; ten a quiz, the ones missed before first: deck.ts), in Liquid Glass
-// cards, with answers as glass buttons that turn green or red, and haptic
-// feedback. The questions come from the user's procedures (stores.ts), over
+// item; ten a quiz, the ones missed before first: deck.ts), on a dark
+// card, the answers pills marked in green or red, and haptic feedback. The questions come from the user's procedures (stores.ts), over
 // every phase or one; each answer is noted at once and a finished quiz is
 // saved to the history, its end card listing the questions missed, as in
 // QuizScreen.tsx. The flag at the card's top right marks a question as
@@ -15,7 +14,7 @@ import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
 import { SymbolView } from "expo-symbols";
 
-import { Glass, GlassButton, backdrop, usePalette } from "@/components/ios/Glass";
+import { InkButton, InkPanel, backdrop, usePalette } from "@/components/ios/Glass";
 import type { CrewRole, RoleLabeling } from "@/data/tasksharing";
 
 import { pickQuiz } from "./deck";
@@ -23,7 +22,8 @@ import { summarize } from "./history";
 import { airlineChoices, flagStatus, ROLE_CHOICE, type QuizFlag as Flag } from "./flags";
 import { quizItems } from "./procedures";
 import { flagIncorrect, quizMemoryStore, recordAnswer, recordQuiz, setAirlineRole, useHistory, useProcedures } from "./stores";
-import { alpha, HOME } from "@/components/flightgame/theme";
+import { alpha, HOME, INK } from "@/components/flightgame/theme";
+import { PillButton } from "@/components/ui/Ink";
 
 type QuizItem = ReturnType<typeof quizItems>[number];
 type Missed = { item: QuizItem; answer: CrewRole };
@@ -178,9 +178,9 @@ export default function QuizScreen({ phaseId }: { phaseId?: string }) {
   if (allItems.length === 0) {
     return (
       <ScrollView style={backdrop(p)} contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.centered}>
-        <Glass radius={30} style={styles.finished}>
+        <View style={styles.finished}>
           <Text style={[styles.finishedPct, { color: p.secondary }]}>Nothing to quiz here: this phase has no action done by one pilot.</Text>
-        </Glass>
+        </View>
       </ScrollView>
     );
   }
@@ -195,10 +195,9 @@ export default function QuizScreen({ phaseId }: { phaseId?: string }) {
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={styles.centered}
       >
-        <Glass radius={30} style={styles.finished}>
-          <SymbolView name="checkmark.seal.fill" size={44} tintColor={p.green} />
+        <View style={styles.finished}>
           <Text style={[styles.finishedTitle, { color: p.text }]}>Quiz Complete!</Text>
-          <Text style={[styles.finishedScore, { color: p.blue }]}>
+          <Text style={[styles.finishedScore, { color: p.text }]}>
             {score.correct} / {total}
           </Text>
           <Text style={[styles.finishedPct, { color: p.secondary }]}>
@@ -206,26 +205,26 @@ export default function QuizScreen({ phaseId }: { phaseId?: string }) {
             {sofar && sofar.count > 1 ? ` · best ${sofar.bestPct}% over ${sofar.count} quizzes` : " · saved to your progress"}
             {withdrawn > 0 ? ` · ${withdrawn} flagged, not counted` : ""}
           </Text>
-          <View style={[styles.track, styles.finishedTrack, { backgroundColor: p.fill }]}>
+          <View style={[styles.track, styles.finishedTrack, { backgroundColor: HOME.fieldEdge }]}>
             <View style={[styles.trackFill, { backgroundColor: p.green, width: `${pct}%` }]} />
           </View>
           {missed.length > 0 ? (
             <View style={styles.missedList}>
-              <Text style={[styles.missedTitle, { color: p.secondary }]}>
-                {missed.length === 1 ? "THE ONE YOU MISSED COMES BACK NEXT QUIZ" : `THE ${missed.length} YOU MISSED COME BACK NEXT QUIZ`}
+              <Text style={[styles.missedTitle, { color: p.text }]}>
+                {missed.length === 1 ? "The one you missed comes back next quiz" : `The ${missed.length} you missed come back next quiz`}
               </Text>
               {missed.map(({ item, answer }) => (
-                <View key={item.id} style={[styles.missedRow, { backgroundColor: p.fill }]}>
+                <View key={item.id} style={[styles.missedRow, { backgroundColor: HOME.card }]}>
                   <View style={styles.missedText}>
                     <Text style={[styles.missedAction, { color: p.text }]}>
                       {item.action}
-                      {item.value ? <Text style={{ color: p.blue }}>{`  ${item.value}`}</Text> : null}
+                      {item.value ? <Text style={{ color: p.value }}>{`  ${item.value}`}</Text> : null}
                     </Text>
                     <Text style={[styles.missedPhase, { color: p.secondary }]}>
                       {item.phaseName} · you said {answer}
                     </Text>
                   </View>
-                  <Text style={[styles.missedRole, { color: p.green }]} accessibilityLabel={`The answer is ${item.role}`}>
+                  <Text style={[styles.missedRole, { color: p.text }]} accessibilityLabel={`The answer is ${item.role}`}>
                     {item.role}
                   </Text>
                 </View>
@@ -236,28 +235,10 @@ export default function QuizScreen({ phaseId }: { phaseId?: string }) {
           )}
           {/* The next quiz, or back to Home (the user, 18 Nov 2026). */}
           <View style={styles.endButtons}>
-            <GlassButton
-              onPress={() => router.dismissTo("/home")}
-              radius={24}
-              style={styles.prominent}
-              containerStyle={styles.endButton}
-              accessibilityLabel="Exit to Home"
-            >
-              <Text style={[styles.prominentText, { color: p.text }]}>Exit</Text>
-            </GlassButton>
-            <GlassButton
-              onPress={handleRestart}
-              tint={p.blue}
-              radius={24}
-              style={styles.prominent}
-              containerStyle={styles.endButton}
-              accessibilityLabel="Next quiz"
-            >
-              <SymbolView name="arrow.counterclockwise" size={16} tintColor={HOME.onAccent} weight="semibold" />
-              <Text style={styles.prominentText}>Next quiz</Text>
-            </GlassButton>
+            <PillButton dark title="Exit" onPress={() => router.dismissTo("/home")} accessibilityLabel="Exit to Home" style={styles.endButton} />
+            <PillButton title="Next quiz" onPress={handleRestart} style={styles.endButton} />
           </View>
-        </Glass>
+        </View>
       </ScrollView>
     );
   }
@@ -272,7 +253,7 @@ export default function QuizScreen({ phaseId }: { phaseId?: string }) {
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={styles.content}
     >
-      <Glass radius={22} style={styles.header}>
+      <View style={styles.header}>
         <View style={styles.headerInfo}>
           <Text style={[styles.counter, { color: p.secondary }]}>
             Question {currentIdx + 1} of {allItems.length}
@@ -281,7 +262,7 @@ export default function QuizScreen({ phaseId }: { phaseId?: string }) {
             {score.correct} correct · {score.incorrect} wrong
           </Text>
         </View>
-        <View style={[styles.track, { backgroundColor: p.fill }]}>
+        <View style={[styles.track, { backgroundColor: HOME.fieldEdge }]}>
           <View
             style={[
               styles.trackFill,
@@ -289,16 +270,16 @@ export default function QuizScreen({ phaseId }: { phaseId?: string }) {
             ]}
           />
         </View>
-      </Glass>
+      </View>
 
-      <Glass radius={30} style={styles.card}>
+      <InkPanel style={styles.card}>
         <View style={styles.phaseRow}>
           <Text style={[styles.phase, { color: p.secondary }]}>{currentItem.phaseName}</Text>
           <View style={styles.phaseEnd}>
             {isReview && (
               <View style={[styles.reviewBadge, { backgroundColor: p.fill }]}>
-                <SymbolView name="arrow.uturn.backward" size={11} tintColor={p.blue} weight="bold" />
-                <Text style={[styles.reviewText, { color: p.blue }]}>Missed before</Text>
+                <SymbolView name="arrow.uturn.backward" size={12} tintColor={p.text} weight="bold" />
+                <Text style={[styles.reviewText, { color: p.text }]}>Missed before</Text>
               </View>
             )}
             <Pressable
@@ -309,12 +290,12 @@ export default function QuizScreen({ phaseId }: { phaseId?: string }) {
               accessibilityLabel={flag ? "Flagged" : "Flag this question: possibly incorrect, or different in my airline"}
               style={({ pressed }) => [styles.flagButton, { backgroundColor: p.fill }, pressed && styles.flagPressed]}
             >
-              <SymbolView name={flag ? "flag.fill" : "flag"} size={15} tintColor={flag ? p.yellow : p.secondary} weight="semibold" />
+              <SymbolView name={flag ? "flag.fill" : "flag"} size={18} tintColor={flag ? p.yellow : p.text} weight="semibold" />
             </Pressable>
           </View>
         </View>
         <Text style={[styles.action, { color: p.text }]}>{currentItem.action}</Text>
-        {currentItem.value ? <Text style={[styles.value, { color: p.blue }]}>{currentItem.value}</Text> : null}
+        {currentItem.value ? <Text style={[styles.value, { color: p.value }]}>{currentItem.value}</Text> : null}
         {currentItem.condition && (
           <View style={[styles.condition, { backgroundColor: p.yellowFill }]}>
             <Text style={[styles.conditionText, { color: p.yellow }]}>{currentItem.condition}</Text>
@@ -326,48 +307,34 @@ export default function QuizScreen({ phaseId }: { phaseId?: string }) {
           {options.map((option) => {
             const isCorrect = option === currentItem.role;
             const wrongPick = showResult && selectedAnswer === option && !isCorrect;
-            const tint = showResult && isCorrect ? p.green : wrongPick ? p.red : undefined;
-            const onTint = tint !== undefined;
+            const mark = showResult && isCorrect ? p.green : wrongPick ? p.red : undefined;
             return (
-              <GlassButton
+              <InkButton
                 key={option}
                 onPress={() => handleAnswer(option)}
-                disabled={(showResult || flag !== null) && !onTint}
-                tint={tint}
-                radius={18}
-                style={styles.option}
+                disabled={(showResult || flag !== null) && !mark}
+                radius={32}
+                tint={mark ? alpha(mark, 0.15) : undefined}
+                style={[styles.option, { borderColor: mark ?? "transparent" }]}
                 accessibilityLabel={`${option}, ${ROLE_NAME[option]}`}
               >
-                <Text style={[styles.optionRole, { color: onTint ? HOME.onAccent : p.text }]}>{option}</Text>
-                <Text style={[styles.optionName, { color: onTint ? alpha(HOME.onAccent, 0.85) : p.secondary }]}>
-                  {ROLE_NAME[option]}
-                </Text>
-                {showResult && (isCorrect || wrongPick) && (
-                  <SymbolView name={isCorrect ? "checkmark.circle.fill" : "xmark.circle.fill"} size={22} tintColor={HOME.onAccent} />
-                )}
-              </GlassButton>
+                <Text style={[styles.optionRole, { color: p.text }]}>{option}</Text>
+                <Text style={[styles.optionName, { color: p.secondary }]}>{ROLE_NAME[option]}</Text>
+                {mark && <SymbolView name={isCorrect ? "checkmark.circle.fill" : "xmark.circle.fill"} size={24} tintColor={mark} />}
+              </InkButton>
             );
           })}
         </View>
 
         {(showResult || flag) && (
           <View style={styles.result}>
-            <Text style={[styles.resultText, { color: flag ? p.secondary : right ? p.green : p.red }]}>
+            <Text style={[styles.resultText, { color: flag ? p.secondary : p.text }]}>
               {flag ? flagStatus(flag) : right ? "Correct!" : `Incorrect — the answer is ${currentItem.role}`}
             </Text>
-            <GlassButton
-              onPress={handleNext}
-              tint={p.blue}
-              radius={24}
-              style={styles.prominent}
-              accessibilityLabel={isLast ? "Finish quiz" : "Next question"}
-            >
-              <Text style={styles.prominentText}>{isLast ? "Finish Quiz" : "Next Question"}</Text>
-              <SymbolView name={isLast ? "checkmark" : "arrow.right"} size={16} tintColor={HOME.onAccent} weight="semibold" />
-            </GlassButton>
+            <PillButton title={isLast ? "Finish quiz" : "Next question"} onPress={handleNext} />
           </View>
         )}
-      </Glass>
+      </InkPanel>
     </ScrollView>
   );
 }
@@ -375,11 +342,12 @@ export default function QuizScreen({ phaseId }: { phaseId?: string }) {
 const styles = StyleSheet.create({
   content: {
     width: "100%",
-    maxWidth: 680, // a readable width on the iPad
+    maxWidth: 680,
     alignSelf: "center",
-    padding: 12,
+    paddingHorizontal: INK.margin,
+    paddingTop: 12,
     paddingBottom: 40,
-    gap: 14,
+    gap: 16,
   },
   centered: {
     flexGrow: 1,
@@ -387,26 +355,28 @@ const styles = StyleSheet.create({
     maxWidth: 560,
     alignSelf: "center",
     justifyContent: "center",
-    padding: 16,
+    paddingHorizontal: INK.margin,
+    paddingVertical: 32,
   },
   header: {
-    padding: 14,
+    paddingHorizontal: 4,
+    paddingTop: 4,
   },
   headerInfo: {
     flexDirection: "row",
     justifyContent: "space-between",
-    marginBottom: 8,
+    marginBottom: 10,
   },
   counter: {
-    fontSize: 13,
-    fontWeight: "500",
+    fontSize: 15,
   },
   score: {
-    fontSize: 13,
+    fontSize: 15,
     fontWeight: "600",
+    fontVariant: ["tabular-nums"],
   },
   track: {
-    height: 5,
+    height: 6,
     borderRadius: 3,
     overflow: "hidden",
   },
@@ -415,14 +385,14 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
   card: {
-    padding: 22,
+    padding: 24,
   },
   phaseRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     gap: 8,
-    marginBottom: 12,
+    marginBottom: 16,
   },
   phaseEnd: {
     flexDirection: "row",
@@ -430,9 +400,9 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   flagButton: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -441,49 +411,45 @@ const styles = StyleSheet.create({
   },
   phase: {
     flexShrink: 1,
-    fontSize: 13,
-    fontWeight: "600",
-    textTransform: "uppercase",
-    letterSpacing: 0.5,
+    fontSize: 17,
   },
   reviewBadge: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: 999,
+    gap: 5,
+    paddingHorizontal: 12,
+    height: 32,
+    borderRadius: 16,
   },
   reviewText: {
-    fontSize: 12,
-    fontWeight: "700",
+    fontSize: 14,
+    fontWeight: "600",
   },
   action: {
-    fontSize: 22,
+    fontSize: 26,
     fontWeight: "700",
     fontFamily: "Menlo",
     marginBottom: 4,
   },
   value: {
-    fontSize: 18,
-    fontWeight: "600",
+    fontSize: 19,
     marginBottom: 8,
   },
   condition: {
     alignSelf: "flex-start",
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 14,
     marginBottom: 8,
   },
   conditionText: {
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: "600",
   },
   prompt: {
-    fontSize: 15,
-    marginTop: 14,
-    marginBottom: 14,
+    fontSize: 17,
+    marginTop: 20,
+    marginBottom: 16,
   },
   options: {
     gap: 12,
@@ -491,83 +457,71 @@ const styles = StyleSheet.create({
   option: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 18,
-    height: 60,
+    height: 64,
+    paddingHorizontal: 24,
+    borderWidth: 2,
     gap: 12,
   },
   optionRole: {
-    fontSize: 20,
+    fontSize: 19,
     fontWeight: "700",
-    width: 48,
+    width: 50,
   },
   optionName: {
     flex: 1,
-    fontSize: 15,
+    fontSize: 17,
   },
   result: {
-    marginTop: 20,
-    alignItems: "center",
-    gap: 14,
+    marginTop: 24,
+    gap: 16,
   },
   resultText: {
-    fontSize: 17,
+    fontSize: 19,
     fontWeight: "600",
     textAlign: "center",
   },
-  prominent: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    height: 50,
-    paddingHorizontal: 28,
-  },
-  prominentText: {
-    color: HOME.onAccent,
-    fontSize: 17,
-    fontWeight: "600",
-  },
   finished: {
     alignItems: "center",
-    padding: 28,
-    gap: 6,
   },
   finishedTitle: {
-    fontSize: 28,
+    fontSize: 34,
     fontWeight: "700",
-    marginTop: 6,
+    letterSpacing: -0.6,
+    textAlign: "center",
   },
   finishedScore: {
-    fontSize: 48,
-    fontWeight: "800",
+    fontSize: 72,
+    fontWeight: "700",
+    letterSpacing: -2,
+    fontVariant: ["tabular-nums"],
   },
   finishedPct: {
-    fontSize: 18,
-    marginBottom: 14,
+    fontSize: 17,
+    lineHeight: 24,
+    textAlign: "center",
+    marginBottom: 24,
   },
   finishedTrack: {
     alignSelf: "stretch",
-    height: 8,
-    marginBottom: 22,
+    marginBottom: 32,
   },
   missedList: {
     alignSelf: "stretch",
-    gap: 8,
-    marginBottom: 22,
+    gap: 10,
+    marginBottom: 28,
   },
   missedTitle: {
-    fontSize: 12,
+    fontSize: 17,
     fontWeight: "600",
-    letterSpacing: 0.5,
     marginBottom: 2,
   },
   missedRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 14,
+    paddingHorizontal: 20,
+    paddingVertical: 14,
+    borderRadius: INK.insetRadius,
     borderCurve: "continuous",
   },
   missedText: {
@@ -575,27 +529,28 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   missedAction: {
-    fontSize: 15,
-    fontWeight: "700",
+    fontSize: 17,
+    fontWeight: "500",
   },
   missedPhase: {
-    fontSize: 13,
+    fontSize: 15,
+    lineHeight: 20,
   },
   missedRole: {
-    fontSize: 17,
-    fontWeight: "800",
+    fontSize: 19,
+    fontWeight: "700",
   },
   endButtons: {
-    alignSelf: "stretch",
     flexDirection: "row",
     gap: 12,
+    alignSelf: "stretch",
   },
   endButton: {
     flex: 1,
   },
   allRight: {
-    fontSize: 15,
+    fontSize: 17,
     textAlign: "center",
-    marginBottom: 22,
+    marginBottom: 28,
   },
 });
