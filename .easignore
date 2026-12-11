@@ -45,6 +45,8 @@ yarn-error.*
 
 # local env files
 .env*.local
+# The ElevenLabs key (`elevenlabs onboard`): the server's, never in a build
+/.env
 
 # typescript
 *.tsbuildinfo
