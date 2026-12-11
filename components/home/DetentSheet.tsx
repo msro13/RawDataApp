@@ -2,8 +2,10 @@
 // Flighty's and Apple Maps' are (decided 18 Nov 2026, the user, from
 // Flighty's screenshots; DETENTS). Partly open it floats inset with its
 // corners rounded, as iOS 26 draws a sheet at a partial height; full, it
-// meets the screen's edges. The picture behind is the game's own airport on
-// short final (assets/images/home-backdrop.jpg, rendered from outside/three).
+// meets the screen's edges. The picture behind is the user's own, a cockpit on
+// short final at sunset (assets/images/home-cockpit.jpg, 11 Dec 2026; the
+// game's airport before), placed so that its runway shows above the sheet
+// (backdrop.ts).
 //
 // Partly open, a drag anywhere on the sheet moves it and its content does
 // not scroll; at its highest, the content scrolls, and a pull down from its
@@ -49,10 +51,11 @@ import { drawsTabPill, tabPillRoom } from "@/components/tabs/pill";
 import { SHEET_CONTENT, SheetHeader } from "@/components/tester/Sheet";
 import { useHydrated } from "@/components/ui/useHydrated";
 
+import { backdropFrame } from "./backdrop";
 import { DETENTS, detentTops, NAMES, OPENS, rubberBand, snapIndex } from "./detents";
 import SheetGlass from "./SheetGlass";
 
-const BACKDROP = require("@/assets/images/home-backdrop.jpg");
+const BACKDROP = require("@/assets/images/home-cockpit.jpg");
 
 const INSET = 10; // the floating sheet's margin, partly open
 const PILL = drawsTabPill(Platform.OS, Platform.OS === "ios" && Platform.isPad);
@@ -81,7 +84,7 @@ export default function DetentSheet({
 }) {
   const insets = useSafeAreaInsets();
   const hydrated = useHydrated(); // the content has icons: see useHydrated
-  const [pageH, setPageH] = useState(0);
+  const [{ w: pageW, h: pageH }, setPage] = useState({ w: 0, h: 0 });
   const [index, setIndex] = useState(Math.min(remembered, DETENTS.length - 1));
   const last = DETENTS.length - 1;
   // Low, the sheet shows as much above the app's tab bar (the web's, an
@@ -251,11 +254,22 @@ export default function DetentSheet({
   // by that much: the content's foot is padded so it can still be scrolled
   // into view.
   const below = Math.max(0, restTops[0] - fullTop);
+  const middleTop = restTops[DETENTS.indexOf(OPENS)]; // where the picture's runway shows above it
+  const onPageLayout = (e: LayoutChangeEvent) => {
+    const { width, height } = e.nativeEvent.layout;
+    setPage({ w: Math.round(width), h: Math.round(height) });
+  };
 
   return (
-    <View style={styles.page} onLayout={(e: LayoutChangeEvent) => setPageH(Math.round(e.nativeEvent.layout.height))}>
-      {/* The web sizes an image to its file unless told otherwise. */}
-      <Image source={BACKDROP} style={styles.backdrop} resizeMode="cover" accessibilityIgnoresInvertColors />
+    <View style={styles.page} onLayout={onPageLayout}>
+      {pageH > 0 ? (
+        <Image
+          source={BACKDROP}
+          style={[styles.backdrop, backdropFrame(pageW, pageH, middleTop)]}
+          resizeMode="cover"
+          accessibilityIgnoresInvertColors
+        />
+      ) : null}
       <View pointerEvents="none" style={[styles.scrim, { height: insets.top + 60 }]} />
       <GestureDetector gesture={pan}>
         <Animated.View
@@ -333,10 +347,6 @@ const styles = StyleSheet.create({
   },
   backdrop: {
     position: "absolute",
-    top: 0,
-    left: 0,
-    width: "100%",
-    height: "100%",
   },
   scrim: {
     position: "absolute",
