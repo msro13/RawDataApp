@@ -57,3 +57,5 @@ docs/sources/
 
 # Headless simulation runs (npm run sim:run)
 .sim-out/
+# Local secrets written by `elevenlabs onboard`
+/.env
