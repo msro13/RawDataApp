@@ -11,6 +11,7 @@
 import React from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
+import ReplayBubble from "@/components/flightgame/replay/ReplayBubble";
 import { HOME, INK, SPACING, VERDICT_TINT } from "@/components/flightgame/theme";
 import { Dot, PillButton } from "@/components/ui/Ink";
 import type { ReportItem, Verdict } from "@/sim/game/score";
@@ -54,6 +55,7 @@ export function ReportCard({
   kicker = "Landing report",
   footnote,
   onFootnote,
+  onReplay,
   actions,
 }: {
   report: ScoredReport;
@@ -63,6 +65,7 @@ export function ReportCard({
   kicker?: string; // the card's title
   footnote?: string; // under the figures: the Challenge's line for the ranking
   onFootnote?: () => void; // the line tapped: sign in, or send again
+  onReplay?: () => void; // the landing just flown, seen from outside
   actions: ReportAction[];
 }) {
   const accent = report.crashed ? HOME.red : report.score >= 75 ? HOME.green : report.score >= 40 ? HOME.orange : HOME.red;
@@ -111,6 +114,7 @@ export function ReportCard({
               <Text style={styles.footnote}>{footnote}</Text>
             )
           ) : null}
+          {onReplay && <ReplayBubble onPress={onReplay} style={styles.replay} />}
         </ScrollView>
         <Buttons actions={actions} />
       </View>
@@ -207,6 +211,12 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: HOME.edge,
     overflow: "hidden",
+  },
+  // Level with the kicker.
+  replay: {
+    position: "absolute",
+    top: 9,
+    right: 12,
   },
   // The body scrolls in what the buttons leave of the card's height.
   scroll: {

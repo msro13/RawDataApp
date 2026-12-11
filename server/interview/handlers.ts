@@ -5,12 +5,17 @@
 //   POST /api/interview/turn  the fleet manager's next turn, for the
 //                             interview's setup and its transcript so far
 //                             (none: the opening)
+//   POST /api/interview/voice one of the fleet manager's messages spoken,
+//                             as an MP3 (ElevenLabs, voice.ts)
 //
 // Signed-in pilots only (Clerk's session token), so the API key on the
 // Worker is spent on the app's own testers, and a daily number of turns
 // each (INTERVIEW_DAILY_TURNS, DAILY_TURNS by default): a full interview
 // is about a dozen. The server keeps no transcript: only the day's count
-// of turns and tokens per account (interview_usage, gone with the account).
+// of turns and tokens per account (interview_usage, gone with the account),
+// and of the characters spoken (interview_voice_usage, limited the same
+// way: INTERVIEW_DAILY_VOICE_CHARS, DAILY_VOICE_CHARS by default). The app
+// keeps each recording, so hearing one again asks nothing.
 import type { Db } from "../db";
 import { AuthError, clerkUserOf } from "../auth/clerk";
 import { ensureAccount, type AuthConfig } from "../auth/handlers";
@@ -24,10 +29,12 @@ import {
   INTERVIEW_PATH,
   LENGTHS,
   MAX_ANSWER,
+  MAX_SPOKEN,
   MAX_TURN_TEXT,
   maxAnswers,
   RATINGS,
   VERDICTS,
+  VOICE_PATH,
   type Feedback,
   type InterviewerTurn,
   type InterviewSetup,
@@ -35,8 +42,10 @@ import {
   type Turn,
   type TurnResponse,
 } from "./protocol";
+import { speak } from "./voice";
 
 export const DAILY_TURNS = 80;
+export const DAILY_VOICE_CHARS = 12_000; // two full interviews or so, about $0.50
 const MAX_BODY = 200 * 1024; // a full interview's transcript, with room
 
 export type InterviewConfig = AuthConfig & {
@@ -45,6 +54,10 @@ export type InterviewConfig = AuthConfig & {
   // The model, replaceable in the tests (default: Claude through the SDK).
   ask?: (messages: PromptMessage[], o: ModelOptions) => Promise<ModelReply>;
   modelFetch?: typeof fetch; // the SDK's fetch, in the tests
+  voiceKey?: string; // ELEVENLABS_API_KEY: without it the fleet manager only writes
+  voiceId?: string;
+  dailyVoiceChars?: number;
+  voiceFetch?: typeof fetch; // ElevenLabs' stand-in, in the tests
 };
 
 const oneOf = <T extends string>(v: unknown, values: readonly T[], field: string): T => {
@@ -194,12 +207,41 @@ async function turn(request: Request, db: Db, cfg: InterviewConfig): Promise<Res
   return json(200, res);
 }
 
+async function voice(request: Request, db: Db, cfg: InterviewConfig): Promise<Response> {
+  if (!cfg.voiceKey) return failure(503, "voice_not_configured", "The voice is not set up yet");
+  const userId = await clerkUserOf(request, cfg, cfg.now?.());
+  const words = text((await readJson(request)).text, "text", MAX_SPOKEN, true);
+  const account = await ensureAccount(db, cfg, userId);
+  const day = today(cfg.now?.() ?? new Date());
+  const limit = cfg.dailyVoiceChars ?? DAILY_VOICE_CHARS;
+  // Counted before it is spoken and given back if that fails, as a turn is.
+  const counted =
+    words.length <= limit &&
+    (
+      await db.run(
+        `INSERT INTO interview_voice_usage (account_id, day, characters) VALUES (?, ?, ?)
+         ON CONFLICT (account_id, day) DO UPDATE SET characters = interview_voice_usage.characters + excluded.characters
+         WHERE interview_voice_usage.characters + excluded.characters <= ?`,
+        [account.id, day, words.length, limit]
+      )
+    ).changes > 0;
+  if (!counted) return failure(429, "voice_limit", "That's all the voice for today. The interview goes on in writing.");
+  try {
+    const audio = await speak(words, { apiKey: cfg.voiceKey, voiceId: cfg.voiceId, fetch: cfg.voiceFetch });
+    return new Response(audio, { status: 200, headers: { "content-type": "audio/mpeg", "cache-control": "no-store" } });
+  } catch (e) {
+    await db.run("UPDATE interview_voice_usage SET characters = characters - ? WHERE account_id = ? AND day = ?", [words.length, account.id, day]);
+    throw e;
+  }
+}
+
 // The interview's response, or null for any other path.
 export async function handleInterview(request: Request, db: Db, cfg: InterviewConfig): Promise<Response | null> {
-  if (new URL(request.url).pathname !== INTERVIEW_PATH) return null;
+  const path = new URL(request.url).pathname;
+  if (path !== INTERVIEW_PATH && path !== VOICE_PATH) return null;
   if (request.method !== "POST") return failure(405, "method_not_allowed", "Use POST");
   try {
-    return await turn(request, db, cfg);
+    return await (path === VOICE_PATH ? voice : turn)(request, db, cfg);
   } catch (e) {
     if (e instanceof BadRequest) return failure(400, "bad_request", e.message);
     if (e instanceof AuthError) return failure(e.status, e.code, e.message);

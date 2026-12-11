@@ -128,6 +128,7 @@ export default function InterviewHome() {
         <Text style={styles.note}>
           The fleet manager and the coach are Claude, an AI by Anthropic, and can be wrong: check what matters against your OM-A and FCOM. Your answers go through our
           server to Anthropic to write each reply; the interviews are kept on this device only, and our server keeps only how many turns you used each day.
+          When you tap Listen, the fleet manager&apos;s message goes to ElevenLabs, which makes the voice with AI; your answers never do.
         </Text>
       </ScrollView>
 

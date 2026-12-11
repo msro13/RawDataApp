@@ -121,3 +121,14 @@ CREATE TABLE IF NOT EXISTS interview_usage (
   output_tokens INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (account_id, day)
 );
+
+-- The fleet manager's voice (11 Dec 2026, server/interview/voice.ts): the
+-- characters spoken for each signed-in pilot per day (UTC), for the daily
+-- limit and the bill; neither the words nor the sound is kept. Deleting
+-- the account deletes it.
+CREATE TABLE IF NOT EXISTS interview_voice_usage (
+  account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  day TEXT NOT NULL,                  -- YYYY-MM-DD, UTC
+  characters INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (account_id, day)
+);

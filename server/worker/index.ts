@@ -9,7 +9,11 @@
 // ranking is server/ranking. The command upgrade interview (server/interview,
 // 10 Dec 2026) needs a second secret, ANTHROPIC_API_KEY (Claude, for the
 // fleet manager); without it the interviewer answers that it is not open.
-// INTERVIEW_DAILY_TURNS, a var, may change each pilot's daily turns.
+// INTERVIEW_DAILY_TURNS, a var, may change each pilot's daily turns. A third
+// secret, ELEVENLABS_API_KEY (11 Dec 2026), gives the fleet manager a voice;
+// without it the interview is in writing only. ELEVENLABS_VOICE_ID and
+// INTERVIEW_DAILY_VOICE_CHARS, vars, may change the voice and each pilot's
+// daily characters.
 import { handleAuth, type AuthConfig } from "../auth/handlers";
 import { fromD1, type D1Like } from "../db";
 import { handleInterview } from "../interview/handlers";
@@ -21,6 +25,9 @@ export type Env = {
   CLERK_SECRET_KEY?: string;
   ANTHROPIC_API_KEY?: string;
   INTERVIEW_DAILY_TURNS?: string;
+  ELEVENLABS_API_KEY?: string;
+  ELEVENLABS_VOICE_ID?: string;
+  INTERVIEW_DAILY_VOICE_CHARS?: string;
 };
 
 const json = (status: number, body: unknown) =>
@@ -30,18 +37,36 @@ export function authConfig(env: Env): AuthConfig {
   return { issuer: env.CLERK_ISSUER, secretKey: env.CLERK_SECRET_KEY || undefined };
 }
 
+// A var that is a count, or nothing.
+const count = (v: string | undefined) => {
+  const n = Number(v);
+  return Number.isInteger(n) && n > 0 ? n : undefined;
+};
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const path = new URL(request.url).pathname;
     if (path === "/api/health" && request.method === "GET") {
       // Whether the settings are there, never their values.
-      return json(200, { ok: true, clerkIssuer: !!env.CLERK_ISSUER, clerkSecret: !!env.CLERK_SECRET_KEY, interviewer: !!env.ANTHROPIC_API_KEY });
+      return json(200, {
+        ok: true,
+        clerkIssuer: !!env.CLERK_ISSUER,
+        clerkSecret: !!env.CLERK_SECRET_KEY,
+        interviewer: !!env.ANTHROPIC_API_KEY,
+        voice: !!env.ELEVENLABS_API_KEY,
+      });
     }
     if (!env.CLERK_ISSUER) return json(503, { error: "not_configured", message: "The server has no Clerk instance yet" });
     const db = fromD1(env.DB);
     const cfg = authConfig(env);
-    const daily = Number(env.INTERVIEW_DAILY_TURNS);
-    const interview = { ...cfg, apiKey: env.ANTHROPIC_API_KEY || undefined, dailyTurns: Number.isInteger(daily) && daily > 0 ? daily : undefined };
+    const interview = {
+      ...cfg,
+      apiKey: env.ANTHROPIC_API_KEY || undefined,
+      dailyTurns: count(env.INTERVIEW_DAILY_TURNS),
+      voiceKey: env.ELEVENLABS_API_KEY || undefined,
+      voiceId: env.ELEVENLABS_VOICE_ID || undefined,
+      dailyVoiceChars: count(env.INTERVIEW_DAILY_VOICE_CHARS),
+    };
     return (
       (await handleRanking(request, db, cfg)) ??
       (await handleInterview(request, db, interview)) ??

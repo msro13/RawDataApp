@@ -2,10 +2,12 @@
 // headline, a dot beside it for how it went, and its line, then each
 // section's rows with a dot each, and the limits they are judged on. Over the cockpit when an
 // approach ends (DebriefOverlay, with Fly it again and Exit), and as a
-// page from the Approach tab's log (app/debrief.tsx).
+// page from the Approach tab's log (app/debrief.tsx). After a landing a
+// bubble over the cockpit's opens its replay (replay/ReplayOverlay.tsx).
 import React, { useEffect } from "react";
 import { AccessibilityInfo, ScrollView, StyleSheet, Text, View } from "react-native";
 
+import ReplayBubble from "@/components/flightgame/replay/ReplayBubble";
 import { HOME, INK, SPACING, VERDICT_TINT } from "@/components/flightgame/theme";
 import { Dot, PillButton } from "@/components/ui/Ink";
 import type { Debrief, Tone } from "@/sim/game/approach";
@@ -63,7 +65,7 @@ const TONE_WORD: Record<Tone, string> = { good: "Good", fair: "Watch it", poor: 
 
 // Over the cockpit when the approach has ended: the debrief scrolls, the
 // two buttons stay at the card's foot.
-export function DebriefOverlay({ debrief, onAgain, onExit }: { debrief: Debrief; onAgain: () => void; onExit: () => void }) {
+export function DebriefOverlay({ debrief, onReplay, onAgain, onExit }: { debrief: Debrief; onReplay?: () => void; onAgain: () => void; onExit: () => void }) {
   useEffect(() => {
     AccessibilityInfo.announceForAccessibility(`${debrief.headline}. ${debrief.line}`);
   }, [debrief]);
@@ -72,6 +74,7 @@ export function DebriefOverlay({ debrief, onAgain, onExit }: { debrief: Debrief;
       <View style={styles.card} accessibilityViewIsModal>
         <ScrollView contentContainerStyle={styles.body} bounces={false}>
           <DebriefBody debrief={debrief} />
+          {onReplay && <ReplayBubble onPress={onReplay} style={styles.replay} />}
         </ScrollView>
         <View style={styles.buttons}>
           <PillButton small dark title="Exit" onPress={onExit} style={styles.button} />
@@ -107,6 +110,12 @@ const styles = StyleSheet.create({
   },
   body: {
     padding: 20,
+  },
+  // Level with the kicker.
+  replay: {
+    position: "absolute",
+    top: 9,
+    right: 12,
   },
   kicker: {
     color: HOME.text2,

@@ -10,6 +10,7 @@ import {
   INTERVIEW_AIRCRAFT,
   LENGTHS,
   MAX_ANSWER,
+  MAX_SPOKEN,
   RATINGS,
   VERDICTS,
   type Feedback,
@@ -40,6 +41,24 @@ export {
   type Turn,
   type Verdict,
 };
+
+// Whether a message can be spoken (the server's limit), and the name of its
+// recording on the device: the text's own hash (cyrb53's two halves), so the
+// same words are the same file in the chat and the review.
+export const canSpeak = (text: string) => text.trim().length > 0 && text.length <= MAX_SPOKEN;
+export function voiceFileName(text: string): string {
+  let a = 0xdeadbeef;
+  let b = 0x41c6ce57;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    a = Math.imul(a ^ c, 2654435761);
+    b = Math.imul(b ^ c, 1597334677);
+  }
+  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+  b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+  const hex = (n: number) => (n >>> 0).toString(16).padStart(8, "0");
+  return `interview-voice-${hex(a)}${hex(b)}.mp3`;
+}
 
 // The fleet manager, as the brief names them (server/interview/prompt.ts).
 export const INTERVIEWER = { name: "Capt. Alex Morgan", role: "Fleet Manager", initials: "AM" } as const;

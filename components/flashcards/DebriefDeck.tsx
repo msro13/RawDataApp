@@ -4,7 +4,7 @@
 // what was done, how it went, its page), then the procedure in its order.
 // A swipe or the arrows go through them; the actions stay at the foot.
 import React, { useCallback, useMemo, useState } from "react";
-import { Modal, Platform, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
+import { Modal, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View, type LayoutChangeEvent } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MaterialIcons } from "@expo/vector-icons";
 import { BlurView } from "expo-blur";
@@ -12,6 +12,7 @@ import * as Haptics from "expo-haptics";
 import Animated, { FadeIn } from "react-native-reanimated";
 
 import { useReduceTransparency } from "@/components/ios/Glass";
+import ReplayBubble from "@/components/flightgame/replay/ReplayBubble";
 import { HOME, INK, SPACING } from "@/components/flightgame/theme";
 import type { ReportAction } from "@/components/flightgame/landing/LandingOverlay";
 import { Dot, PillButton } from "@/components/ui/Ink";
@@ -36,6 +37,7 @@ export default function DebriefDeck({
   newBest = false,
   subtitle,
   actions,
+  onReplay,
   modal = false,
   onClose,
 }: {
@@ -45,12 +47,14 @@ export default function DebriefDeck({
   newBest?: boolean;
   subtitle?: string; // the Logbook's date in place of the best
   actions: ReportAction[];
+  onReplay?: () => void; // a drill that ended on the runway: its landing, seen from outside
   // Over a page with a tab bar (the Logbook): a modal of its own, over it
   // all, inside the safe area. In the game, an overlay of the cockpit.
   modal?: boolean;
   onClose?: () => void; // the modal's back gesture or button (Android)
 }) {
   const insets = useSafeAreaInsets();
+  const short = useWindowDimensions().height < 500; // a phone's landscape
   const cards = useMemo(() => debriefCards(report), [report]);
   const [index, setIndex] = useState(0);
   const [area, setArea] = useState({ w: 0, h: 0 });
@@ -99,6 +103,7 @@ export default function DebriefDeck({
               </Pressable>
             ))}
           </View>
+          {onReplay && <ReplayBubble onPress={onReplay} style={short && styles.replayShort} />}
         </View>
         <View style={styles.area} onLayout={onArea}>
           {w > 0 && h > 0 && (
@@ -286,6 +291,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: SPACING.sm,
     paddingHorizontal: SPACING.lg,
+  },
+  replayShort: {
+    position: "absolute",
+    top: 0,
+    right: SPACING.lg,
   },
   kicker: {
     color: HOME.text,

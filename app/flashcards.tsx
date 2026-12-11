@@ -65,8 +65,11 @@ export default function FlashcardsScreen() {
   const onArea = (e: LayoutChangeEvent) => setArea({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height });
   const close = () => (router.canGoBack() ? router.back() : router.replace("/home"));
 
+  // An iOS modal sheet starts below the status bar (as InkScreen).
+  const top = Platform.OS === "ios" ? SPACING.sm : insets.top + SPACING.sm;
+
   return (
-    <View style={[styles.page, { paddingTop: insets.top + SPACING.sm }]}>
+    <View style={[styles.page, { paddingTop: top }]}>
       <PageHead title="Memory items flashcards" />
       {/* The bar: close, where in the deck, Learn or Test. */}
       <View style={styles.bar}>

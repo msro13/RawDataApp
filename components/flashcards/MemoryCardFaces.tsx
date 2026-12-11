@@ -25,20 +25,21 @@ export function MemoryCardFront({ card, onFlip, kicker }: { card: MemoryCard; on
         accessibilityLabel={`${card.title}. Turn over for the items.`}
       >
         <View style={styles.frontTop}>
+          <View style={styles.iconWell}>
+            <MaterialIcons name={icon} size={26} color={HOME.text} />
+          </View>
           <Text style={styles.phase}>{kicker ?? card.phase}</Text>
           <View style={styles.stepsBadge}>
             <Text style={styles.stepsBadgeText}>{stepCount(card)} items</Text>
           </View>
-        </View>
-        <View style={styles.iconWell}>
-          <MaterialIcons name={icon} size={38} color={HOME.text} />
         </View>
         <Text style={styles.title} adjustsFontSizeToFit numberOfLines={2}>
           {card.title}
         </Text>
         {card.subtitle ? <Text style={styles.subtitle}>{card.subtitle}</Text> : null}
 
-        <View style={styles.cues}>
+        {/* Scrolled where the card is short (an iPhone SE): the callout stays. */}
+        <ScrollView style={styles.cues} contentContainerStyle={styles.cuesContent} showsVerticalScrollIndicator={false}>
           {card.hear && card.hear.length > 0 ? (
             <Cue icon="hearing" label="You hear">
               <View style={styles.chips}>
@@ -59,7 +60,7 @@ export function MemoryCardFront({ card, onFlip, kicker }: { card: MemoryCard; on
               ))}
             </Cue>
           ) : null}
-        </View>
+        </ScrollView>
 
         <View style={styles.frontFoot}>
           {card.callout ? (
@@ -231,9 +232,10 @@ const styles = StyleSheet.create({
   frontTop: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
+    gap: SPACING.md,
   },
   phase: {
+    flex: 1,
     color: HOME.text2,
     fontSize: 15,
     fontWeight: "500",
@@ -251,13 +253,12 @@ const styles = StyleSheet.create({
     fontVariant: ["tabular-nums"],
   },
   iconWell: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    backgroundColor: HOME.field,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     alignItems: "center",
     justifyContent: "center",
-    marginTop: SPACING.xl,
+    backgroundColor: HOME.field,
   },
   title: {
     color: HOME.text,
@@ -274,7 +275,11 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   cues: {
+    flexGrow: 0,
+    flexShrink: 1,
     marginTop: SPACING.xl,
+  },
+  cuesContent: {
     gap: SPACING.lg,
   },
   cue: {
