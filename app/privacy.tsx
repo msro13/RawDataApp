@@ -94,6 +94,9 @@ const SECTIONS: Section[] = [
       [
         "Listen sends the text of that fleet manager's message, through our server, to ElevenLabs, which turns it into speech. Your own answers are not sent to ElevenLabs. Our server keeps only how many characters were spoken for you each day, for the daily limit. The interviews and their recordings are kept on your device.",
       ],
+      [
+        "The app asks your permission before anything is sent: before your first interview for Anthropic, and the first time you tap Listen for ElevenLabs. You can withdraw either at any time in Profile, under Command interview; nothing more is sent after that, and the interviews already on your device stay there until you delete them.",
+      ],
     ],
   },
   {
