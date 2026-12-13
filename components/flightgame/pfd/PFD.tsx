@@ -122,6 +122,11 @@ type Props = {
   // Alternate law (the STALL RECOVERY and UNRELIABLE SPEED drills): amber
   // X's for the bank protection's green marks.
   altLaw?: boolean;
+  // Clear where no scale is (PFD_FACE): left of the speed scale, right of
+  // the vertical speed scale and above the glareshield's edge, so the
+  // windshield behind the display shows there (a phone's portrait; 13 Dec
+  // 2026, the user, from a screenshot).
+  clearSides?: boolean;
 };
 
 // The glareshield's edge over the display, in its design units: where the
@@ -134,6 +139,11 @@ type Props = {
 // scale's. In landscape it comes down no lower than `bottom`, where the
 // controls either side begin.
 export const PFD_SILL = { crown: 106, flat: 360, bottom: 272 };
+
+// The display's black face with clearSides, in its design units: from the
+// speed scale's end lines (12) to just past the vertical speed scale's
+// right edge (970), below the glareshield's edge.
+export const PFD_FACE = { left: 12, right: 976, top: PFD_SILL.crown };
 
 // How the display sits in a box: its scale (pixels a design unit) and the
 // canvas's left edge.
@@ -222,6 +232,7 @@ export default function PFD({
   layoutHeight,
   compactFma,
   altLaw = false,
+  clearSides = false,
 }: Props) {
   const own = useSharedValue(liveOf(data));
   useEffect(() => {
@@ -249,8 +260,21 @@ export default function PFD({
   const locY = Math.min(LOC_Y + dy, HDG_Y0 + hdgShift - LOC_ABOVE_HDG) - dy;
 
   return (
-    <View style={{ width, height, backgroundColor: COLORS.black, alignItems: "center", justifyContent: "center" }}>
-      <View style={{ width: side, height: Math.min(canvasH * k, height), overflow: "hidden", backgroundColor: COLORS.black }}>
+    <View style={{ width, height, backgroundColor: clearSides ? undefined : COLORS.black, alignItems: "center", justifyContent: "center" }}>
+      <View style={{ width: side, height: Math.min(canvasH * k, height), overflow: "hidden", backgroundColor: clearSides ? undefined : COLORS.black }}>
+        {clearSides && (
+          <View
+            pointerEvents="none"
+            style={{
+              position: "absolute",
+              left: PFD_FACE.left * k,
+              width: (PFD_FACE.right - PFD_FACE.left) * k,
+              top: PFD_FACE.top * k,
+              bottom: 0,
+              backgroundColor: COLORS.black,
+            }}
+          />
+        )}
         <Shift k={k} dy={dy}>
           <AttitudeIndicator
             k={k}

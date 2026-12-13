@@ -20,6 +20,7 @@ export default function OutsideCanvas({
   weather,
   topInset,
   sill,
+  frameBottom,
 }: {
   width: number;
   height: number;
@@ -28,6 +29,7 @@ export default function OutsideCanvas({
   weather: OutsideWeather;
   topInset: number;
   sill?: Sill; // the glareshield's edge: the view is clear below it
+  frameBottom?: number; // without a sill, where the view's frame ends (OutsideView)
   dom?: DOMProps;
 }) {
   const track = useRef<PoseTrack | null>(null);
@@ -37,5 +39,5 @@ export default function OutsideCanvas({
     (track.current ??= new PoseTrack()).push(pose, poseT, performance.now());
   }, [pose, poseT]);
   const poseAt = useCallback((): OutsidePose => track.current?.at(performance.now()) ?? latest.current, []);
-  return <WindshieldCanvas width={width} height={height} poseAt={poseAt} weather={weather} topInset={topInset} sill={sill} />;
+  return <WindshieldCanvas width={width} height={height} poseAt={poseAt} weather={weather} topInset={topInset} sill={sill} frameBottom={frameBottom} />;
 }

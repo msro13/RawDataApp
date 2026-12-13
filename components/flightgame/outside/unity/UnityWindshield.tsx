@@ -3,7 +3,8 @@
 // Three.js. Unity is told the view's size and where the nose points
 // (noseLine, as WindshieldCanvas) and the weather, and gets the pilots' eyes
 // and the attitude on every frame of the app's. Its view is a rectangle down to the glareshield's level edge: the
-// eased sides of the sill show the displays' black under them. Leaving it
+// eased sides of the sill show the displays' black under them; without a
+// sill, down to its full height. Leaving it
 // pauses Unity, kept in memory; coming back starts it again.
 import React, { useEffect, useRef } from "react";
 import { View } from "react-native";
@@ -23,6 +24,7 @@ type Props = {
   weather: OutsideWeather;
   topInset: number;
   sill?: Sill;
+  frameBottom?: number; // without a sill, where the frame ends for the nose (OutsideView)
 };
 
 const f = (n: number, d: number) => n.toFixed(d);
@@ -35,9 +37,13 @@ function poseCsv(live: PfdLiveValue): string {
   return [f(x, 2), f(eyeHeightM(p), 2), f(z, 2), f(p.headingDeg, 3), f(p.pitchDeg, 3), f(p.bankDeg, 3)].join(",");
 }
 
-export default function UnityWindshield({ width, height, live, weather, topInset, sill }: Props) {
+export default function UnityWindshield({ width, height, live, weather, topInset, sill, frameBottom }: Props) {
   const viewH = Math.max(1, Math.round(sill ? sill.y : height));
-  const nose = noseLine(width, topInset, viewH);
+  // Without a sill (a phone's portrait since 13 Dec 2026) the view runs on
+  // down behind the displays, seen round them; the nose stays where the
+  // glareshield's edge would put it (Windshield.cs's frustum takes any
+  // height under it).
+  const nose = noseLine(width, topInset, sill ? viewH : (frameBottom ?? viewH));
   const view = `${f(width, 1)},${f(viewH, 1)},${f(nose, 1)}`;
   const sky = `${f(weather.visibilityM, 0)},${weather.cloudBaseFt === undefined ? -1 : f(weather.cloudBaseFt, 0)}`;
 
