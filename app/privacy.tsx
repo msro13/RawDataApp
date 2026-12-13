@@ -16,7 +16,9 @@
 // - the interview (server/interview): the setup (with the username) and the
 //   transcript to Anthropic, with our random account ID as metadata.user_id;
 //   no transcript kept, only interview_usage; the fleet manager's words to
-//   ElevenLabs, interview_voice_usage;
+//   ElevenLabs, interview_voice_usage; a spoken answer turned into text by
+//   Apple's speech recognition on the device only (interview/speech.ts,
+//   requiresOnDeviceRecognition), no audio kept or sent;
 // - Delete account (Profile): Clerk's user, then every row above (ON DELETE
 //   CASCADE);
 // - no ads, analytics or tracking SDK; feedback by the tester's own mail app;
@@ -93,6 +95,9 @@ const SECTIONS: Section[] = [
       ],
       [
         "Listen sends the text of that fleet manager's message, through our server, to ElevenLabs, which turns it into speech. Your own answers are not sent to ElevenLabs. Our server keeps only how many characters were spoken for you each day, for the daily limit. The interviews and their recordings are kept on your device.",
+      ],
+      [
+        "On iPhone and iPad you can also speak an answer instead of typing it. Your iPhone's own speech recognition turns your voice into text on the device: the sound of your voice is not recorded, kept or sent anywhere, to us, Apple or anyone else. The words appear in the answer field, and they are sent to Anthropic only when you send the answer, as typed words are.",
       ],
       [
         "The app asks your permission before anything is sent: before your first interview for Anthropic, and the first time you tap Listen for ElevenLabs. You can withdraw either at any time in Profile, under Command interview; nothing more is sent after that, and the interviews already on your device stay there until you delete them.",
@@ -183,7 +188,10 @@ const SECTIONS: Section[] = [
         "Motion: if you fly by tilting the phone, the app reads its motion sensors on the device. Nothing from them is sent anywhere.",
       ],
       [
-        "Fly the Bus does not use your microphone, location or contacts.",
+        "Microphone and speech recognition: only while you speak an answer in the command interview, after you tap the microphone. Your voice is turned into text on your device and is not recorded or sent anywhere.",
+      ],
+      [
+        "Fly the Bus does not use your location or contacts.",
       ],
     ],
   },
