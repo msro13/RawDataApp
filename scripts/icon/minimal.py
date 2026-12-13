@@ -55,12 +55,13 @@ STROKE = 30  # the wings' and the tail's thickness
 SPAN = 160  # a wing's tip, from the ring's middle
 TAIL = 60  # the tail, above the ring
 
-# The sky: a band as wide as the symbol and as thick as its bars, its
+# The sky: a band as wide as the symbol and twice as thick as its bars, as
+# the user's sketch drew it ("make the band thicker like in my sketch"), its
 # corners the wings'. Under it the track index, on the bird's axis, as thick
 # as the bird's strokes, rounded, the same short gap above it and below it:
 # drawn on to the band (as the sketch has them, touching) the two read as a
 # speech bubble.
-SKY_H = BAR
+SKY_H = 2 * BAR
 INDEX = 100  # the index's length
 INDEX_GAP = 22  # between it and the band, and it and the tail's tip
 INDEX_FOOT = BIRD_Y - RING - TAIL - INDEX_GAP
@@ -75,7 +76,7 @@ GROUND_H = 40
 # Where the drawing goes: scaled to fit FIT_W by FIT_H, the symbol's middle
 # on the canvas's, the drawing's box centred on FIT_Y.
 FIT_W = 760
-FIT_H = 770
+FIT_H = 845
 MID = 512
 FIT_Y = 512
 HORIZON = 10  # the horizon line's thickness, in canvas points
