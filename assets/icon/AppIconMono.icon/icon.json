@@ -1,0 +1,113 @@
+{
+  "fill-specializations": [
+    {
+      "value": {
+        "solid": "srgb:0.00000,0.00000,0.00000,1.00000"
+      }
+    },
+    {
+      "appearance": "dark",
+      "value": {
+        "solid": "srgb:0.00000,0.00000,0.00000,1.00000"
+      }
+    }
+  ],
+  "groups": [
+    {
+      "layers": [
+        {
+          "image-name": "bird.png",
+          "name": "bird",
+          "glass": true
+        },
+        {
+          "image-name": "track.png",
+          "name": "track",
+          "glass": true
+        }
+      ],
+      "name": "flight path",
+      "shadow": {
+        "kind": "layer-color",
+        "opacity": 0.5
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
+    },
+    {
+      "layers": [
+        {
+          "image-name": "square.png",
+          "name": "square",
+          "glass": true
+        },
+        {
+          "image-name": "wingL.png",
+          "name": "wingL",
+          "glass": true
+        },
+        {
+          "image-name": "wingR.png",
+          "name": "wingR",
+          "glass": true
+        }
+      ],
+      "name": "aircraft symbol",
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.5
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": true,
+        "value": 0.3
+      }
+    },
+    {
+      "layers": [
+        {
+          "image-name": "bar.png",
+          "name": "bar",
+          "glass": true
+        }
+      ],
+      "name": "horizon",
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.3
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": true,
+        "value": 0.3
+      }
+    },
+    {
+      "layers": [
+        {
+          "image-name": "sphere.png",
+          "name": "sphere"
+        }
+      ],
+      "name": "sphere",
+      "shadow": {
+        "kind": "none",
+        "opacity": 0.5
+      },
+      "specular": false,
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
+    }
+  ],
+  "supported-platforms": {
+    "circles": [
+      "watchOS"
+    ],
+    "squares": "shared"
+  }
+}
