@@ -1,9 +1,9 @@
 // The replay's film: the aircraft at any moment between its recorded frames
 // (sim/game/replay.ts), and the camera that goes along with it. The camera
-// starts behind on the right, low over the grass, and comes abeam by the
-// touchdown, so the flare is seen against the runway ahead and the wheels
+// starts behind on the right, low over the grass, as the aircraft passes
+// over the threshold, and comes abeam by the touchdown, so the flare is seen against the runway ahead and the wheels
 // meet it from the side; then a little ahead, for the nose coming down, the
-// spoilers and the reversers. It keeps its distance, so the aircraft fills
+// spoilers and the reversers, staying there to the report. It keeps its distance, so the aircraft fills
 // the same part of a phone's portrait and of a wide window. On the right:
 // the sun's side, the terminal behind. Pure, tested.
 import type { ReplayFrame, ReplayTrack } from "@/sim/game/replay";
@@ -73,7 +73,9 @@ const FRAMED_M = 53; // what the window is as wide as, at the aircraft (it is 44
 const H_FOV_MAX = 46;
 const V_FOV_MAX = 62;
 
-export function shotAt(f: ReplayFrame, aspect: number): Shot {
+// start: the film's first moment (startOf), from which the camera swings
+// round from behind (13 Dec 2026: the film starts over the threshold).
+export function shotAt(f: ReplayFrame, aspect: number, start = -6): Shot {
   // As wide a lens as fits both ways: a phone's portrait is held to its
   // height, a wide window to its width.
   const tanH = Math.min(Math.tan((H_FOV_MAX / 2) * D2R), Math.tan((V_FOV_MAX / 2) * D2R) * aspect);
@@ -81,9 +83,9 @@ export function shotAt(f: ReplayFrame, aspect: number): Shot {
   // along its foot: further off, and looking lower, the wheels stay over them.
   const wide = smooth(1.5, 2, aspect);
   const dist = (FRAMED_M + 14 * wide) / 2 / tanH;
-  // Where it stands round the aircraft, ° from the course: behind, abeam by
-  // the touchdown, then ahead.
-  const az = 152 - 54 * smooth(-6, 0.3, f.t) - 34 * smooth(0.3, 4, f.t);
+  // Where it stands round the aircraft, ° from the course: behind at the
+  // film's start, abeam by the touchdown, then ahead for the roll.
+  const az = 152 - 54 * smooth(Math.min(start, -1), 0.3, f.t) - 34 * smooth(0.3, 4, f.t);
   return {
     along: dist * Math.cos(az * D2R),
     right: dist * Math.sin(az * D2R),

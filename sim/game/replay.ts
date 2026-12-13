@@ -1,8 +1,14 @@
-// The landing's replay (11 Dec 2026, the user: 10 seconds of the landing,
-// seen from outside, from the debrief): the aircraft recorded 30 times a
-// second, the last BEFORE_S kept in flight, then AFTER_S more from the first
-// touchdown (or a crash), and no further. Its figures are what a 3D model
-// needs to stand in the aircraft's place (components/flightgame/replay).
+// The landing's replay (11 Dec 2026, the user: the landing seen from
+// outside, from the debrief): the aircraft recorded 30 times a second, from
+// the moment it passed over the runway's threshold to the report, 8 s after
+// the touchdown (13 Dec 2026, the user: "starts when the plane is over the
+// runway threshold and finishes a few seconds after landing when the banner
+// appears"). In flight it keeps the last REPLAY_LOOKBACK_S and notes the
+// threshold's crossing; at the first touchdown (or a crash) it keeps what
+// followed the crossing, or the last REPLAY_SHORT_S of a landing short of
+// the threshold; then REPLAY_AFTER_S more, and no further. Its figures are
+// what a 3D model needs to stand in the aircraft's place
+// (components/flightgame/replay).
 //
 // Pure TypeScript: the game screen steps it with the flight model; the
 // tests fly it headless.
@@ -12,10 +18,12 @@ import type { AircraftProfile } from "../aircraft/profile";
 import type { AircraftState } from "../aircraft/state";
 import { MS_TO_FPM, MS_TO_KT, R2D } from "../units";
 import { tasToCas } from "../world/atmosphere";
-import { groundElevAt, type RunwayILS } from "../world/ils";
+import { groundElevAt, runwayFrame, type RunwayILS } from "../world/ils";
+import { REPORT_AFTER_S } from "./landing";
 
-export const REPLAY_BEFORE_S = 6; // the flare, from about 60 ft
-export const REPLAY_AFTER_S = 4; // the nose down, the spoilers and reversers out
+export const REPLAY_LOOKBACK_S = 15; // the longest float kept, the threshold to the touchdown
+export const REPLAY_SHORT_S = 3; // a touchdown short of the threshold: the seconds before it
+export const REPLAY_AFTER_S = REPORT_AFTER_S; // to the report: the roll, the spoilers and the reversers
 const EVERY_S = 1 / 30;
 
 export type ReplayFrame = {
@@ -44,9 +52,16 @@ export type ReplayRecord = {
   t: number;
   sampledT: number;
   frames: readonly ReplayFrame[];
+  thrT: number | null; // when it last passed over the threshold, in the air
   td: { t: number; sinkFpm: number; crashed: boolean } | null;
 };
-export const REPLAY_INIT: ReplayRecord = { t: 0, sampledT: -Infinity, frames: [], td: null };
+export const REPLAY_INIT: ReplayRecord = { t: 0, sampledT: -Infinity, frames: [], thrT: null, td: null };
+
+// Where the film starts: over the threshold, at most REPLAY_LOOKBACK_S
+// before the touchdown; REPLAY_SHORT_S before a touchdown short of it.
+export function replayStartT(tdT: number, thrT: number | null): number {
+  return thrT === null ? tdT - REPLAY_SHORT_S : Math.max(thrT, tdT - REPLAY_LOOKBACK_S);
+}
 
 const round = (v: number, k: number) => Math.round(v * k) / k;
 
@@ -83,11 +98,16 @@ export function replayStep(
   const t = r.t + dt;
   const touched = r.td === null && !prev.onGround && !prev.crashed && (s.onGround || s.crashed);
   const td = touched ? { t, sinkFpm: Math.round(s.gear?.sinkFpm ?? 0), crashed: s.crashed } : r.td && s.crashed ? { ...r.td, crashed: true } : r.td;
-  // The touchdown's own step is always one of the frames.
-  if (!touched && t - r.sampledT < EVERY_S - dt / 2) return { ...r, t, td };
-  const from = t - REPLAY_BEFORE_S;
-  const kept = r.td ? r.frames : r.frames.filter((f) => f.t >= from - EVERY_S);
-  return { t, sampledT: t, frames: [...kept, frameOf(c.p, s, c.ils, t)], td };
+  // Over the threshold: still short of it at the step before, past it now.
+  const crossed = r.td === null && !prev.onGround && runwayFrame(prev, c.ils).along_m > 0 && runwayFrame(s, c.ils).along_m <= 0;
+  const thrT = crossed ? t : r.thrT;
+  // The crossing's and the touchdown's own steps are always frames.
+  if (!touched && !crossed && t - r.sampledT < EVERY_S - dt / 2) return { ...r, t, thrT, td };
+  const frames = [...r.frames, frameOf(c.p, s, c.ils, t)];
+  if (r.td) return { t, sampledT: t, frames, thrT, td };
+  // In flight the last seconds only; at the touchdown, from the film's start.
+  const from = touched ? replayStartT(t, thrT) : t - REPLAY_LOOKBACK_S;
+  return { t, sampledT: t, frames: frames.filter((f) => f.t >= from - 1e-9), thrT, td };
 }
 
 // The replay, once the wheels have touched; null before.

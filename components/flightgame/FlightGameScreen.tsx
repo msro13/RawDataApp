@@ -2132,20 +2132,21 @@ export default function FlightGameScreen() {
             awards={<AwardChips awards={report.awards} />}
             footnote={game.kind === "challenge" ? ranking.line : game.kind === "daily" ? dailyLine.line : undefined}
             onFootnote={game.kind === "challenge" ? ranking.onPress : game.kind === "daily" ? dailyLine.onPress : undefined}
-            onReplay={replay ? onReplay : undefined}
-            actions={
-              game.kind === "career"
+            // The way out is the card's cross; Replay leads the foot in
+            // Exit's former place (13 Dec 2026, the user).
+            onClose={onClose}
+            actions={[
+              ...(replay ? [{ label: "Replay", onPress: onReplay }] : []),
+              ...(game.kind === "career"
                 ? [
-                    { label: "Exit", onPress: onClose },
                     { label: "Fly again", onPress: onReset, primary: report.opened === null },
                     ...(report.opened ? [{ label: "Next level", onPress: () => onLevel(report.opened!), primary: true }] : []),
                   ]
                 : [
-                    { label: "Exit", onPress: onClose },
                     { label: "Ranking", onPress: onRanking },
                     { label: "Fly again", onPress: onReset, primary: true },
-                  ]
-            }
+                  ]),
+            ]}
           />
         )}
         {!landing && debriefShown && <DebriefOverlay debrief={debriefShown} onReplay={replay ? onReplay : undefined} onAgain={onReset} onExit={onClose} />}

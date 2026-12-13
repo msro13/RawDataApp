@@ -9,7 +9,7 @@ import { A320CEO_CFM56 } from "@/sim/aircraft/profiles/a320ceo-cfm56";
 import type { ReplayFrame, ReplayTrack } from "@/sim/game/replay";
 import { GAME_ILS } from "@/sim/world/runways";
 
-import { frameAt, shotAt, touchdowns } from "../../replay/shot";
+import { frameAt, shotAt, startOf, touchdowns } from "../../replay/shot";
 import type { OutsideWeather } from "../scene";
 import { NOSE_Z, planTriangles, ReplayAircraft, TAIL_Z } from "./a321";
 import { toFrame } from "./camera";
@@ -144,7 +144,7 @@ export class Replay3D {
       p.sprite.material.opacity = 0.42 * (1 - age / PUFF_S) ** 1.5;
     }
 
-    const s = shotAt(f, this.aspect);
+    const s = shotAt(f, this.aspect, startOf(this.track));
     const c = GAME_ILS.runwayCourseRad;
     this.at.set(o.position.x - MIDDLE_AFT_M * Math.sin(c), s.lookUp, o.position.z + MIDDLE_AFT_M * Math.cos(c));
     this.eye.set(
