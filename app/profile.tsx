@@ -153,6 +153,7 @@ export default function ProfileScreen() {
       <Card>
         <Row first icon="privacy-tip" title="Privacy policy" onPress={() => router.push("/privacy")} />
         <Row icon="help" title="Support" onPress={() => router.push("/support")} />
+        <Row icon="description" title="Terms of use" onPress={() => router.push("/terms")} />
         <Row icon="info" title="Version" value={Constants.expoConfig?.version ?? "–"} />
       </Card>
 

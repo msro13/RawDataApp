@@ -6,11 +6,10 @@ this file and the policy together.
 
 ## Privacy Policy URL
 
-`https://runway35.com/privacy` once the domain is attached to the web
-version's Worker (see "Hosting the pages" below). Until then,
-`https://rawdataapp.maseromiguel.workers.dev/privacy` serves the same page from
-`main`. Support URL (on the version's page, not App Privacy):
-`https://runway35.com/support`.
+`https://runway35.com/privacy`. Support URL (on the version's page, not App
+Privacy): `https://runway35.com/support`. Terms of use, for the App
+Description or a custom EULA if wanted: `https://runway35.com/terms`. Marketing
+URL (optional): `https://runway35.com`, the web version.
 
 The old `raw-data.expo.app` was the previous Expo project's EAS Hosting; it
 does not update any more and must not stay in the listing.
@@ -49,16 +48,17 @@ Notes on the choices:
 
 - Clerk must be on its **production** instance (the app still ships `pk_test_…`, see the plan's "App Store release" row).
 - App Review guideline 5.1.2(i) asks for the user's **explicit consent** before personal data goes to a third-party AI. The interview's start page has a notice only; an "I agree" step before the first turn is still to do.
+- **Guideline 1.2 (user-generated content):** the usernames on the public rankings are user content. The terms (`/terms`) set the rules and give an email to report a name, but there is no in-app report or block and no filter for offensive names. App Review may ask for one; a word filter in `usernameProblem` and a Report action on the Ranking would answer it.
 - The support address `support@flyairbus.app` puts "airbus" in a contact the listing shows. `runway35.com` already has Cloudflare Email Routing (only `me@` forwards today); a `support@runway35.com` rule would give a neutral address.
 
 ## Hosting the pages
 
-The pages are routes of the web build (`/privacy`, `/support`), which Workers
-Builds deploys from `main` to the Worker `rawdataapp`. The zone `runway35.com`
-is active on the same Cloudflare account and has no website yet (mail records
-only). Adding `runway35.com` as a **Custom Domain** of the `rawdataapp` Worker
-(Workers & Pages → rawdataapp → Settings → Domains & Routes → Add → Custom
-domain) serves the app at `https://runway35.com`, with `/privacy` and
-`/support`, and every merge to `main` updates them. This keeps the developer's
-personal name out of the listing's URLs, which the `workers.dev` address
-(`maseromiguel`) would show.
+The pages are routes of the web build (`/privacy`, `/support`, `/terms`),
+which Workers Builds deploys from `main` to the Worker `rawdataapp`. The zone
+`runway35.com` is on the same Cloudflare account; it was added as a **Custom
+Domain** of the `rawdataapp` Worker on 13 Dec 2026 (the user's choice;
+Workers & Pages → rawdataapp → Settings → Domains & Routes), so
+`https://runway35.com` serves the app and every merge to `main` updates the
+pages. Its mail records were left as they were, and the `clerk.` subdomain is
+for Clerk's production instance. This keeps the developer's personal name out
+of the listing's URLs, which the `workers.dev` address would show.

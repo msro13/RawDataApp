@@ -1,6 +1,5 @@
 // The support page the App Store listing links to
-// (runway35.com/support, once the domain is on the web version's Worker;
-// raw-data.expo.app/support before): what the app is, how to reach the developer,
+// (runway35.com/support since 13 Dec 2026; raw-data.expo.app/support before): what the app is, how to reach the developer,
 // a few answers, and the disclaimer that Fly the Bus is not affiliated
 // with Airbus.
 import type { Href } from "expo-router";
