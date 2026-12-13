@@ -247,20 +247,25 @@ function hudOf(
 // Portrait: the PFD's share of the screen height.
 const PFD_SHARE = 0.59;
 // Phone portrait (the Figma redesign): the PFD gives the ECAM strip the
-// bottom of its share, so the pedestal is all controls: the thrust
-// quadrant full height on the left; on the right a wide sidestick panel
-// over the speedbrake, flaps and gear levers in a row (decided 16 Nov 2026,
-// the user, from a sketch on a screenshot: the stick up by the displays,
-// the levers under it). The ECAM strip lies at the foot of the screen,
+// bottom of its share, so the pedestal is all controls, in three columns
+// (decided 13 Dec 2026, the user, from a sketch on a screenshot; the stick
+// was over the three levers in a row from 16 Nov 2026): the thrust
+// quadrant full height on the left; in the middle the levers, the
+// speedbrake full height on the left, the flaps over the gear on the
+// right; the stick's panel full height on the right (PHONE_STICK_W, the
+// stick's full travel at least). The ECAM strip lies at the foot of the screen,
 // under the controls, and the cockpit is shorter by PHONE_VIEW_GAIN of the
 // height, which the windshield takes (decided 18 Nov 2026, the user, from
 // a screenshot).
 const PHONE_PFD_SHARE = 0.515;
 const PHONE_VIEW_GAIN = 0.05;
-const PHONE_THRUST_W = 0.31; // of the width
+const PHONE_THRUST_W = 0.28; // of the width (0.31 until 13 Dec 2026)
 const PHONE_THRUST_H = 0.92; // of the pedestal height, stretched to it
-const PHONE_LEVERS_H = 0.45; // the lever row, of the pedestal height
-const STICK_MARGIN = 12;
+const PHONE_STICK_W = 0.42; // the stick's column, of the width
+// The speedbrake's share of the levers' column: its words are short, the
+// flaps' longest ("FLAPS FULL").
+const SPEEDBRAKE_SHARE = 0.42;
+const LEVER_GAP = 4; // between the flaps and the gear
 // Landscape, on a phone and an iPad (decided 7 Dec 2026, the user, from
 // sketch 1 of four, "Dual centre-by-side"; it was the PFD alone on a phone
 // with the FCU's halves either side of it): the windshield across the
@@ -291,13 +296,14 @@ const LAND_COLS = {
 // The UNRELIABLE SPEED drill's standby instrument (pfd/Isis.tsx; 8 Dec
 // 2026). Landscape: right of the ND, the displays leaving it `share` of a
 // display's side where they would take the whole width, and it at most
-// `max` of one. Portrait: at the head of the stick's row, beside the
-// thrust levers and under the PFD's speed scale, as tall as the stick's
-// panel, which keeps STICK_ZONE_MIN of its width (the stick's full travel:
-// Sidestick's 64 dp at 0.85 of the half width).
+// `max` of one. Portrait: at the head of the stick's column, ISIS_PED of
+// its height at most, the stick's panel under it. STICK_ZONE_MIN is the
+// stick's full travel across (Sidestick's 64 dp at 0.85 of the half width),
+// which the stick's column keeps in portrait.
 const ISIS_LAND = { share: 0.5, max: 0.62 } as const;
 const STICK_ZONE_MIN = 152;
 const ISIS_MIN = 44; // smaller, it is not shown
+const ISIS_PED = 0.45;
 // iPad (an iOS window at least TABLET_MIN both ways; decided 18 Nov 2026,
 // the user: the iPhone's layouts, with the PFD and the ND side by side).
 // Portrait: PAD_VIEW_SHARE of the height in view under the bar, then the
@@ -1648,6 +1654,11 @@ export default function FlightGameScreen() {
   const sillCx = pair ? boxLeft + rowW / 2 : boxLeft + frame.left + 500 * sillK;
   const sillFlat = pair ? Math.max(0, rowW / 2 - PAIR_FALL_INSET * sillK) : PFD_SILL.flat * sillK;
   const sillDrop = isLandscape ? gsH : PORTRAIT_DROP * sillK;
+  // A phone's portrait (13 Dec 2026, the user, from a sketch on a
+  // screenshot): no glareshield round the FCU and no black either side of
+  // the PFD's scales; the windshield runs on down behind the displays to
+  // the pedestal and shows there, framed as it was over the edge (sillY).
+  const see = phone;
   const sill = useMemo<Sill>(
     () => ({
       y: sillY,
@@ -1699,11 +1710,18 @@ export default function FlightGameScreen() {
       onEnd={onGsEnd}
     />
   );
+  // On a phone the panel alone, the windshield round it (see `see`).
   const gsPortrait =
     pGsH > 0 ? (
-      <GlareshieldStrip style={{ left: 0, top: sillY, width: W, height: pGsH }}>
-        <View style={[styles.at, { left: Math.round(sillCx - (partWidth("all") * pGsS) / 2), top: STRIP_PAD.top }]}>{fcuPanel("all", pGsS)}</View>
-      </GlareshieldStrip>
+      see ? (
+        <View style={[styles.at, { left: Math.round(sillCx - (partWidth("all") * pGsS) / 2), top: sillY + STRIP_PAD.top }]}>
+          {fcuPanel("all", pGsS)}
+        </View>
+      ) : (
+        <GlareshieldStrip style={{ left: 0, top: sillY, width: W, height: pGsH }}>
+          <View style={[styles.at, { left: Math.round(sillCx - (partWidth("all") * pGsS) / 2), top: STRIP_PAD.top }]}>{fcuPanel("all", pGsS)}</View>
+        </GlareshieldStrip>
+      )
     ) : null;
   const gsLandscape =
     lGsH > 0 ? (
@@ -1744,16 +1762,27 @@ export default function FlightGameScreen() {
   // reserve, so the strip, which takes no touches, lies between the
   // controls and the system's swipe home.
   const thrW = Math.round(W * PHONE_THRUST_W);
-  const rightW = W - thrW;
-  const colW = Math.floor(rightW / 3);
-  const leversH = Math.round(pedH * PHONE_LEVERS_H);
-  const panelW = rightW - 2 * STICK_MARGIN;
-  const panelH = pedH - leversH - 2 * STICK_MARGIN;
+  // The stick's column on the right, the levers' in the middle (between
+  // the thrust quadrant and the stick): the speedbrake full height on its
+  // left, the flaps over the gear on its right, each at its own shape,
+  // smaller together where the pedestal is short.
+  const stickColW = Math.min(W - thrW, Math.max(STICK_ZONE_MIN + 2 * PAD, Math.round(W * PHONE_STICK_W)));
+  const leverColW = W - thrW - stickColW;
+  const sbW = Math.floor((leverColW - 3 * PAD) * SPEEDBRAKE_SHARE);
+  const leverW = leverColW - 3 * PAD - sbW; // the flaps' and the gear's
+  const leverH = pedH - 2 * PAD;
+  const sbH = Math.min(leverH, Math.round(speedbrakeLeverHeight(sbW) + CAPTION_H));
+  const flapsNat = flapsLeverHeight(leverW) + CAPTION_H;
+  const gearNat = gearPlacardHeight(leverW) + CAPTION_H;
+  const pairK = Math.min(1, (leverH - LEVER_GAP) / (flapsNat + gearNat));
+  const flapsH = Math.floor(flapsNat * pairK);
+  const gearH = Math.floor(gearNat * pairK);
+  const panelW = stickColW - 2 * PAD;
   // The UNRELIABLE SPEED drill's standby instrument at the head of the
-  // stick's row (ISIS_LAND's note), the stick's panel beside it.
-  const pIsisW = speedDrill ? Math.floor(Math.min(panelH, panelW - STICK_ZONE_MIN - STICK_MARGIN)) : 0;
+  // stick's column (ISIS_LAND's note), the stick's panel under it.
+  const pIsisW = speedDrill ? Math.floor(Math.min(panelW, (pedH - 2 * PAD) * ISIS_PED)) : 0;
   const pIsisShown = pIsisW >= ISIS_MIN;
-  const stickW = pIsisShown ? panelW - pIsisW - STICK_MARGIN : panelW;
+  const panelH = pedH - 2 * PAD - (pIsisShown ? pIsisW + PAD : 0);
   const isisData = hud.isis ?? { kt: hud.pfd.iasKt, altFt: hud.pfd.altFt };
   const isis = (size: number) => <Isis size={size} live={live} kt={isisData.kt} altFt={isisData.altFt} />;
   const pedestal = (
@@ -1771,64 +1800,57 @@ export default function FlightGameScreen() {
             stretch
           />
         </View>
-        <View style={{ width: rightW }}>
-          <View style={[styles.row, styles.stickRow, { margin: STICK_MARGIN, gap: STICK_MARGIN }]}>
-            {pIsisShown && isis(pIsisW)}
-            <Sidestick
-              size={Math.max(80, Math.min(stickW, panelH))}
-              travelScale={travelScale}
-              zoneWidth={stickW}
-              zoneHeight={panelH}
-              onChange={onStickChange}
-              onTakeover={onTakeover}
-              knobMax={tablet ? STICK_KNOB_TABLET : undefined}
-              panel
-            />
-          </View>
+        <View style={{ width: leverColW, padding: PAD }}>
           {/* After a LOSS OF BRAKING's touchdown the brake panel takes the
               levers' place (they stay mounted, hidden: their positions
               hold). */}
           {brakesShown && (
-            <View style={{ height: leversH, paddingHorizontal: PAD, paddingBottom: PAD }}>
-              <BrakePanel
-                width={rightW - 2 * PAD}
-                height={leversH - PAD}
-                readings={brakeReadings}
-                askidOff={askidOff}
-                onAskid={onAskid}
-                park={parkOn}
-                onPark={onPark}
-              />
-            </View>
+            <BrakePanel
+              width={leverColW - 2 * PAD}
+              height={leverH}
+              readings={brakeReadings}
+              askidOff={askidOff}
+              onAskid={onAskid}
+              park={parkOn}
+              onPark={onPark}
+            />
           )}
-          <View style={[styles.row, { height: leversH, paddingBottom: PAD }, brakesShown && styles.hidden]}>
+          <View style={[styles.row, styles.leverRow, { height: leverH, gap: PAD }, brakesShown && styles.hidden]}>
             <SpeedbrakeLever
               key={`sb${controlsKey}`}
-              width={colW}
-              height={leversH - PAD}
+              width={sbW}
+              height={sbH}
               onChange={onSpeedbrakeChange}
               onArm={onSpoilersArm}
               armed={lastStart.spoilersArmed}
               initial={lastStart.speedbrakeLever}
               caption
             />
-            <FlapsLever
-              key={`fl${controlsKey}`}
-              width={colW}
-              height={leversH - PAD}
-              onChange={onFlapsChange}
-              initial={lastStart.flapsLever}
-              caption
-            />
-            <GearLever
-              width={colW}
-              height={Math.min(leversH - PAD, gearPlacardHeight(colW) + CAPTION_H)}
-              down={gearDown}
-              warning={hud.panel.gearNotDown}
-              onChange={onGearChange}
-              caption
-            />
+            <View style={[styles.leverPair, { width: leverW, height: leverH, gap: LEVER_GAP }]}>
+              <FlapsLever
+                key={`fl${controlsKey}`}
+                width={leverW}
+                height={flapsH}
+                onChange={onFlapsChange}
+                initial={lastStart.flapsLever}
+                caption
+              />
+              <GearLever width={leverW} height={gearH} down={gearDown} warning={hud.panel.gearNotDown} onChange={onGearChange} caption />
+            </View>
           </View>
+        </View>
+        <View style={{ width: stickColW, padding: PAD, gap: PAD }}>
+          {pIsisShown && <View style={styles.isisHead}>{isis(pIsisW)}</View>}
+          <Sidestick
+            size={Math.max(80, Math.min(panelW, panelH))}
+            travelScale={travelScale}
+            zoneWidth={panelW}
+            zoneHeight={panelH}
+            onChange={onStickChange}
+            onTakeover={onTakeover}
+            knobMax={tablet ? STICK_KNOB_TABLET : undefined}
+            panel
+          />
         </View>
         <View pointerEvents="none" style={[styles.shade, SHADE]} />
       </View>
@@ -1849,6 +1871,7 @@ export default function FlightGameScreen() {
       leverMct={AIRCRAFT.leverMct}
       compactFma
       altLaw={stall || hud.altLaw}
+      clearSides={see}
     />
   );
   // The ND, its EFIS knobs under it (room for its knobs at a size to turn:
@@ -1909,7 +1932,7 @@ export default function FlightGameScreen() {
     </View>
   ) : (
     <GestureDetector gesture={swipe}>
-      <View style={{ width: pfdW, height: pfdH, overflow: "hidden", backgroundColor: COLORS.black }}>
+      <View style={{ width: pfdW, height: pfdH, overflow: "hidden", backgroundColor: see ? undefined : COLORS.black }}>
         <Animated.View
           key={display}
           entering={(slide === "left" ? SlideInRight : SlideInLeft).duration(SLIDE_MS)}
@@ -1925,11 +1948,23 @@ export default function FlightGameScreen() {
   // The windshield from the top of the screen, lying over the top of the
   // displays down to the glareshield's edge (it takes no touches: the swipe
   // is the display's); the bar over its sky, under the status bar's place.
+  // On a phone in portrait it lies under the displays instead, down to the
+  // pedestal (`see`).
+  const windshieldH = see ? Math.ceil(boxTop + pfdH) : viewCanvasH;
   const view = (
-    <View pointerEvents="none" style={[styles.view, { height: viewCanvasH }]}>
+    <View pointerEvents="none" style={[styles.view, { height: windshieldH }]}>
       {/* Away while the replay draws the same airport over it: one at a time on the GPU. */}
       {!replaying && (
-        <OutsideView width={viewW} height={viewCanvasH} live={live} weather={windshieldWeather} topInset={insets.top + barH} sill={sill} game />
+        <OutsideView
+          width={viewW}
+          height={windshieldH}
+          live={live}
+          weather={windshieldWeather}
+          topInset={insets.top + barH}
+          sill={see ? undefined : sill}
+          frameBottom={see ? sillY : undefined}
+          game
+        />
       )}
     </View>
   );
@@ -1950,11 +1985,12 @@ export default function FlightGameScreen() {
   // the windshield and its bar over them.
   const portrait = (
     <View style={styles.column}>
+      {see && view}
       <View style={{ height: viewH + pGsH }} />
-      <View style={[styles.rowCentre, { height: pfdH }]}>{displays}</View>
+      <View style={[styles.rowCentre, see && styles.clear, { height: pfdH }]}>{displays}</View>
       {pedestal}
       {gsPortrait}
-      {view}
+      {!see && view}
       {barOver}
       <View pointerEvents="none" style={[styles.notice, { top: top + barH + NOTICE_GAP }]}>
         {notice}
@@ -2168,13 +2204,22 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: "row",
   },
-  stickRow: {
+  isisHead: {
+    alignSelf: "center",
+  },
+  leverRow: {
     alignItems: "center",
+  },
+  leverPair: {
+    justifyContent: "center",
   },
   rowCentre: {
     flexDirection: "row",
     justifyContent: "center",
     backgroundColor: COLORS.black,
+  },
+  clear: {
+    backgroundColor: "transparent",
   },
   column: {
     flex: 1,
