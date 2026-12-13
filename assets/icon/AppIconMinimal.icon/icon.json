@@ -17,39 +17,37 @@
       "layers": [
         {
           "glass": true,
-          "image-name": "square.svg",
-          "name": "square",
-          "fill-specializations": [
-            {
-              "value": {
-                "solid": "srgb:0.00000,0.00000,0.00000,1.00000"
-              }
-            },
-            {
-              "appearance": "dark",
-              "value": {
-                "solid": "srgb:1.00000,1.00000,1.00000,1.00000"
-              }
-            }
-          ]
+          "image-name": "bird.svg",
+          "name": "bird"
         },
         {
           "glass": true,
-          "image-name": "wings.svg",
-          "name": "wings",
-          "fill-specializations": [
-            {
-              "value": {
-                "solid": "srgb:0.00000,0.00000,0.00000,1.00000"
-              }
-            },
-            {
-              "appearance": "dark",
-              "value": {
-                "solid": "srgb:1.00000,1.00000,1.00000,1.00000"
-              }
-            }
-          ]
+          "image-name": "track.svg",
+          "name": "track"
+        }
+      ],
+      "name": "flight path",
+      "shadow": {
+        "kind": "layer-color",
+        "opacity": 0.5
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
+    },
+    {
+      "layers": [
+        {
+          "glass": true,
+          "image-name": "core.svg",
+          "name": "core"
+        },
+        {
+          "glass": true,
+          "image-name": "rim.svg",
+          "name": "rim"
         }
       ],
       "name": "aircraft symbol",

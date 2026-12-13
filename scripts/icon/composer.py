@@ -146,10 +146,11 @@ def group(name, layers, shadow, opacity, glass=True, translucency=None):
 # a faint white veil, the pitch scale and every piece white glass, each
 # pixel as opaque as the picture is light there (the gold rims bright, the
 # wings' black cores and the bird's ring see-through), and Icon Composer's
-# translucency on the glass. The same day the user made it the app's icon
-# (ios.icon), with the green bird and the blue track index in their own
-# colours, as the colour icon has them ("add the green bird symbol and the
-# blue track vertical line with the original colors").
+# translucency on the glass. The same day the user asked for the green bird
+# and the blue track index in their own colours, as the colour icon has them
+# ("add the green bird symbol and the blue track vertical line with the
+# original colors"); it was the app's icon until their sketch, drawn over
+# the minimal icon, made that one it (scripts/icon/minimal.py).
 IN_COLOUR = ("bird", "track")
 OUT_MONO = os.path.join(ROOT, "assets/icon/AppIconMono.icon")
 GROUND_VEIL = 0.13  # the ground's white
