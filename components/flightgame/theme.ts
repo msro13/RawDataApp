@@ -281,6 +281,16 @@ export const OUTSIDE = {
   frame: "#2a3138", // the glareshield's edge along the foot of the view
 };
 
+// The replay's aircraft's livery (outside/three/a321.ts; 13 Dec 2026, the
+// user: "some simple livery"): the app icon's colours on a white aircraft,
+// as the icon has them on its white field (scripts/icon/minimal.py): the
+// sky's blue across the top of the fin, the ground's brown along its foot;
+// the blue again on the engines and the wingtips. No airline's, no maker's.
+export const LIVERY = {
+  sky: "#1a9bee",
+  ground: "#9e501d",
+};
+
 // A colour (#rrggbb) at the given opacity: unlit lights, glows.
 export function alpha(hex: string, a: number): string {
   const n = parseInt(hex.slice(1, 7), 16);

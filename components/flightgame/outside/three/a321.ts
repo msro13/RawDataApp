@@ -3,7 +3,9 @@
 // the place of the plain shapes it began with. The model is still; what
 // moves in a landing is added here where the model leaves room for it: the
 // main legs on their shock absorbers, the flaps in the wing's notches, the
-// spoilers and the reverser doors.
+// spoilers and the reverser doors. Its livery is painted here too, from
+// where each point of the skin is (`livery`): the app's own, simple, no
+// airline's.
 //
 // Its origin is the flight model's centre of gravity, its nose along −z (y
 // up, metres). The flight is the A320's, so the wheels stand where that
@@ -14,6 +16,7 @@ import {
   BoxGeometry,
   BufferAttribute,
   BufferGeometry,
+  Color,
   CylinderGeometry,
   DoubleSide,
   Group,
@@ -26,7 +29,10 @@ import {
   type Material,
   type Texture,
 } from "three";
+import { abs, float, length, mix as blend, positionLocal, smoothstep, texture, vec2, vec3, vec4, vertexColor } from "three/tsl";
+import { MeshLambertNodeMaterial, type Node } from "three/webgpu";
 
+import { LIVERY } from "@/components/flightgame/theme";
 import { A320CEO_CFM56 } from "@/sim/aircraft/profiles/a320ceo-cfm56";
 import type { ReplayFrame } from "@/sim/game/replay";
 
@@ -37,7 +43,6 @@ const D2R = Math.PI / 180;
 const MAIN = A320CEO_CFM56.landingGear!.main;
 const GREY = "#9c9fa0"; // the model's wing
 const PANEL = "#c3c9ce"; // a spoiler's, seen against it
-const WHITE = "#eef1f3";
 
 export const NOSE_Z = -21.6; // the nose's tip and the tail's, m
 export const TAIL_Z = 22.9;
@@ -70,6 +75,54 @@ async function paint(): Promise<Texture> {
   t.flipY = false; // as glTF has it
   t.anisotropy = 4;
   return t;
+}
+
+// ---- The livery ----
+
+// Where the skin is painted, in the model's metres (x right, y up, z aft):
+// the fin from above the cabin's roof (3.52 m up); a line along the cabin;
+// the engines' nacelles round their axes, from behind the intake's lip to
+// the exhaust; the sharklets, up from the wingtips.
+const FIN = { halfWidth: 0.7, root: 3.6 };
+const FIN_GROUND = [3.85, 4.2]; // the brown band along the fin's foot, m up
+// The blue's lower edge across the fin, rising aft as the sky over a banked
+// horizon: m up at the fin's middle, and its rise a metre aft.
+const FIN_SKY = { y: 5.0, z: 18.5, rise: 0.32 };
+// A blue line along the cabin's sides under the windows (theirs 1.8 m up),
+// from behind the cockpit's to the fin's.
+const CHEATLINE = { from: 1.2, to: 1.38, side: 1.0, nose: -17.2, tail: 15.5 };
+const NACELLE = { x: 5.94, y: -0.69, inner: 0.97, r: 1.24, lip: -4.3, aft: 0.35, top: 0.42 };
+const SHARKLET = { x: 16.95, y: 1.95 };
+const BLUR = 0.02; // m: the edges a little soft, as paint seen from afar
+
+// The texture's shade times the vertices' colour, as before, but on the fin,
+// the cabin's line, the nacelles and the sharklets the livery's colours over
+// the white. (TSL's `mix` is `blend` here: `mix` below is the flaps' edges'.)
+export function livery(map: Texture): Node<"vec4"> {
+  const linear = (hex: string) => {
+    const c = new Color(hex); // linear, as the vertex colours
+    return vec3(c.r, c.g, c.b);
+  };
+  const p = positionLocal;
+  const above = (edge: number, v: Node<"float">) => smoothstep(edge - BLUR, edge + BLUR, v);
+  const below = (edge: number, v: Node<"float">) => float(1).sub(above(edge, v));
+  const tex = texture(map);
+  const base = tex.rgb.mul(vertexColor().rgb);
+  // White on the texture (not a window, a door's line or the wing's grey).
+  const shade = tex.r;
+  const white = smoothstep(0.75, 0.85, shade);
+
+  const fin = below(FIN.halfWidth, abs(p.x)).mul(above(FIN.root, p.y)).mul(white);
+  const sky = fin.mul(above(FIN_SKY.y, p.y.sub(p.z.sub(FIN_SKY.z).mul(FIN_SKY.rise))));
+  const ground = fin.mul(above(FIN_GROUND[0], p.y)).mul(below(FIN_GROUND[1], p.y));
+  const axis = length(vec2(abs(p.x).sub(NACELLE.x), p.y.sub(NACELLE.y)));
+  const nacelle = above(NACELLE.inner, axis).mul(below(NACELLE.r, axis)).mul(above(NACELLE.lip, p.z)).mul(below(NACELLE.aft, p.z)).mul(below(NACELLE.top, p.y)).mul(white);
+  const cheatline = above(CHEATLINE.side, abs(p.x)).mul(above(CHEATLINE.from, p.y)).mul(below(CHEATLINE.to, p.y)).mul(above(CHEATLINE.nose, p.z)).mul(below(CHEATLINE.tail, p.z)).mul(white);
+  const sharklet = above(SHARKLET.x, abs(p.x)).mul(above(SHARKLET.y, p.y));
+
+  const blue = linear(LIVERY.sky);
+  const painted = blend(blend(blend(base, blue.mul(shade), sky.max(nacelle).max(cheatline)), linear(LIVERY.ground).mul(shade), ground), blue, sharklet);
+  return vec4(painted, 1);
 }
 
 // ---- What moves ----
@@ -133,10 +186,11 @@ export class ReplayAircraft {
 
   private constructor(map: Texture) {
     const o = this.object;
-    const painted = new MeshLambertMaterial({ map, vertexColors: true, side: DoubleSide });
+    const painted = new MeshLambertNodeMaterial({ side: DoubleSide });
+    painted.colorNode = livery(map);
     const grey = new MeshLambertMaterial({ color: GREY, side: DoubleSide });
     const panel = new MeshLambertMaterial({ color: PANEL, side: DoubleSide });
-    const white = new MeshLambertMaterial({ color: WHITE, side: DoubleSide });
+    const cowl = new MeshLambertMaterial({ color: LIVERY.sky, side: DoubleSide }); // the reversers' doors, in the nacelles' paint
 
     this.body = unpack(BODY);
     o.add(standing(new Mesh(this.body, painted)));
@@ -175,7 +229,7 @@ export class ReplayAircraft {
         const round = new Group();
         round.position.set(s * ENGINE.x, ENGINE.y, ENGINE.z);
         round.rotation.z = (45 + 90 * k) * D2R;
-        const door = standing(new Mesh(new BoxGeometry(1.05, 0.06, 1.15).translate(0, 0, -0.575), white));
+        const door = standing(new Mesh(new BoxGeometry(1.05, 0.06, 1.15).translate(0, 0, -0.575), cowl));
         door.position.y = ENGINE.r;
         this.doors.push(door);
         round.add(door);
