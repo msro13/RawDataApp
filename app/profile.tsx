@@ -11,6 +11,9 @@ import { STICK_SENSITIVITIES, type StickSensitivity } from "@/components/flightg
 import { DEFAULT_CHOICES } from "@/components/flightgame/setup/choices";
 import { savedChoices, saveChoices } from "@/components/flightgame/setup/saved";
 import { HOME, INK, SPACING } from "@/components/flightgame/theme";
+import { askVoiceConsent } from "@/components/interview/askVoiceConsent";
+import { AI_PROVIDERS, interviewAllowed, voiceAllowed } from "@/components/interview/consent";
+import { consentStore, setInterviewConsent, setVoiceConsent } from "@/components/interview/consentStore";
 import { confirmAction } from "@/components/tasksharing/confirm";
 import { Card, FieldLabel, Row, SectionLabel } from "@/components/tester/Cards";
 import { Dropdown, Segmented } from "@/components/tester/Choice";
@@ -43,6 +46,7 @@ export default function ProfileScreen() {
   const profile = useTesterProfile();
   const account = useAccount();
   const photo = usePilotPhoto();
+  const consent = consentStore.use();
   const [sens, setSens] = useState<StickSensitivity>(() => (savedChoices() ?? DEFAULT_CHOICES).sens);
   // The rank, currency and badges (components/progress, 13 Dec 2026): the
   // badges new since Profile last showed them keep their dot while it is
@@ -148,6 +152,38 @@ export default function ProfileScreen() {
           />
         </Card>
       ) : null}
+
+      {/* The interview's outside AI (13 Dec 2026, guideline 5.1.2(i);
+          components/interview/consent.ts): each permission withdrawn here
+          at any time, the interview's given again on its consent screen,
+          the voice's here or at the next Listen. */}
+      <SectionLabel>Command interview</SectionLabel>
+      <Card>
+        <Row
+          first
+          icon="smart-toy"
+          title={`Share answers with ${AI_PROVIDERS.interview.name}`}
+          detail={`${AI_PROVIDERS.interview.product} writes the fleet manager and the coach from what you type.`}
+          value={interviewAllowed(consent) ? "On" : "Off"}
+          onPress={() =>
+            interviewAllowed(consent)
+              ? confirmAction(
+                  `Stop sharing with ${AI_PROVIDERS.interview.name}?`,
+                  "The interview stops until you agree again. Your interviews stay on this device.",
+                  "Stop sharing",
+                  () => setInterviewConsent(false)
+                )
+              : router.push("/interview/consent")
+          }
+        />
+        <Row
+          icon="record-voice-over"
+          title={`Fleet manager's voice by ${AI_PROVIDERS.voice.name}`}
+          detail="Their messages, never your answers, when you tap Listen."
+          value={voiceAllowed(consent) ? "On" : "Off"}
+          onPress={() => (voiceAllowed(consent) ? setVoiceConsent(false) : askVoiceConsent(() => {}))}
+        />
+      </Card>
 
       <SectionLabel>About</SectionLabel>
       <Card>

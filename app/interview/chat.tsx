@@ -17,8 +17,9 @@ import { useVoice } from "@/components/interview/useVoice";
 import { useHydrated } from "@/components/ui/useHydrated";
 
 // Where trying again cannot help: the day's turns spent, the server without
-// its key, the sign-in refused.
-const FINAL = new Set(["daily_limit", "not_configured", "no_session", "invalid_session"]);
+// its key, the sign-in refused, the pilot's permission withdrawn (consent.ts:
+// the consent screen asks again).
+const FINAL = new Set(["daily_limit", "not_configured", "no_session", "invalid_session", "no_consent"]);
 // Shown under the field once the answer comes near the limit.
 const COUNT_FROM = MAX_ANSWER - 300;
 // Shown once the day's turns run low.
@@ -173,6 +174,9 @@ export default function InterviewChat() {
               <Text style={styles.errorText}>{error.message}</Text>
               <View style={styles.errorButtons}>
                 {!FINAL.has(error.code) ? <TextLink title="Try again" tint={INK.text} onPress={() => void ask(entry)} /> : null}
+                {error.code === "no_consent" ? (
+                  <TextLink title="Review and agree" tint={INK.text} onPress={() => router.replace({ pathname: "/interview/consent", params: { id: entry.id } })} />
+                ) : null}
                 {answerPending ? <TextLink title="Change my answer" tint={INK.text} onPress={takeBack} /> : null}
               </View>
             </View>

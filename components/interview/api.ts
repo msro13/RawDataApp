@@ -2,10 +2,14 @@
 // the fleet manager's next turn for the interview so far, and their words
 // spoken, with Clerk's session token; signed out, a development build may
 // go as a guest (GUEST_KEY). In a development build on the web, `demo` plays a
-// scripted interview instead (demo.ts), for the preview.
+// scripted interview instead (demo.ts), for the preview. Nothing leaves the
+// device without the pilot's permission (consent.ts): the interview's turns
+// without it throw `no_consent`, the voice without its own `no_voice_consent`.
 import { API_URL } from "@/components/account/config";
 import { GUEST_HEADER, INTERVIEW_PATH, VOICE_PATH } from "@/server/interview/protocol";
 
+import { interviewAllowed, voiceAllowed } from "./consent";
+import { consentStore } from "./consentStore";
 import { demoTurn } from "./demo";
 import { demoVoice } from "./demoVoice";
 import { parseTurnReply, type InterviewEntry, type TurnReply } from "./interview";
@@ -55,6 +59,7 @@ async function post(path: string, body: unknown, getToken: GetToken): Promise<Re
 
 export async function askTurn(entry: InterviewEntry, getToken: GetToken, demo = false): Promise<TurnReply> {
   if (demo) return demoTurn(entry);
+  if (!interviewAllowed(consentStore.get())) throw new InterviewError("Agree to share your answers with Anthropic to talk to the fleet manager.", "no_consent");
   const res = await post(INTERVIEW_PATH, { setup: entry.setup, turns: entry.turns }, getToken);
   const reply = parseTurnReply(await res.json().catch(() => null));
   if (!reply) throw new InterviewError("The fleet manager's answer did not read. Try again.", "unreadable");
@@ -64,6 +69,7 @@ export async function askTurn(entry: InterviewEntry, getToken: GetToken, demo = 
 // One of the fleet manager's messages spoken, as an MP3.
 export async function askVoice(text: string, getToken: GetToken, demo = false): Promise<ArrayBuffer> {
   if (demo) return demoVoice();
+  if (!voiceAllowed(consentStore.get())) throw new InterviewError("Allow the voice in Profile to hear the fleet manager.", "no_voice_consent");
   const res = await post(VOICE_PATH, { text }, getToken);
   try {
     return await res.arrayBuffer();
