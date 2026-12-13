@@ -1,0 +1,32 @@
+// The Challenge's feel, its numbers in one place (13 Dec 2026, the plan's
+// "Fun and progression" row: tuning in data, not in the screens, after the
+// game-developer skill). Read by components/flightgame/feel.ts.
+
+export const FEEL = {
+  // The windshield's jolt as the main wheels touch: the eye drops with the
+  // gear's stroke and bounces back, a damped swing of the eye height (ft),
+  // larger the harder the touchdown. The PFD is not moved: only the view.
+  jolt: {
+    ftPer100Fpm: 0.09, // 200 fpm: 0.18 ft; 600 fpm: 0.54 ft
+    minFt: 0.04,
+    maxFt: 0.9,
+    hz: 6,
+    tauS: 0.14,
+    lastS: 0.7, // nothing after this
+  },
+  // The touchdown's word by its load factor, the ranking's figure, softest
+  // first (sim/aircraft/gear.ts: 200 fpm peaks near 1.3 g, 360 fpm 1.7 g,
+  // 600 fpm about 2.5 g; Airbus's hard-landing inspection near 2.6 g).
+  words: [
+    { maxG: 1.1, word: "Greaser" },
+    { maxG: 1.3, word: "Soft" },
+    { maxG: 1.6, word: "Positive" },
+    { maxG: 2.0, word: "Firm" },
+    { maxG: Infinity, word: "Hard landing" },
+  ],
+  // The report's stars: one from this score, two, three (gradeOf's Hard,
+  // Smooth and Butter).
+  stars: [40, 75, 90],
+  // The cabin applauds a landing from this score (Butter).
+  applauseScore: 90,
+} as const;

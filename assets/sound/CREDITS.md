@@ -19,5 +19,6 @@
   which the same script weaves into a loop with `weave`.
 - **Everything else** (airflow, buffet, runway, reverse and hydraulic
   loops; touchdown, gear lock; the repetitive chime; the autopilot's cavalry
-  charge, `cavalry.wav`) is synthesised by
+  charge, `cavalry.wav`; the cabin's applause for a butter landing,
+  `applause.wav`, 13 Dec 2026) is synthesised by
   `scripts/sound/synth.py`.

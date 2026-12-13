@@ -50,6 +50,11 @@ export function touchdownFeel(sinkFpm: number, crashed: boolean) {
   else pulses([Heavy, Heavy, Rigid], 70);
 }
 
+// A new best on the Challenge's report: the system's success pattern.
+export function celebrateFeel() {
+  Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+}
+
 // The nose wheel coming down on the runway: lighter than the main gear,
 // firmer when the nose is lowered quickly (deg/s).
 export function noseGearFeel(rateDegS: number) {
