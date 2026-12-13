@@ -6,9 +6,11 @@
 // the two scenes (Runway: the camera, the sun and Windshield.cs, which draws
 // the runway; Nature: the terrain with its mountains, Scatter.cs's woods and
 // rocks, from the low-poly pack where the CI imported it, else LowPoly.cs's,
-// and a thunderstorm over the airport with fair-weather cumulus round it;
-// round C: HDR with bloom and a light grade, the sun's shadows, the
-// airport's materials), and exports the Xcode project to unity/builds/xcode (or
+// Clouds.cs's thunderstorm over the airport with fair-weather cumulus round
+// it, and Landscape.cs's fields, towns and roads; round C: HDR with bloom and
+// a light grade, the sun's shadows, the airport's materials; round D: the
+// scenery on Windshield/Lit, its colours in its vertices, a sky with the
+// sun's glow and cirrus), and exports the Xcode project to unity/builds/xcode (or
 // WINDSHIELD_OUT), with the Data folder in UnityFramework and NativeCallProxy.h
 // public, as @dolami-inc/react-native-expo-unity needs. Everything it makes
 // lies in Assets/Generated, Assets/Resources, Assets/Scenes and
@@ -35,22 +37,15 @@ public static class WindshieldBuild
     const string Gen = "Assets/Generated";
     const string Mats = "Assets/Resources/Materials";
     const string Scenes = "Assets/Scenes";
-    const string RunwayScene = Scenes + "/Runway.unity";
-    const string NatureScene = Scenes + "/Nature.unity";
+    public const string RunwayScene = Scenes + "/Runway.unity";
+    public const string NatureScene = Scenes + "/Nature.unity";
     const string IosMin = "16.4"; // Expo SDK 58's
 
     public static void Export()
     {
         try
         {
-            Folders();
-            bool urp = Pipeline();
-            var lit = Shader.Find(urp ? "Universal Render Pipeline/Simple Lit" : "Standard");
-            var unlit = Shader.Find(urp ? "Universal Render Pipeline/Unlit" : "Unlit/Color");
-            if (lit == null || unlit == null) throw new Exception("shaders not found (urp " + urp + ")");
-            Materials(lit, unlit);
-            Runway();
-            Nature(urp, lit);
+            MakeScenes();
             Player();
             Build();
         }
@@ -59,6 +54,24 @@ public static class WindshieldBuild
             Debug.LogError("[WindshieldBuild] " + e);
             EditorApplication.Exit(1);
         }
+    }
+
+    // The pipeline, the materials and the two scenes, without the player's
+    // settings or the build (WindshieldPreview renders them on a desktop).
+    public static void MakeScenes()
+    {
+        Folders();
+        bool urp = Pipeline();
+        var lit = Shader.Find(urp ? "Universal Render Pipeline/Simple Lit" : "Standard");
+        var unlit = Shader.Find(urp ? "Universal Render Pipeline/Unlit" : "Unlit/Color");
+        // Round D's own (Assets/Shaders): the scenery's and the clouds'.
+        var scenery = Shader.Find("Windshield/Lit");
+        var cloud = Shader.Find("Windshield/Cloud");
+        if (lit == null || unlit == null || scenery == null || cloud == null)
+            throw new Exception("shaders not found (urp " + urp + ", Windshield/Lit " + (scenery != null) + ", Windshield/Cloud " + (cloud != null) + ")");
+        Materials(lit, unlit, scenery, cloud);
+        Runway();
+        Nature(urp, lit);
     }
 
     static void Folders()
@@ -171,7 +184,7 @@ public static class WindshieldBuild
     // has one (the phone's ASTC has: TerrainLitPasses.hlsl, _SmoothnessN
     // locked to 1), so a texture without alpha made the ground a mirror of
     // the pale sky, white on final (build 55, 9 Dec 2026). Alpha 0: matte.
-    static Texture2D Painted(string name, int size, Func<float, float, Color> paint, bool matte = false)
+    static Texture2D Painted(string name, int size, Func<float, float, Color> paint, bool matte = false, bool clamp = false)
     {
         var tex = new Texture2D(size, size, matte ? TextureFormat.RGBA32 : TextureFormat.RGB24, true);
         for (int y = 0; y < size; y++)
@@ -187,8 +200,8 @@ public static class WindshieldBuild
         UnityEngine.Object.DestroyImmediate(tex);
         AssetDatabase.ImportAsset(path);
         var importer = (TextureImporter)AssetImporter.GetAtPath(path);
-        importer.wrapMode = TextureWrapMode.Repeat;
-        importer.anisoLevel = 4;
+        importer.wrapMode = clamp ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
+        importer.anisoLevel = 8;
         importer.mipmapEnabled = true;
         if (matte)
         {
@@ -216,25 +229,81 @@ public static class WindshieldBuild
         return t * t * (3f - 2f * t);
     }
 
+    // The sun as Runway() sets it: toward it, and its colour.
+    static readonly Quaternion SunRotation = Quaternion.Euler(48f, 140f, 0f);
+    static Vector3 ToSun => -(SunRotation * Vector3.forward);
+    static readonly Color SunColour = new Color(1f, 0.96f, 0.9f);
+
     // The sky as the Three.js view grades it (three/Windshield3D.ts: the
     // horizon's colour, then the middle's at a quarter of the way up by the
-    // sine of the elevation, then the top's), mixed in linear light, on a
-    // latitude-longitude panorama for Skybox/Panoramic (build 54's
-    // procedural sky was paler than the Three.js view's).
-    static Texture2D SkyGradient()
+    // sine of the elevation, then the top's), mixed in linear light; since
+    // round D (13 Dec 2026, the user: better clouds) the sun's glow round it
+    // and brighter haze under it, and high cirrus in streaks, thin toward
+    // the horizon. In linear light, for direction d.
+    static Color SkyAt(Vector3 d)
     {
         Color horizon = ((Color)new Color32(0xb7, 0xca, 0xdb, 0xff)).linear;
         Color top = ((Color)new Color32(0x3f, 0x78, 0xc0, 0xff)).linear;
         Color mid = Color.Lerp(horizon, top, 0.6f);
         const float midAt = 0.25f;
-        const int w = 8, h = 512;
+        float e = d.y;
+        Color c = e >= 0f
+            ? Color.Lerp(Color.Lerp(horizon, mid, Smooth(0f, midAt, e)), top, Smooth(midAt * 0.5f, 0.9f, e))
+            : Color.Lerp(horizon, horizon * 0.8f, Smooth(0f, 0.3f, -e));
+        Color sun = SunColour.linear;
+        float toward = Mathf.Max(0f, Vector3.Dot(d, ToSun));
+        // The haze brighter under the sun's side, low down.
+        var flat = new Vector3(d.x, 0f, d.z);
+        float side = flat.sqrMagnitude > 1e-6f ? Mathf.Max(0f, Vector3.Dot(flat.normalized, new Vector3(ToSun.x, 0f, ToSun.z).normalized)) : 0f;
+        c += sun * (0.1f * Mathf.Pow(side, 3f) * Mathf.Pow(1f - Mathf.Abs(e), 10f));
+        // Cirrus: streaks on a layer 10 km up, drawn out along 30°.
+        if (e > 0.015f)
+        {
+            float px = d.x / e * 10f, pz = d.z / e * 10f; // km on the layer
+            float ca = Mathf.Cos(0.52f), sa = Mathf.Sin(0.52f);
+            float along = px * ca + pz * sa, across = -px * sa + pz * ca;
+            float n = 0f, amp = 1f, sum = 0f, fa = 0.05f, fc = 0.5f;
+            for (int o = 0; o < 4; o++)
+            {
+                n += Mathf.PerlinNoise(along * fa + 13.1f + o * 5.3f, across * fc + 7.7f + o * 2.9f) * amp;
+                sum += amp;
+                amp *= 0.55f;
+                fa *= 2.1f;
+                fc *= 2.3f;
+            }
+            n /= sum;
+            float patches = Mathf.PerlinNoise(px * 0.025f + 3.3f, pz * 0.025f + 1.1f);
+            float cover = Mathf.Clamp01((n - 0.52f) * 3.2f) * Smooth(0.35f, 0.7f, patches);
+            float fade = Smooth(0.02f, 0.2f, e) * (1f - 0.5f * Smooth(0.6f, 1f, e));
+            Color cirrus = Color.Lerp(new Color(0.85f, 0.88f, 0.92f), Color.white, Smooth(0.6f, 1f, toward)).linear;
+            c = Color.Lerp(c, cirrus, cover * fade * 0.75f);
+        }
+        // The sun's glow, and its disc, far brighter.
+        c += sun * (0.18f * Mathf.Pow(toward, 6f) + 0.5f * Mathf.Pow(toward, 60f) + 6f * Mathf.Pow(toward, 1800f));
+        return c;
+    }
+
+    // SkyAt on a latitude-longitude panorama for Skybox/Panoramic
+    // (Unity's own mapping: u = 1/2 - atan2(z, x) / 2π, v = 1 - acos(y) / π).
+    static Texture2D SkyGradient()
+    {
+        const int w = 2048, h = 1024;
         var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+        var px = new Color[w * h];
         for (int y = 0; y < h; y++)
         {
-            float e = Mathf.Sin(((y + 0.5f) / h - 0.5f) * Mathf.PI);
-            Color c = Color.Lerp(Color.Lerp(horizon, mid, Smooth(0f, midAt, e)), top, Smooth(midAt * 0.5f, 0.9f, e));
-            for (int x = 0; x < w; x++) tex.SetPixel(x, y, c.gamma);
+            float theta = (1f - (y + 0.5f) / h) * Mathf.PI;
+            float sy = Mathf.Cos(theta), r = Mathf.Sin(theta);
+            for (int x = 0; x < w; x++)
+            {
+                float lon = (0.5f - (x + 0.5f) / w) * Mathf.PI * 2f;
+                var d = new Vector3(Mathf.Cos(lon) * r, sy, Mathf.Sin(lon) * r);
+                var c = SkyAt(d).gamma;
+                c.r = Mathf.Min(1f, c.r); c.g = Mathf.Min(1f, c.g); c.b = Mathf.Min(1f, c.b);
+                px[y * w + x] = c;
+            }
         }
+        tex.SetPixels(px);
         tex.Apply();
         string path = Gen + "/Textures/Sky.png";
         File.WriteAllBytes(path, tex.EncodeToPNG());
@@ -244,7 +313,8 @@ public static class WindshieldBuild
         importer.mipmapEnabled = false;
         importer.wrapModeU = TextureWrapMode.Repeat;
         importer.wrapModeV = TextureWrapMode.Clamp;
-        importer.textureCompression = TextureImporterCompression.Uncompressed;
+        importer.maxTextureSize = 2048;
+        importer.textureCompression = TextureImporterCompression.CompressedHQ;
         importer.npotScale = TextureImporterNPOTScale.None;
         importer.SaveAndReimport();
         return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
@@ -278,12 +348,28 @@ public static class WindshieldBuild
         return m;
     }
 
-    static void Materials(Shader lit, Shader unlit)
+    // Windshield/Lit's look: its glint, its smoothness, how much of the
+    // sky it mirrors.
+    static Material Look(Material m, float specular, float smoothness, float reflect)
     {
+        m.SetFloat("_Specular", specular);
+        m.SetFloat("_Smoothness", smoothness);
+        m.SetFloat("_Reflect", reflect);
+        EditorUtility.SetDirty(m);
+        return m;
+    }
+
+    static float Frac(float x) => x - Mathf.Floor(x);
+    static Color Grey(float g) => new Color(g, g, g);
+
+    static void Materials(Shader lit, Shader unlit, Shader scenery, Shader cloud)
+    {
+        // Round D: grass muted toward olive, as farmland's is from the air
+        // (round C's read as a bright lawn).
         Func<float, float, Color> grassPaint = (u, v) =>
         {
             float n = Tile(u, v, 6f, 3f) * 0.6f + Tile(u, v, 24f, 11f) * 0.4f;
-            return Color.Lerp(new Color(0.24f, 0.36f, 0.16f), new Color(0.42f, 0.52f, 0.25f), n);
+            return Color.Lerp(new Color(0.25f, 0.32f, 0.17f), new Color(0.4f, 0.45f, 0.26f), n);
         };
         grass = Painted("Grass", 256, grassPaint);
         grassMatte = Painted("GrassTerrain", 256, grassPaint, true);
@@ -293,9 +379,9 @@ public static class WindshieldBuild
             float g = Mathf.Lerp(0.16f, 0.27f, n);
             return new Color(g, g, g * 1.04f);
         });
-        Save(Mats, "Ground", lit, Color.white, grass);
-        Save(Mats, "Asphalt", lit, Color.white, asphalt);
-        Save(Mats, "Marking", lit, new Color(0.88f, 0.88f, 0.86f));
+        Save(Mats, "Ground", scenery, Color.white, grass);
+        Save(Mats, "Asphalt", scenery, Color.white, asphalt);
+        Save(Mats, "Marking", scenery, new Color(0.88f, 0.88f, 0.86f));
         // The lights brighter than white (about 3 in linear light, the bloom
         // taking what is over 1.1), the strobe brighter still.
         Save(Mats, "LightWhite", unlit, Hdr(new Color(1f, 0.97f, 0.86f), Glow));
@@ -304,6 +390,7 @@ public static class WindshieldBuild
         Save(Mats, "PapiRed", unlit, Hdr(new Color(1f, 0.12f, 0.08f), Glow));
         Save(Mats, "Strobe", unlit, Hdr(Color.white, 2.2f));
         Save(Mats, "LightBlue", unlit, Hdr(new Color(0.2f, 0.45f, 1f), Glow));
+        Save(Mats, "PapiWhite", unlit, Hdr(Color.white, Glow));
         // The tyres' rubber: dark smudges fading to the asphalt at the sides
         // (the texture spans the 24 m across once).
         var rubber = Painted("Rubber", 256, (u, v) =>
@@ -313,8 +400,9 @@ public static class WindshieldBuild
             float g = Mathf.Lerp(0.215f, dark, fade);
             return new Color(g, g, g * 1.04f);
         });
-        Save(Mats, "Rubber", lit, Color.white, rubber);
-        // The airport's (Airport.cs).
+        Save(Mats, "Rubber", scenery, Color.white, rubber);
+
+        // The airport's (Airport.cs): each takes its colours from the mesh.
         var concrete = Painted("Concrete", 256, (u, v) =>
         {
             float n = Tile(u, v, 8f, 41f) * 0.5f + Tile(u, v, 40f, 7f) * 0.5f;
@@ -324,33 +412,121 @@ public static class WindshieldBuild
             if (Mathf.Min(ju, jv) < 0.012f) g *= 0.8f;
             return new Color(g, g * 0.99f, g * 0.96f);
         });
-        Save(Mats, "Concrete", lit, Color.white, concrete);
-        Save(Mats, "TaxiLine", lit, new Color(0.95f, 0.74f, 0.1f));
-        Save(Mats, "Wall", lit, new Color(0.86f, 0.85f, 0.81f));
-        Shiny(Save(Mats, "Glass", lit, new Color(0.15f, 0.21f, 0.27f)), 0.75f);
-        Save(Mats, "Roof", lit, new Color(0.42f, 0.44f, 0.46f));
-        Shiny(Save(Mats, "JetWhite", lit, new Color(0.95f, 0.95f, 0.96f)), 0.6f);
-        Shiny(Save(Mats, "JetTail", lit, new Color(0.02f, 0.42f, 0.72f)), 0.6f);
-        Save(Mats, "JetGrey", lit, new Color(0.55f, 0.56f, 0.58f));
+        Save(Mats, "Concrete", scenery, Color.white, concrete);
+        Save(Mats, "Paint", scenery, Color.white);
+        // Panels 3 m square on 12 m.
+        Save(Mats, "Wall", scenery, Color.white, Painted("Panels", 128, (u, v) =>
+        {
+            float g = 0.95f - 0.04f * Tile(u, v, 20f, 17f);
+            float ju = Frac(u * 4f), jv = Frac(v * 4f);
+            if (ju < 0.02f || jv < 0.02f) g *= 0.82f;
+            return Grey(g);
+        }));
+        Look(Save(Mats, "Glass", scenery, new Color(0.62f, 0.68f, 0.74f)), 0.9f, 0.9f, 0.75f);
+        Save(Mats, "Roof", scenery, Color.white);
+        // A curtain wall, a module 3 m across a storey: mullions, the slab's
+        // edge and a spandrel under the glass.
+        var curtain = Painted("Curtain", 128, (u, v) =>
+        {
+            if (u < 0.035f || u > 0.965f) return Grey(0.88f);
+            if (v < 0.05f) return Grey(0.8f);
+            if (v < 0.2f) return Grey(0.42f);
+            return Grey(0.3f + 0.08f * v + 0.03f * Tile(u, v, 4f, 3f));
+        });
+        Look(Save(Mats, "Facade", scenery, Color.white, curtain), 0.8f, 0.88f, 0.55f);
+        Look(Save(Mats, "Tower", scenery, Color.white, curtain), 0.8f, 0.88f, 0.5f);
+        // Cladding: a rib every metre on 8, a plinth at the foot of 16.
+        Look(Save(Mats, "Metal", scenery, Color.white, Painted("Cladding", 128, (u, v) =>
+        {
+            if (v < 0.06f) return Grey(0.55f);
+            return Grey(0.88f + 0.07f * Mathf.Sin(Frac(u * 8f) * Mathf.PI * 2f));
+        })), 0.3f, 0.5f, 0.1f);
+        Look(Save(Mats, "Jet", scenery, Color.white), 0.7f, 0.78f, 0.35f);
+        Look(Save(Mats, "Vehicle", scenery, Color.white), 0.4f, 0.6f, 0.15f);
+        // The grass mown in stripes 10 m wide along the runway.
+        Save(Mats, "Mown", scenery, Color.white, Painted("Mown", 128, (u, v) =>
+        {
+            float stripe = Smooth(0.46f, 0.54f, u) * (1f - Smooth(0.96f, 1f, u)) + (1f - Smooth(0f, 0.04f, u));
+            return Grey(Mathf.Lerp(0.9f, 1f, stripe) * (0.94f + 0.06f * Tile(u, v, 6f, 9f)));
+        }));
+
+        // The landscape's (Landscape.cs).
+        Save(Mats, "Fields", scenery, Color.white, Painted("Mottle", 256, (u, v) =>
+            Grey(0.84f + 0.16f * (Tile(u, v, 5f, 51f) * 0.6f + Tile(u, v, 17f, 3f) * 0.4f))));
+        // A crop's drilled strips and a tractor's tramlines, 24 m apart, soft:
+        // fine rows only shimmer from the air.
+        Save(Mats, "FieldRows", scenery, Color.white, Painted("Rows", 256, (u, v) =>
+        {
+            float g = 0.93f + 0.05f * Mathf.Sin(v * Mathf.PI * 2f * 3f);
+            float t1 = (v - 0.47f) / 0.012f, t2 = (v - 0.53f) / 0.012f;
+            g -= 0.2f * (Mathf.Exp(-t1 * t1) + Mathf.Exp(-t2 * t2));
+            return Grey(g * (0.9f + 0.1f * Tile(u, v, 5f, 29f)));
+        }));
+        Save(Mats, "Hedge", scenery, Color.white);
+        Save(Mats, "Canopy", scenery, Color.white);
+        Look(Save(Mats, "Water", scenery, new Color(0.11f, 0.17f, 0.19f)), 1f, 0.92f, 0.75f);
+        // A road's asphalt by the metre along (40 m a repeat), its edge lines
+        // and its centre dashed.
+        Save(Mats, "Road", scenery, Color.white, Painted("Road", 128, (u, v) =>
+        {
+            float g = Mathf.Lerp(0.2f, 0.29f, Tile(u, v, 6f, 61f));
+            if (u < 0.045f || u > 0.955f) g = 0.8f;
+            else if (Mathf.Abs(u - 0.5f) < 0.018f && Frac(v * 3f) < 0.4f) g = 0.8f;
+            return new Color(g, g, g * 1.03f);
+        }));
+        Save(Mats, "Paved", scenery, Color.white, concrete);
+        Save(Mats, "House", scenery, Color.white, Painted("House", 64, (u, v) =>
+        {
+            if (u > 0.33f && u < 0.67f && v > 0.38f && v < 0.8f) return Grey(0.24f);
+            return Grey(0.93f + 0.05f * Tile(u, v, 3f, 5f));
+        }));
+        Look(Save(Mats, "Flats", scenery, Color.white, Painted("Bands", 64, (u, v) =>
+        {
+            if (u > 0.16f && u < 0.84f && v > 0.32f && v < 0.8f) return Grey(0.22f);
+            if (v > 0.29f && v <= 0.32f && u > 0.14f && u < 0.86f) return Grey(0.75f);
+            return Grey(0.93f);
+        })), 0.2f, 0.6f, 0.12f);
+        Save(Mats, "Roofs", scenery, Color.white);
+        Save(Mats, "Plain", scenery, Color.white);
+
+        // The overcast's base and its top: unlit, in lumps 2 km across.
+        var overcast = Painted("Overcast", 256, (u, v) =>
+            Grey(0.82f + 0.18f * (Tile(u, v, 4f, 71f) * 0.55f + Tile(u, v, 13f, 37f) * 0.3f + Tile(u, v, 41f, 8f) * 0.15f)));
+        var below = Save(Mats, "CloudBelow", unlit, new Color(0.62f, 0.65f, 0.69f), overcast);
+        below.mainTextureScale = new Vector2(40f, 40f);
+        var above = Save(Mats, "CloudTop", unlit, new Color(1f, 1f, 1f), overcast);
+        above.mainTextureScale = new Vector2(40f, 40f);
+        // The clouds' puffs (Clouds.cs): soft at the rim, lumpy within.
+        var puff = Painted("Puff", 128, (u, v) =>
+        {
+            float dx = u * 2f - 1f, dy = v * 2f - 1f;
+            float r = Mathf.Sqrt(dx * dx + dy * dy);
+            float n = Mathf.PerlinNoise(u * 5f + 2.1f, v * 5f + 7.3f) * 0.6f + Mathf.PerlinNoise(u * 13f + 9f, v * 13f + 1f) * 0.4f;
+            float d = (1f - Smooth(0.25f, 1f, r + (n - 0.5f) * 0.35f)) * (0.8f + 0.2f * n);
+            return Grey(Mathf.Clamp01(d));
+        }, false, true);
+        var cloudMat = Save(Mats, "Cloud", cloud, Color.white, puff);
+        cloudMat.SetColor("_LitColor", new Color(1f, 0.985f, 0.96f));
+        cloudMat.SetColor("_ShadeColor", new Color(0.6f, 0.64f, 0.71f));
+        cloudMat.SetColor("_BaseShade", new Color(0.46f, 0.49f, 0.56f));
+        EditorUtility.SetDirty(cloudMat);
+
         rock = Painted("Rock", 256, (u, v) =>
         {
             float n = Tile(u, v, 8f, 21f) * 0.55f + Tile(u, v, 40f, 2f) * 0.45f;
             return Color.Lerp(new Color(0.36f, 0.34f, 0.31f), new Color(0.56f, 0.53f, 0.48f), n);
         }, true);
-        Save(Mats, "PapiWhite", unlit, Hdr(Color.white, Glow));
         // Round 2's terrain layers: drier grass in patches, snow on the peaks.
         dryMatte = Painted("DryGrass", 256, (u, v) =>
         {
             float n = Tile(u, v, 7f, 13f) * 0.6f + Tile(u, v, 30f, 29f) * 0.4f;
-            return Color.Lerp(new Color(0.34f, 0.36f, 0.19f), new Color(0.5f, 0.48f, 0.28f), n);
+            return Color.Lerp(new Color(0.36f, 0.36f, 0.21f), new Color(0.5f, 0.47f, 0.3f), n);
         }, true);
         snow = Painted("Snow", 256, (u, v) =>
         {
             float n = Tile(u, v, 9f, 31f) * 0.5f + Tile(u, v, 36f, 3f) * 0.5f;
             return Color.Lerp(new Color(0.8f, 0.84f, 0.9f), new Color(0.96f, 0.97f, 1f), n);
         }, true);
-        Save(Mats, "CloudBelow", unlit, new Color(0.56f, 0.59f, 0.63f));
-        Save(Mats, "CloudTop", unlit, new Color(0.93f, 0.94f, 0.96f));
         var sky = new Material(Shader.Find("Skybox/Panoramic")) { name = "Sky" };
         sky.SetTexture("_MainTex", SkyGradient());
         sky.SetFloat("_Mapping", 1f); // latitude-longitude
@@ -394,10 +570,10 @@ public static class WindshieldBuild
         var sun = new GameObject("Sun").AddComponent<Light>();
         sun.type = LightType.Directional;
         sun.intensity = 1.15f;
-        sun.color = new Color(1f, 0.96f, 0.9f);
+        sun.color = SunColour;
         sun.shadows = LightShadows.Soft;
         sun.shadowStrength = 0.7f;
-        sun.transform.rotation = Quaternion.Euler(48f, 140f, 0f);
+        sun.transform.rotation = SunRotation;
         RenderSettings.sun = sun;
         new GameObject("Windshield").AddComponent<Windshield>();
         EditorSceneManager.SaveScene(scene, RunwayScene);
@@ -415,7 +591,8 @@ public static class WindshieldBuild
         bloom.scatter.Override(0.6f);
         var grade = profile.Add<ColorAdjustments>(true);
         grade.contrast.Override(10f);
-        grade.saturation.Override(12f);
+        // Round D: less than round C's 12, which made the land a lawn.
+        grade.saturation.Override(3f);
         var vignette = profile.Add<Vignette>(true);
         vignette.intensity.Override(0.18f);
         vignette.smoothness.Override(0.45f);
@@ -439,7 +616,7 @@ public static class WindshieldBuild
 
         // The terrain: 40.96 km square round the runway, its mountains in a
         // ring from 5 km abeam and 11 km ahead and behind the runway's
-        // middle, clear of the approach from the south (Hill).
+        // middle, clear of the approach from the south (Relief.cs).
         const int res = 513;
         const float size = 40960f, top = 2000f;
         var origin = new Vector3(-size / 2f, -0.1f, 1500f - size / 2f);
@@ -451,7 +628,7 @@ public static class WindshieldBuild
             {
                 float x = origin.x + i * size / (res - 1);
                 float z = origin.z + j * size / (res - 1);
-                heights[j, i] = Mathf.Clamp01(Hill(x, z) / top);
+                heights[j, i] = Mathf.Clamp01(Relief.Height(x, z) / top);
             }
         td.SetHeights(0, 0, heights);
         var layer = new TerrainLayer { diffuseTexture = grassMatte, tileSize = new Vector2(20f, 20f), smoothness = 0f, metallic = 0f };
@@ -503,28 +680,38 @@ public static class WindshieldBuild
         terrain.shadowCastingMode = ShadowCastingMode.Off;
         terrain.drawTreesAndFoliage = false;
 
-        // The thunderstorm over the airport (LowPoly.Storm), over the runway's middle.
-        var stormMesh = LowPoly.Storm();
-        AssetDatabase.CreateAsset(stormMesh, Gen + "/Meshes/Storm.asset");
-        var stormBase = Save(Gen + "/Materials", "StormBase", lit, new Color(0.07f, 0.075f, 0.09f));
-        var stormHigh = Save(Gen + "/Materials", "StormHigh", lit, new Color(0.2f, 0.21f, 0.24f));
-        var storm = new GameObject("Storm");
-        storm.transform.position = new Vector3(0f, 0f, 1500f);
-        storm.AddComponent<MeshFilter>().sharedMesh = stormMesh;
-        var stormRenderer = storm.AddComponent<MeshRenderer>();
-        stormRenderer.sharedMaterials = new[] { stormBase, stormHigh };
-        stormRenderer.shadowCastingMode = ShadowCastingMode.Off;
-        stormRenderer.receiveShadows = false;
+        // The clouds (Clouds.cs): the thunderstorm over the airport and the
+        // cumulus round it, made at the start and sorted as the eye moves.
+        var clouds = new GameObject("Clouds").AddComponent<Clouds>();
+        clouds.material = AssetDatabase.LoadAssetAtPath<Material>(Mats + "/Cloud.mat");
 
-        // Fair-weather cumulus round it (LowPoly.Cumulus), lit by the sun.
-        var cumulusMesh = LowPoly.Cumulus();
-        AssetDatabase.CreateAsset(cumulusMesh, Gen + "/Meshes/Cumulus.asset");
-        var cumulus = new GameObject("Cumulus");
-        cumulus.AddComponent<MeshFilter>().sharedMesh = cumulusMesh;
-        var cumulusRenderer = cumulus.AddComponent<MeshRenderer>();
-        cumulusRenderer.sharedMaterial = Save(Gen + "/Materials", "Cumulus", lit, new Color(0.97f, 0.97f, 0.99f));
-        cumulusRenderer.shadowCastingMode = ShadowCastingMode.Off;
-        cumulusRenderer.receiveShadows = false;
+        // The land round the airport (Landscape.cs), its meshes saved.
+        string landDir = Gen + "/Meshes/Landscape";
+        Directory.CreateDirectory(landDir);
+        var land = new GameObject("Landscape").transform;
+        int landTris;
+        AssetDatabase.StartAssetEditing();
+        try
+        {
+            landTris = Landscape.Build(land, n => AssetDatabase.LoadAssetAtPath<Material>(Mats + "/" + n + ".mat"), (name, mesh, mat, parent, cast) =>
+            {
+                mesh.name = name;
+                AssetDatabase.CreateAsset(mesh, landDir + "/" + name.Replace(' ', '_').Replace(',', '_') + ".asset");
+                var go = new GameObject(name);
+                go.transform.SetParent(parent, false);
+                go.AddComponent<MeshFilter>().sharedMesh = mesh;
+                var r = go.AddComponent<MeshRenderer>();
+                r.sharedMaterial = mat;
+                r.shadowCastingMode = cast ? ShadowCastingMode.On : ShadowCastingMode.Off;
+                r.receiveShadows = true;
+                return go;
+            });
+        }
+        finally
+        {
+            AssetDatabase.StopAssetEditing();
+        }
+        Debug.Log($"[WindshieldBuild] landscape: {landTris} triangles in {land.childCount} meshes; {Landscape.Stats}");
 
         var set = ScatterKinds(lit);
         AssetDatabase.CreateAsset(set, Gen + "/ScatterSet.asset");
@@ -533,47 +720,6 @@ public static class WindshieldBuild
         scatter.terrain = terrain;
         AssetDatabase.SaveAssets();
         EditorSceneManager.SaveScene(scene, NatureScene);
-    }
-
-    // Round B's mountains (9 Dec 2026, the user: more high terrain round the
-    // airport), to 1,900 m where round A's hills stopped at 760.
-    const float MountainM = 1900f;
-    const float AheadM = 520f;
-
-    // The mountains' height, m, at x east and z north of the threshold, laid
-    // out as outside/three/surroundings.ts's hillHeight: from 5 km abeam and
-    // 11 km ahead and behind the runway's middle; none within 18° of the
-    // final's course (the game starts at most 15 NM out, 3 NM to its side),
-    // fully there from 50°; at most 520 m straight ahead, where a go-around
-    // climbs to 3,000 ft; gone by the terrain's edges, which would show.
-    static float Hill(float x, float z)
-    {
-        float a = z - 1500f;
-        float d = Mathf.Sqrt(a * a + x * x);
-        float theta = Mathf.Atan2(x, a); // 0 ahead, ±π back down the approach
-        float across = Mathf.Abs(Mathf.Sin(theta));
-        float inner = 11000f - 6000f * across * across;
-        float edge = Mathf.Max(Mathf.Abs(x), Mathf.Abs(a));
-        float envelope = Smooth(inner, inner + 4000f, d) * (1f - Smooth(14500f, 19500f, edge));
-        float offApproach = Smooth(18f * Mathf.Deg2Rad, 50f * Mathf.Deg2Rad, Mathf.PI - Mathf.Abs(theta));
-        float offAhead = Mathf.Lerp(AheadM / MountainM, 1f, Smooth(10f * Mathf.Deg2Rad, 40f * Mathf.Deg2Rad, Mathf.Abs(theta)));
-        // Ridged noise: sharp crests over broad valleys.
-        float n = 0f, amp = 1f, sum = 0f, f = 1f / 9000f;
-        for (int o = 0; o < 5; o++)
-        {
-            float p = 1f - Mathf.Abs(2f * Mathf.PerlinNoise(x * f + 31.7f + o * 7.1f, z * f + 12.9f + o * 3.3f) - 1f);
-            n += p * p * amp;
-            sum += amp;
-            amp *= 0.5f;
-            f *= 2.1f;
-        }
-        n /= sum;
-        float shaped = Mathf.Pow(Smooth(0.22f, 0.8f, n), 1.2f);
-        float hills = MountainM * envelope * offApproach * offAhead * shaped;
-        // A gentle roll everywhere beyond the airport.
-        float far = Mathf.InverseLerp(1500f, 4000f, Mathf.Min(Mathf.Abs(x), Mathf.Abs(z - 1500f) * 0.5f + Mathf.Abs(x)));
-        float roll = far * 18f * Mathf.PerlinNoise(x / 1800f + 5.5f, z / 1800f + 9.1f);
-        return hills + roll;
     }
 
     // ---- The nature scene's models ----

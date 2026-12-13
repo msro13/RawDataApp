@@ -41,9 +41,12 @@ public class Scatter : MonoBehaviour
     RenderParams[][] parameters;
     int[] kindTriangles;
 
-    void Start()
+    void Start() => Prepare();
+
+    // Also run in the editor by WindshieldPreview.
+    public void Prepare()
     {
-        if (set == null || set.kinds == null || set.kinds.Length == 0) return;
+        if (parameters != null || set == null || set.kinds == null || set.kinds.Length == 0) return;
         kindTriangles = new int[set.kinds.Length];
         parameters = new RenderParams[set.kinds.Length][];
         for (int k = 0; k < set.kinds.Length; k++)
@@ -90,8 +93,11 @@ public class Scatter : MonoBehaviour
                 float x = (float)(Math.Sin(ang) * rr);
                 float z = 1500f + (float)(Math.Cos(ang) * rr);
                 if (Kept(x, z)) continue;
-                // Woods in patches, the rocks and bushes anywhere.
-                if (kind.isTree && Mathf.PerlinNoise(x / 1400f + 17.3f, z / 1400f + 4.1f) < 0.48f) continue;
+                // None among the fields (Landscape.cs: its woodlots and
+                // forests are its own); beyond them, woods in patches, the
+                // rocks and bushes anywhere.
+                if (Landscape.Farmed(x, z) && Relief.Flat(x, z)) continue;
+                else if (kind.isTree && Mathf.PerlinNoise(x / 1400f + 17.3f, z / 1400f + 4.1f) < 0.48f) continue;
                 float y = terrain != null ? terrain.SampleHeight(new Vector3(x, 0f, z)) + terrain.transform.position.y : 0f;
                 if (kind.isTree && TooHigh(x, y, z)) continue;
                 float h = Mathf.Lerp(kind.minHeight, kind.maxHeight, (float)rnd.NextDouble());
@@ -118,13 +124,12 @@ public class Scatter : MonoBehaviour
         return y - o.y > TreeLineM || td.GetSteepness(u, v) > SteepDeg;
     }
 
-    // The runway's strip, the airport (Airport.cs: west to its fuel farm,
-    // east to its hangars) and the approach under the final kept clear.
+    // The airport, the approach under the final, and the towns, roads,
+    // water and industry round them (Landscape.cs) kept clear.
     static bool Kept(float x, float z)
     {
-        if (x > -820f && x < 440f && z > -400f && z < 3400f) return true;
         if (z < 0f && z > -12000f && Mathf.Abs(x) < 160f - z * 0.06f) return true;
-        return false;
+        return Landscape.Occupied(x, z, 12f);
     }
 
     void Add(Dictionary<Vector2Int, Cell> byCell, int kind, Matrix4x4 m, Vector3 pos, float h)
@@ -147,9 +152,15 @@ public class Scatter : MonoBehaviour
         batch.matrices[batch.count++] = m;
     }
 
-    void Update()
+    void Update() => Draw(Camera.main);
+
+    // The cells the camera sees, for this frame.
+    // The triangles the last Draw sent, for the preview's budget.
+    public long DrawnTriangles { get; private set; }
+
+    public void Draw(Camera cam)
     {
-        var cam = Camera.main;
+        DrawnTriangles = 0;
         if (cam == null || parameters == null) return;
         GeometryUtility.CalculateFrustumPlanes(cam, planes);
         Vector3 eye = cam.transform.position;
@@ -166,6 +177,7 @@ public class Scatter : MonoBehaviour
                     var p = ps[s];
                     p.worldBounds = cell.bounds;
                     Graphics.RenderMeshInstanced(p, mesh, s, b.matrices, b.count);
+                    DrawnTriangles += mesh.GetIndexCount(s) / 3 * b.count;
                 }
             }
         }

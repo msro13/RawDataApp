@@ -8,7 +8,12 @@
 // casts shadows, the runway has its number, centreline and touchdown zone
 // lights and the approach lights' sequenced flashers, and an airport stands
 // beside it (Airport.cs: taxiways, the apron, the terminal and its jet
-// bridges, parked airliners, the tower, hangars, a fuel farm).
+// bridges, parked airliners, the tower, hangars, a fuel farm). Round D (13
+// Dec 2026, the user: better clouds, a more complete and realistic airport,
+// towns and nature round it): Airport.cs filled in, the overcast's base in
+// lumps, the sky's reflection on glass, water and paint (Windshield/Lit's
+// _WsSkyTop and _WsSkyHorizon) following the weather; the nature scene's
+// clouds (Clouds.cs) and land (Landscape.cs).
 //
 // The app (components/flightgame/outside/unity) sends, to the GameObject
 // "Windshield":
@@ -66,6 +71,8 @@ public class Windshield : MonoBehaviour
     static readonly Color SkyHorizon = new Color32(0xb7, 0xca, 0xdb, 0xff);
     static readonly Color FogGrey = new Color32(0xb3, 0xb9, 0xbf, 0xff);
     static readonly Color Overcast = new Color32(0x8e, 0x96, 0x9e, 0xff);
+    // The clear sky's zenith as the panorama has it (WindshieldBuild.SkyAt).
+    static readonly Color SkyTop = new Color32(0x4a, 0x80, 0xc4, 0xff);
     // The setup's clearest weather, 10 km, is "10 km or more": a fair day's
     // 40 km, as three/Windshield3D.ts's setWeather has it.
     const float ClearM = 10000f;
@@ -84,6 +91,16 @@ public class Windshield : MonoBehaviour
 
     void Start()
     {
+        Setup();
+        SceneManager.LoadSceneAsync("Nature", LoadSceneMode.Additive);
+        RNBridge.Send("{\"event\":\"ready\"}");
+    }
+
+    // Everything but the nature scene; also run in the editor by
+    // WindshieldPreview, which loads that scene itself.
+    public void Setup()
+    {
+        if (runway != null) return;
         cam = Camera.main;
         cam.nearClipPlane = NearM;
         cam.farClipPlane = FarM;
@@ -108,8 +125,6 @@ public class Windshield : MonoBehaviour
         Airport.Build(runway, HalfWidth, Mat, MeshObject);
         BuildClouds();
         ApplyWeather();
-        SceneManager.LoadSceneAsync("Nature", LoadSceneMode.Additive);
-        RNBridge.Send("{\"event\":\"ready\"}");
     }
 
     // ---- Messages from the app ----
@@ -145,7 +160,9 @@ public class Windshield : MonoBehaviour
 
     // ---- Each frame ----
 
-    void Update()
+    void Update() => Refresh();
+
+    public void Refresh()
     {
         cam.transform.SetPositionAndRotation(eye, attitude);
         cam.projectionMatrix = Projection();
@@ -204,7 +221,16 @@ public class Windshield : MonoBehaviour
         bool solid = inside || below || visibilityM < 8000f;
         cam.clearFlags = solid ? CameraClearFlags.SolidColor : CameraClearFlags.Skybox;
         cam.backgroundColor = RenderSettings.fogColor;
+        // The sky that glass, water and paint mirror: grey under a cloud
+        // base or in haze, else the clear sky's.
+        Color top = solid ? Color.Lerp(RenderSettings.fogColor, Color.white, 0.12f) : SkyTop;
+        Color horizon = solid ? RenderSettings.fogColor : SkyHorizon;
+        Shader.SetGlobalVector(SkyTopId, (Vector4)top.linear);
+        Shader.SetGlobalVector(SkyHorizonId, (Vector4)horizon.linear);
     }
+
+    static readonly int SkyTopId = Shader.PropertyToID("_WsSkyTop");
+    static readonly int SkyHorizonId = Shader.PropertyToID("_WsSkyHorizon");
 
     // ---- The scene ----
 
@@ -410,127 +436,5 @@ public class Windshield : MonoBehaviour
         for (int i = 0; i < n; i++)
             if (!float.TryParse(parts[i], NumberStyles.Float, Inv, out v[i])) return null;
         return v;
-    }
-}
-
-// Flat quads and boxes into one mesh (one draw call each).
-public class MeshBuilder
-{
-    readonly List<Vector3> v = new List<Vector3>();
-    readonly List<Vector3> n = new List<Vector3>();
-    readonly List<Vector2> uv = new List<Vector2>();
-    readonly List<int> t = new List<int>();
-
-    // Where Box, Cylinder and Tri put what they make (a jet's place, its
-    // heading and size); Quad ignores it.
-    public Matrix4x4 place = Matrix4x4.identity;
-
-    // A level quad facing up from corner a to corner c (y from a); its
-    // texture repeating every uvM metres (0: stretched once).
-    public void Quad(Vector3 a, Vector3 c, float uvM)
-    {
-        int i = v.Count;
-        float y = a.y;
-        v.Add(new Vector3(a.x, y, a.z));
-        v.Add(new Vector3(a.x, y, c.z));
-        v.Add(new Vector3(c.x, y, c.z));
-        v.Add(new Vector3(c.x, y, a.z));
-        float su = uvM > 0f ? (c.x - a.x) / uvM : 1f;
-        float sv = uvM > 0f ? (c.z - a.z) / uvM : 1f;
-        uv.Add(new Vector2(0f, 0f));
-        uv.Add(new Vector2(0f, sv));
-        uv.Add(new Vector2(su, sv));
-        uv.Add(new Vector2(su, 0f));
-        for (int k = 0; k < 4; k++) n.Add(Vector3.up);
-        t.Add(i); t.Add(i + 1); t.Add(i + 2);
-        t.Add(i); t.Add(i + 2); t.Add(i + 3);
-    }
-
-    // The same, facing down.
-    public void QuadDown(Vector3 a, Vector3 c)
-    {
-        int i = v.Count;
-        Quad(a, c, 0f);
-        for (int k = i; k < i + 4; k++) n[k] = Vector3.down;
-        int last = t.Count;
-        (t[last - 6 + 1], t[last - 6 + 2]) = (t[last - 6 + 2], t[last - 6 + 1]);
-        (t[last - 3 + 1], t[last - 3 + 2]) = (t[last - 3 + 2], t[last - 3 + 1]);
-    }
-
-    public void Box(Vector3 c, Vector3 size) => Box(c, size, Quaternion.identity);
-
-    // A box turned by rot about its centre c.
-    public void Box(Vector3 c, Vector3 size, Quaternion rot)
-    {
-        Vector3 h = size * 0.5f;
-        Face(c, rot, Vector3.up, Vector3.right, Vector3.forward, h);
-        Face(c, rot, Vector3.down, Vector3.forward, Vector3.right, h);
-        Face(c, rot, Vector3.right, Vector3.forward, Vector3.up, h);
-        Face(c, rot, Vector3.left, Vector3.up, Vector3.forward, h);
-        Face(c, rot, Vector3.forward, Vector3.up, Vector3.right, h);
-        Face(c, rot, Vector3.back, Vector3.right, Vector3.up, h);
-    }
-
-    // A box's face: normal nrm, spanned by u and w (Cross(u, w) = -nrm, so
-    // each triangle's Cross(b - a, c - a) points out: Unity's front face).
-    void Face(Vector3 c, Quaternion rot, Vector3 nrm, Vector3 u, Vector3 w, Vector3 h)
-    {
-        Vector3 centre = c + rot * Vector3.Scale(nrm, h);
-        Vector3 du = rot * Vector3.Scale(u, h);
-        Vector3 dw = rot * Vector3.Scale(w, h);
-        Vector3 nn = place.MultiplyVector(rot * nrm).normalized;
-        int i = v.Count;
-        v.Add(place.MultiplyPoint3x4(centre - du - dw));
-        v.Add(place.MultiplyPoint3x4(centre - du + dw));
-        v.Add(place.MultiplyPoint3x4(centre + du + dw));
-        v.Add(place.MultiplyPoint3x4(centre + du - dw));
-        for (int k = 0; k < 4; k++) { n.Add(nn); uv.Add(Vector2.zero); }
-        t.Add(i); t.Add(i + 1); t.Add(i + 2);
-        t.Add(i); t.Add(i + 2); t.Add(i + 3);
-    }
-
-    // A prism of sides faces round an axis along rot's forward, len long,
-    // centred on c, its ends capped; lit flat.
-    public void Cylinder(Vector3 c, float r, float len, Quaternion rot, int sides)
-    {
-        float hl = len * 0.5f;
-        Vector3 P(float a, float z) => c + rot * new Vector3(Mathf.Cos(a) * r, Mathf.Sin(a) * r, z);
-        Vector3 front = c + rot * new Vector3(0f, 0f, hl);
-        Vector3 back = c + rot * new Vector3(0f, 0f, -hl);
-        for (int k = 0; k < sides; k++)
-        {
-            float a0 = k * Mathf.PI * 2f / sides, a1 = (k + 1) * Mathf.PI * 2f / sides;
-            Vector3 p00 = P(a0, -hl), p01 = P(a0, hl), p10 = P(a1, -hl), p11 = P(a1, hl);
-            Tri(p00, p11, p01);
-            Tri(p00, p10, p11);
-            Tri(front, p01, p11);
-            Tri(back, p10, p00);
-        }
-    }
-
-    // One triangle, placed, lit flat; Cross(b - a, c - a) points out.
-    public void Tri(Vector3 a, Vector3 b, Vector3 c)
-    {
-        a = place.MultiplyPoint3x4(a);
-        b = place.MultiplyPoint3x4(b);
-        c = place.MultiplyPoint3x4(c);
-        var nrm = Vector3.Cross(b - a, c - a).normalized;
-        int i = v.Count;
-        v.Add(a); v.Add(b); v.Add(c);
-        n.Add(nrm); n.Add(nrm); n.Add(nrm);
-        uv.Add(Vector2.zero); uv.Add(Vector2.zero); uv.Add(Vector2.zero);
-        t.Add(i); t.Add(i + 1); t.Add(i + 2);
-    }
-
-    public Mesh Build()
-    {
-        var m = new Mesh();
-        if (v.Count > 65000) m.indexFormat = IndexFormat.UInt32;
-        m.SetVertices(v);
-        m.SetNormals(n);
-        m.SetUVs(0, uv);
-        m.SetTriangles(t, 0);
-        m.RecalculateBounds();
-        return m;
     }
 }

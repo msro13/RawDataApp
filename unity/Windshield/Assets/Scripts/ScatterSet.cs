@@ -20,6 +20,8 @@ public class ScatterSet : ScriptableObject
 
     public Kind[] kinds;
     public string source = "procedural"; // or "pack"
-    // A third of round A's 250,000 (9 Dec 2026, the user: fewer trees).
-    public int targetTriangles = 80000;
+    // A third of round A's 250,000 (9 Dec 2026, the user: fewer trees);
+    // 50,000 since round D, whose fields have woods of their own
+    // (Landscape.cs), Scatter's trees standing only beyond them.
+    public int targetTriangles = 50000;
 }
