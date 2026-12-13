@@ -10,14 +10,18 @@
 // card, with each item's reference.
 import React from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import Animated, { FadeOut, ZoomIn } from "react-native-reanimated";
 
 import ReplayBubble from "@/components/flightgame/replay/ReplayBubble";
 import { HOME, INK, LIGHT, SPACING, VERDICT_TINT } from "@/components/flightgame/theme";
 import { Dot, PillButton } from "@/components/ui/Ink";
 import { gradient } from "@/components/ui/gradient";
+import { touchdownWord } from "@/components/flightgame/feel";
+import type { Stamp } from "@/sim/game/challengeFlow";
 import type { ReportItem, Verdict } from "@/sim/game/score";
 
 const BADGE = 150;
+const STAMP_H = 112;
 // "info": shown, not judged (a memory item that does not apply).
 const VERDICT_COLOUR: Record<Verdict, string> = VERDICT_TINT;
 
@@ -38,6 +42,26 @@ export function Countdown({ count, centreY }: { count: number; centreY?: number 
           {count === 0 ? "GO" : String(count)}
         </Text>
       </View>
+    </View>
+  );
+}
+
+// The touchdown's figure, stamped over the windshield as the aircraft rolls
+// out (13 Dec 2026, the plan's "Fun and progression" row): its word and
+// its load factor, the ranking's figure, once the peak is in
+// (sim/game/challengeFlow.ts). Where the countdown stands.
+export function TouchdownStamp({ stamp, centreY }: { stamp: Stamp; centreY?: number }) {
+  return (
+    <View pointerEvents="none" style={[styles.fill, centreY !== undefined && { justifyContent: "flex-start" }]}>
+      <Animated.View
+        entering={ZoomIn.springify().damping(13)}
+        exiting={FadeOut.duration(250)}
+        style={[styles.stamp, centreY !== undefined && { marginTop: Math.max(0, centreY - STAMP_H / 2) }]}
+        accessibilityLiveRegion="polite"
+      >
+        <Text style={styles.stampWord}>{touchdownWord(stamp)}</Text>
+        {!stamp.crashed && <Text style={styles.stampG}>{stamp.g.toFixed(2)} g</Text>}
+      </Animated.View>
     </View>
   );
 }
@@ -86,26 +110,7 @@ export function ReportCard({
           <Text style={[styles.best, newBest && styles.sunlit]}>
             {subtitle ?? (newBest ? "New best!" : best !== null ? `Best ${best}` : "")}
           </Text>
-          <View style={styles.items}>
-            {report.items.map((i, k) => (
-              <View key={i.label} style={[styles.item, k > 0 && styles.itemEdge]}>
-                <Dot color={VERDICT_COLOUR[i.verdict]} />
-                {i.ref ? (
-                  <View style={styles.labelCol}>
-                    <Text style={styles.label}>{i.label}</Text>
-                    <Text style={styles.ref}>{i.ref}</Text>
-                  </View>
-                ) : (
-                  <Text style={styles.label} numberOfLines={1}>
-                    {i.label}
-                  </Text>
-                )}
-                <Text style={[styles.value, i.ref ? styles.valueWrap : null]} numberOfLines={i.ref ? 2 : 1}>
-                  {i.value}
-                </Text>
-              </View>
-            ))}
-          </View>
+          <ReportItems items={report.items} />
           {footnote ? (
             onFootnote ? (
               <Pressable onPress={onFootnote} hitSlop={8} accessibilityRole="button">
@@ -119,6 +124,33 @@ export function ReportCard({
         </ScrollView>
         <Buttons actions={actions} />
       </View>
+    </View>
+  );
+}
+
+// A report's figures, each with its verdict's dot: the landing's, or a
+// memory item's with its reference.
+export function ReportItems({ items }: { items: ReportItem[] }) {
+  return (
+    <View style={styles.items}>
+      {items.map((i, k) => (
+        <View key={i.label} style={[styles.item, k > 0 && styles.itemEdge]}>
+          <Dot color={VERDICT_COLOUR[i.verdict]} />
+          {i.ref ? (
+            <View style={styles.labelCol}>
+              <Text style={styles.label}>{i.label}</Text>
+              <Text style={styles.ref}>{i.ref}</Text>
+            </View>
+          ) : (
+            <Text style={styles.label} numberOfLines={1}>
+              {i.label}
+            </Text>
+          )}
+          <Text style={[styles.value, i.ref ? styles.valueWrap : null]} numberOfLines={i.ref ? 2 : 1}>
+            {i.value}
+          </Text>
+        </View>
+      ))}
     </View>
   );
 }
@@ -162,7 +194,7 @@ export function HowToLand({ onStart }: { onStart: () => void }) {
   );
 }
 
-function Buttons({ actions }: { actions: ReportAction[] }) {
+export function Buttons({ actions }: { actions: ReportAction[] }) {
   return (
     <View style={styles.buttons}>
       {actions.map((a) => (
@@ -195,6 +227,29 @@ const styles = StyleSheet.create({
     borderColor: HOME.glassEdge,
     alignItems: "center",
     justifyContent: "center",
+  },
+  stamp: {
+    height: STAMP_H,
+    minWidth: 200,
+    paddingHorizontal: 28,
+    borderRadius: STAMP_H / 2,
+    backgroundColor: "rgba(0, 0, 0, 0.6)",
+    borderWidth: 2,
+    borderColor: HOME.glassEdge,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  stampWord: {
+    color: HOME.sunlit,
+    fontSize: 20,
+    fontWeight: "700",
+  },
+  stampG: {
+    color: HOME.text,
+    fontSize: 46,
+    fontWeight: "800",
+    letterSpacing: -1,
+    fontVariant: ["tabular-nums"],
   },
   countText: {
     color: HOME.text,

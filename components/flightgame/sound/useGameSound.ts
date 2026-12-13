@@ -87,5 +87,12 @@ export function useGameSound(p: AircraftProfile, muted: boolean, ils?: RunwayILS
     sound.beep(go);
   }, []);
 
-  return { update, say, reset, beep };
+  const applause = useCallback(() => {
+    const sound = soundRef.current;
+    if (!sound) return;
+    sound.resume();
+    sound.applause();
+  }, []);
+
+  return { update, say, reset, beep, applause };
 }

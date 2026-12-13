@@ -97,7 +97,7 @@ export const RECORD_INIT: LandingRecord = {
   spoilersOut: false,
 };
 
-const PEAK_G_S = 2;
+export const PEAK_G_S = 2;
 
 export function recordStep(
   r: LandingRecord,

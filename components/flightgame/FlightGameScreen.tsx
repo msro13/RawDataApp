@@ -87,7 +87,9 @@ import type { LandingKind } from "@/components/flightgame/landing/history";
 import { landingHistoryStore, noteLanding } from "@/components/flightgame/landing/historyStore";
 import { bestRanked, challengeSubtitle, NEW_BEST } from "@/components/ranking/ranking";
 import { useReportRanking } from "@/components/ranking/useReportRanking";
-import { Countdown, HowToLand, ReportCard } from "@/components/flightgame/landing/LandingOverlay";
+import { Countdown, HowToLand, TouchdownStamp } from "@/components/flightgame/landing/LandingOverlay";
+import ChallengeReport from "@/components/flightgame/landing/ChallengeReport";
+import { applauds, joltFt } from "@/components/flightgame/feel";
 import CalloutChips from "@/components/flightgame/failures/CalloutChips";
 import DebriefDeck from "@/components/flashcards/DebriefDeck";
 import GpwsLight from "@/components/flightgame/failures/GpwsLight";
@@ -104,7 +106,9 @@ import {
   reportDue,
   type LandingRecord,
   type LandingReport,
+  type Touchdown,
 } from "@/sim/game/landing";
+import { COUNT_MS, flowFlying, flowInit, flowStep, GO_MS, type ChallengeFlow, type FlowEvent } from "@/sim/game/challengeFlow";
 import {
   approachFacts,
   approachFactsSoFar,
@@ -574,12 +578,26 @@ export default function FlightGameScreen() {
   // record, the report, the line under its grade and the figure for the
   // ranking (one figure, the load factor, for "New best" and Home since
   // 28 Nov 2026), with the best before it.
-  const [howTo, setHowTo] = useState(() => landing && howToLandDue());
-  const [count, setCount] = useState<number | null>(landing && !howTo ? 3 : null);
+  // Its flow (sim/game/challengeFlow.ts, 13 Dec 2026): How to land, the
+  // countdown, the flight, the touchdown's stamp, the report. Kept in a ref
+  // for the loop too; `send` redraws only on a change.
+  const [flow, setFlow] = useState<ChallengeFlow>(() => flowInit(landing && howToLandDue()));
+  const flowRef = useRef(flow);
+  const send = useCallback((e: FlowEvent) => {
+    const next = flowStep(flowRef.current, e);
+    if (next === flowRef.current) return;
+    flowRef.current = next;
+    setFlow(next);
+  }, []);
+  const howTo = landing && flow.phase === "brief";
+  const count = landing ? flow.count : null;
   const recordRef = useRef<LandingRecord>(RECORD_INIT);
   const reportedRef = useRef(false); // steps can run on until the screen stops them
   const [report, setReport] = useState<{
     report: LandingReport;
+    touchdown: Touchdown;
+    peakG: number;
+    bounced: boolean;
     subtitle: string;
     check: { g: number | null; why: string | null };
     bestBefore: number | null;
@@ -658,8 +676,7 @@ export default function FlightGameScreen() {
     (): GameSetup => ({ p: AIRCRAFT, wind: start?.wind ?? CALM, ctx: autoflight.ctx, vappKt: autoflight.ctx.perf.vappKt }),
     [start, autoflight]
   );
-  const flying =
-    (landing ? !howTo && (count === null || count === 0) && report === null : debrief === null) && failureDebrief === null;
+  const flying = (landing ? flowFlying(flow) && report === null : debrief === null) && failureDebrief === null;
   // The presses, for the next step: the EFIS panels' FD pushbuttons (each
   // its own side's FD, as in the aircraft; the ND page's is the captain's)
   // and the FCU's knobs and pushbuttons; the LS pushbutton (the PFD's LS
@@ -691,6 +708,8 @@ export default function FlightGameScreen() {
   const dhSinceRef = useRef<number | null>(null);
   const overspeedRef = useRef<OverspeedLimit | null>(null);
   const timeRef = useRef(0);
+  // The last touchdown, for the windshield's jolt (feel.ts).
+  const joltRef = useRef<{ t0: number; sinkFpm: number } | null>(null);
   // The FCU (fcu/; decided 20 Nov 2026, the user): its altitude knob's
   // steps, and the values its knobs pre-select, shown in its windows until
   // they lapse (fcu/display.ts).
@@ -787,20 +806,21 @@ export default function FlightGameScreen() {
   // While reset or close asks in a native alert: the simulation stops, and
   // its sound with it.
   const [paused, setPaused] = useState(false);
-  const { update: updateSound, say: sayFailure, reset: resetSound, beep } = useGameSound(AIRCRAFT, muted || paused, autoflight.ctx.ils);
+  const { update: updateSound, say: sayFailure, reset: resetSound, beep, applause } = useGameSound(AIRCRAFT, muted || paused, autoflight.ctx.ils);
   // The warning computer (sim/aircraft/fwc.ts): its state, its last
   // output (the glareshield's lights), its sounds since the last sound
   // update.
   const fwcRef = useRef<FwcState | undefined>(undefined);
   const fwcOutRef = useRef<FwcOut | null>(null);
   const attentionRef = useRef<FwcSounds>(NO_ATTENTION);
+  const attempt = flow.attempt;
   useEffect(() => {
     if (count === null) return;
     beep(count === 0);
     detent(count === 0);
-    const t = setTimeout(() => setCount(count === 0 ? null : count - 1), count === 0 ? 800 : 1000);
+    const t = setTimeout(() => send({ type: "count" }), count === 0 ? GO_MS : COUNT_MS);
     return () => clearTimeout(t);
-  }, [count, beep]);
+  }, [count, attempt, beep, send]);
 
   const [hud, setHud] = useState<Hud>(
     () => hudOf(first, noseHeading(first) * R2D, 0, { n: first.windN, e: first.windE }, route, { af: autoflight.af }, autoflight.ctx, null, null, 0).hud
@@ -956,8 +976,12 @@ export default function FlightGameScreen() {
       };
       timeRef.current += dt;
       replayRef.current = replayStep(replayRef.current, before, stateRef.current, dt, { p: AIRCRAFT, ils: autoflight.ctx.ils ?? GAME_ILS });
-      // The wheels meeting the runway, felt: harder landings, stronger.
+      // The wheels meeting the runway, felt: harder landings, stronger; and
+      // seen, the eye jolted with the gear's stroke (feel.ts).
       gearFeel(before, stateRef.current, dt);
+      if (!before.onGround && !before.crashed && stateRef.current.onGround && !stateRef.current.crashed) {
+        joltRef.current = { t0: timeRef.current, sinkFpm: stateRef.current.gear?.sinkFpm ?? 0 };
+      }
       // The stall's buffet, felt (alternate law, past the warning's α).
       const buffet = stallBuffet(AIRCRAFT, stateRef.current);
       if (buffet > 0 && timeRef.current - buffetTapRef.current >= BUFFET_TAP_MS / 1000) {
@@ -1022,6 +1046,12 @@ export default function FlightGameScreen() {
       // shows its report too, and stops there. After a failure's alert the
       // debrief takes its place.
       const rec = recordRef.current;
+      // The Challenge's flow: the touchdown, then its stamp once the peak
+      // is in.
+      if (landing && rec.tdT !== null) {
+        if (flowRef.current.phase === "flying") send({ type: "touchdown", t: rec.tdT });
+        send({ type: "tick", t: rec.t, peakG: rec.peakG, bounced: rec.bounced, crashed: rec.crashed });
+      }
       if (reportDue(rec) && !reportedRef.current) {
         reportedRef.current = true;
         const rep = failureAlerted(failureRef.current) ? null : landingReport(rec);
@@ -1035,8 +1065,10 @@ export default function FlightGameScreen() {
           if (check) {
             const subtitle = challengeSubtitle({ g: check.g, bestBefore: rankedBefore, first });
             setReplay(replayTrack(replayRef.current));
-            setReport({ report: rep, subtitle, check, bestBefore: rankedBefore });
+            setReport({ report: rep, touchdown: rec.touchdown!, peakG: rec.peakG, bounced: rec.bounced, subtitle, check, bestBefore: rankedBefore });
+            send({ type: "report" });
             resetSound(); // the simulation stops: so do its sounds
+            if (applauds(rep.score, rep.crashed)) applause();
           }
         }
       }
@@ -1044,6 +1076,8 @@ export default function FlightGameScreen() {
       const l = liveRef.current;
       l.prev = l.cur;
       l.cur = pfdLive(stateRef.current, headingRef.current, af, AIRCRAFT);
+      const jolt = joltRef.current;
+      if (jolt && l.cur.eyeFt >= 0) l.cur.eyeFt += joltFt(timeRef.current - jolt.t0, jolt.sinkFpm);
       // UNRELIABLE SPEED: the player's speed scale and the OVER SPEED
       // warning on their side's ADR, the standby instrument's on ADR 3's
       // probe.
@@ -1148,6 +1182,8 @@ export default function FlightGameScreen() {
       autoflight,
       route,
       updateSound,
+      applause,
+      send,
       landing,
       resetSound,
       historyLabel,
@@ -1216,10 +1252,10 @@ export default function FlightGameScreen() {
     setChips(null);
     setFailureDebrief(null);
     putPresets({});
+    joltRef.current = null;
     if (landing) {
       setReport(null);
-      setHowTo(false); // reset over How to land: Start
-      setCount(3);
+      send({ type: "retry" }); // over How to land too: its Start
     } else {
       approachRef.current = approachInit(approachContext, s, { ceilingFt });
       debriefedRef.current = false;
@@ -1269,6 +1305,7 @@ export default function FlightGameScreen() {
     ceilingFt,
     newFailure,
     putPresets,
+    send,
   ]);
 
   // Back to where the game was opened from; opened by its address (the
@@ -1284,9 +1321,8 @@ export default function FlightGameScreen() {
   // Ranking, over the game.
   const onStartChallenge = useCallback(() => {
     noteHowToLandSeen();
-    setHowTo(false);
-    setCount(3);
-  }, []);
+    send({ type: "start" });
+  }, [send]);
   const onRanking = useCallback(() => router.push("/ranking"), [router]);
   // The web's button waiting for its second tap (CONFIRM_MS).
   const [asking, setAsking] = useState<keyof typeof ASKING | null>(null);
@@ -1948,6 +1984,7 @@ export default function FlightGameScreen() {
         {landing && count !== null && (
           <Countdown count={count} centreY={(insets.top + barH + sillY) / 2} />
         )}
+        {landing && flow.stamp && <TouchdownStamp stamp={flow.stamp} centreY={(insets.top + barH + sillY) / 2} />}
         {/* The GPWS caution drills' GPWS/G/S pushbutton, at the left under the bar. */}
         {gpwsDrill && !failureDebrief && (
           <View pointerEvents="none" style={[styles.gpws, { top: insets.top + barH + NOTICE_GAP, left: insets.left + NOTICE_GAP }]}>
@@ -1980,8 +2017,11 @@ export default function FlightGameScreen() {
         )}
         {landing && howTo && <HowToLand onStart={onStartChallenge} />}
         {landing && report && (
-          <ReportCard
+          <ChallengeReport
             report={report.report}
+            touchdown={report.touchdown}
+            peakG={report.peakG}
+            bounced={report.bounced}
             subtitle={report.subtitle}
             newBest={report.subtitle === NEW_BEST}
             footnote={ranking.line}
@@ -1990,7 +2030,7 @@ export default function FlightGameScreen() {
             actions={[
               { label: "Exit", onPress: onClose },
               { label: "Ranking", onPress: onRanking },
-              { label: "Fly it again", onPress: onReset, primary: true },
+              { label: "Fly again", onPress: onReset, primary: true },
             ]}
           />
         )}

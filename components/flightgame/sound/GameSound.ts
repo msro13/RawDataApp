@@ -62,6 +62,8 @@ const GEAR_LOCK = require("@/assets/sound/gear_lock.wav");
 // The landing game's countdown: 3, 2, 1, then GO.
 const COUNT = require("@/assets/sound/count.wav");
 const COUNT_GO = require("@/assets/sound/count_go.wav");
+// The cabin clapping a butter landing (scripts/sound/synth.py).
+const APPLAUSE = require("@/assets/sound/applause.wav");
 const CRC = require("@/assets/sound/crc.wav");
 // The autopilot's disconnection.
 const CAVALRY = require("@/assets/sound/cavalry.wav");
@@ -160,6 +162,7 @@ export class GameSound {
       C_CHORD,
       COUNT,
       COUNT_GO,
+      APPLAUSE,
     ];
     await Promise.all(
       all.map(async (mod) => {
@@ -205,6 +208,12 @@ export class GameSound {
   beep(go: boolean): void {
     if (this.closed) return;
     this.play(go ? COUNT_GO : COUNT, this.gearBus, this.ctx.currentTime);
+  }
+
+  // The cabin's applause, once, over whatever plays.
+  applause(): void {
+    if (this.closed) return;
+    this.play(APPLAUSE, this.master, this.ctx.currentTime);
   }
 
   // The warning computer's sounds this update (sim/aircraft/fwc.ts): the
