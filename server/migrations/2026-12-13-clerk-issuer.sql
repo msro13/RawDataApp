@@ -1,0 +1,14 @@
+-- The move to Clerk's production instance (13 Dec 2026): each account
+-- records the Clerk instance its user belongs to, so that a pilot's first
+-- sign-in on production takes over the account the development instance
+-- made (server/auth/handlers.ts, adoptEarlierAccount). Accounts made before
+-- keep a null, which counts as the development instance's.
+--
+-- Run once on raw-data-beta BEFORE deploying the Worker that writes the
+-- column (else every sign-in fails with a server error):
+--   cd server/worker && npx wrangler@4 d1 execute raw-data-beta --remote \
+--     --file ../migrations/2026-12-13-clerk-issuer.sql
+-- Check first that it is not there yet (a second run fails with
+-- "duplicate column name", which is harmless):
+--   SELECT name FROM pragma_table_info('accounts');
+ALTER TABLE accounts ADD COLUMN clerk_issuer TEXT;

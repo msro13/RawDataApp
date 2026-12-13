@@ -64,13 +64,15 @@ export async function clerkUserOf(request: Request, cfg: ClerkConfig, now?: Date
   return verifyClerkToken(m[1], cfg, now);
 }
 
-export type ClerkUser = { email: string | null; givenName: string | null; familyName: string | null };
+// emailVerified: Clerk verified the address (Apple's and Google's always
+// are); only a verified one may hand an earlier instance's account on.
+export type ClerkUser = { email: string | null; emailVerified: boolean; givenName: string | null; familyName: string | null };
 
 type BackendUser = {
   first_name?: string | null;
   last_name?: string | null;
   primary_email_address_id?: string | null;
-  email_addresses?: { id: string; email_address: string }[];
+  email_addresses?: { id: string; email_address: string; verification?: { status?: string } | null }[];
 };
 
 const api = (cfg: ClerkConfig, path: string, method = "GET") => {
@@ -86,7 +88,12 @@ export async function fetchClerkUser(cfg: ClerkConfig, userId: string): Promise<
   if (!res.ok) throw new Error(`Clerk user lookup failed: ${res.status}`);
   const u = (await res.json()) as BackendUser;
   const primary = u.email_addresses?.find((e) => e.id === u.primary_email_address_id) ?? u.email_addresses?.[0];
-  return { email: primary?.email_address ?? null, givenName: u.first_name || null, familyName: u.last_name || null };
+  return {
+    email: primary?.email_address ?? null,
+    emailVerified: primary?.verification?.status === "verified",
+    givenName: u.first_name || null,
+    familyName: u.last_name || null,
+  };
 }
 
 // Deletes the user in Clerk; true if it is gone (already gone counts).

@@ -80,7 +80,9 @@ export function signToken(signing: CryptoKey, o: TokenOpts = {}): Promise<string
 }
 
 // Clerk's Backend API: the users and what was asked of it.
-export function fakeClerk(opts: { failDelete?: boolean } = {}) {
+// opts.email and opts.verified: the primary address (ada@example.com,
+// verified, by default).
+export function fakeClerk(opts: { failDelete?: boolean; email?: string; verified?: boolean } = {}) {
   const calls: { method: string; path: string; auth: string | null }[] = [];
   const fetchFn: typeof fetch = async (input, init) => {
     const url = new URL(String(input));
@@ -93,7 +95,11 @@ export function fakeClerk(opts: { failDelete?: boolean } = {}) {
       primary_email_address_id: "idn_2",
       email_addresses: [
         { id: "idn_1", email_address: "old@example.com" },
-        { id: "idn_2", email_address: "ada@example.com" },
+        {
+          id: "idn_2",
+          email_address: opts.email ?? "ada@example.com",
+          verification: { status: opts.verified === false ? "unverified" : "verified" },
+        },
       ],
     });
   };

@@ -45,24 +45,57 @@ const view = (r: AccountRow): AccountView => ({
 });
 const ACCOUNT_COLUMNS = "id, email, given_name, family_name, created_at";
 
+// Which instance a user belongs to: its issuer, without the final slash.
+const issuerOf = (cfg: ClerkConfig) => cfg.issuer.replace(/\/$/, "");
+
+// The move to Clerk's production instance (13 Dec 2026, for the App Store):
+// the same person is a new Clerk user there, with a new ID, so their account
+// (its devices, results, rankings and interviews) would be left behind with
+// the development instance's ID. At their first sign-in on the new instance,
+// the account another instance made for the same verified email is theirs:
+// it takes the new ID, once (it then belongs to this instance and is never
+// handed on again). Only when exactly one such account exists; accounts made
+// before `clerk_issuer` (all on the development instance) have none.
+export async function adoptEarlierAccount(db: Db, cfg: ClerkConfig, userId: string, email: string): Promise<boolean> {
+  const issuer = issuerOf(cfg);
+  if (await db.first("SELECT id FROM accounts WHERE clerk_user_id = ?", [userId])) return false;
+  const earlier = await db.all<{ id: string }>(
+    "SELECT id FROM accounts WHERE lower(email) = lower(?) AND (clerk_issuer IS NULL OR clerk_issuer <> ?)",
+    [email, issuer]
+  );
+  if (earlier.length !== 1) return false;
+  try {
+    const r = await db.run(
+      "UPDATE accounts SET clerk_user_id = ?, clerk_issuer = ? WHERE id = ? AND (clerk_issuer IS NULL OR clerk_issuer <> ?)",
+      [userId, issuer, earlier[0].id, issuer]
+    );
+    return r.changes === 1;
+  } catch {
+    return false; // a first link at the same moment made a new account for this user: it stays
+  }
+}
+
 // The Clerk user's account, made the first time (the ranking makes it too,
-// should the link at sign-in have failed).
+// should the link at sign-in have failed), or an earlier instance's taken
+// over (adoptEarlierAccount).
 export async function ensureAccount(db: Db, cfg: AuthConfig, userId: string): Promise<AccountRow> {
   const now = (cfg.now?.() ?? new Date()).toISOString();
   // Best effort: without the secret key, or if Clerk is slow, the account
   // is made without its email and name, and gets them at the next link.
   const user = cfg.secretKey ? await fetchClerkUser(cfg, userId).catch(() => null) : null;
+  if (user?.email && user.emailVerified) await adoptEarlierAccount(db, cfg, userId, user.email);
 
   // One statement, so two first links at once still make one account.
   await db.run(
-    `INSERT INTO accounts (id, clerk_user_id, email, given_name, family_name, created_at, last_sign_in)
-     VALUES (?, ?, ?, ?, ?, ?, ?)
+    `INSERT INTO accounts (id, clerk_user_id, clerk_issuer, email, given_name, family_name, created_at, last_sign_in)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (clerk_user_id) DO UPDATE SET
+       clerk_issuer = excluded.clerk_issuer,
        last_sign_in = excluded.last_sign_in,
        email = COALESCE(excluded.email, accounts.email),
        given_name = COALESCE(excluded.given_name, accounts.given_name),
        family_name = COALESCE(excluded.family_name, accounts.family_name)`,
-    [crypto.randomUUID(), userId, user?.email ?? null, user?.givenName ?? null, user?.familyName ?? null, now, now]
+    [crypto.randomUUID(), userId, issuerOf(cfg), user?.email ?? null, user?.givenName ?? null, user?.familyName ?? null, now, now]
   );
   const account = await db.first<AccountRow>(`SELECT ${ACCOUNT_COLUMNS} FROM accounts WHERE clerk_user_id = ?`, [userId]);
   if (!account) throw new Error("The account was not saved");

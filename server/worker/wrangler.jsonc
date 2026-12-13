@@ -9,7 +9,12 @@
   "workers_dev": true,
   "observability": { "enabled": true },
   "vars": {
-    "CLERK_ISSUER": "https://helping-basilisk-3015.clerk.accounts.dev"
+    // Clerk's production instance since 13 Dec 2026 (the development
+    // instance, https://helping-basilisk-3015.clerk.accounts.dev, before):
+    // the same instance as the app's publishable key
+    // (components/account/config.ts). CLERK_SECRET_KEY must be this
+    // instance's sk_live_ key.
+    "CLERK_ISSUER": "https://clerk.runway35.com"
   },
   "d1_databases": [
     {

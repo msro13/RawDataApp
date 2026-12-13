@@ -118,6 +118,81 @@ describe("linking the account", () => {
   });
 });
 
+describe("the move to another Clerk instance (development to production, 13 Dec 2026)", () => {
+  const PROD = "https://clerk.runway35.com";
+  const NEW_USER = "user_prod1";
+  // An account the development instance made, its device and a result, as
+  // before clerk_issuer (null).
+  async function earlier() {
+    const { db, raw } = sqlite();
+    await call(db, config(), req("POST", "/api/account/link", await clerkToken(), { deviceId: DEVICE }));
+    raw.exec("UPDATE accounts SET clerk_issuer = NULL");
+    raw.exec(
+      `INSERT INTO quiz_results (device_id, client_id, created_at, mode, correct, total) VALUES ('${DEVICE}', 'q1', '2026-11-18T00:00:00Z', 'quiz', 8, 10)`
+    );
+    const id = raw.prepare("SELECT id FROM accounts").get()?.id;
+    return { db, raw, id };
+  }
+  const prod = (clerk = fakeClerk()) => config(clerk.fetchFn, { issuer: PROD });
+  const prodToken = (sub = NEW_USER) => clerkToken({ iss: PROD, sub });
+
+  it("hands the earlier account to the same verified email's first sign-in, once", async () => {
+    const { db, raw, id } = await earlier();
+    const r = await call(db, prod(fakeClerk({ email: "ADA@example.com" })), req("POST", "/api/account/link", await prodToken(), { deviceId: DEVICE }));
+    assert.equal(r.status, 200);
+    assert.equal((r.body.account as Record<string, unknown>).id, id);
+    assert.equal(r.body.deviceLinked, true);
+    const row = raw.prepare("SELECT clerk_user_id, clerk_issuer FROM accounts").get();
+    assert.deepEqual({ ...row }, { clerk_user_id: NEW_USER, clerk_issuer: PROD });
+    assert.equal(raw.prepare("SELECT COUNT(*) AS n FROM accounts").get()?.n, 1);
+    assert.equal(raw.prepare("SELECT COUNT(*) AS n FROM quiz_results").get()?.n, 1);
+
+    // Another production user with that email later makes an account of its own.
+    const other = await call(db, prod(), req("POST", "/api/account/link", await prodToken("user_prod2"), {}));
+    assert.notEqual((other.body.account as Record<string, unknown>).id, id);
+    assert.equal(raw.prepare("SELECT clerk_user_id FROM accounts WHERE id = ?").get(id as string)?.clerk_user_id, NEW_USER);
+  });
+
+  it("works through the ranking's and the interview's first call too (ensureAccount)", async () => {
+    const { db, id } = await earlier();
+    const me = await call(db, prod(), req("GET", "/api/me", await prodToken()));
+    assert.equal(me.status, 404); // /api/me makes nothing
+    const link = await call(db, prod(), req("POST", "/api/account/link", await prodToken(), {}));
+    assert.equal((link.body.account as Record<string, unknown>).id, id);
+  });
+
+  it("hands nothing on for an unverified or different email, without Clerk's Backend API, or when two accounts share the email", async () => {
+    const cases: { cfg: AuthConfig; prep?: (raw: DatabaseSync) => void }[] = [
+      { cfg: prod(fakeClerk({ verified: false })) },
+      { cfg: prod(fakeClerk({ email: "bob@example.com" })) },
+      { cfg: config(undefined, { issuer: PROD, secretKey: undefined }) },
+      {
+        cfg: prod(),
+        prep: (raw) =>
+          raw.exec(
+            "INSERT INTO accounts (id, clerk_user_id, email, created_at, last_sign_in) VALUES ('a2', 'user_dev2', 'ada@example.com', '2026-11-20', '2026-11-20')"
+          ),
+      },
+    ];
+    for (const c of cases) {
+      const { db, raw, id } = await earlier();
+      c.prep?.(raw);
+      const r = await call(db, c.cfg, req("POST", "/api/account/link", await prodToken(), {}));
+      assert.equal(r.status, 200);
+      assert.notEqual((r.body.account as Record<string, unknown>).id, id);
+      assert.equal(raw.prepare("SELECT clerk_user_id FROM accounts WHERE id = ?").get(id as string)?.clerk_user_id, USER);
+    }
+  });
+
+  it("never takes an account from a user of the same instance", async () => {
+    const { db, raw } = sqlite();
+    await call(db, prod(), req("POST", "/api/account/link", await prodToken(), {}));
+    const second = await call(db, prod(), req("POST", "/api/account/link", await prodToken("user_prod2"), {}));
+    assert.equal(second.status, 200);
+    assert.equal(raw.prepare("SELECT COUNT(*) AS n FROM accounts").get()?.n, 2);
+  });
+});
+
 describe("the signed-in account", () => {
   it("is 404 before the link and the account after", async () => {
     const { db } = sqlite();

@@ -14,9 +14,13 @@
 -- clerk_user_id), which `IF NOT EXISTS` kept, and every signed-in request
 -- failed with a server error. Compare a live table with this file's
 -- (pragma_table_info) before trusting `IF NOT EXISTS`.
+-- Migration of 13 Dec 2026 (the move to Clerk's production instance):
+-- server/migrations/2026-12-13-clerk-issuer.sql adds clerk_issuer to a
+-- table made before it, ahead of the Worker that writes it.
 CREATE TABLE IF NOT EXISTS accounts (
   id TEXT PRIMARY KEY,                -- ours, random
   clerk_user_id TEXT NOT NULL UNIQUE, -- Clerk's user ID (user_…): the same across reinstalls, devices and sign-in methods
+  clerk_issuer TEXT,                  -- the Clerk instance that user belongs to (its issuer); null: made before 13 Dec 2026, on the development instance
   email TEXT,                         -- from Clerk; may be Apple's private relay address
   given_name TEXT,
   family_name TEXT,
