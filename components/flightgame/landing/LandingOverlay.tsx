@@ -13,7 +13,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeOut, ZoomIn } from "react-native-reanimated";
 
 import ReplayBubble from "@/components/flightgame/replay/ReplayBubble";
-import { HOME, INK, LIGHT, SPACING, VERDICT_TINT } from "@/components/flightgame/theme";
+import { HOME, INK, LIGHT, SPACING, UI, VERDICT_TINT } from "@/components/flightgame/theme";
 import { Dot, PillButton } from "@/components/ui/Ink";
 import { gradient } from "@/components/ui/gradient";
 import { touchdownWord } from "@/components/flightgame/feel";
@@ -245,7 +245,7 @@ const styles = StyleSheet.create({
     width: 150,
     height: 150,
     borderRadius: 75,
-    backgroundColor: "rgba(0, 0, 0, 0.6)",
+    backgroundColor: UI.barGlass, // over the windshield's sky
     borderWidth: 2,
     borderColor: HOME.glassEdge,
     alignItems: "center",
@@ -256,7 +256,7 @@ const styles = StyleSheet.create({
     minWidth: 200,
     paddingHorizontal: 28,
     borderRadius: STAMP_H / 2,
-    backgroundColor: "rgba(0, 0, 0, 0.6)",
+    backgroundColor: UI.barGlass,
     borderWidth: 2,
     borderColor: HOME.glassEdge,
     alignItems: "center",
@@ -266,7 +266,7 @@ const styles = StyleSheet.create({
     height: CUE_H,
     paddingHorizontal: 26,
     borderRadius: CUE_H / 2,
-    backgroundColor: "rgba(0, 0, 0, 0.55)",
+    backgroundColor: UI.barGlass,
     borderWidth: 2,
     borderColor: HOME.text,
     alignItems: "center",

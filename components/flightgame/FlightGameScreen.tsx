@@ -632,15 +632,17 @@ export default function FlightGameScreen() {
     check: { g: number | null; why: string | null };
     bestBefore: number | null;
     // A Career level's (progress/career.ts): its stars, a better best or a
-    // level opened to celebrate, and the level it opened.
+    // level opened to celebrate, and the level it opened. A new rank
+    // celebrates too, but leaves the subtitle out of the light (newBest).
     stars?: number;
+    newBest: boolean;
     celebrate: boolean;
     opened: string | null;
     awards: Awards;
   } | null>(null);
   // The Challenge's line for the world ranking (the Daily's its own).
   const ranking = useReportRanking(game?.kind === "challenge" ? report : null);
-  const dailyLine = useDailyLine(game?.kind === "daily" && report ? report.check : null);
+  const dailyLine = useDailyLine(game?.kind === "daily" && game.day && report ? { check: report.check, day: game.day } : null);
   // The landing's replay (sim/game/replay.ts): recorded on every flight,
   // offered by whichever debrief ends one that touched down, played over it.
   const replayRef = useRef<ReplayRecord>(REPLAY_INIT);
@@ -1129,6 +1131,7 @@ export default function FlightGameScreen() {
               check: check ?? { g: null, why: null },
               awards,
               ...line,
+              newBest: line.celebrate,
               celebrate: line.celebrate || awards.rankUp !== null,
             });
             send({ type: "report" });
@@ -2124,7 +2127,8 @@ export default function FlightGameScreen() {
             bounced={report.bounced}
             subtitle={report.subtitle}
             stars={report.stars}
-            newBest={report.celebrate}
+            newBest={report.newBest}
+            celebrate={report.celebrate}
             awards={<AwardChips awards={report.awards} />}
             footnote={game.kind === "challenge" ? ranking.line : game.kind === "daily" ? dailyLine.line : undefined}
             onFootnote={game.kind === "challenge" ? ranking.onPress : game.kind === "daily" ? dailyLine.onPress : undefined}

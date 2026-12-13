@@ -5,7 +5,7 @@
 import type { LandingEntry } from "@/components/flightgame/landing/history";
 import { dayBefore, utcDay } from "@/sim/game/daily";
 
-import { bestRanked, type RankingEntry, type SentMark } from "./ranking";
+import { bestRanked, ordinal, type RankingEntry, type SentMark } from "./ranking";
 
 // The best of one day's Daily Challenge on this device.
 export const dailyBest = (history: readonly LandingEntry[], day: string) =>
@@ -52,4 +52,23 @@ export const openDays = (now: Date = new Date()) => [utcDay(now), dayBefore(utcD
 // The day's place as last known, for this pilot and today only.
 export function todaysStanding(s: DailyStanding | null | undefined, userId: string | null, now: Date = new Date()): DailyStanding | null {
   return s && userId && s.userId === userId && s.day === utcDay(now) ? s : null;
+}
+
+// The Daily report's line for the day's board, as the Challenge's
+// (reportRankingLine): why this landing does not count, the sign-in, the
+// send and why it failed, then the place.
+export function dailyReportLine(a: {
+  check: { g: number | null; why: string | null };
+  accounts: boolean;
+  signedIn: boolean;
+  pending: boolean; // the day's best on this device not yet taken by the server
+  failed: string | null; // why the last send failed
+  me: RankingEntry | null; // the place on the day's board, once known
+  total: number;
+}): string {
+  if (a.check.g === null) return `Not for today's board: ${a.check.why ?? "it does not count"}`;
+  if (!a.accounts) return "Today's board: pilots signed in on an iPhone or iPad";
+  if (!a.signedIn) return "Sign in to be on today's board";
+  if (a.pending) return a.failed ? `Today's board: not sent: ${a.failed}. Tap to send again` : "Today's board: sending…";
+  return a.me ? `Today: ${ordinal(a.me.position)} of ${a.total}` : "Today's board: on its way";
 }

@@ -10,7 +10,8 @@
 //   POST /api/ranking/daily/<day>  the pilot's best landing of that day:
 //                                  taken for today or yesterday only (a
 //                                  landing flown before midnight, sent
-//                                  after it), the lower kept
+//                                  after it), and only a landing flown that
+//                                  day (409 wrong_day), the lower kept
 import type { Db } from "../db";
 import { AuthError, clerkUserOf } from "../auth/clerk";
 import { ensureAccount, type AuthConfig } from "../auth/handlers";
@@ -49,6 +50,18 @@ export function dayOfPath(path: string): string | null {
 // taken for.
 function openDays(now: Date): string[] {
   return [utcDay(now), utcDay(new Date(now.getTime() - 86_400_000))];
+}
+
+// A landing goes on the board of the day it was flown: from that day's
+// midnight (UTC) to the next, and up to an hour after it, for a Daily
+// begun just before midnight and landed after (the app keeps the day the
+// game began with).
+const DAY_MS = 86_400_000;
+const LATE_MS = 3_600_000;
+export function flownOn(day: string, landedAt: string): boolean {
+  const start = Date.parse(`${day}T00:00:00Z`);
+  const t = Date.parse(landedAt);
+  return t >= start && t < start + DAY_MS + LATE_MS;
 }
 
 async function positionOf(db: Db, day: string, r: Row): Promise<number> {
@@ -97,6 +110,7 @@ async function submit(request: Request, db: Db, cfg: AuthConfig, day: string): P
   const score = scoreOf(body.score);
   const landedAt = landedAtOf(body.landedAt, now);
   const appVersion = text(body.appVersion, "appVersion", 40);
+  if (!flownOn(day, landedAt)) return failure(409, "wrong_day", "That landing was not flown on that day");
 
   const account = await ensureAccount(db, cfg, userId);
   const taken = await db.first<{ n: number }>(

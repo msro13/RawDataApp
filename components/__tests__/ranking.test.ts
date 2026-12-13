@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { parseHistory, serializeHistory, type LandingEntry } from "../flightgame/landing/history";
-import { dailyBest, openDays, parseDailySent, parseDailyStanding, todaysStanding } from "../ranking/dailyRanking";
+import { dailyBest, dailyReportLine, openDays, parseDailySent, parseDailyStanding, todaysStanding } from "../ranking/dailyRanking";
 import {
   bestRanked,
   challengeFigures,
@@ -266,5 +266,22 @@ describe("the Daily Challenge's ranking, the app's half", () => {
   it("says the day's line under the grade", () => {
     assert.equal(challengeSubtitle({ g: 1.1, bestBefore: null, first: true, kind: "daily" }), "Your first landing today");
     assert.equal(challengeSubtitle({ g: 1.2, bestBefore: 1.1, first: false, kind: "daily" }), "Your best today 1.10 g");
+  });
+
+  it("ends the report on the day's board: the place, the send and why it failed, the sign-in", () => {
+    const me: RankingEntry = { position: 2, name: "Ada", g: 1.05, score: 90, landedAt: "2026-12-13T10:00:00Z", me: true };
+    const base = { check: { g: 1.05, why: null }, accounts: true, signedIn: true, pending: false, failed: null, me: null, total: 0 };
+    assert.equal(dailyReportLine({ ...base, me, total: 7 }), "Today: 2nd of 7");
+    assert.equal(dailyReportLine(base), "Today's board: on its way");
+    assert.equal(dailyReportLine({ ...base, pending: true }), "Today's board: sending…");
+    // A failed send says why, and that a tap sends it again; a place read
+    // before it is not shown meanwhile.
+    assert.equal(
+      dailyReportLine({ ...base, pending: true, failed: "the server answered 500", me, total: 7 }),
+      "Today's board: not sent: the server answered 500. Tap to send again"
+    );
+    assert.equal(dailyReportLine({ ...base, signedIn: false }), "Sign in to be on today's board");
+    assert.equal(dailyReportLine({ ...base, accounts: false, signedIn: false }), "Today's board: pilots signed in on an iPhone or iPad");
+    assert.equal(dailyReportLine({ ...base, check: { g: null, why: "it bounced" }, signedIn: false }), "Not for today's board: it bounced");
   });
 });

@@ -31,6 +31,7 @@ export default function ChallengeReport({
   bounced,
   subtitle,
   newBest,
+  celebrate = newBest,
   footnote,
   onFootnote,
   onReplay,
@@ -45,7 +46,10 @@ export default function ChallengeReport({
   peakG: number;
   bounced: boolean;
   subtitle: string; // "New best!", the best before, or the first Challenge
-  newBest: boolean;
+  newBest: boolean; // the subtitle in the light
+  // The confetti and the haptic: a new best, and also a level opened or a
+  // new rank (progress/Awards.tsx), which leave the subtitle as it is.
+  celebrate?: boolean;
   footnote?: string; // the ranking's line
   onFootnote?: () => void;
   onReplay?: () => void;
@@ -69,8 +73,8 @@ export default function ChallengeReport({
   const stars = starsGiven ?? starsOf(report.score, crashed);
   const words = coach(report, touchdown);
   useEffect(() => {
-    if (newBest) celebrateFeel();
-  }, [newBest]);
+    if (celebrate) celebrateFeel();
+  }, [celebrate]);
   return (
     <View style={[styles.fill, styles.dim]}>
       <View style={[styles.card, sunset ? gradient(LIGHT.sunset) : styles.plain]} accessibilityViewIsModal onLayout={onLayout}>
@@ -132,7 +136,7 @@ export default function ChallengeReport({
           {onReplay && <ReplayBubble onPress={onReplay} style={styles.replay} />}
         </ScrollView>
         <Buttons actions={actions} />
-        {newBest && <Confetti width={size.w} height={size.h} />}
+        {celebrate && <Confetti width={size.w} height={size.h} />}
       </View>
     </View>
   );

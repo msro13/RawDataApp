@@ -65,14 +65,21 @@ function mulberry32(seed: number): () => number {
   };
 }
 
+// A wind's tail on the runway, to a hundredth of a knot. Rounded so that a
+// tail of exactly the limit (20 kt from 120°, 10 kt from 180°) is the same
+// on every device: the last bit of a cosine differs from one JavaScript
+// engine to another, and the day's wind must not.
+export function tailwindKt(speedKt: number, fromDeg: number): number {
+  return Math.round(-speedKt * Math.cos((fromDeg - DAILY.runwayCourseDeg) * D2R) * 100) / 100;
+}
+
 // The day's level: the same day, the same level, everywhere.
 export function dailyOf(day: string): DailyLevel {
   const r = mulberry32(seedOf(`fly-the-bus:${day}`));
   const speedKt = Math.round(r() * DAILY.maxKt);
   let fromDeg = (Math.floor(r() * 36) + 1) * 10; // 010 to 360
   // A tail beyond the limit: the wind turns round to a head.
-  const headKt = speedKt * Math.cos((fromDeg - DAILY.runwayCourseDeg) * D2R);
-  if (-headKt > DAILY.tailwindMaxKt) fromDeg = ((fromDeg + 180 - 10) % 360) + 10;
+  if (tailwindKt(speedKt, fromDeg) > DAILY.tailwindMaxKt) fromDeg = ((fromDeg + 180 - 10) % 360) + 10;
   const gustRoll = r();
   const extra = DAILY.gustExtraKt[0] + Math.round(r() * (DAILY.gustExtraKt[1] - DAILY.gustExtraKt[0]));
   const gustKt = speedKt >= DAILY.gustFromKt && gustRoll < DAILY.gustChance ? speedKt + extra : undefined;

@@ -6,7 +6,7 @@ import { useAccount } from "@/components/account/useAccount";
 import { landingHistoryStore } from "@/components/flightgame/landing/historyStore";
 import { HOME, LIGHT, SPACING } from "@/components/flightgame/theme";
 import { fetchDaily, fetchRanking, rankingAvailable, type FetchedBoard } from "@/components/ranking/api";
-import { dailyBest, dailyStandingStore, syncDaily } from "@/components/ranking/daily";
+import { dailyBest, dailyStandingStore, syncDaily, useDailySyncError } from "@/components/ranking/daily";
 import { dailyConditions } from "@/components/flightgame/landing/games";
 import { Segmented } from "@/components/tester/Choice";
 import { utcDay } from "@/sim/game/daily";
@@ -62,29 +62,39 @@ export default function RankingScreen() {
   const [board, setBoard] = useState<FetchedBoard | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
   const [failure, setFailure] = useState<string | null>(null); // why the board did not load
-  const syncError = useSyncError();
+  const challengeError = useSyncError();
+  const dailyError = useDailySyncError();
+  const syncError = daily ? dailyError : challengeError;
   // Clerk hands a new getToken each render: the latest is used, not watched.
   const getToken = useRef(account.getToken);
   useEffect(() => {
     getToken.current = account.getToken;
   });
   const { userId, signedIn } = account;
+  // Each load numbered: one overtaken by a newer (the other board chosen
+  // meanwhile, or a retry) leaves the screen alone when it ends.
+  const loads = useRef(0);
 
   const load = useCallback(async () => {
     if (!rankingAvailable()) return;
+    const n = ++loads.current;
+    const current = () => n === loads.current;
     setState((s) => (s === "ready" ? s : "loading"));
     const token = () => getToken.current();
-    // Never throws: a refused best is kept in useSyncError.
+    // Never throws: a refused best is kept in useSyncError (the Daily's in
+    // useDailySyncError).
     if (daily) await syncDaily({ userId, name, getToken: token });
     else await syncRanking({ userId, name, getToken: token });
     try {
       const b = daily ? await fetchDaily(day, userId ? token : null) : await fetchRanking(userId ? token : null);
       if (!daily) standingStore.set(standingOf(b, b.tokenRefused ? null : userId));
       else if (b.me && userId && !b.tokenRefused) dailyStandingStore.set({ day, userId, me: b.me, total: b.total });
+      if (!current()) return;
       setBoard(b);
       setFailure(null);
       setState("ready");
     } catch (e) {
+      if (!current()) return;
       // The server's reason when it gave one; offline, the connection.
       const m = (e as Error)?.message ?? "";
       setFailure(m.startsWith("The ranking did not load: ") ? m.slice("The ranking did not load: ".length) : null);
@@ -94,6 +104,7 @@ export default function RankingScreen() {
   // A board of its own when the other is chosen.
   const choose = (b: BoardId) => {
     if (b === boardId) return;
+    loads.current++; // the other board's load, if still running, ends unseen
     setBoard(null);
     setState("loading");
     setBoardId(b);

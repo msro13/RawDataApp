@@ -9,7 +9,7 @@ import { before, describe, it } from "node:test";
 
 import type { AuthConfig } from "../auth/handlers";
 import type { Db } from "../db";
-import { DAILY_PREFIX, dayOfPath, handleDaily } from "../ranking/daily";
+import { DAILY_PREFIX, dayOfPath, flownOn, handleDaily } from "../ranking/daily";
 import type { RankingBoard, RankingEntry } from "../ranking/handlers";
 import worker from "../worker/index";
 import { clerkKeys, d1Over, fakeClerk, ISSUER, req, signToken, sqlite, type ClerkKeys } from "./fixtures";
@@ -30,6 +30,8 @@ const token = (sub: string) => signToken(clerk.signing, { sub });
 const today = () => new Date().toISOString().slice(0, 10);
 const yesterday = () => new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
 const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
+// A landing flown at noon (UTC) on a day.
+const at = (day: string) => ({ landedAt: `${day}T12:00:00.000Z` });
 
 async function call(db: Db, cfg: AuthConfig, r: Request) {
   const res = await handleDaily(r, db, cfg);
@@ -66,7 +68,7 @@ describe("the Daily Challenge's ranking", () => {
     assert.equal(worse.body.improved, false);
     assert.deepEqual(names(await look(db, cfg, today())), ["1. Ada 1.03", "2. Bea 1.05"]);
     // Yesterday's board is its own.
-    await send(db, cfg, "user_b", yesterday(), best("Bea", 1.2));
+    await send(db, cfg, "user_b", yesterday(), best("Bea", 1.2, at(yesterday())));
     assert.deepEqual(names(await look(db, cfg, yesterday())), ["1. Bea 1.20"]);
     const mine = await look(db, cfg, today(), "user_b");
     assert.deepEqual([mine.me?.position, mine.total], [2, 2]);
@@ -75,13 +77,32 @@ describe("the Daily Challenge's ranking", () => {
   it("takes a best for today and yesterday only", async () => {
     const { db } = sqlite();
     const cfg = config();
-    const old = await send(db, cfg, "user_a", daysAgo(2), best("Ada", 1.1));
+    const old = await send(db, cfg, "user_a", daysAgo(2), best("Ada", 1.1, at(daysAgo(2))));
     assert.deepEqual([old.status, old.body.error], [409, "day_closed"]);
     const ahead = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
     assert.equal((await send(db, cfg, "user_a", ahead, best("Ada", 1.1))).status, 409);
-    assert.equal((await send(db, cfg, "user_a", yesterday(), best("Ada", 1.1))).status, 200);
+    assert.equal((await send(db, cfg, "user_a", yesterday(), best("Ada", 1.1, at(yesterday())))).status, 200);
     // Anyone may look at any day.
     assert.equal((await look(db, cfg, daysAgo(30))).total, 0);
+  });
+
+  it("takes only a landing flown on that day, or landed just after its midnight", async () => {
+    const { db } = sqlite();
+    const cfg = config();
+    // An older landing sent for today's board: refused.
+    const stale = await send(db, cfg, "user_a", today(), best("Ada", 1.05, at(daysAgo(3))));
+    assert.deepEqual([stale.status, stale.body.error], [409, "wrong_day"]);
+    // The day before yesterday's landing sent for yesterday's board: refused.
+    const early = await send(db, cfg, "user_a", yesterday(), best("Ada", 1.05, at(daysAgo(2))));
+    assert.deepEqual([early.status, early.body.error], [409, "wrong_day"]);
+    assert.equal((await look(db, cfg, today())).total, 0);
+    assert.equal((await look(db, cfg, yesterday())).total, 0);
+    // The rule's edges: that day, and up to an hour past its midnight.
+    assert.equal(flownOn("2026-12-13", "2026-12-13T00:00:00.000Z"), true);
+    assert.equal(flownOn("2026-12-13", "2026-12-13T23:59:59.000Z"), true);
+    assert.equal(flownOn("2026-12-13", "2026-12-14T00:40:00.000Z"), true);
+    assert.equal(flownOn("2026-12-13", "2026-12-14T01:00:00.000Z"), false);
+    assert.equal(flownOn("2026-12-13", "2026-12-12T23:59:59.000Z"), false);
   });
 
   it("ranks a landing for one account only, and checks what it is sent", async () => {
