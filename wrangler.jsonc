@@ -2,7 +2,10 @@
 // Workers Builds from this repository (production from `main` with
 // `npx wrangler deploy`, a Preview for every other branch with
 // `npx wrangler preview`, which needs the `previews` block). A static site:
-// Expo's web export in `dist`. The API is another Worker, `server/worker`.
+// Expo's web export in `dist`, its paths with an `@` (the scoped packages'
+// assets, @expo/vector-icons' fonts) moved to `_at_` by
+// scripts/web/atFreeAssets.mjs: Workers Assets redirects `@` to `%40`, and
+// Chromium's font loads loop on it. The API is another Worker, `server/worker`.
 {
   "name": "rawdataapp",
   "compatibility_date": "2026-12-08",
@@ -10,7 +13,7 @@
     "enabled": true
   },
   "build": {
-    "command": "npx expo export -p web"
+    "command": "npx expo export -p web && node scripts/web/atFreeAssets.mjs dist"
   },
   "assets": {
     "directory": "dist"

@@ -1,6 +1,6 @@
 # The checks on every pull request and on main: the types, lint, the
-# simulation, app and server tests, and the Expo packages against the
-# installed SDK (decided 17 Nov 2026, the user). Store builds stay on EAS,
+# simulation, app, server and web export tests, and the Expo packages against
+# the installed SDK (decided 17 Nov 2026, the user). Store builds stay on EAS,
 # started by hand.
 name: Checks
 
@@ -37,6 +37,8 @@ jobs:
         run: npm run test:app
       - name: Server tests
         run: npm run test:server
+      - name: Web export tests (the Cloudflare build's asset paths)
+        run: npm run test:web
       # Each Expo package in the range the installed Expo expects. Offline,
       # so a new Expo release does not turn every pull request red; the
       # weekly Expo versions workflow watches for those.
