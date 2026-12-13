@@ -127,7 +127,7 @@ def darker(img):
     return Image.fromarray((a * 255).round().astype(np.uint8), "RGB")
 
 
-def group(name, layers, shadow, opacity, glass=True):
+def group(name, layers, shadow, opacity, glass=True, translucency=None):
     return {
         "layers": [
             dict({"image-name": f"{layer}.png", "name": layer}, **({"glass": True} if glass else {}))
@@ -136,8 +136,76 @@ def group(name, layers, shadow, opacity, glass=True):
         "name": name,
         "shadow": {"kind": shadow, "opacity": opacity},
         "specular": glass,
-        "translucency": {"enabled": False, "value": 0.5},
+        "translucency": {"enabled": translucency is not None, "value": translucency or 0.5},
     }
+
+
+# The black and white version (13 Dec 2026, the user: "a version of the icon
+# in black and white with transparencies"; the app's own look since 11 Dec,
+# INK in components/flightgame/theme.ts): on black, the sky clear, the ground
+# a faint white veil, the pitch scale and every piece white glass, each
+# pixel as opaque as the picture is light there (the gold rims bright, the
+# wings' black cores and the bird's ring see-through), and Icon Composer's
+# translucency on the glass. Not the app's icon: ios.icon keeps the colour one.
+OUT_MONO = os.path.join(ROOT, "assets/icon/AppIconMono.icon")
+GROUND_VEIL = 0.13  # the ground's white
+MARKS = 0.7  # the pitch scale's white
+GLASS_FLOOR = 0.12  # a piece's least opacity (where the picture is black)
+BAR = 0.32  # the horizon bar's share: it is the picture's lightest piece and
+# lies under the wings, whose rims must read over it
+TRANSLUCENCY = 0.3
+
+
+def luminance(rgb):
+    return rgb[..., 0] * 0.2126 + rgb[..., 1] * 0.7152 + rgb[..., 2] * 0.0722
+
+
+def white(alpha):
+    a = np.clip(alpha, 0, 1) * 255
+    return Image.fromarray(np.dstack([np.full(a.shape + (3,), 255, np.uint8), a.round().astype(np.uint8)]), "RGBA")
+
+
+def mono_sphere(sphere):
+    """The sphere in white on clear: the ground a veil (told from the sky by
+    its hue: red over blue), the pitch scale's marks and figures (light and
+    nearly grey) brighter."""
+    px = np.asarray(sphere).astype(np.float32) / 255
+    r, b = px[..., 0], px[..., 2]
+    ground = np.clip((r - b + 0.1) / 0.2, 0, 1)
+    sat = px.max(axis=2) - px.min(axis=2)
+    marks = np.clip((px.max(axis=2) - 0.72) / 0.12, 0, 1) * np.clip((0.3 - sat) / 0.12, 0, 1)
+    return white(np.maximum(ground * GROUND_VEIL, marks * MARKS))
+
+
+def mono_piece(img, share=1.0):
+    """A piece in white glass: its opacity its own, times the picture's light."""
+    a = np.asarray(img).astype(np.float32) / 255
+    return white(share * a[..., 3] * (GLASS_FLOOR + (1 - GLASS_FLOOR) * luminance(a[..., :3])))
+
+
+def build_mono(r, sphere, pieces):
+    if os.path.exists(OUT_MONO):
+        shutil.rmtree(OUT_MONO)
+    assets = os.path.join(OUT_MONO, "Assets")
+    os.makedirs(assets)
+    mono_sphere(sphere).save(os.path.join(assets, "sphere.png"), optimize=True)
+    for name, img in pieces.items():
+        mono_piece(img, BAR if name == "bar" else 1.0).save(os.path.join(assets, f"{name}.png"), optimize=True)
+    black = {"solid": "srgb:0.00000,0.00000,0.00000,1.00000"}
+    icon = {
+        "fill-specializations": [{"value": black}, {"appearance": "dark", "value": black}],
+        "groups": [
+            group("flight path", ["bird", "track"], "neutral", 0.5, translucency=TRANSLUCENCY),
+            group("aircraft symbol", ["square", "wingL", "wingR"], "neutral", 0.5, translucency=TRANSLUCENCY),
+            group("horizon", ["bar"], "neutral", 0.3, translucency=TRANSLUCENCY),
+            group("sphere", ["sphere"], "none", 0.5, glass=False),
+        ],
+        "supported-platforms": {"circles": ["watchOS"], "squares": "shared"},
+    }
+    with open(os.path.join(OUT_MONO, "icon.json"), "w") as f:
+        json.dump(icon, f, indent=2)
+        f.write("\n")
+    print("wrote", os.path.relpath(OUT_MONO, ROOT))
 
 
 def main():
@@ -146,15 +214,18 @@ def main():
         shutil.rmtree(OUT)
     assets = os.path.join(OUT, "Assets")
     os.makedirs(assets)
+    pieces = {}
 
     sphere = on_canvas(Image.open(os.path.join(SPLASH, "sphere.jpg")).convert("RGB"), r["sphere"])
     sphere.save(os.path.join(assets, "sphere.png"), optimize=True)
     darker(sphere).save(os.path.join(assets, "sphere-dark.png"), optimize=True)
     bar = Image.open(os.path.join(SPLASH, "bar.png")).convert("RGBA")
-    on_canvas(solid(bar), r["bar"]).save(os.path.join(assets, "bar.png"), optimize=True)
+    pieces["bar"] = on_canvas(solid(bar), r["bar"])
     picture = Image.open(os.path.join(ROOT, "assets/images/icon.png")).convert("RGB")
     for name, spec in OUTLINES.items():
-        cut(picture, spec).save(os.path.join(assets, f"{name}.png"), optimize=True)
+        pieces[name] = cut(picture, spec)
+    for name, img in pieces.items():
+        img.save(os.path.join(assets, f"{name}.png"), optimize=True)
 
     # The sky's and the ground's mean colours, the fill under the sphere
     # wherever a platform shows more of the square than the sphere covers.
@@ -191,6 +262,7 @@ def main():
         json.dump(icon, f, indent=2)
         f.write("\n")
     print("wrote", os.path.relpath(OUT, ROOT))
+    build_mono(r, sphere, pieces)
 
 
 if __name__ == "__main__":
