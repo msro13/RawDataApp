@@ -146,7 +146,11 @@ def group(name, layers, shadow, opacity, glass=True, translucency=None):
 # a faint white veil, the pitch scale and every piece white glass, each
 # pixel as opaque as the picture is light there (the gold rims bright, the
 # wings' black cores and the bird's ring see-through), and Icon Composer's
-# translucency on the glass. Not the app's icon: ios.icon keeps the colour one.
+# translucency on the glass. The same day the user made it the app's icon
+# (ios.icon), with the green bird and the blue track index in their own
+# colours, as the colour icon has them ("add the green bird symbol and the
+# blue track vertical line with the original colors").
+IN_COLOUR = ("bird", "track")
 OUT_MONO = os.path.join(ROOT, "assets/icon/AppIconMono.icon")
 GROUND_VEIL = 0.13  # the ground's white
 MARKS = 0.7  # the pitch scale's white
@@ -190,12 +194,16 @@ def build_mono(r, sphere, pieces):
     os.makedirs(assets)
     mono_sphere(sphere).save(os.path.join(assets, "sphere.png"), optimize=True)
     for name, img in pieces.items():
-        mono_piece(img, BAR if name == "bar" else 1.0).save(os.path.join(assets, f"{name}.png"), optimize=True)
+        if name in IN_COLOUR:
+            img.save(os.path.join(assets, f"{name}.png"), optimize=True)
+        else:
+            mono_piece(img, BAR if name == "bar" else 1.0).save(os.path.join(assets, f"{name}.png"), optimize=True)
     black = {"solid": "srgb:0.00000,0.00000,0.00000,1.00000"}
     icon = {
         "fill-specializations": [{"value": black}, {"appearance": "dark", "value": black}],
         "groups": [
-            group("flight path", ["bird", "track"], "neutral", 0.5, translucency=TRANSLUCENCY),
+            # In colour, solid: the flight path the one thing that is not white.
+            group("flight path", ["bird", "track"], "layer-color", 0.5),
             group("aircraft symbol", ["square", "wingL", "wingR"], "neutral", 0.5, translucency=TRANSLUCENCY),
             group("horizon", ["bar"], "neutral", 0.3, translucency=TRANSLUCENCY),
             group("sphere", ["sphere"], "none", 0.5, glass=False),
