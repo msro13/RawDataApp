@@ -43,11 +43,11 @@ Notes on the choices:
 - **Not collected:** Location (the `devices` table has location columns from the beta, but no app code sends them), Health and Fitness, Financial Info, Contacts, Browsing or Search History, Sensitive Info, Purchases, Audio Data (the microphone is never used; ElevenLabs receives only the fleet manager's text), Other Diagnostic Data, Advertising Data.
 - **IP addresses** that Clerk and Cloudflare log for security are not a separate type: they are not used to locate the user.
 - **Tracking:** No. There is no ad or analytics SDK and nothing is shared with data brokers, so the app does not need App Tracking Transparency.
+- **Consent for the AI** (guideline 5.1.2(i)): the interview's consent screen (`app/interview/consent.tsx`) asks before the first turn goes to Anthropic, naming what is shared; the voice asks separately at the first Listen before anything goes to ElevenLabs; both are withdrawn in Profile under Command interview, and the app sends nothing without them (`components/interview/api.ts`).
 
 ## Before the answers hold
 
 - Clerk must be on its **production** instance (the app still ships `pk_test_…`, see the plan's "App Store release" row).
-- App Review guideline 5.1.2(i) asks for the user's **explicit consent** before personal data goes to a third-party AI. The interview's start page has a notice only; an "I agree" step before the first turn is still to do.
 - **Guideline 1.2 (user-generated content):** the usernames on the public rankings are user content. The terms (`/terms`) set the rules and give an email to report a name, but there is no in-app report or block and no filter for offensive names. App Review may ask for one; a word filter in `usernameProblem` and a Report action on the Ranking would answer it.
 - The support address `support@flyairbus.app` puts "airbus" in a contact the listing shows. `runway35.com` already has Cloudflare Email Routing (only `me@` forwards today); a `support@runway35.com` rule would give a neutral address.
 

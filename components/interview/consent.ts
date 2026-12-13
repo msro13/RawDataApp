@@ -63,8 +63,9 @@ export const CONSENT_COPY = {
     "Every answer you type, and the interview so far",
     "The focus, length and aircraft you chose",
     "Your username, so the fleet manager can greet you",
+    "A random account number from our server, so Anthropic can detect misuse",
   ],
-  notShared: "Your email, photo, landings and anything else in the app are not shared.",
+  notShared: "Your name, email, photo, landings and anything else in the app are not shared.",
   where:
     "These go through our server to Anthropic, whose AI, Claude, writes each reply. Our server keeps only how many turns you used each day; the interviews themselves are kept on this device.",
   voiceTitle: "Read the fleet manager's messages aloud",
