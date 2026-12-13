@@ -1,12 +1,14 @@
 # Flight game sounds
 
 - **Voices** (`v_*.wav`: height callouts, RETARD, the alerts, the TCAS, the EGPWS and the stall warning, its cricket synthesised by `voices.py`).
-  Generated with [ElevenLabs](https://elevenlabs.io) (elevenlabs.io), the
-  library voice The Curator, model `eleven_v4`, on 7 Dec 2026 (GLIDE SLOPE on
-  8 Dec 2026), on the
-  account's free plan. ElevenLabs' free plan requires this credit and grants
-  no commercial licence; a commercial release needs the takes generated again
-  on a paid plan. The takes are kept in `scripts/sound/recordings/voices/`;
+  Generated with [ElevenLabs](https://elevenlabs.io), the library voice The
+  Curator, model `eleven_v4`, on 13 Dec 2026, on the account's paid Starter
+  plan, whose commercial licence covers audio made while the plan is active
+  (it stays licensed if the plan later ends). Each phrase's take was chosen
+  of two by its likeness to the take of 7 Dec 2026 that the owner auditioned.
+  These replace the takes of 7 and 8 Dec 2026, which were made on the free
+  plan (no commercial licence, credit required) and are no longer in the app.
+  The takes are kept in `scripts/sound/recordings/voices/`;
   `scripts/sound/voices.py --from` tightens their pauses and tempo, then
   trims, filters and level-matches them like a cockpit loudspeaker. Until
   7 Dec 2026 the voices came from [Piper](https://github.com/OHF-Voice/piper1-gpl)
