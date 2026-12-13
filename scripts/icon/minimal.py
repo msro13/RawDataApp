@@ -2,18 +2,21 @@
 #
 # 13 Dec 2026, the user, with a reference picture (two soft black slabs on
 # white, a laptop): "can you make it more modern, classy and minimalistic
-# like this one"; then, the same day, with a sketch drawn over it: "Try to
-# make it something more along this line". As the sketch has it, on a white
-# field:
-# - the aircraft symbol (the two L wings and the centre square), black with
-#   a yellow rim, as the PFD draws it;
+# like this one"; then, the same day, sketches drawn over it: "Try to make it
+# something more along this line", and "I added some colorful elements but
+# still keeping the white clean minimalistic style". As the sketches have
+# it, on a white field, the attitude sphere in a few strokes:
+# - the sky, a blue band across the top, and under it the blue track index
+#   coming down to the bird's tail;
 # - the bird (the flight path vector), green, above the right wing;
-# - the blue track index, a vertical line coming down to the bird's tail;
-# - a fine grey horizon line through the wings' bars.
-# Nothing is shaded here: the layers are flat vectors and Icon Composer's
-# glass gives them the soft shadow and the edge's sheen. In the dark
-# appearance the field goes black: the symbol is its yellow rim, as on the
-# PFD.
+# - the aircraft symbol (the two L wings and the centre square), black with
+#   a yellow rim, as the PFD draws it, on a fine grey horizon line;
+# - the ground, a brown line along the foot.
+# The sky and the ground are the colours of the user's picture (its sky's
+# blue at the top, its ground's brown at the foot). Nothing is shaded here:
+# the layers are flat vectors and Icon Composer's glass gives them the soft
+# shadow and the edge's sheen. In the dark appearance the field goes black:
+# the symbol is its yellow rim, as on the PFD.
 #
 # Writes assets/icon/AppIconMinimal.icon (icon.json and Assets/*.svg).
 #
@@ -27,7 +30,7 @@ OUT = os.path.join(ROOT, "assets/icon/AppIconMinimal.icon")
 N = 1024
 
 # The drawing, in its own units: x from the symbol's middle, y down from the
-# wings' bars' top. It is scaled and centred onto the canvas (FIT).
+# wings' bars' top. It is scaled and centred onto the canvas (fit).
 #
 # The aircraft symbol: each wing an L, its arm dropping on the inside; the
 # square in the middle, on the bars' level.
@@ -42,33 +45,50 @@ RIM = 15  # the yellow rim, inside the outline
 LEVEL = BAR / 2  # the horizon, and the square's middle
 
 # The bird, as the sketch places it: over the right wing's middle, clear of
-# it; its tail up, under the track index.
-BIRD_X = 250
+# it, its right tip level with the wing's end; its tail up, under the track
+# index.
+BIRD_X = 240
 BIRD_Y = -105
 RING = 60  # the ring's outer radius
 HOLE = 31  # its inner radius
 STROKE = 30  # the wings' and the tail's thickness
-SPAN = 170  # a wing's tip, from the ring's middle
+SPAN = 160  # a wing's tip, from the ring's middle
 TAIL = 60  # the tail, above the ring
-# The track index: a line as thick as the bird's, on its axis, stopping just
-# short of its tail.
-TRACK_TOP = -390
-TRACK_GAP = 22
 
-# Where the drawing goes: its box scaled to fit FIT_W by FIT_H and centred
-# on (MID, FIT_Y), a little above the middle as the heavy wings sit low.
-FIT_W = 780
-FIT_H = 640
+# The sky: a band as wide as the symbol and as thick as its bars, its
+# corners the wings'. Under it the track index, on the bird's axis, as thick
+# as the bird's strokes, rounded, the same short gap above it and below it:
+# drawn on to the band (as the sketch has them, touching) the two read as a
+# speech bubble.
+SKY_H = BAR
+INDEX = 100  # the index's length
+INDEX_GAP = 22  # between it and the band, and it and the tail's tip
+INDEX_FOOT = BIRD_Y - RING - TAIL - INDEX_GAP
+INDEX_TOP = INDEX_FOOT - INDEX
+SKY_BOTTOM = INDEX_TOP - INDEX_GAP
+SKY_TOP = SKY_BOTTOM - SKY_H
+
+# The ground: a line along the foot, as wide as the symbol, rounded.
+GROUND_Y = 351  # its middle, below the arms' foot as the sketch has it
+GROUND_H = 40
+
+# Where the drawing goes: scaled to fit FIT_W by FIT_H, the symbol's middle
+# on the canvas's, the drawing's box centred on FIT_Y.
+FIT_W = 760
+FIT_H = 770
 MID = 512
-FIT_Y = 492
+FIT_Y = 512
 HORIZON = 10  # the horizon line's thickness, in canvas points
 HORIZON_END = 76  # its ends, from the canvas's edges
 
-# Colours: the PFD's, a little deeper so that they hold on white.
+# Colours: the sky's and the ground's those of the user's picture (its sky
+# at the top, its ground at the foot); the PFD's green and yellow a little
+# deeper so that they hold on white.
 BLACK_HEX = "#000000"
 YELLOW_HEX = "#FFC21A"
 GREEN_HEX = "#2FC24C"
-BLUE_HEX = "#1A9BEF"
+SKY_HEX = "#1A9BEE"
+GROUND_HEX = "#9E501D"
 WHITE = "srgb:1.00000,1.00000,1.00000,1.00000"
 BLACK = "srgb:0.00000,0.00000,0.00000,1.00000"
 LINE_LIGHT = "srgb:0.80000,0.80000,0.81000,1.00000"  # the horizon, on white
@@ -139,21 +159,34 @@ def bird():
     return ring + wings + tail
 
 
-def track():
-    bottom = BIRD_Y - RING - TAIL - TRACK_GAP
+def sky():
+    """The band and, under it, the track index."""
+    c = STROKE / 2
+    band = (
+        f'<rect x="{-WING_OUT}" y="{n(SKY_TOP)}" width="{2 * WING_OUT}" height="{n(SKY_H)}" '
+        f'rx="{RADIUS}" fill="{SKY_HEX}"/>'
+    )
+    index = (
+        f'<rect x="{n(BIRD_X - c)}" y="{n(INDEX_TOP)}" width="{STROKE}" height="{n(INDEX)}" '
+        f'rx="{n(c)}" fill="{SKY_HEX}"/>'
+    )
+    return band + index
+
+
+def ground():
     return (
-        f'<rect x="{n(BIRD_X - STROKE / 2)}" y="{TRACK_TOP}" width="{STROKE}" height="{n(bottom - TRACK_TOP)}" '
-        f'rx="{n(STROKE / 2)}" fill="{BLUE_HEX}"/>'
+        f'<rect x="{-WING_OUT}" y="{n(GROUND_Y - GROUND_H / 2)}" width="{2 * WING_OUT}" height="{GROUND_H}" '
+        f'rx="{n(GROUND_H / 2)}" fill="{GROUND_HEX}"/>'
     )
 
 
 def fit():
-    """The drawing's scale and offset onto the canvas."""
-    left = -WING_OUT
-    right = max(WING_OUT, BIRD_X + SPAN)
-    top, bottom = TRACK_TOP, ARM
-    s = min(FIT_W / (right - left), FIT_H / (bottom - top))
-    return s, MID - s * (left + right) / 2, FIT_Y - s * (top + bottom) / 2
+    """The drawing's scale and offset onto the canvas: the symbol's middle on
+    the canvas's, the drawing's box centred on FIT_Y."""
+    half = max(WING_OUT, BIRD_X + SPAN)
+    top, bottom = SKY_TOP, GROUND_Y + GROUND_H / 2
+    s = min(FIT_W / 2 / half, FIT_H / (bottom - top))
+    return s, MID, FIT_Y - s * (top + bottom) / 2
 
 
 def svg(body, placed=True):
@@ -168,15 +201,26 @@ def layers():
     level = ty + s * LEVEL
     return {
         "bird": svg(bird()),
-        "track": svg(track()),
+        "sky": svg(sky()),
         "core": svg(symbol(RIM, BLACK_HEX)),
         "rim": svg(symbol(0, YELLOW_HEX)),
+        "ground": svg(ground()),
         "horizon": svg(
             f'<rect x="{HORIZON_END}" y="{n(level - HORIZON / 2)}" width="{N - 2 * HORIZON_END}" '
             f'height="{HORIZON}" rx="{n(HORIZON / 2)}" fill="#000"/>',
             placed=False,
         ),
     }
+
+
+# The horizon's grey, on white and on black; every other layer keeps its own
+# colour (no fill).
+FILLS = {
+    "horizon": [
+        {"value": {"solid": LINE_LIGHT}},
+        {"appearance": "dark", "value": {"solid": LINE_DARK}},
+    ],
+}
 
 
 def main():
@@ -188,11 +232,11 @@ def main():
         with open(os.path.join(assets, f"{name}.svg"), "w") as f:
             f.write(body)
 
-    def group(name, layer_names, shadow, opacity, fill=None):
+    def group(name, layer_names, shadow, opacity):
         def layer(l):
             out = {"glass": True, "image-name": f"{l}.svg", "name": l}
-            if fill:
-                out["fill-specializations"] = fill
+            if l in FILLS:
+                out["fill-specializations"] = FILLS[l]
             return out
 
         return {
@@ -208,21 +252,12 @@ def main():
             {"value": {"solid": WHITE}},
             {"appearance": "dark", "value": {"solid": BLACK}},
         ],
-        # Front to back, as Icon Composer lists them. The layers keep their
-        # own colours (no fill), but for the horizon's grey.
+        # Front to back, as Icon Composer lists them; three groups (it takes
+        # four at most). The coloured ones cast shadows of their own colour.
         "groups": [
-            group("flight path", ["bird", "track"], "layer-color", 0.5),
+            group("sky and flight path", ["bird", "sky"], "layer-color", 0.5),
             group("aircraft symbol", ["core", "rim"], "neutral", 0.5),
-            group(
-                "horizon",
-                ["horizon"],
-                "neutral",
-                0.2,
-                fill=[
-                    {"value": {"solid": LINE_LIGHT}},
-                    {"appearance": "dark", "value": {"solid": LINE_DARK}},
-                ],
-            ),
+            group("ground", ["ground", "horizon"], "layer-color", 0.35),
         ],
         "supported-platforms": {"circles": ["watchOS"], "squares": "shared"},
     }
