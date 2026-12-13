@@ -11,14 +11,21 @@ import { landingHistoryStore } from "@/components/flightgame/landing/historyStor
 import { failureHistoryStore } from "@/components/flightgame/failures/historyStore";
 import type { SetupChoices } from "@/components/flightgame/setup/choices";
 import { savedChoices } from "@/components/flightgame/setup/saved";
+import { dailyConditions } from "@/components/flightgame/landing/games";
 import ApproachCard from "@/components/home/ApproachCard";
+import CareerCard from "@/components/home/CareerCard";
 import ChallengeCard from "@/components/home/ChallengeCard";
 import ChallengePeek from "@/components/home/ChallengePeek";
 import { homeLayout } from "@/components/home/columns";
+import ProgressLine from "@/components/home/ProgressLine";
+import { homeCurrency, resetText, todayStatus } from "@/components/home/today";
 import { interviewStore } from "@/components/interview/historyStore";
 import { tileLine } from "@/components/interview/interview";
 import DetentSheet from "@/components/home/DetentSheet";
-import { bestRanked, challengeFigures } from "@/components/ranking/ranking";
+import { levelRoute } from "@/components/progress/career";
+import { useProgress } from "@/components/progress/useProgress";
+import { dailyBest, dailyStandingStore, refreshDailyStanding, todaysStanding } from "@/components/ranking/daily";
+import { bestRanked, challengeFigures, formatG } from "@/components/ranking/ranking";
 import { refreshStanding, standingStore } from "@/components/ranking/standing";
 import { QUIZ_LENGTH } from "@/components/tasksharing/deck";
 import { pct } from "@/components/tasksharing/history";
@@ -26,9 +33,14 @@ import { useHistory } from "@/components/tasksharing/stores";
 import { Card, Row, SectionLabel, Tile, Tiles } from "@/components/tester/Cards";
 import CircleButton from "@/components/tester/CircleButton";
 import { initialsOf } from "@/components/tester/CircleButton.types";
-import { seatLine } from "@/components/tester/profile";
+import { setSignInOffer, signInLead, signInOfferDue } from "@/components/tester/firstFlight";
 import { usePilotPhoto } from "@/components/tester/photoStore";
 import { useTesterProfile } from "@/components/tester/store";
+import { LEVELS } from "@/data/career";
+import { msToNextDay, utcDay } from "@/sim/game/daily";
+
+// The onboarding's first flight (`start=first`): the Career's first level.
+const FIRST_LEVEL = LEVELS[0].id;
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -46,6 +58,11 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
 // line with its Fly button (28 Nov 2026, the user). On an iPad the
 // Challenge and the approach side by side (8 Dec 2026, the user;
 // components/home/columns.ts).
+// Since 13 Dec 2026 (the plan's "Fun and progression" row, Phase 2): the
+// greeting's second line the pilot's rank and run of days (ProgressLine),
+// the Challenge card with the Daily Challenge's Today row, then the Career
+// (CareerCard), the approach after them; on an iPad the Challenge and the
+// Career side by side, the approach under them.
 export default function HomeTab() {
   const router = useRouter();
   const profile = useTesterProfile();
@@ -74,8 +91,25 @@ export default function HomeTab() {
   useFocusEffect(
     useCallback(() => {
       refreshStanding({ userId, getToken: () => getToken.current() }).catch(() => {});
+      refreshDailyStanding({ userId, getToken: () => getToken.current() }).catch(() => {});
     }, [userId]),
   );
+  const progress = useProgress();
+  // The Daily Challenge's row: the day and its reset read again as Home
+  // comes into view.
+  const [now, setNow] = useState(() => new Date());
+  useFocusEffect(useCallback(() => setNow(new Date()), []));
+  const day = utcDay(now);
+  const dailyStanding = todaysStanding(dailyStandingStore.use(), userId, now);
+  const today = {
+    conditions: dailyConditions(day),
+    status: todayStatus({
+      place: dailyStanding ? { position: dailyStanding.me.position, total: dailyStanding.total } : null,
+      bestG: dailyBest(landingHistory, day)?.rankingG ?? null,
+    }),
+    reset: resetText(msToNextDay(now)),
+    onFly: () => router.push({ pathname: "/flightgame/play", params: { mode: "daily" } }),
+  };
   const debriefs = failureHistoryStore.use() ?? [];
   const interviews = interviewStore.use() ?? [];
   const [saved, setSaved] = useState<SetupChoices | null>(null);
@@ -94,13 +128,40 @@ export default function HomeTab() {
   const window = useWindowDimensions();
   const layout = homeLayout(Platform.OS, window.width, window.height, ipad === "1");
   const two = layout.columns === 2;
-  const challenge = <ChallengeCard figures={figures} onFly={flyChallenge} onRanking={() => router.push("/ranking")} fill={two} />;
-  const approach = <ApproachCard saved={saved} last={last} onSetup={() => router.push("/setup")} fill={two} />;
+  const challenge = (
+    <ChallengeCard figures={figures} onFly={flyChallenge} onRanking={() => router.push("/ranking")} fill={two} today={today} />
+  );
+  const nextLevel = progress.career.next;
+  const career = (
+    <CareerCard
+      career={progress.career}
+      onContinue={() => nextLevel && router.push(levelRoute(nextLevel.level))}
+      onLevels={() => router.push("/career")}
+      fill={two}
+    />
+  );
+  const approach = <ApproachCard saved={saved} last={last} onSetup={() => router.push("/setup")} />;
   useEffect(() => {
-    if (start !== "challenge") return;
+    if (start !== "challenge" && start !== "first") return;
     router.setParams({ start: undefined });
-    router.push({ pathname: "/flightgame/play", params: { mode: "landing" } });
+    router.push(
+      start === "first" ? { pathname: "/flightgame/play", params: { mode: "career", level: FIRST_LEVEL } } : { pathname: "/flightgame/play", params: { mode: "landing" } }
+    );
   }, [start, router]);
+  // Back from the first landing: the sign-in offered once, its figure on it.
+  const signedIn = account.signedIn;
+  const landed = landingHistoryStore.use()?.length ?? 0;
+  useFocusEffect(
+    useCallback(() => {
+      if (signedIn || !signInOfferDue(landed)) return;
+      setSignInOffer(null);
+      const lastG = landingHistoryStore.get()?.at(-1)?.td?.g ?? null;
+      router.push({
+        pathname: "/account",
+        params: { title: "Join the ranking", lead: signInLead(lastG === null ? null : formatG(lastG)) },
+      });
+    }, [signedIn, landed, router])
+  );
 
   return (
     <DetentSheet
@@ -114,7 +175,7 @@ export default function HomeTab() {
         profile ? (
           <View style={styles.hello}>
             <Text style={styles.name}>Hi, {profile.username}</Text>
-            <Text style={styles.seat}>{[seatLine(profile), "Beta tester"].filter(Boolean).join(" · ")}</Text>
+            <ProgressLine rank={progress.rank} run={homeCurrency(progress.currency)} onPress={() => router.push("/profile")} />
           </View>
         ) : null
       }
@@ -122,13 +183,17 @@ export default function HomeTab() {
       maxWidth={layout.maxWidth}
     >
       {two ? (
-        <View style={styles.pair}>
-          {challenge}
+        <>
+          <View style={styles.pair}>
+            {challenge}
+            {career}
+          </View>
           {approach}
-        </View>
+        </>
       ) : (
         <>
           {challenge}
+          {career}
           {approach}
         </>
       )}
@@ -214,9 +279,5 @@ const styles = StyleSheet.create({
     fontSize: 22,
     fontWeight: "700",
     letterSpacing: -0.3,
-  },
-  seat: {
-    color: HOME.text2,
-    fontSize: 15,
   },
 });

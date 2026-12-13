@@ -39,7 +39,7 @@ const messageOf = (e: unknown) =>
   isClerkAPIResponseError(e) ? (e.errors[0]?.longMessage ?? e.errors[0]?.message ?? "Something went wrong") : (e as Error)?.message ?? "Something went wrong";
 const cancelled = (e: unknown) => (e as { code?: string })?.code === "ERR_REQUEST_CANCELED";
 
-export default function AccountSheet({ onDone, skipLabel, currentName }: AccountSheetProps) {
+export default function AccountSheet({ onDone, skipLabel, currentName, title, lead }: AccountSheetProps) {
   const { getToken } = useAuth();
   const clerk = useClerk();
   const { startAppleAuthenticationFlow } = useSignInWithApple();
@@ -147,8 +147,8 @@ export default function AccountSheet({ onDone, skipLabel, currentName }: Account
   return (
     <View style={styles.root}>
       {/* The ranking is the reason to sign in (28 Nov 2026, the user: the Challenge first). */}
-      <Text style={styles.big}>Join the ranking</Text>
-      <Text style={styles.lead}>Put your softest Challenge on the board, and keep your results on any iPhone or iPad.</Text>
+      <Text style={styles.big}>{title ?? "Join the ranking"}</Text>
+      <Text style={styles.lead}>{lead ?? "Put your softest Challenge on the board, and keep your results on any iPhone or iPad."}</Text>
 
       <View style={styles.space} />
       <View style={styles.buttons}>

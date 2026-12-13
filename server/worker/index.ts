@@ -19,6 +19,7 @@ import { handleAuth, type AuthConfig } from "../auth/handlers";
 import { fromD1, type D1Like } from "../db";
 import { handleInterview } from "../interview/handlers";
 import { handleRanking } from "../ranking/handlers";
+import { handleDaily } from "../ranking/daily";
 
 export type Env = {
   DB: D1Like;
@@ -72,6 +73,7 @@ export default {
     };
     return (
       (await handleRanking(request, db, cfg)) ??
+      (await handleDaily(request, db, cfg)) ??
       (await handleInterview(request, db, interview)) ??
       (await handleAuth(request, db, cfg)) ??
       json(404, { error: "not_found" })

@@ -26,8 +26,8 @@ export const RANKING_LIMIT = 100;
 export const G_X100_MIN = 100;
 export const G_X100_MAX = 400;
 // The app's username rule (components/tester/profile.ts).
-const NAME = /^[A-Za-z0-9._-]{3,20}$/;
-const CLIENT_ID = /^[A-Za-z0-9_-]{1,64}$/;
+export const NAME = /^[A-Za-z0-9._-]{3,20}$/;
+export const CLIENT_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 export type RankingEntry = {
   position: number; // 1 = the softest
@@ -39,7 +39,7 @@ export type RankingEntry = {
 };
 export type RankingBoard = { entries: RankingEntry[]; total: number; me: RankingEntry | null };
 
-type Row = {
+export type Row = {
   account_id: string;
   display_name: string;
   g_x100: number;
@@ -47,9 +47,9 @@ type Row = {
   landed_at: string;
   achieved_at: string;
 };
-const COLUMNS = "account_id, display_name, g_x100, score, landed_at, achieved_at";
+export const COLUMNS = "account_id, display_name, g_x100, score, landed_at, achieved_at";
 
-const entryOf = (r: Row, position: number, meId: string | null): RankingEntry => ({
+export const entryOf = (r: Row, position: number, meId: string | null): RankingEntry => ({
   position,
   name: r.display_name,
   g: r.g_x100 / 100,
@@ -68,7 +68,7 @@ async function positionOf(db: Db, r: Row): Promise<number> {
   return (ahead?.n ?? 0) + 1;
 }
 
-async function accountIdOf(db: Db, clerkUserId: string): Promise<string | null> {
+export async function accountIdOf(db: Db, clerkUserId: string): Promise<string | null> {
   const a = await db.first<{ id: string }>("SELECT id FROM accounts WHERE clerk_user_id = ?", [clerkUserId]);
   return a?.id ?? null;
 }
@@ -94,20 +94,20 @@ async function board(request: Request, db: Db, cfg: AuthConfig): Promise<Respons
   return json(200, body, { "access-control-allow-origin": "*" });
 }
 
-function gOf(v: unknown): number {
+export function gOf(v: unknown): number {
   if (typeof v !== "number" || !Number.isFinite(v)) throw new BadRequest("g must be a number");
   const x100 = Math.round(v * 100);
   if (x100 < G_X100_MIN || x100 > G_X100_MAX) throw new BadRequest(`g must be between ${G_X100_MIN / 100} and ${G_X100_MAX / 100}`);
   return x100;
 }
 
-function scoreOf(v: unknown): number | null {
+export function scoreOf(v: unknown): number | null {
   if (v === undefined || v === null) return null;
   if (typeof v !== "number" || !Number.isInteger(v) || v < 0 || v > 100) throw new BadRequest("score must be a whole number from 0 to 100");
   return v;
 }
 
-function landedAtOf(v: unknown, now: Date): string {
+export function landedAtOf(v: unknown, now: Date): string {
   const t = new Date(text(v, "landedAt", 40, true));
   if (Number.isNaN(t.getTime())) throw new BadRequest("landedAt must be an ISO time");
   // Not in the future, whatever the phone's clock says.

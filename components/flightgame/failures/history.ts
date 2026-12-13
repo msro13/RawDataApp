@@ -14,6 +14,7 @@ export type FailureEntry = {
   id: string;
   at: string; // ISO time of the debrief
   mode: FailureMode;
+  level?: string; // a Career level flown as this drill (data/career.ts)
   title: string; // "WINDSHEAR"
   detail: string; // "Drill" or the approach's setup
   report: FailureReport;
@@ -63,6 +64,7 @@ function parseEntry(o: unknown): FailureEntry | null {
     id: e.id,
     at: e.at,
     mode: e.mode === "surprise" ? "surprise" : "drill",
+    ...(isText(e.level) ? { level: e.level } : {}),
     title: isText(e.title) ? e.title : report.title,
     detail: isText(e.detail) ? e.detail : "",
     report,

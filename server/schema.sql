@@ -109,6 +109,26 @@ CREATE TABLE IF NOT EXISTS challenge_ranking (
 );
 CREATE INDEX IF NOT EXISTS challenge_ranking_order ON challenge_ranking (g_x100, achieved_at);
 
+-- The Daily Challenge's ranking (13 Dec 2026, server/ranking/daily.ts):
+-- the same landing for every pilot each day (UTC), each pilot's best of the
+-- day ranked as the Challenge's. One row per day and account, kept only
+-- while it is beaten; a best is taken for today or yesterday. Deleting the
+-- account deletes them.
+CREATE TABLE IF NOT EXISTS daily_ranking (
+  day TEXT NOT NULL,                  -- YYYY-MM-DD, UTC
+  account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  display_name TEXT NOT NULL,
+  g_x100 INTEGER NOT NULL,
+  score INTEGER,
+  landed_at TEXT NOT NULL,
+  client_id TEXT NOT NULL,
+  app_version TEXT,
+  achieved_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (day, account_id)
+);
+CREATE INDEX IF NOT EXISTS daily_ranking_order ON daily_ranking (day, g_x100, achieved_at);
+
 -- The command upgrade interview (10 Dec 2026, the user: an AI fleet
 -- manager, server/interview): no transcript is kept, only each signed-in
 -- pilot's turns and tokens per day (UTC), for the daily limit and the bill.

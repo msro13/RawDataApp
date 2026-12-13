@@ -11,6 +11,7 @@ import { drawsTabPill, TAB_BAR_ROOM, tabPillRoom } from "../tabs/pill";
 import { backdropFrame, PICTURE, THRESHOLD } from "../home/backdrop";
 import { DETENTS, detentTops, OPENS, rubberBand, snapIndex } from "../home/detents";
 import { glideslopeFt, INTERCEPT_NM, PAD, profileFt, profileView, RANGE_NM } from "../home/profileView";
+import { FIRST_LANDING, homeCurrency, resetText, todayStatus } from "../home/today";
 import { gameStartPlan } from "../../sim/headless/scenarios";
 
 const W = 353;
@@ -244,5 +245,29 @@ describe("The floating tab bar", () => {
 
   it("leaves the pages' room under their last card", () => {
     for (const inset of [0, 20]) assert.ok(tabPillRoom(inset) + 12 <= inset + TAB_BAR_ROOM, `${inset}`);
+  });
+});
+
+describe("Home's Today row and progress line (today.ts)", () => {
+  it("says the time to the next Daily Challenge in hours, then minutes", () => {
+    assert.equal(resetText(6.5 * 3_600_000), "6 h");
+    assert.equal(resetText(40 * 60_000 + 5_000), "40 min");
+    assert.equal(resetText(20_000), "under a minute");
+  });
+
+  it("puts the place on today's board first, then the day's best, then not flown", () => {
+    assert.equal(todayStatus({ place: { position: 12, total: 48 }, bestG: 1.12 }), "12th of 48 today");
+    assert.equal(todayStatus({ place: null, bestG: 1.124 }), "Your best today 1.12 g");
+    assert.equal(todayStatus({ place: null, bestG: null }), "Not flown today");
+  });
+
+  it("asks for today's flight while the run is still open", () => {
+    assert.equal(homeCurrency({ days: 0, today: false }), "Fly today");
+    assert.equal(homeCurrency({ days: 1, today: true }), "1 day");
+    assert.equal(homeCurrency({ days: 5, today: false }), "5 days · fly today");
+  });
+
+  it("promises a new pilot a short first landing", () => {
+    assert.match(FIRST_LANDING, /35 seconds/);
   });
 });
