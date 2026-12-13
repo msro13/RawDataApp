@@ -26,10 +26,12 @@ export type SentMark = { userId: string; landingId: string; name: string };
 export const formatG = (g: number) => `${g.toFixed(2)} g`;
 
 // The softest Challenge that counts; of two as soft, the earlier.
-export function bestRanked(history: LandingEntry[]): (LandingEntry & { rankingG: number }) | null {
+// The softest ranked landing of a kind: the Challenge's (the world
+// ranking), or the Daily Challenge's (give it one day's landings).
+export function bestRanked(history: readonly LandingEntry[], kind: "challenge" | "daily" = "challenge"): (LandingEntry & { rankingG: number }) | null {
   let best: (LandingEntry & { rankingG: number }) | null = null;
   for (const e of history) {
-    if (e.kind !== "challenge" || typeof e.rankingG !== "number") continue;
+    if (e.kind !== kind || typeof e.rankingG !== "number") continue;
     if (best === null || e.rankingG < best.rankingG) best = e as LandingEntry & { rankingG: number };
   }
   return best;
@@ -104,10 +106,12 @@ export const NEW_BEST = "New best!";
 
 // The report's line under the grade: new best, the best before, or the
 // first Challenge. `g` is this landing's figure, null when it does not count.
-export function challengeSubtitle(a: { g: number | null; bestBefore: number | null; first: boolean }): string {
-  if (a.first) return "Your first Challenge";
+// The Daily Challenge's (13 Dec 2026) the same, its best the day's.
+export function challengeSubtitle(a: { g: number | null; bestBefore: number | null; first: boolean; kind?: "challenge" | "daily" }): string {
+  const daily = a.kind === "daily";
+  if (a.first) return daily ? "Your first landing today" : "Your first Challenge";
   if (a.g !== null && (a.bestBefore === null || a.g < a.bestBefore)) return NEW_BEST;
-  return a.bestBefore === null ? "" : `Your best ${formatG(a.bestBefore)}`;
+  return a.bestBefore === null ? "" : `Your best ${daily ? "today " : ""}${formatG(a.bestBefore)}`;
 }
 
 // The report's ranking line: why it does not count, or where it stands:

@@ -13,15 +13,18 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeOut, ZoomIn } from "react-native-reanimated";
 
 import ReplayBubble from "@/components/flightgame/replay/ReplayBubble";
-import { HOME, INK, LIGHT, SPACING, VERDICT_TINT } from "@/components/flightgame/theme";
+import { HOME, INK, LIGHT, SPACING, UI, VERDICT_TINT } from "@/components/flightgame/theme";
 import { Dot, PillButton } from "@/components/ui/Ink";
 import { gradient } from "@/components/ui/gradient";
 import { touchdownWord } from "@/components/flightgame/feel";
 import type { Stamp } from "@/sim/game/challengeFlow";
+
+import type { FlareCue } from "./cue";
 import type { ReportItem, Verdict } from "@/sim/game/score";
 
 const BADGE = 150;
 const STAMP_H = 112;
+const CUE_H = 64;
 // "info": shown, not judged (a memory item that does not apply).
 const VERDICT_COLOUR: Record<Verdict, string> = VERDICT_TINT;
 
@@ -61,6 +64,24 @@ export function TouchdownStamp({ stamp, centreY }: { stamp: Stamp; centreY?: num
       >
         <Text style={styles.stampWord}>{touchdownWord(stamp)}</Text>
         {!stamp.crashed && <Text style={styles.stampG}>{stamp.g.toFixed(2)} g</Text>}
+      </Animated.View>
+    </View>
+  );
+}
+
+// The flare cue (cue.ts), Base training's only help: FLARE, then RETARD,
+// a word over the windshield where the stamp comes, never on the PFD.
+export function FlareCueChip({ cue, centreY }: { cue: Exclude<FlareCue, null>; centreY?: number }) {
+  return (
+    <View pointerEvents="none" style={[styles.fill, centreY !== undefined && { justifyContent: "flex-start" }]}>
+      <Animated.View
+        key={cue}
+        entering={ZoomIn.duration(160)}
+        exiting={FadeOut.duration(150)}
+        style={[styles.cue, centreY !== undefined && { marginTop: Math.max(0, centreY - CUE_H / 2) }]}
+        accessibilityLiveRegion="assertive"
+      >
+        <Text style={styles.cueText}>{cue}</Text>
       </Animated.View>
     </View>
   );
@@ -167,12 +188,14 @@ const HOW_TO_LAND: { title: string; text: string }[] = [
   { title: "Touch down softly", text: "In the touchdown zone, on the centreline. The softest touchdown, the lowest g, tops the ranking." },
 ];
 
-export function HowToLand({ onStart }: { onStart: () => void }) {
+// `kicker` and `sunset`: a Career level's card says its own name, without
+// the Challenge's light (theme.ts's rule over INK).
+export function HowToLand({ onStart, kicker = "The Challenge", sunset = true }: { onStart: () => void; kicker?: string; sunset?: boolean }) {
   return (
     <View style={[styles.fill, styles.dim]}>
-      <View style={[styles.card, gradient(LIGHT.sunset)]} accessibilityViewIsModal>
+      <View style={[styles.card, sunset && gradient(LIGHT.sunset)]} accessibilityViewIsModal>
         <ScrollView style={styles.scroll} contentContainerStyle={styles.cardBody} bounces={false}>
-          <Text style={[styles.kicker, styles.sunlit]}>The Challenge</Text>
+          <Text style={[styles.kicker, sunset && styles.sunlit]}>{kicker}</Text>
           <Text style={styles.howTitle}>How to land</Text>
           <View style={styles.steps}>
             {HOW_TO_LAND.map((s, k) => (
@@ -222,7 +245,7 @@ const styles = StyleSheet.create({
     width: 150,
     height: 150,
     borderRadius: 75,
-    backgroundColor: "rgba(0, 0, 0, 0.6)",
+    backgroundColor: UI.barGlass, // over the windshield's sky
     borderWidth: 2,
     borderColor: HOME.glassEdge,
     alignItems: "center",
@@ -233,11 +256,27 @@ const styles = StyleSheet.create({
     minWidth: 200,
     paddingHorizontal: 28,
     borderRadius: STAMP_H / 2,
-    backgroundColor: "rgba(0, 0, 0, 0.6)",
+    backgroundColor: UI.barGlass,
     borderWidth: 2,
     borderColor: HOME.glassEdge,
     alignItems: "center",
     justifyContent: "center",
+  },
+  cue: {
+    height: CUE_H,
+    paddingHorizontal: 26,
+    borderRadius: CUE_H / 2,
+    backgroundColor: UI.barGlass,
+    borderWidth: 2,
+    borderColor: HOME.text,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  cueText: {
+    color: HOME.text,
+    fontSize: 30,
+    fontWeight: "800",
+    letterSpacing: 3,
   },
   stampWord: {
     color: HOME.sunlit,

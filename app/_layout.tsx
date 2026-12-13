@@ -52,6 +52,8 @@ export default function RootLayout() {
         <Stack.Screen name="setup" options={{ presentation: "modal", statusBarStyle: "light" }} />
         <Stack.Screen name="profile" options={{ presentation: "modal", statusBarStyle: "light" }} />
         <Stack.Screen name="ranking" options={{ presentation: "modal", statusBarStyle: "light" }} />
+        {/* The Career's ladder of levels, from Home's Career card (13 Dec 2026). */}
+        <Stack.Screen name="career" options={{ presentation: "modal", statusBarStyle: "light" }} />
         <Stack.Screen name="memoryitems" options={{ presentation: "modal", statusBarStyle: "light" }} />
         {/* The memory items as flashcards, from Memory items (8 Dec 2026). */}
         <Stack.Screen name="flashcards" options={{ presentation: "modal", statusBarStyle: "light" }} />

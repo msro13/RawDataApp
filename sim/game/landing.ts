@@ -22,7 +22,7 @@ import { MS_TO_KT, PHYS, R2D } from "../units";
 import { tasToCas } from "../world/atmosphere";
 import { groundElevAt, runwayFrame, type RunwayILS } from "../world/ils";
 import { GAME_ILS } from "../world/runways";
-import { CALM } from "../world/wind";
+import { CALM, type WindSetting } from "../world/wind";
 import { beyond, gradeOf, scoreOf, signed, sinkItem, verdict, type ReportItem } from "./score";
 
 // 1.142 NM out the radio altimeter reads 400 ft (the CG is 11 ft higher).
@@ -31,16 +31,21 @@ export const LANDING_START_RA_FT = 400;
 export const LANDING_GAME: GameStart = { distNm: 1.142, angleDeg: 0, side: "R", wind: CALM };
 export const REPORT_AFTER_S = 8; // after the touchdown
 
+// The landing game's start in a wind (the Career's levels and the Daily
+// Challenge, 13 Dec 2026): the Challenge's 400 ft, the tower's wind.
+export const landingStartIn = (wind: WindSetting): GameStart => ({ ...LANDING_GAME, wind });
+
 // On the glideslope at 400 ft, the thrust levers in the CL detent so the
-// autothrust is active.
-export function landingGameStart(p: AircraftProfile = A320CEO_CFM56): AircraftState {
-  return { ...gameStartPlan(LANDING_GAME).state, thrustCmd: p.leverCl };
+// autothrust is active. The Challenge's calm unless another start is given.
+export function landingGameStart(p: AircraftProfile = A320CEO_CFM56, start: GameStart = LANDING_GAME): AircraftState {
+  return { ...gameStartPlan(start).state, thrustCmd: p.leverCl };
 }
 
 // The game's autoflight with the autothrust active in SPEED (VAPP, as
-// managed in CONF FULL): pulling the levers to IDLE disconnects it.
-export function landingGameAutoflight(): { af: AutoflightState; ctx: AutoflightContext } {
-  const { af, ctx } = gameAutoflight(LANDING_GAME);
+// managed in CONF FULL, with the start's wind correction): pulling the
+// levers to IDLE disconnects it.
+export function landingGameAutoflight(start: GameStart = LANDING_GAME): { af: AutoflightState; ctx: AutoflightContext } {
+  const { af, ctx } = gameAutoflight(start);
   return { af: { ...af, athr: "ACTIVE", thrustMode: "SPEED" }, ctx };
 }
 

@@ -1,10 +1,11 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Alert, StyleSheet, Text, TextInput, View } from "react-native";
 import Constants from "expo-constants";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 
 import { useAccount } from "@/components/account/useAccount";
+import { BADGES } from "@/data/badges";
 
 import { STICK_SENSITIVITIES, type StickSensitivity } from "@/components/flightgame/controls/sensitivity";
 import { DEFAULT_CHOICES } from "@/components/flightgame/setup/choices";
@@ -20,6 +21,13 @@ import Sheet from "@/components/tester/Sheet";
 import { photoMenu, photoPicking } from "@/components/tester/pickPhoto";
 import { removePilotPhoto, resetPilotPhoto, setPilotPhoto, usePilotPhoto } from "@/components/tester/photoStore";
 import { resetProfile, saveProfile, useTesterProfile } from "@/components/tester/store";
+import BadgeGrid from "@/components/progress/BadgeGrid";
+import RankBar from "@/components/progress/RankBar";
+import { markSeen, seenBadgesStore, unseen } from "@/components/progress/seenStore";
+import { currencyLine } from "@/components/progress/streak";
+import { useProgress } from "@/components/progress/useProgress";
+
+const BADGE_COUNT = BADGES.length;
 
 const AIRCRAFT_LABEL = (a: Aircraft) => (a === "None" ? "None right now" : a === "Others" ? "Other aircraft" : `Airbus ${a}`);
 
@@ -36,6 +44,14 @@ export default function ProfileScreen() {
   const account = useAccount();
   const photo = usePilotPhoto();
   const [sens, setSens] = useState<StickSensitivity>(() => (savedChoices() ?? DEFAULT_CHOICES).sens);
+  // The rank, currency and badges (components/progress, 13 Dec 2026): the
+  // badges new since Profile last showed them keep their dot while it is
+  // open, and are seen from then on.
+  const progress = useProgress();
+  const [fresh] = useState(() => unseen(progress.badges, seenBadgesStore.get()));
+  useEffect(() => {
+    markSeen(progress.badges);
+  }, [progress.badges]);
   const close = () => router.back();
   if (!profile) return <Sheet title="Profile" modal onClose={close}>{null}</Sheet>;
 
@@ -60,6 +76,15 @@ export default function ProfileScreen() {
         <Text style={styles.name}>{profile.username}</Text>
         <Text style={styles.since}>Beta tester since {since}</Text>
       </View>
+
+      <Card style={styles.rank}>
+        <RankBar rank={progress.rank} xp={progress.xp} />
+        <Text style={styles.currency}>
+          {`Current: ${currencyLine(progress.currency)} · ${progress.currency.recent} ${progress.currency.recent === 1 ? "landing" : "landings"} in 90 days`}
+        </Text>
+      </Card>
+      <SectionLabel>{`Badges · ${progress.badges.size} of ${BADGE_COUNT}`}</SectionLabel>
+      <BadgeGrid earned={progress.badges} fresh={fresh} />
 
       <FieldLabel>Username</FieldLabel>
       <UsernameField profile={profile} />
@@ -252,5 +277,13 @@ const styles = StyleSheet.create({
   since: {
     color: HOME.text2,
     fontSize: 15,
+  },
+  rank: {
+    padding: INK.margin,
+    gap: SPACING.md,
+  },
+  currency: {
+    color: HOME.text2,
+    fontSize: 14,
   },
 });

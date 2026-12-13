@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { parseHistory, serializeHistory, type LandingEntry } from "../flightgame/landing/history";
+import { dailyBest, dailyReportLine, openDays, parseDailySent, parseDailyStanding, todaysStanding } from "../ranking/dailyRanking";
 import {
   bestRanked,
   challengeFigures,
@@ -217,5 +218,70 @@ describe("the server's answers", () => {
       "101st",
       "111th",
     ]);
+  });
+});
+
+// The Daily Challenge's (components/ranking/dailyRanking.ts, 13 Dec 2026).
+
+describe("the Daily Challenge's ranking, the app's half", () => {
+  const daily = (id: string, day: string, rankingG: number | null): LandingEntry => ({
+    id,
+    at: `${day}T10:00:00.000Z`,
+    kind: "daily",
+    day,
+    title: "Daily Challenge",
+    detail: "",
+    report: { score: 80, grade: "Smooth", crashed: false, items: [] },
+    rankingG,
+  });
+
+  it("takes the day's softest that counts, that day's only", () => {
+    const h = [daily("a", "2026-12-13", 1.2), daily("b", "2026-12-13", 1.08), daily("c", "2026-12-12", 1.01), daily("d", "2026-12-13", null)];
+    assert.equal(dailyBest(h, "2026-12-13")?.id, "b");
+    assert.equal(dailyBest(h, "2026-12-12")?.id, "c");
+    assert.equal(dailyBest(h, "2026-12-11"), null);
+    // The Challenge's best is not the Daily's.
+    assert.equal(bestRanked(h), null);
+  });
+
+  it("sends today's and yesterday's", () => {
+    assert.deepEqual(openDays(new Date("2026-12-13T00:30:00Z")), ["2026-12-13", "2026-12-12"]);
+  });
+
+  it("reads what it kept, and the place for today and this pilot only", () => {
+    assert.deepEqual(parseDailySent(JSON.stringify({ "2026-12-13": { userId: "u", landingId: "l", name: "Ada" }, bad: { userId: 1 } })), {
+      "2026-12-13": { userId: "u", landingId: "l", name: "Ada" },
+    });
+    assert.equal(parseDailySent("nope"), null);
+    const s = parseDailyStanding(
+      JSON.stringify({ day: "2026-12-13", userId: "u", me: { position: 3, name: "Ada", g: 1.1, score: 80, landedAt: "x", me: true }, total: 9 })
+    );
+    assert.ok(s);
+    const now = new Date("2026-12-13T12:00:00Z");
+    assert.equal(todaysStanding(s, "u", now)?.me.position, 3);
+    assert.equal(todaysStanding(s, "v", now), null);
+    assert.equal(todaysStanding(s, "u", new Date("2026-12-14T00:01:00Z")), null);
+  });
+
+  it("says the day's line under the grade", () => {
+    assert.equal(challengeSubtitle({ g: 1.1, bestBefore: null, first: true, kind: "daily" }), "Your first landing today");
+    assert.equal(challengeSubtitle({ g: 1.2, bestBefore: 1.1, first: false, kind: "daily" }), "Your best today 1.10 g");
+  });
+
+  it("ends the report on the day's board: the place, the send and why it failed, the sign-in", () => {
+    const me: RankingEntry = { position: 2, name: "Ada", g: 1.05, score: 90, landedAt: "2026-12-13T10:00:00Z", me: true };
+    const base = { check: { g: 1.05, why: null }, accounts: true, signedIn: true, pending: false, failed: null, me: null, total: 0 };
+    assert.equal(dailyReportLine({ ...base, me, total: 7 }), "Today: 2nd of 7");
+    assert.equal(dailyReportLine(base), "Today's board: on its way");
+    assert.equal(dailyReportLine({ ...base, pending: true }), "Today's board: sending…");
+    // A failed send says why, and that a tap sends it again; a place read
+    // before it is not shown meanwhile.
+    assert.equal(
+      dailyReportLine({ ...base, pending: true, failed: "the server answered 500", me, total: 7 }),
+      "Today's board: not sent: the server answered 500. Tap to send again"
+    );
+    assert.equal(dailyReportLine({ ...base, signedIn: false }), "Sign in to be on today's board");
+    assert.equal(dailyReportLine({ ...base, accounts: false, signedIn: false }), "Today's board: pilots signed in on an iPhone or iPad");
+    assert.equal(dailyReportLine({ ...base, check: { g: null, why: "it bounced" }, signedIn: false }), "Not for today's board: it bounced");
   });
 });

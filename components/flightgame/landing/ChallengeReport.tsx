@@ -31,21 +31,38 @@ export default function ChallengeReport({
   bounced,
   subtitle,
   newBest,
+  celebrate = newBest,
   footnote,
   onFootnote,
   onReplay,
   actions,
+  kicker = "The Challenge",
+  stars: starsGiven,
+  awards,
+  sunset = true,
 }: {
   report: LandingReport;
   touchdown: Touchdown;
   peakG: number;
   bounced: boolean;
   subtitle: string; // "New best!", the best before, or the first Challenge
-  newBest: boolean;
+  newBest: boolean; // the subtitle in the light
+  // The confetti and the haptic: a new best, and also a level opened or a
+  // new rank (progress/Awards.tsx), which leave the subtitle as it is.
+  celebrate?: boolean;
   footnote?: string; // the ranking's line
   onFootnote?: () => void;
   onReplay?: () => void;
   actions: ReportAction[];
+  // The Career's and the Daily Challenge's (13 Dec 2026): the line over
+  // the word, the stars by the level's own thresholds, and what the
+  // landing earned (progress/Awards.tsx) under the grade.
+  kicker?: string;
+  stars?: number;
+  awards?: React.ReactNode;
+  // The sunset's light: the Challenge's and the Daily's only (theme.ts's
+  // rule over INK); a Career level's report is on a plain card.
+  sunset?: boolean;
 }) {
   const [details, setDetails] = useState(false);
   const [size, setSize] = useState({ w: 0, h: 0 });
@@ -53,16 +70,18 @@ export default function ChallengeReport({
   const crashed = report.crashed;
   const g = Math.round(peakG * 100) / 100;
   const word = touchdownWord({ g, bounced, crashed });
-  const stars = starsOf(report.score, crashed);
+  const stars = starsGiven ?? starsOf(report.score, crashed);
   const words = coach(report, touchdown);
   useEffect(() => {
-    if (newBest) celebrateFeel();
-  }, [newBest]);
+    if (celebrate) celebrateFeel();
+  }, [celebrate]);
   return (
     <View style={[styles.fill, styles.dim]}>
-      <View style={[styles.card, gradient(LIGHT.sunset)]} accessibilityViewIsModal onLayout={onLayout}>
+      <View style={[styles.card, sunset ? gradient(LIGHT.sunset) : styles.plain]} accessibilityViewIsModal onLayout={onLayout}>
         <ScrollView style={styles.scroll} contentContainerStyle={styles.body} bounces={false}>
-          <Text style={styles.kicker}>The Challenge</Text>
+          <Text style={[styles.kicker, !sunset && styles.plainKicker]} numberOfLines={1} adjustsFontSizeToFit>
+            {kicker}
+          </Text>
           <Animated.View entering={FadeIn.duration(200)}>
             <Text style={styles.word} accessibilityRole="header">
               {word}
@@ -77,7 +96,7 @@ export default function ChallengeReport({
           <View style={styles.starRow} accessibilityLabel={`${stars} of 3 stars`}>
             {[0, 1, 2].map((k) => (
               <Animated.View key={k} entering={ZoomIn.delay(STAR_DELAY_MS + k * STAR_STEP_MS).springify()}>
-                <MaterialIcons name={k < stars ? "star" : "star-border"} size={34} color={k < stars ? INK.sunlit : INK.text3} />
+                <MaterialIcons name={k < stars ? "star" : "star-border"} size={34} color={k < stars ? (sunset ? INK.sunlit : INK.text) : INK.text3} />
               </Animated.View>
             ))}
           </View>
@@ -85,7 +104,8 @@ export default function ChallengeReport({
             {report.grade} · {report.score}
             <Text style={styles.outOf}> / 100</Text>
           </Text>
-          {subtitle ? <Text style={[styles.best, newBest && styles.sunlit]}>{subtitle}</Text> : null}
+          {subtitle ? <Text style={[styles.best, newBest && (sunset ? styles.sunlit : styles.plainBest)]}>{subtitle}</Text> : null}
+          {awards}
 
           <Animated.View entering={FadeInDown.delay(STAR_DELAY_MS + 3 * STAR_STEP_MS).duration(260)} style={styles.coach}>
             <Text style={styles.headline}>{words.headline}</Text>
@@ -116,7 +136,7 @@ export default function ChallengeReport({
           {onReplay && <ReplayBubble onPress={onReplay} style={styles.replay} />}
         </ScrollView>
         <Buttons actions={actions} />
-        {newBest && <Confetti width={size.w} height={size.h} />}
+        {celebrate && <Confetti width={size.w} height={size.h} />}
       </View>
     </View>
   );
@@ -156,13 +176,27 @@ const styles = StyleSheet.create({
     paddingBottom: SPACING.sm,
     alignItems: "center",
   },
+  // Clear of the Replay bubble at the top right, either side so it stays centred.
   kicker: {
+    alignSelf: "stretch",
+    paddingHorizontal: 96,
+    textAlign: "center",
     color: HOME.sunlit,
     fontSize: 15,
     fontWeight: "600",
   },
   sunlit: {
     color: HOME.sunlit,
+  },
+  plain: {
+    backgroundColor: INK.card,
+  },
+  plainKicker: {
+    color: HOME.text2,
+  },
+  plainBest: {
+    color: HOME.text,
+    fontWeight: "600",
   },
   word: {
     color: HOME.text,

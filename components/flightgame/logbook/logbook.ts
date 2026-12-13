@@ -3,9 +3,10 @@
 // filters, each with one best.
 // - Approaches: the approach log (debrief/log.ts), each with its debrief;
 //   its best, the best-scored landing (logSummary).
-// - Challenge: the Challenge's landings (landing/history.ts, kind
-//   "challenge"), each opening on its report card; its best, the softest
-//   ranked touchdown (the ranking's figure), else the best score.
+// - Challenge: the landing game's landings (landing/history.ts: the
+//   Challenge's, and since 13 Dec 2026 the Career's and the Daily
+//   Challenge's), each opening on its report card; its best, the softest
+//   ranked Challenge touchdown (the ranking's figure), else the best score.
 // - Memory items: the drills' and surprises' debriefs (failures/history.ts);
 //   its best, each drill's best as the drill list gives it.
 // The approaches' landings, also in the landing history, are not listed
@@ -13,7 +14,7 @@
 // logbook.test.ts.
 import { logSummary, type LoggedApproach } from "@/components/flightgame/debrief/log";
 import type { FailureEntry } from "@/components/flightgame/failures/history";
-import type { LandingEntry } from "@/components/flightgame/landing/history";
+import { isGameLanding, type LandingEntry } from "@/components/flightgame/landing/history";
 
 export type LogFilter = "approaches" | "challenge" | "memory";
 export const LOG_FILTERS: { id: LogFilter; label: string }[] = [
@@ -36,7 +37,7 @@ export function logRows(src: LogSources, filter: LogFilter): LogRow[] {
     filter === "approaches"
       ? src.approaches.map((e) => ({ kind: "approach" as const, at: e.at, e }))
       : filter === "challenge"
-        ? src.landings.filter((e) => e.kind === "challenge").map((e) => ({ kind: "challenge" as const, at: e.at, e }))
+        ? src.landings.filter(isGameLanding).map((e) => ({ kind: "challenge" as const, at: e.at, e }))
         : src.failures.map((e) => ({ kind: "memory" as const, at: e.at, e }));
   return rows.reverse();
 }
@@ -45,7 +46,7 @@ export function logRows(src: LogSources, filter: LogFilter): LogRow[] {
 export function logCounts(src: LogSources): Record<LogFilter, number> {
   return {
     approaches: src.approaches.length,
-    challenge: src.landings.filter((e) => e.kind === "challenge").length,
+    challenge: src.landings.filter(isGameLanding).length,
     memory: src.failures.length,
   };
 }
@@ -58,8 +59,8 @@ export function logBest(src: LogSources, filter: LogFilter): { value: string; la
     return b ? { value: String(b.score), label: `best landing, ${b.grade}` } : null;
   }
   if (filter === "challenge") {
-    const ch = src.landings.filter((e) => e.kind === "challenge");
-    const ranked = ch.map((e) => e.rankingG).filter((g): g is number => typeof g === "number");
+    const ch = src.landings.filter(isGameLanding);
+    const ranked = ch.filter((e) => e.kind === "challenge").map((e) => e.rankingG).filter((g): g is number => typeof g === "number");
     if (ranked.length > 0) return { value: `${Math.min(...ranked).toFixed(2)} g`, label: "softest touchdown" };
     if (ch.length === 0) return null;
     const best = ch.reduce((a, e) => (e.report.score > a.report.score ? e : a));

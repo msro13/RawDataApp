@@ -83,11 +83,18 @@ import { BUFFET_TAP_MS, buffetFeel, detent, gearFeel } from "@/components/flight
 import ReplayOverlay from "@/components/flightgame/replay/ReplayOverlay";
 import { DebriefOverlay } from "@/components/flightgame/debrief/DebriefCard";
 import { logApproach } from "@/components/flightgame/debrief/logStore";
-import type { LandingKind } from "@/components/flightgame/landing/history";
+import { landingFigures, type LandingKind } from "@/components/flightgame/landing/history";
 import { landingHistoryStore, noteLanding } from "@/components/flightgame/landing/historyStore";
+import { landingGameOf } from "@/components/flightgame/landing/games";
+import { flareCue, type FlareCue } from "@/components/flightgame/landing/cue";
+import { careerOutcome, levelById, levelRoute } from "@/components/progress/career";
+import { awardsOf, progressOf, type Awards } from "@/components/progress/progress";
+import { progressSources } from "@/components/progress/useProgress";
+import AwardChips from "@/components/progress/Awards";
 import { bestRanked, challengeSubtitle, NEW_BEST } from "@/components/ranking/ranking";
 import { useReportRanking } from "@/components/ranking/useReportRanking";
-import { Countdown, HowToLand, TouchdownStamp } from "@/components/flightgame/landing/LandingOverlay";
+import { useDailyLine } from "@/components/ranking/useDailyLine";
+import { Countdown, FlareCueChip, HowToLand, TouchdownStamp } from "@/components/flightgame/landing/LandingOverlay";
 import ChallengeReport from "@/components/flightgame/landing/ChallengeReport";
 import { applauds, joltFt } from "@/components/flightgame/feel";
 import CalloutChips from "@/components/flightgame/failures/CalloutChips";
@@ -97,11 +104,11 @@ import { bestLike, type FailureMode } from "@/components/flightgame/failures/his
 import { failureHistoryStore, noteFailure } from "@/components/flightgame/failures/historyStore";
 import {
   LANDING_GAME,
-  LANDING_START_RA_FT,
   RECORD_INIT,
   landingGameAutoflight,
   landingGameStart,
   landingReport,
+  landingStartIn,
   rankingCheck,
   reportDue,
   type LandingRecord,
@@ -405,7 +412,11 @@ type StartParams = {
   sens?: string;
   inset?: string; // the web preview of a phone's layout, see previewInsets
   ipad?: string; // "1": the web preview of the iPad's layout (iOS only otherwise)
-  mode?: string; // "landing": the landing game (sim/game/landing.ts); "drill": a memory-item drill
+  // "landing": the landing game (sim/game/landing.ts); "career" and
+  // "daily": a Career level or the Daily Challenge, the landing game in
+  // their own conditions (landing/games.ts); "drill": a memory-item drill
+  mode?: string;
+  level?: string; // the Career level, with mode=career (or a drill's, with mode=drill)
   failure?: string; // the drill's failure (sim/failures/catalog.ts), with mode=drill
   fail?: string; // "surprise": a failure may come on the approach (the setup's choice)
 };
@@ -460,11 +471,16 @@ export default function FlightGameScreen() {
   // The start chosen on the setup screen; without one, level at 3,000 ft on
   // the localizer, clean (headless twin: a320-game-approach). Ground
   // spoilers armed and autobrake LO either way.
-  const { dist, angle, side, wind, turb, vis, ceil, sens, inset, ipad, mode, failure, fail } =
+  const { dist, angle, side, wind, turb, vis, ceil, sens, inset, ipad, mode, level, failure, fail } =
     useLocalSearchParams<StartParams>();
-  // The landing game: 400 ft, calm and clear, the A/THR on VAPP, a countdown
-  // to start and a report after the touchdown.
-  const landing = mode === "landing";
+  // The landing game: 400 ft, the A/THR on VAPP, a countdown to start and a
+  // report after the touchdown; the Challenge calm and clear, a Career
+  // level or the Daily Challenge in its own wind and cloud (the day's as
+  // the game opened).
+  const [game] = useState(() => landingGameOf(mode, level));
+  const landing = game !== null;
+  // A drill flown as a Career level: kept with its debrief.
+  const drillLevel = mode === "drill" ? (levelById(level)?.id ?? null) : null;
   // A memory-item drill (Home's Memory items): its own start, its failure;
   // or a surprise failure on the chosen approach (the setup's choice).
   const drillId = mode === "drill" && isFailureId(failure) ? failure : null;
@@ -477,16 +493,23 @@ export default function FlightGameScreen() {
   const insets = useMemo(() => ({ ...safeArea, ...previewInsets(inset) }), [safeArea, inset]);
   // The cloud base and the visibility the windshield shows.
   const outsideWeather = useMemo(() => {
-    if (landing) return ceilingWeather(null);
+    if (game) return ceilingWeather(game.ceilingFt);
     if (drillId) return ceilingWeather(DRILLS[drillId].ceilingFt);
     const ceiling = parseCeiling(ceil);
     if (ceiling !== undefined) return ceilingWeather(ceiling);
     const p = visibilityPreset(parseVisibility(vis));
     return { cloudBaseFt: p.cloudBaseFt, visibilityM: p.visibilityM };
-  }, [ceil, vis, landing, drillId]);
+  }, [ceil, vis, game, drillId]);
   const start = useMemo(
-    () => (landing ? LANDING_GAME : drillId ? DRILLS[drillId].start : parseStart({ dist, angle, side, wind, turb })),
-    [landing, drillId, dist, angle, side, wind, turb]
+    () =>
+      game
+        ? game.kind === "challenge"
+          ? LANDING_GAME
+          : landingStartIn(game.wind)
+        : drillId
+          ? DRILLS[drillId].start
+          : parseStart({ dist, angle, side, wind, turb }),
+    [game, drillId, dist, angle, side, wind, turb]
   );
   // The windshield's weather with the tower's wind, for its windsock.
   const windshieldWeather = useMemo(() => {
@@ -516,7 +539,7 @@ export default function FlightGameScreen() {
       gpwsStart
         ? gpwsStart.state
         : challengeStart
-        ? landingGameStart(AIRCRAFT)
+        ? landingGameStart(AIRCRAFT, start ?? LANDING_GAME)
         : speedDrill
           ? speedStartState()
           : stall
@@ -529,8 +552,15 @@ export default function FlightGameScreen() {
     [gpwsStart, challengeStart, speedDrill, stall, vectors, coupled, start]
   );
   // What Statistics calls this flight's landing (landing/history.ts).
-  const historyLabel = useMemo((): { kind: LandingKind; title: string; detail: string } => {
-    if (landing) return { kind: "challenge", title: "Challenge", detail: `From ${LANDING_START_RA_FT} ft, calm and clear` };
+  const historyLabel = useMemo((): { kind: LandingKind; title: string; detail: string; level?: string; day?: string } => {
+    if (game)
+      return {
+        kind: game.kind,
+        title: game.title,
+        detail: game.detail,
+        ...(game.level ? { level: game.level.id } : {}),
+        ...(game.day ? { day: game.day } : {}),
+      };
     if (drillId) return { kind: "approach", title: whereShort({ dist: DRILLS[drillId].start.distNm, angle: 0, side: "R" }), detail: "Memory items drill, calm" };
     if (!start) return { kind: "approach", title: "Approach", detail: "Level at 3,000 ft on the localizer" };
     const ceiling = parseCeiling(ceil);
@@ -544,7 +574,7 @@ export default function FlightGameScreen() {
         ...(ceiling === undefined ? [] : [ceiling === null ? "no ceiling" : `cloud ${ceiling.toLocaleString("en-GB")} ft`]),
       ].join(" · "),
     };
-  }, [landing, drillId, start, ceil, turb]);
+  }, [game, drillId, start, ceil, turb]);
   // The stick's sensitivity: the start's (Setup's launches carry it), else
   // Profile's, saved with the setup's choices (the Challenge, the drills
   // and the Ranking's launches carry none: until 1 Dec 2026 they flew at
@@ -561,7 +591,7 @@ export default function FlightGameScreen() {
       gpwsStart
         ? { af: gpwsStart.af, ctx: gpwsStart.ctx }
         : challengeStart
-        ? landingGameAutoflight()
+        ? landingGameAutoflight(start ?? LANDING_GAME)
         : speedDrill
           ? speedAutoflight(pfSide)
           : stall
@@ -601,8 +631,18 @@ export default function FlightGameScreen() {
     subtitle: string;
     check: { g: number | null; why: string | null };
     bestBefore: number | null;
+    // A Career level's (progress/career.ts): its stars, a better best or a
+    // level opened to celebrate, and the level it opened. A new rank
+    // celebrates too, but leaves the subtitle out of the light (newBest).
+    stars?: number;
+    newBest: boolean;
+    celebrate: boolean;
+    opened: string | null;
+    awards: Awards;
   } | null>(null);
-  const ranking = useReportRanking(report);
+  // The Challenge's line for the world ranking (the Daily's its own).
+  const ranking = useReportRanking(game?.kind === "challenge" ? report : null);
+  const dailyLine = useDailyLine(game?.kind === "daily" && game.day && report ? { check: report.check, day: game.day } : null);
   // The landing's replay (sim/game/replay.ts): recorded on every flight,
   // offered by whichever debrief ends one that touched down, played over it.
   const replayRef = useRef<ReplayRecord>(REPLAY_INIT);
@@ -710,6 +750,9 @@ export default function FlightGameScreen() {
   const timeRef = useRef(0);
   // The last touchdown, for the windshield's jolt (feel.ts).
   const joltRef = useRef<{ t0: number; sinkFpm: number } | null>(null);
+  // Base training's flare cue (landing/cue.ts), as the HUD last gave it.
+  const cueRef = useRef<FlareCue>(null);
+  const [cue, setCue] = useState<FlareCue>(null);
   // The FCU (fcu/; decided 20 Nov 2026, the user): its altitude knob's
   // steps, and the values its knobs pre-select, shown in its windows until
   // they lapse (fcu/display.ts).
@@ -1017,7 +1060,7 @@ export default function FlightGameScreen() {
           const rep = failureReport(fo.run);
           if (rep) {
             const best = bestLike(failureHistoryStore.get(), rep, failureMode);
-            noteFailure({ mode: failureMode, title: rep.title, detail: historyLabel.title, report: rep });
+            noteFailure({ mode: failureMode, title: rep.title, detail: historyLabel.title, report: rep, ...(drillLevel ? { level: drillLevel } : {}) });
             setReplay(replayTrack(replayRef.current));
             setFailureDebrief({ report: rep, best, newBest: best !== null && rep.score > best });
             chipsKeyRef.current = "";
@@ -1056,16 +1099,41 @@ export default function FlightGameScreen() {
         reportedRef.current = true;
         const rep = failureAlerted(failureRef.current) ? null : landingReport(rec);
         if (rep) {
-          // The Challenge's figure for the ranking (components/ranking).
-          const check = landing ? rankingCheck(rec) : null;
+          // The Challenge's and the Daily's figure for their ranking
+          // (components/ranking); a Career level never ranks.
+          const check = game?.ranks ? rankingCheck(rec) : null;
           const before = landingHistoryStore.get() ?? [];
-          const rankedBefore = check ? (bestRanked(before)?.rankingG ?? null) : null;
-          const first = !before.some((e) => e.kind === "challenge");
-          noteLanding({ ...historyLabel, report: rep, ...(check ? { rankingG: check.g } : {}) });
-          if (check) {
-            const subtitle = challengeSubtitle({ g: check.g, bestBefore: rankedBefore, first });
+          // The pilot's progress either side of it (components/progress):
+          // what it earned, and a Career level's stars.
+          const progressBefore = game ? progressOf(progressSources()) : null;
+          noteLanding({ ...historyLabel, report: rep, td: landingFigures(rec), ...(check ? { rankingG: check.g } : {}) });
+          if (game && progressBefore) {
+            const progressAfter = progressOf(progressSources());
+            const awards = awardsOf(progressBefore, progressAfter);
+            let line: { subtitle: string; bestBefore: number | null; stars?: number; celebrate: boolean; opened: string | null };
+            if (game.kind === "career" && game.level) {
+              const o = careerOutcome(game.level, rep.score, rep.crashed, progressBefore.career, progressAfter.career);
+              line = { subtitle: o.subtitle, bestBefore: null, stars: o.stars, celebrate: o.celebrate, opened: o.opened?.id ?? null };
+            } else {
+              const kind = game.kind === "daily" ? "daily" : "challenge";
+              const mine = kind === "daily" ? before.filter((e) => e.kind === "daily" && e.day === game.day) : before;
+              const rankedBefore = check ? (bestRanked(mine, kind)?.rankingG ?? null) : null;
+              const first = !mine.some((e) => e.kind === kind);
+              const subtitle = challengeSubtitle({ g: check?.g ?? null, bestBefore: rankedBefore, first, kind });
+              line = { subtitle, bestBefore: rankedBefore, celebrate: subtitle === NEW_BEST, opened: null };
+            }
             setReplay(replayTrack(replayRef.current));
-            setReport({ report: rep, touchdown: rec.touchdown!, peakG: rec.peakG, bounced: rec.bounced, subtitle, check, bestBefore: rankedBefore });
+            setReport({
+              report: rep,
+              touchdown: rec.touchdown!,
+              peakG: rec.peakG,
+              bounced: rec.bounced,
+              check: check ?? { g: null, why: null },
+              awards,
+              ...line,
+              newBest: line.celebrate,
+              celebrate: line.celebrate || awards.rankUp !== null,
+            });
             send({ type: "report" });
             resetSound(); // the simulation stops: so do its sounds
             if (applauds(rep.score, rep.crashed)) applause();
@@ -1115,6 +1183,14 @@ export default function FlightGameScreen() {
         );
         dhSinceRef.current = dh.since;
         h.hud.pfd.dhShow = dh.show;
+        if (game?.flareCue) {
+          const s = stateRef.current;
+          const c = flareCue(h.hud.pfd.raFt, s.onGround, s.thrustCmd <= AIRCRAFT.idleLeverMax);
+          if (c !== cueRef.current) {
+            cueRef.current = c;
+            setCue(c);
+          }
+        }
         const show = failureShowRef.current;
         h.hud.pfd.windshear = show.windshear;
         h.hud.pfd.wsAhead = show.wsAhead;
@@ -1179,6 +1255,8 @@ export default function FlightGameScreen() {
         attentionRef.current = { ...NO_ATTENTION, crc: attentionRef.current.crc };
       }
     }, [
+      game,
+      drillLevel,
       autoflight,
       route,
       updateSound,
@@ -1213,8 +1291,14 @@ export default function FlightGameScreen() {
     if (reportedRef.current || !recordRef.current.touchdown || failureAlerted(failureRef.current)) return;
     reportedRef.current = true;
     const rep = landingReport(recordRef.current);
-    if (rep) noteLanding({ ...historyLabel, report: rep, ...(landing ? { rankingG: rankingCheck(recordRef.current).g } : {}) });
-  }, [historyLabel, landing]);
+    if (rep)
+      noteLanding({
+        ...historyLabel,
+        report: rep,
+        td: landingFigures(recordRef.current),
+        ...(game?.ranks ? { rankingG: rankingCheck(recordRef.current).g } : {}),
+      });
+  }, [historyLabel, game]);
   // So is an approach left before its debrief was due, as it was ending (a
   // touchdown, a go-around, a crash; not one left on final).
   const keepApproach = useCallback(() => {
@@ -1253,6 +1337,8 @@ export default function FlightGameScreen() {
     setFailureDebrief(null);
     putPresets({});
     joltRef.current = null;
+    cueRef.current = null;
+    setCue(null);
     if (landing) {
       setReport(null);
       send({ type: "retry" }); // over How to land too: its Start
@@ -1323,7 +1409,21 @@ export default function FlightGameScreen() {
     noteHowToLandSeen();
     send({ type: "start" });
   }, [send]);
-  const onRanking = useCallback(() => router.push("/ranking"), [router]);
+  const onRanking = useCallback(
+    () => router.push(game?.kind === "daily" ? { pathname: "/ranking", params: { board: "daily" } } : "/ranking"),
+    [router, game]
+  );
+  // A Career report's Next level: the game again on that level (the route
+  // is keyed by its level, app/flightgame/play.tsx, so it starts anew).
+  const onLevel = useCallback(
+    (id: string) => {
+      const l = levelById(id);
+      if (!l) return;
+      keepLanding();
+      router.replace(levelRoute(l));
+    },
+    [router, keepLanding]
+  );
   // The web's button waiting for its second tap (CONFIRM_MS).
   const [asking, setAsking] = useState<keyof typeof ASKING | null>(null);
   useEffect(() => {
@@ -1985,6 +2085,7 @@ export default function FlightGameScreen() {
           <Countdown count={count} centreY={(insets.top + barH + sillY) / 2} />
         )}
         {landing && flow.stamp && <TouchdownStamp stamp={flow.stamp} centreY={(insets.top + barH + sillY) / 2} />}
+        {landing && cue && !flow.stamp && <FlareCueChip cue={cue} centreY={(insets.top + barH + sillY) / 2} />}
         {/* The GPWS caution drills' GPWS/G/S pushbutton, at the left under the bar. */}
         {gpwsDrill && !failureDebrief && (
           <View pointerEvents="none" style={[styles.gpws, { top: insets.top + barH + NOTICE_GAP, left: insets.left + NOTICE_GAP }]}>
@@ -2015,23 +2116,36 @@ export default function FlightGameScreen() {
             ]}
           />
         )}
-        {landing && howTo && <HowToLand onStart={onStartChallenge} />}
-        {landing && report && (
+        {game && howTo && <HowToLand onStart={onStartChallenge} kicker={game.kicker} sunset={game.kind !== "career"} />}
+        {game && report && (
           <ChallengeReport
+            kicker={game.kicker}
+            sunset={game.kind !== "career"}
             report={report.report}
             touchdown={report.touchdown}
             peakG={report.peakG}
             bounced={report.bounced}
             subtitle={report.subtitle}
-            newBest={report.subtitle === NEW_BEST}
-            footnote={ranking.line}
-            onFootnote={ranking.onPress}
+            stars={report.stars}
+            newBest={report.newBest}
+            celebrate={report.celebrate}
+            awards={<AwardChips awards={report.awards} />}
+            footnote={game.kind === "challenge" ? ranking.line : game.kind === "daily" ? dailyLine.line : undefined}
+            onFootnote={game.kind === "challenge" ? ranking.onPress : game.kind === "daily" ? dailyLine.onPress : undefined}
             onReplay={replay ? onReplay : undefined}
-            actions={[
-              { label: "Exit", onPress: onClose },
-              { label: "Ranking", onPress: onRanking },
-              { label: "Fly again", onPress: onReset, primary: true },
-            ]}
+            actions={
+              game.kind === "career"
+                ? [
+                    { label: "Exit", onPress: onClose },
+                    { label: "Fly again", onPress: onReset, primary: report.opened === null },
+                    ...(report.opened ? [{ label: "Next level", onPress: () => onLevel(report.opened!), primary: true }] : []),
+                  ]
+                : [
+                    { label: "Exit", onPress: onClose },
+                    { label: "Ranking", onPress: onRanking },
+                    { label: "Fly again", onPress: onReset, primary: true },
+                  ]
+            }
           />
         )}
         {!landing && debriefShown && <DebriefOverlay debrief={debriefShown} onReplay={replay ? onReplay : undefined} onAgain={onReset} onExit={onClose} />}

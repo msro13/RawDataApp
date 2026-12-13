@@ -5,20 +5,48 @@
 // keeps them on the device.
 import type { LandingReport, ReportItem, Verdict } from "@/sim/game/landing";
 
-export type LandingKind = "approach" | "challenge";
+// The landing game's three since 13 Dec 2026 (the plan's "Fun and
+// progression" row): the Challenge, a Career level and the Daily Challenge.
+export type LandingKind = "approach" | "challenge" | "career" | "daily";
+const KINDS: readonly LandingKind[] = ["approach", "challenge", "career", "daily"];
+// A landing of the landing game (not an approach's), which the Logbook
+// lists under its Challenge filter.
+export const isGameLanding = (e: Pick<LandingEntry, "kind">) => e.kind !== "approach";
 export type LandingEntry = {
   id: string;
   at: string; // ISO time of the landing
   kind: LandingKind;
+  level?: string; // a Career landing's level (data/career.ts)
+  day?: string; // a Daily Challenge's day, UTC ("2026-12-13")
   title: string; // "3 NM, 20° from the right"; "Challenge"
   detail: string; // "Calm · no turbulence · no ceiling"
   report: LandingReport;
-  // The Challenge's figure for the ranking, its touchdown's load factor
+  // The Challenge's (and the Daily Challenge's) figure for the ranking, its
+  // touchdown's load factor
   // (sim/game/landing.ts, rankingCheck): null when the landing does not
   // count; absent on the approaches and on Challenges flown before the
   // ranking (21 Nov 2026), which kept no figure.
   rankingG?: number | null;
+  // The touchdown's figures for the badges (components/progress/badges.ts;
+  // absent: recorded before 13 Dec 2026).
+  td?: LandingFigures;
 };
+
+export type LandingFigures = { g: number; sinkFpm: number; centreM: number; bounced: boolean };
+
+// The figures of a touchdown as the landing game records it.
+export function landingFigures(rec: { peakG: number; bounced: boolean; touchdown: { sinkFpm: number; centreM: number } | null }): LandingFigures | undefined {
+  if (!rec.touchdown) return undefined;
+  const r2 = (v: number) => Math.round(v * 100) / 100;
+  return { g: r2(rec.peakG), sinkFpm: Math.round(rec.touchdown.sinkFpm), centreM: r2(rec.touchdown.centreM), bounced: rec.bounced };
+}
+
+function parseFigures(o: unknown): LandingFigures | undefined {
+  if (!o || typeof o !== "object") return undefined;
+  const f = o as Record<string, unknown>;
+  if (!isNumber(f.g) || !isNumber(f.sinkFpm) || !isNumber(f.centreM)) return undefined;
+  return { g: f.g, sinkFpm: f.sinkFpm, centreM: f.centreM, bounced: f.bounced === true };
+}
 
 // The newest this many are kept (about 1 kB each).
 export const HISTORY_MAX = 500;
@@ -46,9 +74,14 @@ function parseEntry(o: unknown): LandingEntry | null {
   if (!o || typeof o !== "object") return null;
   const e = o as Record<string, unknown>;
   const report = parseReport(e.report);
-  if (!report || !isText(e.id) || !isText(e.at) || (e.kind !== "approach" && e.kind !== "challenge")) return null;
-  const entry: LandingEntry = { id: e.id, at: e.at, kind: e.kind, title: isText(e.title) ? e.title : "", detail: isText(e.detail) ? e.detail : "", report };
-  if (e.kind === "challenge" && (e.rankingG === null || (isNumber(e.rankingG) && e.rankingG >= 1))) entry.rankingG = e.rankingG;
+  const kind = KINDS.find((k) => k === e.kind);
+  if (!report || !isText(e.id) || !isText(e.at) || !kind) return null;
+  const entry: LandingEntry = { id: e.id, at: e.at, kind, title: isText(e.title) ? e.title : "", detail: isText(e.detail) ? e.detail : "", report };
+  if (kind === "career" && isText(e.level)) entry.level = e.level;
+  const td = parseFigures(e.td);
+  if (td) entry.td = td;
+  if (kind === "daily" && isText(e.day)) entry.day = e.day;
+  if ((kind === "challenge" || kind === "daily") && (e.rankingG === null || (isNumber(e.rankingG) && e.rankingG >= 1))) entry.rankingG = e.rankingG;
   return entry;
 }
 

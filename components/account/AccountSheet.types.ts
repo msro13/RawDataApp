@@ -9,4 +9,8 @@ export type AccountSheetProps = {
   // The username now (signing in from Profile); unset in the onboarding,
   // where it is still the default.
   currentName?: string;
+  // The sheet's headline and line under it, when not the ranking's own
+  // (after the first landing: its figure; components/tester/firstFlight.ts).
+  title?: string;
+  lead?: string;
 };

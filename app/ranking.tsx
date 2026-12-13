@@ -1,11 +1,15 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 
 import { useAccount } from "@/components/account/useAccount";
 import { landingHistoryStore } from "@/components/flightgame/landing/historyStore";
 import { HOME, LIGHT, SPACING } from "@/components/flightgame/theme";
-import { fetchRanking, rankingAvailable, type FetchedBoard } from "@/components/ranking/api";
+import { fetchDaily, fetchRanking, rankingAvailable, type FetchedBoard } from "@/components/ranking/api";
+import { dailyBest, dailyStandingStore, syncDaily, useDailySyncError } from "@/components/ranking/daily";
+import { dailyConditions } from "@/components/flightgame/landing/games";
+import { Segmented } from "@/components/tester/Choice";
+import { utcDay } from "@/sim/game/daily";
 import { bestRanked, formatG, ordinal, standingOf, type RankingEntry } from "@/components/ranking/ranking";
 import { standingStore } from "@/components/ranking/standing";
 import { syncRanking, useSyncError } from "@/components/ranking/sync";
@@ -35,54 +39,83 @@ function EntryRow({ e, first }: { e: RankingEntry; first: boolean }) {
   );
 }
 
+type BoardId = "challenge" | "daily";
+const BOARDS: readonly BoardId[] = ["challenge", "daily"];
+
 // The Challenge's ranking, a modal sheet from Home's tile and the
 // Challenge's report (decided 21 Nov 2026, the user): every signed-in
 // pilot's best Challenge landing, the softest touchdown first, under the
 // pilot's own place. Anyone may look; signing in (iPhone and iPad) puts
 // the pilot on it. Opening it sends this device's best if the server has
-// yet to hear of it, then loads the board.
+// yet to hear of it, then loads the board. Today's, the Daily Challenge's
+// (13 Dec 2026), beside it (`board=daily` opens on it).
 export default function RankingScreen() {
   const router = useRouter();
   const account = useAccount();
+  const params = useLocalSearchParams<{ board?: string }>();
+  const [boardId, setBoardId] = useState<BoardId>(params.board === "daily" ? "daily" : "challenge");
+  const daily = boardId === "daily";
+  const [day] = useState(() => utcDay());
   const name = useTesterProfile()?.username ?? null;
-  const localBest = bestRanked(landingHistoryStore.use() ?? []);
+  const history = landingHistoryStore.use() ?? [];
+  const localBest = daily ? dailyBest(history, day) : bestRanked(history);
   const [board, setBoard] = useState<FetchedBoard | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
   const [failure, setFailure] = useState<string | null>(null); // why the board did not load
-  const syncError = useSyncError();
+  const challengeError = useSyncError();
+  const dailyError = useDailySyncError();
+  const syncError = daily ? dailyError : challengeError;
   // Clerk hands a new getToken each render: the latest is used, not watched.
   const getToken = useRef(account.getToken);
   useEffect(() => {
     getToken.current = account.getToken;
   });
   const { userId, signedIn } = account;
+  // Each load numbered: one overtaken by a newer (the other board chosen
+  // meanwhile, or a retry) leaves the screen alone when it ends.
+  const loads = useRef(0);
 
   const load = useCallback(async () => {
     if (!rankingAvailable()) return;
+    const n = ++loads.current;
+    const current = () => n === loads.current;
     setState((s) => (s === "ready" ? s : "loading"));
     const token = () => getToken.current();
-    // Never throws: a refused best is kept in useSyncError.
-    await syncRanking({ userId, name, getToken: token });
+    // Never throws: a refused best is kept in useSyncError (the Daily's in
+    // useDailySyncError).
+    if (daily) await syncDaily({ userId, name, getToken: token });
+    else await syncRanking({ userId, name, getToken: token });
     try {
-      const b = await fetchRanking(userId ? token : null);
-      standingStore.set(standingOf(b, b.tokenRefused ? null : userId));
+      const b = daily ? await fetchDaily(day, userId ? token : null) : await fetchRanking(userId ? token : null);
+      if (!daily) standingStore.set(standingOf(b, b.tokenRefused ? null : userId));
+      else if (b.me && userId && !b.tokenRefused) dailyStandingStore.set({ day, userId, me: b.me, total: b.total });
+      if (!current()) return;
       setBoard(b);
       setFailure(null);
       setState("ready");
     } catch (e) {
+      if (!current()) return;
       // The server's reason when it gave one; offline, the connection.
       const m = (e as Error)?.message ?? "";
       setFailure(m.startsWith("The ranking did not load: ") ? m.slice("The ranking did not load: ".length) : null);
       setState("failed");
     }
-  }, [userId, name]);
+  }, [userId, name, daily, day]);
+  // A board of its own when the other is chosen.
+  const choose = (b: BoardId) => {
+    if (b === boardId) return;
+    loads.current++; // the other board's load, if still running, ends unseen
+    setBoard(null);
+    setState("loading");
+    setBoardId(b);
+  };
   useFocusEffect(
     useCallback(() => {
       void load();
     }, [load])
   );
 
-  const flyChallenge = () => router.push({ pathname: "/flightgame/play", params: { mode: "landing" } });
+  const flyChallenge = () => router.push({ pathname: "/flightgame/play", params: { mode: daily ? "daily" : "landing" } });
   const me = board?.me ?? null;
   const meShown = !!me && board!.entries.some((e) => e.me);
 
@@ -93,7 +126,7 @@ export default function RankingScreen() {
       <View style={[styles.summary, gradient(LIGHT.sunset)]}>
         {[
           { value: ordinal(me.position), label: `of ${board!.total}` },
-          { value: formatG(me.g), label: "Your best" },
+          { value: formatG(me.g), label: daily ? "Your best today" : "Your best" },
         ].map((x) => (
           <View key={x.label} style={styles.stat}>
             <Text style={styles.statValue}>{x.value}</Text>
@@ -112,7 +145,7 @@ export default function RankingScreen() {
           first
           icon="emoji-events"
           tint={refused || board?.tokenRefused ? HOME.orange : undefined}
-          title={localBest ? `Your best: ${formatG(localBest.rankingG)}${refused ? ", not sent" : ""}` : "Fly the Challenge"}
+          title={localBest ? `Your best: ${formatG(localBest.rankingG)}${refused ? ", not sent" : ""}` : daily ? "Fly today's Daily Challenge" : "Fly the Challenge"}
           detail={
             board?.tokenRefused
               ? "Your sign-in could not be checked. Sign out and in again, in Profile."
@@ -149,7 +182,18 @@ export default function RankingScreen() {
   return (
     <View style={styles.fill}>
       <Sheet title="Ranking" modal onClose={() => router.back()}>
-        <Text style={styles.lead}>{"The Challenge's softest touchdowns: each pilot's best landing, the lowest load factor first."}</Text>
+        <Segmented
+          value={boardId}
+          options={BOARDS}
+          label="Ranking"
+          onChange={choose}
+          labelOf={(b) => (b === "daily" ? "Today" : "Challenge")}
+        />
+        <Text style={styles.lead}>
+          {daily
+            ? `Today's Daily Challenge, the same for every pilot: ${dailyConditions(day)}. The board starts again at midnight UTC.`
+            : "The Challenge's softest touchdowns: each pilot's best landing, the lowest load factor first."}
+        </Text>
         {!rankingAvailable() ? (
           <Card>
             <Row first icon="schedule" title="The ranking opens soon" detail="This version of the app is not connected to it yet." />
@@ -157,7 +201,7 @@ export default function RankingScreen() {
         ) : (
           <>
             {you}
-            <SectionLabel>Challenge</SectionLabel>
+            <SectionLabel>{daily ? "Today" : "Challenge"}</SectionLabel>
             {state === "loading" && !board ? (
               <ActivityIndicator color={HOME.text2} style={styles.spinner} />
             ) : state === "failed" && !board ? (
@@ -173,7 +217,13 @@ export default function RankingScreen() {
               </Card>
             ) : board && board.entries.length === 0 ? (
               <Card>
-                <Row first icon="flight-land" title="No one yet" detail="Be the first: fly the Challenge." onPress={flyChallenge} />
+                <Row
+                  first
+                  icon="flight-land"
+                  title="No one yet"
+                  detail={daily ? "Be the first today." : "Be the first: fly the Challenge."}
+                  onPress={flyChallenge}
+                />
               </Card>
             ) : board ? (
               <Card>

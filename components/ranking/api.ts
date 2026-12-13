@@ -1,12 +1,14 @@
-// The ranking's endpoints on our server (server/ranking/handlers.ts). Anyone
-// may read the board; a session token adds the pilot's own place, and
-// sending a best needs one.
+// The ranking's endpoints on our server (server/ranking/handlers.ts, and
+// the Daily Challenge's, server/ranking/daily.ts). Anyone may read a
+// board; a session token adds the pilot's own place, and sending a best
+// needs one.
 import { API_URL } from "@/components/account/config";
 
 import { parseBoard, parseEntry, type RankingBoard, type RankingEntry, type Submission } from "./ranking";
 
 type GetToken = () => Promise<string | null>;
 const PATH = "/api/ranking/challenge";
+const dailyPath = (day: string) => `/api/ranking/daily/${day}`;
 
 export const rankingAvailable = () => API_URL !== null;
 
@@ -25,10 +27,14 @@ async function reasonOf(res: Response): Promise<string> {
 // as "Check the connection").
 export type FetchedBoard = RankingBoard & { tokenRefused: boolean };
 
-export async function fetchRanking(getToken: GetToken | null): Promise<FetchedBoard> {
+export const fetchRanking = (getToken: GetToken | null) => fetchBoard(PATH, getToken);
+// The Daily Challenge's board for a day ("2026-12-13", UTC).
+export const fetchDaily = (day: string, getToken: GetToken | null) => fetchBoard(dailyPath(day), getToken);
+
+async function fetchBoard(path: string, getToken: GetToken | null): Promise<FetchedBoard> {
   if (!API_URL) throw new Error("The ranking is not open yet");
   const token = getToken ? await getToken().catch(() => null) : null;
-  const get = (t: string | null) => fetch(`${API_URL}${PATH}`, { headers: t ? { authorization: `Bearer ${t}` } : {} });
+  const get = (t: string | null) => fetch(`${API_URL}${path}`, { headers: t ? { authorization: `Bearer ${t}` } : {} });
   let res = await get(token);
   const tokenRefused = token !== null && res.status === 401;
   if (tokenRefused) res = await get(null);
@@ -39,11 +45,15 @@ export async function fetchRanking(getToken: GetToken | null): Promise<FetchedBo
 }
 
 // The pilot's place once the server has the best.
-export async function sendBest(getToken: GetToken, s: Submission): Promise<{ me: RankingEntry; total: number }> {
+export const sendBest = (getToken: GetToken, s: Submission) => sendTo(PATH, getToken, s);
+// The day's best (today's or yesterday's only).
+export const sendDailyBest = (day: string, getToken: GetToken, s: Submission) => sendTo(dailyPath(day), getToken, s);
+
+async function sendTo(path: string, getToken: GetToken, s: Submission): Promise<{ me: RankingEntry; total: number }> {
   if (!API_URL) throw new Error("The ranking is not open yet");
   const token = await getToken();
   if (!token) throw new Error("Not signed in");
-  const res = await fetch(`${API_URL}${PATH}`, {
+  const res = await fetch(`${API_URL}${path}`, {
     method: "POST",
     headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
     body: JSON.stringify(s),
