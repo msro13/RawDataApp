@@ -4,7 +4,9 @@
 // grade with its stars, the best, and one headline and one tip from the
 // coach (coach.ts) rather than the whole table, which waits under
 // Details. A new best brings the confetti and a haptic; Fly again is the
-// first choice. The approaches' and the drills' reports keep ReportCard.
+// first choice. Its way out is the round glass cross at the top-left
+// (CloseButton; 13 Dec 2026, the user), Replay at the foot in Exit's
+// former place. The approaches' and the drills' reports keep ReportCard.
 import React, { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
 import Animated, { FadeIn, FadeInDown, ZoomIn } from "react-native-reanimated";
@@ -12,16 +14,19 @@ import { MaterialIcons } from "@expo/vector-icons";
 
 import { starsOf, touchdownWord } from "@/components/flightgame/feel";
 import { celebrateFeel } from "@/components/flightgame/haptics";
-import ReplayBubble from "@/components/flightgame/replay/ReplayBubble";
 import { HOME, INK, LIGHT, SPACING } from "@/components/flightgame/theme";
 import Confetti from "@/components/ui/Confetti";
 import { gradient } from "@/components/ui/gradient";
 import type { LandingReport, Touchdown } from "@/sim/game/landing";
 
+import CloseButton from "./CloseButton";
+import { CLOSE_SIZE } from "./CloseButton.types";
 import { coach } from "./coach";
 import { Buttons, ReportItems, type ReportAction } from "./LandingOverlay";
 
 const STAR_DELAY_MS = 260;
+const BODY_PAD = 20;
+const CLOSE_INSET = SPACING.md; // the cross from the card's corner
 const STAR_STEP_MS = 150;
 
 export default function ChallengeReport({
@@ -34,7 +39,7 @@ export default function ChallengeReport({
   celebrate = newBest,
   footnote,
   onFootnote,
-  onReplay,
+  onClose,
   actions,
   kicker = "The Challenge",
   stars: starsGiven,
@@ -52,7 +57,7 @@ export default function ChallengeReport({
   celebrate?: boolean;
   footnote?: string; // the ranking's line
   onFootnote?: () => void;
-  onReplay?: () => void;
+  onClose: () => void; // the cross at the top-left: out of the game
   actions: ReportAction[];
   // The Career's and the Daily Challenge's (13 Dec 2026): the line over
   // the word, the stars by the level's own thresholds, and what the
@@ -133,9 +138,9 @@ export default function ChallengeReport({
             <MaterialIcons name={details ? "expand-less" : "expand-more"} size={22} color={INK.text2} />
           </Pressable>
           {details && <ReportItems items={report.items} />}
-          {onReplay && <ReplayBubble onPress={onReplay} style={styles.replay} />}
         </ScrollView>
         <Buttons actions={actions} />
+        <CloseButton onPress={onClose} style={styles.close} />
         {celebrate && <Confetti width={size.w} height={size.h} />}
       </View>
     </View>
@@ -172,14 +177,14 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   body: {
-    padding: 20,
+    padding: BODY_PAD,
     paddingBottom: SPACING.sm,
     alignItems: "center",
   },
-  // Clear of the Replay bubble at the top right, either side so it stays centred.
+  // Clear of the cross at the top left, either side so it stays centred.
   kicker: {
     alignSelf: "stretch",
-    paddingHorizontal: 96,
+    paddingHorizontal: CLOSE_INSET + CLOSE_SIZE - BODY_PAD + SPACING.sm,
     textAlign: "center",
     color: HOME.sunlit,
     fontSize: 15,
@@ -187,6 +192,11 @@ const styles = StyleSheet.create({
   },
   sunlit: {
     color: HOME.sunlit,
+  },
+  close: {
+    position: "absolute",
+    top: CLOSE_INSET,
+    left: CLOSE_INSET,
   },
   plain: {
     backgroundColor: INK.card,
@@ -285,10 +295,5 @@ const styles = StyleSheet.create({
     color: HOME.text2,
     fontSize: 15,
     fontWeight: "600",
-  },
-  replay: {
-    position: "absolute",
-    top: 12,
-    right: 12,
   },
 });

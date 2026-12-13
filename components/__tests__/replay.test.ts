@@ -51,6 +51,21 @@ describe("the replay's camera", () => {
     }
   });
 
+  it("swings round from behind from the film's own start, over the threshold", () => {
+    for (const start of [-6, -4.2, -2.5]) {
+      const first = shotAt(frame(start), 0.46, start);
+      assert.ok(first.along < -40, `behind at ${start}: ${first.along} m`);
+      const td = shotAt(frame(0.3), 0.46, start);
+      assert.ok(Math.abs(td.along) < 15, `abeam by the touchdown: ${td.along} m`);
+      let last = first;
+      for (let t = start + 0.02; t <= 8; t += 0.02) {
+        const s = shotAt(frame(t), 0.46, start);
+        assert.ok(Math.hypot(s.along - last.along, s.right - last.right) < 1, `a jump at ${t} from ${start}`);
+        last = s;
+      }
+    }
+  });
+
   it("stays over the grass on the right, above the ground, and moves smoothly", () => {
     let last = shotAt(frame(-6), 0.46);
     for (let t = -5.98; t <= 4; t += 0.02) {

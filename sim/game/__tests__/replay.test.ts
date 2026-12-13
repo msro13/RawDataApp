@@ -11,7 +11,19 @@ import type { AircraftState } from "../../aircraft/state";
 import { GAME_ILS } from "../../world/runways";
 import { CALM, windInit } from "../../world/wind";
 import { landingGameAutoflight, landingGameStart, RECORD_INIT } from "../landing";
-import { REPLAY_AFTER_S, REPLAY_BEFORE_S, REPLAY_INIT, replayStep, replayTrack, type ReplayRecord, type ReplayTrack } from "../replay";
+import { runwayFrame } from "../../world/ils";
+import { REPORT_AFTER_S } from "../landing";
+import {
+  REPLAY_AFTER_S,
+  REPLAY_INIT,
+  REPLAY_LOOKBACK_S,
+  REPLAY_SHORT_S,
+  replayStartT,
+  replayStep,
+  replayTrack,
+  type ReplayRecord,
+  type ReplayTrack,
+} from "../replay";
 import { gameTick, type GameWorld } from "../tick";
 
 const DT = 1 / 60;
@@ -21,6 +33,7 @@ describe("the landing's replay", () => {
   let record: ReplayRecord = REPLAY_INIT;
   let track: ReplayTrack;
   let inFlight = 0;
+  let thrT: number | null = null; // the crossing, as the record noted it, from the touchdown
   before(() => {
     const { af, ctx } = landingGameAutoflight();
     let w: GameWorld = { s: landingGameStart(P), af: { af }, weather: windInit(1), record: RECORD_INIT, failure: null };
@@ -47,17 +60,29 @@ describe("the landing's replay", () => {
     const got = replayTrack(record);
     assert.ok(got, "the landing was recorded");
     track = got;
+    thrT = record.thrT === null || !record.td ? null : record.thrT - record.td.t;
   });
 
-  it("is ten seconds, the touchdown at 0, at 30 frames a second", () => {
+  it("runs from over the threshold to the report, the touchdown at 0, at 30 frames a second", () => {
     const { frames } = track;
-    assert.ok(Math.abs(frames[0].t + REPLAY_BEFORE_S) < 0.1, `from ${frames[0].t}`);
+    assert.ok(thrT !== null && thrT < -1, `crossed the threshold at ${thrT} s`);
+    assert.ok(Math.abs(frames[0].t - thrT) < 0.002, `the first frame is the crossing's: ${frames[0].t}`);
+    // That frame is over the threshold: at most a step's travel past it.
+    const at = runwayFrame({ ...landingGameStart(P), x: frames[0].n, y: frames[0].e }, GAME_ILS).along_m;
+    assert.ok(at <= 0 && at > -2, `${at} m from the threshold`);
+    assert.equal(REPLAY_AFTER_S, REPORT_AFTER_S, "it ends as the report comes");
     assert.ok(Math.abs(frames[frames.length - 1].t - REPLAY_AFTER_S) < 0.1, `to ${frames[frames.length - 1].t}`);
     for (let i = 1; i < frames.length; i++) {
       const gap = frames[i].t - frames[i - 1].t;
       assert.ok(gap > 0 && gap < 0.05, `${gap} s between frames`);
     }
-    assert.ok(inFlight <= 30 * REPLAY_BEFORE_S + 3, "only the last seconds are kept in flight");
+    assert.ok(inFlight <= 30 * REPLAY_LOOKBACK_S + 3, "only the last seconds are kept in flight");
+  });
+
+  it("starts over the threshold, or just before a touchdown short of it, and keeps a float within bounds", () => {
+    assert.equal(replayStartT(100, 94), 94);
+    assert.equal(replayStartT(100, null), 100 - REPLAY_SHORT_S);
+    assert.equal(replayStartT(100, 60), 100 - REPLAY_LOOKBACK_S);
   });
 
   it("has the wheels off the ground before 0, on it from 0, with the touchdown's figures", () => {
@@ -72,7 +97,10 @@ describe("the landing's replay", () => {
   });
 
   it("is small enough to hand to the web view at once", () => {
-    assert.ok(JSON.stringify(track).length < 80_000, `${JSON.stringify(track).length}`);
+    // This film, and the longest there can be: a float of REPLAY_LOOKBACK_S.
+    const size = JSON.stringify(track).length;
+    const longest = (size / track.frames.length) * 30 * (REPLAY_LOOKBACK_S + REPLAY_AFTER_S);
+    assert.ok(size < 80_000 && longest < 140_000, `${size}, the longest about ${Math.round(longest)}`);
   });
 
   it("ends a crash where it was", () => {
