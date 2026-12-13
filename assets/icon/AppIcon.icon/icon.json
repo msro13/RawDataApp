@@ -1,0 +1,147 @@
+{
+  "fill-specializations": [
+    {
+      "value": {
+        "linear-gradient": [
+          "srgb:0.21426,0.62782,0.93382,1.00000",
+          "srgb:0.63936,0.34484,0.14707,1.00000"
+        ],
+        "orientation": {
+          "start": {
+            "x": 0.5,
+            "y": 0
+          },
+          "stop": {
+            "x": 0.5,
+            "y": 1
+          }
+        }
+      }
+    },
+    {
+      "appearance": "dark",
+      "value": {
+        "linear-gradient": [
+          "srgb:0.12856,0.37669,0.56029,1.00000",
+          "srgb:0.38362,0.20690,0.08824,1.00000"
+        ],
+        "orientation": {
+          "start": {
+            "x": 0.5,
+            "y": 0
+          },
+          "stop": {
+            "x": 0.5,
+            "y": 1
+          }
+        }
+      }
+    }
+  ],
+  "groups": [
+    {
+      "layers": [
+        {
+          "image-name": "bird.png",
+          "name": "bird",
+          "glass": true
+        },
+        {
+          "image-name": "track.png",
+          "name": "track",
+          "glass": true
+        }
+      ],
+      "name": "flight path",
+      "shadow": {
+        "kind": "layer-color",
+        "opacity": 0.5
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
+    },
+    {
+      "layers": [
+        {
+          "image-name": "square.png",
+          "name": "square",
+          "glass": true
+        },
+        {
+          "image-name": "wingL.png",
+          "name": "wingL",
+          "glass": true
+        },
+        {
+          "image-name": "wingR.png",
+          "name": "wingR",
+          "glass": true
+        }
+      ],
+      "name": "aircraft symbol",
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.5
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
+    },
+    {
+      "layers": [
+        {
+          "image-name": "bar.png",
+          "name": "bar",
+          "glass": true
+        }
+      ],
+      "name": "horizon",
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.3
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
+    },
+    {
+      "layers": [
+        {
+          "name": "sphere",
+          "image-name-specializations": [
+            {
+              "value": "sphere.png"
+            },
+            {
+              "appearance": "dark",
+              "value": "sphere-dark.png"
+            }
+          ]
+        }
+      ],
+      "name": "sphere",
+      "shadow": {
+        "kind": "none",
+        "opacity": 0.5
+      },
+      "specular": false,
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
+    }
+  ],
+  "supported-platforms": {
+    "circles": [
+      "watchOS"
+    ],
+    "squares": "shared"
+  }
+}

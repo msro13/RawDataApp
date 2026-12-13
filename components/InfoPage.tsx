@@ -1,6 +1,6 @@
 // A page of plain text in the app's black and white (INK): the
 // privacy policy and the support page that the App Store listing links to
-// (app/privacy.tsx, app/support.tsx). Headings, paragraphs and links, in a
+// (app/privacy.tsx, app/support.tsx; and the terms of use, app/terms.tsx). Headings, paragraphs and links, in a
 // column of readable width on a wide screen, with links to the other page
 // and to the game at the bottom, and a back button at the top when the page
 // was opened from inside the app (Profile): the pages have no header, and
@@ -30,6 +30,7 @@ const COLUMN_MAX = 680;
 const FOOTER: { text: string; href: Href }[] = [
   { text: "Privacy policy", href: "/privacy" as Href },
   { text: "Support", href: "/support" as Href },
+  { text: "Terms of use", href: "/terms" as Href },
   { text: "Open Fly the Bus", href: "/" as Href },
 ];
 

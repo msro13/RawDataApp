@@ -69,9 +69,10 @@ export default function RootLayout() {
             2026, the user on TestFlight: a drill from Memory items). */}
         <Stack.Screen name="flightgame" options={{ presentation: "fullScreenModal", gestureEnabled: false }} />
         <Stack.Screen name="session" options={{ gestureEnabled: false, statusBarStyle: "light" }} />
-        {/* The App Store listing's privacy policy and support pages. */}
+        {/* The App Store listing's privacy policy and support pages, and the terms of use. */}
         <Stack.Screen name="privacy" options={{ statusBarStyle: "light" }} />
         <Stack.Screen name="support" options={{ statusBarStyle: "light" }} />
+        <Stack.Screen name="terms" options={{ statusBarStyle: "light" }} />
       </Stack>
       </ThemeProvider>
     </GestureHandlerRootView>

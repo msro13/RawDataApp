@@ -1,0 +1,64 @@
+# App Store Connect: App Privacy answers
+
+Drafted 13 Dec 2026 to match the privacy policy (`app/privacy.tsx`) and the
+code on `main` that day. App Store Connect → the app → **App Privacy**. Change
+this file and the policy together.
+
+## Privacy Policy URL
+
+`https://runway35.com/privacy`. Support URL (on the version's page, not App
+Privacy): `https://runway35.com/support`. Terms of use, for the App
+Description or a custom EULA if wanted: `https://runway35.com/terms`. Marketing
+URL (optional): `https://runway35.com`, the web version.
+
+The old `raw-data.expo.app` was the previous Expo project's EAS Hosting; it
+does not update any more and must not stay in the listing.
+
+## Data collection
+
+**Do you or your third-party partners collect data from this app?** Yes.
+
+Apple counts data as collected when it leaves the device and is kept longer
+than it takes to answer the request. The answers below are what the app, our
+server (Cloudflare Worker `raw-data-api` and D1) and its providers (Clerk,
+Anthropic, ElevenLabs, Expo) keep.
+
+| Data type (ASC category) | Why it is collected | Purposes | Linked to the user | Tracking |
+| --- | --- | --- | --- | --- |
+| Contact Info → **Email Address** | Sign in with Apple or Google: Clerk and our `accounts` table keep it (may be Apple's relay address) | App Functionality | Yes | No |
+| Contact Info → **Name** | First and last name that Apple or Google share at sign-in, on Clerk and in `accounts` | App Functionality | Yes | No |
+| User Content → **Photos or Videos** | The profile photo, kept on the Clerk account when signed in | App Functionality | Yes | No |
+| User Content → **Gameplay Content** | Best Challenge and Daily Challenge landings (g, score, date) on the rankings | App Functionality | Yes | No |
+| User Content → **Other User Content** | Interview answers sent to Anthropic, which keeps API data up to 30 days, with our account ID | App Functionality | Yes | No |
+| Identifiers → **User ID** | Our account ID, Clerk's user ID, and the username shown on the rankings | App Functionality | Yes | No |
+| Identifiers → **Device ID** | The iPhone's identifierForVendor, linked to the account at sign-in; also expo-updates' installation ID, which Expo says to declare | App Functionality, Analytics | Yes | No |
+| Usage Data → **Product Interaction** | Interview turns and voice characters per account per day, for the daily limits (`interview_usage`, `interview_voice_usage`) | App Functionality | Yes | No |
+| Diagnostics → **Crash Data** | expo-updates sends Expo the failed update's ID and launch error | App Functionality | No | No |
+
+Notes on the choices:
+
+- **Device ID, Analytics.** Expo's [EAS Update store declarations](https://docs.expo.dev/eas-update/store-privacy-declarations/) say to declare the update client ID as Device ID for App Functionality and Analytics (Expo counts installations per update). Because the identifierForVendor is linked to the account, the whole Device ID type is answered "linked". Leaving out Analytics is defensible only if you are sure Expo's update counts do not count; ticking it costs nothing.
+- **Product Interaction** is the conservative answer for the daily usage counts. If you prefer, it can be left out as data kept only to enforce a limit, but App Review rarely objects to an extra type and often objects to a missing one.
+- **Feedback email.** The Feedback tab only drafts an email in the user's own mail app. It meets Apple's "optional disclosure" conditions (not used for tracking or ads, infrequent, optional, the user sees what is sent), so it is not listed. If you want to list it anyway: Contact Info → Email Address (already there) and User Content → Customer Support, App Functionality, linked.
+- **Not collected:** Location (the `devices` table has location columns from the beta, but no app code sends them), Health and Fitness, Financial Info, Contacts, Browsing or Search History, Sensitive Info, Purchases, Audio Data (the microphone is never used; ElevenLabs receives only the fleet manager's text), Other Diagnostic Data, Advertising Data.
+- **IP addresses** that Clerk and Cloudflare log for security are not a separate type: they are not used to locate the user.
+- **Tracking:** No. There is no ad or analytics SDK and nothing is shared with data brokers, so the app does not need App Tracking Transparency.
+
+## Before the answers hold
+
+- Clerk must be on its **production** instance (the app still ships `pk_test_…`, see the plan's "App Store release" row).
+- App Review guideline 5.1.2(i) asks for the user's **explicit consent** before personal data goes to a third-party AI. The interview's start page has a notice only; an "I agree" step before the first turn is still to do.
+- **Guideline 1.2 (user-generated content):** the usernames on the public rankings are user content. The terms (`/terms`) set the rules and give an email to report a name, but there is no in-app report or block and no filter for offensive names. App Review may ask for one; a word filter in `usernameProblem` and a Report action on the Ranking would answer it.
+- The support address `support@flyairbus.app` puts "airbus" in a contact the listing shows. `runway35.com` already has Cloudflare Email Routing (only `me@` forwards today); a `support@runway35.com` rule would give a neutral address.
+
+## Hosting the pages
+
+The pages are routes of the web build (`/privacy`, `/support`, `/terms`),
+which Workers Builds deploys from `main` to the Worker `rawdataapp`. The zone
+`runway35.com` is on the same Cloudflare account; it was added as a **Custom
+Domain** of the `rawdataapp` Worker on 13 Dec 2026 (the user's choice;
+Workers & Pages → rawdataapp → Settings → Domains & Routes), so
+`https://runway35.com` serves the app and every merge to `main` updates the
+pages. Its mail records were left as they were, and the `clerk.` subdomain is
+for Clerk's production instance. This keeps the developer's personal name out
+of the listing's URLs, which the `workers.dev` address would show.
