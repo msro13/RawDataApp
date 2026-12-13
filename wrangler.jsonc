@@ -1,0 +1,19 @@
+// The web version of the app on Cloudflare: the Worker "rawdataapp", built by
+// Workers Builds from this repository (production from `main` with
+// `npx wrangler deploy`, a Preview for every other branch with
+// `npx wrangler preview`, which needs the `previews` block). A static site:
+// Expo's web export in `dist`. The API is another Worker, `server/worker`.
+{
+  "name": "rawdataapp",
+  "compatibility_date": "2026-12-08",
+  "observability": {
+    "enabled": true
+  },
+  "build": {
+    "command": "npx expo export -p web"
+  },
+  "assets": {
+    "directory": "dist"
+  },
+  "previews": {}
+}
