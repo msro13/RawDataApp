@@ -20,6 +20,15 @@ const MAPPING = {
   'paperplane.fill': 'send',
   'chevron.left.forwardslash.chevron.right': 'code',
   'chevron.right': 'chevron-right',
+  // The interview's composer (components/interview/Composer.tsx).
+  plus: 'add',
+  xmark: 'close',
+  mic: 'mic-none',
+  waveform: 'graphic-eq',
+  'arrow.up': 'arrow-upward',
+  'stop.fill': 'stop',
+  'speaker.wave.2': 'volume-up',
+  'trash': 'delete-outline',
 } as IconMapping;
 
 /**

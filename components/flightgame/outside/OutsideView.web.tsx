@@ -23,10 +23,14 @@ export type OutsideViewProps = {
   weather: OutsideWeather;
   topInset?: number; // under the status bar and the game's bar
   sill?: Sill; // the glareshield's edge over the displays (sill.ts)
+  // Without a sill, where the view's frame ends for placing the nose
+  // (noseLine), when the canvas runs on below it: in a phone's portrait it
+  // lies behind the displays, seen round them (13 Dec 2026, the user).
+  frameBottom?: number;
   game?: boolean; // the game's windshield: Unity's in a build with it (unity/; Setup's preview stays the web view's)
 };
 
-export default function OutsideView({ width, height, live, weather, topInset = 0, sill }: OutsideViewProps) {
+export default function OutsideView({ width, height, live, weather, topInset = 0, sill, frameBottom }: OutsideViewProps) {
   const poseAt = useCallback((): OutsidePose => {
     const v = live.get();
     return {
@@ -39,5 +43,5 @@ export default function OutsideView({ width, height, live, weather, topInset = 0
       bankDeg: v.bankDeg,
     };
   }, [live]);
-  return <WindshieldCanvas width={width} height={height} poseAt={poseAt} weather={weather} topInset={topInset} sill={sill} />;
+  return <WindshieldCanvas width={width} height={height} poseAt={poseAt} weather={weather} topInset={topInset} sill={sill} frameBottom={frameBottom} />;
 }

@@ -1,25 +1,27 @@
 // The interview's screen on iOS: the room under the composer grows with
 // the keyboard, frame by frame (Reanimated's keyboard height, on the UI
-// thread), less the gap between the screen's bottom and the window's (an
-// iPad's form sheet floats above it), as the sign-in sheet's KeyboardRoom
-// does (KeyboardAvoidingView mis-measures in a modal sheet).
-import React, { useRef } from "react";
-import { useWindowDimensions, View } from "react-native";
-import Animated, { useAnimatedKeyboard, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
+// thread).
+//
+// The screen's foot is the sheet's, and an iPhone's modal sheet reaches the
+// window's foot, so the room is the keyboard's whole height (where an
+// iPad's sheet floats above the foot, the room is more than it needs, never
+// less). It once took off the gap measured between the screen's foot
+// and the window's (measureInWindow), but in a native modal React Native
+// measures from the sheet's top, not the window's (react-native-screens
+// sends no offset for it): the gap came out as the sheet's top margin and
+// the keyboard covered the composer by as much (13 Dec 2026, the user's
+// screenshot on iOS 26).
+import React from "react";
+import { View } from "react-native";
+import Animated, { useAnimatedKeyboard, useAnimatedStyle } from "react-native-reanimated";
 
 import type { KeyboardScreenProps } from "./KeyboardScreen.types";
 
 export default function KeyboardScreen({ rest, style, children }: KeyboardScreenProps) {
   const keyboard = useAnimatedKeyboard();
-  const { height } = useWindowDimensions();
-  const gap = useSharedValue(0);
-  const ref = useRef<React.ComponentRef<typeof View>>(null);
-  const room = useAnimatedStyle(() => ({ height: Math.max(rest, keyboard.height.get() - gap.get()) }));
+  const room = useAnimatedStyle(() => ({ height: Math.max(rest, keyboard.height.get()) }));
   return (
-    <View
-      ref={ref}
-      style={[{ flex: 1 }, style]}
-      onLayout={() => ref.current?.measureInWindow((_x, y, _w, h) => gap.set(Math.max(0, height - (y + h))))}>
+    <View style={[{ flex: 1 }, style]}>
       {children}
       <Animated.View style={room} />
     </View>

@@ -148,7 +148,8 @@ export const AUTOBRK = {
 // slider's and a step's filled part, a tile's icon, the stars to give, a
 // link), never a fill
 // under text, never a verdict, and not among the interview's ratings, whose
-// cyan is its neighbour; and the sunset of Home's picture, a light on the
+// cyan is its neighbour (its one fill: the interview's speak button, a
+// deeper blue, `voice`, the user's choice of 13 Dec 2026); and the sunset of Home's picture, a light on the
 // Challenge and its ranking (LIGHT below). No orange beyond that: a solid
 // one sits beside the red verdict and the bronze, and is a caution to a
 // pilot. Its pieces: components/ui/Ink.tsx. The cockpit's displays and
@@ -178,6 +179,11 @@ export const INK = {
   // The app's own colour: on black 8.3:1, a card 6.7:1, an inset 5.5:1.
   sky: "#5AA5FF",
   skyOnWhite: "#0A5FD0", // the same on the white card: 5.9:1
+  // The interview's speak button (13 Dec 2026, the user's screenshot of a
+  // chat app's composer): a round blue fill, deeper than sky so that its
+  // white waveform reads (3.5:1); the one fill of the app's blue.
+  voice: "#3C86F7",
+  voicePressed: "#2F6CD0",
   sunlit: "#FFC7A1", // the few words in the sunset's light: on a card 11.3:1
   litInset: "rgba(255, 255, 255, 0.08)", // an inset in the sunset's light: raised, the light coming through
   cardRadius: 28,

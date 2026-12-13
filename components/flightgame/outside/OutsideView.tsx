@@ -24,13 +24,15 @@ import UnityWindshield from "./unity/UnityWindshield";
 // mountains and storm; elsewhere, and in Setup's preview, the web view's.
 export default function OutsideView(props: OutsideViewProps) {
   if (props.game && unity) {
-    const { width, height, live, weather, topInset = 0, sill } = props;
-    return <UnityWindshield width={width} height={height} live={live} weather={weather} topInset={topInset} sill={sill} />;
+    const { width, height, live, weather, topInset = 0, sill, frameBottom } = props;
+    return (
+      <UnityWindshield width={width} height={height} live={live} weather={weather} topInset={topInset} sill={sill} frameBottom={frameBottom} />
+    );
   }
   return <WebOutsideView {...props} />;
 }
 
-function WebOutsideView({ width, height, live, weather, topInset = 0, sill }: OutsideViewProps) {
+function WebOutsideView({ width, height, live, weather, topInset = 0, sill, frameBottom }: OutsideViewProps) {
   const [sent, setSent] = useState(() => ({ pose: poseOf(live.get()), t: performance.now() }));
   useEffect(() => {
     let raf = 0;
@@ -63,6 +65,7 @@ function WebOutsideView({ width, height, live, weather, topInset = 0, sill }: Ou
         weather={weather}
         topInset={topInset}
         sill={sill}
+        frameBottom={frameBottom}
         dom={{ scrollEnabled: false, style: { width, height, backgroundColor: "transparent" } }}
       />
     </View>

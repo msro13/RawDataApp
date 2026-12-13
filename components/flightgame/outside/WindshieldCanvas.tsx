@@ -26,6 +26,9 @@ export type WindshieldCanvasProps = {
   weather: OutsideWeather;
   topInset: number;
   sill?: Sill;
+  // Without a sill, where the view's frame ends for the nose (noseLine),
+  // the canvas running on below it (OutsideView.web.tsx).
+  frameBottom?: number;
 };
 
 // The 3D view's pixels a CSS pixel, at most; the 2D scene's.
@@ -51,15 +54,15 @@ function forceWebGL(): boolean {
 
 const full = { position: "absolute", left: 0, top: 0, display: "block", pointerEvents: "none" } as const;
 
-export default function WindshieldCanvas({ width, height, poseAt, weather, topInset, sill }: WindshieldCanvasProps) {
+export default function WindshieldCanvas({ width, height, poseAt, weather, topInset, sill, frameBottom }: WindshieldCanvasProps) {
   const glRef = useRef<HTMLCanvasElement | null>(null);
   const edgeRef = useRef<HTMLCanvasElement | null>(null);
   const flatRef = useRef<HTMLCanvasElement | null>(null);
   const [flat, setFlat] = useState(noWebGL2); // the 2D scene
   const engine = useRef<Windshield3D | null>(null);
-  const latest = useRef({ width, height, poseAt, weather, topInset, sill });
+  const latest = useRef({ width, height, poseAt, weather, topInset, sill, frameBottom });
   useEffect(() => {
-    latest.current = { width, height, poseAt, weather, topInset, sill };
+    latest.current = { width, height, poseAt, weather, topInset, sill, frameBottom };
   });
 
   // The 3D view, once it is ready. Where it fails all the same (no GPU
@@ -121,7 +124,7 @@ export default function WindshieldCanvas({ width, height, poseAt, weather, topIn
       const p = latest.current;
       if (p.width <= 0 || p.height <= 0) return;
       const pose = p.poseAt();
-      const nose = noseLine(p.width, p.topInset, p.sill ? p.sill.y : p.height);
+      const nose = noseLine(p.width, p.topInset, p.sill ? p.sill.y : (p.frameBottom ?? p.height));
       if (engine.current) engine.current.render(pose, nose);
       else if (ctx2d && flatRef.current) {
         const c = flatRef.current;

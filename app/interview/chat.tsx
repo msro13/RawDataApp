@@ -1,19 +1,20 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { MaterialIcons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useAccount } from "@/components/account/useAccount";
 import { INK, SPACING } from "@/components/flightgame/theme";
 import { askTurn, InterviewError } from "@/components/interview/api";
 import { InterviewerAvatar } from "@/components/interview/ChatBits";
+import Composer from "@/components/interview/Composer";
 import Conversation from "@/components/interview/Conversation";
 import { interviewById, saveInterview } from "@/components/interview/historyStore";
-import { answerProblem, currentQuestion, INTERVIEWER, MAX_ANSWER, nextStep, type InterviewEntry } from "@/components/interview/interview";
+import { answerProblem, canSpeak, currentQuestion, INTERVIEWER, MAX_ANSWER, nextStep, type InterviewEntry } from "@/components/interview/interview";
 import { Footer, InkScreen, PillButton, RoundButton, TextLink } from "@/components/ui/Ink";
 import KeyboardScreen from "@/components/interview/KeyboardScreen";
-import { useVoice } from "@/components/interview/useVoice";
+import { useDictation } from "@/components/interview/useDictation";
+import { useVoice, type Voice } from "@/components/interview/useVoice";
 import { useHydrated } from "@/components/ui/useHydrated";
 
 // Where trying again cannot help: the day's turns spent, the server without
@@ -24,8 +25,6 @@ const FINAL = new Set(["daily_limit", "not_configured", "no_session", "invalid_s
 const COUNT_FROM = MAX_ANSWER - 300;
 // Shown once the day's turns run low.
 const FEW_LEFT = 10;
-// The web's text area starts two rows high; the app's field one.
-const WEB_ONE_ROW = Platform.OS === "web" ? ({ rows: 1 } as object) : {};
 
 // The interview itself (from app/interview/index.tsx, by its id), in the
 // black-and-white look (INK): the fleet manager's questions and the
@@ -45,7 +44,18 @@ export default function InterviewChat() {
   const [error, setError] = useState<InterviewError | null>(null);
   const [draft, setDraft] = useState("");
   const [remaining, setRemaining] = useState<number | null>(null);
-  const voice = useVoice(account.getToken, demo);
+  const spokenVoice = useVoice(account.getToken, demo);
+  // Speaking an answer (the composer's microphone): the words into the field.
+  const dictation = useDictation(setDraft, demo);
+  // The fleet manager's voice and the microphone take turns: Listen stops
+  // the listening first.
+  const voice: Voice = {
+    ...spokenVoice,
+    toggle: (turn, text) => {
+      dictation.cancel();
+      spokenVoice.toggle(turn, text);
+    },
+  };
 
   // Scrolling: to the end after an answer (the answer and the fleet manager
   // writing), to the top of the new turn after a reply (the feedback first).
@@ -99,16 +109,33 @@ export default function InterviewChat() {
   const step = nextStep(entry);
   const problem = answerProblem(draft);
   const canSend = step === "answer" && !busy && problem === null;
-  const send = () => {
-    if (!canSend) return;
-    voice.stop();
-    const next: InterviewEntry = { ...entry, turns: [...entry.turns, { role: "candidate", text: draft.trim() }] };
+  const sendText = (text: string) => {
+    if (step !== "answer" || busy || answerProblem(text) !== null) return;
+    const next: InterviewEntry = { ...entry, turns: [...entry.turns, { role: "candidate", text: text.trim() }] };
     saveInterview(next);
     pending.current = "end";
     setEntry(next);
     setDraft("");
     void ask(next);
   };
+  const send = () => {
+    if (!canSend) return;
+    spokenVoice.stop();
+    // Still listening: the last words in first, then the answer goes.
+    if (dictation.phase !== "off") {
+      void dictation.finish().then((text) => sendText(text ?? draft));
+      return;
+    }
+    sendText(draft);
+  };
+  // The fleet manager's last words, to hear again from the composer's +.
+  const lastSaid = (() => {
+    for (let i = entry.turns.length - 1; i >= 0; i--) {
+      const t = entry.turns[i];
+      if (t.role === "interviewer") return canSpeak(t.message) ? { turn: i, text: t.message } : null;
+    }
+    return null;
+  })();
   // The answer back in the field, to change it before trying again.
   const takeBack = () => {
     const last = entry.turns[entry.turns.length - 1];
@@ -188,42 +215,25 @@ export default function InterviewChat() {
             <PillButton title="Another interview" onPress={() => router.back()} />
           </Footer>
         ) : (
-          <View style={styles.composer}>
-            <View style={styles.fieldRow}>
-              <TextInput
-                value={draft}
-                onChangeText={setDraft}
-                multiline
-                placeholder={step === "answer" ? "Your answer" : `${INTERVIEWER.name} is speaking`}
-                placeholderTextColor={INK.text3}
-                selectionColor={INK.text}
-                keyboardAppearance="dark"
-                style={styles.field}
-                autoCapitalize="sentences"
-                autoCorrect
-                spellCheck
-                maxLength={MAX_ANSWER + 200}
-                accessibilityLabel="Your answer"
-                textAlignVertical="top"
-                {...WEB_ONE_ROW}
-              />
-              <Pressable
-                onPress={send}
-                disabled={!canSend}
-                accessibilityRole="button"
-                accessibilityLabel="Send the answer"
-                accessibilityState={{ disabled: !canSend }}
-                hitSlop={6}
-                style={({ pressed }) => [styles.send, !canSend && styles.sendOff, pressed && { backgroundColor: INK.buttonPressed }]}>
-                {busy ? <ActivityIndicator color={INK.onButton} /> : hydrated ? <MaterialIcons name="arrow-upward" size={26} color={INK.onButton} /> : null}
-              </Pressable>
-            </View>
-            {draft.trim().length > COUNT_FROM ? (
-              <Text style={[styles.hint, draft.trim().length > MAX_ANSWER && styles.hintBad]}>{`${draft.trim().length} of ${MAX_ANSWER} characters`}</Text>
-            ) : remaining !== null && remaining <= FEW_LEFT ? (
-              <Text style={styles.hint}>{remaining === 1 ? "1 answer left today" : `${remaining} answers left today`}</Text>
-            ) : null}
-          </View>
+          <Composer
+            draft={draft}
+            onChangeDraft={setDraft}
+            waiting={step !== "answer"}
+            waitingLabel={`${INTERVIEWER.name} is speaking`}
+            maxLength={MAX_ANSWER + 200}
+            canSend={canSend}
+            busy={busy}
+            onSend={send}
+            dictation={dictation}
+            onHear={lastSaid ? () => voice.toggle(lastSaid.turn, lastSaid.text) : undefined}
+            hint={
+              draft.trim().length > COUNT_FROM ? (
+                <Text style={[styles.hint, draft.trim().length > MAX_ANSWER && styles.hintBad]}>{`${draft.trim().length} of ${MAX_ANSWER} characters`}</Text>
+              ) : remaining !== null && remaining <= FEW_LEFT ? (
+                <Text style={styles.hint}>{remaining === 1 ? "1 answer left today" : `${remaining} answers left today`}</Text>
+              ) : null
+            }
+          />
         )}
       </KeyboardScreen>
     </InkScreen>
@@ -289,47 +299,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     flexWrap: "wrap",
     gap: SPACING.xl,
-  },
-  composer: {
-    paddingHorizontal: SPACING.lg,
-    paddingTop: SPACING.md,
-    paddingBottom: SPACING.sm,
-    gap: SPACING.xs,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: INK.edge,
-    backgroundColor: INK.bg,
-    width: "100%",
-    maxWidth: 720,
-    alignSelf: "center",
-  },
-  fieldRow: {
-    flexDirection: "row",
-    alignItems: "flex-end",
-    gap: SPACING.sm,
-  },
-  field: {
-    flex: 1,
-    minHeight: 48,
-    maxHeight: 160,
-    paddingHorizontal: SPACING.lg,
-    paddingTop: 13,
-    paddingBottom: 13,
-    borderRadius: 24,
-    backgroundColor: INK.card,
-    color: INK.text,
-    fontSize: 17,
-    lineHeight: 22,
-  },
-  send: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: INK.button,
-  },
-  sendOff: {
-    opacity: 0.3,
   },
   hint: {
     color: INK.text3,
