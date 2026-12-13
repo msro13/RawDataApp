@@ -2,11 +2,15 @@
 // spoken, the last one's error, and the tap on its button (play, or stop
 // what plays). A recording comes from the device if it is kept there, else
 // from the server; it stops when the screen closes or the app leaves the
-// front.
+// front. The first tap asks the pilot's permission to send the message to
+// ElevenLabs (consent.ts), and plays once it is given.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
 
 import { askVoice, InterviewError } from "./api";
+import { askVoiceConsent } from "./askVoiceConsent";
+import { voiceAllowed } from "./consent";
+import { consentStore } from "./consentStore";
 import { forgetVoice, keepVoice, readVoice } from "./voiceFiles";
 import { VoicePlayer } from "./voicePlayer";
 
@@ -25,7 +29,7 @@ export function useVoice(getToken: () => Promise<string | null>, demo = false): 
     setState(null);
   }, [player]);
 
-  const toggle = useCallback(
+  const play = useCallback(
     (turn: number, text: string) => {
       const busy = state !== null && state.phase !== "failed" && state.turn === turn;
       stop();
@@ -52,6 +56,15 @@ export function useVoice(getToken: () => Promise<string | null>, demo = false): 
       })();
     },
     [state, stop, player, getToken, demo]
+  );
+
+  const toggle = useCallback(
+    (turn: number, text: string) => {
+      if (demo || voiceAllowed(consentStore.get())) return play(turn, text);
+      stop();
+      askVoiceConsent(() => play(turn, text));
+    },
+    [play, stop, demo]
   );
 
   useEffect(() => {

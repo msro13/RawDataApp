@@ -7,6 +7,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import { CONSENT_COPY, CONSENT_VERSION, interviewAllowed, NO_CONSENT, parseConsent, voiceAllowed, withInterview, withVoice } from "../interview/consent";
+
 import {
   answerProblem,
   canSpeak,
@@ -189,5 +191,48 @@ describe("the fleet manager's voice", () => {
     assert.equal(canSpeak("Good morning."), true);
     assert.equal(canSpeak("  "), false);
     assert.equal(canSpeak("x".repeat(2001)), false);
+  });
+});
+
+// The pilot's permission for the outside AI (consent.ts, 13 Dec 2026, App
+// Store guideline 5.1.2(i)): nothing given until agreed, each choice on its
+// own, an older version's permission no permission, a bad file none.
+describe("interview consent", () => {
+  const at = new Date("2026-12-13T20:00:00Z");
+
+  it("allows nothing until the pilot agrees", () => {
+    assert.equal(interviewAllowed(NO_CONSENT), false);
+    assert.equal(voiceAllowed(NO_CONSENT), false);
+    assert.equal(interviewAllowed(null), false);
+    assert.equal(voiceAllowed(undefined), false);
+  });
+
+  it("keeps the interview and the voice apart", () => {
+    const interview = withInterview(NO_CONSENT, true, at);
+    assert.equal(interviewAllowed(interview), true);
+    assert.equal(voiceAllowed(interview), false);
+    assert.equal(interview.interview, at.toISOString());
+    const both = withVoice(interview, true, at);
+    assert.equal(voiceAllowed(both), true);
+    const voiceOff = withVoice(both, false);
+    assert.equal(voiceAllowed(voiceOff), false);
+    assert.equal(interviewAllowed(voiceOff), true);
+    assert.equal(interviewAllowed(withInterview(both, false)), false);
+  });
+
+  it("reads back what it saved, and nothing else", () => {
+    const both = withVoice(withInterview(NO_CONSENT, true, at), true, at);
+    assert.deepEqual(parseConsent(JSON.stringify(both)), both);
+    assert.equal(parseConsent(null), null);
+    assert.equal(parseConsent("not json"), null);
+    assert.equal(parseConsent(JSON.stringify({ ...both, version: CONSENT_VERSION - 1 })), null);
+    assert.deepEqual(parseConsent(JSON.stringify({ version: CONSENT_VERSION, interview: "yes", voice: 3 })), NO_CONSENT);
+  });
+
+  it("names both providers in what the pilot reads", () => {
+    assert.match(CONSENT_COPY.where, /Anthropic/);
+    assert.match(CONSENT_COPY.voiceDetail, /ElevenLabs/);
+    assert.match(CONSENT_COPY.voiceAskMessage, /ElevenLabs/);
+    assert.match(CONSENT_COPY.revoke, /Profile/);
   });
 });

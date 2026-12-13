@@ -8,6 +8,8 @@ import { useAccount } from "@/components/account/useAccount";
 import { INK, SPACING } from "@/components/flightgame/theme";
 import { VERDICT_TINT } from "@/components/interview/ChatBits";
 import { guestsAllowed, interviewAvailable } from "@/components/interview/api";
+import { AI_PROVIDERS, interviewAllowed } from "@/components/interview/consent";
+import { consentStore } from "@/components/interview/consentStore";
 import { interviewStore, saveInterview } from "@/components/interview/historyStore";
 import { Chips, Footer, GlassLabel, InkScreen, PillButton, RoundButton, TextLink } from "@/components/ui/Ink";
 import {
@@ -45,20 +47,26 @@ const PICTURE = require("@/assets/images/home-backdrop.jpg");
 // at the foot (signed in, the server spending the API key on testers only,
 // or a development build with the guest key, api.ts),
 // with one left half-way to carry on under it. `demo=1` in a development
-// build plays a scripted interview (demo.ts).
+// build plays a scripted interview (demo.ts). Until the pilot has agreed to
+// share their answers with the outside AI (consent.ts), Start and Carry on
+// go through the consent screen first (13 Dec 2026, guideline 5.1.2(i)).
 export default function InterviewHome() {
   const router = useRouter();
   const account = useAccount();
   const profile = useTesterProfile();
   const kept = interviewStore.use() ?? [];
+  const consent = consentStore.use();
   const { demo: demoParam } = useLocalSearchParams<{ demo?: string }>();
   const demo = __DEV__ && demoParam === "1";
   const [focus, setFocus] = useState<Focus>(DEFAULT_CHOICE.focus);
   const [length, setLength] = useState<Length>(DEFAULT_CHOICE.length);
   const [aircraft, setAircraft] = useState<InterviewAircraft>(() => interviewAircraftOf(profile?.aircraft));
 
-  const open = (e: InterviewEntry) =>
-    router.push({ pathname: nextStep(e) === "over" ? "/interview/review" : "/interview/chat", params: { id: e.id, ...(demo ? { demo: "1" } : {}) } });
+  const open = (e: InterviewEntry) => {
+    const params = { id: e.id, ...(demo ? { demo: "1" } : {}) };
+    if (nextStep(e) === "over") router.push({ pathname: "/interview/review", params });
+    else router.push({ pathname: demo || interviewAllowed(consent) ? "/interview/chat" : "/interview/consent", params });
+  };
   const start = () => {
     const entry = newEntry(newSetup({ focus, length, aircraft }, profile?.username ?? null));
     saveInterview(entry);
@@ -127,9 +135,12 @@ export default function InterviewHome() {
         ) : null}
 
         <Text style={styles.note}>
-          The fleet manager and the coach are Claude, an AI by Anthropic, and can be wrong: check what matters against your OM-A and FCOM. Your answers go through our
-          server to Anthropic to write each reply; the interviews are kept on this device only, and our server keeps only how many turns you used each day.
-          When you tap Listen, the fleet manager&apos;s message goes to ElevenLabs, which makes the voice with AI; your answers never do.
+          {`The fleet manager and the coach are Claude, an AI by ${AI_PROVIDERS.interview.name}, and can be wrong: check what matters against your OM-A and FCOM. ` +
+            (interviewAllowed(consent)
+              ? `You agreed to share your answers with ${AI_PROVIDERS.interview.name}` +
+                (consent?.voice ? ` and the fleet manager's messages with ${AI_PROVIDERS.voice.name} for the voice` : "") +
+                ". Change it in Profile."
+              : `Before the first question, the app asks your permission to share your answers with ${AI_PROVIDERS.interview.name}.`)}
         </Text>
       </ScrollView>
 
