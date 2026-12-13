@@ -1,5 +1,5 @@
 // The support page the App Store listing links to
-// (raw-data.expo.app/support): what the app is, how to reach the developer,
+// (runway35.com/support since 13 Dec 2026; raw-data.expo.app/support before): what the app is, how to reach the developer,
 // a few answers, and the disclaimer that Fly the Bus is not affiliated
 // with Airbus.
 import type { Href } from "expo-router";
@@ -41,7 +41,10 @@ const SECTIONS: Section[] = [
         "There is no sound: check the volume and the silent mode, and that the sound button at the top of the game screen is not muted.",
       ],
       [
-        "Can I fly it in a browser? Yes: open raw-data.expo.app in Safari or Chrome. On iPhone or iPad, use Share, then Add to Home Screen, to open it full screen.",
+        "Can I fly it in a browser? Yes: open runway35.com in Safari or Chrome. On iPhone or iPad, use Share, then Add to Home Screen, to open it full screen.",
+      ],
+      [
+        "How do I delete my account? In Profile, tap Delete account. It deletes your sign-in and, on our server, your account and your ranking entries at once. What is saved on the device stays until you reset your profile or delete the app.",
       ],
       [
         "The app forgets my profile or my setup: they are saved on the device. In a browser, private browsing or clearing the site's data removes them.",
@@ -52,7 +55,7 @@ const SECTIONS: Section[] = [
     heading: "Privacy",
     paragraphs: [
       [
-        "Fly the Bus has no ads, analytics or tracking: your profile and results stay on your device, and the developer receives only the feedback you send. Read the ",
+        "Fly the Bus has no ads, analytics or tracking. Your profile and results stay on your device; signing in, which is optional, puts your best landings on the ranking and keeps your name and photo on your account, and the interview sends your answers to Anthropic's AI. Read the ",
         { text: "privacy policy", href: "/privacy" as Href },
         ".",
       ],
