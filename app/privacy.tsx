@@ -1,17 +1,28 @@
-// The privacy policy the App Store listing links to
-// (raw-data.expo.app/privacy). Every statement is checked against the code
-// (version 1.6.0, 14 Nov 2026; the PIN gone on 20 Nov 2026; the photo,
-// 8 Dec 2026: the camera and the library on request): no ads,
-// analytics or tracking, and no account anywhere but on the device; kept
-// on the device, the tester's profile (components/tester: the username,
-// and the aircraft and seat if answered), the approach setup
-// (components/flightgame/setup/store.ts), their procedures and results
-// (components/tasksharing/stores.ts), the hints seen
-// (components/flightgame/hints.ts) and the feedback sent
-// (components/feedback); feedback leaves the device only as an email the
-// tester sends from their own mail app; expo-updates' update checks, which
-// carry a random installation ID (EAS-Client-ID); the web version on EAS
-// Hosting; TestFlight's crash reports and feedback, which Apple passes on.
+// The privacy policy the App Store listing links to. Rewritten on 13 Dec
+// 2026 for the accounts and the services the app reaches; every statement
+// is checked against the code as of that day:
+// - on the device (textStore, photoStore): the tester's profile and photo,
+//   the setup, the landings, approaches and drills (flightgame/landing,
+//   debrief, failures), the procedures, quiz and flags (tasksharing), the
+//   hints seen, the interviews and their recordings (interview/historyStore,
+//   voiceFiles), the feedback sent;
+// - signing in, iPhone and iPad only (components/account): Clerk, with Apple
+//   or Google; the account's username and photo on Clerk (AccountNameSync,
+//   AccountPhotoSync); our server's `accounts` and `devices` rows
+//   (server/schema.sql, server/auth/handlers.ts: email, given and family
+//   name, the identifierForVendor sent by /api/account/link);
+// - the rankings (components/ranking, server/ranking): the Submission (name,
+//   g, score, landedAt, clientId, appVersion), shown to anyone who asks;
+// - the interview (server/interview): the setup (with the username) and the
+//   transcript to Anthropic, with our random account ID as metadata.user_id;
+//   no transcript kept, only interview_usage; the fleet manager's words to
+//   ElevenLabs, interview_voice_usage;
+// - Delete account (Profile): Clerk's user, then every row above (ON DELETE
+//   CASCADE);
+// - no ads, analytics or tracking SDK; feedback by the tester's own mail app;
+//   expo-updates' installation ID; TestFlight.
+// The App Store Connect privacy answers that match it are in
+// docs/store/app-privacy.md: change both together.
 import React from "react";
 
 import InfoPage, { SUPPORT_EMAIL, SUPPORT_MAILTO, type Section } from "@/components/InfoPage";
@@ -20,7 +31,7 @@ const SECTIONS: Section[] = [
   {
     paragraphs: [
       [
-        "Fly the Bus is a flight training game. This policy explains what happens to your data when you use the app on iPhone or iPad, or its web version at raw-data.expo.app.",
+        "Fly the Bus is a flight training game. This policy explains what data the app uses, where it goes and what you can do about it, whether you use the app on iPhone or iPad, on Android, or in a web browser. It is published by the developer of Fly the Bus, the seller named on its App Store page (\"we\").",
       ],
     ],
   },
@@ -28,7 +39,10 @@ const SECTIONS: Section[] = [
     heading: "In short",
     paragraphs: [
       [
-        "Fly the Bus has no ads, no analytics and no tracking, and the developer does not sell or share personal data. What you enter stays on your device. The developer receives only what you choose to send: your feedback, by email.",
+        "Fly the Bus has no ads, no analytics tools and no tracking, and we do not sell or share your personal data for advertising.",
+      ],
+      [
+        "Most of what you do stays on your device. Signing in is optional: if you sign in with Apple or Google, we keep a small account so your best landings can go on the ranking and your name and photo follow you to your other devices. The command upgrade interview, which needs an account, sends your answers to Anthropic's AI to write each reply; its Listen button has the fleet manager's words read aloud by ElevenLabs.",
       ],
     ],
   },
@@ -36,13 +50,49 @@ const SECTIONS: Section[] = [
     heading: "What stays on your device",
     paragraphs: [
       [
-        "Your tester profile: your username, your photo if you added one, and the aircraft you fly and your seat if you gave them.",
+        "Your profile (your username, your photo if you added one, and the aircraft and seat if you gave them), your approach setup, the landings, approaches and memory-item drills you flew with their debriefs, your Career progress, your changes to the procedures, your quiz results and the questions you flagged, the first-time hints you have seen, the interviews you held with their recordings, and a copy of the feedback you sent.",
       ],
       [
-        "Your approach setup (distance, intercept, wind, turbulence, ceiling and stick sensitivity), your changes to the procedures, your practice and quiz results, which first-time hints you have seen, and a copy of the feedback you sent.",
+        "These are saved in the app's own storage on your device, or in your browser's storage on the web, and are not sent to us except as described below. Reset tester profile, in Profile, removes your profile; deleting the app, or clearing the site's data in your browser, removes everything on that device.",
+      ],
+    ],
+  },
+  {
+    heading: "Signing in",
+    paragraphs: [
+      [
+        "On iPhone and iPad you can sign in with Apple or with Google. You never have to: everything but the ranking and the interview works without an account. Android and the web version have no sign-in.",
       ],
       [
-        "All of it is saved on your device only: in the app's own storage on iPhone and iPad, and in your browser's storage on the web. There is no account on a server. Reset tester profile, in Profile, removes your profile; deleting the app, or clearing the site's data in your browser, removes everything.",
+        "Sign-in is handled by Clerk, our account provider. Clerk receives from Apple or Google your email address (with Apple, this can be a private relay address that hides your real one), your name if they share it, and an identifier for your Apple or Google account. Clerk also keeps the username you use in the app and, if you added one, your profile photo, so that they appear on your other iPhone or iPad, and it records your sign-ins (such as the time, IP address and device type) to keep your account secure.",
+      ],
+      [
+        "Our own server keeps, for your account: a random account number, your Clerk user identifier, your email address, your first and last name if known, and when the account was created and last signed in. When you sign in on an iPhone or iPad, the app also sends that device's identifier for this app's developer (an identifier Apple gives apps, which is not your device's serial number or advertising identifier), which our server keeps with the device type and the dates it was first and last seen, to link the device to your account.",
+      ],
+    ],
+  },
+  {
+    heading: "The ranking",
+    paragraphs: [
+      [
+        "While you are signed in, the app sends our server your best Challenge landing and your best Daily Challenge landing of each day: your username, the landing's touchdown load factor (its g figure), its score, when you flew it, an identifier for that landing and the app's version.",
+      ],
+      [
+        "The rankings are public: anyone who opens them, in the app or through our server, sees each pilot's username, place, g figure, score and date. Choose a username you are happy for others to see; if you change it, the ranking shows the new one. No other result leaves your device, and nothing is sent while you are signed out.",
+      ],
+    ],
+  },
+  {
+    heading: "The command upgrade interview",
+    paragraphs: [
+      [
+        "In the interview an AI fleet manager, Claude by Anthropic, asks you questions and a coach comments on your answers. Each time you answer, the app sends the interview so far, through our server, to Anthropic so that it can write the next reply: the interview's settings (aircraft, focus and length), your username for the greeting, the questions and your answers. With it goes the random account number from our server, so that Anthropic can detect misuse; not your name or email address.",
+      ],
+      [
+        "Our server does not keep the interview. It keeps only how many turns you used each day and the size of the requests, to apply the daily limit and pay for the service. Anthropic uses the interview only to provide its service to us: under its commercial terms it does not train its models on it, and it deletes it within 30 days, unless it is flagged for breaking Anthropic's usage policy, which can be kept longer. Please do not type information about other people or anything confidential to your airline.",
+      ],
+      [
+        "Listen sends the text of that fleet manager's message, through our server, to ElevenLabs, which turns it into speech. Your own answers are not sent to ElevenLabs. Our server keeps only how many characters were spoken for you each day, for the daily limit. The interviews and their recordings are kept on your device.",
       ],
     ],
   },
@@ -50,20 +100,47 @@ const SECTIONS: Section[] = [
     heading: "Feedback",
     paragraphs: [
       [
-        "The Feedback tab writes your answers into an email in your own mail app, addressed to the developer. Nothing is sent unless you send that email.",
+        "The Feedback tab writes your answers into an email in your own mail app, addressed to us. Nothing is sent unless you send that email.",
       ],
       [
-        "The email carries your answers, your username, aircraft and seat, whether you agreed to be contacted, the app's version and your device's system version; and, as any email does, your email address and the name set in your mail app. The developer uses it to improve the app and, if you agreed, to reply to you. To have it deleted, write to the address below.",
+        "The email carries your answers, the quiz questions you flagged, your username, aircraft and seat, whether you agreed to be contacted, the app's version and your device's system version; and, as any email does, your email address and the name set in your mail app. We use it to improve the app and, if you agreed, to reply to you.",
       ],
     ],
   },
   {
-    heading: "TestFlight",
+    heading: "Who processes your data for us",
     paragraphs: [
       [
-        "If you installed the app through Apple's TestFlight, Apple passes on to the developer the crash reports and the feedback you send through TestFlight, with technical details of your device; if you were invited by email, the developer knows that address. ",
-        { text: "Apple's privacy policy", href: "https://www.apple.com/legal/privacy/" },
-        " covers TestFlight.",
+        "We use these providers to run the app. Each receives only what its part needs, and each has its own privacy policy:",
+      ],
+      [
+        { text: "Clerk", href: "https://clerk.com/legal/privacy" },
+        " signs you in and keeps your account's sign-in details, username and photo.",
+      ],
+      [
+        { text: "Apple", href: "https://www.apple.com/legal/privacy/" },
+        " and ",
+        { text: "Google", href: "https://policies.google.com/privacy" },
+        " confirm who you are when you sign in with them.",
+      ],
+      [
+        { text: "Cloudflare", href: "https://www.cloudflare.com/privacypolicy/" },
+        " runs our server and its database (accounts, devices, rankings and daily usage), and hosts the web version.",
+      ],
+      [
+        { text: "Anthropic", href: "https://www.anthropic.com/legal/privacy" },
+        " writes the fleet manager's and the coach's replies in the interview.",
+      ],
+      [
+        { text: "ElevenLabs", href: "https://elevenlabs.io/privacy-policy" },
+        " reads the fleet manager's messages aloud.",
+      ],
+      [
+        { text: "Expo", href: "https://expo.dev/privacy" },
+        " delivers the app's updates and hosts a copy of the web version.",
+      ],
+      [
+        "These providers may process data in the United States and other countries. Where the law requires it, the transfer is covered by the providers' data processing terms, such as the European Commission's standard contractual clauses.",
       ],
     ],
   },
@@ -71,9 +148,7 @@ const SECTIONS: Section[] = [
     heading: "App updates",
     paragraphs: [
       [
-        "To receive improvements, the app asks Expo's update service whether a newer version of its code exists. That request carries the technical details needed to deliver the update: the app's version, the platform, the update channel and a random installation identifier created by the update software. None of it identifies you. ",
-        { text: "Expo's privacy policy", href: "https://expo.dev/privacy" },
-        " covers that service.",
+        "To receive improvements, the app asks Expo's update service whether a newer version of its code exists. That request carries the technical details needed to deliver the update: the app's version, the platform, the update channel and a random installation identifier created by the update software, which is not linked to your account. Expo also uses that identifier to count how many installations have each update, and receives an error report if an update fails to start.",
       ],
     ],
   },
@@ -81,7 +156,17 @@ const SECTIONS: Section[] = [
     heading: "The web version",
     paragraphs: [
       [
-        "The web version is hosted by Expo (EAS Hosting). Like any website, its servers receive standard request information, such as your IP address and browser type, to deliver the pages.",
+        "The web version is hosted by Cloudflare and Expo. Like any website, their servers receive standard request information, such as your IP address and browser type, to deliver the pages. It sets no advertising or analytics cookies.",
+      ],
+    ],
+  },
+  {
+    heading: "TestFlight",
+    paragraphs: [
+      [
+        "If you installed the app through Apple's TestFlight, Apple passes on to us the crash reports and the feedback you send through TestFlight, with technical details of your device; if you were invited by email, we know that address. ",
+        { text: "Apple's privacy policy", href: "https://www.apple.com/legal/privacy/" },
+        " covers TestFlight.",
       ],
     ],
   },
@@ -89,7 +174,10 @@ const SECTIONS: Section[] = [
     heading: "Permissions",
     paragraphs: [
       [
-        "Fly the Bus uses the camera or your photo library only when you add a profile photo in Profile, and only the one picture you take or choose. It is cut to a small square and replaces your initials. If you are signed in, it is also kept as your account's profile image, so it appears on your other iPhone or iPad. Remove Photo deletes it from your device and your account.",
+        "Camera and photos: only when you add a profile photo in Profile, and only the one picture you take or choose. It is cut to a small square. If you are signed in, it is also kept on your account, as described above. Remove Photo deletes it from your device and your account.",
+      ],
+      [
+        "Motion: if you fly by tilting the phone, the app reads its motion sensors on the device. Nothing from them is sent anywhere.",
       ],
       [
         "Fly the Bus does not use your microphone, location or contacts.",
@@ -97,8 +185,27 @@ const SECTIONS: Section[] = [
     ],
   },
   {
+    heading: "How long we keep it",
+    paragraphs: [
+      [
+        "Your account, its linked devices, your ranking entries and the daily usage counts are kept until you delete your account. A ranking entry is replaced when you beat it. Feedback emails are kept for as long as they help improve the app, unless you ask us to delete them. Our providers keep their own records, such as security logs, as their privacy policies describe.",
+      ],
+    ],
+  },
+  {
+    heading: "Your choices and rights",
+    paragraphs: [
+      [
+        "You can use Fly the Bus without signing in, sign out at any time, change your username, and remove your photo, all in Profile. Delete account, in Profile, deletes your account at Clerk and, on our server, your account, its devices, your ranking entries and your usage counts, at once. What is on your device stays until you reset your profile or delete the app.",
+      ],
+      [
+        "We use your data to provide the features you choose to use, and to keep the service secure and within its daily limits. Depending on where you live, for example in the European Economic Area or the United Kingdom, you may have the right to access, correct, delete or receive a copy of your data, to object to or restrict its use, and to complain to your data protection authority. To use any of these rights, or to have your feedback emails deleted, write to us at the address below.",
+      ],
+    ],
+  },
+  {
     heading: "Children",
-    paragraphs: [["Fly the Bus is made for pilots and is not directed at children."]],
+    paragraphs: [["Fly the Bus is made for pilots and is not directed at children. We do not knowingly collect personal data from children under 13, or under 16 where local law sets that age."]],
   },
   {
     heading: "Changes",
@@ -120,8 +227,8 @@ export default function PrivacyScreen() {
   return (
     <InfoPage
       title="Privacy policy"
-      description="What Fly the Bus keeps on your device and what you can send: no ads, analytics or tracking."
-      updated="Last updated 8 December 2026"
+      description="What Fly the Bus keeps on your device, what an optional account keeps, and which services the interview uses: no ads, analytics or tracking."
+      updated="Last updated 13 December 2026"
       sections={SECTIONS}
     />
   );
