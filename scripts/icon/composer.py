@@ -7,8 +7,8 @@
 # The layers are the user's own icon (scripts/icon/source.jpg) as
 # scripts/icon/splash.py cut it for the animated splash. Since 14 Dec 2026
 # the splash is drawn from the Icon Composer icon (splash.mjs) and splash.py
-# and its layers are gone: to rerun this, restore them from git (the commit
-# before "Splash: animate the Icon Composer icon") and run splash.py first.
+# and its layers are gone: to rerun this, restore them from git (the parent
+# of the commit that added scripts/icon/splash.mjs) and run splash.py first.
 # Each is placed on the icon's 1024 canvas, so Icon Composer needs no
 # position for it:
 # - the sphere (the sky, the ground and the pitch scale), opaque, no glass:
