@@ -2,10 +2,10 @@
 // Flighty's and Apple Maps' are (decided 18 Nov 2026, the user, from
 // Flighty's screenshots; DETENTS). Partly open it floats inset with its
 // corners rounded, as iOS 26 draws a sheet at a partial height; full, it
-// meets the screen's edges. The picture behind is the user's own, a cockpit on
-// short final at sunset (assets/images/home-cockpit.jpg, 11 Dec 2026; the
-// game's airport before), placed so that its runway shows above the sheet
-// (backdrop.ts).
+// meets the screen's edges. The picture behind is the user's own, a night
+// approach from the cockpit (assets/images/home-night.jpg, 14 Dec 2026; the
+// cockpit at sunset from 11 Dec 2026, the game's airport before), placed so
+// that its runway shows above the sheet (backdrop.ts).
 //
 // Partly open, a drag anywhere on the sheet moves it and its content does
 // not scroll; at its highest, the content scrolls, and a pull down from its
@@ -55,7 +55,7 @@ import { backdropFrame } from "./backdrop";
 import { DETENTS, detentTops, NAMES, OPENS, rubberBand, snapIndex } from "./detents";
 import SheetGlass from "./SheetGlass";
 
-const BACKDROP = require("@/assets/images/home-cockpit.jpg");
+const BACKDROP = require("@/assets/images/home-night.jpg");
 
 const INSET = 10; // the floating sheet's margin, partly open
 const PILL = drawsTabPill(Platform.OS, Platform.OS === "ios" && Platform.isPad);
@@ -265,7 +265,7 @@ export default function DetentSheet({
       {pageH > 0 ? (
         <Image
           source={BACKDROP}
-          style={[styles.backdrop, backdropFrame(pageW, pageH, middleTop)]}
+          style={[styles.backdrop, backdropFrame(pageW, pageH, middleTop, restTops[last])]}
           resizeMode="cover"
           accessibilityIgnoresInvertColors
         />

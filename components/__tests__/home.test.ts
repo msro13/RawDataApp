@@ -8,7 +8,7 @@ import { describe, it } from "node:test";
 
 import { homeLayout, WIDE_MAX_WIDTH } from "../home/columns";
 import { drawsTabPill, TAB_BAR_ROOM, tabPillRoom } from "../tabs/pill";
-import { backdropFrame, PICTURE, THRESHOLD } from "../home/backdrop";
+import { backdropFrame, LIGHTS_FOOT, PICTURE, THRESHOLD } from "../home/backdrop";
 import { DETENTS, detentTops, OPENS, rubberBand, snapIndex } from "../home/detents";
 import { glideslopeFt, INTERCEPT_NM, PAD, profileFt, profileView, RANGE_NM } from "../home/profileView";
 import { FIRST_LANDING, homeCurrency, resetText, todayStatus } from "../home/today";
@@ -161,8 +161,9 @@ describe("Home's sheet", () => {
 // Home on an iPad (components/home/columns.ts; 8 Dec 2026, the user, on a
 // screenshot of Home on an iPad): the Challenge and the approach side by
 // side, the cards above the tab bar; every phone as it was.
-// The picture behind Home (components/home/backdrop.ts): it covers the page,
-// its runway in view above the sheet as Home opens.
+// The picture behind Home (components/home/backdrop.ts): it covers the page
+// down to the sheet at its lowest, its runway in view above the sheet as
+// Home opens, and upright its approach lights too.
 describe("Home's picture", () => {
   const pages: [string, number, number, number, number][] = [
     ["iPhone SE", 375, 667, 20, 0],
@@ -175,15 +176,22 @@ describe("Home's picture", () => {
   ];
   for (const [name, w, h, top, bottom] of pages) {
     it(`covers the page and shows the runway above the sheet: ${name}`, () => {
-      const middle = detentTops(h, top, bottom).tops[DETENTS.indexOf(OPENS)];
-      const f = backdropFrame(w, h, middle);
+      const { tops } = detentTops(h, top, bottom);
+      const middle = tops[DETENTS.indexOf(OPENS)];
+      const low = tops[tops.length - 1];
+      const f = backdropFrame(w, h, middle, low);
       assert.ok(f.left <= 0.01 && f.top <= 0.01, "top left");
-      assert.ok(f.left + f.width >= w - 0.01 && f.top + f.height >= h - 0.01, "bottom right");
+      assert.ok(f.left + f.width >= w - 0.01, "across");
+      assert.ok(f.top + f.height >= low - 0.01, `down to the sheet at its lowest, ${low}`);
       assert.ok(Math.abs(f.width / f.height - PICTURE.width / PICTURE.height) < 1e-6, "not stretched");
       const y = f.top + THRESHOLD.y * f.height;
       assert.ok(y > top && y < middle - 10, `the threshold at ${y}, the sheet at ${middle}`);
       const x = f.left + THRESHOLD.x * f.width;
       assert.ok(x > w * 0.4 && x < w * 0.6, `the runway at ${x} of ${w}`);
+      if (h > w) {
+        const foot = f.top + LIGHTS_FOOT * f.height;
+        assert.ok(foot < middle, `the approach lights' foot at ${foot}, the sheet at ${middle}`);
+      }
     });
   }
 });

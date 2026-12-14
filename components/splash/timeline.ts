@@ -2,18 +2,19 @@
 // splash "gets alive and the components that form the icon start", "well
 // lit and colorful"; of the options offered, "Assemble + roll-out", about
 // 2 s on every launch with a tap to skip, haptics and a colourful halo).
+// Redrawn on 14 Dec 2026 for the icon the user made in Icon Composer (the
+// user: "the animation should be based on the actual current icon … animate
+// them in a similar fashion"; scripts/icon/splash.mjs).
 //
-// The icon is an attitude sphere in glass (scripts/icon/build.py): the sky
-// and the ground with the pitch scale on them and the white horizon bar
-// between them, the aircraft symbol (two black wings and the centre
-// square, rimmed in gold), the clear glass track index and the green bird.
-// From the native splash's still picture the pieces pull away (the wings
-// off the sides, the square to a point, the track index up, the bird down)
-// as the sphere banks and pitches; the sphere rolls out to wings level with
-// a little overshoot, as on final, and the pieces spring back in one after
+// The icon: a blue gradient, the aircraft symbol (two black wings and the
+// centre square, rimmed in gold) and the green bird above its right wing,
+// all glass. From the native splash's still picture the pieces pull away
+// (the wings off the sides, the square to a point, the bird up into the
+// distance, banking), leaving the blue; they spring back in one after
 // another, each lighting up as it locks in place (a tap on the phone for
-// each, a firmer one for the bird); a glint sweeps across the glass and the
-// splash fades into the app.
+// each), the bird last, rolling out to wings level with a little overshoot
+// as it comes down, as on final (a tick as it levels, a firmer tap as it
+// lands); a glint sweeps across the glass and the splash fades into the app.
 //
 // Every function is a worklet (Reanimated calls them on the UI thread) and
 // pure, so the tests can play it in Node. Times in ms from the start, the
@@ -31,19 +32,17 @@ export const SPLASH_CORNER = 0.224;
 // The exact picture fades into the layers over the first moments, as they
 // start to move (they match it at rest, closely but not exactly).
 export const STILL_MS = 140;
-// The pieces are away and the sphere banked at OUT_MS.
+// The pieces are away and the bird banked at OUT_MS.
 export const OUT_MS = 280;
-// The sphere's roll-out: from OUT_MS to ROLL_END_MS.
-export const ROLL_END_MS = 1060;
-export const BANK_DEG = 15;
-export const PITCH = 0.05; // the horizon moves down by this much (nose up)
+// The bird's roll-out to wings level, over its way back.
+export const ROLL_MS = [560, 1180] as const;
+export const BANK_DEG = 24;
 
 // Each piece comes back over its window, springing past its place.
 export const PIECE_MS = {
   wings: [380, 980],
   square: [500, 1060],
-  track: [620, 1140],
-  bird: [740, 1320],
+  bird: [660, 1320],
 } as const;
 export type Piece = keyof typeof PIECE_MS;
 
@@ -54,11 +53,10 @@ export const SKIP_MS = 220;
 
 // How far each piece is when away.
 export const AWAY = {
-  wing: 0.36, // sideways, right off the icon's edge, shadow and all
+  wing: 0.44, // sideways, right off the icon's edge, shadow and all
   squareScale: 0.15,
-  track: 0.12, // up
-  bird: 0.16, // down
-  birdScale: 0.35, // smaller by
+  bird: 0.3, // up
+  birdScale: 0.45, // smaller by
 };
 
 export function clamp01(x: number): number {
@@ -115,22 +113,17 @@ export function arrival(piece: Piece): number {
   return a + ARRIVE_U * (b - a);
 }
 
-// The sphere's bank (degrees, the horizon turned clockwise) and its pitch
-// (the horizon moved down, in icon widths).
+// The bird's bank (degrees, its wings turned clockwise, right wing down):
+// it banks as it goes, holds it away and rolls out on its way back.
 export function bank(t: number): number {
   "worklet";
   if (t < OUT_MS) return BANK_DEG * easeInOut(phase(t, 0, OUT_MS));
-  return BANK_DEG * (1 - settle(phase(t, OUT_MS, ROLL_END_MS)));
+  return BANK_DEG * (1 - settle(phase(t, ROLL_MS[0], ROLL_MS[1])));
 }
 
-export function pitch(t: number): number {
-  "worklet";
-  if (t < OUT_MS) return PITCH * easeInOut(phase(t, 0, OUT_MS));
-  return PITCH * (1 - settle(phase(t, OUT_MS, ROLL_END_MS)));
-}
-
-// The moment the wings come level (the roll-out's first pass through 0).
-export const LEVEL_MS = OUT_MS + ARRIVE_U * (ROLL_END_MS - OUT_MS);
+// The moment the bird's wings come level (the roll-out's first pass
+// through 0).
+export const LEVEL_MS = ROLL_MS[0] + ARRIVE_U * (ROLL_MS[1] - ROLL_MS[0]);
 
 // A light's flash as something lands at `at` (ms): up quickly, down slowly,
 // leaving it lit a little (`rest`) until the splash fades.
@@ -142,9 +135,8 @@ export function flash(t: number, at: number, rest: number): number {
 }
 
 // The glows' light, piece by piece (0 to 1).
-export function glow(t: number, piece: Piece | "bar"): number {
+export function glow(t: number, piece: Piece): number {
   "worklet";
-  if (piece === "bar") return flash(t, LEVEL_MS, 0.25);
   const [a, b] = PIECE_MS[piece];
   return flash(t, a + ARRIVE_U * (b - a), 0.35);
 }
@@ -192,16 +184,15 @@ export function iconScale(t: number): number {
   return 1 + 0.05 * easeIn(phase(t, FADE_MS[0], FADE_MS[1]));
 }
 
-// The phone's taps as the pieces land: light for the wings and the track
-// index, medium for the square, heavy for the bird, and the selection tick
-// as the wings come level.
+// The phone's taps as the pieces land: light for the wings, medium for the
+// square, heavy for the bird, and the selection tick as the bird's wings
+// come level.
 export type Tap = "light" | "medium" | "heavy" | "tick";
 export function taps(): { at: number; tap: Tap }[] {
   return [
     { at: LEVEL_MS, tap: "tick" as const },
     { at: arrival("wings"), tap: "light" as const },
     { at: arrival("square"), tap: "medium" as const },
-    { at: arrival("track"), tap: "light" as const },
     { at: arrival("bird"), tap: "heavy" as const },
   ].sort((a, b) => a.at - b.at);
 }
