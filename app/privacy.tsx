@@ -33,7 +33,7 @@ const SECTIONS: Section[] = [
   {
     paragraphs: [
       [
-        "Fly the Bus is a flight training game. This policy explains what data the app uses, where it goes and what you can do about it, whether you use the app on iPhone or iPad, on Android, or in a web browser. It is published by the developer of Fly the Bus, the seller named on its App Store page (\"we\").",
+        "Runway 35 is a flight training game. This policy explains what data the app uses, where it goes and what you can do about it, whether you use the app on iPhone or iPad, on Android, or in a web browser. It is published by the developer of Runway 35, the seller named on its App Store page (\"we\").",
       ],
     ],
   },
@@ -41,7 +41,7 @@ const SECTIONS: Section[] = [
     heading: "In short",
     paragraphs: [
       [
-        "Fly the Bus has no ads, no analytics tools and no tracking, and we do not sell or share your personal data for advertising.",
+        "Runway 35 has no ads, no analytics tools and no tracking, and we do not sell or share your personal data for advertising.",
       ],
       [
         "Most of what you do stays on your device. Signing in is optional: if you sign in with Apple or Google, we keep a small account so your best landings can go on the ranking and your name and photo follow you to your other devices. The command upgrade interview, which needs an account, sends your answers to Anthropic's AI to write each reply; its Listen button has the fleet manager's words read aloud by ElevenLabs.",
@@ -191,7 +191,7 @@ const SECTIONS: Section[] = [
         "Microphone and speech recognition: only while you speak an answer in the command interview, after you tap the microphone. Your voice is turned into text on your device and is not recorded or sent anywhere.",
       ],
       [
-        "Fly the Bus does not use your location or contacts.",
+        "Runway 35 does not use your location or contacts.",
       ],
     ],
   },
@@ -207,7 +207,7 @@ const SECTIONS: Section[] = [
     heading: "Your choices and rights",
     paragraphs: [
       [
-        "You can use Fly the Bus without signing in, sign out at any time, change your username, and remove your photo, all in Profile. Delete account, in Profile, deletes your account at Clerk and, on our server, your account, its devices, your ranking entries and your usage counts, at once. What is on your device stays until you reset your profile or delete the app.",
+        "You can use Runway 35 without signing in, sign out at any time, change your username, and remove your photo, all in Profile. Delete account, in Profile, deletes your account at Clerk and, on our server, your account, its devices, your ranking entries and your usage counts, at once. What is on your device stays until you reset your profile or delete the app.",
       ],
       [
         "We use your data to provide the features you choose to use, and to keep the service secure and within its daily limits. Depending on where you live, for example in the European Economic Area or the United Kingdom, you may have the right to access, correct, delete or receive a copy of your data, to object to or restrict its use, and to complain to your data protection authority. To use any of these rights, or to have your feedback emails deleted, write to us at the address below.",
@@ -216,7 +216,7 @@ const SECTIONS: Section[] = [
   },
   {
     heading: "Children",
-    paragraphs: [["Fly the Bus is made for pilots and is not directed at children. We do not knowingly collect personal data from children under 13, or under 16 where local law sets that age."]],
+    paragraphs: [["Runway 35 is made for pilots and is not directed at children. We do not knowingly collect personal data from children under 13, or under 16 where local law sets that age."]],
   },
   {
     heading: "Changes",
@@ -226,7 +226,7 @@ const SECTIONS: Section[] = [
     heading: "Contact",
     paragraphs: [
       [
-        "For any question about privacy, email the developer of Fly the Bus at ",
+        "For any question about privacy, email the developer of Runway 35 at ",
         { text: SUPPORT_EMAIL, href: SUPPORT_MAILTO },
         ".",
       ],
@@ -238,7 +238,7 @@ export default function PrivacyScreen() {
   return (
     <InfoPage
       title="Privacy policy"
-      description="What Fly the Bus keeps on your device, what an optional account keeps, and which services the interview uses: no ads, analytics or tracking."
+      description="What Runway 35 keeps on your device, what an optional account keeps, and which services the interview uses: no ads, analytics or tracking."
       updated="Last updated 13 December 2026"
       sections={SECTIONS}
     />

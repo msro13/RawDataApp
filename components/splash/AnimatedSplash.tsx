@@ -189,7 +189,7 @@ function Splash({ hold, onDone }: { hold?: number; onDone: () => void }) {
 
   return (
     <Animated.View style={[styles.root, rootStyle]}>
-      <Pressable style={styles.fill} onPress={skip} accessibilityLabel="Fly the Bus" accessibilityHint="Tap to skip" />
+      <Pressable style={styles.fill} onPress={skip} accessibilityLabel="Runway 35" accessibilityHint="Tap to skip" />
       <View style={styles.frame} pointerEvents="none">
         <Animated.View style={[place(HALO_RECT), haloStyle]}>
           <Image source={IMG.halo} style={styles.image} resizeMode="stretch" fadeDuration={0} onLoad={onLoad} />

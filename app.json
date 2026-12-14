@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Fly the Bus",
+    "name": "Runway 35",
     "slug": "runway35",
     "owner": "runway35",
     "version": "3.1",
@@ -56,29 +56,29 @@
       [
         "expo-image-picker",
         {
-          "cameraPermission": "Fly the Bus uses the camera to take your profile photo, which replaces your initials.",
-          "photosPermission": "Fly the Bus lets you choose your profile photo from your library, which replaces your initials."
+          "cameraPermission": "Runway 35 uses the camera to take your profile photo, which replaces your initials.",
+          "photosPermission": "Runway 35 lets you choose your profile photo from your library, which replaces your initials."
         }
       ],
       "expo-screen-orientation",
       [
         "expo-sensors",
         {
-          "motionPermission": "Fly the Bus reads the phone's motion sensors so you can fly the aircraft by tilting the phone in landscape."
+          "motionPermission": "Runway 35 reads the phone's motion sensors so you can fly the aircraft by tilting the phone in landscape."
         }
       ],
       [
         "expo-speech-recognition",
         {
-          "microphonePermission": "Fly the Bus listens only when you tap the microphone in the command interview, to turn your spoken answer into text on this device. What you say is not recorded or sent anywhere.",
-          "speechRecognitionPermission": "Fly the Bus turns your spoken interview answers into text with speech recognition on this device. Your voice is not recorded or sent anywhere; only the text you choose to send is shared, as a typed answer is."
+          "microphonePermission": "Runway 35 listens only when you tap the microphone in the command interview, to turn your spoken answer into text on this device. What you say is not recorded or sent anywhere.",
+          "speechRecognitionPermission": "Runway 35 turns your spoken interview answers into text with speech recognition on this device. Your voice is not recorded or sent anywhere; only the text you choose to send is shared, as a typed answer is."
         }
       ],
       [
         "react-native-audio-api",
         {
           "iosBackgroundMode": false,
-          "iosMicrophonePermission": "Fly the Bus listens only when you tap the microphone in the command interview, to turn your spoken answer into text on this device. What you say is not recorded or sent anywhere.",
+          "iosMicrophonePermission": "Runway 35 listens only when you tap the microphone in the command interview, to turn your spoken answer into text on this device. What you say is not recorded or sent anywhere.",
           "androidForegroundService": false,
           "androidPermissions": [],
           "disableFFmpeg": true

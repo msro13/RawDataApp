@@ -1,6 +1,6 @@
 // The support page the App Store listing links to
 // (runway35.com/support since 13 Dec 2026; raw-data.expo.app/support before): what the app is, how to reach the developer,
-// a few answers, and the disclaimer that Fly the Bus is not affiliated
+// a few answers, and the disclaimer that Runway 35 is not affiliated
 // with Airbus.
 import type { Href } from "expo-router";
 import React from "react";
@@ -11,7 +11,7 @@ const SECTIONS: Section[] = [
   {
     paragraphs: [
       [
-        "Fly the Bus is a hand-flying trainer for raw-data ILS approaches in an A320-type airliner. Set up the approach (distance, intercept angle, wind, turbulence and ceiling), then fly it with the sidestick, thrust levers, flaps, gear and speedbrake, on a primary flight display and a navigation display with the view ahead.",
+        "Runway 35 is a hand-flying trainer for raw-data ILS approaches in an A320-type airliner. Set up the approach (distance, intercept angle, wind, turbulence and ceiling), then fly it with the sidestick, thrust levers, flaps, gear and speedbrake, on a primary flight display and a navigation display with the view ahead.",
       ],
     ],
   },
@@ -55,7 +55,7 @@ const SECTIONS: Section[] = [
     heading: "Privacy",
     paragraphs: [
       [
-        "Fly the Bus has no ads, analytics or tracking. Your profile and results stay on your device; signing in, which is optional, puts your best landings on the ranking and keeps your name and photo on your account, and the interview sends your answers to Anthropic's AI. Read the ",
+        "Runway 35 has no ads, analytics or tracking. Your profile and results stay on your device; signing in, which is optional, puts your best landings on the ranking and keeps your name and photo on your account, and the interview sends your answers to Anthropic's AI. Read the ",
         { text: "privacy policy", href: "/privacy" as Href },
         ".",
       ],
@@ -65,7 +65,7 @@ const SECTIONS: Section[] = [
     heading: "Disclaimer",
     paragraphs: [
       [
-        "Fly the Bus is a training aid and a game. It is not approved training material and does not replace your operator's manuals or training. Fly the Bus is not affiliated with, endorsed by or sponsored by Airbus. Airbus and A320 are trademarks of their owner.",
+        "Runway 35 is a training aid and a game. It is not approved training material and does not replace your operator's manuals or training. Runway 35 is not affiliated with, endorsed by or sponsored by Airbus. Airbus and A320 are trademarks of their owner.",
       ],
     ],
   },
@@ -75,7 +75,7 @@ export default function SupportScreen() {
   return (
     <InfoPage
       title="Support"
-      description="Help with Fly the Bus, the hand-flying trainer for raw-data ILS approaches."
+      description="Help with Runway 35, the hand-flying trainer for raw-data ILS approaches."
       sections={SECTIONS}
     />
   );

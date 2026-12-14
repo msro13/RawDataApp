@@ -1,4 +1,4 @@
-# Raw Data Flight
+# Runway 35
 
 **Airbus A320 / A350 procedures trainer and hand-flying simulator for iOS, Android and the web.**
 
@@ -8,9 +8,9 @@
 ![Platforms](https://img.shields.io/badge/platforms-iOS%20%7C%20Android%20%7C%20Web-lightgrey)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 
-Raw Data Flight is an Expo app built around a deterministic, headless flight-simulation core. It lets pilots practise raw-data ILS approaches by hand in an A320 with Airbus-style displays and pedestal controls, and drill A350 crew task sharing by flight phase. A full A320 simulator training session (London Gatwick → London Stansted, flown by a virtual crew) is under active development.
+Runway 35 is an Expo app built around a deterministic, headless flight-simulation core. It lets pilots practise raw-data ILS approaches by hand in an A320 with Airbus-style displays and pedestal controls, and drill A350 crew task sharing by flight phase. A full A320 simulator training session (London Gatwick → London Stansted, flown by a virtual crew) is under active development.
 
-> **Training aid only.** Raw Data Flight is not certified, approved or endorsed by Airbus or any authority. Never use it in place of approved documentation, training devices or instruction.
+> **Training aid only.** Runway 35 is not certified, approved or endorsed by Airbus or any authority. Never use it in place of approved documentation, training devices or instruction.
 
 ---
 
@@ -125,7 +125,7 @@ npm run ios
 npm run android
 ```
 
-`npm run ios` and `npm run android` build the **development client** (`APP_VARIANT=development`). It installs as *Raw Data Flight (Dev)* with its own bundle ID (`com.msro13.flighttrain.dev`), so it sits next to the preview build. Expo Go is not supported because the app uses native modules (audio, glass effects, SwiftUI controls).
+`npm run ios` and `npm run android` build the **development client** (`APP_VARIANT=development`). It installs as *Runway 35 (Dev)* with its own bundle ID (`com.msro13.flighttrain.dev`), so it sits next to the preview build. Expo Go is not supported because the app uses native modules (audio, glass effects, SwiftUI controls).
 
 ### Platform files
 

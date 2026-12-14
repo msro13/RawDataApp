@@ -11,7 +11,7 @@ const SECTIONS: Section[] = [
   {
     paragraphs: [
       [
-        "These terms apply when you use Fly the Bus on iPhone, iPad or Android, or in a web browser. If you got the app from the App Store, ",
+        "These terms apply when you use Runway 35 on iPhone, iPad or Android, or in a web browser. If you got the app from the App Store, ",
         { text: "Apple's standard licence agreement", href: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/" },
         " also applies; where the two differ for an app from the App Store, Apple's agreement wins. By using the app you accept these terms. If you do not, please do not use it.",
       ],
@@ -21,7 +21,7 @@ const SECTIONS: Section[] = [
     heading: "A game, not training",
     paragraphs: [
       [
-        "Fly the Bus is a game and a study aid. It is not approved training material, a flight simulator certified by any authority, or a source of operational procedures. Its aircraft, procedures, callouts and debriefs are simplified and may be wrong. Always follow your operator's manuals, your training and your authority's rules. Fly the Bus is not affiliated with, endorsed by or sponsored by Airbus or any airline.",
+        "Runway 35 is a game and a study aid. It is not approved training material, a flight simulator certified by any authority, or a source of operational procedures. Its aircraft, procedures, callouts and debriefs are simplified and may be wrong. Always follow your operator's manuals, your training and your authority's rules. Runway 35 is not affiliated with, endorsed by or sponsored by Airbus or any airline.",
       ],
     ],
   },
@@ -29,7 +29,7 @@ const SECTIONS: Section[] = [
     heading: "Your account",
     paragraphs: [
       [
-        "Signing in is optional. If you sign in, keep your Apple or Google account secure: whoever can sign in to it can use your Fly the Bus account. You can delete your account at any time in Profile.",
+        "Signing in is optional. If you sign in, keep your Apple or Google account secure: whoever can sign in to it can use your Runway 35 account. You can delete your account at any time in Profile.",
       ],
     ],
   },
@@ -86,7 +86,7 @@ const SECTIONS: Section[] = [
     heading: "Contact",
     paragraphs: [
       [
-        "For any question about these terms, or to report a username, email the developer of Fly the Bus at ",
+        "For any question about these terms, or to report a username, email the developer of Runway 35 at ",
         { text: SUPPORT_EMAIL, href: SUPPORT_MAILTO },
         ".",
       ],
@@ -98,7 +98,7 @@ export default function TermsScreen() {
   return (
     <InfoPage
       title="Terms of use"
-      description="The rules for using Fly the Bus: a game, not training; the public ranking; the AI interview."
+      description="The rules for using Runway 35: a game, not training; the public ranking; the AI interview."
       updated="Last updated 13 December 2026"
       sections={SECTIONS}
     />
