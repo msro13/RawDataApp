@@ -1,6 +1,8 @@
 // The ND's EFIS panel and the levers' captions fit where they are drawn
 // (7 Dec 2026, the user: in landscape the FD and LS pushbuttons lay over
-// the knobs, and "GEAR UP" and "FLAPS 0" showed as "GEAR…" and "FLAP…").
+// the knobs, and "GEAR UP" and "FLAPS 0" showed as "GEAR…" and "FLAP…";
+// 14 Dec 2026, the user: FD and LS crossed out, the knobs one over the
+// other left of an iPad's displays).
 // components/flightgame/nd/efisLayout.ts, controls/captionFit.ts.
 //
 // Run with: npm run test:app
@@ -9,52 +11,54 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { ADVANCE, captionFit, MIN_PT } from "../flightgame/controls/captionFit";
-import { BUTTON_GAP, D_MIN, efisLayout, knobExtent, MIN_GAP, PAD_X, pushButtonW } from "../flightgame/nd/efisLayout";
+import { D_MIN, efisLayout, efisSize, knobExtent, MIN_GAP, modeAngles, PAD_X, rangeAngles } from "../flightgame/nd/efisLayout";
 
 // The game's knobs (GameNavDisplay.tsx and EfisPanel.tsx).
-const MODES = ["LS", "NAV", "ARC"];
-const MODE_ANGLES = [-90, 0, 45];
-const RANGES = ["2.5", "5", "10", "20", "40"];
-const RANGE_ANGLES = [-90, -45, 0, 45, 90];
-
-const layout = (w: number, h: number, optional = true) => efisLayout(w, h, MODES, MODE_ANGLES, RANGES, RANGE_ANGLES, optional);
-// The room the panel's parts take, side to side.
-const taken = (w: number, h: number, optional = true) => {
-  const l = layout(w, h, optional);
-  const knobs = knobExtent(l.d, MODES, MODE_ANGLES, true).width + knobExtent(l.d, RANGES, RANGE_ANGLES, false).width;
-  return { ...l, used: 2 * PAD_X + knobs + (l.buttons ? 2 * pushButtonW(l.pb) + BUTTON_GAP + 2 * MIN_GAP : MIN_GAP) };
+const KNOBS = {
+  modeLabels: ["LS", "NAV", "ARC"],
+  modeAngles: modeAngles(3),
+  rangeLabels: ["2.5", "5", "10", "20", "40"],
+  rangeAngles: rangeAngles(5),
 };
 
 describe("the ND's EFIS panel", () => {
-  it("never overlaps: the knobs and the pushbuttons fit any width the game gives it", () => {
+  it("keeps the aircraft's angles", () => {
+    assert.deepEqual(KNOBS.modeAngles, [-90, 0, 45]);
+    assert.deepEqual(KNOBS.rangeAngles, [-90, -45, 0, 45, 90]);
+  });
+
+  it("side by side, never overlaps: the knobs fit any width the game gives it", () => {
     for (let w = 150; w <= 520; w += 5) {
       for (const h of [50, 60, 70, 80, 92]) {
-        const t = taken(w, h);
-        assert.ok(t.used <= w || t.d === D_MIN, `${w} × ${h}: ${t.used.toFixed(1)} used`);
+        const { d } = efisLayout(w, h, KNOBS);
+        const used =
+          2 * PAD_X +
+          knobExtent(d, KNOBS.modeLabels, KNOBS.modeAngles, true).width +
+          MIN_GAP +
+          knobExtent(d, KNOBS.rangeLabels, KNOBS.rangeAngles, false).width;
+        assert.ok(used <= w || d === D_MIN, `${w} × ${h}: ${used.toFixed(1)} used`);
+        assert.ok(d <= Math.round((h - 5) / 1.72) || d === D_MIN, `${w} × ${h}: ${d} too tall`);
       }
     }
   });
 
-  it("in a phone's landscape the FD and LS make way (they are at the FCU's ends) and the knobs keep their size", () => {
-    const t = taken(190, 50);
-    assert.equal(t.buttons, false);
-    assert.equal(t.d, layout(400, 50).d, "the size the height allows");
-    assert.ok(t.used <= 190);
+  it("as large as the height allows where it is wide (a phone's portrait)", () => {
+    assert.equal(efisLayout(390, 80, KNOBS).d, 44);
+    assert.equal(efisLayout(190, 50, KNOBS).d, efisLayout(400, 50, KNOBS).d, "a phone's landscape: the height's");
   });
 
-  it("with room, as before: both knobs, FD and LS", () => {
-    const portrait = taken(390, 80);
-    assert.equal(portrait.buttons, true);
-    assert.equal(portrait.d, 44);
-    const ipad = taken(300, 70);
-    assert.equal(ipad.buttons, true);
-    assert.ok(ipad.d >= 28 && ipad.used <= 300, `iPad landscape: ${ipad.d}`);
-  });
-
-  it("keeps the pushbuttons where they are the only ones, smaller knobs instead", () => {
-    const t = taken(260, 70, false);
-    assert.equal(t.buttons, true);
-    assert.ok(t.used <= 260 || t.d === D_MIN);
+  it("stacked, the larger knob that fits both ways", () => {
+    for (let w = 80; w <= 160; w += 4) {
+      for (let h = 90; h <= 260; h += 10) {
+        const { d } = efisLayout(w, h, KNOBS, true);
+        const s = efisSize(d, KNOBS, true);
+        assert.ok((s.width <= w && s.height <= h) || d === D_MIN, `${w} × ${h}: ${d}`);
+        const up = efisSize(d + 1, KNOBS, true);
+        assert.ok(d === 46 || up.width > w || up.height > h, `${w} × ${h}: ${d} could be larger`);
+      }
+    }
+    // An iPad's column (padLandscape.ts): 34 pt knobs, legends over 10 pt.
+    assert.ok(efisLayout(112, 140, KNOBS, true).d >= 34);
   });
 });
 
