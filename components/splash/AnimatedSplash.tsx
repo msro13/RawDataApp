@@ -1,10 +1,10 @@
 // The splash comes alive (decided 8 Dec 2026, the user; the choreography in
 // timeline.ts). Over the native splash (expo-splash-screen: the icon's
 // rounded square, SPLASH_SIZE points, centred on the backdrop) the same
-// picture is put together from its layers (cut by scripts/icon/splash.py):
-// once they have loaded, the native splash is hidden under them, the
-// pieces pull away and spring back into place, lit, over a colourful halo,
-// and the splash fades into the app. A tap ends it; with Reduce Motion on
+// icon is put together from its layers (drawn from the Icon Composer icon
+// by scripts/icon/splash.mjs): once they have loaded, the native splash is
+// hidden under them, the pieces pull away and spring back into place, lit,
+// over a colourful halo, and the splash fades into the app. A tap ends it; with Reduce Motion on
 // it only fades. The app renders underneath meanwhile.
 //
 // On the web, where there is no native splash, it plays only when asked:
@@ -28,7 +28,7 @@ import { scheduleOnRN } from "react-native-worklets";
 import { HOME } from "@/components/flightgame/theme";
 import { useHydrated } from "@/components/ui/useHydrated";
 
-import { GLOW_RECTS, HALO_RECT, ICON_UNITS, PIVOT, RECTS } from "./layers.data";
+import { BIRD_PIVOT, GLOW_RECTS, HALO_RECT, ICON_UNITS, RECTS } from "./layers.data";
 import {
   AWAY,
   away,
@@ -41,7 +41,6 @@ import {
   haloScale,
   iconScale,
   type Piece,
-  pitch,
   SKIP_MS,
   SPLASH_CORNER,
   SPLASH_MS,
@@ -57,30 +56,24 @@ import {
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 const IMG = {
-  still: require("@/assets/images/icon.png"),
-  sphere: require("@/assets/images/splash/sphere.jpg"),
-  bar: require("@/assets/images/splash/bar.png"),
-  glass: require("@/assets/images/splash/glass.png"),
+  // The native splash's own picture (scripts/icon/splash.mjs draws both).
+  still: require("@/assets/images/splash-icon.png"),
+  field: require("@/assets/images/splash/field.png"),
   wingL: require("@/assets/images/splash/wingL.png"),
   wingR: require("@/assets/images/splash/wingR.png"),
   square: require("@/assets/images/splash/square.png"),
-  track: require("@/assets/images/splash/track.png"),
   bird: require("@/assets/images/splash/bird.png"),
-  glowBar: require("@/assets/images/splash/glow-bar.png"),
   glowWingL: require("@/assets/images/splash/glow-wingL.png"),
   glowWingR: require("@/assets/images/splash/glow-wingR.png"),
   glowSquare: require("@/assets/images/splash/glow-square.png"),
-  glowTrack: require("@/assets/images/splash/glow-track.png"),
   glowBird: require("@/assets/images/splash/glow-bird.png"),
   halo: require("@/assets/images/splash/halo.png"),
   glint: require("@/assets/images/splash/glint.png"),
 } as const;
 const IMAGE_COUNT = Object.keys(IMG).length;
 
-// Points per icon unit, and the sphere's pivot from the icon's middle.
+// Points per icon unit.
 const K = SPLASH_SIZE / ICON_UNITS;
-const PIVOT_DX = (PIVOT.x - ICON_UNITS / 2) * K;
-const PIVOT_DY = (PIVOT.y - ICON_UNITS / 2) * K;
 // The native splash stays up at most this long waiting for the layers.
 const LOAD_TIMEOUT_MS = 1500;
 
@@ -173,10 +166,6 @@ function Splash({ hold, onDone }: { hold?: number; onDone: () => void }) {
     transform: [{ scale: haloScale(t.value) }],
   }));
   const iconStyle = useAnimatedStyle(() => ({ transform: [{ scale: iconScale(t.value) }] }));
-  // The sphere and its bar under the glass, the track index and the bird
-  // over it: both bank and pitch together.
-  const sphereStyle = useWorldStyle(t);
-  const overGlassStyle = useWorldStyle(t);
   const stillStyle = useAnimatedStyle(() => ({ opacity: stillOpacity(t.value) }));
   const glintStyle = useAnimatedStyle(() => ({
     opacity: 0.85 * glintOpacity(t.value),
@@ -195,22 +184,7 @@ function Splash({ hold, onDone }: { hold?: number; onDone: () => void }) {
           <Image source={IMG.halo} style={styles.image} resizeMode="stretch" fadeDuration={0} onLoad={onLoad} />
         </Animated.View>
         <Animated.View style={[styles.icon, iconStyle]}>
-          <Animated.View style={[styles.fill, sphereStyle]}>
-            {img(IMG.sphere, RECTS.sphere)}
-            <Lit t={t} piece="bar" source={IMG.glowBar} rect={GLOW_RECTS.bar} onLoad={onLoad} />
-            {img(IMG.bar, RECTS.bar)}
-          </Animated.View>
-          {img(IMG.glass, RECTS.glass)}
-          <Animated.View style={[styles.fill, overGlassStyle]}>
-            <Moving t={t} piece="track" onLoad={onLoad}>
-              {[IMG.glowTrack, GLOW_RECTS.track]}
-              {[IMG.track, RECTS.track]}
-            </Moving>
-            <Moving t={t} piece="bird" onLoad={onLoad}>
-              {[IMG.glowBird, GLOW_RECTS.bird]}
-              {[IMG.bird, RECTS.bird]}
-            </Moving>
-          </Animated.View>
+          {img(IMG.field, RECTS.field)}
           <Moving t={t} piece="wings" side={-1} onLoad={onLoad}>
             {[IMG.glowWingL, GLOW_RECTS.wingL]}
             {[IMG.wingL, RECTS.wingL]}
@@ -223,6 +197,10 @@ function Splash({ hold, onDone }: { hold?: number; onDone: () => void }) {
             {[IMG.glowSquare, GLOW_RECTS.square]}
             {[IMG.square, RECTS.square]}
           </Moving>
+          <Moving t={t} piece="bird" onLoad={onLoad}>
+            {[IMG.glowBird, GLOW_RECTS.bird]}
+            {[IMG.bird, RECTS.bird]}
+          </Moving>
           <Animated.View style={[styles.glint, glintStyle]}>
             <Image source={IMG.glint} style={styles.image} resizeMode="stretch" fadeDuration={0} onLoad={onLoad} />
           </Animated.View>
@@ -231,43 +209,6 @@ function Splash({ hold, onDone }: { hold?: number; onDone: () => void }) {
           </Animated.View>
         </Animated.View>
       </View>
-    </Animated.View>
-  );
-}
-
-// The sphere banks and pitches about the aircraft symbol (the centre
-// square).
-function useWorldStyle(t: SharedValue<number>) {
-  return useAnimatedStyle(() => ({
-    transform: [
-      { translateY: pitch(t.value) * SPLASH_SIZE },
-      { translateX: PIVOT_DX },
-      { translateY: PIVOT_DY },
-      { rotate: `${bank(t.value)}deg` },
-      { translateX: -PIVOT_DX },
-      { translateY: -PIVOT_DY },
-    ],
-  }));
-}
-
-// A glow that flashes as its piece lands (the bar's as the wings come level).
-function Lit({
-  t,
-  piece,
-  source,
-  rect,
-  onLoad,
-}: {
-  t: SharedValue<number>;
-  piece: Piece | "bar";
-  source: ImageSourcePropType;
-  rect: Rect;
-  onLoad: () => void;
-}) {
-  const style = useAnimatedStyle(() => ({ opacity: glow(t.value, piece) }));
-  return (
-    <Animated.View style={[place(rect), style]}>
-      <Image source={source} style={styles.image} resizeMode="stretch" fadeDuration={0} onLoad={onLoad} />
     </Animated.View>
   );
 }
@@ -291,6 +232,9 @@ function Moving({
   // Scaled about the piece's own middle (from the icon's).
   const cx = ((rect[0] + rect[2]) / 2) * K - SPLASH_SIZE / 2;
   const cy = ((rect[1] + rect[3]) / 2) * K - SPLASH_SIZE / 2;
+  // The bird banks and scales about its ring.
+  const bx = BIRD_PIVOT.x * K - SPLASH_SIZE / 2;
+  const by = BIRD_PIVOT.y * K - SPLASH_SIZE / 2;
   const style = useAnimatedStyle(() => {
     const p = away(t.value, piece);
     const fade = clamp01(1 - p);
@@ -299,17 +243,18 @@ function Moving({
       const s = 1 - (1 - AWAY.squareScale) * p;
       return { opacity: clamp01(1 - 1.2 * p), transform: [{ translateX: cx }, { translateY: cy }, { scale: s }, { translateX: -cx }, { translateY: -cy }] };
     }
-    if (piece === "track") return { opacity: fade, transform: [{ translateY: -AWAY.track * p * SPLASH_SIZE }] };
-    const s = 1 - AWAY.birdScale * p;
+    // The bird: up into the distance, smaller, banked, and back.
+    const s = 1 - AWAY.birdScale * clamp01(p);
     return {
-      opacity: fade,
+      opacity: clamp01(1.4 * fade),
       transform: [
-        { translateY: AWAY.bird * p * SPLASH_SIZE },
-        { translateX: cx },
-        { translateY: cy },
+        { translateY: -AWAY.bird * p * SPLASH_SIZE },
+        { translateX: bx },
+        { translateY: by },
         { scale: s },
-        { translateX: -cx },
-        { translateY: -cy },
+        { rotate: `${bank(t.value)}deg` },
+        { translateX: -bx },
+        { translateY: -by },
       ],
     };
   });
