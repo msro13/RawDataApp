@@ -19,7 +19,7 @@ export default function DebriefRoute() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const entry = useApproachLog().find((e) => e.id === id);
   return (
-    <Sheet title="Debrief" modal onClose={() => (router.canGoBack() ? router.back() : router.replace("/approach"))}>
+    <Sheet title="Debrief" modal onClose={() => (router.canGoBack() ? router.back() : router.replace("/logbook"))}>
       {entry ? (
         <>
           <View>

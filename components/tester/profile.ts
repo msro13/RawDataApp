@@ -19,6 +19,19 @@ export const ROLES = ["FO", "Captain", "Others"] as const;
 export type Role = (typeof ROLES)[number];
 export const ROLE_NAME: Record<Role, string> = { FO: "First Officer", Captain: "Captain", Others: "Other" };
 
+// The aircraft as Settings lists it.
+export const AIRCRAFT_LABEL = (a: Aircraft) => (a === "None" ? "None right now" : a === "Others" ? "Other aircraft" : `Airbus ${a}`);
+
+// Profile's line under the name: what they fly and from which seat, as far
+// as they said ("Airbus A320 · First Officer"); null when they said neither.
+export function pilotLine(p: Pick<TesterProfile, "aircraft" | "role">): string | null {
+  const parts = [
+    p.aircraft && p.aircraft !== "None" && p.aircraft !== "Others" ? `Airbus ${p.aircraft}` : null,
+    p.role && p.role !== "Others" ? ROLE_NAME[p.role] : null,
+  ].filter(Boolean);
+  return parts.length ? parts.join(" · ") : null;
+}
+
 export type TesterProfile = {
   v: 1;
   username: string;

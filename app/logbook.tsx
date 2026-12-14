@@ -48,7 +48,10 @@ const scoreTint = (e: LandingEntry | FailureEntry) =>
 // debrief), opened to read again and fly again; the Challenge's landings and
 // the memory items' debriefs, each opening on its report card; one best for
 // each (components/flightgame/logbook). "+" sets up a new approach.
-export default function ApproachTab() {
+// A tab until 14 Dec 2026, then a modal sheet from Profile's "Your flights"
+// (the user: the Logbook was not intuitive as a tab; `filter` opens it on
+// one of its three lists).
+export default function LogbookScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ filter?: string }>();
   const log = useApproachLog();
@@ -68,7 +71,7 @@ export default function ApproachTab() {
 
   return (
     <View style={styles.fill}>
-      <Sheet title="Logbook" right={<CircleButton icon="plus" label="New approach" onPress={setup} />}>
+      <Sheet title="Logbook" modal onClose={() => router.back()} right={<CircleButton icon="plus" label="New approach" onPress={setup} />}>
         <View style={styles.chips} accessibilityRole="tablist">
           {LOG_FILTERS.map((f) => (
             <Pressable

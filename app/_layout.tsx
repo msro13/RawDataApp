@@ -48,10 +48,12 @@ export default function RootLayout() {
         {/* The tester's first launch, then the dashboard sliding up as a sheet. */}
         <Stack.Screen name="onboarding" options={{ statusBarStyle: "light", gestureEnabled: false, animation: "fade" }} />
         <Stack.Screen name="(tabs)" options={{ statusBarStyle: "light", animation: "slide_from_bottom", gestureEnabled: false }} />
-        {/* Modal sheets over the tabs: Setup (three steps, then the approach), Profile, Statistics, the Challenge's ranking, and a logged approach's debrief. */}
+        {/* Modal sheets over the tabs: Setup (three steps, then the approach), the Challenge's ranking (from Home and the report; the Ranking tab shows the same boards), and a logged approach's debrief. From Profile (14 Dec 2026, the user: Profile a tab, Feedback off the tab bar): the logbook, Settings and Feedback. */}
         <Stack.Screen name="setup" options={{ presentation: "modal", statusBarStyle: "light" }} />
-        <Stack.Screen name="profile" options={{ presentation: "modal", statusBarStyle: "light" }} />
         <Stack.Screen name="ranking" options={{ presentation: "modal", statusBarStyle: "light" }} />
+        <Stack.Screen name="logbook" options={{ presentation: "modal", statusBarStyle: "light" }} />
+        <Stack.Screen name="settings" options={{ presentation: "modal", statusBarStyle: "light" }} />
+        <Stack.Screen name="feedback" options={{ presentation: "modal", statusBarStyle: "light" }} />
         {/* The Career's ladder of levels, from Home's Career card (13 Dec 2026). */}
         <Stack.Screen name="career" options={{ presentation: "modal", statusBarStyle: "light" }} />
         <Stack.Screen name="memoryitems" options={{ presentation: "modal", statusBarStyle: "light" }} />

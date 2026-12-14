@@ -52,7 +52,7 @@ async function post(path: string, body: unknown, getToken: GetToken): Promise<Re
   const error = (await res.json().catch(() => null)) as Record<string, unknown> | null;
   const code = typeof error?.error === "string" ? error.error : `http_${res.status}`;
   if (!token && code === "no_session") throw new InterviewError("The server does not know this build's guest key (INTERVIEW_GUEST_KEY).", code);
-  if (code === "invalid_session" || code === "no_session") throw new InterviewError("Your sign-in could not be checked. Sign out and in again, in Profile.", code);
+  if (code === "invalid_session" || code === "no_session") throw new InterviewError("Your sign-in could not be checked. Sign out and in again, in Profile's Settings.", code);
   const message = typeof error?.message === "string" && error.message ? error.message : `The server answered ${res.status}.`;
   throw new InterviewError(message, code);
 }
@@ -69,7 +69,7 @@ export async function askTurn(entry: InterviewEntry, getToken: GetToken, demo = 
 // One of the fleet manager's messages spoken, as an MP3.
 export async function askVoice(text: string, getToken: GetToken, demo = false): Promise<ArrayBuffer> {
   if (demo) return demoVoice();
-  if (!voiceAllowed(consentStore.get())) throw new InterviewError("Allow the voice in Profile to hear the fleet manager.", "no_voice_consent");
+  if (!voiceAllowed(consentStore.get())) throw new InterviewError("Allow the voice in Profile's Settings to hear the fleet manager.", "no_voice_consent");
   const res = await post(VOICE_PATH, { text }, getToken);
   try {
     return await res.arrayBuffer();

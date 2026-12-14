@@ -71,11 +71,11 @@ export const CONSENT_COPY = {
   voiceTitle: "Read the fleet manager's messages aloud",
   voiceDetail:
     "When you tap Listen, that message goes to ElevenLabs, which makes the voice with AI. Your own answers are never sent to ElevenLabs.",
-  revoke: "You can change either choice at any time in Profile.",
+  revoke: "You can change either choice at any time in Profile's Settings.",
   agree: "Agree and continue",
   decline: "Not now",
   voiceAskTitle: "Hear the fleet manager?",
   voiceAskMessage:
-    "To read this message aloud, the app sends its text to ElevenLabs, which makes the voice with AI. Your answers are never sent. You can turn this off in Profile.",
+    "To read this message aloud, the app sends its text to ElevenLabs, which makes the voice with AI. Your answers are never sent. You can turn this off in Profile's Settings.",
   voiceAskAllow: "Allow",
 } as const;

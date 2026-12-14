@@ -139,7 +139,7 @@ export default function InterviewHome() {
             (interviewAllowed(consent)
               ? `You agreed to share your answers with ${AI_PROVIDERS.interview.name}` +
                 (consent?.voice ? ` and the fleet manager's messages with ${AI_PROVIDERS.voice.name} for the voice` : "") +
-                ". Change it in Profile."
+                ". Change it in Profile's Settings."
               : `Before the first question, the app asks your permission to share your answers with ${AI_PROVIDERS.interview.name}.`)}
         </Text>
       </ScrollView>

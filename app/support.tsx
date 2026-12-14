@@ -24,7 +24,7 @@ const SECTIONS: Section[] = [
         ". Please include your device, its iOS or iPadOS version, and what happened. You will get a reply as soon as possible.",
       ],
       [
-        "For ideas and opinions, use the Feedback tab: it writes your answers into an email to the developer, which you send from your own mail app.",
+        "For ideas and opinions, use Feedback in Profile: it writes your answers into an email to the developer, which you send from your own mail app.",
       ],
     ],
   },

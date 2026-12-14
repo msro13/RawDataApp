@@ -13,7 +13,7 @@
 // grows with its page, so on the web a page longer than the window
 // (Feedback) ran off the bottom of a body that does not scroll, its sheet
 // never scrolling and its Send button out of reach (the design critique,
-// 14 Nov 2026).
+// 14 Nov 2026). The tabs themselves are in tabs.ts.
 import React from "react";
 import { Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from "react-native";
 import { TabList, Tabs, TabSlot, TabTrigger, type TabTriggerSlotProps } from "expo-router/ui";
@@ -26,15 +26,7 @@ import { Glass } from "@/components/ios/Glass";
 import { useHydrated } from "@/components/ui/useHydrated";
 
 import { TAB_PILL } from "./pill";
-
-// The native tabs' (app/(tabs)/_layout.tsx): the SF Symbol on iOS, the
-// Material icon elsewhere.
-const TABS = [
-  { name: "home", href: "/home", label: "Home", sf: "house.fill", md: "home" },
-  { name: "approach", href: "/approach", label: "Logbook", sf: "airplane", md: "flight" },
-  { name: "procedures", href: "/procedures", label: "Procedures", sf: "person.2.fill", md: "groups" },
-  { name: "feedback", href: "/feedback", label: "Feedback", sf: "bubble.left.and.text.bubble.right.fill", md: "rate-review" },
-] as const;
+import { TABS } from "./tabs";
 
 type ButtonProps = TabTriggerSlotProps & {
   label: string;

@@ -29,7 +29,7 @@ const SECTIONS: Section[] = [
     heading: "Your account",
     paragraphs: [
       [
-        "Signing in is optional. If you sign in, keep your Apple or Google account secure: whoever can sign in to it can use your Runway 35 account. You can delete your account at any time in Profile.",
+        "Signing in is optional. If you sign in, keep your Apple or Google account secure: whoever can sign in to it can use your Runway 35 account. You can delete your account at any time in Profile, under Settings.",
       ],
     ],
   },

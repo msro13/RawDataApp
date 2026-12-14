@@ -168,14 +168,14 @@ export default function HomeTab() {
       title="Home"
       right={
         profile ? (
-          <CircleButton initials={initialsOf(profile.username)} photo={photo} label="Profile" onPress={() => router.push("/profile")} />
+          <CircleButton initials={initialsOf(profile.username)} photo={photo} label="Profile" onPress={() => router.navigate("/profile")} />
         ) : null
       }
       peek={
         profile ? (
           <View style={styles.hello}>
             <Text style={styles.name}>Hi, {profile.username}</Text>
-            <ProgressLine rank={progress.rank} run={homeCurrency(progress.currency)} onPress={() => router.push("/profile")} />
+            <ProgressLine rank={progress.rank} run={homeCurrency(progress.currency)} onPress={() => router.navigate("/profile")} />
           </View>
         ) : null
       }
@@ -213,7 +213,7 @@ export default function HomeTab() {
               ? "Every approach, landing and drill"
               : `${count(landings.count, "landing", "landings")} · Best ${landings.best}`
           }
-          onPress={() => router.navigate("/approach")}
+          onPress={() => router.push("/logbook")}
         />
       </Tiles>
       <Tiles>
