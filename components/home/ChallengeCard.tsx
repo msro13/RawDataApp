@@ -7,9 +7,11 @@
 // it on an iPad (columns.ts), its buttons at its foot.
 // Black and white since 11 Dec 2026 (INK), in the light of the sunset behind
 // the sheet (LIGHT): Fly Now! the page's one white
-// pill. Its name, Buttery Touchdowns, on The Challenge's line where the card is
-// wide enough (an iPad's), else under it; and only "Wind calm. No
-// excuses." under them (9 Dec 2026, the user, on a screenshot of Home).
+// pill. Its name, Perfect Touchdowns, on The Challenge's line where the card is
+// wide enough (an iPad's), else under it; and only "Short final, fully
+// configured, wind calm, cleared to land" under them (9 Dec 2026, the user,
+// on a screenshot of Home; the words of 14 Dec 2026, Buttery Touchdowns and
+// "Wind calm. No excuses." before).
 // Since 13 Dec 2026 (the plan's "Fun and progression" row): a new pilot's
 // empty best gives way to one line, and under the buttons the Daily
 // Challenge's Today row, its conditions, where the pilot stands today, the
@@ -53,9 +55,9 @@ export default function ChallengeCard({
     <View style={[styles.card, gradient(LIGHT.sunset), fill && styles.fill]}>
       <View style={styles.heading}>
         <Text style={styles.kicker}>The Challenge</Text>
-        <Text style={styles.title}>Buttery Touchdowns</Text>
+        <Text style={styles.title}>Perfect Touchdowns</Text>
       </View>
-      <Text style={styles.detail}>Wind calm. No excuses.</Text>
+      <Text style={styles.detail}>Short final, fully configured, wind calm, cleared to land</Text>
       {fresh ? <Text style={styles.first}>{FIRST_LANDING}</Text> : null}
       {shown.length > 0 ? (
         <View style={styles.figures}>
