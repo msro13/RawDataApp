@@ -19,7 +19,11 @@ import {
   pbRect,
   ROW,
   SEPARATORS,
+  partWidth,
   touchSlop,
+  zoomFrame,
+  zoomScale,
+  ZOOM_MARGIN,
   stripHeight,
   gsScale,
   WINDOWS,
@@ -139,4 +143,31 @@ test("the ends' touches are as large as the FCU's own pushbuttons'", () => {
     return (r.w + u.left + u.right) * (r.h + u.top + u.bottom);
   };
   for (const b of END_BUTTONS) assert.ok(area(b) >= 0.9 * area("AP1"), `${b}: ${area(b)} vs AP1's ${area("AP1")}`);
+});
+
+test("the close-up grows the FCU, keeps the tapped point where it was and stays on the screen", () => {
+  // An iPhone's portrait: the panel 354 pt wide under the windshield's edge.
+  const room = { width: 377, height: 844, top: 59 + 44, bottom: 34, left: 0, right: 0 };
+  const s0 = 0.29;
+  const from = { left: Math.round(377 / 2 - (partWidth("all") * s0) / 2), top: 300 };
+  const s1 = zoomScale(s0, room);
+  assert.ok(s1 >= 1.25 * s0 && s1 <= 2 * s0 + 1e-9, `scale ${s1}`);
+  assert.ok(GS_H * s1 <= 0.5 * (room.height - room.top - room.bottom) + 1e-9);
+  // Tapped in the middle: the middle stays in the middle.
+  const mid = zoomFrame(from, s0, s1, room, (partWidth("all") * s0) / 2);
+  assert.ok(Math.abs(mid.left + mid.w1 / 2 - (from.left + mid.w0 / 2)) < 1);
+  // Wider than the screen: it pans, from edge to edge with the margin.
+  assert.ok(mid.w1 > room.width);
+  assert.equal(mid.maxLeft, ZOOM_MARGIN);
+  assert.equal(mid.minLeft + mid.w1, room.width - ZOOM_MARGIN);
+  // Tapped at the left end: that end shows, at the margin.
+  const left = zoomFrame(from, s0, s1, room, 2);
+  assert.equal(left.left, ZOOM_MARGIN);
+  // Under the bar, over the home indicator.
+  assert.ok(mid.top >= room.top + ZOOM_MARGIN && mid.top + mid.h1 <= room.height - room.bottom - ZOOM_MARGIN);
+  // Narrow enough to fit: centred, not panning.
+  const wide = { ...room, width: 2000 };
+  const c = zoomFrame({ left: 800, top: 300 }, s0, s1, wide, 10);
+  assert.equal(c.minLeft, c.maxLeft);
+  assert.ok(Math.abs(c.left - (2000 - c.w1) / 2) < 1e-9);
 });

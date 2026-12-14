@@ -237,3 +237,43 @@ export const stripHeight = (s: number) => (s > 0 ? Math.ceil(GS_H * s + STRIP_PA
 // run the width).
 export const GS_CAP = { phone: 0.35, tablet: 0.56 };
 export const GS_MAX_SHARE = { portrait: 0.13, landscape: 0.19 };
+
+// The FCU's close-up (14 Dec 2026, the user: a tap on its empty space
+// brings it closer): twice its size on the glareshield, at most
+// ZOOM_HEIGHT_SHARE of the room's height, at least ZOOM_MIN_GAIN times; where
+// it is wider than the room it pans, starting with the tapped point where it
+// was, and keeping ZOOM_MARGIN clear of the room's edges.
+export const ZOOM_GAIN = 2;
+export const ZOOM_MIN_GAIN = 1.25;
+export const ZOOM_HEIGHT_SHARE = 0.5;
+export const ZOOM_MARGIN = 8;
+
+export type ZoomRoom = { width: number; height: number; top: number; bottom: number; left: number; right: number };
+
+export function zoomScale(s0: number, room: ZoomRoom): number {
+  const byHeight = ((room.height - room.top - room.bottom) * ZOOM_HEIGHT_SHARE) / GS_H;
+  return Math.max(s0 * ZOOM_MIN_GAIN, Math.min(s0 * ZOOM_GAIN, byHeight));
+}
+
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
+// Where the close-up lies in the room: `from` is the panel's top-left on
+// the glareshield at s0, `focusX` the tapped point across it (points at s0).
+export function zoomFrame(from: { left: number; top: number }, s0: number, s1: number, room: ZoomRoom, focusX: number) {
+  const w0 = partWidth("all") * s0;
+  const h0 = GS_H * s0;
+  const w1 = partWidth("all") * s1;
+  const h1 = GS_H * s1;
+  const lo = room.left + ZOOM_MARGIN;
+  const hi = room.width - room.right - ZOOM_MARGIN;
+  const pans = w1 > hi - lo;
+  const minLeft = pans ? hi - w1 : (lo + hi - w1) / 2;
+  const maxLeft = pans ? lo : minLeft;
+  const left = clamp(from.left + focusX - (focusX * s1) / s0, minLeft, maxLeft);
+  const top = clamp(
+    from.top + h0 / 2 - h1 / 2,
+    room.top + ZOOM_MARGIN,
+    Math.max(room.top + ZOOM_MARGIN, room.height - room.bottom - h1 - ZOOM_MARGIN)
+  );
+  return { left, top, minLeft, maxLeft, w0, h0, w1, h1 };
+}

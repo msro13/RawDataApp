@@ -51,8 +51,19 @@ import {
   type FcuKnob,
   type FcuPresets,
 } from "@/components/flightgame/fcu/display";
-import GlareshieldFcu, { GlareshieldStrip } from "@/components/flightgame/fcu/GlareshieldFcu";
-import { GS_CAP, GS_MAX_SHARE, gsScale, partWidth, STRIP_PAD, stripHeight, type GsEnd } from "@/components/flightgame/fcu/glareshield";
+import FcuZoom from "@/components/flightgame/fcu/FcuZoom";
+import GlareshieldFcu, { GlareshieldStrip, type BackgroundTouch } from "@/components/flightgame/fcu/GlareshieldFcu";
+import {
+  GS_CAP,
+  GS_MAX_SHARE,
+  gsScale,
+  partWidth,
+  STRIP_PAD,
+  stripHeight,
+  zoomScale,
+  type GsEnd,
+  type ZoomRoom,
+} from "@/components/flightgame/fcu/glareshield";
 import EfisPanel from "@/components/flightgame/nd/EfisPanel";
 import GameNavDisplay, {
   ND_DEFAULT_RANGE,
@@ -764,6 +775,21 @@ export default function FlightGameScreen() {
     },
     [onLs]
   );
+  // The FCU's close-up (fcu/FcuZoom.tsx): a tap on the panel's empty
+  // space brings it closer, `x` the tapped point; `closing` while it goes
+  // back; `landscape` the orientation it opened in.
+  const [zoom, setZoom] = useState<{ x: number; closing: boolean; landscape: boolean } | null>(null);
+  const zoomLandscape = layout.w > layout.h;
+  const onFcuBackground = useCallback(
+    (e: BackgroundTouch) => {
+      if (e.phase !== "tap") return;
+      detent();
+      setZoom({ x: e.x, closing: false, landscape: zoomLandscape });
+    },
+    [zoomLandscape]
+  );
+  const onZoomClose = useCallback(() => setZoom((z) => (z ? { ...z, closing: true } : z)), []);
+  const onZoomClosed = useCallback(() => setZoom(null), []);
   // The warning computer's lights, as last drawn.
   const [attn, setAttn] = useState({ warn: false, caut: false });
   const attnRef = useRef(attn);
@@ -1708,7 +1734,7 @@ export default function FlightGameScreen() {
   // The FCU on the glareshield: whole in portrait, centred under the
   // windshield's edge; in landscape its halves either side of the PFD.
   const fcuShown = fcuView(hud.af, presets, hud.t);
-  const fcuPanel = (part: "all", scale: number) => (
+  const fcuPanel = (part: "all", scale: number, onBackground: (e: BackgroundTouch) => void = onFcuBackground) => (
     <GlareshieldFcu
       part={part}
       s={scale}
@@ -1721,8 +1747,33 @@ export default function FlightGameScreen() {
       onPress={onFcuPress}
       ends={{ fd1: hud.af.fd1, fd2: hud.af.fd2, ls: lsOn, warn: attn.warn, caut: attn.caut, flashOn: Math.floor(hud.t * 2) % 2 === 0 }}
       onEnd={onGsEnd}
+      onBackground={onBackground}
     />
   );
+  // The close-up, over everything in its orientation's layout but the bar.
+  const zoomS0 = isLandscape ? lGsS : pGsS;
+  const zoomRoom: ZoomRoom = {
+    width: isLandscape ? layout.w : W,
+    height: layout.h,
+    top: insets.top + barH,
+    bottom: insets.bottom,
+    left: isLandscape ? insets.left : 0,
+    right: isLandscape ? insets.right : 0,
+  };
+  const fcuZoom =
+    zoom && zoom.landscape === isLandscape && zoomS0 > 0 ? (
+      <FcuZoom
+        from={{ left: Math.round(sillCx - (partWidth("all") * zoomS0) / 2), top: sillY + STRIP_PAD.top }}
+        s0={zoomS0}
+        s1={zoomScale(zoomS0, zoomRoom)}
+        room={zoomRoom}
+        focusX={zoom.x}
+        closing={zoom.closing}
+        onClose={onZoomClose}
+        onClosed={onZoomClosed}
+        panel={(onBackground) => fcuPanel("all", zoomScale(zoomS0, zoomRoom), onBackground)}
+      />
+    ) : null;
   // On a phone the panel alone, the windshield round it (see `see`).
   const gsPortrait =
     pGsH > 0 ? (
@@ -2027,6 +2078,7 @@ export default function FlightGameScreen() {
       {pedestal}
       {gsPortrait}
       {!see && view}
+      {fcuZoom}
       {barOver}
       <View pointerEvents="none" style={[styles.notice, { top: top + barH + NOTICE_GAP }]}>
         {notice}
@@ -2133,6 +2185,7 @@ export default function FlightGameScreen() {
       </View>
       {gsLandscape}
       {view}
+      {fcuZoom}
       {barOver}
       <View pointerEvents="none" style={[styles.notice, { top: insets.top + barH + NOTICE_GAP }]}>
         {notice}

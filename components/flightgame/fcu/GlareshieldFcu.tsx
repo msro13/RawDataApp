@@ -9,7 +9,7 @@
 // nothing yet (the user's choice of 20 Nov 2026).
 import React from "react";
 import { Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from "react-native";
-import { GestureDetector } from "react-native-gesture-handler";
+import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 
 import { sameProps } from "@/components/flightgame/pfd/prims";
 import { COLORS, FCU, GLARESHIELD } from "@/components/flightgame/theme";
@@ -70,7 +70,14 @@ type Props = {
   onPull: (knob: FcuKnob) => void;
   onPress: (pb: FcuButton) => void;
   onEnd: (pb: GsEnd) => void;
+  // A touch on the panel's empty space, between and round its controls (the
+  // zoom, fcu/FcuZoom.tsx): a tap, or a drag across it.
+  onBackground?: (e: BackgroundTouch) => void;
 };
+
+// A touch on the panel's empty space: `x` across the panel where it began
+// (points from its left), `dx` how far it has moved since.
+export type BackgroundTouch = { phase: "begin" | "move" | "end" | "tap"; x: number; dx: number };
 
 // Redrawn only when what it shows changes: the game refreshes its displays
 // many times a second (sameProps: the view compared by its contents).
@@ -99,7 +106,7 @@ const LEGEND = 16;
 const KNOB_NAMES: Record<GsKnob, string> = { SPD: "Speed", HDG: "Heading", ALT: "Altitude", VS: "Vertical speed" };
 const STEP_OF: Record<GsStep, 100 | 1000> = { ALT_100: 100, ALT_1000: 1000 };
 
-function GlareshieldFcu({ part, s, view, ends, altStep, onAltStep, onTurn, onPush, onPull, onPress, onEnd }: Props) {
+function GlareshieldFcu({ part, s, view, ends, altStep, onAltStep, onTurn, onPush, onPull, onPress, onEnd, onBackground }: Props) {
   const x0 = PART[part].x0;
   const X = (x: number) => (x - x0) * s; // a unit across, in points from the panel's left
   const box = (r: Rect) => ({ left: X(r.x), top: r.y * s, width: r.w * s, height: r.h * s });
@@ -119,6 +126,7 @@ function GlareshieldFcu({ part, s, view, ends, altStep, onAltStep, onTurn, onPus
     return (
       <Text
         key={key}
+        pointerEvents="none"
         allowFontScaling={false}
         style={[
           styles.legend,
@@ -362,6 +370,8 @@ function GlareshieldFcu({ part, s, view, ends, altStep, onAltStep, onTurn, onPus
 
   return (
     <View style={[styles.panel, { width: partWidth(part) * s, height: GS_H * s, borderRadius: 6 * s }]}>
+      {/* Under everything: the empty space's touches. */}
+      {onBackground && <PanelBackground onTouch={onBackground} />}
       {/* The panel's lit top edge. */}
       <View pointerEvents="none" style={[styles.sheen, { left: 6 * s, right: 6 * s }]} />
       {SCREWS.map((sc) => (
@@ -417,6 +427,44 @@ function GlareshieldFcu({ part, s, view, ends, altStep, onAltStep, onTurn, onPus
         );
       })}
     </View>
+  );
+}
+
+// The panel's empty space, under its controls: a touch that stays put is a
+// tap, one that moves a drag (the knobs' and pushbuttons' own touches lie
+// over it).
+const TAP_PT = 6;
+function PanelBackground({ onTouch }: { onTouch: (e: BackgroundTouch) => void }) {
+  const latest = React.useRef(onTouch);
+  React.useEffect(() => {
+    latest.current = onTouch;
+  });
+  const g = React.useRef({ x: 0, moved: false });
+  const pan = usePanGesture(
+    React.useMemo(
+      () => ({
+        runOnJS: true,
+        minDistance: 0,
+        onBegin: (e: { x: number }) => {
+          g.current = { x: e.x, moved: false };
+          latest.current({ phase: "begin", x: e.x, dx: 0 });
+        },
+        onUpdate: (e: { translationX: number; translationY: number }) => {
+          if (!g.current.moved && Math.hypot(e.translationX, e.translationY) < TAP_PT) return;
+          g.current.moved = true;
+          latest.current({ phase: "move", x: g.current.x, dx: e.translationX });
+        },
+        onDeactivate: (e: { translationX: number }) => {
+          latest.current({ phase: g.current.moved ? "end" : "tap", x: g.current.x, dx: e.translationX });
+        },
+      }),
+      []
+    )
+  );
+  return (
+    <GestureDetector gesture={pan}>
+      <View style={StyleSheet.absoluteFill} />
+    </GestureDetector>
   );
 }
 
