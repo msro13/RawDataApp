@@ -17,7 +17,7 @@ export const rankingAvailable = () => API_URL !== null;
 // status.
 async function reasonOf(res: Response): Promise<string> {
   const body = (await res.json().catch(() => null)) as { error?: unknown; message?: unknown } | null;
-  if (body?.error === "invalid_session" || body?.error === "no_session") return "your sign-in could not be checked (sign out and in again, in Profile)";
+  if (body?.error === "invalid_session" || body?.error === "no_session") return "your sign-in could not be checked (sign out and in again, in Profile's Settings)";
   return typeof body?.message === "string" && body.message ? body.message : `the server answered ${res.status}`;
 }
 

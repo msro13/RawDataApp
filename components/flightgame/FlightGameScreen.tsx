@@ -1456,13 +1456,13 @@ export default function FlightGameScreen() {
   ]);
 
   // Back to where the game was opened from; opened by its address (the
-  // web), to the Approach tab.
+  // web), to Home (the Approach tab's place until 14 Dec 2026).
   const onClose = useCallback(() => {
     keepLanding();
     keepApproach();
     if (router.canGoBack()) router.back();
-    else router.replace(landing || drillId ? "/home" : "/approach");
-  }, [router, landing, drillId, keepLanding, keepApproach]);
+    else router.replace("/home");
+  }, [router, keepLanding, keepApproach]);
   const onToggleSound = useCallback(() => setMuted((m) => !m), []);
   // The Challenge: How to land's Start, the first time; the report's
   // Ranking, over the game.

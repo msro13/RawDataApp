@@ -55,7 +55,7 @@ const SECTIONS: Section[] = [
         "Your profile (your username, your photo if you added one, and the aircraft and seat if you gave them), your approach setup, the landings, approaches and memory-item drills you flew with their debriefs, your Career progress, your changes to the procedures, your quiz results and the questions you flagged, the first-time hints you have seen, the interviews you held with their recordings, and a copy of the feedback you sent.",
       ],
       [
-        "These are saved in the app's own storage on your device, or in your browser's storage on the web, and are not sent to us except as described below. Reset tester profile, in Profile, removes your profile; deleting the app, or clearing the site's data in your browser, removes everything on that device.",
+        "These are saved in the app's own storage on your device, or in your browser's storage on the web, and are not sent to us except as described below. Reset tester profile, in Profile's Settings, removes your profile; deleting the app, or clearing the site's data in your browser, removes everything on that device.",
       ],
     ],
   },
@@ -100,7 +100,7 @@ const SECTIONS: Section[] = [
         "On iPhone and iPad you can also speak an answer instead of typing it. Your iPhone's own speech recognition turns your voice into text on the device: the sound of your voice is not recorded, kept or sent anywhere, to us, Apple or anyone else. The words appear in the answer field, and they are sent to Anthropic only when you send the answer, as typed words are.",
       ],
       [
-        "The app asks your permission before anything is sent: before your first interview for Anthropic, and the first time you tap Listen for ElevenLabs. You can withdraw either at any time in Profile, under Command interview; nothing more is sent after that, and the interviews already on your device stay there until you delete them.",
+        "The app asks your permission before anything is sent: before your first interview for Anthropic, and the first time you tap Listen for ElevenLabs. You can withdraw either at any time in Profile's Settings, under Command interview; nothing more is sent after that, and the interviews already on your device stay there until you delete them.",
       ],
     ],
   },
@@ -108,7 +108,7 @@ const SECTIONS: Section[] = [
     heading: "Feedback",
     paragraphs: [
       [
-        "The Feedback tab writes your answers into an email in your own mail app, addressed to us. Nothing is sent unless you send that email.",
+        "Feedback, in Profile, writes your answers into an email in your own mail app, addressed to us. Nothing is sent unless you send that email.",
       ],
       [
         "The email carries your answers, the quiz questions you flagged, your username, aircraft and seat, whether you agreed to be contacted, the app's version and your device's system version; and, as any email does, your email address and the name set in your mail app. We use it to improve the app and, if you agreed, to reply to you.",
@@ -207,7 +207,7 @@ const SECTIONS: Section[] = [
     heading: "Your choices and rights",
     paragraphs: [
       [
-        "You can use Runway 35 without signing in, sign out at any time, change your username, and remove your photo, all in Profile. Delete account, in Profile, deletes your account at Clerk and, on our server, your account, its devices, your ranking entries and your usage counts, at once. What is on your device stays until you reset your profile or delete the app.",
+        "You can use Runway 35 without signing in, sign out at any time, change your username, and remove your photo, all in Profile and its Settings. Delete account, in Profile's Settings, deletes your account at Clerk and, on our server, your account, its devices, your ranking entries and your usage counts, at once. What is on your device stays until you reset your profile or delete the app.",
       ],
       [
         "We use your data to provide the features you choose to use, and to keep the service secure and within its daily limits. Depending on where you live, for example in the European Economic Area or the United Kingdom, you may have the right to access, correct, delete or receive a copy of your data, to object to or restrict its use, and to complain to your data protection authority. To use any of these rights, or to have your feedback emails deleted, write to us at the address below.",

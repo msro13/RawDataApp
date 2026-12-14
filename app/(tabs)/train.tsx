@@ -1,0 +1,97 @@
+import React from "react";
+import { useRouter } from "expo-router";
+
+import { failureHistoryStore } from "@/components/flightgame/failures/historyStore";
+import { HOME } from "@/components/flightgame/theme";
+import { interviewStore } from "@/components/interview/historyStore";
+import { tileLine } from "@/components/interview/interview";
+import { QUIZ_LENGTH } from "@/components/tasksharing/deck";
+import { pct } from "@/components/tasksharing/history";
+import { changeCount } from "@/components/tasksharing/procedures";
+import { useHistory, useProcedures } from "@/components/tasksharing/stores";
+import { Card, Row, SectionLabel } from "@/components/tester/Cards";
+import Sheet from "@/components/tester/Sheet";
+
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+// The Train tab (14 Dec 2026, the user: Procedures "should be something
+// else because I want it to include things like the command interview, the
+// quiz"): every way to study, each opening over the tabs. Procedures (the
+// flight phases, called Tasksharing as on Home, with how many changes the
+// tester's airline has made to the default; the memory items, their
+// flashcards and drills), Test yourself (the quiz, the command upgrade
+// interview), then the record of the practice and the quizzes.
+export default function TrainTab() {
+  const router = useRouter();
+  const { phases, overrides } = useProcedures();
+  const changes = changeCount(overrides);
+  const runs = useHistory();
+  const quizzes = runs.filter((r) => r.kind === "quiz");
+  const practices = runs.length - quizzes.length;
+  const bestQuiz = quizzes.length ? Math.max(...quizzes.map(pct)) : null;
+  const drills = failureHistoryStore.use() ?? [];
+  const interviews = interviewStore.use() ?? [];
+  return (
+    <Sheet title="Train">
+      <SectionLabel>Procedures</SectionLabel>
+      <Card>
+        <Row
+          first
+          icon="groups"
+          tint={HOME.sky}
+          title="Tasksharing"
+          detail={`${phases.length} phases: who does what, as CM1 and CM2 · ${
+            changes ? `${count(changes, "change", "changes")} for your airline` : "edit any phase to match your airline"
+          }`}
+          onPress={() => router.push("/tasksharing")}
+        />
+        <Row
+          icon="warning"
+          tint={HOME.sky}
+          title="Memory items"
+          detail={
+            drills.length
+              ? `Flashcards and drills · ${count(drills.length, "drill", "drills")} flown`
+              : "Flashcards, then fly the drills: windshear, TCAS, EGPWS and more"
+          }
+          onPress={() => router.push("/memoryitems")}
+        />
+      </Card>
+
+      <SectionLabel>Test yourself</SectionLabel>
+      <Card>
+        <Row
+          first
+          icon="quiz"
+          tint={HOME.sky}
+          title="Quiz"
+          detail={bestQuiz === null ? `${QUIZ_LENGTH} questions, the ones you missed first` : `${QUIZ_LENGTH} questions · Best ${bestQuiz}%`}
+          onPress={() => router.push("/tasksharing/quiz")}
+        />
+        <Row
+          icon="record-voice-over"
+          tint={HOME.sky}
+          title="Command interview"
+          detail={tileLine(interviews)}
+          onPress={() => router.push("/interview")}
+        />
+      </Card>
+
+      <SectionLabel>Your record</SectionLabel>
+      <Card>
+        <Row
+          first
+          icon="insights"
+          tint={HOME.sky}
+          title="Progress"
+          detail={
+            runs.length
+              ? `${count(practices, "practice run", "practice runs")} · ${count(quizzes.length, "quiz", "quizzes")}`
+              : "Practise a phase to start your record"
+          }
+          onPress={() => router.push("/tasksharing/progress")}
+        />
+      </Card>
+    </Sheet>
+  );
+}

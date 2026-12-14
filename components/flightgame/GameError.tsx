@@ -27,7 +27,7 @@ export default function GameError({ error, retry }: ErrorBoundaryProps) {
           <Text style={styles.code}>code {CODE_VERSION}</Text>
         </ScrollView>
         <View style={styles.buttons}>
-          <PillButton dark title="Back to Approach" onPress={() => router.replace("/approach")} style={styles.button} />
+          <PillButton dark title="Back to Home" onPress={() => router.replace("/home")} style={styles.button} />
           <PillButton title="Try again" onPress={retry} style={styles.button} />
         </View>
       </View>

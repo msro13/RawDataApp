@@ -15,7 +15,7 @@ const WEB_THUMB = Platform.OS === "web" ? { activeThumbColor: INK.text, thumbCol
 // AI (13 Dec 2026, App Store guideline 5.1.2(i); consent.ts): who gets what,
 // what is not shared, the voice as a choice of its own, where to change it.
 // From the interview's Start or Carry on (`id`: the interview to open once
-// agreed) and from Profile (no id: back to Profile). Not now sends nothing.
+// agreed) and from Settings (no id: back to Settings). Not now sends nothing.
 export default function InterviewConsent() {
   const router = useRouter();
   const hydrated = useHydrated(); // the list has icons: see useHydrated
