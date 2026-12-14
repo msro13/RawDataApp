@@ -182,8 +182,8 @@ export function precautionsCrew(
     const commands: Command[] = [];
     if (!pressed) {
       pressed = true;
-      // As a pilot does in the game: both FD pushbuttons at the
-      // glareshield's ends, and APPR on the FCU to stay on the ILS.
+      // As a pilot does in the game: the FCU's FD pushbutton (both FDs),
+      // and APPR on the FCU to stay on the ILS.
       if (does("fds") && !(af.fd1 && af.fd2)) commands.push(...efisFdCommands(af), { press: AF_CONTROLS.APPR });
       if (does("athr") && af.athr === "OFF") commands.push({ press: AF_CONTROLS.ATHR });
       if (does("ap") && !(af.ap1 || af.ap2)) commands.push({ press: AF_CONTROLS.AP1 });

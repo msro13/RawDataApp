@@ -63,7 +63,7 @@ import GameNavDisplay, {
 } from "@/components/flightgame/nd/GameNavDisplay";
 import { ndRoute, toWaypoint, type NdRoute } from "@/components/flightgame/nd/route";
 import OutsideView from "@/components/flightgame/outside/OutsideView";
-import { SHOULDER, shoulderReach, sillDepth, sillFall, type Sill } from "@/components/flightgame/outside/sill";
+import { SHOULDER, sillDepth, sillFall, type Sill } from "@/components/flightgame/outside/sill";
 import SwipeHint, { Notice } from "@/components/flightgame/SwipeHint";
 import { howToLandDue, noteHowToLandSeen, noteSwipeHintShown, noteSwiped, swipeHintDue } from "@/components/flightgame/hints";
 import { whereShort } from "@/components/flightgame/setup/describe";
@@ -754,11 +754,12 @@ export default function FlightGameScreen() {
     commandsRef.current.push(...efisFdCommands(afRef.current.af, 1));
   }, []);
   const onLs = useCallback(() => setLsOn((v) => !v), []);
-  // The glareshield's ends (fcu/glareshield.ts): FD1 and FD2, the LS
-  // pushbuttons, MASTER WARN and MASTER CAUT.
+  // The glareshield's game pushbuttons (fcu/glareshield.ts): the FCU's FD
+  // (both FDs, since 14 Dec 2026), the ends' LS, MASTER WARN and MASTER
+  // CAUT.
   const onGsEnd = useCallback(
     (pb: GsEnd) => {
-      if (pb === "FD1" || pb === "FD2") commandsRef.current.push(...efisFdCommands(afRef.current.af, pb === "FD1" ? 1 : 2));
+      if (pb === "FD") commandsRef.current.push(...efisFdCommands(afRef.current.af));
       else if (pb === "LS1" || pb === "LS2") onLs();
       else commandsRef.current.push({ press: pb === "MASTER_WARN" ? ATTN_CONTROLS.MASTER_WARN : ATTN_CONTROLS.MASTER_CAUT });
     },
@@ -1577,19 +1578,13 @@ export default function FlightGameScreen() {
   const pWin = Math.round(H * PAD_VIEW_SHARE);
   const winH = phone ? winPart + gain : pWin;
   const bandH = phone ? Math.round(cockpitH * PFD_SHARE) - baseH : pStripH; // the ECAM strip's
-  // The FCU's scale (points a design unit) and its strip's height. In
-  // portrait the panel is no wider than the glareshield's level part and
-  // the first of its shoulders, where the edge is still under the strip's
-  // padding (on a phone; over an iPad's pair the edge runs level nearly
-  // across), so the windshield never cuts its corners.
+  // The FCU's scale (points a design unit) and its strip's height. In a
+  // phone's portrait the coaming runs the whole width (see `see`), the
+  // panel as wide; on an iPad's, the glareshield's edge runs level nearly
+  // across the pair.
   const gsCap = tablet ? GS_CAP.tablet : GS_CAP.phone;
   const gsPadH = STRIP_PAD.top + STRIP_PAD.bottom;
-  const pK = phone ? pfdFrame(W, baseH - winPart, baseH - winPart + bandH).k : 0;
-  const pGsW = phone
-    ? pK > 0
-      ? Math.min(W - 2 * GS_SIDE, 2 * (PFD_SILL.flat + shoulderReach((STRIP_PAD.top - 1) / pK, SHOULDER.portrait)) * pK)
-      : 0
-    : W * 0.62;
+  const pGsW = phone ? W - 2 * GS_SIDE : W * 0.62;
   const pGsS = isLandscape ? 0 : gsScale("all", pGsW, H * GS_MAX_SHARE.portrait - gsPadH, gsCap);
   const pGsH = stripHeight(pGsS);
   const pD = Math.max(0, Math.floor(Math.min(W / 2, H - pWin - pStripH - pGsH - H * PAD_PED_MIN)));
@@ -1674,7 +1669,7 @@ export default function FlightGameScreen() {
   const sillDrop = isLandscape ? gsH : PORTRAIT_DROP * sillK;
   // A phone's portrait (13 Dec 2026, the user, from a sketch on a
   // screenshot): no black either side of the PFD's scales; since 14 Dec
-  // 2026 (the refined cockpit) the PFD in its bezel on the charcoal
+  // 2026 (the refined cockpit) the PFD in its bezel on the blue-grey
   // instrument panel, under a rounded coaming round the FCU, the windshield
   // down to the coaming's foot and framed as it was over the edge (sillY).
   const see = phone;
@@ -1725,7 +1720,7 @@ export default function FlightGameScreen() {
       onPush={onFcuPush}
       onPull={onFcuPull}
       onPress={onFcuPress}
-      ends={{ fd1: hud.af.fd1, fd2: hud.af.fd2, ls: lsOn, warn: attn.warn, caut: attn.caut, flashOn: Math.floor(hud.t * 2) % 2 === 0 }}
+      ends={{ fd: hud.af.fd1 || hud.af.fd2, ls: lsOn, warn: attn.warn, caut: attn.caut, flashOn: Math.floor(hud.t * 2) % 2 === 0 }}
       onEnd={onGsEnd}
     />
   );

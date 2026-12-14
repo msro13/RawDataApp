@@ -9,7 +9,7 @@ import React from "react";
 import { Image, type ImageSourcePropType, View } from "react-native";
 
 // The poster's panel colour, behind and around the cut-outs.
-export const POSTER_PLATE = "#383b3f"; // charcoal (COCKPIT.module) since 14 Dec 2026, the poster's #607180 before
+export const POSTER_PLATE = "#607180";
 
 export type Art = {
   w: number; // canvas, poster pixels

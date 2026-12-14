@@ -186,7 +186,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 18,
-    backgroundColor: "rgba(0, 0, 0, 0.18)", // recessed in its charcoal module (14 Dec 2026)
+    backgroundColor: "rgba(0, 0, 0, 0.18)", // recessed in its module (14 Dec 2026)
   },
   guide: {
     position: "absolute",

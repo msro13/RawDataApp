@@ -1,6 +1,6 @@
 // The cockpit's rounded modules and screws (decided 14 Dec 2026, the user,
 // from a picture of a refined cockpit; COCKPIT in theme.ts): a pedestal
-// module is a charcoal plate with rounded corners, a lit top edge and a
+// module is a blue-grey plate with rounded corners, a lit top edge and a
 // shadow under it, held by a screw in each corner where asked.
 import React from "react";
 import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";

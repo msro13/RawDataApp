@@ -55,7 +55,7 @@ export const UI = {
 // arc, white legends, and the FD and LS pushbuttons' black faces with
 // their three bars, light green when on.
 export const EFIS = {
-  panel: "#33363a", // the cockpit's charcoal (COCKPIT; the A320's blue-grey, #374258, until 14 Dec 2026)
+  panel: "#5f7180", // the FCU's blue-grey (14 Dec 2026, the user's picture; #374258 before)
   arc: "#efe1b6",
   legend: "#f4f6f8",
   face: "#0e1013",
@@ -84,55 +84,60 @@ export const ISIS = {
   screw: "#5b6570",
 };
 
-// The FCU (components/flightgame/fcu), as on the user's picture of 20 Nov
-// 2026: a blue-grey panel, orange legends and rings, black windows with
-// orange seven-segment digits, grey knobs, black pushbuttons whose three
+// The FCU (components/flightgame/fcu), as on the user's picture of 14 Dec
+// 2026 (orange legends and digits on a darker blue-grey, from the picture
+// of 20 Nov 2026, before): a light blue-grey panel, white legends, black
+// windows in grey rims with white seven-segment digits, light grey knobs
+// (the heading's a white star), black pushbuttons in grey rims whose three
 // bars light green.
 export const FCU = {
-  panel: "#3f4247", // the cockpit's charcoal (COCKPIT; blue-grey, #5d7a96, until 14 Dec 2026)
-  panelEdge: "#2a2c30",
-  screw: "#c9d1d8",
-  legend: "#f0a061",
-  ring: "#d98a4e",
-  lcd: "#0a0a0b",
-  lcdEdge: "#26292e",
-  digit: "#ffab4a",
-  unlit: 0.08, // the opacity of an unlit segment or label
-  knob: "#cfd3d7",
-  knobShade: "#8c939a",
-  knobGrip: "#6f777f",
-  hdgMark: "#1f4fbf", // the HDG knob's blue triangle
-  roundFace: "#0d0e10",
-  face: "#121417",
-  faceEdge: "#2b3138",
+  panel: "#5f7180",
+  panelEdge: "#465058",
+  legend: "#eef0f2",
+  ring: "rgba(255, 255, 255, 0.8)", // round a knob while a finger turns it
+  lcd: "#060708",
+  lcdEdge: "#8f99a2",
+  digit: "#eef2f4",
+  unlit: 0.07, // the opacity of an unlit segment or label
+  knob: "#d3d8dc",
+  knobShade: "#a1aab2",
+  knobGrip: "#56606a", // the dark ring round a knob's cap
+  knobStar: "#f2f4f6", // the heading knob's star
+  hdgMark: "#7d8790", // the heading knob's triangle
+  shadow: "rgba(0, 0, 0, 0.35)",
+  roundFace: "#0c0d0f",
+  roundRim: "#a3acb3",
+  face: "#16191c",
+  faceEdge: "#9ba4ab",
   barOn: "#7cf06a",
   barOff: "#59606a",
   text: "#f4f6f8", // the square pushbuttons' legends
-  lcdActive: "#16130f", // a window while a finger turns its knob
-  sheen: "rgba(255, 255, 255, 0.16)", // the panel's lit top edge
+  lcdActive: "#16191d", // a window while a finger turns its knob
+  sheen: "rgba(255, 255, 255, 0.22)", // the panel's lit top edge
 };
 
 // The cockpit round the displays and the controls (decided 14 Dec 2026, the
-// user, from a picture of a refined cockpit): charcoal panels with rounded
-// edges. The coaming over the instrument panel, the FCU in a recess in it;
-// the PFD in a black bezel on the instrument panel, screws in its corners;
-// the pedestal's three rounded modules (the thrust levers, the levers, the
-// stick) on a darker pedestal. The plates of the pedestal's art are the
-// modules' charcoal (scripts/poster/charcoal.py, POSTER_PLATE).
+// user, from a picture of a refined cockpit; the panels' shade the same
+// evening, from a picture of an FCU: its light blue-grey, #5f7180): panels
+// with rounded edges. The coaming over the instrument panel, the FCU in a
+// recess in it; the PFD in a black bezel on the instrument panel, screws in
+// its corners; the pedestal's three rounded modules (the thrust levers, the
+// levers, the stick) on a darker pedestal. The modules are the pedestal
+// art's plates' blue-grey (POSTER_PLATE).
 export const COCKPIT = {
-  coamingTop: "#3b3e43",
-  coamingBottom: "#2a2c30",
-  coamingEdge: "#5a5e64", // the coaming's rounded top, catching the light
-  recess: "#1f2124", // round the FCU
-  panel: "#2f3236", // the instrument panel
-  screw: "#4c5056",
-  screwSlot: "#26282b",
+  coamingTop: "#596875",
+  coamingBottom: "#46535e",
+  coamingEdge: "#8b98a3", // the coaming's rounded top, catching the light
+  recess: "#333c44", // round the FCU
+  panel: "#4e5c68", // the instrument panel
+  screw: "#8e9aa5",
+  screwSlot: "#3b454e",
   bezel: "#141518",
-  bezelEdge: "#474b51",
-  pedestal: "#222427",
-  module: "#383b3f", // = POSTER_PLATE
-  moduleEdge: "rgba(255, 255, 255, 0.09)",
-  moduleShade: "rgba(0, 0, 0, 0.45)",
+  bezelEdge: "#7a8691",
+  pedestal: "#44505b",
+  module: "#607180", // = POSTER_PLATE
+  moduleEdge: "rgba(255, 255, 255, 0.14)",
+  moduleShade: "rgba(0, 0, 0, 0.4)",
 };
 
 // The glareshield the FCU lies on (fcu/glareshield.ts; decided 21 Nov 2026):
