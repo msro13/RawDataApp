@@ -55,7 +55,7 @@ export const UI = {
 // arc, white legends, and the FD and LS pushbuttons' black faces with
 // their three bars, light green when on.
 export const EFIS = {
-  panel: "#374258",
+  panel: "#33363a", // the cockpit's charcoal (COCKPIT; the A320's blue-grey, #374258, until 14 Dec 2026)
   arc: "#efe1b6",
   legend: "#f4f6f8",
   face: "#0e1013",
@@ -89,8 +89,8 @@ export const ISIS = {
 // orange seven-segment digits, grey knobs, black pushbuttons whose three
 // bars light green.
 export const FCU = {
-  panel: "#5d7a96",
-  panelEdge: "#47617b",
+  panel: "#3f4247", // the cockpit's charcoal (COCKPIT; blue-grey, #5d7a96, until 14 Dec 2026)
+  panelEdge: "#2a2c30",
   screw: "#c9d1d8",
   legend: "#f0a061",
   ring: "#d98a4e",
@@ -110,6 +110,29 @@ export const FCU = {
   text: "#f4f6f8", // the square pushbuttons' legends
   lcdActive: "#16130f", // a window while a finger turns its knob
   sheen: "rgba(255, 255, 255, 0.16)", // the panel's lit top edge
+};
+
+// The cockpit round the displays and the controls (decided 14 Dec 2026, the
+// user, from a picture of a refined cockpit): charcoal panels with rounded
+// edges. The coaming over the instrument panel, the FCU in a recess in it;
+// the PFD in a black bezel on the instrument panel, screws in its corners;
+// the pedestal's three rounded modules (the thrust levers, the levers, the
+// stick) on a darker pedestal. The plates of the pedestal's art are the
+// modules' charcoal (scripts/poster/charcoal.py, POSTER_PLATE).
+export const COCKPIT = {
+  coamingTop: "#3b3e43",
+  coamingBottom: "#2a2c30",
+  coamingEdge: "#5a5e64", // the coaming's rounded top, catching the light
+  recess: "#1f2124", // round the FCU
+  panel: "#2f3236", // the instrument panel
+  screw: "#4c5056",
+  screwSlot: "#26282b",
+  bezel: "#141518",
+  bezelEdge: "#474b51",
+  pedestal: "#222427",
+  module: "#383b3f", // = POSTER_PLATE
+  moduleEdge: "rgba(255, 255, 255, 0.09)",
+  moduleShade: "rgba(0, 0, 0, 0.45)",
 };
 
 // The glareshield the FCU lies on (fcu/glareshield.ts; decided 21 Nov 2026):

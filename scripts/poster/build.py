@@ -219,3 +219,9 @@ near[1:] |= bright[:-1]; near[:-1] |= bright[1:]; near[:, 1:] |= bright[:, :-1];
 zone[~near] = PLATE
 save(f"{OUT}/speedbrake_plate.png", sb)
 
+
+# In the cockpit's charcoal (charcoal.py; 14 Dec 2026).
+C = SourceFileLoader("charcoal", os.path.join(os.path.dirname(__file__), "charcoal.py")).load_module()
+for name in ("thrust", "speedbrake", "flaps", "gear"):
+    path = f"{OUT}/{name}_plate.png"
+    save(path, C.charcoal(load(path)[..., :3]))
