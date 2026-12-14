@@ -136,6 +136,10 @@ export default function FeedbackForm() {
       <FieldLabel>Would you recommend it to a colleague?</FieldLabel>
       <Chips options={RECOMMEND} selected={f.recommend ? [f.recommend] : []} onToggle={(id) => set({ recommend: f.recommend === id ? null : id })} />
 
+      <FieldLabel>What would you share with a colleague?</FieldLabel>
+      <TextInput value={f.share ?? ""} onChangeText={(share) => set({ share })} style={styles.text}
+        placeholder="A challenge, a replay, a particular exercise…" placeholderTextColor={HOME.text3}
+        accessibilityLabel="What would you share with a colleague?" multiline maxLength={1000} />
       <FieldLabel>Anything else?</FieldLabel>
       <TextInput
         value={f.other}

@@ -65,7 +65,7 @@ const TONE_WORD: Record<Tone, string> = { good: "Good", fair: "Watch it", poor: 
 
 // Over the cockpit when the approach has ended: the debrief scrolls, the
 // two buttons stay at the card's foot.
-export function DebriefOverlay({ debrief, onReplay, onAgain, onExit }: { debrief: Debrief; onReplay?: () => void; onAgain: () => void; onExit: () => void }) {
+export function DebriefOverlay({ debrief, onReplay, onAgain, onExit, extra }: { extra?: React.ReactNode; debrief: Debrief; onReplay?: () => void; onAgain: () => void; onExit: () => void }) {
   useEffect(() => {
     AccessibilityInfo.announceForAccessibility(`${debrief.headline}. ${debrief.line}`);
   }, [debrief]);
@@ -73,6 +73,7 @@ export function DebriefOverlay({ debrief, onReplay, onAgain, onExit }: { debrief
     <View style={styles.dim}>
       <View style={styles.card} accessibilityViewIsModal>
         <ScrollView contentContainerStyle={styles.body} bounces={false}>
+          {extra}
           <DebriefBody debrief={debrief} />
           {onReplay && <ReplayBubble onPress={onReplay} style={styles.replay} />}
         </ScrollView>

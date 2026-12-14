@@ -190,7 +190,7 @@ const HOW_TO_LAND: { title: string; text: string }[] = [
 
 // `kicker` and `sunset`: a Career level's card says its own name, without
 // the Challenge's light (theme.ts's rule over INK).
-export function HowToLand({ onStart, kicker = "The Challenge", sunset = true }: { onStart: () => void; kicker?: string; sunset?: boolean }) {
+export function HowToLand({ onStart, kicker = "The Challenge", sunset = true, contest }: { contest?: string; onStart: () => void; kicker?: string; sunset?: boolean }) {
   return (
     <View style={[styles.fill, styles.dim]}>
       <View style={[styles.card, sunset && gradient(LIGHT.sunset)]} accessibilityViewIsModal>
@@ -204,8 +204,8 @@ export function HowToLand({ onStart, kicker = "The Challenge", sunset = true }: 
                   <Text style={styles.stepNumberText}>{k + 1}</Text>
                 </View>
                 <View style={styles.stepWords}>
-                  <Text style={styles.stepTitle}>{s.title}</Text>
-                  <Text style={styles.stepText}>{s.text}</Text>
+                  <Text style={styles.stepTitle}>{contest && k === 3 ? "Your challenge" : s.title}</Text>
+                  <Text style={styles.stepText}>{contest && k === 3 ? contest : s.text}</Text>
                 </View>
               </View>
             ))}

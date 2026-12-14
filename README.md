@@ -171,7 +171,7 @@ Each level has a brief in a training captain's words and its own star thresholds
 
 `sim/game/daily.ts`, `server/ranking/daily.ts`
 
-- One landing a day, the same for every pilot worldwide: the Challenge's 400 ft start in a wind (up to 25 kt, sometimes gusting) and a cloud base drawn from the UTC date.
+- One setup per day with unlimited attempts and a daily best, the same conditions for every pilot worldwide. The flight starts at 400 ft in wind up to 25 kt, sometimes gusting. Wind and cloud base come from the UTC date.
 - Its own board for the day, shown on Home's Today row and in the Ranking tab.
 
 ### Customised approach: Setup and debrief
@@ -257,6 +257,16 @@ A first officer's interview for command, with an AI fleet manager (Capt. Alex Mo
 - Anyone can look; signing in puts you on it. The same boards open as a sheet from Home's Challenge card and from the report.
 - If a landing fails to send, the reason is shown with a retry.
 
+### Your controls and Community
+
+- The share icon on a qualifying Challenge or Daily report opens a scorecard. Send a playable link, export a PNG or pass the controls to the next pilot. Eligible customised approaches offer the same actions in the debrief. Surprise failures and Career flights are excluded.
+- The link opens a guest match on the web. The sender’s weather seed and setup stay fixed through retries. Highest overall landing score wins, ties stand and neither the logbook nor the public g rankings change. Reply by sharing the new result. Links are informal and valid through the displayed UTC date.
+- Ranking offers **Around you** for ranked pilots and **Community** for weekly events and private crews. Weekly scores are submitted explicitly. Crew owners share or replace invitation codes. Any member may set one additional challenge per crew each week.
+- Replays slow around touchdown. Switch between technical and cinematic views, compare a local best Challenge ghost, or make a vertical clip on supported devices. Use Invite to share the playable link alongside it.
+- Profile shows the last ten calm Challenge scores and a touchdown map. Recurring point losses lead to suggested practice in Train. Settings offers a single opt-in Daily reminder at 18:00 local time on native devices.
+
+See [community release and trial notes](docs/community.md) for rollout and testing.
+
 ### Profile tab
 
 `app/(tabs)/profile.tsx`
@@ -341,7 +351,7 @@ The game is fun *because* the aircraft behaves like one. Under the screens is a 
 ## Privacy by design
 
 - Flights, scores, procedures, interviews and photos are kept **on the device**.
-- **Signing in is optional.** It sends only what the ranking needs (your best landings, name and photo) to the app's own server.
+- **Signing in is optional.** It enables the rankings and crew membership. You choose when to post weekly entries or share results.
 - **The command interview asks first** before any answer goes to the AI model or any text to the voice service; both can be withdrawn at any time.
 - Feedback is sent by the tester's own email app.
 
@@ -351,9 +361,7 @@ The game is fun *because* the aircraft behaves like one. Under the screens is a 
 
 These are **planned, not built yet**. Items move from here into the sections above as they ship.
 
-- 🔜 **More competition and sharing.** Today, This week and All time boards; an "Around you" view of the pilots just above and below you; a ghost of your best landing in the replay; a share card drawn from the replay to send to colleagues.
-- 🔜 **Time of day.** Dawn, day, dusk and night approaches on the windshield; a cinematic replay with slow motion at the touchdown; liveries unlocked by rank (never sold).
-- 🔜 **Reminders.** Opt-in local notifications for the Daily Challenge and currency, at most one a day.
+- 🔜 **Time of day.** Dawn, day, dusk and night approaches on the windshield; liveries unlocked by rank (never sold).
 - 🔜 **More drills.** Flashcards already cover Stall warning at lift-off, Emergency descent and Crew incapacitation; flyable drills for them are to come.
 - 🔜 **A full simulator session (in development, web).** A complete, watchable training session from cold and dark at the gate to securing after landing at another airport, flown by an AI crew with ATC, flows and checklists, a non-precision approach, a go-around at the minimum and a manual landing. The plan and every decision are in [`docs/plans/a320-sim-session.md`](docs/plans/a320-sim-session.md).
 - 🔜 **Production accounts** for the public launch (the TestFlight builds use a development sign-in instance).

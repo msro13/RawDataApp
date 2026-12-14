@@ -1,0 +1,66 @@
+import React from "react";
+import { StyleSheet, Text, View } from "react-native";
+import { useRouter } from "expo-router";
+import { landingHistoryStore } from "@/components/flightgame/landing/historyStore";
+import { HOME, INK } from "@/components/flightgame/theme";
+import { Card, Row, SectionLabel } from "@/components/tester/Cards";
+import { levelRoute } from "./career";
+import { trends } from "./trends";
+import { useCareer } from "./useProgress";
+
+export function Performance({ practiceOnly = false }: { practiceOnly?: boolean }) {
+  const router = useRouter();
+  const career = useCareer();
+  const summary = trends(landingHistoryStore.use() ?? []);
+  if (!summary || (practiceOnly && !summary.focus)) return null;
+  const { scores, marks, average, offset, spread, focus } = summary;
+  const level = career.chapters[0].levels.find(l => l.level.id === (focus?.lateral ? "base-2" : "base-1") && l.open) ?? career.chapters[0].levels[0];
+  const length = Math.max(1000, ...marks.map(m => m.y));
+  return <>
+    {!practiceOnly && <>
+      <SectionLabel>{`Challenge · Last ${scores.length}`}</SectionLabel>
+      <Card style={s.card}>
+        <Text style={s.title}>Average {average.toFixed(1)}/100</Text>
+        <View style={s.bars} accessible accessibilityLabel={"Scores, oldest first. " + scores.join(", ")}>
+          {scores.map((v, i) => <View key={i} style={s.column}>
+            <Text style={s.number}>{v}</Text>
+            <View style={[s.bar, { height: Math.max(3, v * 0.62), backgroundColor: i === scores.length - 1 ? INK.sky : HOME.text2 }]} />
+          </View>)}
+        </View>
+        <Text style={s.detail}>Oldest to newest{scores.length > 1 ? " · Score standard deviation " + spread.toFixed(1) : ""}</Text>
+        {offset !== null && <Text style={s.title}>Average offset {offset.toFixed(1)} m</Text>}
+        {marks.length > 0 && <>
+          <View style={s.runway} accessible accessibilityLabel={marks.map(m => m.y + " m down, " + m.x + " m right of centre").join(". ")}>
+            <View style={s.axis} />
+            <View style={[s.zone, { left: `${25000 / length}%`, width: `${35000 / length}%` }]} />
+            {marks.map((m, i) => <View key={i} style={[s.mark, {
+              left: `${Math.max(0, Math.min(100, m.y * 100 / length))}%`,
+              top: `${Math.max(0, Math.min(100, 50 + m.x * 100 / 90))}%`,
+              backgroundColor: i === marks.length - 1 ? INK.sky : INK.text,
+            }]} />)}
+          </View>
+          <Text style={s.detail}>Threshold → {length} m · Blue marks the latest plotted touchdown. Shading shows the game’s scoring zone.</Text>
+        </>}
+      </Card>
+    </>}
+    {focus && level && <>
+      <SectionLabel>Suggested practice</SectionLabel>
+      <Card><Row first icon="track-changes" title={focus.lateral ? "Practise centreline control" : "Practise the touchdown"}
+        detail={focus.issue + " cost points on " + focus.count + " of your last " + focus.total + " Challenges. Try " + level.level.title + "."}
+        onPress={() => router.push(levelRoute(level.level))} /></Card>
+    </>}
+  </>;
+}
+const s = StyleSheet.create({
+  card: { gap: 12, padding: 18 },
+  title: { color: HOME.text, fontSize: 18, fontWeight: "600" },
+  detail: { color: HOME.text2, fontSize: 14, lineHeight: 19 },
+  bars: { flexDirection: "row", alignItems: "flex-end", gap: 4 },
+  column: { flex: 1, maxWidth: 44, alignItems: "center", gap: 4 },
+  number: { color: HOME.text2, fontSize: 11, fontVariant: ["tabular-nums"] },
+  bar: { borderRadius: 4, width: "86%" },
+  runway: { height: 74, margin: 6, borderColor: "#777", borderWidth: 1, borderLeftWidth: 5, backgroundColor: "#111114" },
+  axis: { position: "absolute", top: "50%", width: "100%", height: 1, backgroundColor: "#888" },
+  zone: { position: "absolute", height: "100%", backgroundColor: "#5aa5ff25" },
+  mark: { position: "absolute", width: 10, height: 10, marginLeft: -5, marginTop: -5, borderRadius: 5 },
+});

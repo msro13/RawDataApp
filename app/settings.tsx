@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Alert, StyleSheet, Text, TextInput, View } from "react-native";
 import { useRouter } from "expo-router";
 
+import Reminder, { stopReminder } from "@/components/community/Reminder";
 import { useAccount } from "@/components/account/useAccount";
 import { STICK_SENSITIVITIES, type StickSensitivity } from "@/components/flightgame/controls/sensitivity";
 import { DEFAULT_CHOICES } from "@/components/flightgame/setup/choices";
@@ -67,6 +68,7 @@ export default function SettingsScreen() {
         labelOf={(v) => STICK_SENSITIVITIES.find((s) => s.value === v)?.label ?? v}
       />
 
+      <Reminder />
       {account.available && <SectionLabel>Account</SectionLabel>}
       {account.available && account.signedIn ? (
         <Card>
@@ -142,6 +144,7 @@ export default function SettingsScreen() {
               "Your username, photo, aircraft and seat are removed from this iPhone and the onboarding starts again. Your procedures and practice history stay.",
               "Reset",
               () => {
+                void stopReminder().catch(() => {});
                 resetProfile();
                 resetPilotPhoto();
                 router.replace("/onboarding");

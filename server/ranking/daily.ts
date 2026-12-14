@@ -25,6 +25,7 @@ import {
   gOf,
   landedAtOf,
   NAME,
+  neighbours,
   RANKING_LIMIT,
   scoreOf,
   type RankingBoard,
@@ -94,6 +95,7 @@ async function board(request: Request, db: Db, cfg: AuthConfig, day: string): Pr
   const entries = rows.map((r, i) => entryOf(r, i + 1, meId));
   const me = entries.find((e) => e.me) ?? (await myEntry(db, day, meId));
   const body: RankingBoard = { entries, total: await totalOf(db, day), me };
+  if (me && meId && url.searchParams.has("around")) body.around = await neighbours(db, me, meId, day);
   return json(200, body, { "access-control-allow-origin": "*" });
 }
 

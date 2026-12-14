@@ -14,7 +14,7 @@ export type RankingEntry = {
   landedAt: string;
   me: boolean;
 };
-export type RankingBoard = { entries: RankingEntry[]; total: number; me: RankingEntry | null };
+export type RankingBoard = { entries: RankingEntry[]; total: number; me: RankingEntry | null; around?: RankingEntry[] };
 
 // What the server is sent (POST /api/ranking/challenge).
 export type Submission = { name: string; g: number; score: number; landedAt: string; clientId: string; appVersion: string | null };
@@ -162,7 +162,8 @@ export function parseBoard(o: unknown): RankingBoard | null {
   const b = o as Record<string, unknown>;
   if (!Array.isArray(b.entries) || !isNumber(b.total)) return null;
   const entries = b.entries.map(parseEntry).filter((e): e is RankingEntry => e !== null);
-  return { entries, total: b.total, me: parseEntry(b.me) };
+  const around = Array.isArray(b.around) ? b.around.map(parseEntry).filter((e): e is RankingEntry => !!e) : undefined;
+  return { entries, total: b.total, me: parseEntry(b.me), ...(around ? { around } : {}) };
 }
 
 export function parseSent(text: string | null): SentMark | null {

@@ -80,8 +80,17 @@ const SECTIONS: Section[] = [
         "While you are signed in, the app sends our server your best Challenge landing and your best Daily Challenge landing of each day: your username, the landing's touchdown load factor (its g figure), its score, when you flew it, an identifier for that landing and the app's version.",
       ],
       [
-        "The rankings are public: anyone who opens them, in the app or through our server, sees each pilot's username, place, g figure, score and date. Choose a username you are happy for others to see; if you change it, the ranking shows the new one. No other result leaves your device, and nothing is sent while you are signed out.",
+        "The Challenge and Daily rankings are public. Anyone who opens them can see each pilot’s username, place, g figure, score and date. Choose a username you are happy for others to see.",
       ],
+    ],
+  },
+  {
+    heading: "Challenges, crews and replays",
+    paragraphs: [
+      ["When you choose to share a challenge, anyone with the link can read its settings, weather seed, expiry, landing score, g figure, centreline offset and touchdown distance. The link carries no account or device identifier. It works through its expiry date. Deleting an account cannot recall links, images or clips others have received."],
+      ["The personal best replay stays on this device. When you export an image or video, you choose where it goes. The optional Daily reminder is scheduled locally."],
+      ["Posting a weekly result sends your username, score, centreline offset and stability flag for the entry to our server. We keep the best points, name, time and associated account for each event, and award winner badges. Public event results are visible to everyone. A featured guest’s name and result can also appear as the target."],
+      ["For private crews we store the crew name, invitation code, member accounts and any challenge set for that week. Crew boards and challenges are visible to members. Anyone with a valid code can join. Leaving removes your crew results and any challenge you set, including its board. Deleting a crew or its owner’s account removes the whole crew. Deleting your account removes your memberships, results and badges."],
     ],
   },
   {

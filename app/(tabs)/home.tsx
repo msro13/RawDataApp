@@ -155,10 +155,14 @@ export default function HomeTab() {
     useCallback(() => {
       if (signedIn || !signInOfferDue(landed)) return;
       setSignInOffer(null);
-      const lastG = landingHistoryStore.get()?.at(-1)?.td?.g ?? null;
+      const last = landingHistoryStore.get()?.at(-1);
+      const lastG = last?.kind === "career" ? last.td?.g ?? null : null;
+      const lead = last?.kind === "challenge" && last.rankingG != null
+        ? formatG(last.rankingG) + " unassisted. Sign in to put your best Challenge on the board."
+        : signInLead(lastG === null ? null : formatG(lastG));
       router.push({
         pathname: "/account",
-        params: { title: "Join the ranking", lead: signInLead(lastG === null ? null : formatG(lastG)) },
+        params: { title: "Join the ranking", lead },
       });
     }, [signedIn, landed, router])
   );

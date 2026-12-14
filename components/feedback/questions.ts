@@ -24,16 +24,16 @@ export const AREAS: Option[] = [
 
 // What to add next (several).
 export const FEATURES: Option[] = [
-  { id: "tilt", label: "Fly by tilting the iPhone" },
+  { id: "night", label: "Night approaches" },
   { id: "airports", label: "Real airports & charts" },
   { id: "full", label: "Full flights, take-off to landing" },
   { id: "failures", label: "Failures & abnormal procedures" },
   { id: "autoflight", label: "Autopilot & FMA practice" },
-  { id: "scores", label: "Scores & a debrief of each approach" },
+  { id: "instructor", label: "Instructor feedback on my flight" },
   { id: "crew", label: "Two-crew practice with a colleague" },
   { id: "aircraft", label: "Other Airbus types" },
   { id: "npa", label: "Non-precision approaches (RNP, VOR)" },
-  { id: "airline", label: "My airline's procedures" },
+  { id: "teams", label: "Crew against crew tournaments" },
 ];
 
 // How they use the app (one).
@@ -55,6 +55,7 @@ export type Feedback = {
   rating: number | null; // how useful, 1–5
   improve: string[]; // AREAS ids
   features: string[]; // FEATURES ids
+  share?: string;
   screens: string; // what they would change in the interface
   usage: string | null; // USAGE id
   recommend: string | null; // RECOMMEND id
@@ -78,6 +79,7 @@ export const hasAnswers = (f: Feedback) =>
   f.rating !== null ||
   f.improve.length > 0 ||
   f.features.length > 0 ||
+  !!f.share?.trim() ||
   f.screens.trim() !== "" ||
   f.usage !== null ||
   f.recommend !== null ||
@@ -107,6 +109,7 @@ export function feedbackEmail(f: Feedback, ctx: FeedbackContext, flags: Question
   section("How useful (1-5)", [f.rating === null ? "–" : `${f.rating} / 5`]);
   section("Improve first", labels(f.improve, AREAS));
   section("Add next", labels(f.features, FEATURES));
+  if (f.share?.trim()) section("Would share", [f.share.trim()]);
   section("Change in the screens", f.screens.trim() ? [f.screens.trim()] : []);
   section("How I use it", [one(f.usage, USAGE)]);
   section("Would recommend", [one(f.recommend, RECOMMEND)]);

@@ -15,7 +15,7 @@ import { MaterialIcons } from "@expo/vector-icons";
 import { starsOf, touchdownWord } from "@/components/flightgame/feel";
 import { celebrateFeel } from "@/components/flightgame/haptics";
 import { HOME, INK, LIGHT, SPACING } from "@/components/flightgame/theme";
-import Confetti from "@/components/ui/Confetti";
+import Confetti from "@/components/ui/Celebration";
 import { gradient } from "@/components/ui/gradient";
 import type { LandingReport, Touchdown } from "@/sim/game/landing";
 
@@ -44,6 +44,9 @@ export default function ChallengeReport({
   kicker = "The Challenge",
   stars: starsGiven,
   awards,
+  share,
+  extra,
+  contest = false,
   sunset = true,
 }: {
   report: LandingReport;
@@ -65,6 +68,9 @@ export default function ChallengeReport({
   kicker?: string;
   stars?: number;
   awards?: React.ReactNode;
+  share?: React.ReactNode;
+  extra?: React.ReactNode;
+  contest?: boolean;
   // The sunset's light: the Challenge's and the Daily's only (theme.ts's
   // rule over INK); a Career level's report is on a plain card.
   sunset?: boolean;
@@ -77,6 +83,7 @@ export default function ChallengeReport({
   const word = touchdownWord({ g, bounced, crashed });
   const stars = starsGiven ?? starsOf(report.score, crashed);
   const words = coach(report, touchdown);
+  if (contest && words.about === null) words.tip = "Compare the scores or try another landing in the same conditions.";
   useEffect(() => {
     if (celebrate) celebrateFeel();
   }, [celebrate]);
@@ -89,13 +96,13 @@ export default function ChallengeReport({
           </Text>
           <Animated.View entering={FadeIn.duration(200)}>
             <Text style={styles.word} accessibilityRole="header">
-              {word}
+              {contest && !crashed && !bounced ? `${word} · ${g.toFixed(2)} g` : word}
             </Text>
           </Animated.View>
           {!crashed && (
-            <Animated.Text entering={ZoomIn.springify().damping(12)} style={styles.hero} accessibilityLabel={`${g.toFixed(2)} g`}>
-              {g.toFixed(2)}
-              <Text style={styles.heroUnit}> g</Text>
+            <Animated.Text entering={ZoomIn.springify().damping(12)} style={styles.hero} accessibilityLabel={contest ? `${report.score} out of 100` : `${g.toFixed(2)} g`}>
+              {contest ? report.score : g.toFixed(2)}
+              <Text style={styles.heroUnit}>{contest ? "/100" : " g"}</Text>
             </Animated.Text>
           )}
           <View style={styles.starRow} accessibilityLabel={`${stars} of 3 stars`}>
@@ -105,10 +112,11 @@ export default function ChallengeReport({
               </Animated.View>
             ))}
           </View>
-          <Text style={styles.grade}>
+          {!contest && <Text style={styles.grade}>
             {report.grade} · {report.score}
             <Text style={styles.outOf}> / 100</Text>
-          </Text>
+          </Text>}
+          {extra}
           {subtitle ? <Text style={[styles.best, newBest && (sunset ? styles.sunlit : styles.plainBest)]}>{subtitle}</Text> : null}
           {awards}
 
@@ -140,6 +148,7 @@ export default function ChallengeReport({
           {details && <ReportItems items={report.items} />}
         </ScrollView>
         <Buttons actions={actions} />
+        {share ? <View style={{ position: "absolute", top: CLOSE_INSET, right: CLOSE_INSET }}>{share}</View> : null}
         <CloseButton onPress={onClose} style={styles.close} />
         {celebrate && <Confetti width={size.w} height={size.h} />}
       </View>

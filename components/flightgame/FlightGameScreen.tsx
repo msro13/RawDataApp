@@ -7,6 +7,7 @@ import {
   Platform,
   Pressable,
   StyleSheet,
+  Text,
   View,
   type ViewStyle,
 } from "react-native";
@@ -96,11 +97,16 @@ import { padLandscape } from "@/components/flightgame/padLandscape";
 import PFD, { PFD_SILL, pfdFrame, type PFDData } from "@/components/flightgame/pfd/PFD";
 import { useGameLoop } from "@/components/flightgame/useGameLoop";
 import { BUFFET_TAP_MS, buffetFeel, detent, gearFeel } from "@/components/flightgame/haptics";
+import { ghostFor } from "@/components/flightgame/replay/ghost";
 import ReplayOverlay from "@/components/flightgame/replay/ReplayOverlay";
 import { DebriefOverlay } from "@/components/flightgame/debrief/DebriefCard";
 import { logApproach } from "@/components/flightgame/debrief/logStore";
 import { landingFigures, type LandingKind } from "@/components/flightgame/landing/history";
 import { landingHistoryStore, noteLanding } from "@/components/flightgame/landing/historyStore";
+import { Comparison, ShareResult } from "@/components/community/Match";
+import { decodeInvite, encodeInvite, gameFor, invitation, resultOf, type Invite, type Round } from "@/components/community/invite";
+import { EventResult } from "@/components/community/EventResult";
+import { weeklyEvent, type Attempt } from "@/sim/game/events";
 import { landingGameOf } from "@/components/flightgame/landing/games";
 import { flareCue, type FlareCue } from "@/components/flightgame/landing/cue";
 import { careerOutcome, levelById, levelRoute } from "@/components/progress/career";
@@ -146,7 +152,7 @@ import { ATTN_CONTROLS, NO_ATTENTION, type FwcOut, type FwcSounds, type FwcState
 import { parseStartParams } from "@/components/flightgame/setup/choices";
 import { savedChoices } from "@/components/flightgame/setup/saved";
 import { useGameSound } from "@/components/flightgame/sound/useGameSound";
-import { COCKPIT, COLORS, GLARESHIELD } from "@/components/flightgame/theme";
+import { COCKPIT, COLORS, GLARESHIELD, INK } from "@/components/flightgame/theme";
 import Module from "@/components/flightgame/controls/Module";
 import { flightPathAngle, groundSpeed, noseHeading, verticalSpeed } from "@/sim/aircraft/kinematics";
 import type { AutobrakeMode } from "@/sim/aircraft/profile";
@@ -477,7 +483,7 @@ function previewInsets(inset: string | undefined): { top: number; bottom: number
 }
 
 // Each approach its own gusts and turbulence.
-const newWeather = (): WindState => windInit(Math.floor(Math.random() * 2 ** 32));
+const newWeather = (seed?: number): WindState => windInit(seed ?? Math.floor(Math.random() * 2 ** 32));
 // A surprise on the game's default start (no setup): 12 NM out.
 const DEFAULT_SURPRISE_START: GameStart = { distNm: 12, angleDeg: 0, side: "R" };
 // The callout chips' and the windshear messages' state, as last given; the
@@ -499,7 +505,7 @@ const NO_FAILURE_SHOW: FailureShow = {
   terrain: null,
 };
 
-export default function FlightGameScreen() {
+export default function FlightGameScreen({ round }: { round?: Round }) {
   const router = useRouter();
   const [layout, setLayout] = useState({ w: 0, h: 0 }); // the whole window
 
@@ -513,7 +519,14 @@ export default function FlightGameScreen() {
   // report after the touchdown; the Challenge calm and clear, a Career
   // level or the Daily Challenge in its own wind and cloud (the day's as
   // the game opened).
-  const [game] = useState(() => landingGameOf(mode, level));
+  const scenario = round?.scenario;
+  const [game] = useState(() => scenario ? gameFor(scenario) : landingGameOf(mode, level));
+  const [shared, setShared] = useState<Invite | undefined>();
+  const [previous, setPrevious] = useState<Attempt[]>([]);
+  const [attemptNumber, setAttempt] = useState(0);
+  const [matchReason, setMatchReason] = useState<string | null>(null);
+  const event = round?.week && !round.challenge ? weeklyEvent(round.week) : null;
+  const contestTitle = event?.title ?? "Your controls";
   const landing = game !== null;
   // A drill flown as a Career level: kept with its debrief.
   const drillLevel = mode === "drill" ? (levelById(level)?.id ?? null) : null;
@@ -524,28 +537,30 @@ export default function FlightGameScreen() {
   // SPEED: their PFD's ADR, their AP): their Profile's seat; the first
   // officer's without one (the game's sidestick is the right seat's).
   const [pfSide] = useState((): Side => (profileStore.get()?.role === "Captain" ? 1 : 2));
-  const surprise = !landing && drillId === null && fail === "surprise";
+  const surprise = !round && !landing && drillId === null && fail === "surprise";
   const safeArea = useSafeAreaInsets();
   const insets = useMemo(() => ({ ...safeArea, ...previewInsets(inset) }), [safeArea, inset]);
   // The cloud base and the visibility the windshield shows.
   const outsideWeather = useMemo(() => {
     if (game) return ceilingWeather(game.ceilingFt);
+    if (scenario) return ceilingWeather(scenario.ceiling ?? null);
     if (drillId) return ceilingWeather(DRILLS[drillId].ceilingFt);
     const ceiling = parseCeiling(ceil);
     if (ceiling !== undefined) return ceilingWeather(ceiling);
     const p = visibilityPreset(parseVisibility(vis));
     return { cloudBaseFt: p.cloudBaseFt, visibilityM: p.visibilityM };
-  }, [ceil, vis, game, drillId]);
+  }, [ceil, vis, game, drillId, scenario]);
   const start = useMemo(
-    () =>
-      game
+    () => scenario
+      ? scenario.approach ?? landingStartIn(game!.wind)
+      : game
         ? game.kind === "challenge"
           ? LANDING_GAME
           : landingStartIn(game.wind)
         : drillId
           ? DRILLS[drillId].start
           : parseStart({ dist, angle, side, wind, turb }),
-    [game, drillId, dist, angle, side, wind, turb]
+    [game, drillId, dist, angle, side, wind, turb, scenario]
   );
   // The windshield's weather with the tower's wind, for its windsock.
   const windshieldWeather = useMemo(() => {
@@ -677,12 +692,13 @@ export default function FlightGameScreen() {
     awards: Awards;
   } | null>(null);
   // The Challenge's line for the world ranking (the Daily's its own).
-  const ranking = useReportRanking(game?.kind === "challenge" ? report : null);
-  const dailyLine = useDailyLine(game?.kind === "daily" && game.day && report ? { check: report.check, day: game.day } : null);
+  const ranking = useReportRanking(!round && game?.kind === "challenge" ? report : null);
+  const dailyLine = useDailyLine(!round && game?.kind === "daily" && game.day && report ? { check: report.check, day: game.day } : null);
   // The landing's replay (sim/game/replay.ts): recorded on every flight,
   // offered by whichever debrief ends one that touched down, played over it.
   const replayRef = useRef<ReplayRecord>(REPLAY_INIT);
   const [replay, setReplay] = useState<ReplayTrack | null>(null);
+  const [ghost, setGhost] = useState<ReplayTrack | null>(null);
   const [replaying, setReplaying] = useState(false);
   const onReplay = useCallback(() => setReplaying(true), []);
   const onReplayDone = useCallback(() => setReplaying(false), []);
@@ -705,11 +721,11 @@ export default function FlightGameScreen() {
   // game's address without one has nothing to fly again).
   const noteApproach = useCallback(
     (facts: ApproachFacts) => {
-      if (!start) return;
+      if (!start || round) return;
       const { turbulence = "NONE", ...wind } = start.wind ?? CALM;
       logApproach({ dist: start.distNm, angle: start.angleDeg, side: start.side, wind, turbulence, ceilingFt }, facts);
     },
-    [start, ceilingFt]
+    [start, ceilingFt, round]
   );
   const afRef = useRef<AutoflightOutput>({ af: autoflight.af });
   // The failure on this approach, if any (sim/failures): a drill's (W/S
@@ -852,7 +868,8 @@ export default function FlightGameScreen() {
   const onFcuPress = useCallback((pb: FcuButton) => {
     commandsRef.current.push(...fcuPress(pb));
   }, []);
-  const [firstWeather] = useState(newWeather);
+  const [firstWeather] = useState(() => newWeather(scenario?.seed));
+  const initialSeed = useRef(firstWeather.rng);
   const weatherRef = useRef<WindState>(firstWeather);
   const trendRef = useRef(0); // the speed trend's smoothed rate, m/s²
   const windRef = useRef({ n: first.windN, e: first.windE }); // the ND's, smoothed
@@ -1155,17 +1172,28 @@ export default function FlightGameScreen() {
         if (rep) {
           // The Challenge's and the Daily's figure for their ranking
           // (components/ranking); a Career level never ranks.
-          const check = game?.ranks ? rankingCheck(rec) : null;
+          const check = game?.ranks || (!game && start && !drillId && !surprise) ? rankingCheck(rec) : null;
+          if (check && rec.touchdown) {
+            setMatchReason(check.why);
+            if (check.g !== null) {
+              const config = scenario ?? (game ? { day: game.day, seed: initialSeed.current } :
+                { approach: start, ceiling: ceilingFt, seed: initialSeed.current });
+              const candidate = invitation(config, resultOf(rep.score, check.g, rec.touchdown));
+              setShared(decodeInvite(encodeInvite(candidate)) ?? undefined);
+            }
+          }
           const before = landingHistoryStore.get() ?? [];
           // The pilot's progress either side of it (components/progress):
           // what it earned, and a Career level's stars.
           const progressBefore = game ? progressOf(progressSources()) : null;
-          noteLanding({ ...historyLabel, report: rep, td: landingFigures(rec), ...(check ? { rankingG: check.g } : {}) });
+          if (!round) noteLanding({ ...historyLabel, report: rep, td: landingFigures(rec), ...(check && game ? { rankingG: check.g } : {}) });
           if (game && progressBefore) {
             const progressAfter = progressOf(progressSources());
             const awards = awardsOf(progressBefore, progressAfter);
             let line: { subtitle: string; bestBefore: number | null; stars?: number; celebrate: boolean; opened: string | null };
-            if (game.kind === "career" && game.level) {
+            if (round) {
+              line = { subtitle: "", bestBefore: null, celebrate: false, opened: null };
+            } else if (game.kind === "career" && game.level) {
               const o = careerOutcome(game.level, rep.score, rep.crashed, progressBefore.career, progressAfter.career);
               line = { subtitle: o.subtitle, bestBefore: null, stars: o.stars, celebrate: o.celebrate, opened: o.opened?.id ?? null };
             } else {
@@ -1176,7 +1204,9 @@ export default function FlightGameScreen() {
               const subtitle = challengeSubtitle({ g: check?.g ?? null, bestBefore: rankedBefore, first, kind });
               line = { subtitle, bestBefore: rankedBefore, celebrate: subtitle === NEW_BEST, opened: null };
             }
-            setReplay(replayTrack(replayRef.current));
+            const track = replayTrack(replayRef.current);
+            if (!round && game.kind === "challenge") setGhost(ghostFor(track, check?.g != null ? rep.score : null));
+            setReplay(track);
             setReport({
               report: rep,
               touchdown: rec.touchdown!,
@@ -1311,6 +1341,7 @@ export default function FlightGameScreen() {
       }
     }, [
       game,
+      round, scenario, start, ceilingFt, drillId, surprise,
       drillLevel,
       autoflight,
       route,
@@ -1348,7 +1379,7 @@ export default function FlightGameScreen() {
 
   // A landing left before its report was due is kept all the same.
   const keepLanding = useCallback(() => {
-    if (reportedRef.current || !recordRef.current.touchdown || failureAlerted(failureRef.current)) return;
+    if (round || reportedRef.current || !recordRef.current.touchdown || failureAlerted(failureRef.current)) return;
     reportedRef.current = true;
     const rep = landingReport(recordRef.current);
     if (rep)
@@ -1358,7 +1389,7 @@ export default function FlightGameScreen() {
         td: landingFigures(recordRef.current),
         ...(game?.ranks ? { rankingG: rankingCheck(recordRef.current).g } : {}),
       });
-  }, [historyLabel, game]);
+  }, [historyLabel, game, round]);
   // So is an approach left before its debrief was due, as it was ending (a
   // touchdown, a go-around, a crash; not one left on final).
   const keepApproach = useCallback(() => {
@@ -1425,7 +1456,14 @@ export default function FlightGameScreen() {
     dhSinceRef.current = null;
     overspeedRef.current = null;
     timeRef.current = 0;
-    weatherRef.current = newWeather();
+    weatherRef.current = newWeather(scenario?.seed);
+    initialSeed.current = weatherRef.current.rng;
+    if (event?.index === 3) {
+      setPrevious(runs => shared ? [...runs.slice(-1), { score: shared.target.score, centre: shared.target.centre, stable: false }] : []);
+    }
+    setAttempt(n => n + 1);
+    setMatchReason(null);
+    setShared(undefined);
     trendRef.current = 0;
     windRef.current = { n: s.windN, e: s.windE };
     thrustRef.current = s.thrustCmd;
@@ -1441,6 +1479,8 @@ export default function FlightGameScreen() {
   }, [
     keepLanding,
     keepApproach,
+    scenario,
+    event?.index, shared,
     startState,
     landing,
     autoflight,
@@ -1461,15 +1501,26 @@ export default function FlightGameScreen() {
     keepLanding();
     keepApproach();
     if (router.canGoBack()) router.back();
-    else router.replace("/home");
-  }, [router, keepLanding, keepApproach]);
+    else router.replace(round ? "/" : "/home");
+  }, [router, keepLanding, keepApproach, round]);
   const onToggleSound = useCallback(() => setMuted((m) => !m), []);
   // The Challenge: How to land's Start, the first time; the report's
   // Ranking, over the game.
   const onStartChallenge = useCallback(() => {
-    noteHowToLandSeen();
+    if (!round) noteHowToLandSeen();
     send({ type: "start" });
-  }, [send]);
+  }, [send, round]);
+  const result = debrief && debrief.outcome !== "landed" ? undefined : shared;
+  const extra = (report || debrief) && <>
+    {round?.invite && <Comparison target={round.invite.target} current={result?.target} why={matchReason} />}
+    {round?.board && <EventResult previous={previous} key={attemptNumber} round={round} result={result?.target} stable={debriefShown?.stable === true} why={matchReason} />}
+    {round?.invite && result && <ShareResult invite={result} reply />}
+    {game?.level?.id === "base-1" && report && !report.report.crashed &&
+      <Pressable accessibilityRole="button" hitSlop={8} style={{ padding: 12 }}
+        onPress={() => router.replace({ pathname: "/flightgame/play", params: { mode: "landing" } })}>
+        <Text style={{ color: INK.sky, fontWeight: "600" }}>Fly the unassisted Challenge</Text>
+      </Pressable>}
+  </>;
   const onRanking = useCallback(
     () => router.push(game?.kind === "daily" ? { pathname: "/ranking", params: { board: "daily" } } : "/ranking"),
     [router, game]
@@ -2472,10 +2523,13 @@ export default function FlightGameScreen() {
             ]}
           />
         )}
-        {game && howTo && <HowToLand onStart={onStartChallenge} kicker={game.kicker} sunset={game.kind !== "career"} />}
+        {game && howTo && <HowToLand onStart={onStartChallenge} contest={round ? event?.rule ?? "Beat the landing score. Fly by hand and land on the runway without bouncing." : undefined} kicker={round ? contestTitle : game.kicker} sunset={game.kind !== "career"} />}
         {game && report && (
           <ChallengeReport
-            kicker={game.kicker}
+            kicker={round ? contestTitle : game.kicker}
+            contest={!!round}
+            extra={extra}
+            share={result && !round?.invite ? <ShareResult invite={result} reply={false} icon /> : undefined}
             sunset={game.kind !== "career"}
             report={report.report}
             touchdown={report.touchdown}
@@ -2485,9 +2539,9 @@ export default function FlightGameScreen() {
             stars={report.stars}
             newBest={report.newBest}
             celebrate={report.celebrate}
-            awards={<AwardChips awards={report.awards} />}
-            footnote={game.kind === "challenge" ? ranking.line : game.kind === "daily" ? dailyLine.line : undefined}
-            onFootnote={game.kind === "challenge" ? ranking.onPress : game.kind === "daily" ? dailyLine.onPress : undefined}
+            awards={!round && <AwardChips awards={report.awards} />}
+            footnote={round ? undefined : game.kind === "challenge" ? ranking.line : game.kind === "daily" ? dailyLine.line : undefined}
+            onFootnote={round ? undefined : game.kind === "challenge" ? ranking.onPress : game.kind === "daily" ? dailyLine.onPress : undefined}
             // The way out is the card's cross; Replay leads the foot in
             // Exit's former place (13 Dec 2026, the user).
             onClose={onClose}
@@ -2499,14 +2553,14 @@ export default function FlightGameScreen() {
                     ...(report.opened ? [{ label: "Next level", onPress: () => onLevel(report.opened!), primary: true }] : []),
                   ]
                 : [
-                    { label: "Ranking", onPress: onRanking },
+                    ...(round ? [] : [{ label: "Ranking", onPress: onRanking }]),
                     { label: "Fly again", onPress: onReset, primary: true },
                   ]),
             ]}
           />
         )}
-        {!landing && debriefShown && <DebriefOverlay debrief={debriefShown} onReplay={replay ? onReplay : undefined} onAgain={onReset} onExit={onClose} />}
-        {replaying && replay && <ReplayOverlay track={replay} weather={windshieldWeather} insets={insets} onClose={onReplayDone} />}
+        {!landing && debriefShown && <DebriefOverlay extra={<>{extra}{result && !round?.invite && <ShareResult invite={result} reply={false} />}</>} debrief={debriefShown} onReplay={replay ? onReplay : undefined} onAgain={onReset} onExit={onClose} />}
+        {replaying && replay && <ReplayOverlay ghost={ghost} invite={result} score={report?.report.score ?? debriefShown?.landing?.score} track={replay} weather={windshieldWeather} insets={insets} onClose={onReplayDone} />}
       </View>
     </View>
   );

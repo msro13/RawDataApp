@@ -4,14 +4,11 @@
 // place on the ranking (or the softest to beat), the Challenge flown in
 // one tap and the Ranking beside it. The figures come from
 // ranking.ts, challengeFigures. `fill`: as tall as the approach card beside
-// it on an iPad (columns.ts), its buttons at its foot.
+// it on an iPad (columns.ts). Both flights come before the optional statistics.
 // Black and white since 11 Dec 2026 (INK), in the light of the sunset behind
 // the sheet (LIGHT): Fly Now! the page's one white
 // pill. Its name, Perfect Touchdowns, on The Challenge's line where the card is
-// wide enough (an iPad's), else under it; and only "Short final, fully
-// configured, wind calm, cleared to land" under them (9 Dec 2026, the user,
-// on a screenshot of Home; the words of 14 Dec 2026, Buttery Touchdowns and
-// "Wind calm. No excuses." before).
+// wide enough (an iPad's), else under it.
 // Since 13 Dec 2026 (the plan's "Fun and progression" row): a new pilot's
 // empty best gives way to one line, and under the buttons the Daily
 // Challenge's Today row, its conditions, where the pilot stands today, the
@@ -57,8 +54,42 @@ export default function ChallengeCard({
         <Text style={styles.kicker}>The Challenge</Text>
         <Text style={styles.title}>Perfect Touchdowns</Text>
       </View>
-      <Text style={styles.detail}>Short final, fully configured, wind calm, cleared to land</Text>
+      <Text style={styles.detail}>Short final · 400 ft · Calm and clear</Text>
       {fresh ? <Text style={styles.first}>{FIRST_LANDING}</Text> : null}
+      <View style={[styles.buttons, fill && styles.foot]}>
+        <PillButton style={{ flex: 1.25 }} title="Fly Now!" onPress={onFly} />
+        <PillButton dark style={{ flex: 1 }} title="Ranking" onPress={onRanking} />
+      </View>
+      {today ? (
+        <Pressable
+          onPress={today.onFly}
+          accessibilityRole="button"
+          accessibilityLabel={`Daily Challenge: ${today.conditions}. ${today.status}. Next in ${today.reset}.`}
+          style={({ pressed }) => [
+            styles.today,
+            pressed && styles.todayPressed,
+          ]}
+        >
+          <View style={styles.todayWords}>
+            <Text style={styles.todayKicker}>
+              Daily Challenge · next in {today.reset}
+            </Text>
+            <Text style={styles.todayLine} numberOfLines={2}>
+              {today.conditions}
+            </Text>
+            <Text style={styles.todayStatus} numberOfLines={1}>
+              {today.status}
+            </Text>
+          </View>
+          <View style={styles.todayFly}>
+            <MaterialIcons
+              name="flight-takeoff"
+              size={22}
+              color={INK.onButton}
+            />
+          </View>
+        </Pressable>
+      ) : null}
       {shown.length > 0 ? (
         <View style={styles.figures}>
           {shown.map((f) => (
@@ -77,40 +108,6 @@ export default function ChallengeCard({
             </View>
           ))}
         </View>
-      ) : null}
-      <View style={[styles.buttons, fill && styles.foot]}>
-        <PillButton title="Fly Now!" onPress={onFly} />
-        <PillButton dark title="Ranking" onPress={onRanking} />
-      </View>
-      {today ? (
-        <Pressable
-          onPress={today.onFly}
-          accessibilityRole="button"
-          accessibilityLabel={`Daily Challenge: ${today.conditions}. ${today.status}. Next in ${today.reset}.`}
-          style={({ pressed }) => [
-            styles.today,
-            pressed && styles.todayPressed,
-          ]}
-        >
-          <View style={styles.todayWords}>
-            <Text style={styles.todayKicker}>
-              Daily Challenge · next in {today.reset}
-            </Text>
-            <Text style={styles.todayLine} numberOfLines={1}>
-              {today.conditions}
-            </Text>
-            <Text style={styles.todayStatus} numberOfLines={1}>
-              {today.status}
-            </Text>
-          </View>
-          <View style={styles.todayFly}>
-            <MaterialIcons
-              name="flight-takeoff"
-              size={22}
-              color={INK.onButton}
-            />
-          </View>
-        </Pressable>
       ) : null}
     </View>
   );
@@ -173,22 +170,23 @@ const styles = StyleSheet.create({
     fontWeight: "500",
   },
   buttons: {
+    flexDirection: "row",
     gap: SPACING.sm,
-    marginTop: SPACING.lg,
+    marginTop: SPACING.sm,
   },
   first: {
     color: INK.text,
     fontSize: 17,
     fontWeight: "600",
     lineHeight: 23,
-    marginTop: SPACING.md,
+    marginTop: SPACING.xs,
   },
   today: {
     flexDirection: "row",
     alignItems: "center",
     gap: SPACING.md,
     marginTop: SPACING.md,
-    padding: SPACING.md + 2,
+    padding: SPACING.md,
     borderRadius: INK.insetRadius,
     borderCurve: "continuous",
     backgroundColor: INK.litInset,
@@ -226,7 +224,6 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   foot: {
-    flexGrow: 1,
-    justifyContent: "flex-end",
+    alignItems: "center",
   },
 });

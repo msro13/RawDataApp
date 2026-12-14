@@ -32,20 +32,20 @@ export type LandingEntry = {
   td?: LandingFigures;
 };
 
-export type LandingFigures = { g: number; sinkFpm: number; centreM: number; bounced: boolean };
+export type LandingFigures = { g: number; sinkFpm: number; centreM: number; distM?: number; bounced: boolean };
 
 // The figures of a touchdown as the landing game records it.
-export function landingFigures(rec: { peakG: number; bounced: boolean; touchdown: { sinkFpm: number; centreM: number } | null }): LandingFigures | undefined {
+export function landingFigures(rec: { peakG: number; bounced: boolean; touchdown: { sinkFpm: number; centreM: number; distM?: number } | null }): LandingFigures | undefined {
   if (!rec.touchdown) return undefined;
   const r2 = (v: number) => Math.round(v * 100) / 100;
-  return { g: r2(rec.peakG), sinkFpm: Math.round(rec.touchdown.sinkFpm), centreM: r2(rec.touchdown.centreM), bounced: rec.bounced };
+  return { g: r2(rec.peakG), sinkFpm: Math.round(rec.touchdown.sinkFpm), centreM: r2(rec.touchdown.centreM), ...(isNumber(rec.touchdown.distM) ? { distM: Math.round(rec.touchdown.distM) } : {}), bounced: rec.bounced };
 }
 
 function parseFigures(o: unknown): LandingFigures | undefined {
   if (!o || typeof o !== "object") return undefined;
   const f = o as Record<string, unknown>;
   if (!isNumber(f.g) || !isNumber(f.sinkFpm) || !isNumber(f.centreM)) return undefined;
-  return { g: f.g, sinkFpm: f.sinkFpm, centreM: f.centreM, bounced: f.bounced === true };
+  return { g: f.g, sinkFpm: f.sinkFpm, centreM: f.centreM, ...(isNumber(f.distM) ? { distM: f.distM } : {}), bounced: f.bounced === true };
 }
 
 // The newest this many are kept (about 1 kB each).

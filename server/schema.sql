@@ -152,3 +152,60 @@ CREATE TABLE IF NOT EXISTS interview_voice_usage (
   characters INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (account_id, day)
 );
+
+-- Invitation codes are separate from crew IDs. Rotating a code leaves the
+-- existing members and scores intact. Leaving removes that pilot's scores.
+CREATE TABLE IF NOT EXISTS crews (
+  id TEXT PRIMARY KEY,
+  owner TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  code TEXT UNIQUE NOT NULL
+);
+CREATE TABLE IF NOT EXISTS crew_members (
+  crew TEXT NOT NULL REFERENCES crews(id) ON DELETE CASCADE,
+  account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  PRIMARY KEY (crew, account_id)
+);
+CREATE INDEX IF NOT EXISTS member_crews ON crew_members(account_id);
+CREATE TRIGGER IF NOT EXISTS add_owner AFTER INSERT ON crews BEGIN
+  INSERT INTO crew_members(crew, account_id) VALUES(NEW.id, NEW.owner);
+END;
+
+-- Members may set one shared challenge per crew per UTC week. A crew's
+-- regular weekly contest and the custom challenge have separate boards.
+CREATE TABLE IF NOT EXISTS crew_tasks (
+  crew TEXT NOT NULL,
+  author TEXT NOT NULL,
+  week TEXT NOT NULL,
+  flight TEXT NOT NULL,
+  PRIMARY KEY (crew, week),
+  FOREIGN KEY (crew, author) REFERENCES crew_members(crew, account_id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS event_results (
+  board TEXT NOT NULL,
+  week TEXT NOT NULL,
+  custom INTEGER NOT NULL,
+  account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  points INTEGER NOT NULL,
+  achieved TEXT NOT NULL,
+  PRIMARY KEY(board, week, custom, account_id)
+);
+CREATE INDEX IF NOT EXISTS event_places ON event_results(board, week, custom, points DESC, achieved, account_id);
+CREATE TRIGGER IF NOT EXISTS remove_member_scores AFTER DELETE ON crew_members BEGIN
+  DELETE FROM event_results WHERE board = OLD.crew AND account_id = OLD.account_id;
+END;
+CREATE TRIGGER IF NOT EXISTS remove_task_scores AFTER DELETE ON crew_tasks BEGIN
+  DELETE FROM event_results WHERE board = OLD.crew AND week = OLD.week AND custom = 1;
+END;
+
+-- A guest opts in to be featured. Reference their signed-in result instead
+-- of inventing a target. Removal of their account also removes the feature.
+CREATE TABLE IF NOT EXISTS guest_captains (
+  week TEXT PRIMARY KEY,
+  account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS event_badges (
+  week TEXT PRIMARY KEY,
+  account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE
+);
