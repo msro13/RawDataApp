@@ -1,108 +1,195 @@
 {
-  "fill-specializations": [
+  "color-space-for-untagged-svg-colors" : "display-p3",
+  "features" : [
+    "refractivity"
+  ],
+  "fill-specializations" : [
     {
-      "value": {
-        "solid": "srgb:1.00000,1.00000,1.00000,1.00000"
+      "value" : "automatic"
+    },
+    {
+      "appearance" : "light",
+      "value" : {
+        "linear-gradient" : [
+          "srgb:0.00000,0.42683,0.62605,1.00000",
+          "display-p3:0.72101,0.76778,0.78131,1.00000"
+        ]
       }
     },
     {
-      "appearance": "dark",
-      "value": {
-        "solid": "srgb:0.00000,0.00000,0.00000,1.00000"
+      "appearance" : "dark",
+      "value" : {
+        "solid" : "srgb:0.00000,0.00000,0.00000,1.00000"
       }
     }
   ],
-  "groups": [
+  "groups" : [
     {
-      "layers": [
+      "blend-mode" : "normal",
+      "blur-material" : 0.81,
+      "layers" : [
         {
-          "glass": true,
-          "image-name": "bird.svg",
-          "name": "bird"
-        },
-        {
-          "glass": true,
-          "image-name": "sky.svg",
-          "name": "sky"
-        }
-      ],
-      "name": "sky and flight path",
-      "shadow": {
-        "kind": "layer-color",
-        "opacity": 0.5
-      },
-      "specular": true,
-      "translucency": {
-        "enabled": false,
-        "value": 0.5
-      }
-    },
-    {
-      "layers": [
-        {
-          "glass": true,
-          "image-name": "core.svg",
-          "name": "core"
-        },
-        {
-          "glass": true,
-          "image-name": "rim.svg",
-          "name": "rim"
-        }
-      ],
-      "name": "aircraft symbol",
-      "shadow": {
-        "kind": "neutral",
-        "opacity": 0.5
-      },
-      "specular": true,
-      "translucency": {
-        "enabled": false,
-        "value": 0.5
-      }
-    },
-    {
-      "layers": [
-        {
-          "glass": true,
-          "image-name": "ground.svg",
-          "name": "ground"
-        },
-        {
-          "glass": true,
-          "image-name": "horizon.svg",
-          "name": "horizon",
-          "fill-specializations": [
-            {
-              "value": {
-                "solid": "srgb:0.80000,0.80000,0.81000,1.00000"
-              }
-            },
-            {
-              "appearance": "dark",
-              "value": {
-                "solid": "srgb:0.26000,0.26000,0.27000,1.00000"
+          "blend-mode" : "darken",
+          "fill" : {
+            "linear-gradient" : [
+              "display-p3:0.38690,0.96541,0.24899,0.51138",
+              "srgb:0.14765,1.00000,0.20330,0.66668"
+            ],
+            "orientation" : {
+              "start" : {
+                "x" : 0.3297978901372167,
+                "y" : 1
+              },
+              "stop" : {
+                "x" : 0.14633050736638473,
+                "y" : 0.12317953773585326
               }
             }
-          ]
+          },
+          "glass" : true,
+          "hidden" : false,
+          "image-name" : "bird.svg",
+          "name" : "bird",
+          "opacity" : 1,
+          "position" : {
+            "scale" : 1.34,
+            "translation-in-points" : [
+              -103.27576867311728,
+              -193.41610559833595
+            ]
+          }
         }
       ],
-      "name": "ground",
-      "shadow": {
-        "kind": "layer-color",
-        "opacity": 0.35
+      "lighting" : "individual",
+      "name" : "sky and flight path",
+      "position" : {
+        "scale" : 1.32,
+        "translation-in-points" : [
+          -63.054182203023075,
+          58.958164718343006
+        ]
       },
-      "specular": true,
-      "translucency": {
-        "enabled": false,
-        "value": 0.5
+      "refractivity" : {
+        "depth" : 0.7749609375,
+        "enabled" : true,
+        "strength" : -0.1376171875
+      },
+      "shadow-specializations" : [
+        {
+          "value" : {
+            "kind" : "neutral",
+            "opacity" : 1
+          }
+        },
+        {
+          "appearance" : "light",
+          "value" : {
+            "kind" : "neutral",
+            "opacity" : 1.54
+          }
+        }
+      ],
+      "specular" : true,
+      "translucency-specializations" : [
+        {
+          "value" : {
+            "enabled" : true,
+            "value" : 0.74
+          }
+        },
+        {
+          "appearance" : "light",
+          "value" : {
+            "enabled" : true,
+            "value" : 0.74
+          }
+        }
+      ]
+    },
+    {
+      "blend-mode" : "normal",
+      "blur-material" : null,
+      "layers" : [
+        {
+          "glass" : true,
+          "hidden" : false,
+          "image-name" : "core.svg",
+          "name" : "core",
+          "position" : {
+            "scale" : 1,
+            "translation-in-points" : [
+              1,
+              -148.73299999999983
+            ]
+          }
+        },
+        {
+          "fill" : {
+            "linear-gradient" : [
+              "srgb:1.00000,0.68425,0.00000,1.00000",
+              "srgb:0.47961,0.41472,0.00000,1.00000"
+            ]
+          },
+          "glass" : true,
+          "hidden" : false,
+          "image-name" : "rim.svg",
+          "name" : "rim",
+          "position" : {
+            "scale" : 1,
+            "translation-in-points" : [
+              1,
+              -148.73299999999983
+            ]
+          }
+        }
+      ],
+      "lighting" : "combined",
+      "name" : "aircraft symbol",
+      "opacity" : 1,
+      "position" : {
+        "scale" : 1.28,
+        "translation-in-points" : [
+          -2.8605339498988407,
+          71.43543537140371
+        ]
+      },
+      "refractivity" : {
+        "depth" : 1,
+        "enabled" : true,
+        "strength" : -0.3926171875
+      },
+      "shadow" : {
+        "kind" : "layer-color",
+        "opacity" : 1
+      },
+      "specular" : true,
+      "translucency" : {
+        "enabled" : true,
+        "value" : 0.35
+      }
+    },
+    {
+      "blur-material" : 0.63,
+      "hidden" : false,
+      "layers" : [
+
+      ],
+      "name" : "ground",
+      "shadow" : {
+        "kind" : "layer-color",
+        "opacity" : 0.74
+      },
+      "specular" : true,
+      "translucency" : {
+        "enabled" : true,
+        "value" : 1
       }
     }
   ],
-  "supported-platforms": {
-    "circles": [
+  "supported-platforms" : {
+    "circles" : [
       "watchOS"
     ],
-    "squares": "shared"
+    "squares" : "shared"
   }
 }
