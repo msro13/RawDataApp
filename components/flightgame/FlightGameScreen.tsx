@@ -754,12 +754,11 @@ export default function FlightGameScreen() {
     commandsRef.current.push(...efisFdCommands(afRef.current.af, 1));
   }, []);
   const onLs = useCallback(() => setLsOn((v) => !v), []);
-  // The glareshield's game pushbuttons (fcu/glareshield.ts): the FCU's FD
-  // (both FDs, since 14 Dec 2026), the ends' LS, MASTER WARN and MASTER
-  // CAUT.
+  // The glareshield's ends (fcu/glareshield.ts): FD1 and FD2, the LS
+  // pushbuttons, MASTER WARN and MASTER CAUT.
   const onGsEnd = useCallback(
     (pb: GsEnd) => {
-      if (pb === "FD") commandsRef.current.push(...efisFdCommands(afRef.current.af));
+      if (pb === "FD1" || pb === "FD2") commandsRef.current.push(...efisFdCommands(afRef.current.af, pb === "FD1" ? 1 : 2));
       else if (pb === "LS1" || pb === "LS2") onLs();
       else commandsRef.current.push({ press: pb === "MASTER_WARN" ? ATTN_CONTROLS.MASTER_WARN : ATTN_CONTROLS.MASTER_CAUT });
     },
@@ -1709,7 +1708,7 @@ export default function FlightGameScreen() {
   // The FCU on the glareshield: whole in portrait, centred under the
   // windshield's edge; in landscape its halves either side of the PFD.
   const fcuShown = fcuView(hud.af, presets, hud.t);
-  const fcuPanel = (part: "all" | "left" | "right", scale: number) => (
+  const fcuPanel = (part: "all", scale: number) => (
     <GlareshieldFcu
       part={part}
       s={scale}
@@ -1720,7 +1719,7 @@ export default function FlightGameScreen() {
       onPush={onFcuPush}
       onPull={onFcuPull}
       onPress={onFcuPress}
-      ends={{ fd: hud.af.fd1 || hud.af.fd2, ls: lsOn, warn: attn.warn, caut: attn.caut, flashOn: Math.floor(hud.t * 2) % 2 === 0 }}
+      ends={{ fd1: hud.af.fd1, fd2: hud.af.fd2, ls: lsOn, warn: attn.warn, caut: attn.caut, flashOn: Math.floor(hud.t * 2) % 2 === 0 }}
       onEnd={onGsEnd}
     />
   );

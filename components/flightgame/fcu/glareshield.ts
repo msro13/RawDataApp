@@ -2,185 +2,183 @@
 // sketches: "A, Airbus glareshield"): always in view, so AP1, AP2, A/THR,
 // LOC and APPR are a tap away, and never over the windshield.
 //
-// Its face since 14 Dec 2026 (the user's picture of an FCU: "redo the FCU
-// to be like the one on the image"), on the picture's light blue-grey:
-// - along the top, the round pushbuttons between their legends: MACH-SPD
-//   over the speed, TRUE-MAG over the heading (drawn only), HDG-V/S over
-//   TRK-FPA in the middle, METRES over the altitude;
-// - two black windows with white digits, SPD and HDG on the left, ALT and
-//   V/S on the right;
-// - under them the knobs: SPD, HDG (a white star with its triangle), ALT
-//   (serrated, the 100 and 1000 steps either side of its top) and V/S (UP
-//   and DN beside it); each knob turns from its window as well as from
-//   itself (swiped across to turn, tapped to push, swiped down to pull);
-// - between the windows a column of square pushbuttons: FD, AP1 and AP2
-//   side by side, A/THR;
-// - along the foot LOC under the heading knob, ALT under the altitude's
-//   (where EXPED was, drawn only as it was) and APPR under the V/S knob.
-// The FD pushbutton switches both flight directors (efisFdCommands without
-// a side), as the picture has one.
+// Its face since 14 Dec 2026 (the user's photo of an A320 FCU: "make the
+// FCU exactly like this one"), measured off the photo, a little shorter:
+// - along the top, one black strip of two windows, their legends over the
+//   orange digits: SPD MACH and HDG TRK LAT on the left, ALT LVL/CH V/S FPA
+//   on the right, the HDG-V/S and TRK-FPA indications where they meet;
+// - under it, left to right: the SPD MACH pushbutton over its legend, the
+//   speed knob, the heading knob with its blue triangle; between two white
+//   lines the HDG-V/S/TRK-FPA pushbutton between its legends, AP1 and AP2
+//   side by side, A/THR under them; the altitude knob, dark and serrated,
+//   100 and 1000 over it, the METRIC ALT pushbutton over its legend, the V/S
+//   knob with UP and DN arrows and PUSH TO LEVEL OFF;
+// - along the foot LOC, EXPED and APPR under the heading, altitude and V/S
+//   knobs; four screws.
+// Each knob turns from itself and from its window (swiped across to turn,
+// tapped to push, swiped down to pull).
 //
-// Either side of it (decided 1 Dec 2026, the user): a column each, MASTER
-// WARN over LS on the left, MASTER CAUT over LS on the right, so the
-// attention getters are a tap away on every page.
+// Either side of it (decided 1 Dec 2026, the user: as the EFIS control
+// panels sit either side of the FCU): a column each, MASTER WARN over FD1
+// and LS on the left, MASTER CAUT over FD2 and LS on the right.
 //
 // Pure geometry, in design units: the FCU is GS_W across and GS_H high,
 // with END more each side for the columns. Tested in
 // components/__tests__/glareshield.test.ts.
 
 export const GS_W = 1000;
-export const GS_H = 270;
-export const END = 100;
+export const GS_H = 292;
+export const END = 110;
 
-export type GsPart = "all" | "left" | "right";
+// Whole (the halves either side of the PFD went with the A320's layout of
+// 28 Nov 2026; every layout shows it whole since 7 Dec 2026).
+export type GsPart = "all";
 export type GsKnob = "SPD" | "HDG" | "ALT" | "VS";
-// What the game does rather than the FCU: the attention getters, the LS
-// pushbuttons and the FD.
-export type GsEnd = "MASTER_WARN" | "MASTER_CAUT" | "FD" | "LS1" | "LS2";
+// The ends' pushbuttons and lights.
+export type GsEnd = "MASTER_WARN" | "MASTER_CAUT" | "FD1" | "FD2" | "LS1" | "LS2";
 export type GsButton = "SPD_MACH" | "TRK_FPA" | "LOC" | "AP1" | "AP2" | "ATHR" | "EXPED" | "APPR" | "METRIC" | GsEnd;
-// The altitude's two steps, either side of its knob's top.
+// The altitude's two steps, over its knob.
 export type GsStep = "ALT_100" | "ALT_1000";
-// The pushbuttons at the ends.
-export const END_BUTTONS: readonly GsEnd[] = ["MASTER_WARN", "MASTER_CAUT", "LS1", "LS2"];
-const GAME_BUTTONS: readonly GsButton[] = [...END_BUTTONS, "FD"];
-export const isEnd = (b: GsButton): b is GsEnd => GAME_BUTTONS.includes(b);
+export const END_BUTTONS: readonly GsEnd[] = ["MASTER_WARN", "MASTER_CAUT", "FD1", "FD2", "LS1", "LS2"];
+export const isEnd = (b: GsButton): b is GsEnd => (END_BUTTONS as readonly string[]).includes(b);
 export type Rect = { x: number; y: number; w: number; h: number };
 export type Slop = { top: number; bottom: number; left: number; right: number };
 
-// The rows: the round pushbuttons, the windows, the knobs, the foot's
-// pushbuttons.
+// The rows: the windows, the round pushbuttons, the knobs, the foot.
 export const ROW = {
-  top: { cy: 26 },
-  win: { y: 50, h: 74 },
-  knob: { cy: 176 },
-  foot: { cy: 242 },
+  win: { y: 26, h: 54 },
+  round: { cy: 120 },
+  knob: { cy: 165 },
+  foot: { cy: 262 },
 };
-// The square pushbuttons: a face with the three green bars over its name.
-export const PB = { w: 76, h: 44 };
-// The round pushbuttons' radius, and the knobs'.
-export const ROUND_R = 15;
-export const KNOB_R = 36;
-// A knob's touches: its square, a little larger than it.
-const KNOB_BOX = KNOB_R + 4;
-
-// The two windows.
+// The windows: two, meeting in the middle.
 export const LCD = {
-  left: { x: 20, y: ROW.win.y, w: 420, h: ROW.win.h },
-  right: { x: 580, y: ROW.win.y, w: 400, h: ROW.win.h },
+  left: { x: 87, y: ROW.win.y, w: 404, h: ROW.win.h },
+  right: { x: 511, y: ROW.win.y, w: 402, h: ROW.win.h },
 };
-// Inside a window: its labels' line and font, the digits' top.
-export const WIN = { labelY: 56, labelSize: 15, digitY: 77, pad: 14 };
+// Inside a window: its legends' line and font, the digits' top.
+export const WIN = { labelY: 30, labelSize: 13, digitY: 47 };
 export const DIGITS = {
-  SPD: { w: 25, h: 36, gap: 8 },
-  HDG: { w: 25, h: 36, gap: 8 },
-  ALT: { w: 25, h: 36, gap: 6 },
-  VS: { w: 25, h: 36, gap: 6 },
+  SPD: { x: 101, w: 22, h: 27, gap: 7 },
+  HDG: { x: 262, w: 22, h: 27, gap: 7 },
+  ALT: { x: 572, w: 22, h: 27, gap: 5 },
+  VS: { x: 790, w: 20, h: 27, gap: 4 },
 };
-// The managed dots' radius.
-export const DOT_R = 6;
+// The managed dots' centres across, and their radius.
+export const DOTS = { SPD: 204, HDG: 365, ALT: 728 };
+export const DOT_R = 5.5;
+// The HDG-V/S and TRK-FPA indications where the windows meet.
+export const MODE_IND = { hdgTrk: 466, vsFpa: 536 };
 
-// Each knob's half of its window: the part that turns it from there.
+// Each knob's part of the windows: the part that turns it from there.
 export const WINDOWS: Record<GsKnob, Rect> = {
-  SPD: { x: LCD.left.x, y: ROW.win.y, w: 200, h: ROW.win.h },
-  HDG: { x: LCD.left.x + 208, y: ROW.win.y, w: LCD.left.w - 208, h: ROW.win.h },
-  ALT: { x: LCD.right.x, y: ROW.win.y, w: 206, h: ROW.win.h },
-  VS: { x: LCD.right.x + 214, y: ROW.win.y, w: LCD.right.w - 214, h: ROW.win.h },
+  SPD: { x: LCD.left.x, y: ROW.win.y, w: 144, h: ROW.win.h },
+  HDG: { x: LCD.left.x + 150, y: ROW.win.y, w: LCD.left.w - 150, h: ROW.win.h },
+  ALT: { x: LCD.right.x, y: ROW.win.y, w: 259, h: ROW.win.h },
+  VS: { x: LCD.right.x + 265, y: ROW.win.y, w: LCD.right.w - 265, h: ROW.win.h },
 };
-// The knobs' centres, under their windows.
+// The knobs: their centres, the white ring's radius round each, the cap's.
+export const RING_R = 44;
+export const KNOB_R = 33;
 export const KNOBS: Record<GsKnob, { cx: number; cy: number }> = {
-  SPD: { cx: 120, cy: ROW.knob.cy },
-  HDG: { cx: 335, cy: ROW.knob.cy },
-  ALT: { cx: 685, cy: ROW.knob.cy },
-  VS: { cx: 885, cy: ROW.knob.cy },
+  SPD: { cx: 151, cy: ROW.knob.cy },
+  HDG: { cx: 312, cy: ROW.knob.cy },
+  ALT: { cx: 672, cy: ROW.knob.cy },
+  VS: { cx: 884, cy: ROW.knob.cy },
 };
+// A knob's touches: the square round its ring.
 export const knobRect = (k: GsKnob): Rect => ({
-  x: KNOBS[k].cx - KNOB_BOX,
-  y: KNOBS[k].cy - KNOB_BOX,
-  w: 2 * KNOB_BOX,
-  h: 2 * KNOB_BOX,
+  x: KNOBS[k].cx - RING_R,
+  y: KNOBS[k].cy - RING_R,
+  w: 2 * RING_R,
+  h: 2 * RING_R,
 });
 
-// The middle column between the windows.
-const MID_X = 510;
-const AP_DX = 44;
-// The HDG-V/S/TRK-FPA pushbutton, its legends over and under it.
-export const MID_TOP = { cx: MID_X, cy: 40, legendDy: 29 };
+// The round pushbuttons: a black button in a white ring.
+export const ROUND_R = 26; // the ring
+export const ROUND_BUTTON_R = 17;
+// The square pushbuttons: AP1, AP2 and A/THR larger, the foot's lower.
+export const PB = { w: 58, h: 54 };
+export const PB_FOOT = { w: 58, h: 40 };
+// The ends' pushbuttons and lights.
+export const END_PB = { w: 84, h: 56 };
+
+// The white lines either side of the middle.
+export const SEPARATORS = [411, 592];
+export const SEPARATOR_Y = { y0: 100, y1: 280 };
 
 // The pushbuttons' centres.
-export const BUTTONS: Record<GsButton, { cx: number; cy: number; round?: boolean }> = {
-  SPD_MACH: { cx: KNOBS.SPD.cx, cy: ROW.top.cy, round: true },
-  TRK_FPA: { cx: MID_TOP.cx, cy: MID_TOP.cy, round: true },
-  METRIC: { cx: 650, cy: ROW.top.cy, round: true },
-  FD: { cx: MID_X, cy: 106 },
-  AP1: { cx: MID_X - AP_DX, cy: 168 },
-  AP2: { cx: MID_X + AP_DX, cy: 168 },
-  ATHR: { cx: MID_X, cy: ROW.foot.cy },
-  LOC: { cx: KNOBS.HDG.cx, cy: ROW.foot.cy },
-  EXPED: { cx: KNOBS.ALT.cx, cy: ROW.foot.cy },
-  APPR: { cx: KNOBS.VS.cx, cy: ROW.foot.cy },
-  // The ends: the attention getters level with the windows, LS with the
-  // knobs.
+export const BUTTONS: Record<GsButton, { cx: number; cy: number; round?: boolean; foot?: boolean }> = {
+  SPD_MACH: { cx: 50, cy: ROW.round.cy, round: true },
+  TRK_FPA: { cx: 498, cy: ROW.round.cy, round: true },
+  METRIC: { cx: 773, cy: ROW.round.cy, round: true },
+  AP1: { cx: 458, cy: 180 },
+  AP2: { cx: 542, cy: 180 },
+  ATHR: { cx: 500, cy: 250 },
+  LOC: { cx: KNOBS.HDG.cx, cy: 255, foot: true },
+  EXPED: { cx: KNOBS.ALT.cx, cy: ROW.foot.cy, foot: true },
+  APPR: { cx: KNOBS.VS.cx - 7, cy: ROW.foot.cy, foot: true },
+  // The ends: the lights level with the windows, FD and LS under them.
   MASTER_WARN: { cx: -END / 2, cy: ROW.win.y + ROW.win.h / 2 },
-  LS1: { cx: -END / 2, cy: ROW.knob.cy },
+  FD1: { cx: -END / 2, cy: 150 },
+  LS1: { cx: -END / 2, cy: 240 },
   MASTER_CAUT: { cx: GS_W + END / 2, cy: ROW.win.y + ROW.win.h / 2 },
-  LS2: { cx: GS_W + END / 2, cy: ROW.knob.cy },
+  FD2: { cx: GS_W + END / 2, cy: 150 },
+  LS2: { cx: GS_W + END / 2, cy: 240 },
 };
-// The end columns' pushbuttons are a little taller: MASTER WARN on two lines.
-export const END_PB = { w: 80, h: 56 };
 
-// The legends either side of the top row's round pushbuttons, and TRUE-MAG,
-// whose pushbutton is drawn only.
-export const TRUE_MAG = { cx: KNOBS.HDG.cx, cy: ROW.top.cy };
-export const TOP_LEGENDS: { cx: number; text: string }[] = [
-  { cx: BUTTONS.SPD_MACH.cx - 52, text: "MACH" },
-  { cx: BUTTONS.SPD_MACH.cx + 44, text: "SPD" },
-  { cx: TRUE_MAG.cx - 52, text: "TRUE" },
-  { cx: TRUE_MAG.cx + 46, text: "MAG" },
-  { cx: BUTTONS.METRIC.cx + 66, text: "METRES" },
+// The legends: under SPD MACH and METRIC ALT, either side of the
+// HDG-V/S/TRK-FPA pushbutton, UP and DN over and under the V/S knob, PUSH
+// TO LEVEL OFF right of it (cx, cy, text; lines split by "\n").
+export const LEGENDS: { cx: number; cy: number; text: string; size?: number }[] = [
+  { cx: BUTTONS.SPD_MACH.cx, cy: 165, text: "SPD\nMACH" },
+  { cx: 445, cy: ROW.round.cy, text: "HDG\nTRK" },
+  { cx: 553, cy: ROW.round.cy, text: "V/S\nFPA" },
+  { cx: BUTTONS.METRIC.cx, cy: 165, text: "METRIC\nALT" },
+  { cx: KNOBS.VS.cx - 8, cy: 106, text: "UP" },
+  { cx: KNOBS.VS.cx - 8, cy: 225, text: "DN" },
+  { cx: 958, cy: KNOBS.VS.cy, text: "PUSH\nTO\nLEVEL\nOFF", size: 13 },
 ];
-
-// The altitude's steps either side of its knob's top: a tap on one picks it.
+// The altitude's steps over its knob: a tap on one picks it.
 export const ALT_STEPS: Record<GsStep, Rect> = {
-  ALT_100: { x: KNOBS.ALT.cx - KNOB_BOX - 48, y: 130, w: 42, h: 32 },
-  ALT_1000: { x: KNOBS.ALT.cx + KNOB_BOX + 6, y: 130, w: 62, h: 32 },
+  ALT_100: { x: KNOBS.ALT.cx - 62, y: 92, w: 46, h: 24 },
+  ALT_1000: { x: KNOBS.ALT.cx + 8, y: 92, w: 58, h: 24 },
 };
+// The screws.
+export const SCREWS = [
+  { cx: 24, cy: 16 },
+  { cx: 976, cy: 16 },
+  { cx: 227, cy: 276 },
+  { cx: 808, cy: 276 },
+];
+export const SCREW_R = 9;
 
 export const pbRect = (b: GsButton): Rect => {
   const p = BUTTONS[b];
   if (p.round) return { x: p.cx - ROUND_R, y: p.cy - ROUND_R, w: 2 * ROUND_R, h: 2 * ROUND_R };
-  const size = (END_BUTTONS as readonly string[]).includes(b) ? END_PB : PB;
+  const size = isEnd(b) ? END_PB : p.foot ? PB_FOOT : PB;
   return { x: p.cx - size.w / 2, y: p.cy - size.h / 2, w: size.w, h: size.h };
 };
 
-// Each part's span of the whole panel's units: the left half to the middle
-// column, the right half from the altitude's window.
+// The panel's span in units.
 export const PART: Record<GsPart, { x0: number; x1: number }> = {
   all: { x0: -END, x1: GS_W + END },
-  left: { x0: -END, x1: MID_X + AP_DX + PB.w / 2 + 6 },
-  right: { x0: LCD.right.x - 6, x1: GS_W + END },
 };
-
 export const partWidth = (part: GsPart) => PART[part].x1 - PART[part].x0;
 
-// Whether a rectangle (in the whole panel's units) belongs to a part.
-export const inPart = (part: GsPart, r: Rect) => r.x >= PART[part].x0 && r.x + r.w <= PART[part].x1;
+// Whether a rectangle (in the whole panel's units) lies on the panel.
+export const inPart = (part: GsPart, r: Rect) =>
+  r.x >= PART[part].x0 && r.x + r.w <= PART[part].x1 && r.y >= 0 && r.y + r.h <= GS_H;
 
-// What each part holds.
-export const PART_KNOBS: Record<GsPart, GsKnob[]> = {
-  all: ["SPD", "HDG", "ALT", "VS"],
-  left: ["SPD", "HDG"],
-  right: ["ALT", "VS"],
-};
+export const PART_KNOBS: Record<GsPart, GsKnob[]> = { all: ["SPD", "HDG", "ALT", "VS"] };
 export const PART_BUTTONS: Record<GsPart, GsButton[]> = {
-  all: ["MASTER_WARN", "LS1", "SPD_MACH", "TRK_FPA", "FD", "LOC", "AP1", "AP2", "ATHR", "METRIC", "EXPED", "APPR", "MASTER_CAUT", "LS2"],
-  left: ["MASTER_WARN", "LS1", "SPD_MACH", "TRK_FPA", "FD", "LOC", "AP1", "AP2", "ATHR"],
-  right: ["METRIC", "EXPED", "APPR", "MASTER_CAUT", "LS2"],
+  all: ["MASTER_WARN", "FD1", "LS1", "SPD_MACH", "TRK_FPA", "LOC", "AP1", "AP2", "ATHR", "METRIC", "EXPED", "APPR", "MASTER_CAUT", "FD2", "LS2"],
 };
-const PART_STEPS: Record<GsPart, GsStep[]> = { all: ["ALT_100", "ALT_1000"], left: [], right: ["ALT_100", "ALT_1000"] };
+const PART_STEPS: Record<GsPart, GsStep[]> = { all: ["ALT_100", "ALT_1000"] };
 
-// Every control's rectangle in a part: the knobs' windows (by the knob's
-// name) and the knobs themselves (`<knob>_KNOB`), the pushbuttons and the
-// altitude's steps.
+// Every control's rectangle: the knobs' windows (by the knob's name) and
+// the knobs themselves (`<knob>_KNOB`), the pushbuttons and the altitude's
+// steps.
 export const controlRects = (part: GsPart): [string, Rect][] => [
   ...PART_KNOBS[part].map((k): [string, Rect] => [k, WINDOWS[k]]),
   ...PART_KNOBS[part].map((k): [string, Rect] => [`${k}_KNOB`, knobRect(k)]),
@@ -191,7 +189,7 @@ export const controlRects = (part: GsPart): [string, Rect][] => [
 const tapRect = (name: GsButton | GsStep): Rect => (name === "ALT_100" || name === "ALT_1000" ? ALT_STEPS[name] : pbRect(name));
 
 // The touches round a pushbutton or a step, in units each way: to the
-// part's edge where nothing lies between, else halfway to the nearest
+// panel's edge where nothing lies between, else halfway to the nearest
 // control facing it (or facing the touches, a little off to the side), and
 // never more than MAX_SLOP into the panel.
 export const MAX_SLOP = 30;
@@ -225,7 +223,7 @@ export function touchSlop(part: GsPart, name: GsButton | GsStep): Slop {
 export const STRIP_PAD = { top: 6, bottom: 7 };
 
 // The panel's scale (points a unit): as large as fits `maxW` points across
-// (the part's width) and `maxH` high, and no larger than `cap`.
+// and `maxH` high, and no larger than `cap`.
 export function gsScale(part: GsPart, maxW: number, maxH: number, cap: number): number {
   return Math.max(0, Math.min(maxW / partWidth(part), maxH / GS_H, cap));
 }
@@ -238,4 +236,4 @@ export const stripHeight = (s: number) => (s > 0 ? Math.ceil(GS_H * s + STRIP_PA
 // panel grew taller, its knobs under its windows: a phone's coaming lets it
 // run the width).
 export const GS_CAP = { phone: 0.35, tablet: 0.56 };
-export const GS_MAX_SHARE = { portrait: 0.125, landscape: 0.19 };
+export const GS_MAX_SHARE = { portrait: 0.13, landscape: 0.19 };

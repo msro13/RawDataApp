@@ -84,36 +84,39 @@ export const ISIS = {
   screw: "#5b6570",
 };
 
-// The FCU (components/flightgame/fcu), as on the user's picture of 14 Dec
-// 2026 (orange legends and digits on a darker blue-grey, from the picture
-// of 20 Nov 2026, before): a light blue-grey panel, white legends, black
-// windows in grey rims with white seven-segment digits, light grey knobs
-// (the heading's a white star), black pushbuttons in grey rims whose three
-// bars light green.
+// The FCU (components/flightgame/fcu), as on the user's photo of an A320
+// FCU of 14 Dec 2026: a blue-grey panel, white legends and lines, black
+// windows with orange seven-segment digits, light grey knobs in white rings
+// (the altitude's dark and serrated, the heading's with a blue triangle),
+// round black pushbuttons in white rings, square dark ones whose three bars
+// light green, screws.
 export const FCU = {
-  panel: "#5f7180",
-  panelEdge: "#465058",
-  legend: "#eef0f2",
-  ring: "rgba(255, 255, 255, 0.8)", // round a knob while a finger turns it
-  lcd: "#060708",
-  lcdEdge: "#8f99a2",
-  digit: "#eef2f4",
-  unlit: 0.07, // the opacity of an unlit segment or label
-  knob: "#d3d8dc",
-  knobShade: "#a1aab2",
-  knobGrip: "#56606a", // the dark ring round a knob's cap
-  knobStar: "#f2f4f6", // the heading knob's star
-  hdgMark: "#7d8790", // the heading knob's triangle
+  panel: "#5f7987",
+  panelEdge: "#46596a",
+  legend: "#f2f4f5",
+  line: "#e9edf0", // the lines either side of the middle
+  ring: "rgba(255, 255, 255, 0.9)", // round a knob while a finger turns it
+  knobRing: "#e6eaed", // the white ring round each knob and round pushbutton
+  lcd: "#0a0b0c",
+  lcdEdge: "#2a3036",
+  digit: "#ffab4a",
+  unlit: 0.08, // the opacity of an unlit segment or label
+  knob: "#c9ced2",
+  knobShade: "#9ea6ad",
+  knobCap: "#dcdfe2",
+  knobDark: "#2a2e33", // the altitude knob's serrated skirt
+  hdgMark: "#1f5fd0", // the heading knob's blue triangle
   shadow: "rgba(0, 0, 0, 0.35)",
-  roundFace: "#0c0d0f",
-  roundRim: "#a3acb3",
-  face: "#16191c",
-  faceEdge: "#9ba4ab",
+  screw: "#4f6271",
+  screwSlot: "#26313a",
+  roundFace: "#1b1d20",
+  face: "#25282c",
+  faceEdge: "#121416",
   barOn: "#7cf06a",
-  barOff: "#59606a",
+  barOff: "#5d636b",
   text: "#f4f6f8", // the square pushbuttons' legends
-  lcdActive: "#16191d", // a window while a finger turns its knob
-  sheen: "rgba(255, 255, 255, 0.22)", // the panel's lit top edge
+  lcdActive: "#16130f", // a window while a finger turns its knob
+  sheen: "rgba(255, 255, 255, 0.2)", // the panel's lit top edge
 };
 
 // The cockpit round the displays and the controls (decided 14 Dec 2026, the
