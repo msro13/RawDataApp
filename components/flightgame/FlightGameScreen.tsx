@@ -904,6 +904,10 @@ export default function FlightGameScreen() {
   // its sound with it.
   const [paused, setPaused] = useState(false);
   const { update: updateSound, say: sayFailure, reset: resetSound, beep, applause } = useGameSound(AIRCRAFT, muted || paused, autoflight.ctx.ils);
+  // Once a report or a debrief has stopped the flight: no sound updates
+  // from the steps the loop still runs before it stops (they started the
+  // engines again under the report), until the next flight.
+  const hushedRef = useRef(false);
   // The warning computer (sim/aircraft/fwc.ts): its state, its last
   // output (the glareshield's lights), its sounds since the last sound
   // update.
@@ -1119,6 +1123,7 @@ export default function FlightGameScreen() {
             setFailureDebrief({ report: rep, best, newBest: best !== null && rep.score > best });
             chipsKeyRef.current = "";
             setChips(null);
+            hushedRef.current = true;
             resetSound();
           }
         }
@@ -1135,6 +1140,7 @@ export default function FlightGameScreen() {
           debriefedRef.current = true;
           setDebrief(facts);
           setReplay(replayTrack(replayRef.current));
+          hushedRef.current = true;
           resetSound();
           noteApproach(facts);
         }
@@ -1189,6 +1195,7 @@ export default function FlightGameScreen() {
               celebrate: line.celebrate || awards.rankUp !== null,
             });
             send({ type: "report" });
+            hushedRef.current = true;
             resetSound(); // the simulation stops: so do its sounds
             if (applauds(rep.score, rep.crashed)) applause();
           }
@@ -1302,7 +1309,7 @@ export default function FlightGameScreen() {
         setHud(h.hud);
       }
       soundCountRef.current = (soundCountRef.current + 1) % SOUND_EVERY_N_FRAMES;
-      if (soundCountRef.current === 0) {
+      if (soundCountRef.current === 0 && !hushedRef.current) {
         const afNow = afRef.current.af;
         const autolanding = (afNow.ap1 || afNow.ap2) && (afNow.vertical === "FLARE" || afNow.vertical === "ROLL OUT");
         updateSound(stateRef.current, SOUND_EVERY_N_FRAMES * dt, autolanding, attentionRef.current);
@@ -1334,6 +1341,11 @@ export default function FlightGameScreen() {
     ),
     flying && !paused
   );
+  // And whenever the flight is not running (a report, a debrief, the
+  // countdown), its loops stay stopped.
+  useEffect(() => {
+    if (!flying) resetSound();
+  }, [flying, resetSound]);
 
   useEffect(() => {
     const sub = BackHandler.addEventListener("hardwareBackPress", () => true);
@@ -1368,6 +1380,7 @@ export default function FlightGameScreen() {
     const s = startState();
     recordRef.current = RECORD_INIT;
     reportedRef.current = false;
+    hushedRef.current = false;
     replayRef.current = REPLAY_INIT;
     setReplay(null);
     setReplaying(false);

@@ -95,3 +95,58 @@ export function shotAt(f: ReplayFrame, aspect: number, start = -6): Shot {
     vFovDeg: (2 * Math.atan(tanH / aspect)) / D2R,
   };
 }
+
+// The pilot's own look round (14 Dec 2026, the user: a finger dragged over
+// the replay turns the camera): the film's shot swung round the aircraft by
+// yawDeg (+ to the right of where it stood, seen from above clockwise) and
+// raised by pitchDeg, at the same distance; never below MIN_EYE_M over the
+// ground, nor past ELEV_MAX_DEG overhead.
+export type Look = { yawDeg: number; pitchDeg: number };
+export const NO_LOOK: Look = { yawDeg: 0, pitchDeg: 0 };
+
+const MIN_EYE_M = 1.5;
+const ELEV_MAX_DEG = 80;
+// How far a drag turns it: ° a point (a screen's width, about half a turn).
+export const LOOK_DEG_PER_PX = 0.4;
+// The pitch the pilot can add, so that a long drag up or down is not
+// stored past where the clamp holds the camera.
+export const LOOK_PITCH_MIN = -60;
+export const LOOK_PITCH_MAX = 80;
+
+export function orbit(s: Shot, look: Look): Shot {
+  if (look.yawDeg === 0 && look.pitchDeg === 0) return s;
+  const flat = Math.hypot(s.along, s.right);
+  const rise = s.up - s.lookUp;
+  const r = Math.hypot(flat, rise);
+  const az = Math.atan2(s.right, s.along) + look.yawDeg * D2R;
+  // Low enough that the eye stays over the ground; the aircraft's own
+  // height can put that above the horizontal.
+  const lowest = Math.asin(Math.max(-1, Math.min(1, (MIN_EYE_M - s.lookUp) / r)));
+  const elev = Math.min(ELEV_MAX_DEG * D2R, Math.max(lowest, Math.atan2(rise, flat) + look.pitchDeg * D2R));
+  const h = r * Math.cos(elev);
+  return {
+    ...s,
+    along: h * Math.cos(az),
+    right: h * Math.sin(az),
+    up: s.lookUp + r * Math.sin(elev),
+  };
+}
+
+// Back toward the film's shot (a double tap): k of the way this frame, the
+// yaw the short way round.
+export function easeLook(look: Look, k: number): Look {
+  const yaw = wrap180(look.yawDeg);
+  const out = { yawDeg: yaw * (1 - k), pitchDeg: look.pitchDeg * (1 - k) };
+  return Math.abs(out.yawDeg) < 0.05 && Math.abs(out.pitchDeg) < 0.05 ? NO_LOOK : out;
+}
+
+// A drag of dx, dy points (right and down +): the scene turns with the
+// finger, as if held, its near side following it (dragged right, the camera
+// goes round toward the tail when abeam); dragged down, it is seen from
+// higher.
+export function dragLook(look: Look, dx: number, dy: number): Look {
+  return {
+    yawDeg: wrap180(look.yawDeg + dx * LOOK_DEG_PER_PX),
+    pitchDeg: Math.min(LOOK_PITCH_MAX, Math.max(LOOK_PITCH_MIN, look.pitchDeg + dy * LOOK_DEG_PER_PX)),
+  };
+}

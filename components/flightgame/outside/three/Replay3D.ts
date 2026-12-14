@@ -9,7 +9,7 @@ import { A320CEO_CFM56 } from "@/sim/aircraft/profiles/a320ceo-cfm56";
 import type { ReplayFrame, ReplayTrack } from "@/sim/game/replay";
 import { GAME_ILS } from "@/sim/world/runways";
 
-import { frameAt, shotAt, startOf, touchdowns } from "../../replay/shot";
+import { frameAt, NO_LOOK, orbit, shotAt, startOf, touchdowns, type Look } from "../../replay/shot";
 import type { OutsideWeather } from "../scene";
 import { NOSE_Z, planTriangles, ReplayAircraft, TAIL_Z } from "./a321";
 import { toFrame } from "./camera";
@@ -120,8 +120,9 @@ export class Replay3D {
     this.view.setSize(w, h, dpr);
   }
 
-  // Draws the moment t (s from the touchdown); what it shows.
-  render(t: number): ReplayFrame {
+  // Draws the moment t (s from the touchdown), the camera swung round by
+  // the pilot's look; what it shows.
+  render(t: number, look: Look = NO_LOOK): ReplayFrame {
     const f = frameAt(this.track, t);
     const o = this.aircraft.object;
     toFrame(f.n, f.e, f.h, GAME_ILS, o.position);
@@ -144,7 +145,7 @@ export class Replay3D {
       p.sprite.material.opacity = 0.42 * (1 - age / PUFF_S) ** 1.5;
     }
 
-    const s = shotAt(f, this.aspect, startOf(this.track));
+    const s = orbit(shotAt(f, this.aspect, startOf(this.track)), look);
     const c = GAME_ILS.runwayCourseRad;
     this.at.set(o.position.x - MIDDLE_AFT_M * Math.sin(c), s.lookUp, o.position.z + MIDDLE_AFT_M * Math.cos(c));
     this.eye.set(
