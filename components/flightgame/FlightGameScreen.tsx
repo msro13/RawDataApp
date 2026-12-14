@@ -5,6 +5,7 @@ import {
   BackHandler,
   LayoutChangeEvent,
   Platform,
+  Pressable,
   StyleSheet,
   View,
   type ViewStyle,
@@ -51,8 +52,20 @@ import {
   type FcuKnob,
   type FcuPresets,
 } from "@/components/flightgame/fcu/display";
-import GlareshieldFcu, { GlareshieldStrip } from "@/components/flightgame/fcu/GlareshieldFcu";
-import { GS_CAP, GS_MAX_SHARE, gsScale, partWidth, STRIP_PAD, stripHeight, type GsEnd } from "@/components/flightgame/fcu/glareshield";
+import FcuZoom from "@/components/flightgame/fcu/FcuZoom";
+import GlareshieldFcu, { GlareshieldStrip, type BackgroundTouch } from "@/components/flightgame/fcu/GlareshieldFcu";
+import {
+  BAND,
+  GS_CAP,
+  GS_MAX_SHARE,
+  gsScale,
+  partWidth,
+  STRIP_PAD,
+  stripHeight,
+  zoomScale,
+  type GsEnd,
+  type ZoomRoom,
+} from "@/components/flightgame/fcu/glareshield";
 import EfisPanel from "@/components/flightgame/nd/EfisPanel";
 import GameNavDisplay, {
   ND_DEFAULT_RANGE,
@@ -63,7 +76,7 @@ import GameNavDisplay, {
 } from "@/components/flightgame/nd/GameNavDisplay";
 import { ndRoute, toWaypoint, type NdRoute } from "@/components/flightgame/nd/route";
 import OutsideView from "@/components/flightgame/outside/OutsideView";
-import { SHOULDER, shoulderReach, sillDepth, sillFall, type Sill } from "@/components/flightgame/outside/sill";
+import { SHOULDER, sillDepth, sillFall, type Sill } from "@/components/flightgame/outside/sill";
 import SwipeHint, { Notice } from "@/components/flightgame/SwipeHint";
 import { howToLandDue, noteHowToLandSeen, noteSwipeHintShown, noteSwiped, swipeHintDue } from "@/components/flightgame/hints";
 import { whereShort } from "@/components/flightgame/setup/describe";
@@ -77,6 +90,7 @@ import {
 } from "@/components/flightgame/setup/weather";
 import { lerpLive, unwrapDeg, type PfdLive } from "@/components/flightgame/pfd/live";
 import Isis from "@/components/flightgame/pfd/Isis";
+import { phoneLandscape } from "@/components/flightgame/phoneLandscape";
 import PFD, { PFD_SILL, pfdFrame, type PFDData } from "@/components/flightgame/pfd/PFD";
 import { useGameLoop } from "@/components/flightgame/useGameLoop";
 import { BUFFET_TAP_MS, buffetFeel, detent, gearFeel } from "@/components/flightgame/haptics";
@@ -130,7 +144,8 @@ import { ATTN_CONTROLS, NO_ATTENTION, type FwcOut, type FwcSounds, type FwcState
 import { parseStartParams } from "@/components/flightgame/setup/choices";
 import { savedChoices } from "@/components/flightgame/setup/saved";
 import { useGameSound } from "@/components/flightgame/sound/useGameSound";
-import { COLORS } from "@/components/flightgame/theme";
+import { COCKPIT, COLORS, GLARESHIELD } from "@/components/flightgame/theme";
+import Module from "@/components/flightgame/controls/Module";
 import { flightPathAngle, groundSpeed, noseHeading, verticalSpeed } from "@/sim/aircraft/kinematics";
 import type { AutobrakeMode } from "@/sim/aircraft/profile";
 import { A320CEO_CFM56 } from "@/sim/aircraft/profiles/a320ceo-cfm56";
@@ -262,25 +277,36 @@ const PHONE_VIEW_GAIN = 0.05;
 const PHONE_THRUST_W = 0.28; // of the width (0.31 until 13 Dec 2026)
 const PHONE_THRUST_H = 0.92; // of the pedestal height, stretched to it
 const PHONE_STICK_W = 0.42; // the stick's column, of the width
+// The refined cockpit (decided 14 Dec 2026, the user, from a picture; COCKPIT
+// in theme.ts): in a phone's portrait the coaming round the FCU rises
+// COAMING_RISE over the panel's top with rounded corners, the displays sit
+// PANEL_GAP lower so the PFD's bezel shows whole under it, and each of the
+// pedestal's columns is a rounded module (controls/Module.tsx), its
+// contents MODULE_PAD inside it.
+const COAMING_RISE = 6;
+const COAMING_RADIUS = 34;
+const PANEL_GAP = 10;
+const MODULE_PAD = 4;
+const MODULE_GAP = 3; // round each module, so 6 between two
 // The speedbrake's share of the levers' column: its words are short, the
 // flaps' longest ("FLAPS FULL").
-const SPEEDBRAKE_SHARE = 0.42;
+const SPEEDBRAKE_SHARE = 0.38;
 const LEVER_GAP = 4; // between the flaps and the gear
-// Landscape, on a phone and an iPad (decided 7 Dec 2026, the user, from
-// sketch 1 of four, "Dual centre-by-side"; it was the PFD alone on a phone
-// with the FCU's halves either side of it): the windshield across the
-// whole top, the game's bar over its sky as in portrait, at least this
-// share of the height in view under the bar; the FCU whole on the
-// glareshield under its edge, over the PFD and the ND side by side, the
-// ECAM strip under them; on the left the thrust quadrant and the
-// speedbrake lever; on the right the gear and flaps levers, then in the
-// bottom right corner the stick's panel, or, flying by tilt, the tilt
-// control's buttons (tilt or the stick on the iPad too: 20 Nov 2026). The
+// Landscape on an iPad (decided 7 Dec 2026, the user, from sketch 1 of
+// four, "Dual centre-by-side"): the windshield across the whole top, the
+// game's bar over its sky as in portrait, PAD_LAND_VIEW of the height in
+// view under the bar; the FCU whole on the glareshield under its edge,
+// over the PFD and the ND side by side, the ECAM strip and the rudder
+// under them; on the left the thrust quadrant and the speedbrake lever; on
+// the right the gear and flaps levers, then in the bottom right corner the
+// stick's panel, or, flying by tilt, the tilt control's buttons. The
 // columns' widths are shares of the safe width (LAND_COLS), the displays
-// take what is left between them.
-const LAND_VIEW_SHARE = 0.2;
+// take what is left between them. A phone's landscape is its own since 14
+// Dec 2026 (phoneLandscape.ts: the displays first).
 // The rudder slider (controls/RudderSlider.tsx; 7 Dec 2026, the user): in
-// landscape under the ECAM strip, in portrait over it; its height, pt.
+// an iPad's landscape under the ECAM strip, in portrait over it, in a
+// phone's landscape under the thrust levers (phoneLandscape.ts); its
+// height, pt.
 const RUDDER_H = 38;
 const RUDDER_MAX_W = 420;
 // With a LOSS OF BRAKING's panel the BRAKES pad takes this share of the
@@ -288,9 +314,11 @@ const RUDDER_MAX_W = 420;
 const TOE_SHARE = 0.4;
 const PEDALS_GAP = 12;
 const LAND_TILT_W = 76; // the tilt control's column at least
+// A phone's landscape: the gear lever's share of its column at most, where
+// the gear and the flaps cannot both have their own height.
+const PL_GEAR_SHARE = 0.42;
 const LAND_GAP = 8;
 const LAND_COLS = {
-  phone: { thrust: 0.115, lever: 0.075, stick: 0.15 },
   tablet: { thrust: 0.11, lever: 0.06, stick: 0.17 },
 } as const;
 // The UNRELIABLE SPEED drill's standby instrument (pfd/Isis.tsx; 8 Dec
@@ -398,6 +426,11 @@ const BAR_SHADE = {
 // The web page under the cockpit: no browser gestures (scroll, pinch zoom)
 // or text selection while the thumbs are on the controls.
 const NO_BROWSER_GESTURES = (Platform.OS === "web" ? { touchAction: "none", userSelect: "none" } : {}) as ViewStyle;
+
+// The coaming round the FCU, lit from above (COCKPIT).
+const COAMING_SHADE = {
+  [Platform.OS === "web" ? "backgroundImage" : "experimental_backgroundImage"]: `linear-gradient(180deg, ${COCKPIT.coamingTop} 0%, ${COCKPIT.coamingBottom} 100%)`,
+} as ViewStyle;
 
 // The pedestal's top edge, in the shadow of the instrument panel.
 const SHADE = {
@@ -747,6 +780,21 @@ export default function FlightGameScreen() {
     },
     [onLs]
   );
+  // The FCU's close-up (fcu/FcuZoom.tsx): a tap on the panel's empty
+  // space brings it closer, `x` the tapped point; `closing` while it goes
+  // back; `landscape` the orientation it opened in.
+  const [zoom, setZoom] = useState<{ x: number; closing: boolean; landscape: boolean } | null>(null);
+  const zoomLandscape = layout.w > layout.h;
+  const onFcuBackground = useCallback(
+    (e: BackgroundTouch) => {
+      if (e.phase !== "tap") return;
+      detent();
+      setZoom({ x: e.x, closing: false, landscape: zoomLandscape });
+    },
+    [zoomLandscape]
+  );
+  const onZoomClose = useCallback(() => setZoom((z) => (z ? { ...z, closing: true } : z)), []);
+  const onZoomClosed = useCallback(() => setZoom(null), []);
   // The warning computer's lights, as last drawn.
   const [attn, setAttn] = useState({ warn: false, caut: false });
   const attnRef = useRef(attn);
@@ -930,7 +978,7 @@ export default function FlightGameScreen() {
   // `ipad=1` on the game's address lays a large browser window out as an
   // iPad's, to check it and take its picture (the web only).
   const tablet = (Platform.OS === "ios" || (Platform.OS === "web" && ipad === "1")) && Math.min(W, safeH) >= TABLET_MIN;
-  const wideL = isLandscape && !tablet; // phone landscape: LAND_VIEW_SHARE
+  const wideL = isLandscape && !tablet; // phone landscape: phoneLandscape.ts
   const phone = !isLandscape && !tablet; // phone portrait: PHONE_PFD_SHARE
   // Tilt in landscape, on a phone or an iPad, unless the stick was chosen
   // (the choice kept for the next flight: landscapeControl.ts); until
@@ -1530,7 +1578,7 @@ export default function FlightGameScreen() {
   // the top of the screen down to the glareshield's edge over the displays,
   // the pedestal under them (the thrust quadrant on the left, the stick's
   // panel over the speedbrake, flaps and gear levers on the right), the
-  // ECAM strip at the foot. Landscape (a phone: LAND_VIEW_SHARE): the
+  // ECAM strip at the foot. Landscape (a phone: phoneLandscape.ts): the
   // windshield across the top, the displays in the middle on the ECAM
   // strip, the controls either side under the edge's fall, the stick's
   // panel over the windshield's right side. An iPad shows the PFD and the
@@ -1560,34 +1608,34 @@ export default function FlightGameScreen() {
   const pWin = Math.round(H * PAD_VIEW_SHARE);
   const winH = phone ? winPart + gain : pWin;
   const bandH = phone ? Math.round(cockpitH * PFD_SHARE) - baseH : pStripH; // the ECAM strip's
-  // The FCU's scale (points a design unit) and its strip's height. In
-  // portrait the panel is no wider than the glareshield's level part and
-  // the first of its shoulders, where the edge is still under the strip's
-  // padding (on a phone; over an iPad's pair the edge runs level nearly
-  // across), so the windshield never cuts its corners.
+  // The FCU's scale (points a design unit) and its strip's height. In a
+  // phone's portrait the coaming runs the whole width (see `see`), the
+  // panel as wide; on an iPad's, the glareshield's edge runs level nearly
+  // across the pair.
   const gsCap = tablet ? GS_CAP.tablet : GS_CAP.phone;
   const gsPadH = STRIP_PAD.top + STRIP_PAD.bottom;
-  const pK = phone ? pfdFrame(W, baseH - winPart, baseH - winPart + bandH).k : 0;
-  const pGsW = phone
-    ? pK > 0
-      ? Math.min(W - 2 * GS_SIDE, 2 * (PFD_SILL.flat + shoulderReach((STRIP_PAD.top - 1) / pK, SHOULDER.portrait)) * pK)
-      : 0
-    : W * 0.62;
+  const pGsW = phone ? W - 2 * GS_SIDE : W * 0.62;
   const pGsS = isLandscape ? 0 : gsScale("all", pGsW, H * GS_MAX_SHARE.portrait - gsPadH, gsCap);
   const pGsH = stripHeight(pGsS);
   const pD = Math.max(0, Math.floor(Math.min(W / 2, H - pWin - pStripH - pGsH - H * PAD_PED_MIN)));
-  const pedH = (phone ? cockpitH - baseH - bandH - pGsH : H - pWin - pD - pStripH - pGsH) - RUDDER_H;
+  const panelGap = phone ? PANEL_GAP : 0; // under the coaming, over the displays
+  const pedH = (phone ? cockpitH - baseH - bandH - pGsH - panelGap : H - pWin - pD - pStripH - pGsH) - RUDDER_H;
   // The view above the displays' row, which sits lower by the home
   // indicator's inset less its reserve.
   const viewH = top + barH + winH + bottom - reserve;
 
-  // Landscape (LAND_COLS): the columns either side, then the displays, as
-  // wide (lS) as the room between them allows, or as puts the edge's top
-  // where the view under the bar ends; a phone shows the part of its PFD
-  // above the strip, laid out a square (lShown). The FCU's strip lies
+  // A phone's landscape (phoneLandscape.ts, decided 14 Dec 2026): the
+  // displays first, as large as the screen lets them be, the FCU's band
+  // over them, the controls in the thumbs' corners.
+  const pl = wideL
+    ? phoneLandscape({ width: layout.w, height: layout.h, insets, barH, crown: PFD_SILL.crown, isis: speedDrill })
+    : null;
+  // An iPad's landscape (LAND_COLS): the columns either side, then the
+  // displays, as wide (lS) as the room between them allows, or as puts the
+  // edge's top where the view under the bar ends. The FCU's strip lies
   // under the edge, over the displays' top, the controls either side start
   // at its foot, where the edge's shoulders come down to.
-  const cols = tablet ? LAND_COLS.tablet : LAND_COLS.phone;
+  const cols = LAND_COLS.tablet;
   const lLeverW = Math.round(clamp(W * cols.lever, 48, 84));
   const lThrW = Math.round(clamp(W * cols.thrust, 84, 170));
   const lStickW = Math.round(clamp(W * cols.stick, LAND_TILT_W, 240));
@@ -1595,39 +1643,40 @@ export default function FlightGameScreen() {
   const lRightW = 2 * lLeverW + lStickW + 4 * PAD;
   const lMidW = Math.max(0, W - lLeftW - lRightW);
   const lBottom = layout.h - insets.bottom;
-  const lStripH = Math.round(tablet ? clamp(layout.h * 0.08, 60, 84) : clamp(layout.h * 0.135, 48, 60));
-  const lShown = tablet ? 1 : PHONE_PFD_SHARE / PFD_SHARE;
-  const lViewTop = insets.top + barH + Math.round(layout.h * (tablet ? PAD_LAND_VIEW : LAND_VIEW_SHARE));
+  const tStripH = Math.round(clamp(layout.h * 0.08, 60, 84));
+  const lViewTop = insets.top + barH + Math.round(layout.h * PAD_LAND_VIEW);
   const lGsMaxH = layout.h * GS_MAX_SHARE.landscape - gsPadH;
-  const lGsH0 = stripHeight(isLandscape ? gsScale("all", lMidW - 2 * GS_GAP, lGsMaxH, gsCap) : 0);
-  const lFit = (lBottom - RUDDER_H - lStripH - lGsH0 - lViewTop) / (lShown - PFD_SILL.crown / 1000);
+  const lGsH0 = stripHeight(isLandscape && !pl ? gsScale("all", lMidW - 2 * GS_GAP, lGsMaxH, gsCap) : 0);
+  const lFit = (lBottom - RUDDER_H - tStripH - lGsH0 - lViewTop) / (1 - PFD_SILL.crown / 1000);
   // In the UNRELIABLE SPEED drill the standby instrument stands right of
   // the ND, toward the gear lever, where the centre panel has it: where
   // the displays would take the whole width they leave it ISIS_SHARE of
   // one's side (ISIS_LAND).
   const lIsisShare = speedDrill ? ISIS_LAND.share : 0;
-  const lCap = Math.min((lMidW - (speedDrill ? 3 * PAD : 0)) / (2 + lIsisShare), tablet ? W * PAD_LAND_SHARE : Infinity);
-  const lS = Math.max(0, Math.floor(Math.min(lFit, lCap)));
-  // The FCU no wider than the edge's level part over the pair.
-  const lGsS = isLandscape ? gsScale("all", 2 * lS - 2 * (PAIR_FALL_INSET * lS) / 1000 - 2 * GS_GAP, lGsMaxH, gsCap) : 0;
-  const lGsH = stripHeight(lGsS);
-  const lPfdH = Math.round(lS * lShown);
+  const lCap = Math.min((lMidW - (speedDrill ? 3 * PAD : 0)) / (2 + lIsisShare), W * PAD_LAND_SHARE);
+  const tS = Math.max(0, Math.floor(Math.min(lFit, lCap)));
+  const lS = pl ? pl.side : tS;
+  // The FCU no wider than the edge's level part over the pair; on a phone
+  // its band.
+  const tGsS = isLandscape ? gsScale("all", 2 * tS - 2 * (PAIR_FALL_INSET * tS) / 1000 - 2 * GS_GAP, lGsMaxH, gsCap) : 0;
+  const lGsS = pl ? pl.bandS : tGsS;
+  const lGsH = pl ? pl.bandH : stripHeight(tGsS);
+  const lStripH = pl ? pl.stripH : tStripH;
+  const lPfdH = pl ? pl.shownH : lS;
   const lRowW = 2 * lS;
-  const lY0 = lBottom - RUDDER_H - lStripH - lPfdH; // the displays' top
-  const lCt = Math.round(lY0 + (PFD_SILL.crown * lS) / 1000); // the controls' top: the strip's foot
+  const lY0 = pl ? pl.y0 : lBottom - RUDDER_H - tStripH - lPfdH; // the displays' top
+  const lCt = pl ? pl.ct : Math.round(lY0 + (PFD_SILL.crown * lS) / 1000); // the controls' top: the strip's foot
   const lCH = lBottom - lCt;
   // The standby instrument's side (none out of the drill), up to
   // ISIS_LAND.max of a display's where there is room; the displays and it
   // are centred together between the columns.
   const lIsisFit = speedDrill ? Math.floor(Math.min(lS * ISIS_LAND.max, lMidW - lRowW - 3 * PAD, lCH - 2 * PAD)) : 0;
-  const lIsisW = lIsisFit >= ISIS_MIN ? lIsisFit : 0;
-  const lX0 = Math.round(insets.left + lLeftW + (lMidW - lRowW - (lIsisW > 0 ? lIsisW + PAD : 0)) / 2);
+  const lIsisW = pl ? (pl.isis?.w ?? 0) : lIsisFit >= ISIS_MIN ? lIsisFit : 0;
+  const lX0 = pl ? pl.x0 : Math.round(insets.left + lLeftW + (lMidW - lRowW - (lIsisW > 0 ? lIsisW + PAD : 0)) / 2);
   const lRightX = insets.left + W - lRightW + PAD; // the right column's left
-  // The levers stretched on a phone; on an iPad, at their own height.
+  // The levers at their own height.
   const lLeverH = Math.round(
-    tablet
-      ? Math.min(lCH - 2 * PAD, Math.max(speedbrakeLeverHeight(lLeverW), flapsLeverHeight(lLeverW), gearPlacardHeight(lLeverW)) + CAPTION_H)
-      : lCH - 2 * PAD
+    Math.min(lCH - 2 * PAD, Math.max(speedbrakeLeverHeight(lLeverW), flapsLeverHeight(lLeverW), gearPlacardHeight(lLeverW)) + CAPTION_H)
   );
 
   // The displays, each pfdW × pfdH (a phone's PFD laid out taller, pfdLayoutH),
@@ -1639,7 +1688,7 @@ export default function FlightGameScreen() {
   const frame = pfdFrame(pfdW, pfdH, pfdLayoutH);
   // The row's top and left on the screen (portrait: in the safe area's width,
   // under the FCU's strip).
-  const boxTop = isLandscape ? lY0 : viewH + pGsH;
+  const boxTop = isLandscape ? lY0 : viewH + pGsH + panelGap;
   const boxLeft = isLandscape ? lX0 : Math.round((W - rowW) / 2);
   const viewW = isLandscape ? layout.w : W; // the windshield's canvas
   // The glareshield's edge over the row (PFD_SILL, outside/sill.ts): level
@@ -1650,14 +1699,21 @@ export default function FlightGameScreen() {
   // The windshield's edge stays where it was without the strip, the strip
   // lying under it over the displays' top.
   const gsH = isLandscape ? lGsH : pGsH; // the FCU's strip under the edge
-  const sillY = boxTop - gsH + PFD_SILL.crown * sillK;
+  const sillY = boxTop - panelGap - gsH + PFD_SILL.crown * sillK;
   const sillCx = pair ? boxLeft + rowW / 2 : boxLeft + frame.left + 500 * sillK;
-  const sillFlat = pair ? Math.max(0, rowW / 2 - PAIR_FALL_INSET * sillK) : PFD_SILL.flat * sillK;
+  // (On a phone in landscape, level over the FCU's band, which reaches
+  // past the displays.)
+  const sillFlat = pl
+    ? (partWidth("all") * lGsS) / 2 + GS_GAP
+    : pair
+      ? Math.max(0, rowW / 2 - PAIR_FALL_INSET * sillK)
+      : PFD_SILL.flat * sillK;
   const sillDrop = isLandscape ? gsH : PORTRAIT_DROP * sillK;
   // A phone's portrait (13 Dec 2026, the user, from a sketch on a
-  // screenshot): no glareshield round the FCU and no black either side of
-  // the PFD's scales; the windshield runs on down behind the displays to
-  // the pedestal and shows there, framed as it was over the edge (sillY).
+  // screenshot): no black either side of the PFD's scales; since 14 Dec
+  // 2026 (the refined cockpit) the PFD in its bezel on the blue-grey
+  // instrument panel, under a rounded coaming round the FCU, the windshield
+  // down to the coaming's foot and framed as it was over the edge (sillY).
   const see = phone;
   const sill = useMemo<Sill>(
     () => ({
@@ -1695,7 +1751,7 @@ export default function FlightGameScreen() {
   // The FCU on the glareshield: whole in portrait, centred under the
   // windshield's edge; in landscape its halves either side of the PFD.
   const fcuShown = fcuView(hud.af, presets, hud.t);
-  const fcuPanel = (part: "all" | "left" | "right", scale: number) => (
+  const fcuPanel = (part: "all", scale: number, onBackground: (e: BackgroundTouch) => void = onFcuBackground) => (
     <GlareshieldFcu
       part={part}
       s={scale}
@@ -1708,15 +1764,57 @@ export default function FlightGameScreen() {
       onPress={onFcuPress}
       ends={{ fd1: hud.af.fd1, fd2: hud.af.fd2, ls: lsOn, warn: attn.warn, caut: attn.caut, flashOn: Math.floor(hud.t * 2) % 2 === 0 }}
       onEnd={onGsEnd}
+      onBackground={onBackground}
     />
   );
+  // The close-up, over everything in its orientation's layout but the bar.
+  const zoomS0 = isLandscape ? lGsS : pGsS;
+  const zoomRoom: ZoomRoom = {
+    width: isLandscape ? layout.w : W,
+    height: layout.h,
+    top: insets.top + barH,
+    bottom: insets.bottom,
+    left: isLandscape ? insets.left : 0,
+    right: isLandscape ? insets.right : 0,
+  };
+  const fcuZoom =
+    zoom && zoom.landscape === isLandscape && zoomS0 > 0 ? (
+      <FcuZoom
+        from={{ left: Math.round(sillCx - (partWidth("all") * zoomS0) / 2), top: sillY + STRIP_PAD.top }}
+        s0={zoomS0}
+        s1={zoomScale(zoomS0, zoomRoom)}
+        room={zoomRoom}
+        focusX={zoom.x}
+        closing={zoom.closing}
+        onClose={onZoomClose}
+        onClosed={onZoomClosed}
+        panel={(onBackground) => fcuPanel("all", zoomScale(zoomS0, zoomRoom), onBackground)}
+      />
+    ) : null;
   // On a phone the panel alone, the windshield round it (see `see`).
   const gsPortrait =
     pGsH > 0 ? (
       see ? (
-        <View style={[styles.at, { left: Math.round(sillCx - (partWidth("all") * pGsS) / 2), top: sillY + STRIP_PAD.top }]}>
-          {fcuPanel("all", pGsS)}
-        </View>
+        <>
+          <View pointerEvents="none" style={[styles.coamingShade, SHADE, { top: sillY + pGsH, width: W }]} />
+          <View style={[styles.coaming, COAMING_SHADE, { top: sillY - COAMING_RISE, width: W, height: pGsH + COAMING_RISE }]}>
+            <View
+              pointerEvents="none"
+              style={[
+                styles.recess,
+                {
+                  left: Math.round(sillCx - (partWidth("all") * pGsS) / 2) - 3,
+                  top: COAMING_RISE + STRIP_PAD.top - 3,
+                  width: partWidth("all") * pGsS + 6,
+                  height: pGsH - STRIP_PAD.top - STRIP_PAD.bottom + 6,
+                },
+              ]}
+            />
+            <View style={[styles.at, { left: Math.round(sillCx - (partWidth("all") * pGsS) / 2), top: COAMING_RISE + STRIP_PAD.top }]}>
+              {fcuPanel("all", pGsS)}
+            </View>
+          </View>
+        </>
       ) : (
         <GlareshieldStrip style={{ left: 0, top: sillY, width: W, height: pGsH }}>
           <View style={[styles.at, { left: Math.round(sillCx - (partWidth("all") * pGsS) / 2), top: STRIP_PAD.top }]}>{fcuPanel("all", pGsS)}</View>
@@ -1724,9 +1822,30 @@ export default function FlightGameScreen() {
       )
     ) : null;
   const gsLandscape =
-    lGsH > 0 ? (
+    lGsH > 0 && !pl ? (
       <GlareshieldStrip style={{ left: 0, top: sillY, width: layout.w, height: lGsH }}>
         <View style={[styles.at, { left: Math.round(sillCx - (partWidth("all") * lGsS) / 2), top: STRIP_PAD.top }]}>{fcuPanel("all", lGsS)}</View>
+      </GlareshieldStrip>
+    ) : null;
+  // A phone's landscape: the FCU's band (BAND), its windows working as on
+  // the whole panel, its grip under it bringing the whole panel closer.
+  const bandW = partWidth("all") * lGsS;
+  const bandLeft = Math.round(sillCx - bandW / 2);
+  const gsBand =
+    pl && lGsH > 0 ? (
+      <GlareshieldStrip style={{ left: 0, top: sillY, width: layout.w, height: lGsH }}>
+        <View style={[styles.at, styles.bandCrop, { left: bandLeft, top: STRIP_PAD.top, width: bandW, height: Math.round(BAND.units * lGsS) }]}>
+          {fcuPanel("all", lGsS)}
+        </View>
+        <Pressable
+          onPress={() => onFcuBackground({ phase: "tap", x: bandW / 2, dx: 0 })}
+          hitSlop={{ top: 2, bottom: 6, left: 0, right: 0 }}
+          accessibilityRole="button"
+          accessibilityLabel="Bring the FCU closer"
+          style={[styles.at, styles.bandGrip, { left: bandLeft, top: STRIP_PAD.top + Math.round(BAND.units * lGsS), width: bandW, height: BAND.grip }]}
+        >
+          <View style={styles.grip} />
+        </Pressable>
       </GlareshieldStrip>
     ) : null;
   const bar = (
@@ -1768,45 +1887,48 @@ export default function FlightGameScreen() {
   // smaller together where the pedestal is short.
   const stickColW = Math.min(W - thrW, Math.max(STICK_ZONE_MIN + 2 * PAD, Math.round(W * PHONE_STICK_W)));
   const leverColW = W - thrW - stickColW;
-  const sbW = Math.floor((leverColW - 3 * PAD) * SPEEDBRAKE_SHARE);
-  const leverW = leverColW - 3 * PAD - sbW; // the flaps' and the gear's
-  const leverH = pedH - 2 * PAD;
+  // Inside a module: its gap round it and its padding.
+  const inner = 2 * MODULE_GAP + 2 * MODULE_PAD;
+  const sbW = Math.floor((leverColW - inner - PAD) * SPEEDBRAKE_SHARE);
+  const leverW = leverColW - inner - PAD - sbW; // the flaps' and the gear's
+  const leverH = pedH - inner;
   const sbH = Math.min(leverH, Math.round(speedbrakeLeverHeight(sbW) + CAPTION_H));
   const flapsNat = flapsLeverHeight(leverW) + CAPTION_H;
   const gearNat = gearPlacardHeight(leverW) + CAPTION_H;
   const pairK = Math.min(1, (leverH - LEVER_GAP) / (flapsNat + gearNat));
   const flapsH = Math.floor(flapsNat * pairK);
   const gearH = Math.floor(gearNat * pairK);
-  const panelW = stickColW - 2 * PAD;
+  const panelW = stickColW - inner;
   // The UNRELIABLE SPEED drill's standby instrument at the head of the
   // stick's column (ISIS_LAND's note), the stick's panel under it.
-  const pIsisW = speedDrill ? Math.floor(Math.min(panelW, (pedH - 2 * PAD) * ISIS_PED)) : 0;
+  const pIsisW = speedDrill ? Math.floor(Math.min(panelW, (pedH - inner) * ISIS_PED)) : 0;
   const pIsisShown = pIsisW >= ISIS_MIN;
-  const panelH = pedH - 2 * PAD - (pIsisShown ? pIsisW + PAD : 0);
+  const panelH = pedH - inner - (pIsisShown ? pIsisW + PAD : 0);
+  const moduleH = pedH - 2 * MODULE_GAP;
   const isisData = hud.isis ?? { kt: hud.pfd.iasKt, altFt: hud.pfd.altFt };
   const isis = (size: number) => <Isis size={size} live={live} kt={isisData.kt} altFt={isisData.altFt} />;
   const pedestal = (
     <>
       <View style={[styles.row, styles.plateRow, styles.divider, { height: pedH }]}>
-        <View style={{ width: thrW, padding: PAD }}>
+        <Module width={thrW - 2 * MODULE_GAP} height={moduleH} padding={MODULE_PAD} style={styles.moduleAt}>
           <ThrustLever
             key={`thr${controlsKey}`}
-            width={thrW - 2 * PAD}
-            height={Math.round(pedH * PHONE_THRUST_H)}
+            width={thrW - inner}
+            height={Math.min(Math.round(pedH * PHONE_THRUST_H), pedH - inner)}
             leverCl={AIRCRAFT.leverCl}
             leverMct={AIRCRAFT.leverMct}
             onChange={onThrustChange}
             initial={lastStart.thrustCmd}
             stretch
           />
-        </View>
-        <View style={{ width: leverColW, padding: PAD }}>
+        </Module>
+        <Module width={leverColW - 2 * MODULE_GAP} height={moduleH} padding={MODULE_PAD} style={styles.moduleAt} screws>
           {/* After a LOSS OF BRAKING's touchdown the brake panel takes the
               levers' place (they stay mounted, hidden: their positions
               hold). */}
           {brakesShown && (
             <BrakePanel
-              width={leverColW - 2 * PAD}
+              width={leverColW - inner}
               height={leverH}
               readings={brakeReadings}
               askidOff={askidOff}
@@ -1838,8 +1960,8 @@ export default function FlightGameScreen() {
               <GearLever width={leverW} height={gearH} down={gearDown} warning={hud.panel.gearNotDown} onChange={onGearChange} caption />
             </View>
           </View>
-        </View>
-        <View style={{ width: stickColW, padding: PAD, gap: PAD }}>
+        </Module>
+        <Module width={stickColW - 2 * MODULE_GAP} height={moduleH} padding={MODULE_PAD} style={[styles.moduleAt, styles.stickModule]} screws>
           {pIsisShown && <View style={styles.isisHead}>{isis(pIsisW)}</View>}
           <Sidestick
             size={Math.max(80, Math.min(panelW, panelH))}
@@ -1851,11 +1973,11 @@ export default function FlightGameScreen() {
             knobMax={tablet ? STICK_KNOB_TABLET : undefined}
             panel
           />
-        </View>
+        </Module>
         <View pointerEvents="none" style={[styles.shade, SHADE]} />
       </View>
       <View style={[styles.plateRow, styles.rudderRow, { height: RUDDER_H }]}>{pedals(Math.min(W - 2 * GS_SIDE, RUDDER_MAX_W))}</View>
-      <View style={[styles.band, styles.foot]}>
+      <View style={[styles.band, styles.foot, see && styles.plateRow]}>
         <EcamStrip width={W - 2 * BEZEL} height={bandH - 2 * BEZEL} data={hud.panel} gearLights onAutobrake={onAutobrake} />
       </View>
     </>
@@ -1872,6 +1994,7 @@ export default function FlightGameScreen() {
       compactFma
       altLaw={stall || hud.altLaw}
       clearSides={see}
+      bezel={see}
     />
   );
   // The ND, its EFIS knobs under it (room for its knobs at a size to turn:
@@ -1884,7 +2007,7 @@ export default function FlightGameScreen() {
   // edge's fall over its narrower top lines: a few rounds settle it, either
   // side of where it settles; the lower of the last two is kept.
   const ndLeft = boxLeft + (pair ? pfdW : 0);
-  const ndUnder = Math.ceil(sillY + gsH - boxTop) + 3;
+  const ndUnder = Math.ceil(sillY + gsH - boxTop + panelGap) + 3;
   const ndTopFor = (top: number) => {
     const kNd = Math.max(0, Math.min(pfdW / 1000, (pfdH - efisH - top) / 820));
     const text = (pfdW - 1000 * kNd) / 2 + ND_TEXT_INSET * kNd;
@@ -1950,7 +2073,7 @@ export default function FlightGameScreen() {
   // is the display's); the bar over its sky, under the status bar's place.
   // On a phone in portrait it lies under the displays instead, down to the
   // pedestal (`see`).
-  const windshieldH = see ? Math.ceil(boxTop + pfdH) : viewCanvasH;
+  const windshieldH = see ? Math.ceil(sillY + pGsH) : viewCanvasH; // to the coaming's foot
   const view = (
     <View pointerEvents="none" style={[styles.view, { height: windshieldH }]}>
       {/* Away while the replay draws the same airport over it: one at a time on the GPU. */}
@@ -1986,11 +2109,14 @@ export default function FlightGameScreen() {
   const portrait = (
     <View style={styles.column}>
       {see && view}
-      <View style={{ height: viewH + pGsH }} />
-      <View style={[styles.rowCentre, see && styles.clear, { height: pfdH }]}>{displays}</View>
+      <View style={{ height: viewH + pGsH + panelGap }} />
+      <View style={[styles.rowCentre, see && styles.instrumentPanel, { height: pfdH }]}>
+        {displays}
+      </View>
       {pedestal}
       {gsPortrait}
       {!see && view}
+      {fcuZoom}
       {barOver}
       <View pointerEvents="none" style={[styles.notice, { top: top + barH + NOTICE_GAP }]}>
         {notice}
@@ -1998,7 +2124,130 @@ export default function FlightGameScreen() {
     </View>
   );
 
-  // Landscape (sketch 1, LAND_COLS): the PFD and the ND side by side in
+  // A phone's landscape (phoneLandscape.ts): the PFD and the ND side by
+  // side in the middle, as large as they can be, on the ECAM strip, the
+  // FCU's band over them; in the left thumb's corner the thrust quadrant
+  // and the speedbrake over the rudder; in the right thumb's the stick's
+  // panel (or the tilt control), the gear over the flaps beside it; the
+  // windshield and its bar over all.
+  const plLever = pl ? pl.right.leverW : 0;
+  const plColH = pl ? pl.right.h : 0;
+  const plGearNat = gearPlacardHeight(plLever) + CAPTION_H;
+  const plFlapsNat = flapsLeverHeight(plLever) + CAPTION_H;
+  // Where the column is short the flaps keep the more of it: they move
+  // through five positions, the gear lever two (PL_GEAR_SHARE at most).
+  const plRoom = Math.max(0, plColH - LEVER_GAP);
+  const plGearH = Math.floor(plGearNat + plFlapsNat <= plRoom ? plGearNat : Math.min(plGearNat, plRoom * PL_GEAR_SHARE));
+  const plFlapsH = Math.floor(Math.min(plFlapsNat, plRoom - plGearH));
+  const plStickH = Math.max(0, plColH - TILT_BUTTON_H - PAD);
+  const landscapePhone = pl && (
+    <View style={styles.fill}>
+      <View style={[styles.plate, { top: lCt }]}>
+        <View pointerEvents="none" style={[styles.shade, SHADE]} />
+      </View>
+      <View style={[styles.at, { left: lX0, top: lY0 }]}>
+        {displays}
+        <View style={[styles.band, { height: lStripH }]}>
+          <EcamStrip width={lRowW - 2 * BEZEL} height={lStripH - 2 * BEZEL} data={hud.panel} gearLights memos={false} onAutobrake={onAutobrake} />
+        </View>
+      </View>
+      {pl.isis && <View style={[styles.at, { left: pl.isis.x, top: pl.isis.y }]}>{isis(pl.isis.w)}</View>}
+      {/* The left thumb's corner. */}
+      <View style={[styles.at, styles.row, { left: pl.left.x, top: lCt + PAD, height: pl.left.h, gap: PAD }]}>
+        <ThrustLever
+          key={`thr${controlsKey}`}
+          width={pl.left.thrW}
+          height={pl.left.h}
+          leverCl={AIRCRAFT.leverCl}
+          leverMct={AIRCRAFT.leverMct}
+          onChange={onThrustChange}
+          initial={lastStart.thrustCmd}
+          stretch
+        />
+        <SpeedbrakeLever
+          key={`sb${controlsKey}`}
+          width={pl.left.leverW}
+          height={pl.left.h}
+          onChange={onSpeedbrakeChange}
+          onArm={onSpoilersArm}
+          armed={lastStart.spoilersArmed}
+          initial={lastStart.speedbrakeLever}
+          caption
+        />
+      </View>
+      <View style={[styles.at, { left: pl.rudder.x, top: pl.rudder.y }]}>{pedals(pl.rudder.w)}</View>
+      {/* The right thumb's corner. */}
+      <View style={[styles.at, styles.row, { left: pl.right.x, top: lCt + PAD, height: plColH, gap: PAD }]}>
+        <View style={{ width: plLever, height: plColH }}>
+          {/* After a LOSS OF BRAKING's touchdown the brake panel takes the
+              levers' place (they stay mounted, hidden: their positions
+              hold). */}
+          {brakesShown && (
+            <BrakePanel
+              width={plLever}
+              height={plColH}
+              readings={brakeReadings}
+              askidOff={askidOff}
+              onAskid={onAskid}
+              park={parkOn}
+              onPark={onPark}
+            />
+          )}
+          <View style={[styles.leverPair, { width: plLever, height: plColH, gap: LEVER_GAP }, brakesShown && styles.hidden]}>
+            <GearLever
+              width={plLever}
+              height={plGearH}
+              down={gearDown}
+              warning={hud.panel.gearNotDown}
+              onChange={onGearChange}
+              caption
+            />
+            <FlapsLever
+              key={`fl${controlsKey}`}
+              width={plLever}
+              height={plFlapsH}
+              onChange={onFlapsChange}
+              initial={lastStart.flapsLever}
+              caption
+            />
+          </View>
+        </View>
+        {/* The corner: the tilt control's buttons, or the STICK button over
+            the stick's panel. */}
+        <View style={{ width: pl.right.stickW, height: plColH, gap: PAD }}>
+          <TiltPanel
+            width={pl.right.stickW}
+            height={tiltOn ? plColH : TILT_BUTTON_H}
+            tilt={tiltOn}
+            stick={tilt.stick}
+            onMode={onTiltMode}
+            onCentre={centreTilt}
+            onTakeover={onTakeover}
+          />
+          {!tiltOn && plStickH > 0 && (
+            <Sidestick
+              size={Math.max(80, Math.min(pl.right.stickW, plStickH))}
+              travelScale={travelScale}
+              zoneWidth={pl.right.stickW}
+              zoneHeight={plStickH}
+              onChange={onStickChange}
+              onTakeover={onTakeover}
+              panel
+            />
+          )}
+        </View>
+      </View>
+      {gsBand}
+      {view}
+      {fcuZoom}
+      {barOver}
+      <View pointerEvents="none" style={[styles.notice, { top: insets.top + barH + NOTICE_GAP }]}>
+        {notice}
+      </View>
+    </View>
+  );
+
+  // An iPad's landscape (sketch 1, LAND_COLS): the PFD and the ND side by side in
   // the middle on the ECAM strip, the FCU over them on the glareshield; the
   // thrust quadrant and the speedbrake on the left; the gear and the flaps,
   // then the stick's panel (or the tilt buttons) on the right; the
@@ -2097,6 +2346,7 @@ export default function FlightGameScreen() {
       </View>
       {gsLandscape}
       {view}
+      {fcuZoom}
       {barOver}
       <View pointerEvents="none" style={[styles.notice, { top: insets.top + barH + NOTICE_GAP }]}>
         {notice}
@@ -2114,7 +2364,7 @@ export default function FlightGameScreen() {
           { paddingLeft: isLandscape ? 0 : insets.left, paddingRight: isLandscape ? 0 : insets.right },
         ]}
       >
-        {W > 0 && (isLandscape ? landscape : portrait)}
+        {W > 0 && (isLandscape ? (landscapePhone ?? landscape) : portrait)}
         {/* In portrait over the windshield, between the bar and the
             glareshield, so the instruments stay in view. */}
         {landing && count !== null && (
@@ -2218,8 +2468,27 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: COLORS.black,
   },
-  clear: {
-    backgroundColor: "transparent",
+  instrumentPanel: {
+    backgroundColor: COCKPIT.panel,
+  },
+  coaming: {
+    position: "absolute",
+    left: 0,
+    borderTopLeftRadius: COAMING_RADIUS,
+    borderTopRightRadius: COAMING_RADIUS,
+    borderTopWidth: 1.5,
+    borderColor: COCKPIT.coamingEdge,
+    backgroundColor: COCKPIT.coamingBottom,
+  },
+  coamingShade: {
+    position: "absolute",
+    left: 0,
+    height: 12,
+  },
+  recess: {
+    position: "absolute",
+    borderRadius: 10,
+    backgroundColor: COCKPIT.recess,
   },
   column: {
     flex: 1,
@@ -2227,6 +2496,22 @@ const styles = StyleSheet.create({
   },
   fill: {
     flex: 1,
+  },
+  // A phone's landscape: the FCU's band, and the grip under it.
+  bandCrop: {
+    overflow: "hidden",
+    borderBottomLeftRadius: 4,
+    borderBottomRightRadius: 4,
+  },
+  bandGrip: {
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  grip: {
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: GLARESHIELD.grip,
   },
   at: {
     position: "absolute",
@@ -2256,7 +2541,13 @@ const styles = StyleSheet.create({
     top: 0,
   },
   plateRow: {
-    backgroundColor: POSTER_PLATE,
+    backgroundColor: COCKPIT.pedestal,
+  },
+  moduleAt: {
+    margin: MODULE_GAP,
+  },
+  stickModule: {
+    gap: PAD,
   },
   hidden: {
     display: "none",

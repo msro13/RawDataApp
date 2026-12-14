@@ -14,6 +14,7 @@ import LsScales, { LOC_ABOVE_HDG, LOC_Y } from "./LsScales";
 import { Box, Txt } from "./prims";
 import SpeedTape from "./SpeedTape";
 import { COLORS, CX, CY } from "./theme";
+import { COCKPIT } from "@/components/flightgame/theme";
 import VSI from "./VSI";
 import { A350_900 } from "@/sim/aircraft/profiles/a350-900";
 import type { Fma } from "@/sim/autoflight/fma";
@@ -127,6 +128,10 @@ type Props = {
   // windshield behind the display shows there (a phone's portrait; 13 Dec
   // 2026, the user, from a screenshot).
   clearSides?: boolean;
+  // With clearSides, the face in a rounded black bezel (PFD_BEZEL; 14 Dec
+  // 2026, the user, from a picture of a refined cockpit), the display
+  // shown down to the bezel's foot at the box's.
+  bezel?: boolean;
 };
 
 // The glareshield's edge over the display, in its design units: where the
@@ -143,7 +148,9 @@ export const PFD_SILL = { crown: 106, flat: 360, bottom: 272 };
 // The display's black face with clearSides, in its design units: from the
 // speed scale's end lines (12) to just past the vertical speed scale's
 // right edge (970), below the glareshield's edge.
-export const PFD_FACE = { left: 12, right: 976, top: PFD_SILL.crown };
+export const PFD_FACE = { left: 12, right: 988, top: PFD_SILL.crown };
+// The bezel round the face, in points: its width and its outer radius.
+export const PFD_BEZEL = { width: 6, radius: 18 };
 
 // How the display sits in a box: its scale (pixels a design unit) and the
 // canvas's left edge.
@@ -233,6 +240,7 @@ export default function PFD({
   compactFma,
   altLaw = false,
   clearSides = false,
+  bezel = false,
 }: Props) {
   const own = useSharedValue(liveOf(data));
   useEffect(() => {
@@ -252,7 +260,13 @@ export default function PFD({
   // Cut off: the heading scale moves up by all but the empty margin under
   // it (40 design units), and the DME distance drops below the speed scale,
   // level with QNH.
-  const lift = Math.max(0, (layoutH - height) / Math.max(k, 1e-6) - 40);
+  // In a bezel the display shows down to the bezel's foot: the heading
+  // scale and the DME distance move up over it.
+  const shownH = clearSides && bezel ? Math.max(0, height - PFD_BEZEL.width - 1) : height;
+  const lift = Math.max(0, (layoutH - shownH) / Math.max(k, 1e-6) - 40);
+  // The speed scale shorter by as much, so the ILS's frequency and DME
+  // distance under it stay clear of it.
+  const bezelLift = (height - shownH) / Math.max(k, 1e-6);
   const dmeDrop = lift > 0 ? 30 : 0;
   // The localizer scale stays clear above the heading scale (LsScales), in
   // the sphere's frame (moved down by dy).
@@ -260,8 +274,8 @@ export default function PFD({
   const locY = Math.min(LOC_Y + dy, HDG_Y0 + hdgShift - LOC_ABOVE_HDG) - dy;
 
   return (
-    <View style={{ width, height, backgroundColor: clearSides ? undefined : COLORS.black, alignItems: "center", justifyContent: "center" }}>
-      <View style={{ width: side, height: Math.min(canvasH * k, height), overflow: "hidden", backgroundColor: clearSides ? undefined : COLORS.black }}>
+    <View style={{ width, height, backgroundColor: clearSides ? undefined : COLORS.black, alignItems: "center", justifyContent: shownH < height ? "flex-start" : "center" }}>
+      <View style={{ width: side, height: Math.min(canvasH * k, shownH), overflow: "hidden", backgroundColor: clearSides ? undefined : COLORS.black }}>
         {clearSides && (
           <View
             pointerEvents="none"
@@ -326,7 +340,7 @@ export default function PFD({
           targetManaged={data.speedTargetManaged}
           cy={cy}
           y0={253}
-          y1={765 + 2 * dy}
+          y1={765 + 2 * dy - bezelLift}
         />
         <AltitudeTape
           k={k}
@@ -406,6 +420,38 @@ export default function PFD({
           )}
         </Shift>
       </View>
+      {clearSides && bezel && (
+        <PfdBezel
+          left={(width - side) / 2 + PFD_FACE.left * k}
+          right={(width - side) / 2 + PFD_FACE.right * k}
+          top={PFD_FACE.top * k}
+          bottom={Math.min(canvasH * k, shownH)}
+        />
+      )}
+    </View>
+  );
+}
+
+// The bezel: a black ring round the face (left, right, top, bottom: its
+// edges), a lit rim outside it. Over the display, so it rounds the
+// face's corners off.
+function PfdBezel({ left, right, top, bottom }: { left: number; right: number; top: number; bottom: number }) {
+  const { width: b, radius: r } = PFD_BEZEL;
+  return (
+    <View
+      pointerEvents="none"
+      style={{
+        position: "absolute",
+        left: left - b - 1,
+        width: right - left + 2 * b + 2,
+        top: top - b - 1,
+        height: bottom - top + 2 * b + 2,
+        borderRadius: r + 1,
+        borderWidth: 1,
+        borderColor: COCKPIT.bezelEdge,
+      }}
+    >
+      <View style={{ flex: 1, borderRadius: r, borderWidth: b, borderColor: COCKPIT.bezel }} />
     </View>
   );
 }
