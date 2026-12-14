@@ -59,14 +59,14 @@ export default function Onboarding({ onDone }: { onDone: (p: TesterProfile, fly:
         {height >= PICTURE_FROM ? (
           <View style={styles.picture}>
             <Image source={PICTURE} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="center" accessibilityIgnoresInvertColors />
-            <GlassLabel icon="flight" text="Fly the Bus" />
+            <GlassLabel icon="flight" text="Runway 35" />
             <View style={styles.space} />
             <GlassLabel icon="science" text="Beta" style={styles.labelRight} />
           </View>
         ) : null}
         <Text style={styles.big}>Can you grease an A320?</Text>
         <Text style={styles.lead}>Land it from 400 feet. Thirty-five seconds.</Text>
-        <Text style={styles.thanks}>Thank you for testing Fly the Bus.</Text>
+        <Text style={styles.thanks}>Thank you for testing Runway 35.</Text>
       </Animated.View>
       <PillButton title="Fly" onPress={() => finish(true)} style={styles.button} />
     </View>

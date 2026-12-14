@@ -31,7 +31,7 @@ const FOOTER: { text: string; href: Href }[] = [
   { text: "Privacy policy", href: "/privacy" as Href },
   { text: "Support", href: "/support" as Href },
   { text: "Terms of use", href: "/terms" as Href },
-  { text: "Open Fly the Bus", href: "/" as Href },
+  { text: "Open Runway 35", href: "/" as Href },
 ];
 
 export default function InfoPage({
@@ -53,7 +53,7 @@ export default function InfoPage({
   return (
     <SafeAreaView style={styles.safe}>
       {/* The web page's title: the web only (PageHead.tsx). */}
-      <PageHead title={`${title} · Fly the Bus`} description={description} />
+      <PageHead title={`${title} · Runway 35`} description={description} />
       <ScrollView contentContainerStyle={styles.scroll}>
         <View style={styles.column}>
           {canGoBack && (

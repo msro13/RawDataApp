@@ -1,5 +1,7 @@
 // The landing's replay over the debrief (11 Dec 2026, the user): the
 // picture (ReplayCanvas), full screen, with Play again and Done at its foot.
+// The picture takes the touches (a drag turns its camera); the buttons' row
+// only where its buttons are.
 import React, { useCallback, useState } from "react";
 import { ActivityIndicator, Platform, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import type { EdgeInsets } from "react-native-safe-area-context";
@@ -36,7 +38,7 @@ export default function ReplayOverlay({
   return (
     <View style={styles.fill} accessibilityViewIsModal>
       {state !== "failed" && (
-        <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+        <View style={StyleSheet.absoluteFill}>
           <ReplayCanvas
             track={track}
             weather={weather}
@@ -56,7 +58,7 @@ export default function ReplayOverlay({
           {state === "loading" ? <ActivityIndicator color={INK.text} /> : <Text style={styles.waitText}>The replay could not be drawn on this device.</Text>}
         </View>
       )}
-      <View style={[styles.foot, short && styles.footShort, { paddingBottom: foot, paddingLeft: insets.left + SPACING.lg, paddingRight: insets.right + SPACING.lg }]}>
+      <View pointerEvents="box-none" style={[styles.foot, short && styles.footShort, { paddingBottom: foot, paddingLeft: insets.left + SPACING.lg, paddingRight: insets.right + SPACING.lg }]}>
         <PillButton small dark title="Play again" disabled={state !== "ready"} onPress={() => setRun((r) => r + 1)} style={short ? styles.buttonShort : styles.button} />
         <PillButton small title="Done" accessibilityLabel="Back to the debrief" onPress={onClose} style={short ? styles.buttonShort : styles.button} />
       </View>

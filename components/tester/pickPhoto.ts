@@ -28,7 +28,7 @@ export async function pickPhoto(source: Source): Promise<string | null> {
     const { granted, canAskAgain } = await ImagePicker.requestCameraPermissionsAsync();
     if (!granted) {
       if (!canAskAgain) {
-        Alert.alert("Camera access is off", "Turn on the camera for Fly the Bus in Settings to take your photo.", [
+        Alert.alert("Camera access is off", "Turn on the camera for Runway 35 in Settings to take your photo.", [
           { text: "Not now", style: "cancel" },
           { text: "Settings", onPress: () => void Linking.openSettings() },
         ]);

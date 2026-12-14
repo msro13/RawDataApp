@@ -50,18 +50,13 @@ export const UI = {
   hint: "rgba(0, 0, 0, 0.88)", // a first-time hint's pill over a display
 };
 
-// The EFIS control panel under the game's ND, as the A320's (decided 15 Nov
-// 2026, the user's photos): the glareshield's blue-grey, the knobs' cream
-// arc, white legends, and the FD and LS pushbuttons' black faces with
-// their three bars, light green when on.
+// The EFIS control panel's knobs, as the A320's (decided 15 Nov 2026, the
+// user's photos): the glareshield's blue-grey, the knobs' cream arc, white
+// legends.
 export const EFIS = {
   panel: "#5f7180", // the FCU's blue-grey (14 Dec 2026, the user's picture; #374258 before)
   arc: "#efe1b6",
   legend: "#f4f6f8",
-  face: "#0e1013",
-  faceEdge: "#252b36",
-  barOn: "#b2f07c",
-  barOff: "#8f959d",
 };
 
 // The GPWS pushbutton beside the captain's PFD (the terrain drills, 8 Dec

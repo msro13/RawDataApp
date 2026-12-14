@@ -114,6 +114,7 @@ const STALE_S = 0.8; // a phrase not started by then has missed its moment
 const GAP_S = 0.06; // between phrases
 const LOOKAHEAD_S = 0.06; // a little more than the time between updates
 const SMOOTH_S = 0.08; // time constant of the loops' gain and rate changes
+const FADE_S = 5 * SMOOTH_S; // a stopped loop's fade, before it ends
 
 export class GameSound {
   private readonly ctx: AudioContext;
@@ -129,6 +130,7 @@ export class GameSound {
   private crc: AudioBufferSourceNode | null = null;
   private cavalrySrc: AudioBufferSourceNode | null = null;
   private closed = false;
+  private loaded = false;
 
   constructor() {
     // iOS: a game's sound, silenced by the ring switch and mixed with other audio.
@@ -171,6 +173,12 @@ export class GameSound {
       })
     );
     if (this.closed) return;
+    this.loaded = true;
+    this.startLoops();
+  }
+
+  // The loops, silent until the next update sets their gains.
+  private startLoops(): void {
     const now = this.ctx.currentTime;
     this.loops = LOOP_NAMES.map((name) => {
       const buffer = this.buffers.get(LOOPS[name])!;
@@ -185,7 +193,8 @@ export class GameSound {
   }
 
   update(mix: Mix, say: Say[], crc: boolean, overspeed: boolean, events: SoundEvents): void {
-    if (this.closed || this.loops.length === 0) return;
+    if (this.closed || !this.loaded) return;
+    if (this.loops.length === 0) this.startLoops();
     const now = this.ctx.currentTime;
     for (const { name, src, gain } of this.loops) {
       gain.gain.setTargetAtTime(mix[name].gain, now, SMOOTH_S);
@@ -204,7 +213,7 @@ export class GameSound {
     this.speak(now);
   }
 
-  // A countdown beep, higher and longer for GO; the loops need not run.
+  // A countdown knock, lower and longer for GO (dry, low thumps since 14 Dec 2026); the loops need not run.
   beep(go: boolean): void {
     if (this.closed) return;
     this.play(go ? COUNT_GO : COUNT, this.gearBus, this.ctx.currentTime);
@@ -242,15 +251,24 @@ export class GameSound {
     if (a.cChord) this.play(C_CHORD, this.chime, now);
   }
 
-  // After the game's reset: nothing left to say, the chime off, the loops
-  // quiet until the next update.
+  // After the game's reset, and when the simulation stops (a report, a
+  // debrief): nothing left to say, the chime off, the loops faded out and
+  // stopped, not left running silent (14 Dec 2026, the user: the engines
+  // were still heard over the report after the replay); the next update
+  // starts them again.
   reset(): void {
+    if (this.closed) return;
     const now = this.ctx.currentTime;
     this.queue = [];
     this.setChime(false, now);
     this.cavalrySrc?.stop(now);
     this.cavalrySrc = null;
-    for (const { gain } of this.loops) gain.gain.setTargetAtTime(0, now, SMOOTH_S);
+    for (const { src, gain } of this.loops) {
+      gain.gain.setTargetAtTime(0, now, SMOOTH_S);
+      src.onEnded = () => gain.disconnect();
+      src.stop(now + FADE_S);
+    }
+    this.loops = [];
   }
 
   setMuted(muted: boolean): void {

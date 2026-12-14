@@ -1,4 +1,4 @@
-# Makes Fly the Bus's app icons from the user's picture (decided 8 Dec 2026,
+# Makes Runway 35's app icons from the user's picture (decided 8 Dec 2026,
 # the user: "change the icon to the one I will attach", then "the picture
 # itself" over Liquid Glass layers redrawn from it; replaced the same day by
 # a new picture, "Replace the current icon with this one": its face only,

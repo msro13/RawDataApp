@@ -500,6 +500,7 @@ function Strip({
   data,
   memos = true,
   gearLights = false,
+  levers = false,
   onAutobrake,
 }: {
   width: number;
@@ -510,13 +511,20 @@ function Strip({
   // The full-width strip: flaps, the LDG GEAR lights, the memos, then N1 at
   // the right.
   gearLights?: boolean;
+  // With gearLights, in the order of the levers under it (an iPad's
+  // landscape, 14 Dec 2026: the thrust quadrant, the speedbrake, the flaps
+  // and the gear): N1 at the left, the AUTO BRK column, then the flaps and
+  // the LDG GEAR lights.
+  levers?: boolean;
 }) {
   const pad = 4;
   const innerH = height - 2 * pad;
   if (gearLights) {
     // On a taller strip (an iPad's) the displays grow with it.
     let flapsW = clamp(width * 0.22, 72, Math.max(104, innerH * 1.9));
-    let lightsW = clamp(width * 0.17, 60, Math.max(76, innerH * 1.3));
+    // (Over an iPad's levers the lights keep their place a little
+    // narrower: the strip is the left console's, an iPad mini's 329 wide.)
+    let lightsW = clamp(width * 0.17, levers ? 54 : 60, Math.max(76, innerH * 1.3));
     const dialW = clamp((width * 0.26 - 14) / 2, 38, Math.max(56, innerH * 0.95));
     const n1W = dialW * 2 + 14;
     // A narrow strip (a phone in landscape) keeps room for the AUTO BRK
@@ -528,24 +536,28 @@ function Strip({
       flapsW = clamp(width - 2 * pad - n1W - DIVIDER - 4 - AUTOBRK_MIN_W, 60, flapsW);
     }
     const memoW = width - 2 * pad - flapsW - lightsW - n1W - DIVIDER - 4;
+    const flaps = <FlapsDisplay key="flaps" w={flapsW} h={innerH} data={data} />;
+    const lights =
+      lightsW > 0 ? (
+        <View key="lights" style={[styles.lights, { width: lightsW }]}>
+          <GearLights width={lightsW - 4} gearPos={data.gearPos} />
+        </View>
+      ) : null;
+    const autobrake = <AutobrakeColumn key="abrk" width={memoW} height={innerH} data={data} onPress={onAutobrake} />;
+    const n1 = (
+      <View key="n1" style={[styles.n1, { width: n1W }, levers ? { marginRight: 4 } : { marginLeft: 4 }]}>
+        <Dial w={dialW} n1={data.n1Pct} tla={data.tlaN1Pct} reverser={data.reverser} />
+        <View style={styles.n1Label}>
+          <Text style={[styles.dispText, { position: "relative", fontSize: 9, color: C.white }]}>N1</Text>
+          <Text style={[styles.dispText, { position: "relative", fontSize: 9, color: C.cyan }]}>%</Text>
+        </View>
+        <Dial w={dialW} n1={data.n1Pct} tla={data.tlaN1Pct} reverser={data.reverser} />
+      </View>
+    );
+    const divider = <View key="divider" style={styles.divider} />;
     return (
       <View style={[styles.strip, DISPLAY, { width, height, padding: pad }]}>
-        <FlapsDisplay w={flapsW} h={innerH} data={data} />
-        {lightsW > 0 && (
-          <View style={[styles.lights, { width: lightsW }]}>
-            <GearLights width={lightsW - 4} gearPos={data.gearPos} />
-          </View>
-        )}
-        <View style={styles.divider} />
-        <AutobrakeColumn width={memoW} height={innerH} data={data} onPress={onAutobrake} />
-        <View style={[styles.n1, { width: n1W, marginLeft: 4 }]}>
-          <Dial w={dialW} n1={data.n1Pct} tla={data.tlaN1Pct} reverser={data.reverser} />
-          <View style={styles.n1Label}>
-            <Text style={[styles.dispText, { position: "relative", fontSize: 9, color: C.white }]}>N1</Text>
-            <Text style={[styles.dispText, { position: "relative", fontSize: 9, color: C.cyan }]}>%</Text>
-          </View>
-          <Dial w={dialW} n1={data.n1Pct} tla={data.tlaN1Pct} reverser={data.reverser} />
-        </View>
+        {levers ? [n1, autobrake, divider, flaps, lights] : [flaps, lights, divider, autobrake, n1]}
       </View>
     );
   }

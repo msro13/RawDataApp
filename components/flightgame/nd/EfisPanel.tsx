@@ -1,16 +1,14 @@
-// Under the game's ND, the part of the A320's EFIS control panel it uses,
-// drawn as on the aircraft (decided 15 Nov 2026, from the user's photos):
-// the ND mode knob (ROSE LS, ROSE NAV, ARC) and the range knob (2.5 to
-// 40 NM), light grey knobs on the glareshield's blue-grey with the cream
-// arc of their positions and white legends; between them the FD and LS
-// pushbuttons, three bars over the legend, light green when on. Only the
-// positions the game's ND draws are there (the user's choice), at the
-// aircraft's angles (LS and ARC where they are, VOR and PLAN left out;
-// the range's five over the aircraft's ten-to-160 sweep). A tap on a knob
-// turns it to the next position, a tap on a legend turns it there. (AP1 and
-// A/THR sat under FD and LS from 19 Nov 2026 until the game had its FCU,
-// now on the glareshield, fcu/GlareshieldFcu.tsx.) After the buttons, `children` (the game's buttons in
-// landscape, where there is no top bar).
+// The part of the A320's EFIS control panel the game's ND uses, drawn as on
+// the aircraft (decided 15 Nov 2026, from the user's photos): the ND mode
+// knob (ROSE LS, ROSE NAV, ARC) and the range knob (2.5 to 40 NM), light
+// grey knobs on the glareshield's blue-grey with the cream arc of their
+// positions and white legends. Only the positions the game's ND draws are
+// there (the user's choice), at the aircraft's angles (efisLayout.ts). A
+// tap on a knob turns it to the next position, a tap on a legend turns it
+// there. Under the ND, side by side; in an iPad's landscape one over the
+// other left of the displays (`stacked`, 14 Dec 2026, the user). The FD and
+// LS pushbuttons stood between the knobs until the user crossed them out
+// (14 Dec 2026): they are at the FCU's ends (fcu/glareshield.ts).
 import React, { useEffect } from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
@@ -21,14 +19,16 @@ import { detent } from "../haptics";
 import {
   ARC_R,
   ARC_W,
-  BUTTON_GAP,
   efisLayout,
   FONT,
   knobExtent,
   LEADER,
+  MIN_GAP,
+  modeAngles as modeAnglesFor,
   PAD_X,
+  PAD_Y,
   polar,
-  pushButtonW,
+  rangeAngles as rangeAnglesFor,
   ROSE_AT,
   ROSE_FROM,
   ROSE_LABEL_R,
@@ -41,11 +41,6 @@ import {
 } from "./efisLayout";
 
 const KNOB_ART = require("@/assets/efis/knob.png");
-
-// Degrees from straight up, clockwise.
-const MODE_ANGLES = [-90, 0, 45];
-const RANGE_ANGLES = [-90, -45, 0, 45, 90];
-
 
 // An arc of short straight pieces, each turned along it.
 function Arc({ o, r, from, to, width, color }: { o: Pt; r: number; from: number; to: number; width: number; color: string }) {
@@ -217,43 +212,10 @@ function Knob<T>({ size: d, title, positions, angles, value, label, onChange, ro
 // The least a control is to touch, points.
 const MIN_TOUCH = 44;
 
-// An EFIS pushbutton: a black face, three bars (light green when on) over
-// its legend.
-function PushButton({ label, on, height: h, onPress }: { label: string; on: boolean; height: number; onPress: () => void }) {
-  const w = pushButtonW(h);
-  return (
-    <Pressable
-      onPress={() => {
-        detent();
-        onPress();
-      }}
-      accessibilityRole="switch"
-      accessibilityLabel={label}
-      accessibilityState={{ checked: on }}
-      style={({ pressed }) => [
-        styles.face,
-        { width: w, height: h, borderRadius: h * 0.16, transform: [{ scale: pressed ? 0.96 : 1 }] },
-      ]}
-    >
-      <View style={{ marginTop: h * 0.14, gap: h * 0.055 }}>
-        {[0, 1, 2].map((i) => (
-          <View
-            key={i}
-            style={{ width: w * 0.5, height: Math.max(1.5, h * 0.055), borderRadius: 1, backgroundColor: on ? EFIS.barOn : EFIS.barOff }}
-          />
-        ))}
-      </View>
-      <Text style={[styles.pbLabel, { fontSize: h * 0.32, lineHeight: h * 0.4, marginTop: h * 0.05 }]} numberOfLines={1}>
-        {label}
-      </Text>
-    </Pressable>
-  );
-}
-
 export default function EfisPanel<M extends string>({
   width,
-  buttonsOptional = false,
   height,
+  stacked = false,
   modes,
   mode,
   modeLabel,
@@ -261,13 +223,12 @@ export default function EfisPanel<M extends string>({
   ranges,
   rangeNm,
   onRange,
-  fdOn,
-  onFd,
-  lsOn,
-  onLs,
-  children,
 }: {
+  // The panel's size: the knobs fit it (efisLayout).
+  width: number;
   height: number;
+  // The mode knob over the range knob, rather than side by side.
+  stacked?: boolean;
   modes: readonly M[];
   mode: M;
   modeLabel: (m: M) => string;
@@ -275,26 +236,18 @@ export default function EfisPanel<M extends string>({
   ranges: readonly number[];
   rangeNm: number;
   onRange: (r: number) => void;
-  fdOn: boolean;
-  onFd: () => void;
-  lsOn: boolean;
-  onLs: () => void;
-  children?: React.ReactNode;
-  // The panel's width: the knobs fit it (efisLayout).
-  width: number;
-  // FD and LS may be left out where they do not fit (they are elsewhere).
-  buttonsOptional?: boolean;
 }) {
-  // The knob with its arc, legends and the ROSE bracket over them fills
-  // the height, the knobs and the pushbuttons the width (efisLayout).
   const rose = (["LS", "NAV"] as const).map((m) => modes.indexOf(m as unknown as M));
-  const modeAngles = modes.map((_, i) => MODE_ANGLES[i] ?? MODE_ANGLES[MODE_ANGLES.length - 1]);
-  const rangeAngles = ranges.map((_, i) =>
-    ranges.length === RANGE_ANGLES.length ? RANGE_ANGLES[i] : -90 + (180 * i) / Math.max(1, ranges.length - 1)
+  const modeAngles = modeAnglesFor(modes.length);
+  const rangeAngles = rangeAnglesFor(ranges.length);
+  const { d } = efisLayout(
+    width,
+    height,
+    { modeLabels: modes.map(modeLabel), modeAngles, rangeLabels: ranges.map(String), rangeAngles },
+    stacked
   );
-  const { d, pb, buttons } = efisLayout(width, height, modes.map(modeLabel), modeAngles, ranges.map(String), rangeAngles, buttonsOptional);
   return (
-    <View style={[styles.panel, { width, height }]}>
+    <View style={[stacked ? styles.column : styles.panel, { width, height }]}>
       <Knob
         size={d}
         title="ND mode"
@@ -305,16 +258,6 @@ export default function EfisPanel<M extends string>({
         onChange={onMode}
         rose={rose[0] >= 0 && rose[1] >= 0 ? (rose as [number, number]) : undefined}
       />
-      {/* The pushbuttons level with the knobs' centres. */}
-      <View style={[styles.middle, { marginBottom: 3 + d / 2 - pb / 2 }]}>
-        {buttons && (
-          <View style={styles.buttons}>
-            <PushButton label="FD" on={fdOn} height={pb} onPress={onFd} />
-            <PushButton label="LS" on={lsOn} height={pb} onPress={onLs} />
-          </View>
-        )}
-        {children}
-      </View>
       <Knob
         size={d}
         title="ND range"
@@ -337,33 +280,20 @@ const styles = StyleSheet.create({
     paddingBottom: 3,
     backgroundColor: EFIS.panel,
   },
-  middle: {
-    flex: 1,
-    flexDirection: "row",
+  // Stacked: the knobs centred in the column, MIN_GAP apart at least.
+  column: {
     alignItems: "center",
-    justifyContent: "center",
-    gap: 10,
-  },
-  buttons: {
-    flexDirection: "row",
-    gap: BUTTON_GAP,
+    justifyContent: "space-evenly",
+    gap: MIN_GAP,
+    paddingHorizontal: PAD_X,
+    paddingVertical: PAD_Y,
+    backgroundColor: EFIS.panel,
   },
   legend: {
     position: "absolute",
     color: EFIS.legend,
     fontWeight: "700",
     textAlign: "center",
-    includeFontPadding: false,
-  },
-  face: {
-    alignItems: "center",
-    backgroundColor: EFIS.face,
-    borderWidth: 1.5,
-    borderColor: EFIS.faceEdge,
-  },
-  pbLabel: {
-    color: EFIS.legend,
-    fontWeight: "700",
     includeFontPadding: false,
   },
 });

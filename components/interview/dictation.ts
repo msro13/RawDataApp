@@ -47,7 +47,7 @@ export function dictationProblem(code: string): string | null {
     case "speech-timeout":
       return null;
     case "not-allowed":
-      return "Speaking needs the microphone and speech recognition. Turn them on for Fly the Bus in Settings, or type your answer.";
+      return "Speaking needs the microphone and speech recognition. Turn them on for Runway 35 in Settings, or type your answer.";
     case "language-not-supported":
     case "service-not-allowed":
       return "This iPhone cannot turn English speech into text on the device yet. Turn on Dictation with English in Settings, General, Keyboard, or type your answer.";
