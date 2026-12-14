@@ -204,7 +204,7 @@ export class GameSound {
     this.speak(now);
   }
 
-  // A countdown beep, higher and longer for GO; the loops need not run.
+  // A countdown knock, lower and longer for GO (dry, low thumps since 14 Dec 2026); the loops need not run.
   beep(go: boolean): void {
     if (this.closed) return;
     this.play(go ? COUNT_GO : COUNT, this.gearBus, this.ctx.currentTime);

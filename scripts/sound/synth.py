@@ -196,12 +196,26 @@ def c_chord(L=1.5):
     return x / np.abs(x).max() * 10 ** (-5 / 20)
 
 
-def beep(freq, L):
-    # The landing game's countdown: a clean tone with a soft start and end.
-    t = np.arange(n_of(L)) / SR
-    env = np.minimum(1, t / 0.008) * np.minimum(1, (L - t) / 0.04)
-    x = (np.sin(2 * np.pi * freq * t) + 0.25 * np.sin(2 * np.pi * 2 * freq * t)) * env
-    return x / np.abs(x).max() * 10 ** (-4 / 20)
+def knock(freq, L, tau, seed):
+    # The landing game's countdown (14 Dec 2026, the user: dry, low sounds in
+    # place of the high beeps): a short, dry thump, a low tone whose pitch
+    # falls a little as it starts, its harmonics dying first, with a dulled
+    # tick of noise for the strike and no tail. The fundamental sits where a
+    # phone's speaker still plays it, its harmonics making it heard lower.
+    # Its own random stream: the committed sounds stay as they are.
+    r = np.random.default_rng(seed)
+    n = n_of(L)
+    t = np.arange(n) / SR
+    pitch = freq * (1 + 0.35 * np.exp(-t / 0.018))
+    phase = 2 * np.pi * np.cumsum(pitch) / SR
+    body = np.sin(phase) * np.exp(-t / tau)
+    body += 0.45 * np.sin(2 * phase) * np.exp(-t / (tau * 0.55))
+    body += 0.2 * np.sin(3 * phase) * np.exp(-t / (tau * 0.35))
+    tick = np.fft.irfft(np.fft.rfft(r.standard_normal(n)) * band(np.fft.rfftfreq(n, 1 / SR), 300, 1400, 0), n)
+    tick *= np.exp(-t / 0.004)
+    x = body + 0.35 * tick / np.abs(tick).max()
+    x *= np.minimum(1, t / 0.0015) * np.minimum(1, (L - t) / 0.02)
+    return x / np.abs(x).max() * 10 ** (-2 / 20)
 
 
 def applause(L=4.5, people=46):
@@ -255,8 +269,8 @@ def main():
         "gear_lock": gear_lock(),
         "crc": crc(),
         # Last: they draw nothing from the random stream.
-        "count": beep(880, 0.16),
-        "count_go": beep(1320, 0.45),
+        "count": knock(170, 0.18, 0.045, 3),
+        "count_go": knock(115, 0.42, 0.11, 1),
         "cavalry": cavalry(),
         "single_chime": single_chime(),
         "triple_click": triple_click(),
