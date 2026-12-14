@@ -1,4 +1,6 @@
 # The minimal app icon for Icon Composer (assets/icon/AppIconMinimal.icon).
+# Since 14 Dec 2026 the app uses the user's own AppIconMinimal.icon, edited in Icon Composer:
+# running this script overwrites it.
 #
 # 13 Dec 2026, the user, with a reference picture (two soft black slabs on
 # white, a laptop): "can you make it more modern, classy and minimalistic
