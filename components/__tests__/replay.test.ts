@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import type { ReplayFrame, ReplayTrack } from "../../sim/game/replay";
-import { endOf, frameAt, shotAt, startOf, touchdowns } from "../flightgame/replay/shot";
+import { dragLook, easeLook, endOf, frameAt, LOOK_PITCH_MAX, LOOK_PITCH_MIN, NO_LOOK, orbit, shotAt, startOf, touchdowns } from "../flightgame/replay/shot";
 
 const frame = (t: number, o: Partial<ReplayFrame> = {}): ReplayFrame => ({
   t, n: t * 70, e: 0, h: Math.max(2.7, 2.9 - t * 3), hdg: 359, pitch: 4, bank: 0, strut: 0, gear: 1, conf: 5, spoilers: 0, rev: 0, wheels: t >= 0, raFt: 0, kt: 130, fpm: -500, ...o,
@@ -74,5 +74,55 @@ describe("the replay's camera", () => {
       assert.ok(Math.hypot(s.along - last.along, s.right - last.right) < 1, `a jump at ${t}`);
       last = s;
     }
+  });
+});
+
+describe("the pilot's look round the replay", () => {
+  const D2R = Math.PI / 180;
+  const at = (s: { along: number; right: number; up: number; lookUp: number }) => Math.hypot(s.along, s.right, s.up - s.lookUp);
+
+  it("is the film's own shot until dragged", () => {
+    const s = shotAt(frame(0.3), 0.46);
+    assert.deepEqual(orbit(s, NO_LOOK), s);
+  });
+
+  it("swings round the aircraft at the same distance, the lens unchanged", () => {
+    const s = shotAt(frame(0.3), 0.46);
+    for (const yawDeg of [-170, -90, 45, 180]) {
+      const o = orbit(s, { yawDeg, pitchDeg: 0 });
+      assert.ok(Math.abs(at(o) - at(s)) < 1e-6, `the distance at ${yawDeg}°`);
+      assert.equal(o.vFovDeg, s.vFovDeg);
+      assert.equal(o.lookUp, s.lookUp);
+      const turned = (Math.atan2(o.right, o.along) - Math.atan2(s.right, s.along)) / D2R;
+      assert.ok(Math.abs(((turned - yawDeg + 540) % 360) - 180) < 1e-6, `turned ${turned}° for ${yawDeg}°`);
+    }
+  });
+
+  it("keeps over the ground and short of overhead, however far it is dragged", () => {
+    for (const t of [-6, 0, 4]) {
+      const s = shotAt(frame(t), 852 / 393);
+      for (let pitchDeg = LOOK_PITCH_MIN; pitchDeg <= LOOK_PITCH_MAX; pitchDeg += 5) {
+        const o = orbit(s, { yawDeg: 30, pitchDeg });
+        assert.ok(o.up >= 1.5 - 1e-9, `${o.up} m up at ${pitchDeg}° (t ${t})`);
+        assert.ok(Math.hypot(o.along, o.right) > 0.1 * at(s), `not straight overhead at ${pitchDeg}°`);
+      }
+    }
+  });
+
+  it("turns the scene with the finger, and holds the pitch it can use", () => {
+    // Abeam on the right, dragged right: round toward the tail.
+    const s = orbit(shotAt(frame(0.3), 0.46), dragLook(NO_LOOK, 100, 0));
+    assert.ok(s.along < shotAt(frame(0.3), 0.46).along - 10, `${s.along} m along`);
+    assert.equal(dragLook(NO_LOOK, 0, 10_000).pitchDeg, LOOK_PITCH_MAX);
+    assert.equal(dragLook(NO_LOOK, 0, -10_000).pitchDeg, LOOK_PITCH_MIN);
+    assert.ok(Math.abs(dragLook(NO_LOOK, 1000, 0).yawDeg) <= 180);
+  });
+
+  it("comes back to the film's shot the short way round", () => {
+    let look = { yawDeg: 350, pitchDeg: 20 };
+    const first = easeLook(look, 0.2);
+    assert.ok(first.yawDeg < 0 && first.yawDeg > -10, `${first.yawDeg}° from 350°`);
+    for (let i = 0; i < 200; i++) look = easeLook(look, 0.2);
+    assert.deepEqual(look, NO_LOOK);
   });
 });
