@@ -238,6 +238,17 @@ export const stripHeight = (s: number) => (s > 0 ? Math.ceil(GS_H * s + STRIP_PA
 export const GS_CAP = { phone: 0.35, tablet: 0.56 };
 export const GS_MAX_SHARE = { portrait: 0.13, landscape: 0.19 };
 
+// A phone's landscape (14 Dec 2026, the user: the PFD and the ND "much
+// bigger"): the glareshield holds only the panel's top band, the windows
+// with MASTER WARN and CAUT at their ends, BAND.units of its height, each
+// knob still turned, pushed and pulled from its window; a grip under it
+// (BAND.grip points) brings the whole panel closer, as a tap on its empty
+// space does. Its scale at most BAND.cap.
+export const BAND = { units: 90, grip: 13, cap: 0.4 };
+
+// The band's strip: the windows' band and its grip, whole points.
+export const bandHeight = (s: number) => (s > 0 ? Math.ceil(BAND.units * s + STRIP_PAD.top + BAND.grip) : 0);
+
 // The FCU's close-up (14 Dec 2026, the user: a tap on its empty space
 // brings it closer): twice its size on the glareshield, at most
 // ZOOM_HEIGHT_SHARE of the room's height, at least ZOOM_MIN_GAIN times; where

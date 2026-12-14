@@ -151,6 +151,8 @@ export const GLARESHIELD = {
   bottom: "#15191e",
   lip: "#3a444f",
   lipShade: "rgba(0, 0, 0, 0.55)",
+  // A phone's landscape: the grip under the FCU's band.
+  grip: "rgba(255, 255, 255, 0.45)",
 };
 
 // The AUTO BRK pushbuttons in the ECAM strip, as on the user's picture of
