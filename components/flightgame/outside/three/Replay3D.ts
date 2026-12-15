@@ -11,7 +11,7 @@ import { GAME_ILS } from "@/sim/world/runways";
 
 import { frameAt, NO_LOOK, orbit, shotAt, startOf, touchdowns, type Look } from "../../replay/shot";
 import type { OutsideWeather } from "../scene";
-import { NOSE_Z, planTriangles, ReplayAircraft, TAIL_Z } from "./a321";
+import { fanSpin, NOSE_Z, planTriangles, ReplayAircraft, TAIL_Z } from "./a321";
 import { toFrame } from "./camera";
 import { LAYER } from "./shapes";
 import { SUN, Windshield3D, type Windshield3DOptions } from "./Windshield3D";
@@ -88,6 +88,7 @@ export class Replay3D {
   private aspect = 1;
   private sunny: boolean;
   private eye = new Vector3();
+  private fans: (t: number) => number;
   private at = new Vector3();
 
   private constructor(
@@ -97,6 +98,7 @@ export class Replay3D {
     weather: OutsideWeather
   ) {
     this.sunny = weather.cloudBaseFt === undefined && weather.visibilityM >= 5000;
+    this.fans = fanSpin(track);
     this.aircraft.object.rotation.order = "YXZ";
     view.add(this.aircraft.object);
 
@@ -148,7 +150,7 @@ export class Replay3D {
     const o = this.aircraft.object;
     toFrame(f.n, f.e, f.h, GAME_ILS, o.position);
     o.rotation.set(f.pitch * D2R, -f.hdg * D2R, -f.bank * D2R);
-    this.aircraft.set(f);
+    this.aircraft.set(f, this.fans(t));
 
     // Away from the sun by the height; under a cloud, below and faint,
     // gone as it climbs.

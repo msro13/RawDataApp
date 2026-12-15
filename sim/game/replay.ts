@@ -39,6 +39,7 @@ export type ReplayFrame = {
   conf: number; // the slats and flaps' ladder, 0 … 5 = FULL
   spoilers: number; // 0..1, the larger of the ground spoilers and the speedbrakes
   rev: number; // 0..1, the reversers
+  n1: number; // 0..1, the engines' spool (the replay's fans turn with it)
   wheels: boolean; // on the ground
   raFt: number;
   kt: number;
@@ -80,6 +81,7 @@ function frameOf(p: AircraftProfile, s: AircraftState, ils: RunwayILS, t: number
     conf: round(s.confPos, 100),
     spoilers: round(Math.max(s.groundSpoilerPos, s.speedbrakePos), 100),
     rev: round(s.reverser, 100),
+    n1: round(s.n1, 100),
     wheels: s.onGround,
     raFt: Math.max(0, Math.round(radioHeightOr(p, s, ground))),
     kt: Math.round(tasToCas(s.vTAS, -s.z) * MS_TO_KT),
