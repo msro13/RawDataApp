@@ -2,6 +2,8 @@
 // "Fun and progression" row: tuning in data, not in the screens, after the
 // game-developer skill). Read by components/flightgame/feel.ts.
 
+export type CrowdSound = "cheering_for_the_best" | "cheers" | "boo" | "hard" | "scream";
+
 export const FEEL = {
   // The windshield's jolt as the main wheels touch: the eye drops with the
   // gear's stroke and bounces back, a damped swing of the eye height (ft),
@@ -27,8 +29,19 @@ export const FEEL = {
   // The report's stars: one from this score, two, three (gradeOf's Hard,
   // Smooth and Butter).
   stars: [40, 75, 90],
-  // The cabin applauds a landing from this score (Butter).
-  applauseScore: 90,
+  // The cabin's reaction by the touchdown's word, the landing's load (15 Dec
+  // 2026, the user: "Depending on the landing load I need a different
+  // sounds"): their recordings, shaped by scripts/sound/crowd.py into
+  // assets/sound/crowd_<sound>.wav; a Positive touchdown hears nothing.
+  crowd: {
+    Greaser: "cheering_for_the_best",
+    Soft: "cheers",
+    Positive: null,
+    Firm: "boo",
+    "Hard landing": "hard",
+    Bounced: "boo",
+    Crash: "scream",
+  } as Record<string, CrowdSound | null>,
   // The report's celebration by the landing (15 Dec 2026, the user: "no
   // confetti on a hard landing, different animations for different
   // landings"; components/flightgame/landing/celebration.ts): how many

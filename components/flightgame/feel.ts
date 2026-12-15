@@ -1,8 +1,8 @@
 // The Challenge's feel (13 Dec 2026, the plan's "Fun and progression"
 // row): the windshield's jolt at the touchdown, the touchdown's word, the
-// report's stars and the cabin's applause, from the numbers in
+// report's stars and the cabin's reaction, from the numbers in
 // data/feel.ts. Pure; tested in components/__tests__/feel.test.ts.
-import { FEEL } from "@/data/feel";
+import { FEEL, type CrowdSound } from "@/data/feel";
 import type { Stamp } from "@/sim/game/challengeFlow";
 
 // The eye height's change (ft) `sinceS` after a touchdown at `sinkFpm`:
@@ -26,4 +26,10 @@ export function starsOf(score: number, crashed: boolean): 0 | 1 | 2 | 3 {
   return FEEL.stars.filter((s) => score >= s).length as 0 | 1 | 2 | 3;
 }
 
-export const applauds = (score: number, crashed: boolean) => !crashed && score >= FEEL.applauseScore;
+// What the cabin makes of the touchdown, by its word (data/feel.ts's crowd),
+// a hard landing heard as one whether it bounced or not, as the report's
+// celebration has it.
+export function crowdOf(s: Stamp): CrowdSound | null {
+  const hard = s.g > FEEL.words.find((w) => w.word === "Firm")!.maxG;
+  return FEEL.crowd[touchdownWord({ ...s, bounced: s.bounced && !hard })] ?? null;
+}
