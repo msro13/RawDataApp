@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useRef } from "react";
 import { AppState, Platform } from "react-native";
 
+import type { CrowdSound } from "@/data/feel";
 import { AURAL_INIT, auralStep, type AuralState, type Phrase } from "@/sim/aircraft/aural";
 import type { FwcSounds } from "@/sim/aircraft/fwc";
 import type { AircraftProfile } from "@/sim/aircraft/profile";
@@ -87,12 +88,16 @@ export function useGameSound(p: AircraftProfile, muted: boolean, ils?: RunwayILS
     sound.beep(go);
   }, []);
 
-  const applause = useCallback(() => {
+  // The cabin's reaction to the landing (landing/celebration.ts), and its
+  // end at Fly again.
+  const crowd = useCallback((s: CrowdSound) => {
     const sound = soundRef.current;
     if (!sound) return;
     sound.resume();
-    sound.applause();
+    sound.crowd(s);
   }, []);
 
-  return { update, say, reset, beep, applause };
+  const hushCrowd = useCallback(() => soundRef.current?.hushCrowd(), []);
+
+  return { update, say, reset, beep, crowd, hushCrowd };
 }

@@ -915,7 +915,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   // While reset or close asks in a native alert: the simulation stops, and
   // its sound with it.
   const [paused, setPaused] = useState(false);
-  const { update: updateSound, say: sayFailure, reset: resetSound, beep, applause } = useGameSound(AIRCRAFT, muted || paused, autoflight.ctx.ils);
+  const { update: updateSound, say: sayFailure, reset: resetSound, beep, crowd, hushCrowd } = useGameSound(AIRCRAFT, muted || paused, autoflight.ctx.ils);
   // Once a report or a debrief has stopped the flight: no sound updates
   // from the steps the loop still runs before it stops (they started the
   // engines again under the report), until the next flight.
@@ -1222,8 +1222,9 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
             send({ type: "report" });
             hushedRef.current = true;
             resetSound(); // the simulation stops: so do its sounds
-            // The cabin claps a Butter only (landing/celebration.ts).
-            if (celebrationOf({ grade: rep.grade, score: rep.score, g: Math.round(rec.peakG * 100) / 100, bounced: rec.bounced, crashed: rep.crashed, celebrate: false }).applause) applause();
+            // The cabin's reaction, by the landing's load (landing/celebration.ts).
+            const heard = celebrationOf({ grade: rep.grade, score: rep.score, g: Math.round(rec.peakG * 100) / 100, bounced: rec.bounced, crashed: rep.crashed, celebrate: false }).crowd;
+            if (heard) crowd(heard);
           }
         }
       }
@@ -1348,7 +1349,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
       autoflight,
       route,
       updateSound,
-      applause,
+      crowd,
       send,
       landing,
       resetSound,
@@ -1477,6 +1478,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
     setControlsKey((k) => k + 1);
     setHud(hudOf(s, headingRef.current, 0, windRef.current, route, afRef.current, autoflight.ctx, null, null, 0).hud);
     resetSound();
+    hushCrowd();
     centreTilt();
   }, [
     keepLanding,
@@ -1488,6 +1490,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
     autoflight,
     route,
     resetSound,
+    hushCrowd,
     live,
     centreTilt,
     approachContext,
