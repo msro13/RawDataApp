@@ -6,6 +6,8 @@ import { debriefOfEntry, sameSetup, shortResult } from "@/components/flightgame/
 import { useApproachLog } from "@/components/flightgame/debrief/logStore";
 import { HOME, SPACING } from "@/components/flightgame/theme";
 import { useAccount } from "@/components/account/useAccount";
+import { GAME_AIRCRAFT } from "@/components/aircraft/choice";
+import { setGameAircraft, useGameAircraft } from "@/components/aircraft/store";
 import { historySummary } from "@/components/flightgame/landing/history";
 import { landingHistoryStore } from "@/components/flightgame/landing/historyStore";
 import { failureHistoryStore } from "@/components/flightgame/failures/historyStore";
@@ -31,6 +33,7 @@ import { QUIZ_LENGTH } from "@/components/tasksharing/deck";
 import { pct } from "@/components/tasksharing/history";
 import { useHistory } from "@/components/tasksharing/stores";
 import { Card, Row, SectionLabel, Tile, Tiles } from "@/components/tester/Cards";
+import { Segmented } from "@/components/tester/Segmented";
 import CircleButton from "@/components/tester/CircleButton";
 import { initialsOf } from "@/components/tester/CircleButton.types";
 import { setSignInOffer, signInLead, signInOfferDue } from "@/components/tester/firstFlight";
@@ -67,6 +70,9 @@ export default function HomeTab() {
   const router = useRouter();
   const profile = useTesterProfile();
   const photo = usePilotPhoto();
+  // The aircraft flown, A321 or A350, switched beside the greeting
+  // (components/aircraft/choice.ts).
+  const aircraft = useGameAircraft() ?? null;
   const runs = useHistory();
   const quizzes = runs.filter((r) => r.kind === "quiz");
   const practices = runs.length - quizzes.length;
@@ -178,7 +184,12 @@ export default function HomeTab() {
       peek={
         profile ? (
           <View style={styles.hello}>
-            <Text style={styles.name}>Hi, {profile.username}</Text>
+            <View style={styles.nameRow}>
+              <Text style={styles.name} numberOfLines={1}>
+                Hi, {profile.username}
+              </Text>
+              <Segmented compact value={aircraft} options={GAME_AIRCRAFT} label="Aircraft" onChange={setGameAircraft} />
+            </View>
             <ProgressLine rank={progress.rank} run={homeCurrency(progress.currency)} onPress={() => router.navigate("/profile")} />
           </View>
         ) : null
@@ -278,7 +289,13 @@ const styles = StyleSheet.create({
     marginTop: -SPACING.sm,
     marginBottom: SPACING.sm,
   },
+  nameRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: SPACING.sm,
+  },
   name: {
+    flex: 1,
     color: HOME.text,
     fontSize: 22,
     fontWeight: "700",
