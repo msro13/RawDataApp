@@ -21,6 +21,10 @@
   which the same script weaves into a loop with `weave`.
 - **Everything else** (airflow, buffet, runway, reverse and hydraulic
   loops; touchdown, gear lock; the repetitive chime; the autopilot's cavalry
-  charge, `cavalry.wav`; the cabin's applause for a butter landing,
-  `applause.wav`, 13 Dec 2026) is synthesised by
-  `scripts/sound/synth.py`.
+  charge, `cavalry.wav`) is synthesised by `scripts/sound/synth.py`.
+- **Applause** (`applause.wav`, the cabin clapping a Butter landing): since
+  15 Dec 2026 a sound effect generated with [ElevenLabs](https://elevenlabs.io)
+  (`eleven_text_to_sound_v3`) on the account's paid Starter plan, whose
+  commercial licence covers it; the third of four takes, all kept in
+  `scripts/sound/recordings/applause/`, shaped by `scripts/sound/applause.py`.
+  It replaces the applause `synth.py` made on 13 Dec 2026.

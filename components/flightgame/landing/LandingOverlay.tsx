@@ -10,7 +10,7 @@
 // card, with each item's reference.
 import React from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import Animated, { FadeOut, ZoomIn } from "react-native-reanimated";
+import Animated, { BounceIn, FadeOut, Keyframe, ZoomIn } from "react-native-reanimated";
 
 import ReplayBubble from "@/components/flightgame/replay/ReplayBubble";
 import { HOME, INK, LIGHT, SPACING, UI, VERDICT_TINT } from "@/components/flightgame/theme";
@@ -49,20 +49,50 @@ export function Countdown({ count, centreY }: { count: number; centreY?: number 
   );
 }
 
+// How the stamp comes, by the touchdown (15 Dec 2026, the user: a
+// different animation for each landing): a soft one springs in, a firm one
+// lands plainly, a bounce bounces in, a hard landing or a crash shakes.
+const STAMP_SHAKE = new Keyframe({
+  0: { opacity: 0, transform: [{ translateX: 0 }, { scale: 1.35 }] },
+  18: { opacity: 1, transform: [{ translateX: 0 }, { scale: 1 }] },
+  30: { transform: [{ translateX: -14 }, { scale: 1 }] },
+  44: { transform: [{ translateX: 12 }, { scale: 1 }] },
+  58: { transform: [{ translateX: -9 }, { scale: 1 }] },
+  72: { transform: [{ translateX: 6 }, { scale: 1 }] },
+  86: { transform: [{ translateX: -3 }, { scale: 1 }] },
+  100: { opacity: 1, transform: [{ translateX: 0 }, { scale: 1 }] },
+}).duration(520);
+
+function stampEntering(word: string) {
+  switch (word) {
+    case "Greaser":
+    case "Soft":
+      return ZoomIn.springify().damping(10);
+    case "Bounced":
+      return BounceIn.duration(700);
+    case "Hard landing":
+    case "Crash":
+      return STAMP_SHAKE;
+    default:
+      return ZoomIn.duration(220);
+  }
+}
+
 // The touchdown's figure, stamped over the windshield as the aircraft rolls
 // out (13 Dec 2026, the plan's "Fun and progression" row): its word and
 // its load factor, the ranking's figure, once the peak is in
 // (sim/game/challengeFlow.ts). Where the countdown stands.
 export function TouchdownStamp({ stamp, centreY }: { stamp: Stamp; centreY?: number }) {
+  const word = touchdownWord(stamp);
   return (
     <View pointerEvents="none" style={[styles.fill, centreY !== undefined && { justifyContent: "flex-start" }]}>
       <Animated.View
-        entering={ZoomIn.springify().damping(13)}
+        entering={stampEntering(word)}
         exiting={FadeOut.duration(250)}
         style={[styles.stamp, centreY !== undefined && { marginTop: Math.max(0, centreY - STAMP_H / 2) }]}
         accessibilityLiveRegion="polite"
       >
-        <Text style={styles.stampWord}>{touchdownWord(stamp)}</Text>
+        <Text style={styles.stampWord}>{word}</Text>
         {!stamp.crashed && <Text style={styles.stampG}>{stamp.g.toFixed(2)} g</Text>}
       </Animated.View>
     </View>
