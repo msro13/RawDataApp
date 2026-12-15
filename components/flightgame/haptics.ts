@@ -50,9 +50,12 @@ export function touchdownFeel(sinkFpm: number, crashed: boolean) {
   else pulses([Heavy, Heavy, Rigid], 70);
 }
 
-// A new best on the Challenge's report: the system's success pattern.
-export function celebrateFeel() {
-  Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+// The Challenge's report as it comes, by the landing
+// (landing/celebration.ts): the system's success pattern for a good one,
+// its warning for a hard landing, its error for a crash.
+export function reportFeel(kind: "success" | "warning" | "error") {
+  const { Success, Warning, Error } = Haptics.NotificationFeedbackType;
+  Haptics.notificationAsync(kind === "success" ? Success : kind === "warning" ? Warning : Error).catch(() => {});
 }
 
 // The nose wheel coming down on the runway: lighter than the main gear,

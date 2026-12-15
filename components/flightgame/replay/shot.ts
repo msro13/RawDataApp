@@ -46,6 +46,7 @@ export function frameAt({ frames }: ReplayTrack, t: number): ReplayFrame {
     conf: on("conf"),
     spoilers: on("spoilers"),
     rev: on("rev"),
+    n1: on("n1"),
     wheels: a.wheels,
     raFt: Math.round(on("raFt")),
     kt: Math.round(on("kt")),

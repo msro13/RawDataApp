@@ -10,7 +10,7 @@ import type { ReplayFrame, ReplayTrack } from "../../sim/game/replay";
 import { dragLook, easeLook, endOf, frameAt, LOOK_PITCH_MAX, LOOK_PITCH_MIN, NO_LOOK, orbit, shotAt, startOf, touchdowns } from "../flightgame/replay/shot";
 
 const frame = (t: number, o: Partial<ReplayFrame> = {}): ReplayFrame => ({
-  t, n: t * 70, e: 0, h: Math.max(2.7, 2.9 - t * 3), hdg: 359, pitch: 4, bank: 0, strut: 0, gear: 1, conf: 5, spoilers: 0, rev: 0, wheels: t >= 0, raFt: 0, kt: 130, fpm: -500, ...o,
+  t, n: t * 70, e: 0, h: Math.max(2.7, 2.9 - t * 3), hdg: 359, pitch: 4, bank: 0, strut: 0, gear: 1, conf: 5, spoilers: 0, rev: 0, n1: 0.2, wheels: t >= 0, raFt: 0, kt: 130, fpm: -500, ...o,
 });
 const track = (frames: ReplayFrame[]): ReplayTrack => ({ frames, sinkFpm: 200, crashed: false });
 

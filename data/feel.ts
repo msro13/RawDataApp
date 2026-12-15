@@ -29,4 +29,14 @@ export const FEEL = {
   stars: [40, 75, 90],
   // The cabin applauds a landing from this score (Butter).
   applauseScore: 90,
+  // The report's celebration by the landing (15 Dec 2026, the user: "no
+  // confetti on a hard landing, different animations for different
+  // landings"; components/flightgame/landing/celebration.ts): how many
+  // pieces of confetti a Butter bursts out, how many fall for a Smooth
+  // landing's new best or award, and the glints round the figure.
+  celebration: {
+    burst: 46,
+    rain: 22,
+    glints: { butter: 12, smooth: 8, firm: 5 },
+  },
 } as const;

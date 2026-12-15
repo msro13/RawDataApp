@@ -1,37 +1,51 @@
-// Bakes the user's A321 (assets/airbus-a321-232, a Blender export) into the
-// geometry the landing's replay draws (components/flightgame/outside/three/
-// a321.data.ts). One indexed body, grouped by finish. The new UVs map the
-// livery in a321Paint.ts. The moving gear is made separately in a321Gear.ts.
+// Bakes the user's A321neo (assets/airbus-a321-271nx, a Blender export; 15
+// Dec 2026, in the place of the A321ceo of 11 Dec) into the geometry the
+// landing's replay draws (components/flightgame/outside/three/a321.data.ts,
+// used by a321.ts): one static mesh, the nose gear, the two main legs, the
+// four flaps and the two fans, in the replay's axes, with one small texture.
+// As text in the bundle, not a file: the replay runs in a web view, which
+// cannot fetch one.
 //
-//   node scripts/aircraft/bake.mjs
+//   node scripts/aircraft/bake.mjs   (sips shrinks the texture on a Mac,
+//                                     ImageMagick's convert elsewhere)
 //
 // What it changes in the model:
-//   - the cartoon eyes and the mouth are left out;
-//   - the elevators, the rudder, the ailerons, the flaps, the main legs' side
-//     stays and the right wing's flap fairings came out of Blender sheared,
-//     off their places: the first three are made again in the notches the
-//     fixed surfaces leave for them, the fairings are the left wing's,
-//     mirrored; the flaps, which move, are made in a321.ts;
-//   - the exported wheels place the body relative to the flight model;
-//     the cabin windows are painted into the skin with their frames;
+//   - the cartoon eyes (on the nose, and the hull's "eyes" material) and the
+//     mouth are left out;
+//   - the flaps are parts of their own, each with its hinge (the ends of its
+//     leading edge), so that a321.ts can run them out and down;
+//   - the gear is made again with volume (tyres with round shoulders and
+//     hubs, oleos and their pistons, axles, torque links) at the model's
+//     wheels' places and sizes, where the flight model's wheels are (its
+//     track; the nose wheels' height at rest);
+//   - the fans are parts of their own, with their axes, to turn;
 //   - the nose is joined to the cabin (a step of a few cm between them), and
-//     the normals are smoothed over the seams.
+//     the normals are smoothed over the seams;
+//   - the wing's grey is lighter, as the replay's light leaves its underside
+//     nearly black, and the strokes of paint on the fuselage are gone.
 import { Buffer } from "node:buffer";
-import { readFileSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { crc32, deflateSync } from "node:zlib";
 
-import { LatheGeometry, Matrix3, Matrix4, Quaternion, Vector2, Vector3 } from "three";
+import { Matrix3, Matrix4, Quaternion, Vector3 } from "three";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-const SOURCE = join(root, "assets/airbus-a321-232/source/airbus a321-232.glb");
+const SOURCE = join(root, "assets/airbus-a321-271nx/source/Airbus a321-271nx.glb");
 const OUT = join(root, "components/flightgame/outside/three/a321.data.ts");
 
 const LENGTH_M = 44.51; // the A321's
-// The A320's main wheels in the flight model, m from the centre of gravity.
-const MAIN = { aft: 1.405, below: 2.996 };
+// The A320's wheels in the flight model (its profile's landingGear), m from
+// the centre of gravity: a321.ts's test holds the baked ones to them.
+const MAIN = { aft: 1.405, below: 2.996, halfTrack: 3.795 };
+const NOSE_BELOW = 2.671;
 const CREASE = Math.cos((40 * Math.PI) / 180);
+const TEXTURE_PX = 1024;
 const SCALE = 1000; // positions in mm (int16: up to 32 m)
+const WING_GREY = 168; // sRGB, on the texture; the model's is 134
 
 // ---- The file ----
 
@@ -62,57 +76,64 @@ const named = (name) => {
   if (i < 0) throw new Error(`no part "${name}" in the model`);
   return i;
 };
-const under = (i) => [i, ...(gltf.nodes[i].children ?? []).flatMap(under)];
 
-// Use the original material to tell glass from paint and the intake lips
-// from the cowl. The export's texture has no useful surface detail.
+// A part's triangles in the world: corners { p, n, uv }, its colour (linear).
+const WHITE_UV = [0.5, 0.4]; // a white place on the texture
+const PAINT = [0.86, 0.89, 0.91]; // over the texture's white, which is paper white
 function triangles(i) {
   const m = world(i);
   const normal = new Matrix3().getNormalMatrix(m);
   return gltf.meshes[gltf.nodes[i].mesh].primitives.flatMap((prim) => {
-    const material = gltf.materials[prim.material].name;
+    if (gltf.materials[prim.material].name.startsWith("eyes")) return [];
+    const pbr = gltf.materials[prim.material].pbrMetallicRoughness;
     const pos = accessor(prim.attributes.POSITION).map((v) => new Vector3(...v).applyMatrix4(m));
     const nor = accessor(prim.attributes.NORMAL).map((v) => new Vector3(...v).applyMatrix3(normal).normalize());
+    const uv = accessor(prim.attributes.TEXCOORD_0);
+    const colour = pbr.baseColorTexture ? PAINT : pbr.baseColorFactor.slice(0, 3);
     const index = accessor(prim.indices).flat();
     const tris = [];
     for (let k = 0; k < index.length; k += 3) {
-      tris.push({ material, at: [0, 1, 2].map((c) => ({ p: pos[index[k + c]].clone(), n: nor[index[k + c]].clone() })) });
+      tris.push({ colour, at: [0, 1, 2].map((c) => ({ p: pos[index[k + c]].clone(), n: nor[index[k + c]].clone(), uv: pbr.baseColorTexture ? uv[index[k + c]] : WHITE_UV })) });
     }
     return tris;
   });
 }
-const mirrored = (tris) =>
-  tris.map(({ at }) => ({ at: at.map(({ p, n }) => ({ p: new Vector3(-p.x, p.y, p.z), n: new Vector3(-n.x, n.y, n.z) })) }));
-
 // ---- Into the replay's axes: metres, the nose along −z ----
 
 const spanOf = (tris, axis) => {
   const v = tris.flatMap((t) => t.at.map((c) => c.p[axis]));
   return [Math.min(...v), Math.max(...v)];
 };
-const hull = named("airbus a321");
+const hull = named("airbus a321-271 neo ");
 const hullTris = triangles(hull);
 const [tail, nose] = spanOf(hullTris, "z");
 const size = LENGTH_M / (nose - tail);
 {
-  // Move the nose's last ring onto the cabin's first.
+  // The nose's last ring onto the cabin's first, and one white but for the
+  // APU's exhaust.
   const JOIN = 7.86 / 7.34;
   const near = hullTris.flatMap((t) => t.at).filter((c) => Math.abs(c.p.z - JOIN) < 0.01 && Math.hypot(c.p.x, c.p.y) > 0.28);
   const cabin = near.filter((c) => Math.abs(c.p.z - JOIN) < 0.0007).map((c) => c.p.clone());
+  let joined = 0;
   for (const c of near) {
     const to = cabin.reduce((a, b) => (b.distanceTo(c.p) < a.distanceTo(c.p) ? b : a));
-    if (to.distanceTo(c.p) < 0.02) c.p.copy(to);
+    if (to.distanceTo(c.p) < 0.02) {
+      c.p.copy(to);
+      joined++;
+    }
   }
+  console.log("nose joined at", joined, "corners");
+  for (const t of hullTris) if (t.at.some((c) => c.p.z > -3)) for (const c of t.at) c.uv = WHITE_UV;
 }
-// Original left wheel pair, before changing axes.
-const wheels = ["Cylinder.019", "Cylinder.023"].flatMap((n) => triangles(named(n)));
-const [wheelAft, wheelFwd] = spanOf(wheels, "z");
+const WHEELS = { right: ["Cylinder.024", "Cylinder.027"], left: ["Cylinder.019", "Cylinder.023"], nose: ["Cylinder.018", "Cylinder.020"] };
+const wheelTris = (side) => WHEELS[side].flatMap((n) => triangles(named(n)));
+const [wheelAft, wheelFwd] = spanOf(wheelTris("left"), "z");
 const axle = (wheelAft + wheelFwd) / 2;
-const ground = spanOf(wheels, "y")[0];
-const place = (tris) => {
+const ground = spanOf(wheelTris("left"), "y")[0];
+const place = (tris, dx = 0, dy = 0) => {
   for (const { at } of tris) {
     for (const c of at) {
-      c.p.set(-c.p.x * size, (c.p.y - ground) * size - MAIN.below, -(c.p.z - axle) * size + MAIN.aft);
+      c.p.set(-c.p.x * size + dx, (c.p.y - ground) * size - MAIN.below + dy, -(c.p.z - axle) * size + MAIN.aft);
       c.n.set(-c.n.x, c.n.y, -c.n.z);
     }
   }
@@ -120,144 +141,183 @@ const place = (tris) => {
 };
 const part = (...names) => place(names.flatMap((n) => triangles(named(n))));
 
-// ---- The surfaces made again ----
+// ---- The parts ----
 
-// A wedge between two sections: at each its hinge (upper and lower corner)
-// and its trailing edge.
-const plain = (pts) => {
+const ENGINES = [
+  ["green thing", "reverse thrust", "reverse thing.", "engine thing 1", "inner engine thing 1", "fin.", "fin 2.", "pylon 2"],
+  ["green thing 2", "reverse thrust 2", "reverse thing", "engine thing 2", "inner engine thingy 2", "fin", "fin 2", "pylon"],
+].flat();
+// The nacelles' skin one white, for the livery's paint (the texture's greys
+// streak it).
+const nacelles = ["engine 1", "engine 2"].flatMap((n) => triangles(named(n)));
+for (const t of nacelles) if (t.colour === PAINT) for (const c of t.at) c.uv = WHITE_UV;
+const FAIRINGS = ["e 1", "e 2", "e 3", "e 4", "e 5", "e6", "e7", "e8", "e9", "e 10", " e 11", "e12"];
+const body = [
+  ...place(hullTris),
+  ...part("gear and fuel tank bay", "Cube.033", "Cube.034", "window"),
+  // The tail: the stabilisers, the elevators (Cube.002 and .005), the fin
+  // and the rudder (Cube.001).
+  ...part("horozontal stablizer", "horozontal stabilizer 2", "Cube.002", "Cube.005", "vertical stabilizer", "Cube.001"),
+  ...part("wing 1", "wing 2", "aileron 1", "aileron 2", ...FAIRINGS, ...ENGINES),
+  ...place(nacelles),
+];
+// ---- The gear made again, with volume ----
+
+// The model's wheels are plain cylinders on thin poles: here tyres with
+// round shoulders, recessed hubs, oleo struts with their chromed pistons,
+// axles and torque links, at the model's wheels' places and sizes.
+const RUBBER = [0.022, 0.022, 0.025]; // linear
+const HUB = [0.38, 0.39, 0.41];
+const STRUT = [0.6, 0.61, 0.62];
+const CHROME = [0.78, 0.8, 0.83];
+const solid = (colour, pts) => {
   const n = new Vector3().subVectors(pts[1], pts[0]).cross(new Vector3().subVectors(pts[2], pts[0])).normalize();
-  return { at: pts.map((p) => ({ p: p.clone(), n: n.clone() })) };
+  return { colour, at: pts.map((p) => ({ p: p.clone(), n: n.clone(), uv: WHITE_UV })) };
 };
-function wedge([u0, l0, t0], [u1, l1, t1]) {
-  const middle = [u0, l0, t0, u1, l1, t1].reduce((s, p) => s.add(p), new Vector3()).multiplyScalar(1 / 6);
-  const quads = [[u0, u1, t1, t0], [l0, l1, t1, t0], [u0, u1, l1, l0]].flatMap(([a, b, c, d]) => [[a, b, c], [a, c, d]]);
-  return [...quads, [u0, l0, t0], [u1, l1, t1]].map(plain).map((t) => {
-    // Facing out.
-    if (t.at[0].n.dot(new Vector3().subVectors(t.at[0].p, middle)) < 0) t.at.forEach((c) => c.n.negate());
-    return t;
-  });
-}
-// A corner of the model's, as read off its meshes: at 7.34 m to its unit, x
-// left, y up, z ahead.
-const at = (x, y, z) => place([{ at: [{ p: new Vector3(x, y, z).divideScalar(7.34), n: new Vector3() }] }])[0].at[0].p;
-const both = (make) => [1, -1].flatMap(make);
-const surfaces = {
-  // The elevators.
-  elevators: both((s) => wedge([at(s * 1.34, 1.31, -28.02), at(s * 1.35, 1.11, -28.02), at(s * 1.32, 1.2, -28.86)], [at(s * 5.74, 1.52, -29.09), at(s * 5.74, 1.43, -29.13), at(s * 5.72, 1.47, -29.67)])),
-  // The rudder, between its sides.
-  rudder: wedge([at(0.12, 2.2, -27.38), at(-0.11, 2.2, -27.37), at(0, 2.2, -28.89)], [at(0.06, 7.34, -29.06), at(-0.05, 7.34, -28.99), at(0, 7.34, -30.03)]),
-  // The ailerons, up.
-  ailerons: both((s) => wedge([at(s * 12.84, 0.33, -12.27), at(s * 12.83, -0.02, -12.27), at(s * 12.83, 0.15, -12.76)], [at(s * 16.22, 0.57, -13.45), at(s * 16.22, 0.35, -13.45), at(s * 16.2, 0.5, -13.87)])),
-};
-
-// ---- Finishes and UVs ----
-
-// In metres, [left, top, width, height]. The fuselage's two sides occupy
-// separate halves of one map so that its lettering reads on both sides.
-const layout = {
-  fuselage: [-22, 4.25, 46, 5.75],
-  fin: [14, 9.5, 9, 7.5],
-  nacelle: [-5, 0.75, 5.5, 2.75],
-  wing: [0, 3, 19, 11],
-};
-const parts = {};
-function add(surface, tris) {
-  (parts[surface] ??= []).push(...tris);
-}
-// The radome has only a few rings. Split long edges once along the
-// curve given by the endpoint tangents, so a glint follows a round nose.
-function roundNose(t) {
-  if (t.at.every(({ p }) => p.z > -20.7)) return [t];
-  const midpoint = (a, b) => {
-    const p = a.p.clone().lerp(b.p, 0.5);
-    const d = b.p.clone().sub(a.p);
-    if (Math.abs(d.z) > 0.2) {
-      p.addScaledVector(a.n, -d.dot(a.n) / 8).addScaledVector(b.n, d.dot(b.n) / 8);
-    }
-    return { p, n: a.n.clone().add(b.n).normalize() };
+// A surface turned round an axis (a unit vector) through c: its profile's
+// points [r, a], r from the axis and a along it.
+function lathe(c, axis, profile, colour, sides = 28) {
+  const e1 = new Vector3().crossVectors(axis, Math.abs(axis.y) < 0.9 ? new Vector3(0, 1, 0) : new Vector3(1, 0, 0)).normalize();
+  const e2 = new Vector3().crossVectors(axis, e1);
+  const at = (r, a, k) => {
+    const t = (2 * Math.PI * k) / sides + Math.PI / sides;
+    return c.clone().addScaledVector(axis, a).addScaledVector(e1, r * Math.cos(t)).addScaledVector(e2, r * Math.sin(t));
   };
-  const [a, b, c] = t.at;
-  const u = midpoint(a, b);
-  const v = midpoint(b, c);
-  const w = midpoint(c, a);
-  return [[a, u, w], [u, b, v], [v, c, w], [u, v, w]].map((at) => ({ material: t.material, at }));
-}
-for (const t of place(hullTris).flatMap(roundNose)) {
-  const exhaust = t.at.every(({ p }) => p.z > 22.8);
-  // The front and side cockpit panes have different material names.
-  const glass = t.material === "cockpit glass" || t.material === "eyes (togglable)";
-  add(exhaust ? "duct" : glass ? "glass" : "fuselage", [t]);
-}
-add("fuselage", part("gear and fuel tank bay", "Cube.033", "Cube.034", "front gear main doors 1", "front gear main doors 2"));
-add("fin", [...part("vertical stabilizer"), ...surfaces.rudder]);
-add("wing", [...part("wing 1", "wing 2"), ...surfaces.ailerons]);
-const fairings = part("e7", "e8", "e9", "e 10", " e 11", "e12");
-add("panel", [...part("horozontal stablizer", "horozontal stabilizer 2"), ...surfaces.elevators, ...fairings, ...mirrored(fairings)]);
-
-// Aerials along the crown. The wedge runs from the foot to the tip.
-for (const z of [-15.7, -7.1, 8.9]) {
-  const section = (y, a, b) => [new Vector3(0.03, y, a), new Vector3(-0.03, y, a), new Vector3(0, y, b)];
-  add("fuselage", wedge(section(3.46, z, z + 0.45), section(3.87, z + 0.26, z + 0.4)));
-}
-
-// The export's lip is a single thin edge. Roll it back into the intake,
-// matching the cowl's 32-sided elliptical section at z = -4.55 m. The
-// dark lining ends in a disc just behind the fan, closing the see-through
-// gaps between blades.
-function intake(x, surface, profile) {
-  const g = new LatheGeometry(profile.map(([r, z]) => new Vector2(r, z)), 32);
-  g.rotateX(Math.PI / 2).scale(1, 1.032, 1).translate(x, -0.605, 0);
-  const at = Array.from(g.index.array, (i) => ({
-    p: new Vector3().fromBufferAttribute(g.attributes.position, i),
-    n: new Vector3().fromBufferAttribute(g.attributes.normal, i).normalize(),
-  }));
-  for (let i = 0; i < at.length; i += 3) add(surface, [{ at: at.slice(i, i + 3) }]);
-}
-for (const [pylon, x] of [["pylon", -5.895], ["pylon 2", 5.85]]) {
-  intake(x, "lip", [[0.913, -4.54], [0.906, -4.65], [0.916, -4.714], [0.94, -4.744],
-    [0.969, -4.742], [0.994, -4.708], [1.013, -4.633], [1.024, -4.55]]);
-  intake(x, "duct", [[0, -3.6], [1.012, -3.6], [1.008, -3.84], [0.913, -4.54]]);
-  for (const i of under(named(pylon))) {
-    const name = gltf.nodes[i].name;
-    for (const t of place(triangles(i))) {
-      if (name === pylon || name.startsWith("fin")) add("panel", [t]);
-      else if (name.startsWith("Cube") || name.startsWith("Cone")) {
-        const spiral = t.material === "Material.009" || t.material === "Material.2167";
-        add(spiral ? "panel" : "fan", [t]);
-      } else if (t.material.startsWith("airbus a321")) add("nacelle", [t]);
-      else if (t.material.startsWith("engine cowling")) {
-        if (t.at[0].p.z > -4) add("exhaust", [t]); // skip the old intake lip
-      } else add("duct", [t]);
+  const tris = [];
+  for (let i = 0; i + 1 < profile.length; i++) {
+    const [[r0, a0], [r1, a1]] = [profile[i], profile[i + 1]];
+    for (let k = 0; k < sides; k++) {
+      const q = [at(r0, a0, k), at(r0, a0, k + 1), at(r1, a1, k + 1), at(r1, a1, k)];
+      if (r0 > 0) tris.push(solid(colour, [q[0], q[1], q[2]]));
+      if (r1 > 0) tris.push(solid(colour, [q[0], q[2], q[3]]));
     }
   }
+  return tris;
 }
+const X = new Vector3(1, 0, 0);
+// A round tube of radius r from a to b.
+const tube = (a, b, r, colour, sides = 8) => lathe(a, b.clone().sub(a).normalize(), [[0, 0], [r, 0], [r, a.distanceTo(b)], [0, a.distanceTo(b)]], colour, sides);
+// A wheel as big as the model's (its box: the axle along x).
+function wheel(tris) {
+  const [[x0, x1], [y0, y1], [z0, z1]] = ["x", "y", "z"].map((a) => spanOf(tris, a));
+  const c = new Vector3((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+  const R = (y1 - y0) / 2;
+  const W = x1 - x0;
+  const rim = 0.6 * R;
+  // The tread with its two grooves, the shoulders rounded down to the bead.
+  const grooves = [-0.12, 0.12].flatMap((g) => [[R, (g - 0.02) * W], [0.975 * R, g * W], [R, (g + 0.02) * W]]);
+  const tyre = [[rim, -W / 2], [0.84 * R, -W / 2], [0.95 * R, -0.44 * W], [R, -0.3 * W], ...grooves, [R, 0.3 * W], [0.95 * R, 0.44 * W], [0.84 * R, W / 2], [rim, W / 2]];
+  const hub = (s) => [[rim, (s * W) / 2], [0.96 * rim, s * 0.44 * W], [0.9 * rim, s * 0.3 * W], [0.5 * R, s * 0.3 * W], [0.46 * R, s * 0.37 * W], [0.3 * R, s * 0.37 * W], [0.15 * R, s * 0.44 * W], [0, s * 0.44 * W]];
+  // The wheel nuts round the hub's face (the side seen, outboard: gearLeg).
+  const nuts = (side) =>
+    Array.from({ length: 8 }, (_, k) => {
+      const t = (2 * Math.PI * k) / 8;
+      const at = c.clone().add(new Vector3(side * 0.37 * W, 0.38 * R * Math.cos(t), 0.38 * R * Math.sin(t)));
+      return lathe(at, X.clone().multiplyScalar(side), [[0.045 * R, 0], [0.045 * R, 0.05 * W], [0, 0.05 * W]], CHROME, 6);
+    }).flat();
+  // The hub's face seen is recessed and stepped, the inboard one plain.
+  const inboard = (s) => [[rim, (s * W) / 2], [0.9 * rim, s * 0.4 * W], [0, s * 0.4 * W]];
+  return { c, R, tris: (side) => [...lathe(c, X, tyre, RUBBER, 24), ...lathe(c, X, hub(side), HUB, 16), ...lathe(c, X, inboard(-side), HUB, 16), ...nuts(side)] };
+}
+// A leg: the oleo from its top down to the axle between its two wheels, r
+// the oleo's radius, and the torque link's scissors ahead of the piston.
+function gearLeg(wheels, top, r) {
+  const [a, b] = wheels.map((w) => w.c);
+  const axle = a.clone().add(b).multiplyScalar(0.5);
+  const up = new Vector3(0, 1, 0);
+  const sleeve = 0.55 * (r / 0.15) + 0.2;
+  const at = (dy, dz = 0) => axle.clone().add(new Vector3(0, dy, dz));
+  return [
+    ...wheels.flatMap((w) => w.tris(Math.sign(w.c.x - axle.x))),
+    ...lathe(axle, X, [[0, -a.distanceTo(b) / 2], [0.45 * r, -a.distanceTo(b) / 2], [0.45 * r, a.distanceTo(b) / 2], [0, a.distanceTo(b) / 2]], HUB, 12),
+    ...lathe(axle, up, [[0, -0.6 * r], [0.75 * r, -0.6 * r], [0.75 * r, sleeve], [r, sleeve], [r, top - axle.y], [0, top - axle.y]], STRUT, 12),
+    ...lathe(axle, up, [[0.66 * r, 0.4 * r], [0.66 * r, sleeve + 0.05]], CHROME, 12),
+    ...tube(at(sleeve - 0.05, -0.8 * r), at((sleeve + 0.2) / 2, -2.2 * r), 0.22 * r, STRUT),
+    ...tube(at((sleeve + 0.2) / 2, -2.2 * r), at(0.2, -0.9 * r), 0.22 * r, STRUT),
+    ...lathe(at((sleeve + 0.2) / 2, -2.2 * r), X, [[0, -0.3 * r], [0.3 * r, -0.3 * r], [0.3 * r, 0.3 * r], [0, 0.3 * r]], CHROME, 8),
+  ];
+}
+// Each main leg (its side stay too) out to the flight model's track; the
+// nose's wheels where its own touch, which is higher than the main ones with
+// their legs extended.
+const leg = (strut, stay, side, s) => {
+  const [a, b] = spanOf(place(wheelTris(side)), "x");
+  const dx = s * MAIN.halfTrack - (a + b) / 2;
+  const top = spanOf(part(strut), "y")[1];
+  const tris = [...part(stay), ...gearLeg(WHEELS[side].map((n) => wheel(part(n))), top, 0.15)];
+  for (const t of tris) for (const c of t.at) c.p.x += dx;
+  return tris;
+};
+// The nose leg's drag brace runs forward from its middle to the bay's front
+// edge, where the model's leg does.
+const noseWheels = WHEELS.nose.map((n) => wheel(part(n)));
+const [noseTop, noseFront] = [spanOf(part("gear 1"), "y")[1], spanOf(part("gear 1"), "z")[0]];
+const noseAxle = noseWheels[0].c.clone().add(noseWheels[1].c).multiplyScalar(0.5);
+const noseBrace = (y) => new Vector3(noseAxle.x, y, noseFront);
+const noseGear = [
+  ...part("front gear doors", "front gear doors 2", "front gear main doors 1", "front gear main doors 2"),
+  ...gearLeg(noseWheels, noseTop, 0.1),
+  ...[-0.06, 0.06].flatMap((dx) => tube(new Vector3(noseAxle.x + dx, (noseAxle.y + noseTop) / 2, noseAxle.z), noseBrace(noseTop).add(new Vector3(dx, 0, 0)), 0.04, STRUT)),
+];
+const noseUp = -NOSE_BELOW - spanOf(noseGear, "y")[0];
+for (const t of noseGear) for (const c of t.at) c.p.y += noseUp;
 
-function project(surface, p, right) {
-  if (!layout[surface]) return [0, 0];
-  const [left, top, width, height] = layout[surface];
-  const [x, y] = surface === "wing" ? [Math.abs(p.x), -p.z] : [p.z, p.y];
-  const v = (top - y) / height;
-  return [(x - left) / width, surface === "fuselage" ? (v + Number(right)) / 2 : v];
+// The fans, which turn (a321.ts): each round its own axis, along z.
+const fanOf = (name) => {
+  const tris = part(name);
+  const [[x0, x1], [y0, y1]] = ["x", "y"].map((a) => spanOf(tris, a));
+  return { tris, axis: [(x0 + x1) / 2, (y0 + y1) / 2].map((v) => Math.round(v * 1000) / 1000) };
+};
+const fans = { fanLeft: fanOf("engine fan 2"), fanRight: fanOf("engine fan\\") };
+
+// The flaps, each hinged along its leading edge: the middle of its depth at
+// its inboard end and at its outboard one (m, the replay's axes).
+const flap = (name) => {
+  const tris = part(name);
+  const corners = tris.flatMap((t) => t.at.map((c) => c.p));
+  const ends = spanOf(tris, "x").map((x) => corners.filter((p) => Math.abs(p.x - x) < 0.15));
+  const hinge = ends.flatMap((end) => {
+    const front = Math.min(...end.map((p) => p.z));
+    const edge = end.filter((p) => p.z < front + 0.05);
+    const y = edge.reduce((s, p) => s + p.y, 0) / edge.length;
+    return [edge[0].x, y, front].map((v) => Math.round(v * 1000) / 1000);
+  });
+  return { tris, hinge };
+};
+const flaps = { flapLeftInner: flap("flaps 1"), flapLeftOuter: flap("flaps 2"), flapRightInner: flap("flaps 1 2"), flapRightOuter: flap("flaps 2 2") };
+
+const parts = {
+  body,
+  noseGear,
+  mainLeft: leg("geaqr 2", "Cylinder.022", "left", -1),
+  mainRight: leg("gear 3", "Cylinder.025", "right", 1),
+  ...Object.fromEntries(Object.entries(flaps).map(([k, f]) => [k, f.tris])),
+  ...Object.fromEntries(Object.entries(fans).map(([k, f]) => [k, f.tris])),
+};
+// What a321.ts's livery and reversers are measured from: each nacelle (its
+// axis, radius, intake's lip and exhaust), in the replay's axes. The model's
+// left side stands 9 cm further out than its right.
+for (const n of ["engine 2", "engine 1"]) {
+  const nacelle = part(n);
+  const [[x0, x1], [y0, y1], [z0, z1]] = ["x", "y", "z"].map((a) => spanOf(nacelle, a));
+  console.log(n, "axis", ((x0 + x1) / 2).toFixed(3), ((y0 + y1) / 2).toFixed(3), "r", ((x1 - x0) / 2).toFixed(2), "z", z0.toFixed(2), "to", z1.toFixed(2));
 }
+console.log("flap hinges", JSON.stringify(Object.fromEntries(Object.entries(flaps).map(([k, f]) => [k, f.hinge]))));
 
 // ---- Smoothed, indexed and packed ----
 
 const keyOf = (p) => `${Math.round(p.x * 200)},${Math.round(p.y * 200)},${Math.round(p.z * 200)}`;
-function pack(parts) {
-  const tris = Object.entries(parts).flatMap(([surface, ts]) => ts.map((t) => ({ ...t, surface })));
+function pack(tris) {
   const whole = tris.filter(({ at: [a, b, c] }) => new Vector3().subVectors(b.p, a.p).cross(new Vector3().subVectors(c.p, a.p)).length() > 1e-7);
   const meeting = new Map();
   for (const { at } of whole) for (const c of at) (meeting.get(keyOf(c.p)) ?? meeting.set(keyOf(c.p), []).get(keyOf(c.p))).push(c.n);
   const pos = [];
   const nor = [];
   const uvs = [];
-  const groups = [];
+  const col = [];
   const index = [];
   const seen = new Map();
-  for (const { surface, at } of whole) {
-    if (groups.at(-1)?.surface !== surface) groups.push({ surface, count: 0 });
-    groups.at(-1).count += 3;
-    const right = at[0].p.x + at[1].p.x + at[2].p.x > 0;
+  for (const { colour, at } of whole) {
     // Wound to face the way its normals do (the model's are mixed).
     const face = new Vector3().subVectors(at[1].p, at[0].p).cross(new Vector3().subVectors(at[2].p, at[0].p));
     const out = new Vector3().add(at[0].n).add(at[1].n).add(at[2].n);
@@ -268,7 +328,8 @@ function pack(parts) {
       const v = [
         ...[c.p.x, c.p.y, c.p.z].map((q) => Math.round(q * SCALE)),
         ...[n.x, n.y, n.z].map((q) => Math.round(q * 127)),
-        ...project(surface, c.p, right).map((q) => Math.round(Math.min(1, Math.max(0, q)) * 65535)),
+        ...c.uv.map((q) => Math.round(Math.min(1, Math.max(0, q)) * 65535)),
+        ...colour.map((q) => Math.round(q * 255)),
       ];
       const key = v.join();
       if (!seen.has(key)) {
@@ -276,29 +337,83 @@ function pack(parts) {
         pos.push(...v.slice(0, 3));
         nor.push(...v.slice(3, 6));
         uvs.push(...v.slice(6, 8));
+        col.push(...v.slice(8, 11));
       }
       index.push(seen.get(key));
     }
   }
   if (seen.size > 65535) throw new Error("too many corners for a 16-bit index");
   const b64 = (a) => Buffer.from(a.buffer).toString("base64");
-  return { corners: seen.size, triangles: index.length / 3, pos: b64(Int16Array.from(pos)), nor: b64(Int8Array.from(nor)), uv: b64(Uint16Array.from(uvs)), groups, index: b64(Uint16Array.from(index)) };
+  return { corners: seen.size, triangles: index.length / 3, pos: b64(Int16Array.from(pos)), nor: b64(Int8Array.from(nor)), uv: b64(Uint16Array.from(uvs)), col: b64(Uint8Array.from(col)), index: b64(Uint16Array.from(index)) };
 }
 
-const { corners, triangles: count, ...body } = pack(parts);
+const packed = Object.fromEntries(Object.entries(parts).map(([k, t]) => [k, pack(t)]));
+
+// A BMP as a PNG in greys (nothing the model uses has a colour), the wing's
+// corner of it lighter.
+function greyPng(bmp) {
+  const from = bmp.readUInt32LE(10);
+  const w = bmp.readInt32LE(18);
+  const h = bmp.readInt32LE(22); // upwards when positive
+  const px = bmp.readUInt16LE(28) / 8;
+  const row = Math.ceil((w * px) / 4) * 4;
+  const rows = Buffer.alloc((w + 1) * Math.abs(h));
+  for (let y = 0; y < Math.abs(h); y++) {
+    const line = from + (h > 0 ? h - 1 - y : y) * row;
+    for (let x = 0; x < w; x++) {
+      const v = bmp[line + x * px + 1];
+      const wing = x / w < 0.42 && y / Math.abs(h) > 0.73;
+      rows[y * (w + 1) + 1 + x] = wing ? Math.round(255 - ((255 - v) * (255 - WING_GREY)) / (255 - 134)) : v > 250 ? 255 : v;
+    }
+  }
+  const chunk = (type, data) => {
+    const body = Buffer.concat([Buffer.from(type), data]);
+    const out = Buffer.alloc(body.length + 8);
+    out.writeUInt32BE(data.length, 0);
+    body.copy(out, 4);
+    out.writeUInt32BE(crc32(body), body.length + 4);
+    return out;
+  };
+  const head = Buffer.alloc(13);
+  head.writeUInt32BE(w, 0);
+  head.writeUInt32BE(Math.abs(h), 4);
+  head[8] = 8; // bits, in greys
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", head), chunk("IDAT", deflateSync(rows, { level: 9 })), chunk("IEND", Buffer.alloc(0))]);
+}
+
+// The texture: the file's own (the JPEG beside it in the user's download is
+// another encoding of it).
+const dir = mkdtempSync(join(tmpdir(), "a321-"));
+const image = gltf.bufferViews[gltf.images[0].bufferView];
+writeFileSync(join(dir, "t.jpg"), bin.subarray(image.byteOffset, image.byteOffset + image.byteLength));
+if (process.platform === "darwin") execFileSync("sips", ["-Z", String(TEXTURE_PX), "-s", "format", "bmp", join(dir, "t.jpg"), "--out", join(dir, "t.bmp")], { stdio: "ignore" });
+else execFileSync("convert", [join(dir, "t.jpg"), "-resize", `${TEXTURE_PX}x${TEXTURE_PX}`, "-type", "TrueColor", `BMP3:${join(dir, "t.bmp")}`], { stdio: "ignore" });
+const texture = greyPng(readFileSync(join(dir, "t.bmp"))).toString("base64");
+rmSync(dir, { recursive: true });
+
 writeFileSync(
   OUT,
-  `// Made by scripts/aircraft/bake.mjs from the user's A321 model
-// (assets/airbus-a321-232). Do not edit: run the script.
+  `// Made by scripts/aircraft/bake.mjs from the user's A321neo model
+// (assets/airbus-a321-271nx). Do not edit: run the script.
 //
-// ${count} triangles, ${corners} corners. Positions (int16, mm from the centre of
-// gravity, x right, y up, z aft), normals (int8), UVs and indices (uint16).
+// Each part: its corners' positions (int16, mm from the centre of gravity;
+// x right, y up, z aft), normals (int8), places on the texture (uint16) and
+// colours (uint8, linear), and its triangles (uint16), in base64.
 
-export const LAYOUT = ${JSON.stringify(layout)} as const;
-export type Surface = ${Object.keys(parts).map((s) => JSON.stringify(s)).join(" | ")};
-export type PackedPart = { pos: string; nor: string; uv: string; groups: { surface: Surface; count: number }[]; index: string };
+export type PackedPart = { pos: string; nor: string; uv: string; col: string; index: string };
 
-export const BODY: PackedPart = ${JSON.stringify(body)};
+${Object.entries(packed)
+  .map(([k, { corners, triangles: n, ...data }]) => `// ${n} triangles, ${corners} corners\nexport const ${k.replace(/[A-Z]/g, (c) => `_${c}`).toUpperCase()}: PackedPart = ${JSON.stringify(data)};`)
+  .join("\n")}
+
+// Each flap's hinge: its leading edge's inboard and outboard ends (m: x, y, z).
+export const FLAP_HINGES: Record<"flapLeftInner" | "flapLeftOuter" | "flapRightInner" | "flapRightOuter", number[]> = ${JSON.stringify(Object.fromEntries(Object.entries(flaps).map(([k, f]) => [k, f.hinge])))};
+
+// Each fan's axis (m: x, y), along z.
+export const FAN_AXES: Record<"fanLeft" | "fanRight", number[]> = ${JSON.stringify(Object.fromEntries(Object.entries(fans).map(([k, f]) => [k, f.axis])))};
+
+export const TEXTURE_PNG = "data:image/png;base64,${texture}";
 `
 );
-console.log(count, "triangles", corners, "corners", Math.round(readFileSync(OUT).length / 1024), "KB");
+for (const [k, p] of Object.entries(packed)) console.log(k, p.triangles, "triangles", p.corners, "corners");
+console.log("texture", Math.round(texture.length / 1024), "KB; file", Math.round(readFileSync(OUT).length / 1024), "KB; scale", size.toFixed(3));

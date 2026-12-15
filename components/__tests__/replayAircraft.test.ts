@@ -5,68 +5,53 @@
 //
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { Box3, Texture } from "three";
+
+import { Box3, Vector3 } from "three";
 
 import { A320CEO_CFM56 } from "../../sim/aircraft/profiles/a320ceo-cfm56";
 import type { ReplayFrame } from "../../sim/game/replay";
-import { NOSE_Z, TAIL_Z, unpack } from "../flightgame/outside/three/a321";
-import { BODY, LAYOUT } from "../flightgame/outside/three/a321.data";
-import { ReplayGear } from "../flightgame/outside/three/a321Gear";
+import { fanSpin, NOSE_Z, TAIL_Z, unpack } from "../flightgame/outside/three/a321";
+import {
+  BODY,
+  FAN_AXES,
+  FAN_LEFT,
+  FAN_RIGHT,
+  FLAP_HINGES,
+  FLAP_LEFT_INNER,
+  FLAP_LEFT_OUTER,
+  FLAP_RIGHT_INNER,
+  FLAP_RIGHT_OUTER,
+  MAIN_LEFT,
+  MAIN_RIGHT,
+  NOSE_GEAR,
+} from "../flightgame/outside/three/a321.data";
 
-const { main, nose, strut } = A320CEO_CFM56.landingGear!;
+const { main, nose } = A320CEO_CFM56.landingGear!;
 const near = (a: number, b: number, by: number, what: string) => assert.ok(Math.abs(a - b) <= by, `${what}: ${a}, not ${b}`);
-const frame = (t: number): ReplayFrame => ({
-  t, n: 68 * t, e: 0, h: t >= 2 ? nose.belowM : 3.1, hdg: 0, pitch: t >= 2 ? 0 : 4, bank: 0,
-  strut: t > 0 ? strut.staticM : 0, gear: 1, conf: 5, spoilers: 0, rev: 0, wheels: t >= 0, raFt: 0, kt: 130, fpm: 0,
-});
-const gear = new ReplayGear(new Texture(), { frames: [-1, 0, 1, 2, 3].map(frame), sinkFpm: 200, crashed: false });
+const boxOf = (part: typeof BODY, below = Infinity) => {
+  const p = unpack(part).getAttribute("position");
+  const box = new Box3();
+  for (let i = 0; i < p.count; i++) if (p.getY(i) < below) box.expandByPoint(new Vector3(p.getX(i), p.getY(i), p.getZ(i)));
+  return box;
+};
 
 describe("the replay's aircraft", () => {
-  it("stands on the flight model's wheels, with both tyres on each main at the right track", () => {
-    gear.set(frame(-1));
-    gear.object.updateMatrixWorld();
-    for (const [i, { rubber }] of gear.mains.entries()) {
-      const { min, max } = new Box3().setFromObject(rubber, true);
+  it("has its main wheels where the flight model's touch, the legs extended", () => {
+    for (const [s, part] of [[-1, MAIN_LEFT], [1, MAIN_RIGHT]] as const) {
+      // The wheels: what is lower than their axle's height over the ground.
+      const { min, max } = boxOf(part, -main.belowM + 0.6);
       near(min.y, -main.belowM, 0.01, "their foot");
       near((min.z + max.z) / 2, main.aftM, 0.02, "their axle");
-      near((min.x + max.x) / 2, (i ? 1 : -1) * main.halfTrackM, 0.02, "their track");
-      assert.ok(max.x - min.x > 0.7);
-    }
-    near(new Box3().setFromObject(gear.nose.rubber, true).min.y, -nose.belowM, 0.01, "nose gear");
-  });
-
-  it("takes up travel in the tread first and keeps the footprint at the recorded compression", () => {
-    for (const travel of [0, strut.tyreM / 2, strut.tyreM, strut.staticM, strut.strokeM]) {
-      gear.set({ ...frame(1), strut: travel });
-      gear.object.updateMatrixWorld();
-      for (const { axle, rubber, radius } of gear.mains) {
-        const { min, max } = new Box3().setFromObject(rubber, true);
-        near(min.y, -main.belowM + travel, 0.001, "tyre contact");
-        near(max.y - min.y, 2 * radius - Math.min(travel, strut.tyreM), 0.001, "compressed diameter");
-        near(axle.position.y, Math.max(0, travel - strut.tyreM), 0.001, "oleo travel");
-      }
+      near((min.x + max.x) / 2, s * main.halfTrackM, 0.02, "their track");
     }
   });
 
-  it("spins each axle from its own touchdown and rewinds with the replay", () => {
-    gear.set(frame(1));
-    const angle = gear.mains[0].hub.rotation.x;
-    assert.ok(angle < 0);
-    assert.equal(gear.nose.hub.rotation.x, 0);
-    gear.set(frame(3));
-    assert.ok(gear.nose.hub.rotation.x < 0);
-    gear.set(frame(-1));
-    assert.equal(gear.mains[0].hub.rotation.x, 0);
-    gear.set(frame(1));
-    assert.equal(gear.mains[1].hub.rotation.x, angle);
-    gear.set({ ...frame(1), gear: 0 });
-    assert.equal(gear.object.visible, false);
+  it("has its nose wheels at the flight model's height", () => {
+    near(boxOf(NOSE_GEAR).min.y, -nose.belowM, 0.01, "their foot");
   });
 
   it("is the A321's size, its nose ahead, the same on both sides", () => {
-    const body = unpack(BODY);
-    body.computeBoundingBox();
-    const { min, max } = body.boundingBox!;
+    const { min, max } = boxOf(BODY);
     near(min.z, NOSE_Z, 0.1, "the nose");
     near(max.z, TAIL_Z, 0.1, "the tail");
     near(max.x, -min.x, 0.1, "the wingtips");
@@ -74,33 +59,56 @@ describe("the replay's aircraft", () => {
     assert.ok(min.y > -main.belowM + 0.55, "nothing but the wheels near the ground with the legs pushed in");
   });
 
-  it("assigns every triangle to exactly one finish with valid UVs and normals", () => {
-    const g = unpack(BODY);
-    const corners = g.getAttribute("position").count;
-    const normal = g.getAttribute("normal");
-    const uv = g.getAttribute("uv");
-    assert.equal(normal.count, corners);
-    assert.equal(uv.count, corners);
-    for (let i = 0; i < corners; i++) {
-      near(Math.hypot(normal.getX(i), normal.getY(i), normal.getZ(i)), 1, 0.01, "unit normal");
+  it("has its flaps hinged along their leading edges, the same on both sides", () => {
+    const flaps = [
+      [FLAP_LEFT_INNER, FLAP_HINGES.flapLeftInner],
+      [FLAP_LEFT_OUTER, FLAP_HINGES.flapLeftOuter],
+      [FLAP_RIGHT_INNER, FLAP_HINGES.flapRightInner],
+      [FLAP_RIGHT_OUTER, FLAP_HINGES.flapRightOuter],
+    ] as const;
+    for (const [part, [ax, , az, bx, , bz]] of flaps) {
+      const { min, max } = boxOf(part);
+      assert.ok(ax < bx, "the hinge runs left to right");
+      near(ax, min.x, 0.1, "its left end");
+      near(bx, max.x, 0.1, "its right end");
+      near(Math.min(az, bz), min.z, 0.01, "its front");
+      assert.ok(max.z > Math.max(az, bz) + 0.3, `its trailing edge behind the hinge: ${max.z}`);
     }
-    const index = g.getIndex()!;
-    for (let i = 0; i < index.count; i++) assert.ok(index.getX(i) < corners);
-    let end = 0;
-    for (const [i, group] of g.groups.entries()) {
-      assert.equal(group.start, end);
-      assert.equal(group.materialIndex, i);
-      assert.ok(group.count > 0 && group.count % 3 === 0);
-      if (BODY.groups[i].surface in LAYOUT) {
-        for (let j = 0; j < group.count; j++) {
-          const k = index.getX(group.start + j);
-          assert.ok(uv.getX(k) > 0 && uv.getX(k) < 1 && uv.getY(k) > 0 && uv.getY(k) < 1, "paint inside the map");
-        }
-      }
-      end += group.count;
+    for (const [l, r] of [[FLAP_HINGES.flapLeftInner, FLAP_HINGES.flapRightInner], [FLAP_HINGES.flapLeftOuter, FLAP_HINGES.flapRightOuter]]) {
+      near(-l[3], r[0], 0.1, "their inboard ends");
+      near(l[2] + l[5], r[2] + r[5], 0.05, "their depth");
     }
-    assert.equal(end, index.count);
-    assert.deepEqual(BODY.groups.map(({ surface }) => surface).sort(),
-      ["duct", "exhaust", "fan", "fin", "fuselage", "glass", "lip", "nacelle", "panel", "wing"]);
+  });
+
+  it("has its fans round their engines' axes, the same on both sides", () => {
+    for (const [part, [x, y]] of [[FAN_LEFT, FAN_AXES.fanLeft], [FAN_RIGHT, FAN_AXES.fanRight]] as const) {
+      const box = boxOf(part);
+      const c = box.getCenter(new Vector3());
+      near(c.x, x, 0.03, "fan's centre across");
+      near(c.y, y, 0.03, "fan's centre up");
+      near(box.max.x - box.min.x, box.max.y - box.min.y, 0.05, "fan's roundness");
+    }
+    near(FAN_AXES.fanLeft[1], FAN_AXES.fanRight[1], 0.01, "fans' height");
+  });
+
+  it("turns its fans with N1, faster as the engines spool up", () => {
+    const frames = (n1: number) => [0, 1, 2, 3].map((t) => ({ t, n1 }) as ReplayFrame);
+    const idle = fanSpin({ frames: frames(0.2) });
+    const reverse = fanSpin({ frames: frames(0.7) });
+    assert.ok(idle(1) > 0 && idle(2) > idle(1) && idle(2.5) > idle(2), "the fan turns on");
+    assert.ok(reverse(3) > idle(3) * 1.5, "faster at a higher N1");
+    near(idle(2.5) - idle(2), (idle(3) - idle(2)) / 2, 1e-9, "steady between frames");
+    assert.equal(fanSpin({ frames: [] })(1), 0);
+  });
+
+  it("has whole triangles, each corner with its normal", () => {
+    for (const part of [BODY, NOSE_GEAR, MAIN_LEFT, MAIN_RIGHT, FLAP_LEFT_INNER, FLAP_LEFT_OUTER, FLAP_RIGHT_INNER, FLAP_RIGHT_OUTER, FAN_LEFT, FAN_RIGHT]) {
+      const g = unpack(part);
+      const corners = g.getAttribute("position").count;
+      for (const name of ["normal", "uv", "color"]) assert.equal(g.getAttribute(name).count, corners);
+      const index = g.getIndex()!;
+      assert.equal(index.count % 3, 0);
+      for (let i = 0; i < index.count; i++) assert.ok(index.getX(i) < corners);
+    }
   });
 });
