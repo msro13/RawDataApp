@@ -5,6 +5,8 @@
 // button at its top left that stays put (`onClose`), as the interview's.
 // `fill`: the content grows to the page's height, so a child with flex can
 // place things down it (the sign-in sheet's buttons).
+// `scrollRef`: the page's ScrollView, for a page that moves its reader back
+// to the top (the A320 Systems Quiz's next question and its score).
 import React from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -22,14 +24,16 @@ type SheetProps = {
   title: string;
   right?: React.ReactNode;
   fill?: boolean;
+  scrollRef?: React.Ref<React.ComponentRef<typeof ScrollView>>;
   children: React.ReactNode;
 } & ({ modal: true; onClose: () => void } | { modal?: false; onClose?: undefined });
 
-export default function Sheet({ title, right, modal, onClose, fill, children }: SheetProps) {
+export default function Sheet({ title, right, modal, onClose, fill, scrollRef, children }: SheetProps) {
   const insets = useSafeAreaInsets();
   const hydrated = useHydrated(); // the content has icons: see useHydrated
   const page = (
     <ScrollView
+      ref={scrollRef}
       automaticallyAdjustKeyboardInsets
       keyboardDismissMode="interactive"
       keyboardShouldPersistTaps="handled"
