@@ -11,7 +11,7 @@ import { failureHistoryStore } from "@/components/flightgame/failures/historySto
 import { landingHistoryStore } from "@/components/flightgame/landing/historyStore";
 import { LOG_FILTERS, logBest, logCounts, type LogFilter, type LogSources } from "@/components/flightgame/logbook/logbook";
 import { HOME, INK, SPACING } from "@/components/flightgame/theme";
-import { pct } from "@/components/tasksharing/history";
+import { pct, whenText } from "@/components/tasksharing/history";
 import { useHistory } from "@/components/tasksharing/stores";
 import { Card, Row, SectionLabel } from "@/components/tester/Cards";
 import CircleButton from "@/components/tester/CircleButton";
@@ -28,6 +28,9 @@ import { markSeen, seenBadgesStore, unseen } from "@/components/progress/seenSto
 import { hasStats, pilotStats } from "@/components/progress/stats";
 import { currencyLine } from "@/components/progress/streak";
 import { useProgress } from "@/components/progress/useProgress";
+import { scorePct, summarizeResults, summaryLine, weakestSystems } from "@/components/systemsquiz/quiz";
+import { useSystemsResults } from "@/components/systemsquiz/store";
+import { A320_SYSTEMS_QUESTIONS } from "@/data/a320Systems";
 
 const BADGE_COUNT = BADGES.length;
 
@@ -76,6 +79,9 @@ export default function ProfileTab() {
   const landings = landingHistoryStore.use() ?? [];
   const failures = failureHistoryStore.use() ?? [];
   const quizzes = useHistory().filter((r) => r.kind === "quiz");
+  const systemsResults = useSystemsResults();
+  const systems = summarizeResults(systemsResults);
+  const weakest = weakestSystems(systemsResults, A320_SYSTEMS_QUESTIONS);
   const statSrc = { landings, approaches, failures, quizBest: quizzes.length ? Math.max(...quizzes.map(pct)) : null };
   const logSrc: LogSources = { approaches, landings, failures };
   const counts = logCounts(logSrc);
@@ -162,6 +168,44 @@ export default function ProfileTab() {
             />
           );
         })}
+      </Card>
+
+      {/* The A320 Systems Quiz's scores (15 Dec 2026, the user: "his scores
+          will be saved in his profile"): the summary, the systems missed
+          most, the last five quizzes. */}
+      <SectionLabel>A320 Systems Quiz</SectionLabel>
+      {systems ? (
+        <Card style={styles.stats}>
+          <View style={styles.figures}>
+            {[
+              { label: "Best", value: `${systems.bestPct}%` },
+              { label: "Average", value: `${systems.averagePct}%` },
+              { label: systems.count === 1 ? "Quiz" : "Quizzes", value: String(systems.count) },
+            ].map((f) => (
+              <View key={f.label} style={styles.figure} accessible accessibilityLabel={`${f.label} ${f.value}`}>
+                <Text style={styles.figureValue}>{f.value}</Text>
+                <Text style={styles.figureLabel}>{f.label}</Text>
+              </View>
+            ))}
+          </View>
+          {weakest.length ? <Text style={styles.weak}>{`To review: ${weakest.map((w) => w.system).join(", ")}`}</Text> : null}
+        </Card>
+      ) : null}
+      <Card>
+        {systemsResults
+          .slice(-5)
+          .reverse()
+          .map((r, i) => (
+            <Row key={r.id} first={i === 0} icon="fact-check" title={`${r.correct} / ${r.total}`} detail={whenText(r.at)} value={`${scorePct(r)}%`} />
+          ))}
+        <Row
+          first={systemsResults.length === 0}
+          icon="flight"
+          tint={HOME.sky}
+          title={systems ? "Take another quiz" : "Take the quiz"}
+          detail={systems ? undefined : summaryLine(null)}
+          onPress={() => router.push("/systemsquiz")}
+        />
       </Card>
 
       <SectionLabel>{`Badges · ${progress.badges.size} of ${BADGE_COUNT}`}</SectionLabel>
@@ -253,6 +297,11 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     fontVariant: ["tabular-nums"],
     letterSpacing: -0.3,
+  },
+  weak: {
+    color: HOME.text2,
+    fontSize: 14,
+    marginTop: SPACING.lg,
   },
   figureLabel: {
     color: HOME.text2,

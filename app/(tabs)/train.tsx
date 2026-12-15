@@ -11,6 +11,8 @@ import { changeCount } from "@/components/tasksharing/procedures";
 import { useHistory, useProcedures } from "@/components/tasksharing/stores";
 import { Card, Row, SectionLabel } from "@/components/tester/Cards";
 import { Performance } from "@/components/progress/Performance";
+import { summarizeResults, summaryLine } from "@/components/systemsquiz/quiz";
+import { useSystemsResults } from "@/components/systemsquiz/store";
 import Sheet from "@/components/tester/Sheet";
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -21,7 +23,7 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
 // flight phases, called Tasksharing as on Home, with how many changes the
 // tester's airline has made to the default; the memory items, their
 // flashcards and drills), Test yourself (the quiz, the command upgrade
-// interview), then the record of the practice and the quizzes.
+// interview, the A320 Systems Quiz), then the record of the practice and the quizzes.
 export default function TrainTab() {
   const router = useRouter();
   const { phases, overrides } = useProcedures();
@@ -32,6 +34,7 @@ export default function TrainTab() {
   const bestQuiz = quizzes.length ? Math.max(...quizzes.map(pct)) : null;
   const drills = failureHistoryStore.use() ?? [];
   const interviews = interviewStore.use() ?? [];
+  const systems = summarizeResults(useSystemsResults());
   return (
     <Sheet title="Train">
       <Performance practiceOnly />
@@ -69,6 +72,13 @@ export default function TrainTab() {
           title="Quiz"
           detail={bestQuiz === null ? `${QUIZ_LENGTH} questions, the ones you missed first` : `${QUIZ_LENGTH} questions · Best ${bestQuiz}%`}
           onPress={() => router.push("/tasksharing/quiz")}
+        />
+        <Row
+          icon="flight"
+          tint={HOME.sky}
+          title="A320 Systems Quiz"
+          detail={summaryLine(systems)}
+          onPress={() => router.push("/systemsquiz")}
         />
         <Row
           icon="record-voice-over"
