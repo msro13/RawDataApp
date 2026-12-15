@@ -32,6 +32,7 @@ import {
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
+import { AIRPORT_ROAD } from "../countryside";
 import { PAPI_A, RWY_HALF, RWY_LEN, smoothstep, WIDE } from "../scene";
 import { box, coloured, flat, lambert, layer, LAYER, rect, standing, strip, type P } from "./shapes";
 import { rng } from "./textures";
@@ -90,6 +91,9 @@ const ROADS: [P[], number][] = [
   [[[-3800, 1300], [-1950, 1500]], 10],
   [[[-1050, 1500], [2450, 2550]], 10],
   [[[3550, 2600], [4560, 2250]], 10],
+  // From the airport's landside to the towns on the right, past the
+  // approach lights (the Unity windshield's; the countryside's lane joins it).
+  [AIRPORT_ROAD, 9],
 ];
 const CAR_PARK = { a0: 640, a1: 1350, r0: -590, r1: -515 };
 

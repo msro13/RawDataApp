@@ -45,6 +45,8 @@ import { OUTSIDE as C } from "@/components/flightgame/theme";
 import { LIGHTS, RUNWAY_QUADS, RWY_HALF, RWY_LEN, WIDE, type Light } from "../scene";
 import { airbridges, airliners, controlTower, lightPosts, richAirlinerGeometry, signs, TAILS, terminal, type Sign } from "./buildings";
 import { box, flat, lambert, layer, LAYER, rect, repeat, standing, type P } from "./shapes";
+import { inCountryside } from "../countryside";
+import { countryside3d } from "./countryside3d";
 import { builtUp, surroundings, type Windsock } from "./surroundings";
 import {
   apronTexture,
@@ -175,7 +177,7 @@ function airlinerGeometry(): BufferGeometry {
 function woods(): { trees: InstancedMesh[]; floors: P[][] } {
   const r = rng(77);
   const clear = (a: number, rr: number) =>
-    (a > -1700 && a < RWY_LEN + 600 && rr > -700 && rr < 450) || (a < -1700 && a > -9000 && Math.abs(rr) < 300) || builtUp(a, rr);
+    (a > -1700 && a < RWY_LEN + 600 && rr > -700 && rr < 450) || (a < -1700 && a > -9000 && Math.abs(rr) < 300) || builtUp(a, rr) || inCountryside(a, rr);
   const spots: { a: number; r: number; h: number; w: number; conifer: boolean; shade: number }[] = [];
   // A wood clear of everything gets its floor, darker than the fields, so
   // it reads as a wood from the air and not as trees dotted about.
@@ -425,6 +427,8 @@ export function buildAirport(courseRad: number, { generic = true, ends = ["09", 
     holdingSigns: !still,
   });
   group.add(around.group);
+  // The countryside under short final (countryside3d.ts).
+  group.add(countryside3d());
 
   const lights = [...LIGHTS, ...farEndLights(), ...(still ? taxiwayLights() : [])];
   return { group, lights, radar: around.radar, windsock: around.windsock };
