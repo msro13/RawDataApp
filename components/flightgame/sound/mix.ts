@@ -9,7 +9,8 @@
 // Since 15 Dec 2026 (the user: on the phone's speaker it sounded like wind)
 // the engine carries overtones a phone's speaker can play, and it is louder
 // and the airflow quieter: on final, on a phone's speaker, the engine is
-// heard over the wind, which still grows with the speed.
+// heard over the wind, which still grows with the speed. The same evening
+// (the user: "a lower pitch sound") engine.py plays it a quarter lower.
 import { groundSpeed, verticalSpeed } from "@/sim/aircraft/kinematics";
 import type { AircraftProfile } from "@/sim/aircraft/profile";
 import type { AircraftState } from "@/sim/aircraft/state";

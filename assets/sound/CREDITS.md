@@ -16,7 +16,8 @@
 - **Engine** (`engine.wav`): the app owner's own A320 recording, the CFM's low
   hum (`scripts/sound/recordings/a320_cfm_hum.wav`, 7 Dec 2026), its end
   crossfaded into its start by `scripts/sound/engine.py`, which since
-  15 Dec 2026 also adds its overtones, so a phone's speaker plays it. The owner's earlier
+  15 Dec 2026 also plays it a quarter slower (lower) and adds its overtones,
+  so a phone's speaker plays it. The owner's earlier
   recordings are kept: the cabin rumble (`a320_engine_cabin.m4a`, 20 Nov 2026,
   the loop until 7 Dec) and the first (`a320_engine.m4a`, fan whine and hiss),
   which the same script weaves into a loop with `weave`.

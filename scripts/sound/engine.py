@@ -8,6 +8,7 @@
 #   speaker(): a phone's speaker plays little under 200-300 Hz, where all of
 #   the hum is, and the ear hears the overtones of its 143 Hz tone as that
 #   tone (the missing fundamental). Headphones still play the hum itself.
+#   The same day, lowered by lower() (the user: "a lower pitch sound").
 # - scripts/sound/recordings/a320_engine_cabin.m4a (20 Nov 2026, the second,
 #   5 s, the engines' low rumble): the loop until 7 Dec, made the same way.
 # - scripts/sound/recordings/a320_engine.m4a (the first, 1.6 s at approach
@@ -77,13 +78,29 @@ def whole(src):
     return out
 
 
-# The hum's overtones for a phone's speaker: its 60-220 Hz band (the 143 Hz
-# tone and its neighbours) bent by a soft clip and a rectifier, which give
-# its odd and even harmonics, kept between about 230 Hz and 1.6 kHz, and
+# The loop played lower (15 Dec 2026, the user: "a lower pitch sound for the
+# engines"): slowed to PITCH of its speed, its 143 Hz tone at 107 Hz,
+# resampled over the whole loop at once (FFT), so it still loops cleanly.
+PITCH = 0.75
+
+
+def lower(x):
+    m = int(round(len(x) / PITCH))
+    spec = np.fft.rfft(x)
+    out = np.zeros(m // 2 + 1, dtype=complex)
+    k = min(len(spec), len(out))
+    out[:k] = spec[:k]
+    return np.fft.irfft(out, m) * m / len(x)
+
+
+# The hum's overtones for a phone's speaker: its 50-170 Hz band (the 107 Hz
+# tone and its neighbours, once lowered) bent by a soft clip and a rectifier,
+# which give its odd and even harmonics, kept between about 190 and 700 Hz
+# (higher ones made it sound thin and high), and
 # mixed under the hum so that their band holds SPEAKER_SHARE of the power.
 # The filters work on the whole loop at once (FFT, circular), so the loop
 # still runs on from its end into its start.
-SPEAKER_SHARE = 0.35
+SPEAKER_SHARE = 0.4
 
 
 def band_pass(x, lo, hi, slope=2.0):
@@ -93,10 +110,10 @@ def band_pass(x, lo, hi, slope=2.0):
 
 
 def speaker(x):
-    b = band_pass(x, 60, 220, 3)
+    b = band_pass(x, 50, 170, 3)
     b = b / np.sqrt(np.mean(b**2))
     bent = np.tanh(1.5 * b) + 0.6 * (np.abs(b) - np.mean(np.abs(b)))
-    over = band_pass(bent, 230, 1600, 4)
+    over = band_pass(bent, 190, 700, 4)
     p_hum, p_over = np.mean(x**2), np.mean(over**2)
     return x + over * np.sqrt(SPEAKER_SHARE / (1 - SPEAKER_SHARE) * p_hum / p_over)
 
@@ -116,7 +133,7 @@ def write(path, x):
 
 def main():
     mode = sys.argv[4] if len(sys.argv) > 4 else "whole"
-    x = level(speaker((weave if mode == "weave" else whole)(decode(sys.argv[2]))))
+    x = level(speaker(lower((weave if mode == "weave" else whole)(decode(sys.argv[2])))))
     write(f"{sys.argv[3]}/engine.wav", x)
     print(f"engine.wav {len(x) / SR:.2f} s")
 
