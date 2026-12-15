@@ -2,7 +2,8 @@
 // black text on a dark track, as the interview's chips (components/ui/Ink.tsx),
 // equal widths so they stay on one line. The same on every platform since 11
 // Dec 2026 (iOS had SwiftUI's segmented picker, which keeps its own greys).
-// With no value yet (null), none is lit.
+// With no value yet (null), none is lit. Compact: a small pill as wide as its
+// words, to sit on a line of text (Home's aircraft switch).
 import React from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import * as Haptics from "expo-haptics";
@@ -11,9 +12,16 @@ import { INK } from "@/components/flightgame/theme";
 
 import type { ChoiceProps } from "./Choice.types";
 
-export function Segmented<T extends string>({ value, options, label, onChange, labelOf = (v) => v }: ChoiceProps<T>) {
+export function Segmented<T extends string>({
+  value,
+  options,
+  label,
+  onChange,
+  labelOf = (v) => v,
+  compact = false,
+}: ChoiceProps<T> & { compact?: boolean }) {
   return (
-    <View style={styles.track} accessibilityRole="radiogroup" accessibilityLabel={label}>
+    <View style={[styles.track, compact && styles.trackCompact]} accessibilityRole="radiogroup" accessibilityLabel={label}>
       {options.map((o) => {
         const on = o === value;
         return (
@@ -26,9 +34,10 @@ export function Segmented<T extends string>({ value, options, label, onChange, l
             }}
             accessibilityRole="radio"
             accessibilityState={{ checked: on }}
-            style={({ pressed }) => [styles.segment, on ? styles.on : pressed && styles.pressed]}
+            hitSlop={compact ? 6 : undefined}
+            style={({ pressed }) => [styles.segment, compact && styles.segmentCompact, on ? styles.on : pressed && styles.pressed]}
           >
-            <Text style={[styles.text, on && styles.textOn]} numberOfLines={1}>
+            <Text style={[styles.text, compact && styles.textCompact, on && styles.textOn]} numberOfLines={1}>
               {labelOf(o)}
             </Text>
           </Pressable>
@@ -52,6 +61,22 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 20,
+  },
+  trackCompact: {
+    flexShrink: 0,
+    padding: 3,
+    borderRadius: 18,
+  },
+  segmentCompact: {
+    flexGrow: 0,
+    flexShrink: 0,
+    flexBasis: "auto",
+    minHeight: 30,
+    paddingHorizontal: 12,
+    borderRadius: 15,
+  },
+  textCompact: {
+    fontSize: 14,
   },
   pressed: {
     backgroundColor: INK.raisedPressed,
