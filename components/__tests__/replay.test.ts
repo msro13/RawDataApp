@@ -7,8 +7,25 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import type { ReplayFrame, ReplayTrack } from "../../sim/game/replay";
-import { dragLook, easeLook, endOf, frameAt, LOOK_PITCH_MAX, LOOK_PITCH_MIN, NO_LOOK, orbit, shotAt, startOf, touchdowns } from "../flightgame/replay/shot";
+import {
+  dragLook,
+  easeLook,
+  endOf,
+  frameAt,
+  LOOK_PITCH_MAX,
+  LOOK_PITCH_MIN,
+  NEAREST_M,
+  NO_LOOK,
+  orbit,
+  pinchLook,
+  shotAt,
+  startOf,
+  touchdowns,
+  ZOOM_MAX,
+  ZOOM_MIN,
+} from "../flightgame/replay/shot";
 
+const near = (a: number, b: number, tol: number, what: string) => assert.ok(Math.abs(a - b) <= tol, `${what}: ${a}, not ${b}`);
 const frame = (t: number, o: Partial<ReplayFrame> = {}): ReplayFrame => ({
   t, n: t * 70, e: 0, h: Math.max(2.7, 2.9 - t * 3), hdg: 359, pitch: 4, bank: 0, strut: 0, gear: 1, conf: 5, spoilers: 0, rev: 0, n1: 0.2, wheels: t >= 0, raFt: 0, kt: 130, fpm: -500, ...o,
 });
@@ -89,7 +106,7 @@ describe("the pilot's look round the replay", () => {
   it("swings round the aircraft at the same distance, the lens unchanged", () => {
     const s = shotAt(frame(0.3), 0.46);
     for (const yawDeg of [-170, -90, 45, 180]) {
-      const o = orbit(s, { yawDeg, pitchDeg: 0 });
+      const o = orbit(s, { yawDeg, pitchDeg: 0, zoom: 1 });
       assert.ok(Math.abs(at(o) - at(s)) < 1e-6, `the distance at ${yawDeg}°`);
       assert.equal(o.vFovDeg, s.vFovDeg);
       assert.equal(o.lookUp, s.lookUp);
@@ -102,7 +119,7 @@ describe("the pilot's look round the replay", () => {
     for (const t of [-6, 0, 4]) {
       const s = shotAt(frame(t), 852 / 393);
       for (let pitchDeg = LOOK_PITCH_MIN; pitchDeg <= LOOK_PITCH_MAX; pitchDeg += 5) {
-        const o = orbit(s, { yawDeg: 30, pitchDeg });
+        const o = orbit(s, { yawDeg: 30, pitchDeg, zoom: 1 });
         assert.ok(o.up >= 1.5 - 1e-9, `${o.up} m up at ${pitchDeg}° (t ${t})`);
         assert.ok(Math.hypot(o.along, o.right) > 0.1 * at(s), `not straight overhead at ${pitchDeg}°`);
       }
@@ -118,11 +135,48 @@ describe("the pilot's look round the replay", () => {
     assert.ok(Math.abs(dragLook(NO_LOOK, 1000, 0).yawDeg) <= 180);
   });
 
-  it("comes back to the film's shot the short way round", () => {
-    let look = { yawDeg: 350, pitchDeg: 20 };
+  it("comes back to the film's shot the short way round, and to its size", () => {
+    let look = { yawDeg: 350, pitchDeg: 20, zoom: 4 };
     const first = easeLook(look, 0.2);
     assert.ok(first.yawDeg < 0 && first.yawDeg > -10, `${first.yawDeg}° from 350°`);
+    assert.ok(first.zoom < 4 && first.zoom > 1, `zoom ${first.zoom}`);
     for (let i = 0; i < 200; i++) look = easeLook(look, 0.2);
     assert.deepEqual(look, NO_LOOK);
+  });
+
+  // The aircraft's size on the screen, as the lens and the distance give it.
+  const size = (s: { vFovDeg: number } & Parameters<typeof at>[0]) => 1 / (at(s) * Math.tan((s.vFovDeg / 2) * D2R));
+
+  it("zooms with two fingers: the aircraft as many times larger, the camera no nearer than its tail", () => {
+    for (const aspect of [0.46, 852 / 393]) {
+      for (const t of [-6, 0.3, 4]) {
+        const s = shotAt(frame(t), aspect);
+        let nearest = Infinity;
+        for (const zoom of [ZOOM_MIN, 0.8, 1.5, 2, 3, ZOOM_MAX]) {
+          const o = orbit(s, { yawDeg: 0, pitchDeg: 0, zoom });
+          near(size(o) / size(s), zoom, 1e-9, `${zoom}× at ${t} s, aspect ${aspect}`);
+          assert.ok(at(o) >= NEAREST_M - 1e-9, `${at(o)} m from the aircraft at ${zoom}×`);
+          assert.ok(at(o) <= nearest + 1e-9, "nearer, or the lens narrower, as it zooms in");
+          nearest = at(o);
+          // Along the same line: the direction to the aircraft unchanged.
+          near(Math.atan2(o.right, o.along), Math.atan2(s.right, s.along), 1e-9, "the same bearing");
+          assert.ok(o.up >= 1.5 - 1e-9, `${o.up} m up`);
+          assert.ok(zoom <= 1 ? o.vFovDeg === s.vFovDeg : o.vFovDeg <= s.vFovDeg, "the lens narrows only once the camera is in close");
+        }
+      }
+    }
+  });
+
+  it("pinches within its bounds and keeps where it was looking from", () => {
+    const look = dragLook(NO_LOOK, 40, 20);
+    const z = pinchLook(look, 2);
+    assert.equal(z.zoom, 2);
+    assert.equal(z.yawDeg, look.yawDeg);
+    assert.equal(z.pitchDeg, look.pitchDeg);
+    assert.equal(pinchLook(look, 100).zoom, ZOOM_MAX);
+    assert.equal(pinchLook(look, 0.01).zoom, ZOOM_MIN);
+    assert.deepEqual(pinchLook(look, 0), look, "a spread of nothing changes nothing");
+    assert.deepEqual(pinchLook(look, Number.NaN), look);
+    assert.equal(dragLook(z, 10, 0).zoom, 2, "a drag keeps the zoom");
   });
 });

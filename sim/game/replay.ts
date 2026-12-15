@@ -1,12 +1,13 @@
 // The landing's replay (11 Dec 2026, the user: the landing seen from
 // outside, from the debrief): the aircraft recorded 30 times a second, from
-// the moment it passed over the runway's threshold to the report, 8 s after
-// the touchdown (13 Dec 2026, the user: "starts when the plane is over the
-// runway threshold and finishes a few seconds after landing when the banner
-// appears"). In flight it keeps the last REPLAY_LOOKBACK_S and notes the
+// REPLAY_LEAD_S before it passed over the runway's threshold to the report,
+// 8 s after the touchdown (13 Dec 2026, the user: "starts when the plane is
+// over the runway threshold and finishes a few seconds after landing when
+// the banner appears"; 15 Dec 2026, the user: "start the replay 5 seconds
+// earlier"). In flight it keeps the last REPLAY_LOOKBACK_S and notes the
 // threshold's crossing; at the first touchdown (or a crash) it keeps what
-// followed the crossing, or the last REPLAY_SHORT_S of a landing short of
-// the threshold; then REPLAY_AFTER_S more, and no further. Its figures are
+// followed the film's start, or the last REPLAY_SHORT_S of a landing short
+// of the threshold; then REPLAY_AFTER_S more, and no further. Its figures are
 // what a 3D model needs to stand in the aircraft's place
 // (components/flightgame/replay).
 //
@@ -21,8 +22,9 @@ import { tasToCas } from "../world/atmosphere";
 import { groundElevAt, runwayFrame, type RunwayILS } from "../world/ils";
 import { REPORT_AFTER_S } from "./landing";
 
-export const REPLAY_LOOKBACK_S = 15; // the longest float kept, the threshold to the touchdown
-export const REPLAY_SHORT_S = 3; // a touchdown short of the threshold: the seconds before it
+export const REPLAY_LEAD_S = 5; // the film's start before the threshold
+export const REPLAY_LOOKBACK_S = 15 + REPLAY_LEAD_S; // the longest float kept (15 s from the threshold to the touchdown), and the lead
+export const REPLAY_SHORT_S = 3 + REPLAY_LEAD_S; // a touchdown short of the threshold: the seconds before it
 export const REPLAY_AFTER_S = REPORT_AFTER_S; // to the report: the roll, the spoilers and the reversers
 const EVERY_S = 1 / 30;
 
@@ -58,10 +60,11 @@ export type ReplayRecord = {
 };
 export const REPLAY_INIT: ReplayRecord = { t: 0, sampledT: -Infinity, frames: [], thrT: null, td: null };
 
-// Where the film starts: over the threshold, at most REPLAY_LOOKBACK_S
-// before the touchdown; REPLAY_SHORT_S before a touchdown short of it.
+// Where the film starts: REPLAY_LEAD_S before the aircraft was over the
+// threshold, at most REPLAY_LOOKBACK_S before the touchdown; REPLAY_SHORT_S
+// before a touchdown short of it.
 export function replayStartT(tdT: number, thrT: number | null): number {
-  return thrT === null ? tdT - REPLAY_SHORT_S : Math.max(thrT, tdT - REPLAY_LOOKBACK_S);
+  return thrT === null ? tdT - REPLAY_SHORT_S : Math.max(thrT - REPLAY_LEAD_S, tdT - REPLAY_LOOKBACK_S);
 }
 
 const round = (v: number, k: number) => Math.round(v * k) / k;

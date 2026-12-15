@@ -208,6 +208,14 @@ export class Replay3D {
     return f;
   }
 
+  // Draws the touchdown's moment once, unseen behind the loading screen:
+  // the aircraft, its shadows and the tyres' smoke have their shaders made
+  // before the film starts, not as it plays.
+  warmUp() {
+    const t = Math.min(0.3, this.track.frames[this.track.frames.length - 1].t);
+    this.render(Math.max(startOf(this.track), t));
+  }
+
   dispose() {
     this.view.dispose();
   }

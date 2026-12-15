@@ -16,6 +16,7 @@ import { REPORT_AFTER_S } from "../landing";
 import {
   REPLAY_AFTER_S,
   REPLAY_INIT,
+  REPLAY_LEAD_S,
   REPLAY_LOOKBACK_S,
   REPLAY_SHORT_S,
   replayStartT,
@@ -63,12 +64,18 @@ describe("the landing's replay", () => {
     thrT = record.thrT === null || !record.td ? null : record.thrT - record.td.t;
   });
 
-  it("runs from over the threshold to the report, the touchdown at 0, at 30 frames a second", () => {
+  it("runs from REPLAY_LEAD_S before the threshold to the report, the touchdown at 0, at 30 frames a second", () => {
     const { frames } = track;
     assert.ok(thrT !== null && thrT < -1, `crossed the threshold at ${thrT} s`);
-    assert.ok(Math.abs(frames[0].t - thrT) < 0.002, `the first frame is the crossing's: ${frames[0].t}`);
-    // That frame is over the threshold: at most a step's travel past it.
-    const at = runwayFrame({ ...landingGameStart(P), x: frames[0].n, y: frames[0].e }, GAME_ILS).along_m;
+    assert.ok(frames[0].t > thrT - REPLAY_LEAD_S - 0.002 && frames[0].t < thrT - REPLAY_LEAD_S + 1 / 30, `the first frame ${REPLAY_LEAD_S} s before the crossing at ${thrT}: ${frames[0].t}`);
+    // Short of the threshold then, by about the distance flown in those seconds.
+    const along = (t: number) => {
+      const f = frames.find((g) => Math.abs(g.t - t) < 0.002)!;
+      return runwayFrame({ ...landingGameStart(P), x: f.n, y: f.e }, GAME_ILS).along_m;
+    };
+    assert.ok(along(frames[0].t) > 5 * 60, `${along(frames[0].t)} m short of the threshold`);
+    // The crossing's own frame is still kept: at most a step's travel past it.
+    const at = along(thrT);
     assert.ok(at <= 0 && at > -2, `${at} m from the threshold`);
     assert.equal(REPLAY_AFTER_S, REPORT_AFTER_S, "it ends as the report comes");
     assert.ok(Math.abs(frames[frames.length - 1].t - REPLAY_AFTER_S) < 0.1, `to ${frames[frames.length - 1].t}`);
@@ -79,8 +86,9 @@ describe("the landing's replay", () => {
     assert.ok(inFlight <= 30 * REPLAY_LOOKBACK_S + 3, "only the last seconds are kept in flight");
   });
 
-  it("starts over the threshold, or just before a touchdown short of it, and keeps a float within bounds", () => {
-    assert.equal(replayStartT(100, 94), 94);
+  it("starts before the threshold, or before a touchdown short of it, and keeps a float within bounds", () => {
+    assert.equal(replayStartT(100, 94), 94 - REPLAY_LEAD_S);
+    assert.equal(REPLAY_LEAD_S, 5, "5 s before the threshold, the user's choice");
     assert.equal(replayStartT(100, null), 100 - REPLAY_SHORT_S);
     assert.equal(replayStartT(100, 60), 100 - REPLAY_LOOKBACK_S);
   });
@@ -100,7 +108,8 @@ describe("the landing's replay", () => {
     // This film, and the longest there can be: a float of REPLAY_LOOKBACK_S.
     const size = JSON.stringify(track).length;
     const longest = (size / track.frames.length) * 30 * (REPLAY_LOOKBACK_S + REPLAY_AFTER_S);
-    assert.ok(size < 80_000 && longest < 140_000, `${size}, the longest about ${Math.round(longest)}`);
+    // (The bounds grew with the 5 s before the threshold, 15 Dec 2026.)
+    assert.ok(size < 110_000 && longest < 180_000, `${size}, the longest about ${Math.round(longest)}`);
   });
 
   it("ends a crash where it was", () => {

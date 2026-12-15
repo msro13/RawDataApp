@@ -101,9 +101,17 @@ export function shotAt(f: ReplayFrame, aspect: number, start = -6): Shot {
 // the replay turns the camera): the film's shot swung round the aircraft by
 // yawDeg (+ to the right of where it stood, seen from above clockwise) and
 // raised by pitchDeg, at the same distance; never below MIN_EYE_M over the
-// ground, nor past ELEV_MAX_DEG overhead.
-export type Look = { yawDeg: number; pitchDeg: number };
-export const NO_LOOK: Look = { yawDeg: 0, pitchDeg: 0 };
+// ground, nor past ELEV_MAX_DEG overhead. And zoomed by two fingers (15 Dec
+// 2026, the user: "zoom in with 2 fingers"): the aircraft zoom times its
+// size on the screen, the camera coming in along its line, but never nearer
+// than NEAREST_M to the point it looks at (outside the wings and the tail),
+// the lens narrowing for the rest.
+export type Look = { yawDeg: number; pitchDeg: number; zoom: number };
+export const NO_LOOK: Look = { yawDeg: 0, pitchDeg: 0, zoom: 1 };
+
+export const ZOOM_MIN = 0.5;
+export const ZOOM_MAX = 6;
+export const NEAREST_M = 26; // the aircraft's middle to its tail, 22 m, and a margin
 
 const MIN_EYE_M = 1.5;
 const ELEV_MAX_DEG = 80;
@@ -115,10 +123,13 @@ export const LOOK_PITCH_MIN = -60;
 export const LOOK_PITCH_MAX = 80;
 
 export function orbit(s: Shot, look: Look): Shot {
-  if (look.yawDeg === 0 && look.pitchDeg === 0) return s;
+  if (look.yawDeg === 0 && look.pitchDeg === 0 && look.zoom === 1) return s;
   const flat = Math.hypot(s.along, s.right);
   const rise = s.up - s.lookUp;
-  const r = Math.hypot(flat, rise);
+  const far = Math.hypot(flat, rise);
+  // Where the zoom would bring the eye, and where it may come.
+  const wanted = far / look.zoom;
+  const r = Math.max(wanted, Math.min(far, NEAREST_M));
   const az = Math.atan2(s.right, s.along) + look.yawDeg * D2R;
   // Low enough that the eye stays over the ground; the aircraft's own
   // height can put that above the horizontal.
@@ -130,15 +141,24 @@ export function orbit(s: Shot, look: Look): Shot {
     along: h * Math.cos(az),
     right: h * Math.sin(az),
     up: s.lookUp + r * Math.sin(elev),
+    vFovDeg: r > wanted ? (2 * Math.atan(Math.tan((s.vFovDeg / 2) * D2R) * (wanted / r))) / D2R : s.vFovDeg,
   };
 }
 
 // Back toward the film's shot (a double tap): k of the way this frame, the
-// yaw the short way round.
+// yaw the short way round, the zoom by its ratio.
 export function easeLook(look: Look, k: number): Look {
   const yaw = wrap180(look.yawDeg);
-  const out = { yawDeg: yaw * (1 - k), pitchDeg: look.pitchDeg * (1 - k) };
-  return Math.abs(out.yawDeg) < 0.05 && Math.abs(out.pitchDeg) < 0.05 ? NO_LOOK : out;
+  const out = { yawDeg: yaw * (1 - k), pitchDeg: look.pitchDeg * (1 - k), zoom: look.zoom ** (1 - k) };
+  return Math.abs(out.yawDeg) < 0.05 && Math.abs(out.pitchDeg) < 0.05 && Math.abs(Math.log(out.zoom)) < 0.002 ? NO_LOOK : out;
+}
+
+// Two fingers spread to `ratio` times as far apart as they were (or the
+// web's scroll wheel): the aircraft as much larger, within ZOOM_MIN and
+// ZOOM_MAX.
+export function pinchLook(look: Look, ratio: number): Look {
+  if (!(ratio > 0) || !Number.isFinite(ratio)) return look;
+  return { ...look, zoom: Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, look.zoom * ratio)) };
 }
 
 // A drag of dx, dy points (right and down +): the scene turns with the
@@ -147,6 +167,7 @@ export function easeLook(look: Look, k: number): Look {
 // higher.
 export function dragLook(look: Look, dx: number, dy: number): Look {
   return {
+    ...look,
     yawDeg: wrap180(look.yawDeg + dx * LOOK_DEG_PER_PX),
     pitchDeg: Math.min(LOOK_PITCH_MAX, Math.max(LOOK_PITCH_MIN, look.pitchDeg + dy * LOOK_DEG_PER_PX)),
   };
