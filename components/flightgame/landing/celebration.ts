@@ -2,11 +2,11 @@
 // on the landing score there should be a different animation. There
 // shouldn't be confetti on a hard landing"). One kind for each landing,
 // what it brings in one place; drawn by Flourish.tsx and ChallengeReport.tsx,
-// heard by the game's sound (the applause), felt by haptics.ts. Pure;
-// tested in components/__tests__/challengeFeel.test.ts.
+// heard by the game's sound (the cabin's reaction, by the load), felt by
+// haptics.ts. Pure; tested in components/__tests__/challengeFeel.test.ts.
 //
-//   butter   the cabin's applause, a burst of confetti, a warm halo and
-//            glints round the figure, the stars, the success haptic
+//   butter   a burst of confetti, a warm halo and glints round the
+//            figure, the stars, the success haptic
 //   smooth   a soft halo and glints; confetti falls only for a new best or
 //            an award; the success haptic
 //   firm     the figure lands with a little thud; glints for a new best or
@@ -17,9 +17,14 @@
 //   hard     a hard landing (the touchdown's word): the card jolts, the
 //            screen's edges flash amber, the warning haptic
 //   crash    the card shakes, the edges flash red twice, the error haptic
-import { FEEL } from "@/data/feel";
+//
+// The cabin's sound goes by the load alone (15 Dec 2026, the user:
+// "Depending on the landing load I need a different sounds"): the
+// touchdown's word, data/feel.ts's crowd; a Greaser is cheered whatever
+// its score.
+import { FEEL, type CrowdSound } from "@/data/feel";
 
-import { applauds } from "../feel";
+import { crowdOf } from "../feel";
 
 // A hard landing, as the touchdown's word has it: past Firm's load factor.
 const HARD_G = FEEL.words.find((w) => w.word === "Firm")!.maxG;
@@ -28,7 +33,7 @@ export type CelebrationKind = "butter" | "smooth" | "firm" | "rough" | "bounced"
 
 export type Celebration = {
   kind: CelebrationKind;
-  applause: boolean;
+  crowd: CrowdSound | null; // the cabin's reaction, by the load
   confetti: "burst" | "rain" | null;
   glints: number; // sparkles rising round the figure
   halo: "warm" | "soft" | null; // a glow behind the figure
@@ -58,8 +63,7 @@ export function celebrationKind(l: Landed): CelebrationKind {
   return "rough";
 }
 
-const NONE: Omit<Celebration, "kind"> = {
-  applause: false,
+const NONE: Omit<Celebration, "kind" | "crowd"> = {
   confetti: null,
   glints: 0,
   halo: null,
@@ -69,6 +73,10 @@ const NONE: Omit<Celebration, "kind"> = {
 };
 
 export function celebrationOf(l: Landed): Celebration {
+  return { ...look(l), crowd: crowdOf(l) };
+}
+
+function look(l: Landed): Omit<Celebration, "crowd"> {
   const kind = celebrationKind(l);
   const c = FEEL.celebration;
   switch (kind) {
@@ -76,7 +84,6 @@ export function celebrationOf(l: Landed): Celebration {
       return {
         ...NONE,
         kind,
-        applause: applauds(l.score, l.crashed),
         confetti: "burst",
         glints: c.glints.butter,
         halo: "warm",

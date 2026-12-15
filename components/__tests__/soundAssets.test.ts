@@ -12,6 +12,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 
+import { FEEL, type CrowdSound } from "@/data/feel";
+
 const ROOT = join(__dirname, "..", "..");
 const SOUND = join(ROOT, "assets", "sound");
 
@@ -154,45 +156,40 @@ describe("engine loop", () => {
   });
 });
 
-// The cabin's applause for a Butter (15 Dec 2026, the user: the synthesised
-// one sounded artificial, its claps running into one resonant hiss):
-// recorded-sounding claps from ElevenLabs, shaped by scripts/sound/applause.py.
-describe("applause", () => {
-  const wav = readWav(join(SOUND, "applause.wav"));
-  const left = Array.from(wav.samples.filter((_, i) => i % 2 === 0), (s) => s / 32768);
+// The cabin's reaction to the landing, by its load (15 Dec 2026, the user:
+// "Depending on the landing load I need a different sounds"): their five
+// recordings, shaped by scripts/sound/crowd.py, one for each sound
+// data/feel.ts's crowd names.
+describe("the cabin's reaction", () => {
+  const sounds = [...new Set(Object.values(FEEL.crowd).filter((s): s is CrowdSound => s !== null))];
 
-  it("is stereo 16-bit, a few seconds long", () => {
-    assert.equal(wav.channels, 2);
-    assert.equal(wav.bits, 16);
-    const seconds = left.length / wav.rate;
-    assert.ok(seconds > 5 && seconds < 11, `${seconds.toFixed(2)} s`);
+  it("has a sound for each reaction", () => {
+    assert.deepEqual(sounds.sort(), ["boo", "cheering_for_the_best", "cheers", "hard", "scream"]);
   });
 
-  it("fades in and out, with no click at either end", () => {
-    assert.ok(Math.abs(left[0]) < 0.01 && Math.abs(left[left.length - 1]) < 0.01);
-  });
+  for (const name of sounds) {
+    describe(name, () => {
+      const wav = readWav(join(SOUND, `crowd_${name}.wav`));
+      const left = Array.from(wav.samples.filter((_, i) => i % 2 === 0), (s) => s / 32768);
 
-  it("is made of crisp, separate claps, not a dull steady hiss", () => {
-    // Over its loudest second the peaks stand clear of the level (crest
-    // factor), and the claps' crack reaches up the spectrum (the RMS
-    // frequency, from the signal's slope). The synthesised applause came
-    // to 15.0 dB and 1,510 Hz, its band-passed bursts running together.
-    const n = wav.rate;
-    let best = { rms: 0, peak: 0 };
-    for (let at = 0; at + n <= left.length; at += n / 2) {
-      const part = left.slice(at, at + n);
-      const rms = Math.sqrt(part.reduce((a, v) => a + v * v, 0) / n);
-      if (rms > best.rms) best = { rms, peak: part.reduce((m, v) => Math.max(m, Math.abs(v)), 0) };
-    }
-    const crest = 20 * Math.log10(best.peak / best.rms);
-    assert.ok(crest > 16, `crest ${crest.toFixed(1)} dB`);
-    let slope = 0;
-    let level = 0;
-    for (let i = 1; i < left.length; i++) {
-      slope += (left[i] - left[i - 1]) ** 2;
-      level += left[i] ** 2;
-    }
-    const hz = (Math.sqrt(slope / level) * wav.rate) / (2 * Math.PI);
-    assert.ok(hz > 1800, `${hz.toFixed(0)} Hz`);
-  });
+      it("is stereo 16-bit, no longer than 10 s", () => {
+        assert.equal(wav.channels, 2);
+        assert.equal(wav.bits, 16);
+        const seconds = left.length / wav.rate;
+        assert.ok(seconds > 1 && seconds <= 10, `${seconds.toFixed(2)} s`);
+      });
+
+      it("fades in and out, with no click at either end", () => {
+        assert.ok(Math.abs(left[0]) < 0.01 && Math.abs(left[left.length - 1]) < 0.01);
+      });
+
+      it("is levelled with the others (RMS -22 dBFS within 3 dB, peaks under -3 dBFS)", () => {
+        const all = Array.from(wav.samples, (s) => s / 32768);
+        const rms = 20 * Math.log10(Math.sqrt(all.reduce((a, v) => a + v * v, 0) / all.length));
+        const peak = 20 * Math.log10(all.reduce((m, v) => Math.max(m, Math.abs(v)), 0));
+        assert.ok(Math.abs(rms + 22) < 3, `RMS ${rms.toFixed(1)} dBFS`);
+        assert.ok(peak <= -2.9, `peak ${peak.toFixed(1)} dBFS`);
+      });
+    });
+  }
 });

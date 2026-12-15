@@ -24,9 +24,14 @@
 - **Everything else** (airflow, buffet, runway, reverse and hydraulic
   loops; touchdown, gear lock; the repetitive chime; the autopilot's cavalry
   charge, `cavalry.wav`) is synthesised by `scripts/sound/synth.py`.
-- **Applause** (`applause.wav`, the cabin clapping a Butter landing): since
-  15 Dec 2026 a sound effect generated with [ElevenLabs](https://elevenlabs.io)
-  (`eleven_text_to_sound_v3`) on the account's paid Starter plan, whose
-  commercial licence covers it; the third of four takes, all kept in
-  `scripts/sound/recordings/applause/`, shaped by `scripts/sound/applause.py`.
-  It replaces the applause `synth.py` made on 13 Dec 2026.
+- **The cabin's reaction** (`crowd_cheering_for_the_best.wav`,
+  `crowd_cheers.wav`, `crowd_boo.wav`, `crowd_hard.wav`, `crowd_scream.wav`:
+  the landing heard by its load): since 15 Dec 2026 the user's own
+  recordings, sent to the project that day as `Cheering_for_The_best.mp3`,
+  `Cheers.mp3`, `Boo.mp3` (and `Boo-2.mp3`, the same file), `Hard.mp3` and
+  `Scream.mp3`, kept in `scripts/sound/recordings/crowd/` and shaped by
+  `scripts/sound/crowd.py`. Their licence is the user's to confirm before
+  the App Store. They replace the applause of the same morning (an
+  ElevenLabs sound effect, its four takes still in
+  `scripts/sound/recordings/applause/`), which replaced the one `synth.py`
+  made on 13 Dec 2026.
