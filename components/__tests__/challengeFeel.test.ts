@@ -9,6 +9,8 @@ import { FEEL } from "@/data/feel";
 import { HEADLINES, PRAISE } from "@/data/coachTips";
 import { applauds, joltFt, starsOf, touchdownWord } from "@/components/flightgame/feel";
 import { coach } from "@/components/flightgame/landing/coach";
+import { celebrationOf, type Landed } from "@/components/flightgame/landing/celebration";
+import { burstAt, burstPieces, GRAVITY, glintPieces } from "@/components/ui/confetti";
 import { landingReport, RECORD_INIT, type LandingRecord, type Touchdown } from "@/sim/game/landing";
 
 const TD: Touchdown = {
@@ -116,5 +118,88 @@ describe("the coach", () => {
     const levers = record({ leversIdle: false }, { spoilersOut: false });
     const c = coach(reportOf(levers), levers.touchdown!);
     assert.ok(c.about === "Thrust levers" || c.about === "Ground spoilers");
+  });
+});
+
+describe("the report's celebration, by the landing", () => {
+  const landed = (l: Partial<Landed>): Landed => ({ grade: "Butter", score: 95, g: 1.05, bounced: false, crashed: false, celebrate: false, ...l });
+
+  it("bursts confetti and applauds a Butter", () => {
+    const c = celebrationOf(landed({}));
+    assert.equal(c.kind, "butter");
+    assert.equal(c.applause, true);
+    assert.equal(c.confetti, "burst");
+    assert.equal(c.halo, "warm");
+    assert.ok(c.glints > 0);
+    assert.equal(c.flash, null);
+  });
+
+  it("rains confetti on a Smooth landing only for a new best or an award", () => {
+    const plain = celebrationOf(landed({ grade: "Smooth", score: 80, g: 1.25 }));
+    assert.equal(plain.kind, "smooth");
+    assert.equal(plain.confetti, null);
+    assert.equal(plain.applause, false);
+    assert.equal(celebrationOf(landed({ grade: "Smooth", score: 80, g: 1.25, celebrate: true })).confetti, "rain");
+  });
+
+  it("never brings confetti, applause or glints to a poor landing, a new best or not", () => {
+    const poor: Partial<Landed>[] = [
+      { grade: "Hard", score: 50, g: 2.3 }, // a hard landing
+      { grade: "Firm", score: 65, g: 2.1 }, // a good score, a hard touchdown
+      { grade: "Rough", score: 30, g: 1.2 }, // long and fast, softly
+      { grade: "Smooth", score: 80, g: 1.3, bounced: true },
+      { grade: "Crash", score: 0, g: 4, crashed: true },
+    ];
+    for (const l of poor) {
+      const c = celebrationOf(landed({ ...l, celebrate: true }));
+      assert.equal(c.confetti, null, c.kind);
+      assert.equal(c.applause, false, c.kind);
+      assert.equal(c.glints, 0, c.kind);
+      assert.equal(c.halo, null, c.kind);
+      assert.notEqual(c.haptic, "success", c.kind);
+    }
+  });
+
+  it("gives each landing its own way in", () => {
+    const kinds = [
+      landed({}),
+      landed({ grade: "Smooth", score: 80, g: 1.25 }),
+      landed({ grade: "Firm", score: 65, g: 1.5 }),
+      landed({ grade: "Rough", score: 30, g: 1.2 }),
+      landed({ grade: "Smooth", score: 80, g: 1.4, bounced: true }),
+      landed({ grade: "Hard", score: 50, g: 2.3 }),
+      landed({ grade: "Crash", score: 0, g: 4, crashed: true }),
+    ].map(celebrationOf);
+    assert.deepEqual(
+      kinds.map((c) => c.kind),
+      ["butter", "smooth", "firm", "rough", "bounced", "hard", "crash"],
+    );
+    assert.deepEqual(
+      kinds.map((c) => c.motion),
+      ["pop", "settle", "thud", null, "hop", "jolt", "shake"],
+    );
+    assert.deepEqual(
+      kinds.map((c) => c.flash),
+      [null, null, null, null, null, "caution", "warning"],
+    );
+  });
+
+  it("calls a touchdown past Firm's load factor hard, bounced or not", () => {
+    const firmMax = FEEL.words.find((w) => w.word === "Firm")!.maxG;
+    assert.equal(celebrationOf(landed({ grade: "Firm", score: 62, g: firmMax })).kind, "firm");
+    assert.equal(celebrationOf(landed({ grade: "Firm", score: 62, g: firmMax + 0.01 })).kind, "hard");
+    assert.equal(celebrationOf(landed({ grade: "Hard", score: 45, g: firmMax + 0.3, bounced: true })).kind, "hard");
+  });
+
+  it("sends the burst up out of the figure and brings it back down", () => {
+    for (const p of burstPieces(FEEL.celebration.burst)) {
+      assert.ok(burstAt(p, 0.2).y < 0, "up first");
+      // Back below where it left by the end of its flight.
+      const back = (2 * p.speed * Math.cos(p.angle)) / GRAVITY;
+      assert.ok(back < 2.2, `back after ${back.toFixed(2)} s`);
+      assert.ok(Math.abs(p.angle) < Math.PI / 2);
+    }
+    assert.deepEqual(burstPieces(5), burstPieces(5), "the same pieces each time");
+    assert.equal(glintPieces(FEEL.celebration.glints.butter).length, FEEL.celebration.glints.butter);
   });
 });

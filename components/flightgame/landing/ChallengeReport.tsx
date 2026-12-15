@@ -3,8 +3,12 @@
 // figure, comes in first and large, with the touchdown's word; then the
 // grade with its stars, the best, and one headline and one tip from the
 // coach (coach.ts) rather than the whole table, which waits under
-// Details. A new best brings the confetti and a haptic; Fly again is the
-// first choice. Its way out is the round glass cross at the top-left
+// Details. Its celebration goes by the landing (15 Dec 2026, the user;
+// celebration.ts, Flourish.tsx): a Butter's burst of confetti, halo and
+// glints, a Smooth landing's glints (confetti only for a new best or an
+// award), a Firm one's thud, a bounce's hop, a hard landing's jolt and
+// amber flash, a crash's shake; never confetti on a poor landing. Fly
+// again is the first choice. Its way out is the round glass cross at the top-left
 // (CloseButton; 13 Dec 2026, the user), Replay at the foot in Exit's
 // former place. The approaches' and the drills' reports keep ReportCard.
 import React, { useEffect, useState } from "react";
@@ -13,14 +17,17 @@ import Animated, { FadeIn, FadeInDown, ZoomIn } from "react-native-reanimated";
 import { MaterialIcons } from "@expo/vector-icons";
 
 import { starsOf, touchdownWord } from "@/components/flightgame/feel";
-import { celebrateFeel } from "@/components/flightgame/haptics";
+import { reportFeel } from "@/components/flightgame/haptics";
 import { HOME, INK, LIGHT, SPACING } from "@/components/flightgame/theme";
 import Confetti from "@/components/ui/Celebration";
 import { gradient } from "@/components/ui/gradient";
+import { FEEL } from "@/data/feel";
 import type { LandingReport, Touchdown } from "@/sim/game/landing";
 
 import CloseButton from "./CloseButton";
 import { CLOSE_SIZE } from "./CloseButton.types";
+import { celebrationOf } from "./celebration";
+import { EdgeFlash, Glints, Halo, useCardMotion } from "./Flourish";
 import { coach } from "./coach";
 import { Buttons, ReportItems, type ReportAction } from "./LandingOverlay";
 
@@ -55,8 +62,9 @@ export default function ChallengeReport({
   bounced: boolean;
   subtitle: string; // "New best!", the best before, or the first Challenge
   newBest: boolean; // the subtitle in the light
-  // The confetti and the haptic: a new best, and also a level opened or a
-  // new rank (progress/Awards.tsx), which leave the subtitle as it is.
+  // A new best, and also a level opened or a new rank
+  // (progress/Awards.tsx), which leave the subtitle as it is: more
+  // celebration on a good landing (celebration.ts), none on a poor one.
   celebrate?: boolean;
   footnote?: string; // the ranking's line
   onFootnote?: () => void;
@@ -77,6 +85,8 @@ export default function ChallengeReport({
 }) {
   const [details, setDetails] = useState(false);
   const [size, setSize] = useState({ w: 0, h: 0 });
+  const [hero, setHero] = useState({ x: 0, y: 0, w: 0, h: 0 });
+  const onHero = (e: LayoutChangeEvent) => { const l = e.nativeEvent.layout; setHero({ x: l.x, y: l.y, w: l.width, h: l.height }); };
   const onLayout = (e: LayoutChangeEvent) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height });
   const crashed = report.crashed;
   const g = Math.round(peakG * 100) / 100;
@@ -84,12 +94,15 @@ export default function ChallengeReport({
   const stars = starsGiven ?? starsOf(report.score, crashed);
   const words = coach(report, touchdown);
   if (contest && words.about === null) words.tip = "Compare the scores or try another landing in the same conditions.";
+  const show = celebrationOf({ grade: report.grade, score: report.score, g, bounced, crashed, celebrate });
+  const motion = useCardMotion(show.motion);
   useEffect(() => {
-    if (celebrate) celebrateFeel();
-  }, [celebrate]);
+    if (show.haptic) reportFeel(show.haptic);
+  }, [show.haptic]);
   return (
     <View style={[styles.fill, styles.dim]}>
-      <View style={[styles.card, sunset ? gradient(LIGHT.sunset) : styles.plain]} accessibilityViewIsModal onLayout={onLayout}>
+      {show.flash && <EdgeFlash kind={show.flash} />}
+      <Animated.View style={[styles.card, sunset ? gradient(LIGHT.sunset) : styles.plain, motion]} accessibilityViewIsModal onLayout={onLayout}>
         <ScrollView style={styles.scroll} contentContainerStyle={styles.body} bounces={false}>
           <Text style={[styles.kicker, !sunset && styles.plainKicker]} numberOfLines={1} adjustsFontSizeToFit>
             {kicker}
@@ -100,10 +113,13 @@ export default function ChallengeReport({
             </Text>
           </Animated.View>
           {!crashed && (
-            <Animated.Text entering={ZoomIn.springify().damping(12)} style={styles.hero} accessibilityLabel={contest ? `${report.score} out of 100` : `${g.toFixed(2)} g`}>
-              {contest ? report.score : g.toFixed(2)}
-              <Text style={styles.heroUnit}>{contest ? "/100" : " g"}</Text>
-            </Animated.Text>
+            <View onLayout={onHero}>
+              {show.halo && <Halo kind={show.halo} sunset={sunset} size={Math.max(hero.w, hero.h) * 1.9} />}
+              <Animated.Text entering={ZoomIn.springify().damping(12)} style={styles.hero} accessibilityLabel={contest ? `${report.score} out of 100` : `${g.toFixed(2)} g`}>
+                {contest ? report.score : g.toFixed(2)}
+                <Text style={styles.heroUnit}>{contest ? "/100" : " g"}</Text>
+              </Animated.Text>
+            </View>
           )}
           <View style={styles.starRow} accessibilityLabel={`${stars} of 3 stars`}>
             {[0, 1, 2].map((k) => (
@@ -150,8 +166,12 @@ export default function ChallengeReport({
         <Buttons actions={actions} />
         {share ? <View style={{ position: "absolute", top: CLOSE_INSET, right: CLOSE_INSET }}>{share}</View> : null}
         <CloseButton onPress={onClose} style={styles.close} />
-        {celebrate && <Confetti width={size.w} height={size.h} />}
-      </View>
+        {show.glints > 0 && hero.w > 0 && <Glints count={show.glints} x={hero.x + hero.w / 2} y={hero.y + hero.h / 2} w={hero.w} h={hero.h} />}
+        {show.confetti === "burst" && hero.w > 0 && (
+          <Confetti width={size.w} height={size.h} count={FEEL.celebration.burst} burst={{ x: hero.x + hero.w / 2, y: hero.y + hero.h / 2 }} />
+        )}
+        {show.confetti === "rain" && <Confetti width={size.w} height={size.h} count={FEEL.celebration.rain} />}
+      </Animated.View>
     </View>
   );
 }

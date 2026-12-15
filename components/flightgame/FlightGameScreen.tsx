@@ -118,7 +118,8 @@ import { useReportRanking } from "@/components/ranking/useReportRanking";
 import { useDailyLine } from "@/components/ranking/useDailyLine";
 import { Countdown, FlareCueChip, HowToLand, TouchdownStamp } from "@/components/flightgame/landing/LandingOverlay";
 import ChallengeReport from "@/components/flightgame/landing/ChallengeReport";
-import { applauds, joltFt } from "@/components/flightgame/feel";
+import { joltFt } from "@/components/flightgame/feel";
+import { celebrationOf } from "@/components/flightgame/landing/celebration";
 import CalloutChips from "@/components/flightgame/failures/CalloutChips";
 import DebriefDeck from "@/components/flashcards/DebriefDeck";
 import GpwsLight from "@/components/flightgame/failures/GpwsLight";
@@ -1221,7 +1222,8 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
             send({ type: "report" });
             hushedRef.current = true;
             resetSound(); // the simulation stops: so do its sounds
-            if (applauds(rep.score, rep.crashed)) applause();
+            // The cabin claps a Butter only (landing/celebration.ts).
+            if (celebrationOf({ grade: rep.grade, score: rep.score, g: Math.round(rec.peakG * 100) / 100, bounced: rec.bounced, crashed: rep.crashed, celebrate: false }).applause) applause();
           }
         }
       }

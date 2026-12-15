@@ -128,3 +128,46 @@ describe("engine loop", () => {
     assert.ok(Math.abs(20 * Math.log10(ratio)) < 3, `${(20 * Math.log10(ratio)).toFixed(1)} dB`);
   });
 });
+
+// The cabin's applause for a Butter (15 Dec 2026, the user: the synthesised
+// one sounded artificial, its claps running into one resonant hiss):
+// recorded-sounding claps from ElevenLabs, shaped by scripts/sound/applause.py.
+describe("applause", () => {
+  const wav = readWav(join(SOUND, "applause.wav"));
+  const left = Array.from(wav.samples.filter((_, i) => i % 2 === 0), (s) => s / 32768);
+
+  it("is stereo 16-bit, a few seconds long", () => {
+    assert.equal(wav.channels, 2);
+    assert.equal(wav.bits, 16);
+    const seconds = left.length / wav.rate;
+    assert.ok(seconds > 5 && seconds < 11, `${seconds.toFixed(2)} s`);
+  });
+
+  it("fades in and out, with no click at either end", () => {
+    assert.ok(Math.abs(left[0]) < 0.01 && Math.abs(left[left.length - 1]) < 0.01);
+  });
+
+  it("is made of crisp, separate claps, not a dull steady hiss", () => {
+    // Over its loudest second the peaks stand clear of the level (crest
+    // factor), and the claps' crack reaches up the spectrum (the RMS
+    // frequency, from the signal's slope). The synthesised applause came
+    // to 15.0 dB and 1,510 Hz, its band-passed bursts running together.
+    const n = wav.rate;
+    let best = { rms: 0, peak: 0 };
+    for (let at = 0; at + n <= left.length; at += n / 2) {
+      const part = left.slice(at, at + n);
+      const rms = Math.sqrt(part.reduce((a, v) => a + v * v, 0) / n);
+      if (rms > best.rms) best = { rms, peak: part.reduce((m, v) => Math.max(m, Math.abs(v)), 0) };
+    }
+    const crest = 20 * Math.log10(best.peak / best.rms);
+    assert.ok(crest > 16, `crest ${crest.toFixed(1)} dB`);
+    let slope = 0;
+    let level = 0;
+    for (let i = 1; i < left.length; i++) {
+      slope += (left[i] - left[i - 1]) ** 2;
+      level += left[i] ** 2;
+    }
+    const hz = (Math.sqrt(slope / level) * wav.rate) / (2 * Math.PI);
+    assert.ok(hz > 1800, `${hz.toFixed(0)} Hz`);
+  });
+});

@@ -218,40 +218,6 @@ def knock(freq, L, tau, seed):
     return x / np.abs(x).max() * 10 ** (-2 / 20)
 
 
-def applause(L=4.5, people=46):
-    # The cabin clapping a greaser (13 Dec 2026, the plan's "Fun and
-    # progression" row): each passenger claps 3.5 to 5.5 times a second, a
-    # short band-passed burst each, joining in over the first second and
-    # tailing off over the last 1.5 s; heard through the cockpit door, so
-    # dulled. Its own random stream: the committed sounds stay as they are.
-    r = np.random.default_rng(90)
-    n = n_of(L)
-    x = np.zeros(n)
-    clap_n = n_of(0.06)
-    t = np.arange(clap_n) / SR
-    for _ in range(people):
-        rate = r.uniform(3.5, 5.5)
-        start = r.uniform(0.0, 1.0) ** 1.5
-        stop = L - r.uniform(0.2, 1.6)
-        loud = r.uniform(0.4, 1.0)
-        lo, hi = r.uniform(700, 1100), r.uniform(1800, 3000)
-        at = start
-        while at < stop:
-            burst = np.fft.irfft(np.fft.rfft(r.standard_normal(clap_n)) * band(np.fft.rfftfreq(clap_n, 1 / SR), lo, hi, 0), clap_n)
-            burst *= np.minimum(1, t / 0.001) * np.exp(-t / r.uniform(0.008, 0.016))
-            i = int(at * SR)
-            j = min(n, i + clap_n)
-            fade = min(1.0, (L - at) / 1.5) if at > L - 1.5 else 1.0
-            x[i:j] += loud * fade * burst[: j - i] / (np.abs(burst).max() + 1e-9)
-            at += 1 / rate * r.uniform(0.85, 1.15)
-    # The door: the highs dulled.
-    spec = np.fft.rfft(x)
-    f = np.fft.rfftfreq(n, 1 / SR)
-    x = np.fft.irfft(spec / (1 + (f / 2600) ** 2), n)
-    env = np.minimum(1, np.arange(n) / SR / 0.25)
-    return level(x * env, rms_db=-22.0, peak_db=-3.0)
-
-
 def main():
     out = sys.argv[2]
     only = set(sys.argv[3].split(",")) if len(sys.argv) > 3 else None
@@ -275,8 +241,6 @@ def main():
         "single_chime": single_chime(),
         "triple_click": triple_click(),
         "c_chord": c_chord(),
-        # Its own random stream.
-        "applause": applause(),
     }
     for name, x in sounds.items():
         if only is not None and name not in only:
