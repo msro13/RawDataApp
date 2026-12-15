@@ -127,6 +127,31 @@ describe("engine loop", () => {
     const ratio = rms(x.slice(-n)) / rms(x.slice(0, n));
     assert.ok(Math.abs(20 * Math.log10(ratio)) < 3, `${(20 * Math.log10(ratio)).toFixed(1)} dB`);
   });
+
+  it("has overtones a phone's speaker can play", () => {
+    // 15 Dec 2026, the user: on the phone's speaker the engine sounded like
+    // wind. The recorded hum is all under 200 Hz, where a phone's speaker
+    // plays almost nothing; engine.py's speaker() adds its overtones. At
+    // least a fifth of the loop's power is above 200 Hz (a second-order
+    // high-pass, RBJ's biquad, run over the loop twice to settle).
+    const w0 = (2 * Math.PI * 200) / wav.rate;
+    const alpha = Math.sin(w0) / Math.SQRT2;
+    const cos = Math.cos(w0);
+    const a0 = 1 + alpha;
+    const [b0, b1, b2] = [(1 + cos) / 2 / a0, -(1 + cos) / a0, (1 + cos) / 2 / a0];
+    const [a1, a2] = [(-2 * cos) / a0, (1 - alpha) / a0];
+    let [x1, x2, y1, y2] = [0, 0, 0, 0];
+    let high = 0;
+    for (let pass = 0; pass < 2; pass++) {
+      for (const v of x) {
+        const y = b0 * v + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+        [x2, x1, y2, y1] = [x1, v, y1, y];
+        if (pass === 1) high += y * y;
+      }
+    }
+    const share = high / x.reduce((a, v) => a + v * v, 0);
+    assert.ok(share > 0.2, `${(100 * share).toFixed(1)} % above 200 Hz`);
+  });
 });
 
 // The cabin's applause for a Butter (15 Dec 2026, the user: the synthesised
