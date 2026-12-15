@@ -59,13 +59,13 @@ const IMG = {
   // The native splash's own picture (scripts/icon/splash.mjs draws both).
   still: require("@/assets/images/splash-icon.png"),
   field: require("@/assets/images/splash/field.png"),
-  wingL: require("@/assets/images/splash/wingL.png"),
-  wingR: require("@/assets/images/splash/wingR.png"),
-  square: require("@/assets/images/splash/square.png"),
+  marksL: require("@/assets/images/splash/marksL.png"),
+  marksR: require("@/assets/images/splash/marksR.png"),
+  pointer: require("@/assets/images/splash/pointer.png"),
   bird: require("@/assets/images/splash/bird.png"),
-  glowWingL: require("@/assets/images/splash/glow-wingL.png"),
-  glowWingR: require("@/assets/images/splash/glow-wingR.png"),
-  glowSquare: require("@/assets/images/splash/glow-square.png"),
+  glowMarksL: require("@/assets/images/splash/glow-marksL.png"),
+  glowMarksR: require("@/assets/images/splash/glow-marksR.png"),
+  glowPointer: require("@/assets/images/splash/glow-pointer.png"),
   glowBird: require("@/assets/images/splash/glow-bird.png"),
   halo: require("@/assets/images/splash/halo.png"),
   glint: require("@/assets/images/splash/glint.png"),
@@ -185,17 +185,17 @@ function Splash({ hold, onDone }: { hold?: number; onDone: () => void }) {
         </Animated.View>
         <Animated.View style={[styles.icon, iconStyle]}>
           {img(IMG.field, RECTS.field)}
-          <Moving t={t} piece="wings" side={-1} onLoad={onLoad}>
-            {[IMG.glowWingL, GLOW_RECTS.wingL]}
-            {[IMG.wingL, RECTS.wingL]}
+          <Moving t={t} piece="marks" side={-1} onLoad={onLoad}>
+            {[IMG.glowMarksL, GLOW_RECTS.marksL]}
+            {[IMG.marksL, RECTS.marksL]}
           </Moving>
-          <Moving t={t} piece="wings" side={1} onLoad={onLoad}>
-            {[IMG.glowWingR, GLOW_RECTS.wingR]}
-            {[IMG.wingR, RECTS.wingR]}
+          <Moving t={t} piece="marks" side={1} onLoad={onLoad}>
+            {[IMG.glowMarksR, GLOW_RECTS.marksR]}
+            {[IMG.marksR, RECTS.marksR]}
           </Moving>
-          <Moving t={t} piece="square" onLoad={onLoad}>
-            {[IMG.glowSquare, GLOW_RECTS.square]}
-            {[IMG.square, RECTS.square]}
+          <Moving t={t} piece="pointer" onLoad={onLoad}>
+            {[IMG.glowPointer, GLOW_RECTS.pointer]}
+            {[IMG.pointer, RECTS.pointer]}
           </Moving>
           <Moving t={t} piece="bird" onLoad={onLoad}>
             {[IMG.glowBird, GLOW_RECTS.bird]}
@@ -214,7 +214,7 @@ function Splash({ hold, onDone }: { hold?: number; onDone: () => void }) {
 }
 
 // A piece and its glow, moving together: away and back (timeline.ts).
-// `side`: the wing's, -1 left, 1 right.
+// `side`: the bank marks, -1 left, 1 right.
 function Moving({
   t,
   piece,
@@ -238,9 +238,9 @@ function Moving({
   const style = useAnimatedStyle(() => {
     const p = away(t.value, piece);
     const fade = clamp01(1 - p);
-    if (piece === "wings") return { transform: [{ translateX: side * AWAY.wing * p * SPLASH_SIZE }] };
-    if (piece === "square") {
-      const s = 1 - (1 - AWAY.squareScale) * p;
+    if (piece === "marks") return { transform: [{ translateX: side * AWAY.marks * p * SPLASH_SIZE }] };
+    if (piece === "pointer") {
+      const s = 1 - (1 - AWAY.pointerScale) * p;
       return { opacity: clamp01(1 - 1.2 * p), transform: [{ translateX: cx }, { translateY: cy }, { scale: s }, { translateX: -cx }, { translateY: -cy }] };
     }
     // The bird: up into the distance, smaller, banked, and back.

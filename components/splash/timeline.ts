@@ -1,20 +1,7 @@
-// The animated splash's choreography (decided 8 Dec 2026, the user: the
-// splash "gets alive and the components that form the icon start", "well
-// lit and colorful"; of the options offered, "Assemble + roll-out", about
-// 2 s on every launch with a tap to skip, haptics and a colourful halo).
-// Redrawn on 14 Dec 2026 for the icon the user made in Icon Composer (the
-// user: "the animation should be based on the actual current icon … animate
-// them in a similar fashion"; scripts/icon/splash.mjs).
-//
-// The icon: a blue gradient, the aircraft symbol (two black wings and the
-// centre square, rimmed in gold) and the green bird above its right wing,
-// all glass. From the native splash's still picture the pieces pull away
-// (the wings off the sides, the square to a point, the bird up into the
-// distance, banking), leaving the blue; they spring back in one after
-// another, each lighting up as it locks in place (a tap on the phone for
-// each), the bird last, rolling out to wings level with a little overshoot
-// as it comes down, as on final (a tick as it levels, a firmer tap as it
-// lands); a glint sweeps across the glass and the splash fades into the app.
+// On launch, the marks on the bank scale slide out to the sides, the
+// pointer shrinks and the flight-path marker banks into the distance.
+// They spring back in sequence, with a glow and a tap on each landing.
+// scripts/icon/splash.mjs renders them from the same vectors as the icon.
 //
 // Every function is a worklet (Reanimated calls them on the UI thread) and
 // pure, so the tests can play it in Node. Times in ms from the start, the
@@ -23,7 +10,7 @@
 export const SPLASH_MS = 2000;
 
 // The native splash's icon: app.json's expo-splash-screen `imageWidth`
-// (points, centred on the screen), with iOS's corner (scripts/icon/build.py);
+// (points, centred on the screen), with iOS's corner (scripts/icon/splash.mjs);
 // half its first size since 8 Dec 2026 (the user: "Make animation smaller.
 // half of the size").
 export const SPLASH_SIZE = 144;
@@ -40,8 +27,8 @@ export const BANK_DEG = 24;
 
 // Each piece comes back over its window, springing past its place.
 export const PIECE_MS = {
-  wings: [380, 980],
-  square: [500, 1060],
+  marks: [380, 980],
+  pointer: [500, 1060],
   bird: [660, 1320],
 } as const;
 export type Piece = keyof typeof PIECE_MS;
@@ -53,8 +40,8 @@ export const SKIP_MS = 220;
 
 // How far each piece is when away.
 export const AWAY = {
-  wing: 0.44, // sideways, right off the icon's edge, shadow and all
-  squareScale: 0.15,
+  marks: 0.44, // sideways, right off the icon's edge, shadow and all
+  pointerScale: 0.15,
   bird: 0.3, // up
   birdScale: 0.45, // smaller by
 };
@@ -184,15 +171,15 @@ export function iconScale(t: number): number {
   return 1 + 0.05 * easeIn(phase(t, FADE_MS[0], FADE_MS[1]));
 }
 
-// The phone's taps as the pieces land: light for the wings, medium for the
-// square, heavy for the bird, and the selection tick as the bird's wings
+// The phone's taps as the pieces land: light for the bank marks, medium for the
+// pointer, heavy for the bird, and the selection tick as the bird's wings
 // come level.
 export type Tap = "light" | "medium" | "heavy" | "tick";
 export function taps(): { at: number; tap: Tap }[] {
   return [
     { at: LEVEL_MS, tap: "tick" as const },
-    { at: arrival("wings"), tap: "light" as const },
-    { at: arrival("square"), tap: "medium" as const },
+    { at: arrival("marks"), tap: "light" as const },
+    { at: arrival("pointer"), tap: "medium" as const },
     { at: arrival("bird"), tap: "heavy" as const },
   ].sort((a, b) => a.at - b.at);
 }

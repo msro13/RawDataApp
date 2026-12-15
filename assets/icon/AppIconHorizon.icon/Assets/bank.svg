@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<g id="left">
+<g transform="rotate(-54 512 512)"><rect x="498" y="113" width="28" height="46" rx="14"/></g>
+<g transform="rotate(-36 512 512)"><rect x="498" y="106" width="28" height="78" rx="14"/></g>
+<g transform="rotate(-18 512 512)"><rect x="498" y="113" width="28" height="46" rx="14"/></g>
+</g>
+<g id="right">
+<g transform="rotate(18 512 512)"><rect x="498" y="113" width="28" height="46" rx="14"/></g>
+<g transform="rotate(36 512 512)"><rect x="498" y="106" width="28" height="78" rx="14"/></g>
+<g transform="rotate(54 512 512)"><rect x="498" y="113" width="28" height="46" rx="14"/></g>
+</g>
+</svg>
