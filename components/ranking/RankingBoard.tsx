@@ -186,7 +186,7 @@ export default function RankingBoard({ tab = false }: { tab?: boolean }) {
   } else {
     you = (
       <Card style={gradient(LIGHT.sunset)}>
-        <Row first icon="phone-iphone" title="Ranked on iPhone and iPad" detail="Pilots signed in on an iPhone or iPad are ranked; here you can look." />
+        <Row first icon="smartphone" title="Ranked in the app" detail="Pilots signed in in the Runway 35 app, on iPhone, iPad or Android, are ranked; here you can look." />
       </Card>
     );
   }

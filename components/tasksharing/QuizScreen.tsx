@@ -31,6 +31,7 @@ import { quizItems } from "./procedures";
 import { flagIncorrect, quizMemoryStore, recordAnswer, recordQuiz, setAirlineRole, useHistory, useProcedures } from "./stores";
 import { alpha, HOME, INK, MONO } from "@/components/flightgame/theme";
 import { PillButton } from "@/components/ui/Ink";
+import KeyboardSpacer from "@/components/ui/KeyboardSpacer";
 
 type QuizItem = ReturnType<typeof quizItems>[number];
 type Missed = { item: QuizItem; answer: CrewRole };
@@ -448,6 +449,7 @@ function QuizRun({ phaseId, pool }: { phaseId?: string; pool: QuizItem[] }) {
           )}
         </View>
       </ScrollView>
+      <KeyboardSpacer />
     </View>
   );
 }

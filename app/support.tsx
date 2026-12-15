@@ -35,7 +35,7 @@ const SECTIONS: Section[] = [
         "How do I challenge a colleague? After a qualifying Challenge or Daily landing, use the share icon on the report. For a customised approach, choose Challenge someone in the debrief. Send the link or pass the device to a guest. Friendly matches compare scores out of 100.",
       ],
       [
-        "Where are the weekly events? Open Ranking, then Community. Anyone can practise. Sign in on iPhone or iPad to post a score or join a crew. Enter the code from the crew owner there.",
+        "Where are the weekly events? Open Ranking, then Community. Anyone can practise. Sign in in the app, on iPhone, iPad or Android, to post a score or join a crew. Enter the code from the crew owner there.",
       ],
       [
         "Where is the navigation display? Swipe left across the primary flight display; swipe right to come back. The two dots at the top of the game screen do the same.",

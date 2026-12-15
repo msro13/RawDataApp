@@ -1,5 +1,7 @@
 // Signing in, on iPhone and iPad (decided 18 Nov 2026, the user): Apple's
-// own button and sheet, or Google in an in-app browser; Apple and Google
+// own button and sheet, or Google in an in-app browser; on Android (15 Dec
+// 2026, the user: Android as the iPhone) both in the in-app browser, Apple
+// having no sheet of its own there; Apple and Google
 // only, the email code gone, the text shorter (21 Nov 2026, the user).
 // Never required: the skip button carries on without an account (App
 // Review 5.1.1, no login wall). It fills the space it is given: the text at
@@ -13,7 +15,7 @@
 // to the app), it asks for the name the ranking shows and keeps it on the
 // account, for the pilot's other devices (the user's choice of that day).
 import React, { useState } from "react";
-import { ActivityIndicator, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
+import { ActivityIndicator, Platform, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
 import Animated, { useAnimatedKeyboard, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import * as AppleAuthentication from "expo-apple-authentication";
 import { isClerkAPIResponseError, useAuth, useClerk, useSSO } from "@clerk/expo";
@@ -38,6 +40,7 @@ import { linkAccount } from "./api";
 const messageOf = (e: unknown) =>
   isClerkAPIResponseError(e) ? (e.errors[0]?.longMessage ?? e.errors[0]?.message ?? "Something went wrong") : (e as Error)?.message ?? "Something went wrong";
 const cancelled = (e: unknown) => (e as { code?: string })?.code === "ERR_REQUEST_CANCELED";
+const IOS = Platform.OS === "ios";
 
 export default function AccountSheet({ onDone, skipLabel, currentName, title, lead }: AccountSheetProps) {
   const { getToken } = useAuth();
@@ -87,7 +90,7 @@ export default function AccountSheet({ onDone, skipLabel, currentName, title, le
   };
 
   const apple = run(async () => {
-    const { createdSessionId, setActive } = await startAppleAuthenticationFlow();
+    const { createdSessionId, setActive } = IOS ? await startAppleAuthenticationFlow() : await startSSOFlow({ strategy: "oauth_apple" });
     if (createdSessionId && setActive) {
       await setActive({ session: createdSessionId });
       await finish();
@@ -148,17 +151,21 @@ export default function AccountSheet({ onDone, skipLabel, currentName, title, le
     <View style={styles.root}>
       {/* The ranking is the reason to sign in (28 Nov 2026, the user: the Challenge first). */}
       <Text style={styles.big}>{title ?? "Join the ranking"}</Text>
-      <Text style={styles.lead}>{lead ?? "Put your softest Challenge on the board, and keep your results on any iPhone or iPad."}</Text>
+      <Text style={styles.lead}>{lead ?? "Put your softest Challenge on the board, and keep your results on any phone or tablet."}</Text>
 
       <View style={styles.space} />
       <View style={styles.buttons}>
-        <AppleAuthentication.AppleAuthenticationButton
-          buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
-          buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.WHITE}
-          cornerRadius={INK.pillHeight / 2}
-          style={styles.appleButton}
-          onPress={busy ? () => {} : apple}
-        />
+        {IOS ? (
+          <AppleAuthentication.AppleAuthenticationButton
+            buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
+            buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.WHITE}
+            cornerRadius={INK.pillHeight / 2}
+            style={styles.appleButton}
+            onPress={busy ? () => {} : apple}
+          />
+        ) : (
+          <PillButton title="Continue with Apple" onPress={apple} disabled={busy} />
+        )}
         <PillButton dark title="Continue with Google" onPress={google} disabled={busy} />
         {busy ? <ActivityIndicator color={HOME.text2} /> : null}
         {error ? <Text style={styles.error}>{error}</Text> : null}

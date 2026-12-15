@@ -1,6 +1,6 @@
-// Clerk around the app, on iOS only (the plain AccountProvider.tsx keeps
-// Clerk out of the Android and web bundles). The session stays in the
-// keychain (expo-secure-store).
+// Clerk around the app, on iOS and Android (the plain AccountProvider.tsx
+// keeps Clerk out of the web bundle). The session stays in the keychain or
+// Android's keystore (expo-secure-store).
 import React from "react";
 import { ClerkProvider } from "@clerk/expo";
 import { tokenCache } from "@clerk/expo/token-cache";

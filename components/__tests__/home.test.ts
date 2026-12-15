@@ -226,8 +226,13 @@ describe("Home on an iPad", () => {
     assert.deepEqual(homeLayout("ios", 375, 1366), { columns: 1 }); // a third: a phone's
   });
 
-  it("leaves Android and the web as they were, unless the web asks for the iPad's (ipad=1)", () => {
-    assert.equal(homeLayout("android", 1280, 800).columns, 1);
+  it("gives an Android tablet the iPad's columns, a phone one", () => {
+    assert.equal(homeLayout("android", 1280, 800).columns, 2); // a 10" tablet, landscape
+    assert.equal(homeLayout("android", 412, 915).columns, 1); // a phone
+    assert.equal(homeLayout("android", 915, 412).columns, 1); // the phone turned
+  });
+
+  it("leaves the web a phone's, unless it asks for the iPad's (ipad=1)", () => {
     assert.equal(homeLayout("web", 1440, 900).columns, 1);
     assert.equal(homeLayout("web", 1024, 1366, true).columns, 2);
   });

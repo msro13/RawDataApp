@@ -1,5 +1,6 @@
-// Android and the web: accounts are on iPhone and iPad only (decided 18 Nov
-// 2026, the user), so this page only says so (AccountSheet.ios.tsx signs in).
+// The web: accounts are in the app only (on iPhone and iPad since 18 Nov
+// 2026, on Android too since 15 Dec 2026, the user), so this page only says
+// so (AccountSheet.native.tsx signs in).
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 
@@ -11,7 +12,7 @@ import type { AccountSheetProps } from "./AccountSheet.types";
 export default function AccountSheet({ onDone, skipLabel }: AccountSheetProps) {
   return (
     <View style={styles.root}>
-      <Text style={styles.lead}>Accounts are on iPhone and iPad for now. Everything you do here stays on this device.</Text>
+      <Text style={styles.lead}>Accounts are in the Runway 35 app. Everything you do here stays on this device.</Text>
       <PillButton dark title={skipLabel} onPress={() => onDone(null)} />
     </View>
   );

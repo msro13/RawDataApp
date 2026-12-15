@@ -67,7 +67,7 @@ export function dailyReportLine(a: {
   total: number;
 }): string {
   if (a.check.g === null) return `Not for today's board: ${a.check.why ?? "it does not count"}`;
-  if (!a.accounts) return "Today's board: pilots signed in on an iPhone or iPad";
+  if (!a.accounts) return "Today's board: pilots signed in in the app";
   if (!a.signedIn) return "Sign in to be on today's board";
   if (a.pending) return a.failed ? `Today's board: not sent: ${a.failed}. Tap to send again` : "Today's board: sending…";
   return a.me ? `Today: ${ordinal(a.me.position)} of ${a.total}` : "Today's board: on its way";

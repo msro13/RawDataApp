@@ -19,7 +19,9 @@ async function call(method: string, path: string, getToken: GetToken, body?: unk
 }
 
 // The iPhone's ID for this app's vendor: the server links this device's
-// anonymous results to the account.
+// anonymous results to the account. Android sends none (its devices table
+// is the iPhone's and iPad's, server/auth/handlers.ts, and the privacy
+// policy names only Apple's identifier).
 async function deviceId(): Promise<string | null> {
   if (Platform.OS !== "ios") return null;
   return Application.getIosIdForVendorAsync().catch(() => null);

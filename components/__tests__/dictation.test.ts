@@ -68,6 +68,11 @@ describe("dictation: level and problems", () => {
     assert.match(dictationProblem("not-allowed") ?? "", /Settings/);
     assert.match(dictationProblem("something-new") ?? "", /Try again/);
   });
+  it("speaks of the phone's own settings and offline model on Android", () => {
+    assert.match(dictationProblem("not-allowed", true) ?? "", /Settings, Apps/);
+    assert.match(dictationProblem("language-not-supported", true) ?? "", /offline English speech model/);
+    assert.doesNotMatch(dictationProblem("language-not-supported", true) ?? "", /iPhone/);
+  });
 });
 
 describe("dictation: on the device only", () => {

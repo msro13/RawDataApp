@@ -34,7 +34,7 @@ export function EventResult({ round, result, stable, why, previous }: {
     </Text>
     {points !== null && !state.done && (account.signedIn && name ?
       <PillButton small dark disabled={state.pending} title={state.pending ? "Sending…" : "Post to " + place + " board as " + name} onPress={send} /> :
-      <Text style={{ color: HOME.text2, textAlign: "center" }}>Practice flight · Sign in on iPhone or iPad before flying to enter.</Text>)}
+      <Text style={{ color: HOME.text2, textAlign: "center" }}>Practice flight · Sign in in the app before flying to enter.</Text>)}
     {state.message ? <Text accessibilityLiveRegion="polite" style={{ color: HOME.text, textAlign: "center" }}>{state.message}</Text> : null}
   </View>;
 }

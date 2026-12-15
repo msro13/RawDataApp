@@ -1,6 +1,8 @@
-// The interview's screen on iOS: the room under the composer grows with
-// the keyboard, frame by frame (Reanimated's keyboard height, on the UI
-// thread).
+// The interview's screen on iOS and Android: the room under the composer
+// grows with the keyboard, frame by frame (Reanimated's keyboard height, on
+// the UI thread). Android draws edge to edge (React Native 0.81 and later),
+// so its window no longer shrinks for the keyboard: it needs the room too
+// (15 Dec 2026).
 //
 // The screen's foot is the sheet's, and an iPhone's modal sheet reaches the
 // window's foot, so the room is the keyboard's whole height (where an

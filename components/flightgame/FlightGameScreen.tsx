@@ -341,7 +341,8 @@ const STICK_ZONE_MIN = 152;
 const ISIS_MIN = 44; // smaller, it is not shown
 const ISIS_PED = 0.45;
 // iPad (an iOS window at least TABLET_MIN both ways; decided 18 Nov 2026,
-// the user: the iPhone's layouts, with the PFD and the ND side by side).
+// the user: the iPhone's layouts, with the PFD and the ND side by side),
+// and an Android tablet's as an iPad's (15 Dec 2026, the user).
 // Portrait: PAD_VIEW_SHARE of the height in view under the bar, then the
 // two displays, squares of half the width (smaller in a short window, so
 // the pedestal keeps PAD_PED_MIN of the height), the pedestal, and the
@@ -993,7 +994,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   // platforms keep the phone layout.
   // `ipad=1` on the game's address lays a large browser window out as an
   // iPad's, to check it and take its picture (the web only).
-  const tablet = (Platform.OS === "ios" || (Platform.OS === "web" && ipad === "1")) && Math.min(W, safeH) >= TABLET_MIN;
+  const tablet = (Platform.OS !== "web" || ipad === "1") && Math.min(W, safeH) >= TABLET_MIN;
   const wideL = isLandscape && !tablet; // phone landscape: phoneLandscape.ts
   const phone = !isLandscape && !tablet; // phone portrait: PHONE_PFD_SHARE
   // Tilt in landscape, on a phone or an iPad, unless the stick was chosen
@@ -1374,10 +1375,6 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
     if (!flying) resetSound();
   }, [flying, resetSound]);
 
-  useEffect(() => {
-    const sub = BackHandler.addEventListener("hardwareBackPress", () => true);
-    return () => sub.remove();
-  }, []);
 
   // A landing left before its report was due is kept all the same.
   const keepLanding = useCallback(() => {
@@ -1584,6 +1581,18 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   );
   const onResetPress = useCallback(() => confirm("reset", onReset), [confirm, onReset]);
   const onClosePress = useCallback(() => confirm("close", onClose), [confirm, onClose]);
+  // Android's back button and gesture: the replay or the FCU's close-up
+  // closes first; otherwise the game's own close (asked in flight, at once
+  // on the ground), never the route's plain pop.
+  useEffect(() => {
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (replaying) onReplayDone();
+      else if (zoom && !zoom.closing) onZoomClose();
+      else onClosePress();
+      return true;
+    });
+    return () => sub.remove();
+  }, [replaying, onReplayDone, zoom, onZoomClose, onClosePress]);
   // The first-time hints (hints.ts): a moment into the first approaches,
   // how to reach the ND; on the ND the first time, the way back. Each goes
   // after its time.

@@ -63,13 +63,13 @@ const SECTIONS: Section[] = [
     heading: "Signing in",
     paragraphs: [
       [
-        "On iPhone and iPad you can sign in with Apple or with Google. You never have to: everything but the ranking and the interview works without an account. Android and the web version have no sign-in.",
+        "In the app, on iPhone, iPad and Android, you can sign in with Apple or with Google. You never have to: everything but the ranking and the interview works without an account. The web version has no sign-in.",
       ],
       [
-        "Sign-in is handled by Clerk, our account provider. Clerk receives from Apple or Google your email address (with Apple, this can be a private relay address that hides your real one), your name if they share it, and an identifier for your Apple or Google account. Clerk also keeps the username you use in the app and, if you added one, your profile photo, so that they appear on your other iPhone or iPad, and it records your sign-ins (such as the time, IP address and device type) to keep your account secure.",
+        "Sign-in is handled by Clerk, our account provider. Clerk receives from Apple or Google your email address (with Apple, this can be a private relay address that hides your real one), your name if they share it, and an identifier for your Apple or Google account. Clerk also keeps the username you use in the app and, if you added one, your profile photo, so that they appear on your other devices, and it records your sign-ins (such as the time, IP address and device type) to keep your account secure.",
       ],
       [
-        "Our own server keeps, for your account: a random account number, your Clerk user identifier, your email address, your first and last name if known, and when the account was created and last signed in. When you sign in on an iPhone or iPad, the app also sends that device's identifier for this app's developer (an identifier Apple gives apps, which is not your device's serial number or advertising identifier), which our server keeps with the device type and the dates it was first and last seen, to link the device to your account.",
+        "Our own server keeps, for your account: a random account number, your Clerk user identifier, your email address, your first and last name if known, and when the account was created and last signed in. When you sign in on an iPhone or iPad (not on Android), the app also sends that device's identifier for this app's developer (an identifier Apple gives apps, which is not your device's serial number or advertising identifier), which our server keeps with the device type and the dates it was first and last seen, to link the device to your account.",
       ],
     ],
   },
@@ -106,7 +106,7 @@ const SECTIONS: Section[] = [
         "Listen sends the text of that fleet manager's message, through our server, to ElevenLabs, which turns it into speech. Your own answers are not sent to ElevenLabs. Our server keeps only how many characters were spoken for you each day, for the daily limit. The interviews and their recordings are kept on your device.",
       ],
       [
-        "On iPhone and iPad you can also speak an answer instead of typing it. Your iPhone's own speech recognition turns your voice into text on the device: the sound of your voice is not recorded, kept or sent anywhere, to us, Apple or anyone else. The words appear in the answer field, and they are sent to Anthropic only when you send the answer, as typed words are.",
+        "In the app you can also speak an answer instead of typing it. Your phone's own speech recognition turns your voice into text on the device: the sound of your voice is not recorded, kept or sent anywhere, to us, Apple, Google or anyone else. On Android this needs the phone's offline English speech model, which the phone may download first. The words appear in the answer field, and they are sent to Anthropic only when you send the answer, as typed words are.",
       ],
       [
         "The app asks your permission before anything is sent: before your first interview for Anthropic, and the first time you tap Listen for ElevenLabs. You can withdraw either at any time in Profile's Settings, under Command interview; nothing more is sent after that, and the interviews already on your device stay there until you delete them.",
@@ -248,7 +248,7 @@ export default function PrivacyScreen() {
     <InfoPage
       title="Privacy policy"
       description="What Runway 35 keeps on your device, what an optional account keeps, and which services the interview uses: no ads, analytics or tracking."
-      updated="Last updated 13 December 2026"
+      updated="Last updated 15 December 2026"
       sections={SECTIONS}
     />
   );

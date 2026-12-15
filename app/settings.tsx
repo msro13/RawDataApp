@@ -81,7 +81,7 @@ export default function SettingsScreen() {
             onPress={() =>
               confirmAction(
                 "Delete your account?",
-                "Your account and the results saved with it are deleted for good. What is on this iPhone stays.",
+                "Your account and the results saved with it are deleted for good. What is on this device stays.",
                 "Delete",
                 () => void account.deleteAccount().catch((e: Error) => Alert.alert("Not deleted", e.message))
               )
@@ -141,7 +141,7 @@ export default function SettingsScreen() {
           onPress={() =>
             confirmAction(
               "Reset your tester profile?",
-              "Your username, photo, aircraft and seat are removed from this iPhone and the onboarding starts again. Your procedures and practice history stay.",
+              "Your username, photo, aircraft and seat are removed from this device and the onboarding starts again. Your procedures and practice history stay.",
               "Reset",
               () => {
                 void stopReminder().catch(() => {});

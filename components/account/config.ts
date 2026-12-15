@@ -1,6 +1,7 @@
 // Accounts (decided 18 Nov 2026, the user): Clerk signs people in with
-// Apple or Google (the email code went on 21 Nov 2026), on iPhone and iPad
-// only; Android and the web stay anonymous. Signing in is never required.
+// Apple or Google (the email code went on 21 Nov 2026), on iPhone and iPad,
+// and on Android since 15 Dec 2026 (the user: Android as the iPhone); the
+// web stays anonymous. Signing in is never required.
 //
 // The publishable key is public by design (it names the Clerk instance);
 // EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY overrides it, for the production

@@ -1,7 +1,6 @@
-// The interview's screen with its composer at the bottom: off iOS the
-// window itself makes room for the keyboard (Android resizes it, the web
-// has none of its own), so the room under the content is the inset only.
-// KeyboardScreen.ios.tsx follows the keyboard.
+// The interview's screen with its composer at the bottom, on the web: it has
+// no keyboard of its own to make room for, so the room under the content is
+// the inset only. KeyboardScreen.native.tsx follows the keyboard.
 import React from "react";
 import { View } from "react-native";
 

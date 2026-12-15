@@ -1,4 +1,5 @@
-// Android and the web stay anonymous (useAccount.ios.ts has the account).
+// The web stays anonymous (useAccount.native.ts has the account, on iOS and
+// Android).
 import type { Account } from "./useAccount.types";
 
 const ANONYMOUS: Account = {

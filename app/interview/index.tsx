@@ -150,7 +150,7 @@ export default function InterviewHome() {
         ) : account.available ? (
           <PillButton title="Sign in to start" onPress={() => router.push("/account")} />
         ) : (
-          <PillButton title="On iPhone and iPad" onPress={() => {}} disabled />
+          <PillButton title="In the Runway 35 app" onPress={() => {}} disabled />
         )}
         {unfinished ? (
           <TextLink title={`Carry on your ${FOCUS_INFO[unfinished.setup.focus].short.toLowerCase()} interview`} onPress={() => open(unfinished)} />

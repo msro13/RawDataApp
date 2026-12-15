@@ -40,16 +40,21 @@ export function levelOf(value: number): number {
 
 // What to tell the pilot when listening stops on an error; null where there
 // is nothing to say (stopped, or nothing said).
-export function dictationProblem(code: string): string | null {
+// `android`: the phone's words (its settings, its offline speech model).
+export function dictationProblem(code: string, android = false): string | null {
   switch (code) {
     case "aborted":
     case "no-speech":
     case "speech-timeout":
       return null;
     case "not-allowed":
-      return "Speaking needs the microphone and speech recognition. Turn them on for Runway 35 in Settings, or type your answer.";
+      return android
+        ? "Speaking needs the microphone. Allow it for Runway 35 in Settings, Apps, or type your answer."
+        : "Speaking needs the microphone and speech recognition. Turn them on for Runway 35 in Settings, or type your answer.";
     case "language-not-supported":
     case "service-not-allowed":
+      if (android)
+        return "This phone needs its offline English speech model first. It is downloading now: try again in a minute, or type your answer.";
       return "This iPhone cannot turn English speech into text on the device yet. Turn on Dictation with English in Settings, General, Keyboard, or type your answer.";
     case "audio-capture":
     case "interrupted":

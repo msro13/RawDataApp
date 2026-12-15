@@ -27,8 +27,10 @@ const PHONE: HomeLayout = { columns: 1 };
 // `ipadPreview`: `ipad=1` on Home's web address lays a large browser window
 // out as an iPad's (as on the game's); the web is a phone's otherwise.
 export function homeLayout(platform: string, width: number, height: number, ipadPreview = false): HomeLayout {
-  const ios = platform === "ios" || (platform === "web" && ipadPreview);
-  if (!ios || Math.min(width, height) < TABLET_MIN) return PHONE;
+  // An Android tablet too (15 Dec 2026, the user: Android as the iPhone
+  // and iPad): 600 dp both ways is Android's own tablet line.
+  const tablet = platform === "ios" || platform === "android" || (platform === "web" && ipadPreview);
+  if (!tablet || Math.min(width, height) < TABLET_MIN) return PHONE;
   if (width < TWO_COLUMNS_MIN) return PHONE;
   return { columns: 2, maxWidth: WIDE_MAX_WIDTH };
 }

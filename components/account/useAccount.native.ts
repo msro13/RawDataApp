@@ -1,4 +1,4 @@
-// The signed-in account on iOS, through Clerk.
+// The signed-in account on iOS and Android, through Clerk.
 import { useAuth, useClerk, useUser } from "@clerk/expo";
 
 import { keptAccountPhoto, PHOTO_KEY } from "@/components/tester/photo";

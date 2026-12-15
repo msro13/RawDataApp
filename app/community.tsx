@@ -108,7 +108,7 @@ function Boards() {
     </>}
     <SectionLabel>Private crews</SectionLabel>
     {!signedIn ? <Card>
-      <Row first icon="groups" title="Fly with your crew" detail="Sign in on iPhone or iPad to join a crew or post scores."
+      <Row first icon="groups" title="Fly with your crew" detail={account.available ? "Sign in to join a crew or post scores." : "Sign in in the Runway 35 app to join a crew or post scores."}
         onPress={account.available ? () => router.push("/account") : undefined} />
       {!!code && <Row icon="link" title={"Code · " + code} detail="Open in Runway 35 or enter the code under Ranking → Community."
         onPress={Platform.OS === "web" ? () => void Linking.openURL("flighttrain://community?join=" + code).catch(() => setStatus("Enter the crew code in the app.")) : undefined} />}

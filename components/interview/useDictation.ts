@@ -5,7 +5,7 @@
 // `demo` (the scripted interview of a development build) types a scripted
 // answer instead, for the web's preview.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Animated, AppState } from "react-native";
+import { Animated, AppState, Platform } from "react-native";
 
 import { dictationProblem, hear, INTERVIEW_WORDS, levelOf, NOTHING_HEARD, spoken, withSpoken, type Heard } from "./dictation";
 import { speech } from "./speech";
@@ -26,6 +26,8 @@ export type Dictation = {
   cancel: () => void;
   dismissProblem: () => void;
 };
+
+const ANDROID = Platform.OS === "android";
 
 // The longest wait for the last words after a stop.
 const FINISH_TIMEOUT_MS = 2000;
@@ -82,7 +84,10 @@ export function useDictation(onText: (text: string) => void, demo = false): Dict
       speech.addListener("result", (e) => heardWords(e.results[0]?.transcript ?? "", e.isFinal)),
       speech.addListener("volumechange", (e) => level.setValue(levelOf(e.value))),
       speech.addListener("error", (e) => {
-        setProblem(dictationProblem(e.error));
+        setProblem(dictationProblem(e.error, ANDROID));
+        // Android's offline English model missing: fetched for the next try.
+        if (ANDROID && (e.error === "language-not-supported" || e.error === "service-not-allowed"))
+          speech?.androidTriggerOfflineModelDownload({ locale: "en-US" }).catch(() => {});
         ended();
       }),
       speech.addListener("end", () => ended()),
@@ -120,7 +125,7 @@ export function useDictation(onText: (text: string) => void, demo = false): Dict
           if (!allowed.granted && allowed.canAskAgain) allowed = await s.requestPermissionsAsync();
           if (phaseRef.current !== "starting") return;
           if (!allowed.granted) {
-            setProblem(dictationProblem("not-allowed"));
+            setProblem(dictationProblem("not-allowed", ANDROID));
             go("off");
             return;
           }
@@ -136,7 +141,7 @@ export function useDictation(onText: (text: string) => void, demo = false): Dict
             volumeChangeEventOptions: { enabled: true, intervalMillis: 100 },
           });
         } catch {
-          setProblem(dictationProblem("unknown"));
+          setProblem(dictationProblem("unknown", ANDROID));
           go("off");
         }
       })();

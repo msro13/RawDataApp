@@ -125,7 +125,7 @@ export default function Composer({ draft, onChangeDraft, waiting, waitingLabel, 
             onPress={toggleMic}
             accessibilityRole="button"
             accessibilityLabel={listening ? "Stop listening" : "Speak your answer"}
-            accessibilityHint={listening ? undefined : "Your words go into the answer as you speak, on this iPhone"}
+            accessibilityHint={listening ? undefined : "Your words go into the answer as you speak, on this device"}
             hitSlop={6}
             style={({ pressed }) => [styles.icon, pressed && !listening && styles.iconPressed]}>
             {listening ? (

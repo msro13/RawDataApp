@@ -281,7 +281,7 @@ describe("the Daily Challenge's ranking, the app's half", () => {
       "Today's board: not sent: the server answered 500. Tap to send again"
     );
     assert.equal(dailyReportLine({ ...base, signedIn: false }), "Sign in to be on today's board");
-    assert.equal(dailyReportLine({ ...base, accounts: false, signedIn: false }), "Today's board: pilots signed in on an iPhone or iPad");
+    assert.equal(dailyReportLine({ ...base, accounts: false, signedIn: false }), "Today's board: pilots signed in in the app");
     assert.equal(dailyReportLine({ ...base, check: { g: null, why: "it bounced" }, signedIn: false }), "Not for today's board: it bounced");
   });
 });
