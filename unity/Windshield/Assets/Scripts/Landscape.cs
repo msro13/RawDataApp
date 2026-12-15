@@ -12,7 +12,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-public static class Landscape
+public static partial class Landscape
 {
     // ---- Where things are ----
 
@@ -133,6 +133,8 @@ public static class Landscape
         if (AirportLand.Contains(new Vector2(x, z))) return true;
         if (Industry.Contains(new Vector2(x, z))) return true;
         if (UnderApproach(x, z)) return true;
+        // The countryside under short final (Countryside.cs) has its own.
+        if (InCountryside(x, z)) return true;
         return InTown(x, z, margin) || InWater(x, z, margin + 8f) || OnRoad(x, z, margin + 6f);
     }
 
@@ -230,6 +232,7 @@ public static class Landscape
         CityBlocks(pieces);
         IndustrialPark(pieces);
         Fields(pieces);
+        Countryside(pieces);
         return pieces.Build(parent, mat, meshObject, m => m != "Fields" && m != "FieldRows" && m != "Water" && m != "Road" && m != "Hedge" && m != "Paved");
     }
 
@@ -658,7 +661,7 @@ public static class Landscape
 
     // The triangles each kind of wood took, for the build's log.
     public static int ForestTris, LotTris, Forests, Lots;
-    public static string Stats => $"woodlots {Lots} ({LotTris} triangles), forest blocks {Forests} ({ForestTris} triangles)";
+    public static string Stats => $"woodlots {Lots} ({LotTris} triangles), forest blocks {Forests} ({ForestTris} triangles), the countryside under short final about {CountrysideTris} triangles";
 
     static void WoodlotIn(MeshBuilder b, Vector2 c0, Vector2 c1, Vector2 c2, Vector2 c3, System.Random rnd, float coarse, Func<float, float, float> R)
     {

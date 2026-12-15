@@ -52,6 +52,11 @@ public static class WindshieldPreview
         new Shot("taxi-apron", -190f, 4.5f, 880f, 335f, -2f),
         new Shot("overview", -2600f, 520f, 3300f, 138f, -6f),
         new Shot("short-final-left", -60f, OnPath(1200f), -1200f, 345f, 1f),
+        // The countryside under short final (Countryside.cs, 15 Dec 2026).
+        new Shot("final-1nm", 0f, OnPath(1850f), -1850f, 0f, 2.5f),
+        new Shot("final-300ft", 0f, OnPath(1500f), -1500f, 0f, 2.5f),
+        new Shot("final-200ft", 0f, OnPath(900f), -900f, 0f, 2.5f),
+        new Shot("short-final-right", 40f, OnPath(1400f), -1400f, 20f, 1f),
     };
 
     const int ViewW = 800, ViewH = 330, Scale = 2;

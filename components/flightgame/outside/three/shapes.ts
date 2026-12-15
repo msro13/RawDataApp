@@ -26,6 +26,7 @@ export const LAYER = {
   sky: -10,
   cloud: -5,
   ground: 0,
+  fields: 0.1, // the countryside's fields, yards and lanes (countryside3d.ts), up to 0.18
   woods: 0.25, // the woods' floor
   road: 0.5,
   apron: 1,

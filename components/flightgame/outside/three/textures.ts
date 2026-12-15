@@ -187,6 +187,43 @@ export function landTexture(): Texture {
   return texture(c, false);
 }
 
+// The countryside's fields (countryside3d.ts), as greys round 0.92 that
+// their crops' colours tint, as the Unity windshield's Mottle: 40 m a tile,
+// tufts and patches.
+export function fieldTexture(): Texture {
+  const size = 256;
+  const { c, ctx } = painted(size, [235, 235, 235], [[noiseField(size, 5, 3, 51), 0.16], [noiseField(size, 17, 2, 52), 0.12]], 0.08, 53);
+  const r = rng(54);
+  for (let i = 0; i < 260; i++) {
+    ctx.fillStyle = r() < 0.5 ? `rgba(255, 255, 230, ${0.05 + 0.06 * r()})` : `rgba(40, 50, 30, ${0.05 + 0.07 * r()})`;
+    const x = r() * size;
+    const y = r() * size;
+    for (const [dx, dy] of [[0, 0], [-size, 0], [0, -size], [-size, -size]]) ctx.fillRect(x + dx, y + dy, 1 + 3 * r(), 1 + 3 * r());
+  }
+  return texture(c);
+}
+
+// A crop's rows and a mower's swathes, 24 m a tile across (u), as the
+// Unity windshield's Rows: stripes lighter and darker, the tramlines.
+export function rowsTexture(): Texture {
+  const size = 256;
+  const { c, ctx } = painted(size, [235, 235, 235], [[noiseField(size, 5, 3, 61), 0.1]], 0.06, 62);
+  const img = ctx.getImageData(0, 0, size, size);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const u = x / size;
+      let g = 0.95 + 0.07 * Math.sin(u * Math.PI * 2 * 3);
+      const t1 = (u - 0.47) / 0.012;
+      const t2 = (u - 0.53) / 0.012;
+      g -= 0.09 * (Math.exp(-t1 * t1) + Math.exp(-t2 * t2));
+      const i = (y * size + x) * 4;
+      for (let j = 0; j < 3; j++) img.data[i + j] = Math.min(255, img.data[i + j] * g);
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  return texture(c);
+}
+
 // Asphalt, 20 m a tile: fine aggregate, darker and lighter patches.
 export function asphaltTexture(): Texture {
   const size = 512;

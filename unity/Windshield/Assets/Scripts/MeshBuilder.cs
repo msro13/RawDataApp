@@ -102,6 +102,25 @@ public class MeshBuilder
         }
     }
 
+    // Flat ground facing up from triangles given three by three, either way
+    // round; its texture by the metre (uvM) along `along` and across it.
+    public void Ground(IList<Vector3> corners, Vector3 along, float uvM)
+    {
+        Vector3 across = new Vector3(-along.z, 0f, along.x);
+        Vector2 U(Vector3 p) => uvM > 0f ? new Vector2(Vector3.Dot(p, across), Vector3.Dot(p, along)) / uvM : Vector2.zero;
+        for (int k = 0; k + 2 < corners.Count; k += 3)
+        {
+            Vector3 a = corners[k], b = corners[k + 1], c = corners[k + 2];
+            // Clockwise seen from above faces up (Tri's rule).
+            if (Vector3.Cross(b - a, c - a).y < 0f) (b, c) = (c, b);
+            int i = v.Count;
+            Vertex(a, Vector3.up, U(a));
+            Vertex(b, Vector3.up, U(b));
+            Vertex(c, Vector3.up, U(c));
+            t.Add(i); t.Add(i + 1); t.Add(i + 2);
+        }
+    }
+
     // A strip `width` wide along the line through pts, level at y (each
     // point's own y added), its texture by the metre along it.
     public void Strip(IList<Vector3> pts, float width, float uvM)
