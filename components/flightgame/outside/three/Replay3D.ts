@@ -20,9 +20,9 @@ import { SUN, Windshield3D, type Windshield3DOptions } from "./Windshield3D";
 const D2R = Math.PI / 180;
 const SHADOW_M = 50;
 const SHADOW_Y = 0.015; // m: just over the runway's paint
-// Under each pair of tyres a soft dark patch, this many tyre radii long and
-// wide, fading as they rise a radius off the ground.
-const CONTACT = { long: 3.6, wide: 2.6, dark: 0.86 };
+// Under each pair of tyres a soft dark patch, this many tyre radii across the
+// pair and along it, fading as they rise a radius off the ground.
+const CONTACT = { across: 3.6, along: 2.6, dark: 0.86 };
 const PUFFS = 9; // a wheel pair
 const PUFF_STEP_M = 1.3;
 const PUFF_S = 1.8;
@@ -123,7 +123,7 @@ export class Replay3D {
     for (const { hub, radius } of aircraft.gear.axles) {
       const patch = new Mesh(plane, new MeshBasicMaterial({ map: smoke, color: 0, transparent: true, depthWrite: false }));
       patch.renderOrder = this.shadow.renderOrder;
-      patch.scale.set(CONTACT.wide * radius, 1, CONTACT.long * radius);
+      patch.scale.set(CONTACT.across * radius, 1, CONTACT.along * radius);
       patch.frustumCulled = false;
       view.add(patch);
       this.contacts.push({ hub, radius, patch });

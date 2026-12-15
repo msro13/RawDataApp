@@ -35,12 +35,13 @@ import {
   WHEELS,
   type Finish,
 } from "../flightgame/outside/three/a321.data";
-import { ReplayGear, rolled, wheelRoll } from "../flightgame/outside/three/a321Gear";
+import { legTravel, ReplayGear, rolled, wheelRoll } from "../flightgame/outside/three/a321Gear";
 import type { Finishes } from "../flightgame/outside/three/a321Parts";
 
 const { main, nose, strut } = A320CEO_CFM56.landingGear!;
 const ALL = { BODY, NOSE_GEAR, NOSE_TYRES, NOSE_HUBS, MAIN_LEFT, MAIN_LEFT_TYRES, MAIN_LEFT_HUBS, MAIN_RIGHT, MAIN_RIGHT_TYRES, MAIN_RIGHT_HUBS, FLAP_LEFT_INNER, FLAP_LEFT_OUTER, FLAP_RIGHT_INNER, FLAP_RIGHT_OUTER, FAN_LEFT, FAN_RIGHT };
 const finishesOf = (part: typeof BODY) => part.groups.map((g) => g.finish);
+const D2R = Math.PI / 180;
 const near = (a: number, b: number, by: number, what: string) => assert.ok(Math.abs(a - b) <= by, `${what}: ${a}, not ${b}`);
 const boxOf = (part: typeof BODY, below = Infinity) => {
   const p = unpack(part).getAttribute("position");
@@ -99,17 +100,48 @@ describe("the replay's aircraft", () => {
 
   it("takes the shock absorbers' first travel in the tyres, then in the legs", () => {
     const round = boxOf(MAIN_LEFT_TYRES);
+    // How far the round tyres' footprint reaches from each wheel's middle.
+    const footprint = (() => {
+      const { axle, offset, radius } = WHEELS.mainLeft;
+      const p = unpack(MAIN_LEFT_TYRES).getAttribute("position");
+      let most = -Infinity;
+      for (let i = 0; i < p.count; i++) if (p.getY(i) < axle[1] - 0.9 * radius) most = Math.max(most, Math.abs(Math.abs(p.getX(i) - axle[0]) - offset));
+      return most;
+    })();
     for (const travel of [0, strut.tyreM / 2, strut.tyreM, strut.staticM, strut.strokeM]) {
       gear.set({ ...frame(1), strut: travel });
       gear.object.updateMatrixWorld();
-      for (const { mount, tyres } of gear.mains) {
+      for (const [side, { mount, tyres }] of gear.mains.entries()) {
         const { min, max } = new Box3().setFromObject(tyres, true);
         near(min.y, round.min.y + travel, 1e-4, "the tyres' footprint, up by the travel");
         near(max.y - min.y, round.max.y - round.min.y - Math.min(travel, strut.tyreM), 1e-4, "their height, squashed");
         near(mount.position.y, Math.max(0, travel - strut.tyreM), 1e-9, "the leg's travel");
-        assert.ok(max.x - min.x >= 2 * (WHEELS.mainLeft.offset + 0.1), "the sidewalls bulge, never in");
+        // The sidewalls at the footprint bulge out from each wheel's middle,
+        // more the more the tyre is squashed; the round tyre unchanged.
+        const { axle, offset, radius } = side === 0 ? WHEELS.mainLeft : WHEELS.mainRight;
+        const p = new Vector3();
+        let bulge = -Infinity;
+        for (let i = 0; i < tyres.geometry.getAttribute("position").count; i++) {
+          tyres.getVertexPosition(i, p);
+          if (p.y < axle[1] - 0.9 * radius + Math.min(travel, strut.tyreM)) bulge = Math.max(bulge, Math.abs(Math.abs(p.x - axle[0]) - offset));
+        }
+        if (travel === 0) near(bulge, footprint, 1e-6, "round, no bulge");
+        else assert.ok(bulge > footprint + 0.01 * Math.min(travel, strut.tyreM) / strut.tyreM, `bulging out: ${bulge} m from the wheel's middle, round ${footprint}`);
       }
     }
+  });
+
+  it("squashes only the lower main tyres in a bank, the upper ones as their legs reach the ground", () => {
+    const touch = { strut: 0.03, pitch: 5, bank: 2 };
+    const [left, right] = legTravel(touch);
+    near(right, 0.03, 1e-12, "the lower leg, right wing down, takes the recorded travel");
+    near(left, 0, 1e-12, "the upper one still in the air");
+    assert.deepEqual(legTravel({ ...touch, bank: -2 }), [right, left], "the other way round in a left bank");
+    assert.deepEqual(legTravel({ ...touch, bank: 0 }), [0.03, 0.03], "both alike wings level");
+    near(legTravel({ strut: 0.2, pitch: 0, bank: 1 })[0], 0.2 - 2 * main.halfTrackM * Math.sin(1 * D2R), 1e-12, "the upper less by its height");
+    gear.set({ ...frame(1), ...touch });
+    assert.equal(gear.mains[0].tyres.morphTargetInfluences![0], 0, "the left tyres round");
+    near(gear.mains[1].tyres.morphTargetInfluences![0], 0.03 / strut.tyreM, 1e-12, "the right ones squashed");
   });
 
   it("turns each gear's wheels from its own touchdown, the same played again", () => {
@@ -219,15 +251,23 @@ describe("the replay's aircraft", () => {
     for (const part of [MAIN_LEFT_HUBS, MAIN_RIGHT_HUBS, NOSE_HUBS]) has(part, "metal", "chrome");
     for (const part of [FAN_LEFT, FAN_RIGHT]) has(part, "fan");
     for (const part of [FLAP_LEFT_INNER, FLAP_LEFT_OUTER, FLAP_RIGHT_INNER, FLAP_RIGHT_OUTER]) has(part, "paint");
-    // The lips at the intakes' front, round the engines' axes.
+    // Each finish's corners where it belongs (m: x right, y up, z aft).
     const g = unpack(BODY);
-    const lip = g.groups[finishesOf(BODY).indexOf("lip")];
     const p = g.getAttribute("position");
     const index = g.getIndex()!;
-    for (let i = lip.start; i < lip.start + lip.count; i++) {
-      const k = index.getX(i);
-      assert.ok(p.getZ(k) < -4.5, `a lip's corner ${p.getZ(k)} m aft`);
-      assert.ok(Math.abs(Math.abs(p.getX(k)) - 5.92) < 1.4, "round an engine");
-    }
+    const each = (finish: Finish, check: (x: number, y: number, z: number) => boolean, what: string) => {
+      const run = g.groups[finishesOf(BODY).indexOf(finish)];
+      for (let i = run.start; i < run.start + run.count; i++) {
+        const k = index.getX(i);
+        assert.ok(check(p.getX(k), p.getY(k), p.getZ(k)), `${finish} at ${p.getX(k)}, ${p.getY(k)}, ${p.getZ(k)}: not ${what}`);
+      }
+      return run.count / 3;
+    };
+    const engine = (x: number, y: number) => Math.hypot(Math.abs(x) - 5.92, y + 0.62) < 1.4;
+    // The cabin's windows (45 of them) and the cockpit's, along the cabin's sides.
+    assert.ok(each("glass", (x, y, z) => Math.abs(x) < 2.3 && y > 1.4 && y < 2.4 && z > -20 && z < 14, "in the cabin's window band") > 2700, "every window glass");
+    each("lip", (x, y, z) => engine(x, y) && z < -4.5, "at an intake's front");
+    each("duct", (x, y, z) => engine(x, y) && z > -4.9 && z < -1.2, "inside a nacelle");
+    each("exhaust", (x, y, z) => engine(x, y) && z > -2.4 && z < 0.1, "at an engine's back");
   });
 });

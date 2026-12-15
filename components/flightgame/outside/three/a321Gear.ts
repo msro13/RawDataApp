@@ -5,7 +5,9 @@
 // at their footprint, the sidewalls bulging there), and each gear's wheels
 // turning from its own touchdown, the mains' first, the nose's as it comes
 // down. Everything follows from the moment, so scrubbing or playing it
-// again turns the wheels the same.
+// again turns the wheels the same. The recording keeps the lower main
+// leg's compression; in a bank the upper one's is less by how much higher
+// its wheels are (`legTravel`).
 //
 // The nose leg is rigid, as in the flight model.
 import { CylinderGeometry, Group, Mesh, type BufferGeometry, type Material } from "three";
@@ -66,13 +68,23 @@ export function squashable(tyres: BufferGeometry, [ax, ay]: number[], radius: nu
 
 type Axle = { hub: Group; radius: number }; // the hubs, turned round the axle where the group stands
 
+// Each main leg's compression (m: the left's, the right's) at a moment: the
+// recorded one (the lower leg's, sim/aircraft/gear.ts) on the low side, less
+// the height the bank puts between the two legs' wheels on the other.
+export function legTravel(f: Pick<ReplayFrame, "strut" | "pitch" | "bank">): [left: number, right: number] {
+  const strut = Math.max(0, f.strut);
+  const up = Math.max(0, strut - 2 * GEAR.main.halfTrackM * Math.cos(f.pitch * D2R) * Math.abs(Math.sin(f.bank * D2R)));
+  // Right wing down (bank +): the right leg is the lower.
+  return f.bank > 0 ? [up, strut] : f.bank < 0 ? [strut, up] : [strut, strut];
+}
+
 // The turn of a wheel that has rolled `m` (forward: its top ahead, about −x).
 const turned = (m: number, radius: number) => 0 - ((m / radius) % (2 * Math.PI));
 
 export class ReplayGear {
   readonly object = new Group();
   readonly axles: Axle[] = []; // the mains' and the nose's
-  readonly mains: { mount: Group; tyres: Mesh; axle: Axle }[] = [];
+  readonly mains: { mount: Group; tyres: Mesh; axle: Axle }[] = []; // the left's, the right's
   readonly nose: Axle;
   private roll: (f: ReplayFrame) => { main: number; nose: number };
 
@@ -109,14 +121,14 @@ export class ReplayGear {
 
   set(f: ReplayFrame): void {
     this.object.visible = f.gear > 0.5;
-    const strut = Math.max(0, f.strut);
-    const flex = Math.min(strut, TYRE_M);
+    const travel = legTravel(f);
     const { main, nose } = this.roll(f);
-    for (const { mount, tyres, axle } of this.mains) {
-      mount.position.y = strut - flex;
+    this.mains.forEach(({ mount, tyres, axle }, i) => {
+      const flex = Math.min(travel[i], TYRE_M);
+      mount.position.y = travel[i] - flex;
       tyres.morphTargetInfluences![0] = flex / TYRE_M;
       axle.hub.rotation.x = turned(main, axle.radius);
-    }
+    });
     this.nose.hub.rotation.x = turned(nose, this.nose.radius);
   }
 }
