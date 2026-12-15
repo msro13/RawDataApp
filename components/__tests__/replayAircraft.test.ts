@@ -9,9 +9,13 @@ import { describe, it } from "node:test";
 import { Box3, Vector3 } from "three";
 
 import { A320CEO_CFM56 } from "../../sim/aircraft/profiles/a320ceo-cfm56";
-import { NOSE_Z, TAIL_Z, unpack } from "../flightgame/outside/three/a321";
+import type { ReplayFrame } from "../../sim/game/replay";
+import { fanSpin, NOSE_Z, TAIL_Z, unpack } from "../flightgame/outside/three/a321";
 import {
   BODY,
+  FAN_AXES,
+  FAN_LEFT,
+  FAN_RIGHT,
   FLAP_HINGES,
   FLAP_LEFT_INNER,
   FLAP_LEFT_OUTER,
@@ -76,8 +80,29 @@ describe("the replay's aircraft", () => {
     }
   });
 
+  it("has its fans round their engines' axes, the same on both sides", () => {
+    for (const [part, [x, y]] of [[FAN_LEFT, FAN_AXES.fanLeft], [FAN_RIGHT, FAN_AXES.fanRight]] as const) {
+      const box = boxOf(part);
+      const c = box.getCenter(new Vector3());
+      near(c.x, x, 0.03, "fan's centre across");
+      near(c.y, y, 0.03, "fan's centre up");
+      near(box.max.x - box.min.x, box.max.y - box.min.y, 0.05, "fan's roundness");
+    }
+    near(FAN_AXES.fanLeft[1], FAN_AXES.fanRight[1], 0.01, "fans' height");
+  });
+
+  it("turns its fans with N1, faster as the engines spool up", () => {
+    const frames = (n1: number) => [0, 1, 2, 3].map((t) => ({ t, n1 }) as ReplayFrame);
+    const idle = fanSpin({ frames: frames(0.2) });
+    const reverse = fanSpin({ frames: frames(0.7) });
+    assert.ok(idle(1) > 0 && idle(2) > idle(1) && idle(2.5) > idle(2), "the fan turns on");
+    assert.ok(reverse(3) > idle(3) * 1.5, "faster at a higher N1");
+    near(idle(2.5) - idle(2), (idle(3) - idle(2)) / 2, 1e-9, "steady between frames");
+    assert.equal(fanSpin({ frames: [] })(1), 0);
+  });
+
   it("has whole triangles, each corner with its normal", () => {
-    for (const part of [BODY, NOSE_GEAR, MAIN_LEFT, MAIN_RIGHT, FLAP_LEFT_INNER, FLAP_LEFT_OUTER, FLAP_RIGHT_INNER, FLAP_RIGHT_OUTER]) {
+    for (const part of [BODY, NOSE_GEAR, MAIN_LEFT, MAIN_RIGHT, FLAP_LEFT_INNER, FLAP_LEFT_OUTER, FLAP_RIGHT_INNER, FLAP_RIGHT_OUTER, FAN_LEFT, FAN_RIGHT]) {
       const g = unpack(part);
       const corners = g.getAttribute("position").count;
       for (const name of ["normal", "uv", "color"]) assert.equal(g.getAttribute(name).count, corners);

@@ -1,9 +1,10 @@
 // The replay's aircraft: the user's A321neo (15 Dec 2026; assets/
 // airbus-a321-271nx, in the place of their A321ceo of 11 Dec), baked by
 // scripts/aircraft/bake.mjs into a321.data.ts. What moves in a landing: the
-// main legs on their shock absorbers and the model's own flaps, on their
-// hinges; the spoilers and the reversers' translating sleeves are added here
-// where the model leaves room for them. Its livery is painted here too, from
+// main legs on their shock absorbers, the model's own flaps on their hinges
+// and its fans, turning with the engines' N1 (15 Dec 2026, the user); the
+// spoilers and the reversers' translating sleeves are added here where the
+// model leaves room for them. Its livery is painted here too, from
 // where each point of the skin is (`livery`): the app's own, simple, no
 // airline's.
 //
@@ -38,6 +39,9 @@ import type { ReplayFrame } from "@/sim/game/replay";
 
 import {
   BODY,
+  FAN_AXES,
+  FAN_LEFT,
+  FAN_RIGHT,
   FLAP_HINGES,
   FLAP_LEFT_INNER,
   FLAP_LEFT_OUTER,
@@ -186,6 +190,26 @@ const ENGINE = { mid: NACELLE.mid, x: NACELLE.x, y: NACELLE.y };
 const SLEEVE = { from: -2.45, to: -1.05, r: [1.25, 1.12] as const, travel: 0.65 };
 const CASCADE = "#2b2f33";
 
+// The fans' turns a second: slower than the LEAP's (some 12 at idle), which
+// a screen's 60 frames a second would show turning backwards; still twice
+// as fast at full reverse as at idle.
+const FAN = { idle: A320CEO_CFM56.n1Idle, base: 0.35, perN1: 1.2 };
+const fanRate = (n1: number) => FAN.base + FAN.perN1 * (Number.isFinite(n1) ? n1 : FAN.idle);
+
+// The fans' turns since the track's start, at its moment t: what the rate
+// adds up to, so that it plays again the same from anywhere.
+export function fanSpin({ frames }: { frames: readonly ReplayFrame[] }): (t: number) => number {
+  const turns = [0];
+  for (let i = 1; i < frames.length; i++) turns.push(turns[i - 1] + ((frames[i].t - frames[i - 1].t) * (fanRate(frames[i].n1) + fanRate(frames[i - 1].n1))) / 2);
+  return (t) => {
+    if (!frames.length) return 0;
+    if (t <= frames[0].t) return (t - frames[0].t) * fanRate(frames[0].n1);
+    let i = 0;
+    while (i + 1 < frames.length && frames[i + 1].t < t) i++;
+    return turns[i] + (t - frames[i].t) * fanRate(frames[i].n1);
+  };
+}
+
 const mix = (a: Edge, b: Edge, k: number): Edge => ({
   x: a.x + (b.x - a.x) * k,
   y: a.y + (b.y - a.y) * k,
@@ -229,6 +253,7 @@ export class ReplayAircraft {
   private flaps: Mesh[] = [];
   private spoilers: Mesh[] = [];
   private sleeves: Mesh[] = [];
+  private fans: Group[] = [];
   private cascades: Mesh[] = [];
 
   private constructor(map: Texture) {
@@ -265,6 +290,15 @@ export class ReplayAircraft {
       o.add(f.hinge);
     }
 
+    // Each fan round its own axis.
+    for (const [part, [x, y]] of [[FAN_LEFT, FAN_AXES.fanLeft], [FAN_RIGHT, FAN_AXES.fanRight]] as const) {
+      const fan = new Group();
+      fan.position.set(x, y, 0);
+      fan.add(standing(new Mesh(unpack(part).translate(-x, -y, 0), painted)));
+      this.fans.push(fan);
+      o.add(fan);
+    }
+
     for (const s of [-1, 1]) {
       // The wing's right end to the right on both sides.
       const pair = (a: Edge, b: Edge, y: "y" | "top", dy = 0): [Vector3, Vector3] => {
@@ -291,7 +325,9 @@ export class ReplayAircraft {
     }
   }
 
-  set(f: ReplayFrame): void {
+  // The moment f, the fans turned by `turns` (fanSpin's).
+  set(f: ReplayFrame, turns = 0): void {
+    for (const fan of this.fans) fan.rotation.z = -2 * Math.PI * (turns % 1);
     this.gear.visible = f.gear > 0.5;
     for (const leg of this.legs) leg.position.y = f.strut;
     // CONF 1 to FULL: the ladder's six places, the flaps' angle at each.
