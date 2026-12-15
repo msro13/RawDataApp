@@ -14,6 +14,7 @@ import {
   type GainNode,
 } from "react-native-audio-api";
 
+import type { CrowdSound } from "@/data/feel";
 import type { Phrase, Say } from "@/sim/aircraft/aural";
 
 import { LOOP_NAMES, type LoopName, type Mix, type SoundEvents } from "./mix";
@@ -62,8 +63,15 @@ const GEAR_LOCK = require("@/assets/sound/gear_lock.wav");
 // The landing game's countdown: 3, 2, 1, then GO.
 const COUNT = require("@/assets/sound/count.wav");
 const COUNT_GO = require("@/assets/sound/count_go.wav");
-// The cabin clapping a butter landing (scripts/sound/synth.py).
-const APPLAUSE = require("@/assets/sound/applause.wav");
+// The cabin's reaction to the landing, by its load (data/feel.ts's crowd;
+// the user's recordings, shaped by scripts/sound/crowd.py).
+const CROWD: Record<CrowdSound, number> = {
+  cheering_for_the_best: require("@/assets/sound/crowd_cheering_for_the_best.wav"),
+  cheers: require("@/assets/sound/crowd_cheers.wav"),
+  boo: require("@/assets/sound/crowd_boo.wav"),
+  hard: require("@/assets/sound/crowd_hard.wav"),
+  scream: require("@/assets/sound/crowd_scream.wav"),
+};
 const CRC = require("@/assets/sound/crc.wav");
 // The autopilot's disconnection.
 const CAVALRY = require("@/assets/sound/cavalry.wav");
@@ -129,6 +137,7 @@ export class GameSound {
   private voiceFreeAt = 0;
   private crc: AudioBufferSourceNode | null = null;
   private cavalrySrc: AudioBufferSourceNode | null = null;
+  private crowdSrc: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
   private closed = false;
   private loaded = false;
 
@@ -164,7 +173,7 @@ export class GameSound {
       C_CHORD,
       COUNT,
       COUNT_GO,
-      APPLAUSE,
+      ...Object.values(CROWD),
     ];
     await Promise.all(
       all.map(async (mod) => {
@@ -219,10 +228,30 @@ export class GameSound {
     this.play(go ? COUNT_GO : COUNT, this.gearBus, this.ctx.currentTime);
   }
 
-  // The cabin's applause, once, over whatever plays.
-  applause(): void {
+  // The cabin's reaction to the landing, once, over whatever plays. It
+  // outlives the flight's reset (the report stops the simulation's sounds,
+  // not the cabin's); the next one, or hushCrowd, ends it.
+  crowd(sound: CrowdSound): void {
     if (this.closed) return;
-    this.play(APPLAUSE, this.master, this.ctx.currentTime);
+    this.hushCrowd();
+    const buffer = this.buffers.get(CROWD[sound]);
+    if (!buffer) return;
+    const gain = this.bus(1, this.master);
+    const src = this.ctx.createBufferSource();
+    src.buffer = buffer;
+    src.connect(gain);
+    src.onEnded = () => gain.disconnect();
+    src.start(this.ctx.currentTime);
+    this.crowdSrc = { src, gain };
+  }
+
+  // Fly again: the cabin falls quiet, faded rather than cut.
+  hushCrowd(): void {
+    if (this.closed || !this.crowdSrc) return;
+    const now = this.ctx.currentTime;
+    this.crowdSrc.gain.gain.setTargetAtTime(0, now, SMOOTH_S);
+    this.crowdSrc.src.stop(now + FADE_S);
+    this.crowdSrc = null;
   }
 
   // The warning computer's sounds this update (sim/aircraft/fwc.ts): the

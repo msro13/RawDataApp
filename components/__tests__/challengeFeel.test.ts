@@ -1,13 +1,13 @@
 // The Challenge's feel and coach (components/flightgame/feel.ts,
 // landing/coach.ts): the windshield's jolt, the touchdown's word, the
-// stars, the applause, and the one tip the report gives.
+// stars, the cabin's reaction, and the one tip the report gives.
 // Run with: npm run test:app
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { FEEL } from "@/data/feel";
 import { HEADLINES, PRAISE } from "@/data/coachTips";
-import { applauds, joltFt, starsOf, touchdownWord } from "@/components/flightgame/feel";
+import { crowdOf, joltFt, starsOf, touchdownWord } from "@/components/flightgame/feel";
 import { coach } from "@/components/flightgame/landing/coach";
 import { celebrationOf, type Landed } from "@/components/flightgame/landing/celebration";
 import { burstAt, burstPieces, GRAVITY, glintPieces } from "@/components/ui/confetti";
@@ -77,10 +77,21 @@ describe("the touchdown's word and the stars", () => {
     assert.equal(starsOf(100, true), 0);
   });
 
-  it("applauds a butter landing only", () => {
-    assert.equal(applauds(95, false), true);
-    assert.equal(applauds(89, false), false);
-    assert.equal(applauds(100, true), false);
+  it("has the cabin react to the landing's load (15 Dec 2026, the user)", () => {
+    const at = (g: number, bounced = false, crashed = false) => crowdOf({ g, bounced, crashed });
+    assert.equal(at(1.05), "cheering_for_the_best");
+    assert.equal(at(1.1), "cheering_for_the_best");
+    assert.equal(at(1.2), "cheers");
+    assert.equal(at(1.45), null); // Positive: nothing
+    assert.equal(at(1.8), "boo");
+    assert.equal(at(1.2, true), "boo"); // a bounce
+    assert.equal(at(2.4), "hard");
+    assert.equal(at(2.4, true), "hard"); // hard, bounced or not, as the celebration has it
+    assert.equal(at(4, false, true), "scream");
+  });
+
+  it("has a word for every touchdown's sound", () => {
+    for (const w of [...FEEL.words.map((x) => x.word), "Bounced", "Crash"]) assert.ok(w in FEEL.crowd, w);
   });
 });
 
@@ -124,10 +135,10 @@ describe("the coach", () => {
 describe("the report's celebration, by the landing", () => {
   const landed = (l: Partial<Landed>): Landed => ({ grade: "Butter", score: 95, g: 1.05, bounced: false, crashed: false, celebrate: false, ...l });
 
-  it("bursts confetti and applauds a Butter", () => {
+  it("bursts confetti and cheers a Butter", () => {
     const c = celebrationOf(landed({}));
     assert.equal(c.kind, "butter");
-    assert.equal(c.applause, true);
+    assert.equal(c.crowd, "cheering_for_the_best");
     assert.equal(c.confetti, "burst");
     assert.equal(c.halo, "warm");
     assert.ok(c.glints > 0);
@@ -138,11 +149,11 @@ describe("the report's celebration, by the landing", () => {
     const plain = celebrationOf(landed({ grade: "Smooth", score: 80, g: 1.25 }));
     assert.equal(plain.kind, "smooth");
     assert.equal(plain.confetti, null);
-    assert.equal(plain.applause, false);
+    assert.equal(plain.crowd, "cheers");
     assert.equal(celebrationOf(landed({ grade: "Smooth", score: 80, g: 1.25, celebrate: true })).confetti, "rain");
   });
 
-  it("never brings confetti, applause or glints to a poor landing, a new best or not", () => {
+  it("never brings confetti or glints to a poor landing, a new best or not", () => {
     const poor: Partial<Landed>[] = [
       { grade: "Hard", score: 50, g: 2.3 }, // a hard landing
       { grade: "Firm", score: 65, g: 2.1 }, // a good score, a hard touchdown
@@ -153,11 +164,17 @@ describe("the report's celebration, by the landing", () => {
     for (const l of poor) {
       const c = celebrationOf(landed({ ...l, celebrate: true }));
       assert.equal(c.confetti, null, c.kind);
-      assert.equal(c.applause, false, c.kind);
       assert.equal(c.glints, 0, c.kind);
       assert.equal(c.halo, null, c.kind);
       assert.notEqual(c.haptic, "success", c.kind);
     }
+  });
+
+  it("has the cabin hear the load alone: a soft touchdown is cheered whatever its score, a firm one never", () => {
+    assert.equal(celebrationOf(landed({ grade: "Rough", score: 30, g: 1.2 })).crowd, "cheers");
+    assert.equal(celebrationOf(landed({ grade: "Firm", score: 65, g: 2.1 })).crowd, "hard");
+    assert.equal(celebrationOf(landed({ grade: "Smooth", score: 80, g: 1.3, bounced: true })).crowd, "boo");
+    assert.equal(celebrationOf(landed({ grade: "Crash", score: 0, g: 4, crashed: true })).crowd, "scream");
   });
 
   it("gives each landing its own way in", () => {
