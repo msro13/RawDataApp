@@ -28,12 +28,14 @@ Anthropic, ElevenLabs, Expo) keep.
 | Contact Info → **Email Address** | Sign in with Apple or Google: Clerk and our `accounts` table keep it (may be Apple's relay address) | App Functionality | Yes | No |
 | Contact Info → **Name** | First and last name that Apple or Google share at sign-in, on Clerk and in `accounts` | App Functionality | Yes | No |
 | User Content → **Photos or Videos** | The profile photo, kept on the Clerk account when signed in | App Functionality | Yes | No |
-| User Content → **Gameplay Content** | Best Challenge and Daily Challenge landings (g, score, date) on the rankings | App Functionality | Yes | No |
-| User Content → **Other User Content** | Interview answers sent to Anthropic, which keeps API data up to 30 days, with our account ID | App Functionality | Yes | No |
+| User Content → **Gameplay Content** | Challenge and Daily bests, weekly and crew entries, winner badges and shared scenarios saved to crew boards | App Functionality | Yes | No |
+| User Content → **Other User Content** | Crew names and membership, plus interview answers sent to Anthropic with our account ID | App Functionality | Yes | No |
 | Identifiers → **User ID** | Our account ID, Clerk's user ID, and the username shown on the rankings | App Functionality | Yes | No |
 | Identifiers → **Device ID** | The iPhone's identifierForVendor, linked to the account at sign-in; also expo-updates' installation ID, which Expo says to declare | App Functionality, Analytics | Yes | No |
 | Usage Data → **Product Interaction** | Interview turns and voice characters per account per day, for the daily limits (`interview_usage`, `interview_voice_usage`) | App Functionality | Yes | No |
 | Diagnostics → **Crash Data** | expo-updates sends Expo the failed update's ID and launch error | App Functionality | No | No |
+
+The 3.2 release also adds user-directed links, image and video export, a local personal best replay and an optional device reminder. Friendly challenge links include the flight setup and result in the URL. Recipients and the web host can read those values. The app does not upload replay files to its server.
 
 Notes on the choices:
 

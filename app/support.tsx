@@ -32,6 +32,12 @@ const SECTIONS: Section[] = [
     heading: "Common questions",
     paragraphs: [
       [
+        "How do I challenge a colleague? After a qualifying Challenge or Daily landing, use the share icon on the report. For a customised approach, choose Challenge someone in the debrief. Send the link or pass the device to a guest. Friendly matches compare scores out of 100.",
+      ],
+      [
+        "Where are the weekly events? Open Ranking, then Community. Anyone can practise. Sign in on iPhone or iPad to post a score or join a crew. Enter the code from the crew owner there.",
+      ],
+      [
         "Where is the navigation display? Swipe left across the primary flight display; swipe right to come back. The two dots at the top of the game screen do the same.",
       ],
       [
@@ -55,7 +61,7 @@ const SECTIONS: Section[] = [
     heading: "Privacy",
     paragraphs: [
       [
-        "Runway 35 has no ads, analytics or tracking. Your profile and results stay on your device; signing in, which is optional, puts your best landings on the ranking and keeps your name and photo on your account, and the interview sends your answers to Anthropic's AI. Read the ",
+        "Runway 35 has no ads, analytics or tracking. Your profile and results stay on your device; optional sign-in adds your best landings to the ranking. You choose when to share invitations, join crews or post event results. The interview sends your answers to Anthropic’s AI. Read the ",
         { text: "privacy policy", href: "/privacy" as Href },
         ".",
       ],

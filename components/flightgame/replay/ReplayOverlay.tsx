@@ -11,6 +11,9 @@ import { INK, SPACING } from "@/components/flightgame/theme";
 import { PillButton } from "@/components/ui/Ink";
 import type { ReplayTrack } from "@/sim/game/replay";
 
+import { shareClip } from "@/components/community/files";
+import { shareMessage } from "@/components/community/share";
+import { shareText, type Invite } from "@/components/community/invite";
 import ReplayCanvas from "./ReplayCanvas";
 
 const SHORT_H = 500;
@@ -18,11 +21,17 @@ const SHORT_BUTTON_W = 132;
 
 export default function ReplayOverlay({
   track,
+  ghost,
+  score,
+  invite,
   weather,
   insets,
   onClose,
 }: {
   track: ReplayTrack;
+  ghost?: ReplayTrack | null;
+  score?: number;
+  invite?: Invite;
   weather: OutsideWeather;
   insets: EdgeInsets;
   onClose: () => void;
@@ -41,6 +50,11 @@ export default function ReplayOverlay({
         <View style={StyleSheet.absoluteFill}>
           <ReplayCanvas
             track={track}
+            ghost={ghost ?? null}
+            result={score === undefined ? "Touchdown" : score + "/100" + (invite ? " · " + invite.target.g.toFixed(2) + " g" : "")}
+            onExport={shareClip}
+            canInvite={!!invite}
+            onInvite={async () => invite ? shareMessage(shareText(invite)) : ""}
             weather={weather}
             run={run}
             foot={short ? foot : foot + INK.pillHeightSmall + SPACING.xl}

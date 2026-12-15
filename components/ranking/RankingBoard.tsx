@@ -9,6 +9,7 @@ import { fetchDaily, fetchRanking, rankingAvailable, type FetchedBoard } from "@
 import { dailyBest, dailyStandingStore, syncDaily, useDailySyncError } from "@/components/ranking/daily";
 import { dailyConditions } from "@/components/flightgame/landing/games";
 import { Segmented } from "@/components/tester/Choice";
+import { weekOf, weeklyEvent } from "@/sim/game/events";
 import { utcDay } from "@/sim/game/daily";
 import { bestRanked, formatG, ordinal, standingOf, type RankingEntry } from "@/components/ranking/ranking";
 import { standingStore } from "@/components/ranking/standing";
@@ -58,7 +59,8 @@ export default function RankingBoard({ tab = false }: { tab?: boolean }) {
   const params = useLocalSearchParams<{ board?: string }>();
   const [boardId, setBoardId] = useState<BoardId>(params.board === "daily" ? "daily" : "challenge");
   const daily = boardId === "daily";
-  const [day] = useState(() => utcDay());
+  const [day, setDay] = useState(() => utcDay());
+  const [around, setAround] = useState(false);
   const name = useTesterProfile()?.username ?? null;
   const history = landingHistoryStore.use() ?? [];
   const localBest = daily ? dailyBest(history, day) : bestRanked(history);
@@ -110,17 +112,24 @@ export default function RankingBoard({ tab = false }: { tab?: boolean }) {
     loads.current++; // the other board's load, if still running, ends unseen
     setBoard(null);
     setState("loading");
+    setAround(false);
     setBoardId(b);
   };
   useFocusEffect(
     useCallback(() => {
+      setDay(utcDay());
       void load();
+      const clock = setInterval(() => setDay(utcDay()), 30000);
+      return () => clearInterval(clock);
     }, [load])
   );
 
   const flyChallenge = () => router.push({ pathname: "/flightgame/play", params: { mode: daily ? "daily" : "landing" } });
   const me = board?.me ?? null;
-  const meShown = !!me && board!.entries.some((e) => e.me);
+  const nearby = board?.around;
+  const nextPilot = me && nearby?.find(e => e.position === me.position - 1);
+  const entries = around && nearby ? nearby : board?.entries ?? [];
+  const meShown = !!me && entries.some((e) => e.me);
 
   // The pilot's place, or what it takes to have one.
   let you: React.ReactNode;
@@ -185,6 +194,9 @@ export default function RankingBoard({ tab = false }: { tab?: boolean }) {
   return (
     <View style={styles.fill}>
       <Sheet {...(tab ? { title: "Ranking" } : { title: "Ranking", modal: true as const, onClose: () => router.back() })}>
+        <Card>
+          <Row first icon="groups" title="Community" detail={weeklyEvent(weekOf(new Date(day))).title + " · Private crews"} onPress={() => router.push("/community")} />
+        </Card>
         <Segmented
           value={boardId}
           options={BOARDS}
@@ -204,6 +216,9 @@ export default function RankingBoard({ tab = false }: { tab?: boolean }) {
         ) : (
           <>
             {you}
+            {me && nearby && <Card><Row first icon="people" title={around ? "Show leaders" : "Around you"}
+              detail={nextPilot ? "Next place · " + formatG(nextPilot.g) : "You’re leading"}
+              onPress={() => setAround(a => !a)} /></Card>}
             <SectionLabel>{daily ? "Today" : "Challenge"}</SectionLabel>
             {state === "loading" && !board ? (
               <ActivityIndicator color={HOME.text2} style={styles.spinner} />
@@ -230,7 +245,7 @@ export default function RankingBoard({ tab = false }: { tab?: boolean }) {
               </Card>
             ) : board ? (
               <Card>
-                {board.entries.map((e, i) => (
+                {entries.map((e, i) => (
                   <EntryRow key={`${e.position}-${e.name}`} e={e} first={i === 0} />
                 ))}
                 {me && !meShown ? <EntryRow e={me} first={false} /> : null}

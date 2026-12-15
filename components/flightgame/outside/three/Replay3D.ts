@@ -70,6 +70,18 @@ export class Replay3D {
     return new Replay3D(view, aircraft, track, weather);
   }
 
+  private ghost?: { body: Mesh; track: ReplayTrack };
+
+  setGhost(track: ReplayTrack) {
+    const body = new Mesh(this.aircraft.body, new MeshBasicMaterial({
+      color: "#5aa5ff", transparent: true, opacity: 0.33, depthWrite: false,
+    }));
+    body.rotation.order = "YXZ";
+    body.renderOrder = LAYER.standing + 4;
+    this.view.add(body);
+    this.ghost = { body, track };
+  }
+
   private shadow: Mesh;
   private shadowMat: MeshBasicMaterial;
   private puffs: Puff[] = [];
@@ -122,7 +134,16 @@ export class Replay3D {
 
   // Draws the moment t (s from the touchdown), the camera swung round by
   // the pilot's look; what it shows.
-  render(t: number, look: Look = NO_LOOK): ReplayFrame {
+  render(t: number, look: Look = NO_LOOK, showGhost = false): ReplayFrame {
+    if (this.ghost) {
+      const { body, track } = this.ghost;
+      body.visible = showGhost && t >= startOf(track) && t <= track.frames[track.frames.length - 1].t;
+      if (body.visible) {
+        const prior = frameAt(track, t);
+        toFrame(prior.n, prior.e, prior.h, GAME_ILS, body.position);
+        body.rotation.set(prior.pitch * D2R, -prior.hdg * D2R, -prior.bank * D2R);
+      }
+    }
     const f = frameAt(this.track, t);
     const o = this.aircraft.object;
     toFrame(f.n, f.e, f.h, GAME_ILS, o.position);

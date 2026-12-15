@@ -37,7 +37,7 @@ export type RankingEntry = {
   landedAt: string;
   me: boolean;
 };
-export type RankingBoard = { entries: RankingEntry[]; total: number; me: RankingEntry | null };
+export type RankingBoard = { entries: RankingEntry[]; total: number; me: RankingEntry | null; around?: RankingEntry[] };
 
 export type Row = {
   account_id: string;
@@ -79,6 +79,14 @@ async function myEntry(db: Db, accountId: string | null): Promise<RankingEntry |
   return mine ? entryOf(mine, await positionOf(db, mine), accountId) : null;
 }
 
+export async function neighbours(db: Db, me: RankingEntry, meId: string, day?: string) {
+  const offset = Math.max(0, me.position - 3);
+  const table = day ? "daily_ranking WHERE day = ?" : "challenge_ranking";
+  const rows = await db.all<Row>(`SELECT ${COLUMNS} FROM ${table} ORDER BY g_x100, achieved_at, account_id LIMIT 5 OFFSET ?`,
+    day ? [day, offset] : [offset]);
+  return rows.map((r, i) => entryOf(r, offset + i + 1, meId));
+}
+
 async function board(request: Request, db: Db, cfg: AuthConfig): Promise<Response> {
   const url = new URL(request.url);
   const asked = Number(url.searchParams.get("limit") ?? RANKING_LIMIT);
@@ -90,6 +98,7 @@ async function board(request: Request, db: Db, cfg: AuthConfig): Promise<Respons
   const entries = rows.map((r, i) => entryOf(r, i + 1, meId));
   const me = entries.find((e) => e.me) ?? (await myEntry(db, meId));
   const body: RankingBoard = { entries, total, me };
+  if (me && meId && url.searchParams.has("around")) body.around = await neighbours(db, me, meId);
   // Public and read-only, so the web build may read it from its own origin.
   return json(200, body, { "access-control-allow-origin": "*" });
 }

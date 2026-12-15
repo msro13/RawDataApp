@@ -21,6 +21,7 @@ import Sheet from "@/components/tester/Sheet";
 import { photoMenu, photoPicking } from "@/components/tester/pickPhoto";
 import { removePilotPhoto, setPilotPhoto, usePilotPhoto } from "@/components/tester/photoStore";
 import { useTesterProfile } from "@/components/tester/store";
+import { Performance } from "@/components/progress/Performance";
 import BadgeGrid from "@/components/progress/BadgeGrid";
 import RankBar from "@/components/progress/RankBar";
 import { markSeen, seenBadgesStore, unseen } from "@/components/progress/seenStore";
@@ -143,6 +144,7 @@ export default function ProfileTab() {
         </Card>
       )}
 
+      <Performance />
       <SectionLabel>Your flights</SectionLabel>
       <Card>
         {LOG_FILTERS.map((f, i) => {

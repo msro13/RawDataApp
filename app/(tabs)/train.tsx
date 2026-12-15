@@ -10,6 +10,7 @@ import { pct } from "@/components/tasksharing/history";
 import { changeCount } from "@/components/tasksharing/procedures";
 import { useHistory, useProcedures } from "@/components/tasksharing/stores";
 import { Card, Row, SectionLabel } from "@/components/tester/Cards";
+import { Performance } from "@/components/progress/Performance";
 import Sheet from "@/components/tester/Sheet";
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -33,6 +34,7 @@ export default function TrainTab() {
   const interviews = interviewStore.use() ?? [];
   return (
     <Sheet title="Train">
+      <Performance practiceOnly />
       <SectionLabel>Procedures</SectionLabel>
       <Card>
         <Row

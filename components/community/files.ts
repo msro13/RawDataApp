@@ -1,0 +1,24 @@
+import { File, Paths } from "expo-file-system";
+import * as Sharing from "expo-sharing";
+import { captureRef, releaseCapture } from "react-native-view-shot";
+import type { View } from "react-native";
+import type { Invite } from "./invite";
+
+async function send(uri: string, mimeType: string) {
+  if (!await Sharing.isAvailableAsync()) throw Error("Sharing unavailable");
+  await Sharing.shareAsync(uri, { mimeType });
+}
+
+export async function shareCard(view: React.ComponentRef<typeof View>, _invite: Invite) {
+  const uri = await captureRef(view, { format: "png", width: 1080 });
+  try { await send(uri, "image/png"); } finally { releaseCapture(uri); }
+}
+
+export async function shareClip(data: string, mime: string) {
+  const file = new File(Paths.cache, "runway35-" + Date.now() + (mime === "video/mp4" ? ".mp4" : ".webm"));
+  try {
+    file.create();
+    file.write(data, { encoding: "base64" });
+    await send(file.uri, mime);
+  } finally { if (file.exists) file.delete(); }
+}

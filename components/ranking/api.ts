@@ -27,9 +27,9 @@ async function reasonOf(res: Response): Promise<string> {
 // as "Check the connection").
 export type FetchedBoard = RankingBoard & { tokenRefused: boolean };
 
-export const fetchRanking = (getToken: GetToken | null) => fetchBoard(PATH, getToken);
+export const fetchRanking = (getToken: GetToken | null) => fetchBoard(PATH + "?around=1", getToken);
 // The Daily Challenge's board for a day ("2026-12-13", UTC).
-export const fetchDaily = (day: string, getToken: GetToken | null) => fetchBoard(dailyPath(day), getToken);
+export const fetchDaily = (day: string, getToken: GetToken | null) => fetchBoard(dailyPath(day) + "?around=1", getToken);
 
 async function fetchBoard(path: string, getToken: GetToken | null): Promise<FetchedBoard> {
   if (!API_URL) throw new Error("The ranking is not open yet");

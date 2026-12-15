@@ -120,6 +120,7 @@ export default function SetupSheet({ choices, onChange, onStep, onStart, onClose
             {recapText(choices)}
           </Text>
         )}
+        {last && !choices.surprise && <Text style={styles.recap}>Challenge someone from the debrief after a qualifying hand-flown landing.</Text>}
         <PillButton title={last ? "Start approach" : `Next: ${STEPS[step + 1]}`} onPress={last ? onStart : () => go(step + 1)} />
       </Footer>
     </InkScreen>

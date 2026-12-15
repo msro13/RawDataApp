@@ -7,7 +7,7 @@
 // and how far it has got. A finger dragged over it swings the camera round
 // the aircraft (14 Dec 2026, the user), kept as the film goes on and plays
 // again; a double tap brings back the film's own shot.
-import React, { useEffect, useRef, type PointerEvent as ReactPointerEvent } from "react";
+import React, { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import type { DOMProps } from "expo/dom";
 
 import type { OutsideWeather } from "@/components/flightgame/outside/scene";
@@ -15,8 +15,10 @@ import { Replay3D } from "@/components/flightgame/outside/three/Replay3D";
 import { INK, SPACING } from "@/components/flightgame/theme";
 import type { ReplayFrame, ReplayTrack } from "@/sim/game/replay";
 
+import { filmTime, recordClip, clipFormat, type Clip } from "./clip";
 import { dragLook, easeLook, endOf, NO_LOOK, startOf, type Look } from "./shot";
 
+const tool = { border: 0, background: "#09090bba", color: "white", borderRadius: 24, padding: "12px 11px", font: "600 13px system-ui" };
 const MAX_DPR = 2;
 const BADGE_S = 2.5; // the touchdown's figure
 const LEAD_MS = 250; // the first moment held, as the picture comes up
@@ -30,6 +32,11 @@ const num = (v: number) => `${v < 0 ? "−" : ""}${Math.abs(v)}`;
 
 export default function ReplayCanvas({
   track,
+  ghost,
+  result,
+  canInvite,
+  onInvite,
+  onExport,
   weather,
   run,
   foot,
@@ -40,6 +47,11 @@ export default function ReplayCanvas({
   onFailed,
 }: {
   track: ReplayTrack;
+  ghost: ReplayTrack | null;
+  result: string;
+  canInvite: boolean;
+  onInvite: () => Promise<string>;
+  onExport: (data: string, mime: string) => Promise<void>;
   weather: OutsideWeather;
   run: number; // a new one plays it again
   foot: number; // px kept at the foot (the buttons, over them the figures), and at the screen's other edges
@@ -50,6 +62,15 @@ export default function ReplayCanvas({
   onFailed: () => Promise<void>;
   dom?: DOMProps;
 }) {
+  const [technical, setTechnical] = useState(true);
+  const [compare, setCompare] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [clip, setClip] = useState<Clip | null>(null);
+  const [notice, setNotice] = useState("");
+  const [supported, setSupported] = useState(false);
+  const recorder = useRef<ReturnType<typeof recordClip> | null>(null);
+  const comparing = useRef(false);
+  const redraw = useRef<() => void>(() => {});
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const badge = useRef<HTMLDivElement | null>(null);
   const bar = useRef<HTMLDivElement | null>(null);
@@ -71,8 +92,29 @@ export default function ReplayCanvas({
     told.current = { onReady, onFailed };
   });
   useEffect(() => {
-    from.current = null;
+    if (!recorder.current) from.current = null;
   }, [run]);
+  useEffect(() => { comparing.current = compare; }, [compare]);
+
+  const exportFilm = async () => {
+    if (busy || !canvas.current) return;
+    setNotice("");
+    if (clip) {
+      try { await onExport(clip.base64, clip.mime); }
+      catch { setNotice("Could not share the clip. Try again."); }
+      return;
+    }
+    try {
+      recorder.current = recordClip(canvas.current, result, technical, (saved) => {
+        setClip(saved);
+        setBusy(false);
+        if (!saved) setNotice("Recording failed. Play the replay again.");
+      });
+      from.current = null;
+      redraw.current();
+      setBusy(true);
+    } catch { setNotice("Video export is unavailable here."); }
+  };
 
   useEffect(() => {
     const c = canvas.current;
@@ -83,7 +125,10 @@ export default function ReplayCanvas({
     const fail = () => {
       if (!gone) void told.current.onFailed();
     };
-    const size = () => view?.setSize(window.innerWidth, window.innerHeight, Math.min(window.devicePixelRatio || 1, MAX_DPR));
+    const size = () => recorder.current ? view?.setSize(540, 960, 1)
+      : view?.setSize(window.innerWidth, window.innerHeight, Math.min(window.devicePixelRatio || 1, MAX_DPR));
+    redraw.current = size;
+    setSupported(!!clipFormat());
     const start = startOf(track);
     const end = endOf(track);
     const td = track.crashed ? "Crashed" : "Touchdown";
@@ -104,18 +149,31 @@ export default function ReplayCanvas({
       raf = requestAnimationFrame(frame);
       if (!view) return;
       from.current ??= now + LEAD_MS;
-      const t = Math.min(end, start + Math.max(0, now - from.current) / 1000);
+      const capture = recorder.current;
+      const until = capture ? Math.min(end, 3) : end;
+      const t = Math.min(until, filmTime(capture ? Math.max(-4, start) : start, Math.max(0, now - from.current) / 1000));
       const dt = last === null ? 0 : Math.min(0.1, (now - last) / 1000);
       last = now;
       if (home.current) {
         look.current = easeLook(look.current, 1 - Math.exp(-dt / EASE_HOME_S));
         if (look.current === NO_LOOK) home.current = false;
       }
-      figures(t, view.render(t, look.current));
+      const f = view.render(t, capture ? NO_LOOK : look.current, !capture && comparing.current);
+      figures(t, f);
+      if (capture) {
+        capture.draw(t, f);
+        if (t >= until) {
+          recorder.current = null;
+          capture.stop();
+          size();
+          from.current = now - 60000;
+        }
+      }
     };
     Replay3D.create(c, track, weather, { onLost: fail, forceWebGL: /[?&]gl=webgl\b/.test(location.search) }).then((v) => {
       if (gone) return v.dispose();
       view = v;
+      if (ghost) view.setGhost(ghost);
       size();
       raf = requestAnimationFrame(frame);
       void told.current.onReady();
@@ -123,11 +181,13 @@ export default function ReplayCanvas({
     window.addEventListener("resize", size);
     return () => {
       gone = true;
+      recorder.current?.stop(true);
+      recorder.current = null;
       cancelAnimationFrame(raf);
       window.removeEventListener("resize", size);
       view?.dispose();
     };
-  }, [track, weather]);
+  }, [track, weather, ghost]);
 
   // One finger turns the camera; a second is ignored.
   const onDown = (e: ReactPointerEvent<HTMLDivElement>) => {
@@ -190,21 +250,34 @@ export default function ReplayCanvas({
         cursor: "grab",
       }}
     >
-      <canvas ref={canvas} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", display: "block" }} />
+      <canvas ref={canvas} style={{ objectFit: busy ? "contain" : "fill", position: "absolute", inset: 0, width: "100%", height: "100%", display: "block" }} />
       <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: foot + (row ? 90 : 150), background: "linear-gradient(to top, rgba(0,0,0,0.75), rgba(0,0,0,0))" }} />
-      <div style={{ position: "absolute", left: 0, right: 0, top, display: "flex", justifyContent: "center" }}>
+      <div onPointerDown={e => e.stopPropagation()} style={{ position: "absolute", top, left: side, right: side, display: "flex", justifyContent: "center", gap: 6, flexWrap: "wrap", zIndex: 2 }}>
+        <button style={tool} type="button" disabled={busy} onClick={() => { setTechnical(!technical); setClip(null); }}>
+          {technical ? "Technical" : "Cinematic"}
+        </button>
+        {ghost && <button style={tool} type="button" disabled={busy} onClick={() => { setCompare(!compare); from.current = null; }}>
+          {compare ? "Hide best" : "Show best"}
+        </button>}
+        {supported && <button style={tool} type="button" disabled={busy} onClick={exportFilm}>
+          {busy ? "Recording…" : clip ? "Share clip" : "Make clip"}
+        </button>}
+        {canInvite && <button style={tool} type="button" disabled={busy} onClick={async () => setNotice(await onInvite())}>Invite</button>}
+      </div>
+      <div style={{ position: "absolute", left: 0, right: 0, top: top + 50, display: "flex", justifyContent: "center" }}>
         <div
           ref={badge}
           style={{ padding: "11px 18px", borderRadius: 999, background: "rgba(0,0,0,0.62)", fontSize: 17, fontWeight: 600, fontVariantNumeric: "tabular-nums", opacity: 0, transition: "opacity 180ms" }}
         />
       </div>
-      <div style={{ position: "absolute", left: 0, right: 0, top: top + HINT_BELOW_PX, display: "flex", justifyContent: "center", pointerEvents: "none" }}>
-        <div ref={hint} style={{ padding: "11px 18px", borderRadius: 999, background: "rgba(0,0,0,0.62)", fontSize: 15, fontWeight: 600, opacity: 0, transition: "opacity 300ms" }}>
+      <div style={{ position: "absolute", left: 0, right: 0, top: top + 42 + HINT_BELOW_PX, display: "flex", justifyContent: "center", pointerEvents: "none" }}>
+        <div ref={hint} style={{ display: busy || !!notice ? "none" : "block", padding: "11px 18px", borderRadius: 999, background: "rgba(0,0,0,0.62)", fontSize: 15, fontWeight: 600, opacity: 0, transition: "opacity 300ms" }}>
           Drag to look around
         </div>
       </div>
+      {notice && <div role="status" style={{ position: "absolute", left: side, right: side, bottom: foot + 90, textAlign: "center" }}>{notice}</div>}
       <div style={{ position: "absolute", left: side, right: side + row, bottom: foot, maxWidth: 520, margin: row ? 0 : "0 auto" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", marginBottom: row ? SPACING.xs : SPACING.md }}>
+        <div style={{ display: technical ? "flex" : "none", justifyContent: "space-between", marginBottom: row ? SPACING.xs : SPACING.md }}>
           <Figure of={height} name="Height" unit="ft" />
           <Figure of={speed} name="Speed" unit="kt" />
           <Figure of={sink} name="Vertical speed" unit="fpm" />
