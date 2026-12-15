@@ -1,0 +1,263 @@
+{
+  "features": [
+    "refractivity"
+  ],
+  "fill-specializations": [
+    {
+      "value": {
+        "linear-gradient": [
+          "srgb:0.00000,0.16863,0.83922,1.00000",
+          "srgb:0.33725,0.96863,1.00000,1.00000"
+        ],
+        "orientation": {
+          "start": {
+            "x": 0.6,
+            "y": 0
+          },
+          "stop": {
+            "x": 0.4,
+            "y": 1
+          }
+        }
+      }
+    },
+    {
+      "appearance": "dark",
+      "value": {
+        "linear-gradient": [
+          "srgb:0.00392,0.01569,0.15294,1.00000",
+          "srgb:0.00000,0.54902,1.00000,1.00000"
+        ],
+        "orientation": {
+          "start": {
+            "x": 0.5,
+            "y": 0
+          },
+          "stop": {
+            "x": 0.5,
+            "y": 1
+          }
+        }
+      }
+    }
+  ],
+  "groups": [
+    {
+      "name": "Flight path",
+      "layers": [
+        {
+          "image-name": "bird.svg",
+          "name": "bird",
+          "glass": true,
+          "fill-specializations": [
+            {
+              "value": {
+                "linear-gradient": [
+                  "srgb:1.00000,1.00000,1.00000,1.00000",
+                  "srgb:0.86275,0.96078,1.00000,1.00000"
+                ],
+                "orientation": {
+                  "start": {
+                    "x": 0.32,
+                    "y": 0
+                  },
+                  "stop": {
+                    "x": 0.68,
+                    "y": 1
+                  }
+                }
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "linear-gradient": [
+                  "srgb:1.00000,1.00000,1.00000,1.00000",
+                  "srgb:0.48627,0.90588,1.00000,1.00000"
+                ],
+                "orientation": {
+                  "start": {
+                    "x": 0.32,
+                    "y": 0
+                  },
+                  "stop": {
+                    "x": 0.68,
+                    "y": 1
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 1.04
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": true,
+        "value": 0.505
+      },
+      "refractivity": {
+        "enabled": true,
+        "depth": 0.8,
+        "strength": -0.72
+      },
+      "blur-material": 0.35
+    },
+    {
+      "name": "Attitude scale",
+      "layers": [
+        {
+          "image-name": "index.svg",
+          "name": "index",
+          "glass": true,
+          "fill": {
+            "linear-gradient": [
+              "srgb:1.00000,0.96078,0.52157,1.00000",
+              "srgb:1.00000,0.68627,0.00000,1.00000"
+            ],
+            "orientation": {
+              "start": {
+                "x": 0.5,
+                "y": 0
+              },
+              "stop": {
+                "x": 0.5,
+                "y": 1
+              }
+            }
+          }
+        },
+        {
+          "image-name": "bank.svg",
+          "name": "bank",
+          "glass": true,
+          "fill": {
+            "linear-gradient": [
+              "srgb:1.00000,1.00000,1.00000,1.00000",
+              "srgb:0.81176,0.93725,1.00000,1.00000"
+            ],
+            "orientation": {
+              "start": {
+                "x": 0.5,
+                "y": 0
+              },
+              "stop": {
+                "x": 0.5,
+                "y": 1
+              }
+            }
+          }
+        },
+        {
+          "image-name": "pitch.svg",
+          "name": "pitch",
+          "glass": true,
+          "fill": {
+            "linear-gradient": [
+              "srgb:1.00000,1.00000,1.00000,1.00000",
+              "srgb:0.88627,0.97255,1.00000,1.00000"
+            ],
+            "orientation": {
+              "start": {
+                "x": 0.5,
+                "y": 0
+              },
+              "stop": {
+                "x": 0.5,
+                "y": 1
+              }
+            }
+          }
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.45
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": true,
+        "value": 0.3
+      },
+      "refractivity": {
+        "enabled": true,
+        "depth": 0.8,
+        "strength": -0.5
+      },
+      "blur-material": 0.5
+    },
+    {
+      "name": "Horizon",
+      "layers": [
+        {
+          "image-name": "ground.svg",
+          "name": "ground",
+          "glass": true,
+          "fill-specializations": [
+            {
+              "value": {
+                "linear-gradient": [
+                  "srgb:1.00000,0.69804,0.25098,1.00000",
+                  "srgb:0.91373,0.17647,0.07059,1.00000"
+                ],
+                "orientation": {
+                  "start": {
+                    "x": 0.36,
+                    "y": 0
+                  },
+                  "stop": {
+                    "x": 0.64,
+                    "y": 1
+                  }
+                }
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "linear-gradient": [
+                  "srgb:0.03137,0.43137,0.87843,1.00000",
+                  "srgb:0.02353,0.02745,0.18039,1.00000"
+                ],
+                "orientation": {
+                  "start": {
+                    "x": 0.36,
+                    "y": 0
+                  },
+                  "stop": {
+                    "x": 0.64,
+                    "y": 1
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.36
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": true,
+        "value": 0.09
+      },
+      "refractivity": {
+        "enabled": true,
+        "depth": 0.8,
+        "strength": -0.34
+      },
+      "blur-material": 0.5
+    }
+  ],
+  "supported-platforms": {
+    "circles": [
+      "watchOS"
+    ],
+    "squares": "shared"
+  }
+}

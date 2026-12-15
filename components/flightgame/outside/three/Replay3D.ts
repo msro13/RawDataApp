@@ -3,7 +3,7 @@
 // runway, the tyres' smoke where they touched, and the camera beside it
 // (replay/shot.ts). Everything it draws follows from the moment alone, so
 // it can be played again, or from anywhere.
-import { CanvasTexture, Mesh, MeshBasicMaterial, PlaneGeometry, Sprite, SpriteMaterial, Vector3, type BufferGeometry } from "three";
+import { CanvasTexture, Mesh, MeshBasicMaterial, PlaneGeometry, Sprite, SpriteMaterial, Vector3, type BufferGeometry, type Group } from "three";
 
 import { A320CEO_CFM56 } from "@/sim/aircraft/profiles/a320ceo-cfm56";
 import type { ReplayFrame, ReplayTrack } from "@/sim/game/replay";
@@ -18,6 +18,7 @@ import { SUN, Windshield3D, type Windshield3DOptions } from "./Windshield3D";
 
 const D2R = Math.PI / 180;
 const SHADOW_M = 50;
+const SHADOW_Y = 0.015; // just clear of the paint on the runway
 const PUFFS = 9; // a wheel pair
 const PUFF_STEP_M = 1.3;
 const PUFF_S = 1.8;
@@ -65,9 +66,9 @@ type Puff = { sprite: Sprite; t: number; at: Vector3; spread: Vector3; size: num
 
 export class Replay3D {
   static async create(canvas: HTMLCanvasElement, track: ReplayTrack, weather: OutsideWeather, options: Windshield3DOptions = {}): Promise<Replay3D> {
-    const [view, aircraft] = await Promise.all([Windshield3D.create(canvas, options), ReplayAircraft.create()]);
+    const view = await Windshield3D.create(canvas, options);
     view.setWeather(weather);
-    return new Replay3D(view, aircraft, track, weather);
+    return new Replay3D(view, new ReplayAircraft(weather, SUN, track), track, weather);
   }
 
   private ghost?: { body: Mesh; track: ReplayTrack };
@@ -84,6 +85,7 @@ export class Replay3D {
 
   private shadow: Mesh;
   private shadowMat: MeshBasicMaterial;
+  private contacts: { axle: Group; radius: number; patch: Mesh<PlaneGeometry, MeshBasicMaterial> }[] = [];
   private puffs: Puff[] = [];
   private aspect = 1;
   private sunny: boolean;
@@ -100,14 +102,26 @@ export class Replay3D {
     this.aircraft.object.rotation.order = "YXZ";
     view.add(this.aircraft.object);
 
-    // The shadow lies on the paving like its markings, over them.
-    this.shadowMat = new MeshBasicMaterial({ map: shadowTexture(this.aircraft.body), transparent: true, depthTest: false, depthWrite: false });
+    // The transparent pass draws after the aircraft. Keep the depth test
+    // so the shadow stays under the wings, even from above.
+    this.shadowMat = new MeshBasicMaterial({ map: shadowTexture(this.aircraft.body), transparent: true, depthWrite: false });
     this.shadow = new Mesh(new PlaneGeometry(SHADOW_M, SHADOW_M).rotateX(-Math.PI / 2), this.shadowMat);
     this.shadow.renderOrder = LAYER.marking + 1;
     this.shadow.frustumCulled = false;
     view.add(this.shadow);
 
+    // The soft contact shadows directly under the tyres use the same
+    // radial falloff as the smoke. Each fades with its own axle's height.
     const smoke = puffTexture();
+    const { mains, nose } = aircraft.gear;
+    const plane = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+    for (const { axle, radius } of [...mains, nose]) {
+      const patch = new Mesh(plane, new MeshBasicMaterial({ map: smoke, color: 0, transparent: true, depthWrite: false }));
+      patch.renderOrder = this.shadow.renderOrder;
+      patch.scale.set(3.6 * radius, 1, 2.6 * radius);
+      view.add(patch);
+      this.contacts.push({ axle, radius, patch });
+    }
     for (const f of touchdowns(track)) {
       const h = f.hdg * D2R;
       const wheels = toFrame(f.n, f.e, 0.3);
@@ -153,9 +167,17 @@ export class Replay3D {
     // Away from the sun by the height; under a cloud, below and faint,
     // gone as it climbs.
     const away = this.sunny ? f.h / SUN.y : 0;
-    this.shadow.position.set(o.position.x - SUN.x * away, 0, o.position.z - SUN.z * away);
+    this.shadow.position.set(o.position.x - SUN.x * away, SHADOW_Y, o.position.z - SUN.z * away);
     this.shadow.rotation.y = -f.hdg * D2R;
     this.shadowMat.opacity = this.sunny ? 0.5 : 0.4 * Math.max(0, 1 - f.h / 22);
+    for (const { axle, radius, patch } of this.contacts) {
+      axle.getWorldPosition(patch.position);
+      const gap = Math.max(0, patch.position.y - radius);
+      patch.visible = this.aircraft.gear.object.visible && gap < radius;
+      patch.material.opacity = 0.86 * Math.max(0, 1 - gap / radius);
+      patch.position.y = SHADOW_Y;
+      patch.rotation.y = this.shadow.rotation.y;
+    }
 
     for (const p of this.puffs) {
       const age = t - p.t;

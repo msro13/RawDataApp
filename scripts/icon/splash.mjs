@@ -1,32 +1,10 @@
-// Draws the layers the animated splash moves (components/splash) from the
-// app's icon, the user's own from Icon Composer (assets/icon/AppIconMinimal.icon,
-// 14 Dec 2026): its blue gradient, the aircraft symbol (the two wings and the
-// centre square, black glass rimmed in gold) and the green bird over it, each
-// where icon.json puts it. The splash before (8 Dec 2026) was cut from the
-// picture of the attitude sphere by splash.py; this one is drawn from the
-// icon's own vectors, so the layers at rest are the icon.
+// Render the app’s Icon Composer vectors for Android, web and the splash.
+// iOS supplies its own glass. In PNGs, soft shadows, translucent fills and
+// narrow highlights pick up the colours on either side of the horizon.
 //
-// Icon Composer's glass is drawn by iOS; here it is imitated: each piece is
-// its fill (icon.json's colours), a soft shadow under it (the bird's
-// neutral, the symbol's in its own colour), a fine light along its top-left
-// edges and a fainter one along its bottom-right, as the glass's specular
-// light has it. The light appearance (the blue gradient) is the one drawn:
-// the dark one's field is black, the splash's own backdrop.
-//
-// Writes:
-// - assets/images/splash/: field.png (the gradient), wingL, wingR, square
-//   and bird.png (each piece with its shadow), their glows (glow-*.png, the
-//   light that flashes as each lands), halo.png (the light round the icon
-//   on the backdrop) and glint.png (the light that sweeps across the glass);
-// - assets/images/splash-icon.png: the icon whole, its corners rounded, for
-//   the native splash (app.json), which the animated one takes over from;
-// - components/splash/layers.data.ts: where each layer sits, in the icon's
-//   1024 units.
-//
-//   NODE_PATH=$(npm root -g) node scripts/icon/splash.mjs
-//
-// Playwright and its Chromium are not the app's dependencies: the cloud
-// sessions have them installed globally (hence NODE_PATH).
+// Run with Playwright and Chromium available, e.g.
+// NODE_PATH=$(npm root -g) node scripts/icon/splash.mjs
+// Set CHROME_CHANNEL=chrome to use a local Chrome installation.
 import { Buffer } from "node:buffer";
 import { readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -34,138 +12,69 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const require = createRequire(import.meta.url);
+const { PNG } = require("pngjs");
 const { chromium } = require("playwright");
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "../..");
-const ICON = join(root, "assets/icon/AppIconMinimal.icon");
+const ICON = join(root, "assets/icon/AppIconHorizon.icon");
 const OUT = join(root, "assets/images/splash");
 const N = 1024;
-const C = N / 2;
-
-// iOS's corner on the icon (components/splash/timeline.ts, SPLASH_CORNER).
-const CORNER = 0.224;
-// Room round the icon for what a piece's shadow or glow spills past it
-// (icon units).
-const MARGIN = 72;
-// The glass's light and shade (icon units): the shadow's blur and drop, the
-// specular edge's width.
-const SHADOW = { blur: 10, dy: 12 };
-const EDGE = 4;
-// The glows: their blur (icon units) and colours.
-const GLOW = { blur: 16, wings: "#FFC43A", square: "#FFCC48", bird: "#54FF74" };
-// The halo: its width in icons, and its lights (x, y and radius in icon
-// widths, the colour, the strength): the field's blue above, its light
-// below, the rim's gold at the wings' ends, the bird's green by the bird.
+const CORNER = 0.224; // components/splash/timeline.ts
+const MARGIN = 72; // room for the glows
+const EDGE = 7;
+const GLOW = { blur: 16, marks: "#96E8FF", pointer: "#FFCB31", bird: "#EEFAFF" };
 const HALO_SPAN = 2.3;
+// Position, radius, colour and intensity of the light on the launch backdrop.
 const HALO = [
-  [0.5, 0.08, 0.7, [24, 150, 230], 0.62],
-  [0.5, 0.95, 0.62, [150, 200, 220], 0.36],
-  [0.02, 0.6, 0.36, [255, 190, 40], 0.5],
-  [0.98, 0.6, 0.36, [255, 190, 40], 0.5],
-  [0.72, 0.26, 0.38, [70, 255, 110], 0.42],
-  [0.08, 0.08, 0.4, [60, 200, 255], 0.3],
-  [0.92, 0.94, 0.4, [255, 150, 60], 0.26],
+  [0.5, 0.08, 0.7, [12, 88, 255], 0.74],
+  [0.5, 0.95, 0.62, [255, 65, 18], 0.56],
+  [0.02, 0.54, 0.42, [45, 197, 255], 0.65],
+  [0.98, 0.56, 0.44, [255, 158, 56], 0.64],
 ];
 
 const icon = JSON.parse(readFileSync(join(ICON, "icon.json"), "utf8"));
+const layers = icon.groups.flatMap((group) => group.layers);
+const shapes = Object.fromEntries(layers.map((layer) => {
+  const svg = readFileSync(join(ICON, "Assets", layer["image-name"]), "utf8");
+  return [layer.name, svg.replace(/^<svg[^>]*>/, "").replace(/<\/svg>\s*$/, "").trim()];
+}));
 
-// A colour of icon.json ("srgb:r,g,b,a" or "display-p3:…") as CSS.
-function css(c) {
-  const [space, values] = c.split(":");
-  const [r, g, b, a] = values.split(",").map(Number);
-  return space === "display-p3" ? `color(display-p3 ${r} ${g} ${b} / ${a})` : `rgba(${r * 255}, ${g * 255}, ${b * 255}, ${a})`;
+// The bank scale slides apart at the centre. The bird's local origin
+// is the centre of the ring that stays fixed as the bird rolls.
+const pieces = {
+  marksL: '<use href="#left"/>',
+  marksR: '<use href="#right"/>',
+  pointer: shapes.index,
+  bird: shapes.bird,
+};
+const PIECES = Object.keys(pieces);
+const birdPivot = shapes.bird.match(/translate\(([\d.]+) ([\d.]+)\)/).slice(1).map(Number);
+
+function gradient(name, source) {
+  const fill = source.fill ?? source["fill-specializations"].find((entry) => !entry.appearance).value;
+  const { start, stop } = fill.orientation;
+  const [top, bottom] = fill["linear-gradient"].map((color) => {
+    const [r, g, b] = color.replace(/^srgb:/, "").split(",").map((v) => Math.round(Number(v) * 255));
+    return `rgb(${r},${g},${b})`;
+  });
+  return `<linearGradient id="${name}" x1="${start.x}" y1="${start.y}" x2="${stop.x}" y2="${stop.y}">
+    <stop offset="0" stop-color="${top}"/><stop offset="1" stop-color="${bottom}"/>
+  </linearGradient>`;
 }
-
-// A layer's shapes (the SVG's own group, its fill left to the caller) and
-// where icon.json puts it: scaled about the canvas's middle and moved, by
-// the layer and then by its group.
-function layer(groupName, layerName) {
-  const group = icon.groups.find((g) => g.name === groupName);
-  const l = group.layers.find((x) => x["image-name"] === `${layerName}.svg`);
-  const svg = readFileSync(join(ICON, "Assets", `${layerName}.svg`), "utf8");
-  const inner = svg.replace(/^[\s\S]*?<svg[^>]*>/, "").replace(/<\/svg>\s*$/, "");
-  const g = inner.match(/^<g transform="([^"]+)">([\s\S]*)<\/g>$/);
-  const shapes = g[2].match(/<(path|rect)[^>]*\/>/g);
-  const gs = group.position?.scale ?? 1;
-  const [gx, gy] = group.position?.["translation-in-points"] ?? [0, 0];
-  const ls = l.position?.scale ?? 1;
-  const [lx, ly] = l.position?.["translation-in-points"] ?? [0, 0];
-  const s = gs * ls;
-  const tx = C + gs * lx + gx;
-  const ty = C + gs * ly + gy;
-  return {
-    transform: `translate(${tx} ${ty}) scale(${s}) translate(${-C} ${-C}) ${g[1]}`,
-    // A point of the SVG's own group to the icon's units.
-    map: (x, y) => {
-      const m = g[1].match(/matrix\(([^)]+)\)/)[1].split(/\s+/).map(Number);
-      const px = m[0] * x + m[4];
-      const py = m[3] * y + m[5];
-      return [tx + s * (px - C), ty + s * (py - C)];
-    },
-    shapes,
-    layer: l,
-  };
-}
-
-const bird = layer("sky and flight path", "bird");
-const core = layer("aircraft symbol", "core");
-const rim = layer("aircraft symbol", "rim");
-
-// The shapes with their fill replaced.
-const paint = (shapes, fill) => shapes.map((s) => s.replace(/fill="[^"]*"/, `fill="${fill}"`)).join("");
-const placed = (l, shapes, fill) => `<g transform="${l.transform}">${paint(shapes, fill)}</g>`;
-
-// The pieces: each one's shapes, as its outline (for the shadow, the
-// glass's edge and the glow) and as drawn.
-const SYMBOL = { wingL: 0, wingR: 1, square: 2 };
-function outline(piece, fill) {
-  if (piece === "bird") return placed(bird, bird.shapes, fill);
-  return placed(rim, [rim.shapes[SYMBOL[piece]]], fill);
-}
-function body(piece) {
-  if (piece === "bird") return placed(bird, bird.shapes, "url(#birdFill)");
-  const i = SYMBOL[piece];
-  return placed(rim, [rim.shapes[i]], "url(#rimFill)") + placed(core, [core.shapes[i]], "#080808");
-}
-
-// Where the symbol and the bird lie (icon units), for their gradients.
-const symbolTop = rim.map(0, 0)[1];
-const symbolFoot = rim.map(0, 236)[1];
-const birdTop = bird.map(240, -225)[1];
-const birdFoot = bird.map(240, -45)[1];
-const birdLeft = bird.map(80, 0)[0];
-const birdRight = bird.map(400, 0)[0];
-// The bird's ring's middle: what it banks about.
-const birdPivot = bird.map(240, -105);
-
-const fieldFill = icon["fill-specializations"].find((f) => f.appearance === "light").value["linear-gradient"];
-const rimFill = rim.layer.fill["linear-gradient"];
-const birdFill = bird.layer.fill["linear-gradient"];
-const birdOrient = bird.layer.fill.orientation;
-const lerp = (a, b, u) => a + (b - a) * u;
 
 const defs = `
 <defs>
-  <linearGradient id="fieldFill" x1="0" y1="0" x2="0" y2="${N}" gradientUnits="userSpaceOnUse">
-    <stop offset="0" stop-color="${css(fieldFill[0])}"/><stop offset="1" stop-color="${css(fieldFill[1])}"/>
-  </linearGradient>
-  <linearGradient id="rimFill" x1="0" y1="${symbolTop}" x2="0" y2="${symbolFoot}" gradientUnits="userSpaceOnUse">
-    <stop offset="0" stop-color="${css(rimFill[0])}"/><stop offset="1" stop-color="${css(rimFill[1])}"/>
-  </linearGradient>
-  <linearGradient id="birdFill" gradientUnits="userSpaceOnUse"
-    x1="${lerp(birdLeft, birdRight, birdOrient.start.x)}" y1="${lerp(birdTop, birdFoot, birdOrient.start.y)}"
-    x2="${lerp(birdLeft, birdRight, birdOrient.stop.x)}" y2="${lerp(birdTop, birdFoot, birdOrient.stop.y)}">
-    <stop offset="0" stop-color="${css(birdFill[0]).replace(/[\d.]+\)$/, "0.78)")}"/>
-    <stop offset="1" stop-color="${css(birdFill[1]).replace(/[\d.]+\)$/, "0.94)")}"/>
-  </linearGradient>
-  <filter id="shadowBird" filterUnits="userSpaceOnUse" x="${-MARGIN}" y="${-MARGIN}" width="${N + 2 * MARGIN}" height="${N + 2 * MARGIN}">
-    <feGaussianBlur in="SourceAlpha" stdDeviation="${SHADOW.blur}"/><feOffset dy="${SHADOW.dy}" result="b"/>
-    <feFlood flood-color="#001a2e" flood-opacity="0.42"/><feComposite in2="b" operator="in"/>
+  ${shapes.bank}
+  ${gradient("sky", icon)}
+  ${layers.map((layer) => gradient(layer.name, layer)).join("\n")}
+  <filter id="shadowBird" x="-20%" y="-40%" width="140%" height="180%">
+    <feGaussianBlur in="SourceAlpha" stdDeviation="22"/><feOffset dy="20" result="b"/>
+    <feFlood flood-color="#07132c" flood-opacity="0.22"/><feComposite in2="b" operator="in"/>
   </filter>
-  <filter id="shadowSymbol" filterUnits="userSpaceOnUse" x="${-MARGIN}" y="${-MARGIN}" width="${N + 2 * MARGIN}" height="${N + 2 * MARGIN}">
-    <feGaussianBlur in="SourceAlpha" stdDeviation="${SHADOW.blur}"/><feOffset dy="${SHADOW.dy}" result="b"/>
-    <feFlood flood-color="#2a1d00" flood-opacity="0.5"/><feComposite in2="b" operator="in"/>
+  <filter id="shadowSymbol" x="-50%" y="-50%" width="200%" height="220%">
+    <feGaussianBlur in="SourceAlpha" stdDeviation="7"/><feOffset dy="7" result="b"/>
+    <feFlood flood-color="#11083a" flood-opacity="0.12"/><feComposite in2="b" operator="in"/>
   </filter>
   <filter id="edge" filterUnits="userSpaceOnUse" x="${-MARGIN}" y="${-MARGIN}" width="${N + 2 * MARGIN}" height="${N + 2 * MARGIN}">
     <feOffset in="SourceAlpha" dx="${EDGE * 0.6}" dy="${EDGE}" result="down"/>
@@ -180,6 +89,20 @@ const defs = `
     <feFlood flood-color="#ffffff" flood-opacity="0.3"/><feComposite in2="footIn" operator="in" result="lit2"/>
     <feMerge><feMergeNode in="lit"/><feMergeNode in="lit2"/></feMerge>
   </filter>
+  <filter id="frost" x="-20%" y="-20%" width="140%" height="140%">
+    <feGaussianBlur stdDeviation="46"/>
+  </filter>
+  <filter id="rim" x="-10%" y="-10%" width="120%" height="120%">
+    <feGaussianBlur in="SourceAlpha" stdDeviation="8" result="soft"/>
+    <feComponentTransfer in="soft" result="inset">
+      <feFuncA type="linear" slope="8" intercept="-7.6"/>
+    </feComponentTransfer>
+    <feComposite in="SourceAlpha" in2="inset" operator="out" result="rim"/>
+    <feGaussianBlur in="rim" stdDeviation="1.7" result="diffuse"/>
+    <feFlood flood-color="white" flood-opacity=".42"/>
+    <feComposite in2="diffuse" operator="in"/>
+  </filter>
+  <clipPath id="lens">${shapes.bird.replace('fill-rule', 'clip-rule')}</clipPath>
   <filter id="glow" filterUnits="userSpaceOnUse" x="${-MARGIN}" y="${-MARGIN}" width="${N + 2 * MARGIN}" height="${N + 2 * MARGIN}">
     <feGaussianBlur in="SourceGraphic" stdDeviation="${GLOW.blur}" result="wide"/>
     <feGaussianBlur in="SourceGraphic" stdDeviation="${GLOW.blur / 3}" result="near"/>
@@ -190,22 +113,23 @@ const defs = `
 const svg = (content) =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="${N + 2 * MARGIN}" height="${N + 2 * MARGIN}" viewBox="${-MARGIN} ${-MARGIN} ${N + 2 * MARGIN} ${N + 2 * MARGIN}">${defs}${content}</svg>`;
 
-function pieceSvg(piece) {
-  const shadow = piece === "bird" ? "shadowBird" : "shadowSymbol";
-  // The core's own edge lit faintly, inside the gold.
-  const coreEdge =
-    piece === "bird" ? "" : `<g filter="url(#edge)" opacity="0.45">${placed(core, [core.shapes[SYMBOL[piece]]], "#000")}</g>`;
-  return svg(
-    `<g filter="url(#${shadow})">${outline(piece, "#000")}</g>${body(piece)}${coreEdge}<g filter="url(#edge)">${outline(piece, "#000")}</g>`
-  );
+function glass(body, paint) {
+  const bird = paint === "bird";
+  return `<g filter="url(#${bird ? "shadowBird" : "shadowSymbol"})">${body}</g>
+    ${bird ? `<g clip-path="url(#lens)"><g filter="url(#frost)">${backdrop}</g></g>` : ""}
+    <g fill="url(#${paint})" opacity="${bird ? 0.64 : 0.88}">${body}</g>
+    ${bird ? `<g filter="url(#rim)">${body}</g>` : ""}
+    <g filter="url(#edge)">${body}</g>`;
 }
-const glowColour = (piece) => (piece === "bird" ? GLOW.bird : piece === "square" ? GLOW.square : GLOW.wings);
-const glowSvg = (piece) => svg(`<g filter="url(#glow)">${outline(piece, glowColour(piece))}</g>`);
-const fieldSvg = svg(`<rect x="0" y="0" width="${N}" height="${N}" fill="url(#fieldFill)"/>`);
+const paints = { marksL: "bank", marksR: "bank", pointer: "index", bird: "bird" };
+const pieceSvg = (p) => svg(glass(pieces[p], paints[p]));
+const glowSvg = (p) => svg(`<g filter="url(#glow)" fill="${GLOW[p] ?? GLOW.marks}">${pieces[p]}</g>`);
+const backdrop = `<rect width="${N}" height="${N}" fill="url(#sky)"/>
+  <g fill="#ffedbd" transform="translate(0 -4)">${shapes.ground}</g>
+  <g fill="url(#ground)" transform="translate(0 4)">${shapes.ground}</g>`;
+const pitch = glass(shapes.pitch, "pitch");
 
-const PIECES = ["wingL", "wingR", "square", "bird"];
-
-const browser = await chromium.launch();
+const browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL });
 const page = await browser.newPage();
 await page.setContent("<html><body></body></html>");
 
@@ -252,11 +176,13 @@ const save = (name, png) => writeFileSync(join(OUT, name), Buffer.from(png, "bas
 
 const rects = {};
 const glows = {};
-const field = await render(fieldSvg, 0.5, false);
+const moving = [];
+const field = await render(svg(backdrop + pitch), 1, false);
 save("field.png", field.png);
 rects.field = field.rect;
 for (const p of PIECES) {
   const r = await render(pieceSvg(p), 1, true);
+  moving.push(r);
   save(`${p}.png`, r.png);
   rects[p] = r.rect;
   const gl = await render(glowSvg(p), 0.5, true);
@@ -264,34 +190,58 @@ for (const p of PIECES) {
   glows[p] = gl.rect;
 }
 
-// The icon whole, its corners rounded, for the native splash: the field and
-// the pieces as the animated splash lays them at rest.
-const still = await page.evaluate(
-  async ({ layers, N, CORNER }) => {
-    const c = document.createElement("canvas");
-    c.width = c.height = N;
-    const g = c.getContext("2d");
-    g.beginPath();
-    g.roundRect(0, 0, N, N, CORNER * N);
-    g.clip();
-    for (const { png, rect } of layers) {
-      const img = new Image();
-      img.src = "data:image/png;base64," + png;
-      await img.decode();
-      g.drawImage(img, rect[0], rect[1], rect[2] - rect[0], rect[3] - rect[1]);
-    }
-    return c.toDataURL("image/png").split(",")[1];
-  },
-  {
-    layers: ["field", ...PIECES].map((p) => ({
-      png: readFileSync(join(OUT, `${p}.png`)).toString("base64"),
-      rect: rects[p],
-    })),
-    N,
-    CORNER,
-  }
-);
-writeFileSync(join(root, "assets/images/splash-icon.png"), Buffer.from(still, "base64"));
+// All flat exports share the splash's final frame. Android draws the
+// horizon full bleed and moves the instruments as one transparent layer.
+// The 108 dp canvas exposes its central 72 dp at rest.
+async function compose(layers, { round = false, scale = 1, size = N } = {}) {
+  const png = await page.evaluate(
+    async ({ layers, N, CORNER, round, scale, size }) => {
+      const c = document.createElement("canvas");
+      c.width = c.height = size;
+      const g = c.getContext("2d");
+      g.imageSmoothingQuality = "high";
+      g.translate(size / 2, size / 2);
+      g.scale((size * scale) / N, (size * scale) / N);
+      g.translate(-N / 2, -N / 2);
+      if (round) {
+        g.beginPath();
+        g.roundRect(0, 0, N, N, CORNER * N);
+        g.clip();
+      }
+      for (const { png, rect: [x, y, r, b] } of layers) {
+        const img = new Image();
+        img.src = "data:image/png;base64," + png;
+        await img.decode();
+        g.drawImage(img, x, y, r - x, b - y);
+      }
+      return c.toDataURL("image/png").split(",")[1];
+    },
+    { layers, N, CORNER, round, scale, size }
+  );
+  return Buffer.from(png, "base64");
+}
+
+const all = [field, ...moving];
+writeFileSync(join(OUT, "../splash-icon.png"), await compose(all, { round: true }));
+const pitchLayer = await render(svg(pitch), 1, true);
+writeFileSync(join(OUT, "../adaptive-icon.png"), await compose([pitchLayer, ...moving], { scale: 72 / 108 }));
+
+// Store full-bleed squares without an alpha channel.
+function opaque(path, buffer) {
+  const image = PNG.sync.read(buffer);
+  writeFileSync(join(root, path), PNG.sync.write(image, { colorType: 2 }));
+}
+const background = await render(svg(backdrop), 1, false);
+opaque("assets/images/adaptive-icon-background.png", Buffer.from(background.png, "base64"));
+for (const [name, size] of [
+  ["assets/images/icon.png", N],
+  ["assets/images/favicon.png", 48],
+  ["public/apple-touch-icon.png", 180],
+  ["public/icon-192.png", 192],
+  ["public/icon-512.png", 512],
+]) {
+  opaque(name, await compose(all, { size }));
+}
 
 // The halo: soft lights that light the black backdrop as a screen does,
 // kept as colour of the least opacity that gives that over black, fading to
@@ -355,7 +305,7 @@ await browser.close();
 
 const tuple = (r) => `[${r.join(", ")}]`;
 const lines = [
-  "// Made by scripts/icon/splash.mjs from assets/icon/AppIconMinimal.icon:",
+  "// Made by scripts/icon/splash.mjs from assets/icon/AppIconHorizon.icon:",
   "// where each of the splash's layers sits, in the icon's 1024 units (left,",
   "// top, right, bottom). Do not edit: run the script.",
   "",

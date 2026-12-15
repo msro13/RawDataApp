@@ -149,7 +149,7 @@ Every flight (Challenge, Career, Daily, customised approach, drill) uses the sam
 
 - After any touchdown (Challenge, approaches, drills), **Replay** plays the landing from the threshold to the report as a film: the camera starts low behind the aircraft, comes abeam for the flare and touchdown, then moves ahead for the nose coming down, the spoilers and the reversers.
 - Drag a finger to swing the camera round the aircraft; double-tap to return to the film's shot.
-- The aircraft is a 3D A321-style model in the app's own livery, standing on the flight model's wheels, with moving flaps, spoilers, reverser doors and gear legs.
+- The A321 wears the app's blue and brown livery. Its clear coat and polished engine intakes reflect the sky as the camera moves. The main tyres flatten under load, and the main and nose wheels start rolling at their own touchdowns. The flaps, spoilers, reverser doors and gear legs follow the recording.
 
 ### Career
 
