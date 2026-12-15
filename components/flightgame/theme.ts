@@ -309,14 +309,17 @@ export const OUTSIDE = {
   frame: "#2a3138", // the glareshield's edge along the foot of the view
 };
 
-// The replay's aircraft's livery (outside/three/a321.ts; 13 Dec 2026, the
-// user: "some simple livery"): the app icon's colours on a white aircraft,
-// as the icon has them on its white field (scripts/icon/minimal.py): the
-// sky's blue across the top of the fin, the ground's brown along its foot;
-// the blue again on the engines and the wingtips. No airline's, no maker's.
+// The replay's aircraft's livery (outside/three/a321.ts; 15 Dec 2026, the
+// user's picture of an A321 in burgundy, "those same colors too", in the
+// place of the icon's blue and brown of 13 Dec): a white nose and cabin, a
+// silver sweep rising aft over a burgundy back half, a charcoal belly ahead
+// of the wing; on the fin a white stripe and a silver wedge across the
+// burgundy; the nacelles burgundy over charcoal; "A321" in burgundy over the
+// front windows, no maker's name. No airline's.
 export const LIVERY = {
-  sky: "#1a9bee",
-  ground: "#9e501d",
+  burgundy: "#8a1f3d",
+  silver: "#b3b8be",
+  charcoal: "#3a3d43",
 };
 
 // A colour (#rrggbb) at the given opacity: unlit lights, glows.
