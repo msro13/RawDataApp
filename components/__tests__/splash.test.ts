@@ -95,7 +95,7 @@ describe("the splash's choreography", () => {
 describe("the splash's layers", () => {
   it("cover the icon: the field whole, every piece on it, the bird banking about its ring", () => {
     assert.deepEqual([...RECTS.field], [0, 0, ICON_UNITS, ICON_UNITS]);
-    for (const p of ["wingL", "wingR", "square", "bird"] as const) {
+    for (const p of ["marksL", "marksR", "pointer", "bird"] as const) {
       const [x0, y0, x1, y1] = RECTS[p];
       assert.ok(x0 >= 0 && y0 >= 0 && x1 <= ICON_UNITS && y1 <= ICON_UNITS, p);
     }
@@ -108,10 +108,10 @@ describe("the splash's layers", () => {
     assert.ok(AWAY.bird * ICON_UNITS > RECTS.bird[1] * 0.9, "the bird goes up past the icon's top");
   });
 
-  it("slide the wings, whole, right off the icon's sides", () => {
-    assert.ok(RECTS.wingL[0] > 0 && RECTS.wingR[2] < ICON_UNITS, "each wing is whole inside the icon");
-    assert.ok(AWAY.wing * ICON_UNITS > RECTS.wingL[2], "the left wing goes right off the icon");
-    assert.ok(ICON_UNITS - AWAY.wing * ICON_UNITS < RECTS.wingR[0], "the right wing goes right off the icon");
+  it("slide the bank marks, whole, right off the icon's sides", () => {
+    assert.ok(RECTS.marksL[0] > 0 && RECTS.marksR[2] < ICON_UNITS, "each set of marks is whole inside the icon");
+    assert.ok(AWAY.marks * ICON_UNITS > RECTS.marksL[2], "the left group goes right off the icon");
+    assert.ok(ICON_UNITS - AWAY.marks * ICON_UNITS < RECTS.marksR[0], "the right group goes right off the icon");
   });
 
   it("are the images, in their rects' proportions", () => {
