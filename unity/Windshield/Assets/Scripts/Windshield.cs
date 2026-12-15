@@ -33,7 +33,7 @@ public class Windshield : MonoBehaviour
     // The game's runway (sim/world/runways.ts MALE_36, outside/scene.ts and
     // three/airport.ts): 3,000 m drawn, everything across it twice a 45 m
     // runway's (WIDE, the user's choice of 15 Nov 2026).
-    const float CourseDeg = 359.94f;
+    public const float CourseDeg = 359.94f;
     const float RunwayLength = 3000f;
     const float Wide = 2f;
     const float HalfWidth = 22.5f * Wide;

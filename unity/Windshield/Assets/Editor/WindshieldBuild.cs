@@ -4,7 +4,8 @@
 //         -executeMethod WindshieldBuild.Export
 // It sets up URP for phones, paints the textures, makes the materials, saves
 // the two scenes (Runway: the camera, the sun and Windshield.cs, which draws
-// the runway; Nature: the terrain with its mountains, Scatter.cs's woods and
+// the runway, and five wooden crates with colliders on the cargo apron, from
+// Assets/Models/Crate.fbx; Nature: the terrain with its mountains, Scatter.cs's woods and
 // rocks, from the low-poly pack where the CI imported it, else LowPoly.cs's,
 // Clouds.cs's thunderstorm over the airport with fair-weather cumulus round
 // it, and Landscape.cs's fields, towns and roads; round C: HDR with bloom and
@@ -576,7 +577,71 @@ public static class WindshieldBuild
         sun.transform.rotation = SunRotation;
         RenderSettings.sun = sun;
         new GameObject("Windshield").AddComponent<Windshield>();
+        Crates();
         EditorSceneManager.SaveScene(scene, RunwayScene);
+    }
+
+    // The wooden crate (Assets/Models/Crate.fbx, modelled in Blender by
+    // scripts/crate/crate.py: a metre cube, its origin at the middle of its
+    // base, its colours in its vertices): five on the cargo apron, just south
+    // of Airport.cs's containers, one stacked on another, each with a box
+    // collider. In the runway's frame, as Airport.cs places the cargo
+    // terminal; the Windshield object stays at the origin.
+    const string CrateModel = "Assets/Models/Crate.fbx";
+
+    static readonly (Vector3 at, float yaw)[] CratePlaces =
+    {
+        (new Vector3(166.0f, 0f, 929.0f), 0f),
+        (new Vector3(167.15f, 0f, 929.1f), 6f),
+        (new Vector3(168.3f, 0f, 928.9f), -4f),
+        (new Vector3(166.6f, 0f, 930.25f), 12f),
+        (new Vector3(166.05f, 1f, 929.05f), 20f),
+    };
+
+    static void Crates()
+    {
+        var importer = AssetImporter.GetAtPath(CrateModel) as ModelImporter;
+        if (importer == null) throw new Exception(CrateModel + " not found (scripts/crate/crate.py makes it)");
+        // A mesh only: its material is the airport's vertex-coloured one.
+        if (importer.materialImportMode != ModelImporterMaterialImportMode.None || importer.importAnimation
+            || importer.animationType != ModelImporterAnimationType.None || !importer.useFileScale)
+        {
+            importer.materialImportMode = ModelImporterMaterialImportMode.None;
+            importer.importAnimation = false;
+            importer.animationType = ModelImporterAnimationType.None;
+            importer.useFileScale = true;
+            importer.globalScale = 1f;
+            importer.SaveAndReimport();
+        }
+        var model = AssetDatabase.LoadAssetAtPath<GameObject>(CrateModel);
+        var modelFilter = model != null ? model.GetComponentInChildren<MeshFilter>() : null;
+        var mesh = modelFilter != null ? modelFilter.sharedMesh : null;
+        if (mesh == null) throw new Exception(CrateModel + " has no mesh");
+        // A metre high, whatever unit the file was read in.
+        float fix = mesh.bounds.size.y > 0f ? 1f / mesh.bounds.size.y : 1f;
+        if (Mathf.Abs(fix - 1f) > 0.01f) Debug.LogWarning("Crate.fbx read " + mesh.bounds.size.y + " high: scaled by " + fix);
+        var paint = AssetDatabase.LoadAssetAtPath<Material>(Mats + "/Paint.mat");
+
+        var group = new GameObject("Crates").transform;
+        group.rotation = Quaternion.Euler(0f, Windshield.CourseDeg, 0f);
+        for (int k = 0; k < CratePlaces.Length; k++)
+        {
+            var crate = (GameObject)PrefabUtility.InstantiatePrefab(model);
+            crate.name = "Crate " + (k + 1);
+            crate.transform.SetParent(group, false);
+            crate.transform.localPosition = CratePlaces[k].at;
+            crate.transform.localRotation = Quaternion.Euler(0f, CratePlaces[k].yaw, 0f);
+            crate.transform.localScale *= fix;
+            var filter = crate.GetComponentInChildren<MeshFilter>();
+            var r = filter.GetComponent<MeshRenderer>();
+            r.sharedMaterial = paint;
+            r.shadowCastingMode = ShadowCastingMode.On;
+            r.receiveShadows = true;
+            // The collider on the mesh's own object, fitted to its bounds.
+            var box = filter.gameObject.AddComponent<BoxCollider>();
+            box.center = mesh.bounds.center;
+            box.size = mesh.bounds.size;
+        }
     }
 
     // The look (round C): the bloom on what is brighter than white (the
@@ -763,7 +828,7 @@ public static class WindshieldBuild
     {
         var kinds = new List<ScatterSet.Kind>();
         // Wherever the Asset Library CLI put them: anywhere but this project's own folders.
-        string[] own = { "Assets/Scripts/", "Assets/Editor/", "Assets/Plugins/", Gen + "/", "Assets/Resources/", Scenes + "/", "Assets/Settings/" };
+        string[] own = { "Assets/Scripts/", "Assets/Editor/", "Assets/Plugins/", "Assets/Models/", Gen + "/", "Assets/Resources/", Scenes + "/", "Assets/Settings/" };
         var guids = AssetDatabase.FindAssets("t:GameObject", new[] { "Assets" });
         var seen = new HashSet<Mesh>();
         foreach (var guid in guids)
