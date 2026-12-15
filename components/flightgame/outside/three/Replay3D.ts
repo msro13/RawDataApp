@@ -1,9 +1,10 @@
 // The landing's replay in 3D: the windshield's own airport and weather
 // (Windshield3D) with the aircraft in it (a321.ts), its shadow on the
-// runway, the tyres' smoke where they touched, and the camera beside it
+// runway and the soft ones under its tyres, the tyres' smoke where they
+// touched, and the camera beside it
 // (replay/shot.ts). Everything it draws follows from the moment alone, so
 // it can be played again, or from anywhere.
-import { CanvasTexture, Mesh, MeshBasicMaterial, PlaneGeometry, Sprite, SpriteMaterial, Vector3, type BufferGeometry } from "three";
+import { CanvasTexture, Mesh, MeshBasicMaterial, PlaneGeometry, Sprite, SpriteMaterial, Vector3, type BufferGeometry, type Object3D } from "three";
 
 import { A320CEO_CFM56 } from "@/sim/aircraft/profiles/a320ceo-cfm56";
 import type { ReplayFrame, ReplayTrack } from "@/sim/game/replay";
@@ -18,6 +19,10 @@ import { SUN, Windshield3D, type Windshield3DOptions } from "./Windshield3D";
 
 const D2R = Math.PI / 180;
 const SHADOW_M = 50;
+const SHADOW_Y = 0.015; // m: just over the runway's paint
+// Under each pair of tyres a soft dark patch, this many tyre radii long and
+// wide, fading as they rise a radius off the ground.
+const CONTACT = { long: 3.6, wide: 2.6, dark: 0.86 };
 const PUFFS = 9; // a wheel pair
 const PUFF_STEP_M = 1.3;
 const PUFF_S = 1.8;
@@ -65,7 +70,7 @@ type Puff = { sprite: Sprite; t: number; at: Vector3; spread: Vector3; size: num
 
 export class Replay3D {
   static async create(canvas: HTMLCanvasElement, track: ReplayTrack, weather: OutsideWeather, options: Windshield3DOptions = {}): Promise<Replay3D> {
-    const [view, aircraft] = await Promise.all([Windshield3D.create(canvas, options), ReplayAircraft.create()]);
+    const [view, aircraft] = await Promise.all([Windshield3D.create(canvas, options), ReplayAircraft.create(track, weather, SUN)]);
     view.setWeather(weather);
     return new Replay3D(view, aircraft, track, weather);
   }
@@ -84,6 +89,7 @@ export class Replay3D {
 
   private shadow: Mesh;
   private shadowMat: MeshBasicMaterial;
+  private contacts: { hub: Object3D; radius: number; patch: Mesh<PlaneGeometry, MeshBasicMaterial> }[] = [];
   private puffs: Puff[] = [];
   private aspect = 1;
   private sunny: boolean;
@@ -102,14 +108,26 @@ export class Replay3D {
     this.aircraft.object.rotation.order = "YXZ";
     view.add(this.aircraft.object);
 
-    // The shadow lies on the paving like its markings, over them.
-    this.shadowMat = new MeshBasicMaterial({ map: shadowTexture(this.aircraft.body), transparent: true, depthTest: false, depthWrite: false });
+    // The shadow lies on the paving just over its markings. Drawn with the
+    // transparent things, after the aircraft: tested against its depth, so
+    // that it stays under the wings, seen from above too.
+    this.shadowMat = new MeshBasicMaterial({ map: shadowTexture(this.aircraft.body), transparent: true, depthWrite: false });
     this.shadow = new Mesh(new PlaneGeometry(SHADOW_M, SHADOW_M).rotateX(-Math.PI / 2), this.shadowMat);
     this.shadow.renderOrder = LAYER.marking + 1;
     this.shadow.frustumCulled = false;
     view.add(this.shadow);
 
     const smoke = puffTexture();
+    // The contact shadows: the smoke's soft round, darkened.
+    const plane = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+    for (const { hub, radius } of aircraft.gear.axles) {
+      const patch = new Mesh(plane, new MeshBasicMaterial({ map: smoke, color: 0, transparent: true, depthWrite: false }));
+      patch.renderOrder = this.shadow.renderOrder;
+      patch.scale.set(CONTACT.wide * radius, 1, CONTACT.long * radius);
+      patch.frustumCulled = false;
+      view.add(patch);
+      this.contacts.push({ hub, radius, patch });
+    }
     for (const f of touchdowns(track)) {
       const h = f.hdg * D2R;
       const wheels = toFrame(f.n, f.e, 0.3);
@@ -155,9 +173,19 @@ export class Replay3D {
     // Away from the sun by the height; under a cloud, below and faint,
     // gone as it climbs.
     const away = this.sunny ? f.h / SUN.y : 0;
-    this.shadow.position.set(o.position.x - SUN.x * away, 0, o.position.z - SUN.z * away);
+    this.shadow.position.set(o.position.x - SUN.x * away, SHADOW_Y, o.position.z - SUN.z * away);
     this.shadow.rotation.y = -f.hdg * D2R;
     this.shadowMat.opacity = this.sunny ? 0.5 : 0.4 * Math.max(0, 1 - f.h / 22);
+    // Each pair of tyres' own under its axle, as dark as they are near the
+    // ground.
+    for (const { hub, radius, patch } of this.contacts) {
+      hub.getWorldPosition(patch.position);
+      const gap = Math.max(0, patch.position.y - radius);
+      patch.visible = f.gear > 0.5 && gap < radius;
+      patch.material.opacity = CONTACT.dark * (1 - gap / radius);
+      patch.position.y = SHADOW_Y;
+      patch.rotation.y = -f.hdg * D2R;
+    }
 
     for (const p of this.puffs) {
       const age = t - p.t;

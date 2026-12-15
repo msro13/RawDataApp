@@ -1,12 +1,13 @@
 // The replay's aircraft: the user's A321neo (15 Dec 2026; assets/
 // airbus-a321-271nx, in the place of their A321ceo of 11 Dec), baked by
 // scripts/aircraft/bake.mjs into a321.data.ts. What moves in a landing: the
-// main legs on their shock absorbers, the model's own flaps on their hinges
-// and its fans, turning with the engines' N1 (15 Dec 2026, the user); the
-// spoilers and the reversers' translating sleeves are added here where the
-// model leaves room for them. Its livery is painted here too, from
-// where each point of the skin is (`livery`): the app's own, simple, no
-// airline's.
+// main legs on their shock absorbers, the tyres squashing and the wheels
+// turning (a321Gear.ts), the model's own flaps on their hinges and its fans,
+// turning with the engines' N1 (15 Dec 2026, the user); the spoilers and the
+// reversers' translating sleeves are added here where the model leaves room
+// for them. Its livery is painted here too, from where each point of the
+// skin is (`livery`): the app's own, simple, no airline's; its finishes, the
+// clear coat over it, the glass and the polished metal, in a321Paint.ts.
 //
 // Its origin is the flight model's centre of gravity, its nose along −z (y
 // up, metres). The flight is the A320's, so the wheels stand where that
@@ -15,14 +16,11 @@
 // of it and 22.9 m behind, its nose wheels 15.6 m ahead.
 import {
   BoxGeometry,
-  BufferAttribute,
   BufferGeometry,
   Color,
   CylinderGeometry,
-  DoubleSide,
   Group,
   Mesh,
-  MeshLambertMaterial,
   Quaternion,
   SRGBColorSpace,
   TextureLoader,
@@ -31,12 +29,13 @@ import {
   type Texture,
 } from "three";
 import { abs, float, length, mix as blend, positionLocal, smoothstep, texture, vec2, vec3, vec4, vertexColor } from "three/tsl";
-import { MeshLambertNodeMaterial, type Node } from "three/webgpu";
+import type { Node } from "three/webgpu";
 
 import { LIVERY } from "@/components/flightgame/theme";
 import { A320CEO_CFM56 } from "@/sim/aircraft/profiles/a320ceo-cfm56";
-import type { ReplayFrame } from "@/sim/game/replay";
+import type { ReplayFrame, ReplayTrack } from "@/sim/game/replay";
 
+import type { OutsideWeather } from "../scene";
 import {
   BODY,
   FAN_AXES,
@@ -47,43 +46,22 @@ import {
   FLAP_LEFT_OUTER,
   FLAP_RIGHT_INNER,
   FLAP_RIGHT_OUTER,
-  MAIN_LEFT,
-  MAIN_RIGHT,
-  NOSE_GEAR,
   TEXTURE_PNG,
   type PackedPart,
 } from "./a321.data";
+import { ReplayGear } from "./a321Gear";
+import { finishes, reflections } from "./a321Paint";
+import { finished, unpack, type Finishes } from "./a321Parts";
 import { standing } from "./shapes";
 
+export { unpack } from "./a321Parts";
+
 const D2R = Math.PI / 180;
-const MAIN = A320CEO_CFM56.landingGear!.main;
-const GREY = "#9c9fa0"; // the model's wing
-const PANEL = "#c3c9ce"; // a spoiler's, seen against it
 
 export const NOSE_Z = -21.6; // the nose's tip and the tail's, m
 export const TAIL_Z = 22.9;
 
 // ---- The baked model ----
-
-function bytes(base64: string): ArrayBuffer {
-  const text = atob(base64);
-  const out = new Uint8Array(text.length);
-  for (let i = 0; i < text.length; i++) out[i] = text.charCodeAt(i);
-  return out.buffer;
-}
-
-// As floats: the GPU wants its corners in fours of bytes, which the packed
-// ones are not.
-export function unpack(part: PackedPart): BufferGeometry {
-  const floats = (a: ArrayLike<number>, over: number) => Float32Array.from(a, (v) => v / over);
-  const g = new BufferGeometry();
-  g.setAttribute("position", new BufferAttribute(floats(new Int16Array(bytes(part.pos)), 1000), 3));
-  g.setAttribute("normal", new BufferAttribute(floats(new Int8Array(bytes(part.nor)), 127), 3));
-  g.setAttribute("uv", new BufferAttribute(floats(new Uint16Array(bytes(part.uv)), 65535), 2));
-  g.setAttribute("color", new BufferAttribute(floats(new Uint8Array(bytes(part.col)), 255), 3));
-  g.setIndex(new BufferAttribute(new Uint16Array(bytes(part.index)), 1));
-  return g;
-}
 
 async function paint(): Promise<Texture> {
   const t = await new TextureLoader().loadAsync(TEXTURE_PNG);
@@ -188,7 +166,6 @@ const FLAP_RUN = { aft: 0.75, down: 0.22 };
 // and back with its radius at each (a little over the cowl's, m).
 const ENGINE = { mid: NACELLE.mid, x: NACELLE.x, y: NACELLE.y };
 const SLEEVE = { from: -2.45, to: -1.05, r: [1.25, 1.12] as const, travel: 0.65 };
-const CASCADE = "#2b2f33";
 
 // The fans' turns a second: slower than the LEAP's (some 12 at idle), which
 // a screen's 60 frames a second would show turning backwards; still twice
@@ -221,14 +198,14 @@ const mix = (a: Edge, b: Edge, k: number): Edge => ({
 // A flap of the model's on its hinge: the hinge from its leading edge's left
 // end to its right one, the flap in the hinge's own axes (x along it, z aft
 // square to it), so that turning it about x by + lowers its trailing edge.
-function flap(part: PackedPart, [ax, ay, az, bx, by, bz]: number[], material: Material): { hinge: Group; panel: Mesh } {
+function flap(part: PackedPart, [ax, ay, az, bx, by, bz]: number[], look: Finishes): { hinge: Group; panel: Mesh } {
   const a = new Vector3(ax, ay, az);
   const b = new Vector3(bx, by, bz);
   const hinge = new Group();
   hinge.position.copy(a).add(b).multiplyScalar(0.5);
   hinge.quaternion.setFromUnitVectors(new Vector3(1, 0, 0), b.sub(a).normalize());
   hinge.updateMatrix();
-  const panel = standing(new Mesh(unpack(part).applyMatrix4(hinge.matrix.clone().invert()), material));
+  const panel = finished(part, look, unpack(part).applyMatrix4(hinge.matrix.clone().invert()));
   hinge.add(panel);
   return { hinge, panel };
 }
@@ -242,41 +219,29 @@ function ring(z0: number, z1: number, r0: number, r1: number, material: Material
 }
 
 export class ReplayAircraft {
-  static async create(): Promise<ReplayAircraft> {
-    return new ReplayAircraft(await paint());
+  // In the track's weather, the sun where it shines (Windshield3D's).
+  static async create(track: ReplayTrack, weather: OutsideWeather, sun: Vector3): Promise<ReplayAircraft> {
+    return new ReplayAircraft(await paint(), track, weather, sun);
   }
 
   readonly object = new Group();
   readonly body: BufferGeometry;
-  private gear = new Group();
-  private legs: Mesh[] = []; // the main gear's legs and wheels
+  readonly gear: ReplayGear;
   private flaps: Mesh[] = [];
   private spoilers: Mesh[] = [];
   private sleeves: Mesh[] = [];
   private fans: Group[] = [];
   private cascades: Mesh[] = [];
 
-  private constructor(map: Texture) {
+  private constructor(map: Texture, track: ReplayTrack, weather: OutsideWeather, sun: Vector3) {
     const o = this.object;
-    const painted = new MeshLambertNodeMaterial({ side: DoubleSide });
-    painted.colorNode = livery(map);
-    const grey = new MeshLambertMaterial({ color: GREY, side: DoubleSide });
-    const panel = new MeshLambertMaterial({ color: PANEL, side: DoubleSide });
-    const cowl = new MeshLambertMaterial({ color: LIVERY.sky, side: DoubleSide }); // the sleeves, in the nacelles' paint
-    const cascade = new MeshLambertMaterial({ color: CASCADE, side: DoubleSide });
+    const { finish, panel, cowl, cascade, sleeve: legSleeve } = finishes(livery(map), reflections(weather, sun));
 
     this.body = unpack(BODY);
-    o.add(standing(new Mesh(this.body, painted)));
+    o.add(finished(BODY, finish, this.body));
 
-    // The gear: the nose's rigid, as in the flight model; the main legs
-    // whole, pushed up by the touchdown into a sleeve under the wing.
-    this.gear.add(standing(new Mesh(unpack(NOSE_GEAR), painted)));
-    for (const [s, part] of [[-1, MAIN_LEFT], [1, MAIN_RIGHT]] as const) {
-      const leg = standing(new Mesh(unpack(part), painted));
-      this.legs.push(leg);
-      this.gear.add(leg, standing(new Mesh(new CylinderGeometry(0.19, 0.19, 1.5, 12).translate(s * MAIN.halfTrackM, -0.45, MAIN.aftM), grey)));
-    }
-    o.add(this.gear);
+    this.gear = new ReplayGear(track, finish, legSleeve);
+    o.add(this.gear.object);
 
     const flaps = [
       [FLAP_LEFT_INNER, FLAP_HINGES.flapLeftInner],
@@ -285,7 +250,7 @@ export class ReplayAircraft {
       [FLAP_RIGHT_OUTER, FLAP_HINGES.flapRightOuter],
     ] as const;
     for (const [part, hinge] of flaps) {
-      const f = flap(part, hinge, painted);
+      const f = flap(part, hinge, finish);
       this.flaps.push(f.panel);
       o.add(f.hinge);
     }
@@ -294,7 +259,7 @@ export class ReplayAircraft {
     for (const [part, [x, y]] of [[FAN_LEFT, FAN_AXES.fanLeft], [FAN_RIGHT, FAN_AXES.fanRight]] as const) {
       const fan = new Group();
       fan.position.set(x, y, 0);
-      fan.add(standing(new Mesh(unpack(part).translate(-x, -y, 0), painted)));
+      fan.add(finished(part, finish, unpack(part).translate(-x, -y, 0)));
       this.fans.push(fan);
       o.add(fan);
     }
@@ -328,8 +293,7 @@ export class ReplayAircraft {
   // The moment f, the fans turned by `turns` (fanSpin's).
   set(f: ReplayFrame, turns = 0): void {
     for (const fan of this.fans) fan.rotation.z = -2 * Math.PI * (turns % 1);
-    this.gear.visible = f.gear > 0.5;
-    for (const leg of this.legs) leg.position.y = f.strut;
+    this.gear.set(f);
     // CONF 1 to FULL: the ladder's six places, the flaps' angle at each.
     const ANGLE = [0, 0, 10, 15, 20, 35];
     const i = Math.min(4, Math.floor(f.conf));

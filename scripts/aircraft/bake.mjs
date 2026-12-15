@@ -1,8 +1,10 @@
 // Bakes the user's A321neo (assets/airbus-a321-271nx, a Blender export; 15
 // Dec 2026, in the place of the A321ceo of 11 Dec) into the geometry the
 // landing's replay draws (components/flightgame/outside/three/a321.data.ts,
-// used by a321.ts): one static mesh, the nose gear, the two main legs, the
-// four flaps and the two fans, in the replay's axes, with one small texture.
+// used by a321.ts): one static mesh, the nose gear, the two main legs, their
+// tyres and hubs, the four flaps and the two fans, in the replay's axes, with
+// one small texture. Each part's triangles are grouped by their finish (the
+// paint, glass, the intakes' polished lips…), a material each in a321.ts.
 // As text in the bundle, not a file: the replay runs in a web view, which
 // cannot fetch one.
 //
@@ -17,7 +19,9 @@
 //   - the gear is made again with volume (tyres with round shoulders and
 //     hubs, oleos and their pistons, axles, torque links) at the model's
 //     wheels' places and sizes, where the flight model's wheels are (its
-//     track; the nose wheels' height at rest);
+//     track; the nose wheels' height at rest); each leg's tyres and hubs
+//     are parts of their own, round their axle (WHEELS), for a321Gear.ts to
+//     squash the tyres and turn the hubs;
 //   - the fans are parts of their own, with their axes, to turn;
 //   - the nose is joined to the cabin (a step of a few cm between them), and
 //     the normals are smoothed over the seams;
@@ -77,7 +81,18 @@ const named = (name) => {
   return i;
 };
 
-// A part's triangles in the world: corners { p, n, uv }, its colour (linear).
+// What each triangle is finished in: a321Paint.ts's materials, in this order
+// in each part. The model's own glass and its intakes' lips ("engine
+// cowling") by their materials, the rest by their parts.
+const FINISHES = ["paint", "glass", "lip", "duct", "exhaust", "fan", "metal", "chrome", "rubber"];
+const MATERIAL_FINISH = { "cockpit glass": "glass", "engine cowling": "lip" };
+const as = (finish, tris) => {
+  for (const t of tris) t.finish = finish;
+  return tris;
+};
+
+// A part's triangles in the world: corners { p, n, uv }, its colour (linear)
+// and its finish.
 const WHITE_UV = [0.5, 0.4]; // a white place on the texture
 const PAINT = [0.86, 0.89, 0.91]; // over the texture's white, which is paper white
 function triangles(i) {
@@ -90,10 +105,11 @@ function triangles(i) {
     const nor = accessor(prim.attributes.NORMAL).map((v) => new Vector3(...v).applyMatrix3(normal).normalize());
     const uv = accessor(prim.attributes.TEXCOORD_0);
     const colour = pbr.baseColorTexture ? PAINT : pbr.baseColorFactor.slice(0, 3);
+    const finish = MATERIAL_FINISH[gltf.materials[prim.material].name] ?? "paint";
     const index = accessor(prim.indices).flat();
     const tris = [];
     for (let k = 0; k < index.length; k += 3) {
-      tris.push({ colour, at: [0, 1, 2].map((c) => ({ p: pos[index[k + c]].clone(), n: nor[index[k + c]].clone(), uv: pbr.baseColorTexture ? uv[index[k + c]] : WHITE_UV })) });
+      tris.push({ colour, finish, at: [0, 1, 2].map((c) => ({ p: pos[index[k + c]].clone(), n: nor[index[k + c]].clone(), uv: pbr.baseColorTexture ? uv[index[k + c]] : WHITE_UV })) });
     }
     return tris;
   });
@@ -143,10 +159,12 @@ const part = (...names) => place(names.flatMap((n) => triangles(named(n))));
 
 // ---- The parts ----
 
-const ENGINES = [
-  ["green thing", "reverse thrust", "reverse thing.", "engine thing 1", "inner engine thing 1", "fin.", "fin 2.", "pylon 2"],
-  ["green thing 2", "reverse thrust 2", "reverse thing", "engine thing 2", "inner engine thingy 2", "fin", "fin 2", "pylon"],
-].flat();
+// The engines: the pylons and the nacelles' strakes painted; the intake's
+// barrel and the fan duct behind the fan dark; the core's nozzle and its
+// plug bare metal.
+const PYLONS = ["fin.", "fin 2.", "pylon 2", "fin", "fin 2", "pylon"];
+const DUCTS = ["green thing", "reverse thrust", "reverse thing.", "green thing 2", "reverse thrust 2", "reverse thing"];
+const EXHAUSTS = ["engine thing 1", "inner engine thing 1", "engine thing 2", "inner engine thingy 2"];
 // The nacelles' skin one white, for the livery's paint (the texture's greys
 // streak it).
 const nacelles = ["engine 1", "engine 2"].flatMap((n) => triangles(named(n)));
@@ -154,11 +172,14 @@ for (const t of nacelles) if (t.colour === PAINT) for (const c of t.at) c.uv = W
 const FAIRINGS = ["e 1", "e 2", "e 3", "e 4", "e 5", "e6", "e7", "e8", "e9", "e 10", " e 11", "e12"];
 const body = [
   ...place(hullTris),
-  ...part("gear and fuel tank bay", "Cube.033", "Cube.034", "window"),
+  ...part("gear and fuel tank bay", "Cube.033", "Cube.034"),
+  ...as("glass", part("window")),
   // The tail: the stabilisers, the elevators (Cube.002 and .005), the fin
   // and the rudder (Cube.001).
   ...part("horozontal stablizer", "horozontal stabilizer 2", "Cube.002", "Cube.005", "vertical stabilizer", "Cube.001"),
-  ...part("wing 1", "wing 2", "aileron 1", "aileron 2", ...FAIRINGS, ...ENGINES),
+  ...part("wing 1", "wing 2", "aileron 1", "aileron 2", ...FAIRINGS, ...PYLONS),
+  ...as("duct", part(...DUCTS)),
+  ...as("exhaust", part(...EXHAUSTS)),
   ...place(nacelles),
 ];
 // ---- The gear made again, with volume ----
@@ -170,9 +191,10 @@ const RUBBER = [0.022, 0.022, 0.025]; // linear
 const HUB = [0.38, 0.39, 0.41];
 const STRUT = [0.6, 0.61, 0.62];
 const CHROME = [0.78, 0.8, 0.83];
+const finishOf = (colour) => (colour === RUBBER ? "rubber" : colour === CHROME ? "chrome" : "metal");
 const solid = (colour, pts) => {
   const n = new Vector3().subVectors(pts[1], pts[0]).cross(new Vector3().subVectors(pts[2], pts[0])).normalize();
-  return { colour, at: pts.map((p) => ({ p: p.clone(), n: n.clone(), uv: WHITE_UV })) };
+  return { colour, finish: finishOf(colour), at: pts.map((p) => ({ p: p.clone(), n: n.clone(), uv: WHITE_UV })) };
 };
 // A surface turned round an axis (a unit vector) through c: its profile's
 // points [r, a], r from the axis and a along it.
@@ -217,18 +239,19 @@ function wheel(tris) {
     }).flat();
   // The hub's face seen is recessed and stepped, the inboard one plain.
   const inboard = (s) => [[rim, (s * W) / 2], [0.9 * rim, s * 0.4 * W], [0, s * 0.4 * W]];
-  return { c, R, tris: (side) => [...lathe(c, X, tyre, RUBBER, 24), ...lathe(c, X, hub(side), HUB, 16), ...lathe(c, X, inboard(-side), HUB, 16), ...nuts(side)] };
+  return { c, R, tyre: () => lathe(c, X, tyre, RUBBER, 24), hub: (side) => [...lathe(c, X, hub(side), HUB, 16), ...lathe(c, X, inboard(-side), HUB, 16), ...nuts(side)] };
 }
 // A leg: the oleo from its top down to the axle between its two wheels, r
-// the oleo's radius, and the torque link's scissors ahead of the piston.
+// the oleo's radius, and the torque link's scissors ahead of the piston; its
+// tyres and its hubs apart, and its axle: the middle, the wheels' radius and
+// how far each wheel's middle is from it.
 function gearLeg(wheels, top, r) {
   const [a, b] = wheels.map((w) => w.c);
   const axle = a.clone().add(b).multiplyScalar(0.5);
   const up = new Vector3(0, 1, 0);
   const sleeve = 0.55 * (r / 0.15) + 0.2;
   const at = (dy, dz = 0) => axle.clone().add(new Vector3(0, dy, dz));
-  return [
-    ...wheels.flatMap((w) => w.tris(Math.sign(w.c.x - axle.x))),
+  const leg = [
     ...lathe(axle, X, [[0, -a.distanceTo(b) / 2], [0.45 * r, -a.distanceTo(b) / 2], [0.45 * r, a.distanceTo(b) / 2], [0, a.distanceTo(b) / 2]], HUB, 12),
     ...lathe(axle, up, [[0, -0.6 * r], [0.75 * r, -0.6 * r], [0.75 * r, sleeve], [r, sleeve], [r, top - axle.y], [0, top - axle.y]], STRUT, 12),
     ...lathe(axle, up, [[0.66 * r, 0.4 * r], [0.66 * r, sleeve + 0.05]], CHROME, 12),
@@ -236,6 +259,19 @@ function gearLeg(wheels, top, r) {
     ...tube(at((sleeve + 0.2) / 2, -2.2 * r), at(0.2, -0.9 * r), 0.22 * r, STRUT),
     ...lathe(at((sleeve + 0.2) / 2, -2.2 * r), X, [[0, -0.3 * r], [0.3 * r, -0.3 * r], [0.3 * r, 0.3 * r], [0, 0.3 * r]], CHROME, 8),
   ];
+  return {
+    leg,
+    tyres: wheels.flatMap((w) => w.tyre()),
+    hubs: wheels.flatMap((w) => w.hub(Math.sign(w.c.x - axle.x))),
+    axle,
+    radius: (wheels[0].R + wheels[1].R) / 2,
+    offset: a.distanceTo(b) / 2,
+  };
+}
+// The parts of a gear moved by (dx, dy), and its axle with them.
+function moved({ axle, ...gear }, dx, dy) {
+  for (const k of ["leg", "tyres", "hubs"]) for (const t of gear[k]) for (const c of t.at) c.p.add(new Vector3(dx, dy, 0));
+  return { ...gear, axle: axle.clone().add(new Vector3(dx, dy, 0)) };
 }
 // Each main leg (its side stay too) out to the flight model's track; the
 // nose's wheels where its own touch, which is higher than the main ones with
@@ -244,9 +280,8 @@ const leg = (strut, stay, side, s) => {
   const [a, b] = spanOf(place(wheelTris(side)), "x");
   const dx = s * MAIN.halfTrack - (a + b) / 2;
   const top = spanOf(part(strut), "y")[1];
-  const tris = [...part(stay), ...gearLeg(WHEELS[side].map((n) => wheel(part(n))), top, 0.15)];
-  for (const t of tris) for (const c of t.at) c.p.x += dx;
-  return tris;
+  const gear = gearLeg(WHEELS[side].map((n) => wheel(part(n))), top, 0.15);
+  return moved({ ...gear, leg: [...as("metal", part(stay)), ...gear.leg] }, dx, 0);
 };
 // The nose leg's drag brace runs forward from its middle to the bay's front
 // edge, where the model's leg does.
@@ -254,13 +289,21 @@ const noseWheels = WHEELS.nose.map((n) => wheel(part(n)));
 const [noseTop, noseFront] = [spanOf(part("gear 1"), "y")[1], spanOf(part("gear 1"), "z")[0]];
 const noseAxle = noseWheels[0].c.clone().add(noseWheels[1].c).multiplyScalar(0.5);
 const noseBrace = (y) => new Vector3(noseAxle.x, y, noseFront);
-const noseGear = [
-  ...part("front gear doors", "front gear doors 2", "front gear main doors 1", "front gear main doors 2"),
-  ...gearLeg(noseWheels, noseTop, 0.1),
-  ...[-0.06, 0.06].flatMap((dx) => tube(new Vector3(noseAxle.x + dx, (noseAxle.y + noseTop) / 2, noseAxle.z), noseBrace(noseTop).add(new Vector3(dx, 0, 0)), 0.04, STRUT)),
-];
-const noseUp = -NOSE_BELOW - spanOf(noseGear, "y")[0];
-for (const t of noseGear) for (const c of t.at) c.p.y += noseUp;
+const noseLeg = gearLeg(noseWheels, noseTop, 0.1);
+const noseGear = moved(
+  {
+    ...noseLeg,
+    leg: [
+      ...part("front gear doors", "front gear doors 2", "front gear main doors 1", "front gear main doors 2"),
+      ...noseLeg.leg,
+      ...[-0.06, 0.06].flatMap((dx) => tube(new Vector3(noseAxle.x + dx, (noseAxle.y + noseTop) / 2, noseAxle.z), noseBrace(noseTop).add(new Vector3(dx, 0, 0)), 0.04, STRUT)),
+    ],
+  },
+  0,
+  -NOSE_BELOW - spanOf([...noseLeg.leg, ...noseLeg.tyres, ...noseLeg.hubs], "y")[0]
+);
+const mains = { mainLeft: leg("geaqr 2", "Cylinder.022", "left", -1), mainRight: leg("gear 3", "Cylinder.025", "right", 1) };
+const gears = { ...mains, nose: noseGear };
 
 // The fans, which turn (a321.ts): each round its own axis, along z.
 const fanOf = (name) => {
@@ -269,6 +312,7 @@ const fanOf = (name) => {
   return { tris, axis: [(x0 + x1) / 2, (y0 + y1) / 2].map((v) => Math.round(v * 1000) / 1000) };
 };
 const fans = { fanLeft: fanOf("engine fan 2"), fanRight: fanOf("engine fan\\") };
+for (const { tris } of Object.values(fans)) as("fan", tris);
 
 // The flaps, each hinged along its leading edge: the middle of its depth at
 // its inboard end and at its outboard one (m, the replay's axes).
@@ -288,9 +332,10 @@ const flaps = { flapLeftInner: flap("flaps 1"), flapLeftOuter: flap("flaps 2"), 
 
 const parts = {
   body,
-  noseGear,
-  mainLeft: leg("geaqr 2", "Cylinder.022", "left", -1),
-  mainRight: leg("gear 3", "Cylinder.025", "right", 1),
+  noseGear: noseGear.leg,
+  noseTyres: noseGear.tyres,
+  noseHubs: noseGear.hubs,
+  ...Object.fromEntries(Object.entries(mains).flatMap(([k, g]) => [[k, g.leg], [`${k}Tyres`, g.tyres], [`${k}Hubs`, g.hubs]])),
   ...Object.fromEntries(Object.entries(flaps).map(([k, f]) => [k, f.tris])),
   ...Object.fromEntries(Object.entries(fans).map(([k, f]) => [k, f.tris])),
 };
@@ -308,7 +353,11 @@ console.log("flap hinges", JSON.stringify(Object.fromEntries(Object.entries(flap
 
 const keyOf = (p) => `${Math.round(p.x * 200)},${Math.round(p.y * 200)},${Math.round(p.z * 200)}`;
 function pack(tris) {
-  const whole = tris.filter(({ at: [a, b, c] }) => new Vector3().subVectors(b.p, a.p).cross(new Vector3().subVectors(c.p, a.p)).length() > 1e-7);
+  const whole = tris
+    .filter(({ at: [a, b, c] }) => new Vector3().subVectors(b.p, a.p).cross(new Vector3().subVectors(c.p, a.p)).length() > 1e-7)
+    .sort((a, b) => FINISHES.indexOf(a.finish) - FINISHES.indexOf(b.finish));
+  if (whole.some((t) => !FINISHES.includes(t.finish))) throw new Error("a triangle without a finish");
+  const groups = FINISHES.map((finish) => ({ finish, count: 3 * whole.filter((t) => t.finish === finish).length })).filter((g) => g.count);
   const meeting = new Map();
   for (const { at } of whole) for (const c of at) (meeting.get(keyOf(c.p)) ?? meeting.set(keyOf(c.p), []).get(keyOf(c.p))).push(c.n);
   const pos = [];
@@ -344,7 +393,7 @@ function pack(tris) {
   }
   if (seen.size > 65535) throw new Error("too many corners for a 16-bit index");
   const b64 = (a) => Buffer.from(a.buffer).toString("base64");
-  return { corners: seen.size, triangles: index.length / 3, pos: b64(Int16Array.from(pos)), nor: b64(Int8Array.from(nor)), uv: b64(Uint16Array.from(uvs)), col: b64(Uint8Array.from(col)), index: b64(Uint16Array.from(index)) };
+  return { corners: seen.size, triangles: index.length / 3, groups, pos: b64(Int16Array.from(pos)), nor: b64(Int8Array.from(nor)), uv: b64(Uint16Array.from(uvs)), col: b64(Uint8Array.from(col)), index: b64(Uint16Array.from(index)) };
 }
 
 const packed = Object.fromEntries(Object.entries(parts).map(([k, t]) => [k, pack(t)]));
@@ -386,7 +435,7 @@ function greyPng(bmp) {
 const dir = mkdtempSync(join(tmpdir(), "a321-"));
 const image = gltf.bufferViews[gltf.images[0].bufferView];
 writeFileSync(join(dir, "t.jpg"), bin.subarray(image.byteOffset, image.byteOffset + image.byteLength));
-if (process.platform === "darwin") execFileSync("sips", ["-Z", String(TEXTURE_PX), "-s", "format", "bmp", join(dir, "t.jpg"), "--out", join(dir, "t.bmp")], { stdio: "ignore" });
+if (process.platform === "darwin") execFileSync("sips", ["-z", String(TEXTURE_PX), String(TEXTURE_PX), "-s", "format", "bmp", join(dir, "t.jpg"), "--out", join(dir, "t.bmp")], { stdio: "ignore" });
 else execFileSync("convert", [join(dir, "t.jpg"), "-resize", `${TEXTURE_PX}x${TEXTURE_PX}`, "-type", "TrueColor", `BMP3:${join(dir, "t.bmp")}`], { stdio: "ignore" });
 const texture = greyPng(readFileSync(join(dir, "t.bmp"))).toString("base64");
 rmSync(dir, { recursive: true });
@@ -398,9 +447,12 @@ writeFileSync(
 //
 // Each part: its corners' positions (int16, mm from the centre of gravity;
 // x right, y up, z aft), normals (int8), places on the texture (uint16) and
-// colours (uint8, linear), and its triangles (uint16), in base64.
+// colours (uint8, linear), and its triangles (uint16), in base64; the
+// triangles in runs of one finish each (groups: how many corners of the
+// index each run takes, in order).
 
-export type PackedPart = { pos: string; nor: string; uv: string; col: string; index: string };
+export type Finish = ${FINISHES.map((f) => JSON.stringify(f)).join(" | ")};
+export type PackedPart = { groups: { finish: Finish; count: number }[]; pos: string; nor: string; uv: string; col: string; index: string };
 
 ${Object.entries(packed)
   .map(([k, { corners, triangles: n, ...data }]) => `// ${n} triangles, ${corners} corners\nexport const ${k.replace(/[A-Z]/g, (c) => `_${c}`).toUpperCase()}: PackedPart = ${JSON.stringify(data)};`)
@@ -408,6 +460,12 @@ ${Object.entries(packed)
 
 // Each flap's hinge: its leading edge's inboard and outboard ends (m: x, y, z).
 export const FLAP_HINGES: Record<"flapLeftInner" | "flapLeftOuter" | "flapRightInner" | "flapRightOuter", number[]> = ${JSON.stringify(Object.fromEntries(Object.entries(flaps).map(([k, f]) => [k, f.hinge])))};
+
+// Each gear's axle (m: x, y, z, the legs extended), its wheels' radius and
+// how far each wheel's middle is from the axle's (m), across.
+export const WHEELS: Record<"mainLeft" | "mainRight" | "nose", { axle: number[]; radius: number; offset: number }> = ${JSON.stringify(
+  Object.fromEntries(Object.entries(gears).map(([k, g]) => [k, { axle: g.axle.toArray().map((v) => Math.round(v * 1000) / 1000), radius: Math.round(g.radius * 1000) / 1000, offset: Math.round(g.offset * 1000) / 1000 }]))
+)};
 
 // Each fan's axis (m: x, y), along z.
 export const FAN_AXES: Record<"fanLeft" | "fanRight", number[]> = ${JSON.stringify(Object.fromEntries(Object.entries(fans).map(([k, f]) => [k, f.axis])))};
