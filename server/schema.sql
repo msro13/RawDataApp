@@ -129,6 +129,18 @@ CREATE TABLE IF NOT EXISTS daily_ranking (
 );
 CREATE INDEX IF NOT EXISTS daily_ranking_order ON daily_ranking (day, g_x100, achieved_at);
 
+-- A pilot's results under review (16 Dec 2026, the user): an account on
+-- this list keeps its places on the Challenge's and the Daily Challenge's
+-- boards, shown with an asterisk and its note ("Ongoing Investigation") as
+-- pending verification (server/ranking/handlers.ts, `review`). Added and
+-- lifted by hand (`wrangler d1 execute`). The column is `account`, not
+-- `account_id`, so the boards' subquery reads its outer row's account_id.
+CREATE TABLE IF NOT EXISTS ranking_reviews (
+  account TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+  note TEXT NOT NULL,                 -- why, as the boards show it
+  since TEXT NOT NULL
+);
+
 -- The command upgrade interview (10 Dec 2026, the user: an AI fleet
 -- manager, server/interview): no transcript is kept, only each signed-in
 -- pilot's turns and tokens per day (UTC), for the daily limit and the bill.

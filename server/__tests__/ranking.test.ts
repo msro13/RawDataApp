@@ -128,6 +128,27 @@ describe("the Challenge's ranking", () => {
     assert.equal(raw.prepare("SELECT COUNT(*) AS n FROM accounts").get()?.n, 1);
   });
 
+  it("keeps a pilot under review in place, marked with the review's note", async () => {
+    // 16 Dec 2026, the user: an asterisk on Sander, pending verification.
+    const { db, raw } = sqlite();
+    const cfg = config();
+    await send(db, cfg, "user_a", best("Ada", 1.11));
+    await send(db, cfg, "user_s", best("Sander", 1.11));
+    await send(db, cfg, "user_b", best("Bea", 1.2));
+    const id = raw.prepare("SELECT id FROM accounts WHERE clerk_user_id = 'user_s'").get()?.id;
+    raw.prepare("INSERT INTO ranking_reviews (account, note, since) VALUES (?, 'Ongoing Investigation', '2026-12-16')").run(id as string);
+    const b = await look(db, cfg, "user_s", "?around=1");
+    assert.deepEqual(names(b), ["1. Ada 1.11", "2. Sander 1.11", "3. Bea 1.20"]);
+    assert.deepEqual(b.entries.map((e) => e.review ?? null), [null, "Ongoing Investigation", null]);
+    assert.equal(b.me?.review, "Ongoing Investigation");
+    assert.deepEqual(b.around?.map((e) => e.review ?? null), [null, "Ongoing Investigation", null]);
+    // A pilot not under review carries no note at all.
+    assert.equal("review" in b.entries[0], false);
+    // Lifted: the mark goes.
+    raw.prepare("DELETE FROM ranking_reviews").run();
+    assert.equal((await look(db, cfg)).entries[1].review, undefined);
+  });
+
   it("refuses a request without a session, and figures no landing gives", async () => {
     const { db } = sqlite();
     const cfg = config();
