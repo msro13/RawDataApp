@@ -67,6 +67,7 @@ const APPLAUSE = require("@/assets/sound/applause.wav");
 const CRC = require("@/assets/sound/crc.wav");
 // The autopilot's disconnection.
 const CAVALRY = require("@/assets/sound/cavalry.wav");
+const CAVALRY_ONCE = require("@/assets/sound/cavalry_once.wav");
 // The warning computer's other sounds (sim/aircraft/fwc.ts).
 const SINGLE_CHIME = require("@/assets/sound/single_chime.wav");
 const TRIPLE_CLICK = require("@/assets/sound/triple_click.wav");
@@ -159,6 +160,7 @@ export class GameSound {
       GEAR_LOCK,
       CRC,
       CAVALRY,
+      CAVALRY_ONCE,
       SINGLE_CHIME,
       TRIPLE_CLICK,
       C_CHORD,
@@ -235,7 +237,7 @@ export class GameSound {
       this.cavalrySrc?.stop(now);
       this.cavalrySrc = null;
       if (a.cavalry !== "STOP") {
-        const buffer = this.buffers.get(CAVALRY);
+      const buffer = this.buffers.get(a.cavalry === "SHORT" ? CAVALRY_ONCE : CAVALRY);
         if (buffer) {
           const src = this.ctx.createBufferSource();
           src.buffer = buffer;

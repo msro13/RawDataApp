@@ -16,6 +16,7 @@
 #     python3 -I scripts/sound/voices.py <pylib> <en-us-libritts-high.onnx> assets/sound [speaker] [name,name...]
 # With names, only those phrases are made (the others keep their files).
 import io
+import os
 import subprocess
 import sys
 import wave
@@ -210,6 +211,18 @@ def decode(path, tempo=1.0):
     return np.frombuffer(raw, dtype=np.float32).astype(np.float64)
 
 
+def recorded_cricket(path):
+    x = decode(path)
+    if len(x) == 0:
+        raise ValueError(f"{path}: empty recording")
+    x *= 10 ** (-6 / 20) / np.abs(x).max()
+    fade = min(int(0.005 * SR), len(x) // 2)
+    if fade:
+        x[:fade] *= np.linspace(0, 1, fade)
+        x[-fade:] *= np.linspace(1, 0, fade)
+    return x
+
+
 def tighten(x, max_gap=MAX_GAP_S):
     # Shortens every pause between words to max_gap: 10 ms frames under
     # -35 dB of the loudest frame count as silence.
@@ -242,6 +255,8 @@ def main():
         src, out = sys.argv[2], sys.argv[3]
         only = set(sys.argv[4].split(",")) if len(sys.argv) > 4 else None
         make = lambda name, text, ls: recorded(f"{src}/{name}.mp3", name)  # noqa: E731
+        cricket_path = f"{src}/cricket.mp3"
+        cricket_prefix = lambda: recorded_cricket(cricket_path)  # noqa: E731
     else:
         from piper import PiperVoice
 
@@ -250,12 +265,14 @@ def main():
         only = set(sys.argv[5].split(",")) if len(sys.argv) > 5 else None
         voice = PiperVoice.load(model)
         make = lambda name, text, ls: synth(voice, text, ls, speaker)  # noqa: E731
+        cricket_prefix = cricket
     for name, (text, ls) in PHRASES.items():
         if only is not None and name not in only:
             continue
         x = shape(make(name, text, ls))
         if name in PREFIX:
-            x = np.concatenate([PREFIX[name](), np.zeros(int(0.06 * SR)), x])
+            prefix = cricket_prefix() if name == "stall" else PREFIX[name]()
+            x = np.concatenate([prefix, np.zeros(int(0.06 * SR)), x])
         write(f"{out}/v_{name}.wav", x)
         over = "" if len(x) / SR <= limit(name) else f"  over its {limit(name)} s"
         print(f"v_{name}.wav {len(x) / SR:.2f} s{over}")

@@ -7,7 +7,7 @@ import type { TextStyle } from "react-native";
 
 // Airbus display colours (measured from an A320 PFD, CEO style).
 export const COLORS = {
-  white: "#ffffff",
+  white: "#d9d9d9",
   grey: "#9aa3ad", // ECAM legends
   green: "#3fe05c",
   cyan: "#45d3f7",
@@ -15,8 +15,8 @@ export const COLORS = {
   yellow: "#f7e03c",
   amber: "#ffa424",
   red: "#ff3b30",
-  sky: "#0b7be6",
-  ground: "#6e2a1e",
+  sky: "#4b001d",
+  ground: "#ffffff",
   tape: "#46505f",
   tapeEdge: "#c9ced8",
   divider: "#a4abb8",

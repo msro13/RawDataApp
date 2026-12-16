@@ -23,4 +23,7 @@
   loops; touchdown, gear lock; the repetitive chime; the autopilot's cavalry
   charge, `cavalry.wav`; the cabin's applause for a butter landing,
   `applause.wav`, 13 Dec 2026) is synthesised by
-  `scripts/sound/synth.py`.
+  `scripts/sound/synth.py`. The warning chime, triple click, C-chord,
+  repetitive chime, and one-shot cavalry charge use the app owner's supplied
+  recordings in `scripts/sound/recordings/effects/`; the continuous cavalry
+  charge remains synthesised for the disconnection that loops until stopped.

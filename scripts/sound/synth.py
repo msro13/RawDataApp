@@ -7,6 +7,8 @@
 # Usage: python3 -I scripts/sound/synth.py <dir with numpy, or ""> assets/sound [name,name...]
 # With names, only those sounds are written (the others keep their files).
 import sys
+import os
+import subprocess
 import wave
 
 if sys.argv[1]:
@@ -15,6 +17,7 @@ import numpy as np  # noqa: E402
 
 SR = 22050
 rng = np.random.default_rng(320)
+RECORDINGS = os.path.join(os.path.dirname(__file__), "recordings", "effects")
 
 
 def n_of(seconds):
@@ -65,6 +68,24 @@ def write(path, x):
         wf.setsampwidth(2)
         wf.setframerate(SR)
         wf.writeframes((np.clip(x, -1, 1) * 32767).astype(np.int16).tobytes())
+
+
+def recording(name, peak_db):
+    path = os.path.join(RECORDINGS, f"{name}.mp3")
+    raw = subprocess.run(
+        ["ffmpeg", "-v", "error", "-i", path, "-ac", "1", "-ar", str(SR), "-f", "f32le", "-"],
+        check=True,
+        capture_output=True,
+    ).stdout
+    x = np.frombuffer(raw, dtype=np.float32).astype(np.float64)
+    if len(x) == 0 or np.abs(x).max() == 0:
+        raise ValueError(f"{path}: empty or silent recording")
+    x *= 10 ** (peak_db / 20) / np.abs(x).max()
+    fade = min(n_of(0.005), len(x) // 2)
+    if fade:
+        x[:fade] *= np.linspace(0, 1, fade)
+        x[-fade:] *= np.linspace(1, 0, fade)
+    return x
 
 
 def engine_whine(L=4.0):
@@ -267,14 +288,15 @@ def main():
         "hydraulic": hydraulic(),
         "touchdown": touchdown(),
         "gear_lock": gear_lock(),
-        "crc": crc(),
+        "crc": recording("crc", -3),
+        "cavalry_once": recording("cavalry-charge-once", -4),
         # Last: they draw nothing from the random stream.
         "count": knock(170, 0.18, 0.045, 3),
         "count_go": knock(115, 0.42, 0.11, 1),
         "cavalry": cavalry(),
-        "single_chime": single_chime(),
-        "triple_click": triple_click(),
-        "c_chord": c_chord(),
+        "single_chime": recording("chime", -3),
+        "triple_click": recording("click", -4),
+        "c_chord": recording("c-chord", -5),
         # Its own random stream.
         "applause": applause(),
     }
