@@ -11,7 +11,7 @@ import { dailyConditions } from "@/components/flightgame/landing/games";
 import { Segmented } from "@/components/tester/Choice";
 import { weekOf, weeklyEvent } from "@/sim/game/events";
 import { utcDay } from "@/sim/game/daily";
-import { bestRanked, formatG, ordinal, standingOf, type RankingEntry } from "@/components/ranking/ranking";
+import { bestRanked, formatG, ordinal, standingOf, underInvestigation, type RankingEntry } from "@/components/ranking/ranking";
 import { standingStore } from "@/components/ranking/standing";
 import { syncRanking, useSyncError } from "@/components/ranking/sync";
 import { Card, Row, SectionLabel } from "@/components/tester/Cards";
@@ -27,6 +27,7 @@ const day = (at: string) => {
 };
 
 function EntryRow({ e, first }: { e: RankingEntry; first: boolean }) {
+  const investigation = underInvestigation(e.name);
   return (
     <Row
       first={first}
@@ -34,7 +35,9 @@ function EntryRow({ e, first }: { e: RankingEntry; first: boolean }) {
       tint={e.position <= 3 ? MEDAL[e.position - 1] : e.me ? HOME.sunlit : undefined}
       title={`${e.position}. ${e.name}${e.me ? " (you)" : ""}`}
       titleTint={e.me ? HOME.sunlit : undefined}
-      detail={[day(e.landedAt), e.score === null ? null : `Score ${e.score}`].filter(Boolean).join(" · ")}
+      titleSuffix={investigation ? "*" : undefined}
+      titleSuffixTint={HOME.red}
+      detail={[investigation ? "Under investigation" : null, day(e.landedAt), e.score === null ? null : `Score ${e.score}`].filter(Boolean).join(" · ")}
       value={formatG(e.g)}
     />
   );
