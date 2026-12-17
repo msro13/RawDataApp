@@ -7,8 +7,7 @@
 //   2. The wind: direction, speed and gusts, each a slider; the display
 //      shows the wind's arrow and the drift, and the components and the
 //      A320's limits are spelled out.
-//   3. The turbulence and the ceiling (the visibility follows it), with the
-//      view from the windshield as the cloud breaks.
+//   3. Lighting, rain, turbulence and ceiling with a live windshield preview.
 // Black and white (INK); every step is kept for the next approach. Since 1 Dec 2026
 // (the design critique's batch C, finding 6): the title and the preview
 // (the display, or the view) stay put above the controls, which scroll
@@ -16,12 +15,14 @@
 // never moves under the finger; the display's wind is said to be the
 // start's, at its altitude; the last step sums the approach up over Start.
 import React, { useMemo, useState } from "react";
-import { Platform, ScrollView, StyleSheet, Text, useWindowDimensions, View, type LayoutChangeEvent } from "react-native";
+import { Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type LayoutChangeEvent } from "react-native";
 import Animated, { FadeInLeft, FadeInRight } from "react-native-reanimated";
 import { MaterialIcons } from "@expo/vector-icons";
 
 import type { PfdLive, PfdLiveValue } from "@/components/flightgame/pfd/live";
 import OutsideView from "@/components/flightgame/outside/OutsideView";
+import { SKY } from "@/components/flightgame/outside/sky";
+import { gradient } from "@/components/ui/gradient";
 import { COLORS, HOME, INK, SPACING } from "@/components/flightgame/theme";
 import { Segmented } from "@/components/tester/Choice";
 import { Footer, InkScreen, PillButton, RoundButton } from "@/components/ui/Ink";
@@ -32,12 +33,13 @@ import { GAME_ILS } from "@/sim/world/runways";
 import { windComponents, windText, type Turbulence } from "@/sim/world/wind";
 
 import { ANGLE_STEP, clampWind, DIST_MAX, DIST_MIN, type SetupChoices } from "./choices";
+import { conditionsSuffix, labelOf, RAIN, TIMES, type Rain } from "./conditions";
 import { GS_INTERCEPT_NM, planText, RUNWAY_COURSE_DEG, RUNWAY_ID, weatherText, whereShort, whereText } from "./describe";
 import NavDisplay from "./NavDisplay";
 import {
   ceilingName,
   ceilingText,
-  ceilingWeather,
+  approachWeather,
   CEILINGS,
   CROSSWIND_DEMO_KT,
   TAILWIND_LIMIT_KT,
@@ -55,7 +57,7 @@ const PREVIEW_SHARE = 0.25;
 function recapText(c: SetupChoices): string {
   const cloud = c.ceilingFt === null ? "no ceiling" : `ceiling ${c.ceilingFt.toLocaleString("en-GB")} ft`;
   const ga = `Go-around ${GAME_GA_ALT_FT.toLocaleString("en-GB")} ft, ACC ${GAME_GA_ACC_FT.toLocaleString("en-GB")} ft`;
-  return `${whereShort(c)} · ${weatherText(c.wind, c.turbulence)} · ${cloud}\n${ga}${c.surprise ? " · surprise failure" : ""}`;
+  return `${whereShort(c)} · ${weatherText(c.wind, c.turbulence)} · ${cloud}${conditionsSuffix(c)}\n${ga}${c.surprise ? " · surprise failure" : ""}`;
 }
 const STEPS = ["Approach", "Wind", "Conditions"] as const;
 
@@ -82,7 +84,7 @@ export default function SetupSheet({ choices, onChange, onStep, onStart, onClose
   // window, so the controls keep room to scroll under it.
   const previewMaxH = Math.round(window.height * PREVIEW_SHARE);
   const preview =
-    step === 2 ? <BreakOutPreview ceilingFt={choices.ceilingFt} maxH={previewMaxH} /> : <NdPreview start={start} plan={plan} maxH={previewMaxH} />;
+    step === 2 ? <BreakOutPreview choices={choices} maxH={previewMaxH} /> : <NdPreview start={start} plan={plan} maxH={previewMaxH} />;
   const page =
     step === 0 ? (
       <ApproachStep c={choices} onChange={onChange} />
@@ -92,6 +94,9 @@ export default function SetupSheet({ choices, onChange, onStep, onStart, onClose
       <ConditionsStep c={choices} onChange={onChange} />
     );
   const last = step === STEPS.length - 1;
+  const wide = window.height < 520 && window.width > window.height;
+  const compact = window.height < 740;
+  const recap = last && <Text style={styles.recap}>{recapText(choices)}</Text>;
 
   return (
     <InkScreen
@@ -103,24 +108,23 @@ export default function SetupSheet({ choices, onChange, onStep, onStart, onClose
           ))}
         </View>
       }>
-      <Animated.View key={`head${step}`} entering={(forward ? FadeInRight : FadeInLeft).duration(220)} style={styles.head}>
-        <Text style={styles.title} accessibilityRole="header">
-          {STEPS[step]}
-        </Text>
-        {preview}
-      </Animated.View>
-      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-        <Animated.View key={step} entering={(forward ? FadeInRight : FadeInLeft).duration(220)} style={styles.page}>
-          {page}
-        </Animated.View>
-      </ScrollView>
-      <Footer>
-        {last && (
-          <Text style={styles.recap} numberOfLines={2}>
-            {recapText(choices)}
+      <View style={[styles.content, wide && styles.wide]}>
+        <Animated.View key={`head${step}`} entering={(forward ? FadeInRight : FadeInLeft).duration(220)} style={[styles.head, wide && styles.side]}>
+          <Text style={styles.title} accessibilityRole="header">
+            {STEPS[step]}
           </Text>
-        )}
-        {last && !choices.surprise && <Text style={styles.recap}>Challenge someone from the debrief after a qualifying hand-flown landing.</Text>}
+          {preview}
+        </Animated.View>
+        <ScrollView style={styles.content} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+          <Animated.View key={step} entering={(forward ? FadeInRight : FadeInLeft).duration(220)} style={styles.page}>
+            {page}
+            {compact && recap}
+            {last && !choices.surprise && <Text style={styles.recap}>Challenge someone from the debrief after a qualifying hand-flown landing.</Text>}
+          </Animated.View>
+        </ScrollView>
+      </View>
+      <Footer>
+        {!compact && recap}
         <PillButton title={last ? "Start approach" : `Next: ${STEPS[step + 1]}`} onPress={last ? onStart : () => go(step + 1)} />
       </Footer>
     </InkScreen>
@@ -220,7 +224,32 @@ function ConditionsStep({ c, onChange }: StepProps) {
   const index = Math.max(0, CEILINGS.indexOf(c.ceilingFt));
   return (
     <>
-      <Text style={styles.lead}>How rough the air is, and where the cloud breaks.</Text>
+      <Field label="Time of day" value={labelOf(c.timeOfDay)}>
+        <View style={styles.times} accessibilityRole="radiogroup" accessibilityLabel="Time of day">
+          {TIMES.map((timeOfDay) => {
+            const sky = SKY[timeOfDay];
+            const selected = c.timeOfDay === timeOfDay;
+            return (
+              <Pressable key={timeOfDay} accessibilityRole="radio" accessibilityState={{ checked: selected }}
+                accessibilityLabel={labelOf(timeOfDay)} onPress={() => onChange({ timeOfDay })}
+                style={[styles.time, timeOfDay === "morning" && styles.morning]}>
+                <View style={[styles.swatch, selected && styles.selected]}>
+                  <View style={[styles.sky, gradient(`linear-gradient(180deg, ${sky.top}, ${sky.mid} 48%, ${sky.horizon})`)]} />
+                </View>
+                <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.timeLabel, selected && styles.chosen]}>{labelOf(timeOfDay)}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </Field>
+      <Field label="Rain" value={labelOf(c.rain)}>
+        <Segmented<Rain> value={c.rain} options={RAIN} label="Rain" onChange={(rain) => onChange({ rain })} labelOf={labelOf} />
+        {c.rain !== "off" && (
+          <Text style={styles.note}>
+            {c.rain === "light" ? "Intermittent" : c.rain === "heavy" ? "Fast" : "Continuous"} wipers · {ceilingText(c.ceilingFt, c.rain)}
+          </Text>
+        )}
+      </Field>
       <Field label="Turbulence" value={TURBULENCE.find((t) => t.value === c.turbulence)?.label ?? ""}>
         <Segmented<Turbulence>
           value={c.turbulence}
@@ -238,10 +267,10 @@ function ConditionsStep({ c, onChange }: StepProps) {
           step={1}
           onChange={(i) => onChange({ ceilingFt: CEILINGS[i] })}
           label="Ceiling"
-          valueText={ceilingText(c.ceilingFt)}
+          valueText={ceilingText(c.ceilingFt, c.rain)}
         />
         <Text style={styles.note}>
-          {ceilingText(c.ceilingFt)} · {ceilingName(c.ceilingFt)}
+          {ceilingText(c.ceilingFt, c.rain)}{c.ceilingFt === null && c.rain !== "off" ? "" : " · " + ceilingName(c.ceilingFt)}
         </Text>
       </Field>
       <Field label="Surprise failure" value={c.surprise ? "On" : "Off"}>
@@ -300,7 +329,8 @@ function NdPreview({ start, plan, maxH }: { start: GameStart; plan: ReturnType<t
 
 // The view from the windshield at the cloud's base (or at 600 ft in clear
 // air), on the glideslope, lined up with the runway.
-function BreakOutPreview({ ceilingFt, maxH }: { ceilingFt: number | null; maxH: number }) {
+function BreakOutPreview({ choices, maxH }: { choices: SetupChoices; maxH: number }) {
+  const { ceilingFt, rain, timeOfDay, wind } = choices;
   const [w, setW] = useState(0);
   const h = Math.round(Math.min(w * 0.5, maxH));
   // At the ceiling the aircraft is out of the cloud (outside/scene.ts): the
@@ -319,7 +349,7 @@ function BreakOutPreview({ ceilingFt, maxH }: { ceilingFt: number | null; maxH: 
     } as unknown as PfdLive;
     return { get: () => pose } as unknown as PfdLiveValue;
   }, [heightFt]);
-  const weather = useMemo(() => ceilingWeather(ceilingFt), [ceilingFt]);
+  const weather = useMemo(() => ({ ...approachWeather(ceilingFt, { rain, timeOfDay }), wind }), [ceilingFt, rain, timeOfDay, wind]);
   return (
     <View style={styles.bezel} onLayout={(e: LayoutChangeEvent) => setW(Math.round(e.nativeEvent.layout.width) - 2 * BEZEL)}>
       <View style={[styles.window, { width: w, height: h }]}>
@@ -335,6 +365,17 @@ function BreakOutPreview({ ceilingFt, maxH }: { ceilingFt: number | null; maxH: 
 const BEZEL = 6;
 
 const styles = StyleSheet.create({
+  content: { flex: 1 },
+  wide: { flexDirection: "row" },
+  side: { width: "43%", alignSelf: "flex-start" },
+  times: { flexDirection: "row", gap: 4 },
+  time: { flex: 1, alignItems: "center", gap: 3 },
+  morning: { minWidth: 52 },
+  swatch: { width: "100%", height: 40, borderRadius: 15, borderWidth: 2, borderColor: "transparent", padding: 2 },
+  selected: { borderColor: HOME.sky },
+  sky: { flex: 1, borderRadius: 11 },
+  timeLabel: { color: HOME.text2, fontSize: 12, maxWidth: "100%" },
+  chosen: { color: HOME.text, fontWeight: "600" },
   dots: {
     flexDirection: "row",
     gap: 6,
@@ -453,6 +494,9 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   head: {
+    width: "100%",
+    maxWidth: 560 + INK.margin * 2,
+    alignSelf: "center",
     paddingHorizontal: INK.margin,
     gap: SPACING.md,
     paddingBottom: SPACING.md,

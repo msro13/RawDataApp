@@ -109,6 +109,7 @@ export function pfdLive(
   const eyeM = p ? eyeUpM(p, s) : null;
   const casKt = tasToCas(s.vTAS, -s.z) * MS_TO_KT;
   return {
+    simSeconds: 0,
     pitchDeg: s.theta * R2D,
     bankDeg: s.phi * R2D,
     headingDeg,

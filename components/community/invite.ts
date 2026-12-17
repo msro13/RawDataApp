@@ -3,11 +3,12 @@ import { weeklyEvent, weekOf } from "@/sim/game/events";
 import type { GameStart } from "@/sim/headless/scenarios";
 import { CALM, windText } from "@/sim/world/wind";
 import { parseChoices, parseStartParams, startParams } from "../flightgame/setup/choices";
+import { conditionsOf, conditionsSuffix, customConditions, type Conditions } from "../flightgame/setup/conditions";
 import { CHALLENGE_GAME, dailyGame } from "../flightgame/landing/games";
 import { conditionsText } from "../progress/career";
 
 export type Result = { score: number; g: number; centre: number; distance: number };
-export type Scenario = { seed: number; day?: string; week?: string; approach?: GameStart; ceiling?: number | null };
+export type Scenario = Partial<Conditions> & { seed: number; day?: string; week?: string; approach?: GameStart; ceiling?: number | null };
 export type Invite = Scenario & { target: Result; expires: string };
 export type Round = { scenario: Scenario; invite?: Invite; board?: string; week?: string; challenge?: string };
 
@@ -26,6 +27,8 @@ export function encodeInvite(i: Invite) {
   const w = a?.wind;
   const mode = i.week ? "w" + i.week : i.day ? "d" + i.day : a ? "a" : "c";
   const extra = a && !i.week ? [a.distNm, a.angleDeg, a.side, windText(w ?? CALM).replace("/", "-"), w?.turbulence ?? "NONE", i.ceiling ?? "none"] : [];
+  const { timeOfDay, rain } = conditionsOf(i);
+  if (mode === "a" && (timeOfDay !== "day" || rain !== "off")) extra.push(timeOfDay, rain);
   return ["1", i.expires, mode, i.seed, score, Math.round(g * 100), centre, distance, ...extra].join(".");
 }
 
@@ -50,13 +53,13 @@ export function gameFor(s: Scenario) {
 
 export function describe(s: Scenario) {
   const a = s.approach;
-  if (a) return a.distNm + " NM · " + (a.angleDeg ? a.angleDeg + "° " + a.side + " · " : "") + conditionsText(a.wind, s.ceiling ?? null);
+  if (a) return a.distNm + " NM · " + (a.angleDeg ? a.angleDeg + "° " + a.side + " · " : "") + conditionsText(a.wind, s.ceiling ?? null) + conditionsSuffix(s);
   return "400 ft · " + (s.week || s.day ? gameFor(s)!.detail : "Calm and clear");
 }
 
 export function decodeInvite(raw: unknown, now = new Date()): Invite | null {
   if (typeof raw !== "string" || raw.length > 164) return null;
-  const [, expires, mode, seedText, points, load, lateral, dist, nm, angle, side, wind, turbulence, cloud] = raw.split(".");
+  const [, expires, mode, seedText, points, load, lateral, dist, nm, angle, side, wind, turbulence, cloud, timeOfDay, rain] = raw.split(".");
   if (!isDay(expires) || expires < utcDay(now) || !mode) return null;
   if (expires > utcDay(new Date(now.getTime() + 30 * 86400000))) return null;
   const [seed, score, gx, centre, distance] = [seedText, points, load, lateral, dist].map(Number);
@@ -66,10 +69,10 @@ export function decodeInvite(raw: unknown, now = new Date()): Invite | null {
   let scenario: Scenario;
   if (mode === "c") scenario = { seed };
   else if (mode === "a" && wind) {
-    const setup = parseChoices(JSON.stringify({ v: 2, dist: Number(nm), angle: Number(angle), side,
+    const setup = parseChoices(JSON.stringify({ v: 2, dist: Number(nm), angle: Number(angle), side, timeOfDay, rain,
       wind: wind.replace("-", "/"), turbulence, ceilingFt: cloud === "none" ? null : Number(cloud) }));
     if (!setup) return null;
-    scenario = { seed, approach: parseStartParams(startParams(setup)), ceiling: setup.ceilingFt };
+    scenario = { seed, approach: parseStartParams(startParams(setup)), ceiling: setup.ceilingFt, ...customConditions(setup) };
   } else if (mode.startsWith("d") && isDay(date)) scenario = { seed, day: date };
   else if (mode.startsWith("w") && isDay(date) && weekOf(new Date(date)) === date) scenario = weeklyScenario(date);
   else return null;

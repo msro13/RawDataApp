@@ -11,6 +11,7 @@ import { MaterialIcons } from "@expo/vector-icons";
 
 import { alpha, COLORS, INK, PFD_FONT, PFD_FONT_BOLD, SPACING } from "@/components/flightgame/theme";
 import { DEFAULT_CHOICES, type SetupChoices } from "@/components/flightgame/setup/choices";
+import { labelOf } from "@/components/flightgame/setup/conditions";
 import { RUNWAY_ID } from "@/components/flightgame/setup/describe";
 import { TONE_COLOUR } from "@/components/flightgame/debrief/DebriefCard";
 import { PillButton } from "@/components/ui/Ink";
@@ -34,7 +35,9 @@ export default function ApproachCard({
   return (
     <View style={[styles.card, fill && styles.fill]}>
       <Text style={styles.title}>Customised approach</Text>
-      <Text style={styles.detail}>Distance, interception angle, wind, turbulence…</Text>
+      <Text style={styles.detail}>
+        {saved ? `${labelOf(c.timeOfDay)} · ${c.rain === "off" ? "Dry" : labelOf(c.rain) + " rain"} · ${c.dist} NM` : "Distance, intercept, wind, rain and time of day"}
+      </Text>
       {saved && last ? (
         <View style={styles.last} accessible accessibilityLabel={`Last time: ${last.text}`}>
           <View style={[styles.lastDot, { backgroundColor: TONE_COLOUR[last.tone] }]} />

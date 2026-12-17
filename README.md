@@ -183,7 +183,7 @@ For pilots who want a full approach rather than the last 400 ft.
 - **Setup**, three steps on one sheet, the preview pinned above the controls:
   1. **The approach.** Distance on final (2–15 NM), intercept angle (straight in to 90°) and the side. The navigation display draws the route as the sliders move.
   2. **The wind.** Direction, speed and gusts, with the headwind and crosswind components and the aircraft's limits spelled out under the sliders.
-  3. **The weather.** Turbulence (none, light, moderate) and a ceiling slider, with the windshield's view breaking out of cloud as it moves. Optional **Surprise failure**.
+  3. **Conditions.** Pick dawn, morning, day, dusk or night and choose off, light, steady or heavy rain. The live preview shows the view below the selected ceiling. Rain reduces visibility, wets the runway and runs the wipers automatically. The cockpit sound button controls the rain and wiper audio along with the other sounds. Turbulence and **Surprise failure** remain separate choices.
   
   A one-line recap sits over **Start**. Every choice is kept for next time.
 - **The flight.** Raw-data ILS by hand, or with the autopilot and autothrust from the FCU. The autoflight can fly a full autoland (LAND, FLARE, RETARD, ROLL OUT); an autoland is debriefed but never ranked.
@@ -361,7 +361,7 @@ The game is fun *because* the aircraft behaves like one. Under the screens is a 
 
 These are **planned, not built yet**. Items move from here into the sections above as they ship.
 
-- 🔜 **Time of day.** Dawn, day, dusk and night approaches on the windshield; liveries unlocked by rank (never sold).
+- 🔜 **Liveries** unlocked by rank (never sold).
 - 🔜 **More drills.** Flashcards already cover Stall warning at lift-off, Emergency descent and Crew incapacitation; flyable drills for them are to come.
 - 🔜 **A full simulator session (in development, web).** A complete, watchable training session from cold and dark at the gate to securing after landing at another airport, flown by an AI crew with ATC, flows and checklists, a non-precision approach, a go-around at the minimum and a manual landing. The plan and every decision are in [`docs/plans/a320-sim-session.md`](docs/plans/a320-sim-session.md).
 - 🔜 **Production accounts** for the public launch (the TestFlight builds use a development sign-in instance).

@@ -100,6 +100,17 @@ describe("callouts", () => {
   }
 });
 
+describe("rainy approach", () => {
+  for (const name of ["rain", "wiper"]) it(`${name} plays at the intended level and joins without a click`, () => {
+    const { samples, channels, rate, bits } = readWav(join(SOUND, name + ".wav"));
+    assert.deepEqual([channels, rate, bits], [1, 22050, 16]);
+    assert.equal(samples.length / rate, name === "rain" ? 9 : 0.68);
+    const db = 10 * Math.log10(samples.reduce((a, n) => a + (n / 32768) ** 2, 0) / samples.length);
+    assert.ok(db < -15 && db > -23, String(db));
+    assert.ok(Math.abs(samples[0] - samples[samples.length - 1]) < 6500);
+  });
+});
+
 describe("engine loop", () => {
   const wav = readWav(join(SOUND, "engine.wav"));
   const x = Array.from(wav.samples, (s) => s / 32768);

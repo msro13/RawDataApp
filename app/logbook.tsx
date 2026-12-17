@@ -92,7 +92,7 @@ export default function LogbookScreen() {
           <OtherLog filter={filter} src={src} shown={shown} onMore={() => setShown((n) => n + PAGE)} onOpen={setOpen} />
         ) : log.length === 0 ? (
           <>
-            <ActionCard icon="tune" title="Set up an approach" detail="Distance and intercept, wind, turbulence and ceiling, in three steps" onPress={setup} />
+            <ActionCard icon="tune" title="Set up an approach" detail="Choose the approach, wind, weather and time of day in three steps" onPress={setup} />
             <Card>
               <Row
                 first

@@ -4,6 +4,7 @@
 // job per tab; Home's card flies the next approach, the tab keeps the
 // ones flown). Pure: the tests read and write it in Node.
 import type { SetupChoices } from "@/components/flightgame/setup/choices";
+import { conditionsOf, conditionsSuffix, customConditions, type Conditions } from "@/components/flightgame/setup/conditions";
 import { whereShort } from "@/components/flightgame/setup/describe";
 import { ceilingText, turbulenceText, windLabel } from "@/components/flightgame/setup/weather";
 import { CALLOUTS, debriefOf, isStable, type ApproachFacts, type Debrief } from "@/sim/game/approach";
@@ -16,7 +17,7 @@ import { parseWindText, windText, type Turbulence, type WindSetting } from "@/si
 // Without the stick sensitivity, and without the surprise failure: an
 // approach is logged only when no failure's alert came (FlightGameScreen),
 // and flown again from the log it is an ordinary approach.
-export type LoggedSetup = Omit<SetupChoices, "sens" | "surprise">;
+export type LoggedSetup = Omit<SetupChoices, "sens" | "surprise" | keyof Conditions> & Partial<Conditions>;
 export type LoggedApproach = { id: string; at: string; setup: LoggedSetup; facts: ApproachFacts };
 
 export const MAX_APPROACHES = 200; // the oldest go once the log holds this many
@@ -141,7 +142,7 @@ function parseSetup(o: unknown): LoggedSetup | null {
   const turbulence = TURBULENCES.find((t) => t === s.turbulence);
   if (!wind || !turbulence) return null;
   const w: WindSetting = { fromDeg: wind.fromDeg, speedKt: wind.speedKt, ...(wind.gustKt !== undefined ? { gustKt: wind.gustKt } : {}) };
-  return { dist: s.dist, angle: s.angle, side: s.side, wind: w, turbulence, ceilingFt: s.ceilingFt };
+  return { dist: s.dist, angle: s.angle, side: s.side, wind: w, turbulence, ceilingFt: s.ceilingFt, ...customConditions(conditionsOf(s)) };
 }
 
 // Newest last, as saved; entries that do not read are left out.
@@ -228,9 +229,9 @@ export function whenFlown(iso: string, now = new Date()): string {
 // The setup in a line for the log: "10 NM, straight in · 060/12 · Cloud
 // 500 ft"; and in full for its debrief.
 export const setupLine = (s: LoggedSetup) =>
-  `${whereShort(s)} · ${windLabel(s.wind)} · ${s.ceilingFt === null ? "No ceiling" : `Cloud ${s.ceilingFt.toLocaleString("en-GB")} ft`}`;
+  `${whereShort(s)} · ${windLabel(s.wind)} · ${s.ceilingFt === null ? "No ceiling" : `Cloud ${s.ceilingFt.toLocaleString("en-GB")} ft`}${conditionsSuffix(s)}`;
 export const setupText = (s: LoggedSetup) =>
-  `${whereShort(s)} · ${windLabel(s.wind)} · ${turbulenceText(s.turbulence)} · ${ceilingText(s.ceilingFt)}`;
+  `${whereShort(s)} · ${windLabel(s.wind)} · ${turbulenceText(s.turbulence)} · ${ceilingText(s.ceilingFt, s.rain)}${conditionsSuffix(s)}`;
 
 // The same setup (the stick's sensitivity apart): Home's card shows how
 // its approach went last time only when it is the one flown.
@@ -240,6 +241,8 @@ export const sameSetup = (a: LoggedSetup, b: LoggedSetup) =>
   (a.angle === 0 || a.side === b.side) &&
   windText(a.wind) === windText(b.wind) &&
   a.turbulence === b.turbulence &&
+  (a.rain ?? "off") === (b.rain ?? "off") &&
+  (a.timeOfDay ?? "day") === (b.timeOfDay ?? "day") &&
   a.ceilingFt === b.ceilingFt;
 
 // How it went, in a few words: "Stable approach · Smooth 84".

@@ -9,7 +9,7 @@ import type { LoggedSetup } from "./log";
 
 export function flyAgainParams(setup: LoggedSetup) {
   const current = savedChoices() ?? DEFAULT_CHOICES;
-  const choices: SetupChoices = { ...setup, sens: current.sens, surprise: current.surprise };
+  const choices: SetupChoices = { ...DEFAULT_CHOICES, ...setup, sens: current.sens, surprise: current.surprise };
   saveChoices(choices);
   return startParams(choices);
 }

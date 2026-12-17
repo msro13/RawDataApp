@@ -44,7 +44,9 @@ import {
   positionLocal,
   positionView,
   positionWorld,
+  cameraPosition,
   pow,
+  renderGroup,
   sin,
   smoothstep,
   sRGBTransferEOTF,
@@ -61,18 +63,21 @@ import { OUTSIDE as C } from "@/components/flightgame/theme";
 import { type RunwayILS } from "@/sim/world/ils";
 import { GAME_ILS, GAME_RUNWAY_ENDS } from "@/sim/world/runways";
 
-import { cloudOf, FT, H_FOV_DEG, papiLights, RWY_LEN, type OutsidePose, type OutsideWeather } from "../scene";
-import { buildAirport, LAYER } from "./airport";
+import { cloudOf, FT, H_FOV_DEG, papiLights, RWY_HALF, RWY_LEN, type OutsidePose, type OutsideWeather } from "../scene";
+import { skyFor } from "../sky";
+import { buildAirport, LAYER, taxiwayLights } from "./airport";
 import { newCamera, onRunway, placeCamera } from "./camera";
 import { LightPoints, lightUniforms } from "./lights";
 import { hillsGeometry, RADAR_TURN_MS, type Windsock } from "./surroundings";
+import { flat, layer, rect } from "./shapes";
 import { Terrain3D, type TerrainSource } from "./terrain";
 import { cloudTexture, grassTexture, landTexture, stillGrassTexture } from "./textures";
 
 const D2R = Math.PI / 180;
 
-// The sun: from the south-south-east, 38° up.
-export const SUN = new Vector3(Math.sin(160 * D2R) * Math.cos(38 * D2R), Math.sin(38 * D2R), -Math.cos(160 * D2R) * Math.cos(38 * D2R)).normalize();
+export function sunDirection({ az, el }: { az: number; el: number }) {
+  return new Vector3(Math.sin(az * D2R) * Math.cos(el * D2R), Math.sin(el * D2R), -Math.cos(az * D2R) * Math.cos(el * D2R));
+}
 const CLEAR_M = 10_000;
 const FAIR_DAY_M = 40_000;
 const SKY_R = 100_000;
@@ -146,6 +151,8 @@ export class Windshield3D {
   private hemi: HemisphereLight;
   private sun: DirectionalLight;
   private lights: LightPoints;
+  private lowLight?: LightPoints;
+  private wetSurface: Mesh;
   private papi: LightPoints;
   private radar: Object3D | null = null;
   private windsock: Windsock | null = null;
@@ -157,9 +164,12 @@ export class Windshield3D {
   private uMid = uniform(new Color());
   private uTop = uniform(new Color());
   private uSun = uniform(1);
+  private uSunDir = uniform(new Vector3());
+  private uSunColour = uniform(new Color());
+  private uWet = uniform(0);
   private uMidAt = uniform(0.25);
-  private uFogColour = uniform(new Color());
-  private uFogDensity = uniform(3 / 10_000);
+  private uFogColour = uniform(new Color()).setGroup(renderGroup);
+  private uFogDensity = uniform(3 / 10_000).setGroup(renderGroup);
 
   private constructor(
     canvas: HTMLCanvasElement,
@@ -208,11 +218,18 @@ export class Windshield3D {
     // The sky: a sphere round the eye.
     const d = normalize(positionLocal);
     const e = d.y;
-    const s = max(dot(d, vec3(SUN.x, SUN.y, SUN.z)), 0);
+    const s = max(dot(d, this.uSunDir), 0);
     const graded = mix(mix(this.uHorizon, this.uMid, smoothstep(0, this.uMidAt, e)), this.uTop, smoothstep(this.uMidAt.mul(0.5), 0.9, e));
     const glare = pow(s, 900).mul(6).add(pow(s, 40).mul(0.12)).add(pow(s, 6).mul(0.06));
     const skyMat = new MeshBasicNodeMaterial({ side: BackSide, depthTest: false, depthWrite: false, fog: false });
-    skyMat.colorNode = graded.add(glare.mul(this.uSun).mul(vec3(1, 0.94, 0.82)));
+    const cloudTex = cloudTexture();
+    this.textures.push(cloudTex);
+    // A shower without a specified base still has a textured, layered sky.
+    // Project onto the sky itself so no far edge cuts across the gradient.
+    const skyUv = d.xz.div(max(e, 0.025).mul(3));
+    const moisture = texture(cloudTex, skyUv).r.add(texture(cloudTex, skyUv.mul(2.8)).r.mul(0.45)).sub(0.725);
+    const shade = moisture.mul(smoothstep(0.015, 0.18, e)).mul(this.uWet).mul(1.6).add(1);
+    skyMat.colorNode = graded.mul(shade).add(glare.mul(this.uSun).mul(this.uSunColour));
     this.sky = new Mesh(new SphereGeometry(SKY_R, 32, 16), skyMat);
     this.sky.renderOrder = LAYER.sky;
     this.sky.frustumCulled = false;
@@ -248,9 +265,7 @@ export class Windshield3D {
     scene.add(this.ground);
 
     // The cloud's base, overhead under a ceiling.
-    const cloudTex = cloudTexture();
     cloudTex.repeat.set((2 * CLOUD_HALF) / CLOUD_TILE, (2 * CLOUD_HALF) / CLOUD_TILE);
-    this.textures.push(cloudTex);
     const cloudMat = new MeshBasicMaterial({
       map: cloudTex,
       color: new Color(C.overcast).multiplyScalar(2),
@@ -275,6 +290,23 @@ export class Windshield3D {
     const airport = buildAirport(ils.runwayCourseRad, { generic: !terrain, ends: runwayEnds, site: terrain ? "male" : undefined, still });
     airport.group.position.copy(onRunway(0, 0, 0, ils));
     scene.add(airport.group);
+    // A patchy film over the pavement. Near grazing incidence it mirrors
+    // the horizon. Narrow pools stretch the edge and inset lights toward
+    // the pilot, breaking up with the surface grain.
+    const water = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, depthTest: true });
+    const grain = texture(cloudTex, positionLocal.zx.div(vec2(9, 26))).r;
+    const ripple = texture(cloudTex, positionLocal.zx.div(vec2(2.4, 0.85))).r;
+    const grazing = pow(abs(normalize(positionWorld.sub(cameraPosition)).y).oneMinus(), 5);
+    const pool = smoothstep(0.33, 0.72, grain.mul(0.75).add(ripple.mul(0.25)));
+    const offset = abs(positionLocal.z.add(ripple.sub(0.5).mul(0.5)));
+    const track = max(offset.mul(-2.4).exp(), abs(offset.sub(RWY_HALF - 1)).mul(-1.3).exp());
+    const reflection = track.mul(pow(max(sin(positionLocal.x.mul(Math.PI * 2 / 15)), 0), 3)).mul(ripple);
+    water.colorNode = this.uHorizon.mul(grazing.mul(0.55)).add(reflection.mul(vec3(1.6, 1.4, 1.1)));
+    water.opacityNode = pool.mul(0.32).add(0.09).add(reflection.mul(0.4)).mul(this.uWet);
+    this.wetSurface = layer(flat([rect(0, RWY_LEN, -RWY_HALF, RWY_HALF)]), water, LAYER.marking + 0.5);
+    water.depthTest = true;
+    this.wetSurface.position.y = 0.04;
+    airport.group.add(this.wetSurface);
     this.radar = airport.radar ?? null;
     this.windsock = airport.windsock ?? null;
 
@@ -291,12 +323,22 @@ export class Windshield3D {
     // Sunlight and the light of the sky.
     this.hemi = new HemisphereLight(0xdde6ee, 0x5c5a48, 1.6);
     this.sun = new DirectionalLight(0xfff4e2, 1.9);
-    this.sun.position.copy(SUN).multiplyScalar(1000);
     scene.add(this.hemi, this.sun, this.sun.target);
 
     // The lights; the PAPI's colours change with where the eye is.
     this.lights = new LightPoints(airport.lights, this.lightU);
     airport.group.add(this.lights.sprite);
+    if (!terrain && !still) {
+      const extra = taxiwayLights();
+      for (let a = 7.5; a < RWY_LEN; a += 15) {
+        const left = RWY_LEN - a;
+        extra.push([a, 0, left < 300 || (left < 900 && a % 30 < 15) ? "red" : "white"]);
+      }
+      for (let a = 60; a <= 900; a += 30)
+        for (const r of [18, 21, 24]) extra.push([a, r, "white"], [a, -r, "white"]);
+      this.lowLight = new LightPoints(extra, this.lightU, false, true);
+      airport.group.add(this.lowLight.sprite);
+    }
     this.papi = new LightPoints(papiLights({ northM: 0, eastM: 0, heightFt: 0, headingDeg: 0, pitchDeg: 0, bankDeg: 0 }, ils), this.lightU, true);
     airport.group.add(this.papi.sprite);
 
@@ -325,21 +367,32 @@ export class Windshield3D {
     // day's 40 km in 3D, where the fog thins things in light as the eye
     // sees it (the 2D scene mixed its colours, and looked clearer).
     const vis = weather.visibilityM >= CLEAR_M ? FAIR_DAY_M : Math.max(50, weather.visibilityM);
-    const overcast = weather.cloudBaseFt !== undefined;
-    const horizon = vis < 5000 ? new Color(C.fog) : overcast ? mixHex(C.overcast, C.fog, 0.5) : new Color(C.skyHorizon);
+    const light = skyFor(weather);
+    const { overcast, wet, night } = light;
+    const horizon = new Color(light.horizon);
     this.uFogColour.value.copy(horizon);
     this.uFogDensity.value = 3 / vis;
     this.uHorizon.value.copy(horizon);
-    this.uMid.value.copy(overcast ? new Color(C.overcast) : mixHex(C.skyHorizon, C.skyTop, 0.6));
-    this.uTop.value.copy(overcast ? new Color(C.overcast) : new Color(C.skyTop));
-    this.uMidAt.value = overcast ? 0.06 : 0.25;
-    this.uSun.value = overcast ? 0 : 1;
-    this.hemi.intensity = overcast ? 2.4 : 1.6;
-    this.sun.intensity = overcast ? 0 : 1.9;
-    this.cloud.visible = overcast;
-    if (overcast) this.cloud.position.y = (weather.cloudBaseFt ?? 0) * FT + this.ils.thresholdElevation_m;
+    this.uMid.value.copy(!overcast && light.top === C.skyTop ? mixHex(C.skyHorizon, C.skyTop, 0.6) : new Color(light.mid));
+    this.uTop.value.set(light.top);
+    this.uMidAt.value = overcast ? 0.09 : light.el < 10 ? 0.13 : 0.25;
+    this.uSun.value = overcast || night ? 0 : 1;
+    this.uSunDir.value.copy(sunDirection(light));
+    this.uSunColour.value.set(light.sun);
+    this.hemi.intensity = light.ambient;
+    this.hemi.color.set(night ? "#a9c7ff" : wet ? "#c4d0e0" : "#dde6ee");
+    this.sun.position.copy(this.uSunDir.value).multiplyScalar(1000);
+    this.sun.color.set(light.sun);
+    this.sun.intensity = light.direct;
+    this.inCloudMat.color.set(light.cloud);
+    (this.cloud.material as MeshBasicMaterial).color.set(light.cloud).multiplyScalar(2);
+    this.cloud.visible = weather.cloudBaseFt !== undefined;
+    if (weather.cloudBaseFt !== undefined) this.cloud.position.y = weather.cloudBaseFt * FT + this.ils.thresholdElevation_m;
     this.lightU.vis.value = vis;
-    this.lightU.glow.value = 0.4 * Math.min(1, Math.max(0, 1 - vis / 3000));
+    this.lightU.glow.value = light.glow;
+    if (this.lowLight) this.lowLight.sprite.visible = wet || night || weather.timeOfDay === "dawn" || weather.timeOfDay === "dusk";
+    this.wetSurface.visible = wet;
+    this.uWet.value = !wet ? 0 : weather.rain === "light" ? 0.55 : weather.rain === "steady" ? 0.8 : 1;
     this.windsock?.setWind(weather.wind);
   }
 
@@ -356,6 +409,7 @@ export class Windshield3D {
   add(o: Object3D) {
     this.scene.add(o);
     for (const l of [this.lights, this.papi]) l.sprite.material.depthTest = true;
+    if (this.lowLight) this.lowLight.sprite.material.depthTest = true;
   }
 
   // Draws the view from a camera anywhere, looking at a point (the

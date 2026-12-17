@@ -38,6 +38,9 @@ describe("Your controls", () => {
       wind: { fromDeg: 270, speedKt: 21, gustKt: 34 }, turbulence: "MODERATE" }));
     const test = invitation({ seed, approach, ceiling: 400 }, target, now);
     assert.deepEqual(decodeInvite(encodeInvite(test), now), test);
+    const rainy = invitation({ seed, approach, ceiling: 400, rain: "light", timeOfDay: "morning" }, target, now);
+    assert.deepEqual(decodeInvite(encodeInvite(rainy), now), rainy);
+    assert.equal(decodeInvite(encodeInvite(rainy).replace("morning", "bad"), now), null);
     assert.equal(decodeInvite(encodeInvite(test).replace(".65.L.", ".99.L."), now), null);
   });
   it("rejects expired, corrupted and unsupported links", () => {
