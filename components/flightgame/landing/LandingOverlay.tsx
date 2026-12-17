@@ -1,5 +1,4 @@
-// The landing game over the cockpit: the first time, how to land (28 Nov
-// 2026, the user: the Challenge first, so a new pilot is told what to do);
+// The landing game over the cockpit.
 // the 3, 2, 1, GO countdown while the aircraft holds still on the
 // glideslope, and 8 s after the touchdown the report: the grade and score,
 // the best so far, each touchdown figure with how it went, the Challenge's
@@ -13,9 +12,8 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import Animated, { BounceIn, FadeOut, Keyframe, ZoomIn } from "react-native-reanimated";
 
 import ReplayBubble from "@/components/flightgame/replay/ReplayBubble";
-import { HOME, INK, LIGHT, SPACING, UI, VERDICT_TINT } from "@/components/flightgame/theme";
+import { HOME, INK, SPACING, UI, VERDICT_TINT } from "@/components/flightgame/theme";
 import { Dot, PillButton } from "@/components/ui/Ink";
-import { gradient } from "@/components/ui/gradient";
 import { touchdownWord } from "@/components/flightgame/feel";
 import type { Stamp } from "@/sim/game/challengeFlow";
 
@@ -202,47 +200,6 @@ export function ReportItems({ items }: { items: ReportItem[] }) {
           </Text>
         </View>
       ))}
-    </View>
-  );
-}
-
-// Before the first Challenge's countdown: what to do, in four steps, and
-// Start.
-const HOW_TO_LAND: { title: string; text: string }[] = [
-  { title: "Stay on the glideslope", text: "You start at 400 ft on the ILS, the speed held for you. Small, gentle stick inputs keep you on it." },
-  { title: "Flare at 30 ft", text: "Pull back gently as the callouts reach 30, to raise the nose and slow the descent." },
-  {
-    title: "Retard",
-    text: "At “RETARD”, pull the thrust levers to idle: the ground spoilers, armed for you, come out, and the autobrake with them.",
-  },
-  { title: "Touch down softly", text: "In the touchdown zone, on the centreline. The softest touchdown, the lowest g, tops the ranking." },
-];
-
-// `kicker` and `sunset`: a Career level's card says its own name, without
-// the Challenge's light (theme.ts's rule over INK).
-export function HowToLand({ onStart, kicker = "The Challenge", sunset = true, contest }: { contest?: string; onStart: () => void; kicker?: string; sunset?: boolean }) {
-  return (
-    <View style={[styles.fill, styles.dim]}>
-      <View style={[styles.card, sunset && gradient(LIGHT.sunset)]} accessibilityViewIsModal>
-        <ScrollView style={styles.scroll} contentContainerStyle={styles.cardBody} bounces={false}>
-          <Text style={[styles.kicker, sunset && styles.sunlit]}>{kicker}</Text>
-          <Text style={styles.howTitle}>How to land</Text>
-          <View style={styles.steps}>
-            {HOW_TO_LAND.map((s, k) => (
-              <View key={s.title} style={styles.step}>
-                <View style={styles.stepNumber}>
-                  <Text style={styles.stepNumberText}>{k + 1}</Text>
-                </View>
-                <View style={styles.stepWords}>
-                  <Text style={styles.stepTitle}>{contest && k === 3 ? "Your challenge" : s.title}</Text>
-                  <Text style={styles.stepText}>{contest && k === 3 ? contest : s.text}</Text>
-                </View>
-              </View>
-            ))}
-          </View>
-        </ScrollView>
-        <Buttons actions={[{ label: "Start", onPress: onStart, primary: true }]} />
-      </View>
     </View>
   );
 }
@@ -447,49 +404,6 @@ const styles = StyleSheet.create({
   },
   footnotePressed: {
     opacity: 0.6,
-  },
-  howTitle: {
-    color: HOME.text,
-    fontSize: 30,
-    fontWeight: "700",
-    letterSpacing: -0.4,
-    marginTop: 4,
-  },
-  steps: {
-    alignSelf: "stretch",
-    gap: SPACING.md,
-    marginTop: SPACING.lg,
-  },
-  step: {
-    flexDirection: "row",
-    gap: SPACING.md,
-  },
-  stepNumber: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: HOME.accent,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  stepNumberText: {
-    color: HOME.onAccent,
-    fontSize: 15,
-    fontWeight: "700",
-  },
-  stepWords: {
-    flex: 1,
-    gap: 2,
-  },
-  stepTitle: {
-    color: HOME.text,
-    fontSize: 17,
-    fontWeight: "600",
-  },
-  stepText: {
-    color: HOME.text2,
-    fontSize: 15,
-    lineHeight: 20,
   },
   // Held at the card's foot, under the scrolling body.
   buttons: {

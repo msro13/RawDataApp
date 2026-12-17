@@ -76,14 +76,14 @@ const V_FOV_MAX = 62;
 
 // start: the film's first moment (startOf), from which the camera swings
 // round from behind (13 Dec 2026: the film starts over the threshold).
-export function shotAt(f: ReplayFrame, aspect: number, start = -6): Shot {
+export function shotAt(f: ReplayFrame, aspect: number, start = -6, scale = 1): Shot {
   // As wide a lens as fits both ways: a phone's portrait is held to its
   // height, a wide window to its width.
   const tanH = Math.min(Math.tan((H_FOV_MAX / 2) * D2R), Math.tan((V_FOV_MAX / 2) * D2R) * aspect);
   // A wide window (a phone's landscape) has the figures and the buttons
   // along its foot: further off, and looking lower, the wheels stay over them.
   const wide = smooth(1.5, 2, aspect);
-  const dist = (FRAMED_M + 14 * wide) / 2 / tanH;
+  const dist = scale * (FRAMED_M + 14 * wide) / 2 / tanH;
   // Where it stands round the aircraft, ° from the course: behind at the
   // film's start, abeam by the touchdown, then ahead for the roll.
   const az = 152 - 54 * smooth(Math.min(start, -1), 0.3, f.t) - 34 * smooth(0.3, 4, f.t);
@@ -91,8 +91,8 @@ export function shotAt(f: ReplayFrame, aspect: number, start = -6): Shot {
     along: dist * Math.cos(az * D2R),
     right: dist * Math.sin(az * D2R),
     // Higher in a tall window, which has the runway to show under it.
-    up: 4 + 5 * smooth(1.2, 0.6, aspect) + 0.55 * f.h,
-    lookUp: f.h + 1 - 3.2 * wide,
+    up: scale * (4 + 5 * smooth(1.2, 0.6, aspect)) + 0.55 * f.h,
+    lookUp: f.h + scale * (1 - 3.2 * wide) + (scale - 1) * 3,
     vFovDeg: (2 * Math.atan(tanH / aspect)) / D2R,
   };
 }

@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo } from "react";
-import { Image, StyleSheet, Text } from "react-native";
+import { Image, StyleSheet, Text, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, { useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
@@ -10,6 +10,7 @@ import PosterPart, { artFit, type Art, type Warp } from "./PosterPart";
 import { detent } from "../haptics";
 
 type Props = {
+  highlight?: boolean;
   width: number;
   height: number;
   leverCl: number; // CL detent, 0 IDLE … 1 TOGA
@@ -107,7 +108,7 @@ function posAt(y: number): number {
 // A click into each detent, heavier at the IDLE stop and at TOGA.
 const click = (stop: boolean) => detent(stop);
 
-function ThrustLever({ width, height, leverCl, leverMct, onChange, initial = 0, stretch = false }: Props) {
+function ThrustLever({ highlight, width, height, leverCl, leverMct, onChange, initial = 0, stretch = false }: Props) {
   // The lever moves on the UI thread, so it follows the finger even while
   // the JS thread draws the displays; the model gets each new position.
   const pos = useSharedValue(fromModel(initial));
@@ -190,6 +191,7 @@ function ThrustLever({ width, height, leverCl, leverMct, onChange, initial = 0, 
                 </Text>
               ))
             )}
+            {highlight && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderWidth: 3, borderColor: "#78E5FF", borderRadius: 10 }]} />}
           </>
         )}
       </PosterPart>

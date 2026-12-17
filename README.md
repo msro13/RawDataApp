@@ -149,7 +149,8 @@ Every flight (Challenge, Career, Daily, customised approach, drill) uses the sam
 
 - After any touchdown (Challenge, approaches, drills), **Replay** plays the landing from the threshold to the report as a film: the camera starts low behind the aircraft, comes abeam for the flare and touchdown, then moves ahead for the nose coming down, the spoilers and the reversers.
 - Drag a finger to swing the camera round the aircraft; double-tap to return to the film's shot.
-- The aircraft is a 3D A321-style model in the app's own livery, standing on the flight model's wheels, with moving flaps, spoilers, reverser doors and gear legs.
+- Select **A320** or **A350** beside the greeting on Home to choose the replay exterior. The choice is saved on the device. Both use the same A320 cockpit and flight model.
+- The Lufthansa A320 has moving fans, flaps, slats, spoilers, reversers and gear. Rebuild the exterior with `blender -b -P scripts/aircraft/bake-a320.py -- /path/to/a320_new.glb`. The Delta A350-900 has moving landing gear and fixed wing surfaces. Rebuild its packed geometry and textures with `blender -b -P scripts/aircraft/bake-a350.py -- /path/to/Delta_Airlines_Airbus_A350-900.usdz`.
 
 ### Career
 
@@ -477,6 +478,9 @@ docs/plans/             the plan and its decision log
 ```
 
 ## Credits
+
+- [A320 Cockpit 2](https://sketchfab.com/3d-models/a320-cockpit-2-5fb0c671a91042c1a9d8f2cf3e2df021) by [davidmarton1987](https://sketchfab.com/davidmarton1987), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Extracted and rescaled the exterior, compressed geometry and textures, and animated the moving parts for replay.
+- [Delta Airlines Airbus A350-900](https://sketchfab.com/3d-models/delta-airlines-airbus-a350-900-b108d460122f4113960e000fc6f2ad44) by [Dave Love SketchFab](https://sketchfab.com/Tyler_Dave), model by Outpiston, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Converted from USDZ, rescaled, separated the gear and reduced the gear texture for replay.
 
 - **[B612 Mono](https://github.com/polarsys/b612)**, an open cockpit display font, under the SIL Open Font License.
 - **Voices** generated with [ElevenLabs](https://elevenlabs.io). Full sound credits in [`assets/sound/CREDITS.md`](assets/sound/CREDITS.md).

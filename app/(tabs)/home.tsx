@@ -70,7 +70,7 @@ export default function HomeTab() {
   const router = useRouter();
   const profile = useTesterProfile();
   const photo = usePilotPhoto();
-  // The aircraft flown, A321 or A350, switched beside the greeting
+  // The replay exterior, A320 or A350, switched beside the greeting
   // (components/aircraft/choice.ts).
   const aircraft = useGameAircraft() ?? null;
   const runs = useHistory();
