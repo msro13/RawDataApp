@@ -70,6 +70,13 @@ public static class WindshieldBuild
         if (lit == null || unlit == null || scenery == null || cloud == null)
             throw new Exception("shaders not found (urp " + urp + ", Windshield/Lit " + (scenery != null) + ", Windshield/Cloud " + (cloud != null) + ")");
         Materials(lit, unlit, scenery, cloud);
+        foreach (string name in new[] { "RainGlass", "WeatherSky" })
+        {
+            var shader = Shader.Find("Windshield/" + name);
+            if (shader == null) throw new Exception("Missing shader " + name);
+            AssetDatabase.CreateAsset(new Material(shader), Mats + "/" + name + ".mat");
+        }
+        AssetDatabase.SaveAssets();
         Runway();
         Nature(urp, lit);
     }
@@ -380,7 +387,9 @@ public static class WindshieldBuild
             return new Color(g, g, g * 1.04f);
         });
         Save(Mats, "Ground", scenery, Color.white, grass);
-        Save(Mats, "Asphalt", scenery, Color.white, asphalt);
+        var runway = Save(Mats, "Asphalt", scenery, Color.white, asphalt);
+        runway.SetFloat("_Pavement", 1f);
+        EditorUtility.SetDirty(runway);
         Save(Mats, "Marking", scenery, new Color(0.88f, 0.88f, 0.86f));
         // The lights brighter than white (about 3 in linear light, the bloom
         // taking what is over 1.1), the strobe brighter still.
@@ -400,7 +409,9 @@ public static class WindshieldBuild
             float g = Mathf.Lerp(0.215f, dark, fade);
             return new Color(g, g, g * 1.04f);
         });
-        Save(Mats, "Rubber", scenery, Color.white, rubber);
+        var tyreMarks = Save(Mats, "Rubber", scenery, Color.white, rubber);
+        tyreMarks.SetFloat("_Pavement", 1f);
+        EditorUtility.SetDirty(tyreMarks);
 
         // The airport's (Airport.cs): each takes its colours from the mesh.
         var concrete = Painted("Concrete", 256, (u, v) =>

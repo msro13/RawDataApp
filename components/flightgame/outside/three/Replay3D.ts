@@ -14,7 +14,9 @@ import type { OutsideWeather } from "../scene";
 import { fanSpin, NOSE_Z, planTriangles, ReplayAircraft, TAIL_Z } from "./a321";
 import { toFrame } from "./camera";
 import { LAYER } from "./shapes";
-import { SUN, Windshield3D, type Windshield3DOptions } from "./Windshield3D";
+import { skyFor } from "../sky";
+import { WIPERS } from "../rain";
+import { sunDirection, Windshield3D, type Windshield3DOptions } from "./Windshield3D";
 
 const D2R = Math.PI / 180;
 const SHADOW_M = 50;
@@ -85,8 +87,11 @@ export class Replay3D {
   private shadow: Mesh;
   private shadowMat: MeshBasicMaterial;
   private puffs: Puff[] = [];
+  private spray: Sprite[] = [];
+  private wetness = 0;
   private aspect = 1;
   private sunny: boolean;
+  private sun: Vector3;
   private eye = new Vector3();
   private fans: (t: number) => number;
   private at = new Vector3();
@@ -97,7 +102,9 @@ export class Replay3D {
     private track: ReplayTrack,
     weather: OutsideWeather
   ) {
-    this.sunny = weather.cloudBaseFt === undefined && weather.visibilityM >= 5000;
+    const light = skyFor(weather);
+    this.sunny = !light.overcast && !light.night && weather.visibilityM >= 5000;
+    this.sun = sunDirection(light);
     this.fans = fanSpin(track);
     this.aircraft.object.rotation.order = "YXZ";
     view.add(this.aircraft.object);
@@ -110,6 +117,16 @@ export class Replay3D {
     view.add(this.shadow);
 
     const smoke = puffTexture();
+    if (weather.rain && weather.rain !== "off") {
+      this.wetness = WIPERS[weather.rain].density;
+      for (let i = 0; i < 24; i++) {
+        const plume = new Sprite(new SpriteMaterial({ map: smoke, color: light.horizon, transparent: true, depthWrite: false }));
+        plume.renderOrder = LAYER.standing + 5;
+        view.add(plume);
+        this.spray.push(plume);
+      }
+      return;
+    }
     for (const f of touchdowns(track)) {
       const h = f.hdg * D2R;
       const wheels = toFrame(f.n, f.e, 0.3);
@@ -154,8 +171,8 @@ export class Replay3D {
 
     // Away from the sun by the height; under a cloud, below and faint,
     // gone as it climbs.
-    const away = this.sunny ? f.h / SUN.y : 0;
-    this.shadow.position.set(o.position.x - SUN.x * away, 0, o.position.z - SUN.z * away);
+    const away = this.sunny ? f.h / this.sun.y : 0;
+    this.shadow.position.set(o.position.x - this.sun.x * away, 0, o.position.z - this.sun.z * away);
     this.shadow.rotation.y = -f.hdg * D2R;
     this.shadowMat.opacity = this.sunny ? 0.5 : 0.4 * Math.max(0, 1 - f.h / 22);
 
@@ -166,6 +183,26 @@ export class Replay3D {
       p.sprite.position.copy(p.at).addScaledVector(p.spread, age);
       p.sprite.scale.setScalar(1.6 + p.size * Math.sqrt(age));
       p.sprite.material.opacity = 0.42 * (1 - age / PUFF_S) ** 1.5;
+    }
+
+    // In the wet, spray trails the tyre contact patches throughout rollout.
+    // Sample earlier frames so the trails also follow turns, bounces and seeks.
+    for (let i = 0; i < this.spray.length; i += 2) {
+      const age = ((t * 1.7 + i / this.spray.length) % 1 + 1) % 1;
+      const old = frameAt(this.track, t - age * 0.58);
+      const h = old.hdg * D2R;
+      const speed = Math.min(1, old.kt / 130);
+      for (let j = 0; j < 2; j++) {
+        const plume = this.spray[i + j];
+        plume.visible = old.wheels && old.gear > 0.9 && old.kt > 12;
+        if (!plume.visible) continue;
+        const side = (j * 2 - 1) * (MAIN.halfTrackM + age * 1.7);
+        toFrame(old.n, old.e, 0.25 + age * 1.3 * speed, GAME_ILS, plume.position);
+        plume.position.x += side * Math.cos(h) - MAIN.aftM * Math.sin(h);
+        plume.position.z += side * Math.sin(h) + MAIN.aftM * Math.cos(h);
+        plume.scale.set(4 + 10 * age, 1.5 + 6 * age * speed, 1);
+        plume.material.opacity = 0.6 * this.wetness * speed * (1 - age) ** 1.6;
+      }
     }
 
     const s = orbit(shotAt(f, this.aspect, startOf(this.track)), look);

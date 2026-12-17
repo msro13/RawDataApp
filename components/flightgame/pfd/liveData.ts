@@ -1,6 +1,7 @@
 // The PFD's moving parts' values (see live.ts), with no React Native
 // import, so what computes them (pfdData.ts) loads in the Node tests.
 export type PfdLive = {
+  simSeconds: number; // windshield animation clock, held when the simulation stops
   pitchDeg: number;
   bankDeg: number;
   // Not wrapped to 0–360, so the heading scales move on through north

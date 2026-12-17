@@ -12,11 +12,12 @@ import type { AircraftState } from "@/sim/aircraft/state";
 import type { RunwayILS } from "@/sim/world/ils";
 
 import { GameSound } from "./GameSound";
+import type { Rain } from "../setup/conditions";
 import { mixFor, soundEvents } from "./mix";
 
 // ils: the runway and its ground as the flight's autoflight has them (a
 // drill's hill included: the radio height's callouts meet it).
-export function useGameSound(p: AircraftProfile, muted: boolean, ils?: RunwayILS) {
+export function useGameSound(p: AircraftProfile, muted: boolean, ils?: RunwayILS, rain: Rain = "off") {
   const soundRef = useRef<GameSound | null>(null);
   const auralRef = useRef<AuralState>(AURAL_INIT);
   const prevRef = useRef<AircraftState | null>(null);
@@ -24,7 +25,7 @@ export function useGameSound(p: AircraftProfile, muted: boolean, ils?: RunwayILS
   useEffect(() => {
     let sound: GameSound;
     try {
-      sound = new GameSound();
+      sound = new GameSound(rain);
     } catch (e) {
       console.warn("Flight game: no sound", e);
       return;
@@ -41,11 +42,11 @@ export function useGameSound(p: AircraftProfile, muted: boolean, ils?: RunwayILS
       sound.close();
       soundRef.current = null;
     };
-  }, []);
+  }, [rain]);
 
   useEffect(() => {
     soundRef.current?.setMuted(muted);
-  }, [muted]);
+  }, [muted, rain]);
 
   // A failure's warnings (sim/failures), as the game's steps give them;
   // said with the next update's.
@@ -58,7 +59,7 @@ export function useGameSound(p: AircraftProfile, muted: boolean, ils?: RunwayILS
   // the warning computer's sounds since the last update (sim/aircraft/
   // fwc.ts), its repetitive chime in place of the callouts' computer's.
   const update = useCallback(
-    (s: AircraftState, dt: number, autoland = false, attention?: FwcSounds) => {
+    (s: AircraftState, dt: number, autoland = false, attention?: FwcSounds, seconds = 0) => {
       const sound = soundRef.current;
       const extra = extraRef.current;
       extraRef.current = [];
@@ -69,9 +70,10 @@ export function useGameSound(p: AircraftProfile, muted: boolean, ils?: RunwayILS
       prevRef.current = s;
       const crc = attention ? attention.crc : out.crc || out.overspeed;
       sound.update(mixFor(p, s), [...extra.map((phrase) => ({ phrase })), ...out.say], crc, false, events);
+      if (rain !== "off") sound.rainfall(seconds, s.vTAS, s.crashed);
       if (attention) sound.attention(attention);
     },
-    [p, ils]
+    [p, ils, rain]
   );
 
   const reset = useCallback(() => {

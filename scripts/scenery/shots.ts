@@ -5,6 +5,9 @@
 // before it) and right of its centreline, feet above it, the heading from
 // the runway's course, the pitch; on the 3° path unless its height is given.
 import { Windshield3D } from "@/components/flightgame/outside/three/Windshield3D";
+import { RainGlass } from "@/components/flightgame/outside/RainGlass";
+import { DAYLIGHT, type Conditions } from "@/components/flightgame/setup/conditions";
+import { approachWeather } from "@/components/flightgame/setup/weather";
 import { GAME_ILS } from "@/sim/world/runways";
 
 declare global {
@@ -23,6 +26,7 @@ type Shot = {
   heightFt?: number;
   headingDeg?: number;
   pitchDeg?: number;
+  conditions?: Conditions;
 };
 
 // The glide path's height (3°, aiming 300 m past the threshold, the eye
@@ -30,6 +34,13 @@ type Shot = {
 const onPath = (along: number) => ((-along + 300) * Math.tan((3 * Math.PI) / 180)) / 0.3048 + 6;
 
 export const SHOTS: Shot[] = [
+  { name: "rain-dawn", alongM: -1000, conditions: { rain: "steady", timeOfDay: "dawn" } },
+  { name: "rain-night", alongM: -600, conditions: { rain: "heavy", timeOfDay: "night" } },
+  { name: "rain-steady", alongM: -1800, conditions: { rain: "steady", timeOfDay: "morning" } },
+  { name: "rollout-wet", alongM: 500, heightFt: 5, pitchDeg: 0, conditions: { rain: "steady", timeOfDay: "dusk" } },
+  { name: "morning", alongM: -1200, conditions: { rain: "off", timeOfDay: "morning" } },
+  { name: "dusk", alongM: -1200, conditions: { rain: "off", timeOfDay: "dusk" } },
+  { name: "night", alongM: -1200, conditions: { rain: "off", timeOfDay: "night" } },
   { name: "final-2nm", alongM: -3700 },
   { name: "final-1nm", alongM: -1850 },
   { name: "final-500ft", alongM: -2600 + 0 },
@@ -78,7 +89,10 @@ async function main() {
   const c = ils.runwayCourseRad;
   const view = await Windshield3D.create(canvas, { forceWebGL: true });
   view.setSize(W, H, 1);
-  view.setWeather({ visibilityM: 10_000, wind: { fromDeg: 330, speedKt: 12 } });
+  const pane = canvas.cloneNode() as HTMLCanvasElement;
+  document.body.appendChild(pane);
+  const ctx = pane.getContext("2d")!;
+  const glass = new RainGlass();
   const info = (
     view as unknown as {
       renderer: {
@@ -99,7 +113,11 @@ async function main() {
       pitchDeg: s.pitchDeg ?? 2.5,
       bankDeg: 0,
     };
+    const weather = { ...approachWeather(null, s.conditions ?? DAYLIGHT), wind: { fromDeg: 330, speedKt: 12 } };
+    view.setWeather(weather);
     view.render(pose, H * 0.12);
+    ctx.clearRect(0, 0, W, H);
+    if (weather.rain !== "off") glass.draw(ctx, W, H, H, pose, weather, weather.rain, 1.86);
     return {
       triangles: info.render.triangles,
       calls: info.render.drawCalls ?? info.render.calls ?? 0,

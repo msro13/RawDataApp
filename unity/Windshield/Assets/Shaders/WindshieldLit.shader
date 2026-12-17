@@ -16,6 +16,7 @@ Shader "Windshield/Lit"
         _Specular ("Glint", Range(0, 1)) = 0
         _Smoothness ("Smoothness", Range(0, 1)) = 0.2
         _Reflect ("Sky mirrored", Range(0, 1)) = 0
+        _Pavement ("Wet pavement", Float) = 0
     }
     SubShader
     {
@@ -29,11 +30,13 @@ Shader "Windshield/Lit"
             half _Specular;
             half _Smoothness;
             half _Reflect;
+            half _Pavement;
         CBUFFER_END
         TEXTURE2D(_BaseMap);
         SAMPLER(sampler_BaseMap);
         half4 _WsSkyTop;
         half4 _WsSkyHorizon;
+        half _WsRain;
         ENDHLSL
 
         Pass
@@ -117,6 +120,17 @@ Shader "Windshield/Lit"
                     sky = lerp(sky, _WsSkyHorizon.rgb * 0.35h, saturate(-r.y * 6));
                     sky += sun.color * pow(saturate(dot(r, sun.direction)), 64) * _Smoothness * 0.8h;
                     colour = lerp(colour, sky, saturate(fresnel * 1.5h) * _Reflect);
+                }
+                if (_Pavement * _WsRain > 0)
+                {
+                    half ripple = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.positionWS.xz * float2(0.07, 0.43)).r;
+                    half pool = smoothstep(0.02, 0.065, ripple);
+                    half grazing = pow(1 - saturate(dot(n, v)), 5);
+                    half along = abs(i.positionWS.x + 0.0010472 * i.positionWS.z + (pool - 0.5) * 0.45);
+                    half trace = max(exp(-along * 2.4), exp(-abs(along - 44) * 1.3));
+                    half glint = trace * pow(saturate(sin(i.positionWS.z * 0.418879)), 3);
+                    half3 reflection = _WsSkyHorizon.rgb * (0.6 * grazing) + half3(1.4, 1.2, 0.9) * glint;
+                    colour = lerp(colour * (1 - 0.27 * _WsRain), reflection, _WsRain * (0.12 + 0.32 * pool));
                 }
                 colour = MixFog(colour, i.fog);
                 return half4(colour, 1);

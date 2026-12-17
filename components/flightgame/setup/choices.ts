@@ -13,6 +13,7 @@ import {
 import type { GameStart } from "@/sim/headless/scenarios";
 import { parseWindText, windText, type Turbulence, type WindSetting } from "@/sim/world/wind";
 
+import { conditionsOf, customConditions, DAYLIGHT, type Conditions } from "./conditions";
 import {
   CEILINGS,
   ceilingOfPreset,
@@ -23,7 +24,7 @@ import {
   WIND_LIMITS,
 } from "./weather";
 
-export type SetupChoices = {
+export type SetupChoices = Conditions & {
   dist: number; // NM on final where the aircraft joins the localizer
   angle: number; // intercept angle, 0 (straight in) to 90, in 5° steps
   side: GameStart["side"];
@@ -45,6 +46,7 @@ export const ANGLE_STEP = 5;
 // A first approach (decided 18 Nov 2026, the user: Home's "Fly now"): 3 NM
 // straight in, calm, no cloud.
 export const DEFAULT_CHOICES: SetupChoices = {
+  ...DAYLIGHT,
   dist: 3,
   angle: 0,
   side: "R",
@@ -80,6 +82,7 @@ export function parseChoices(text: string | null): SetupChoices | null {
     const ceilingFt =
       o.v === 1 ? ceilingOfPreset(parseVisibility(o.visibility)) : CEILINGS.includes(o.ceilingFt) ? (o.ceilingFt as number | null) : null;
     return {
+      ...conditionsOf(o),
       dist: clampStep(o.dist, DIST_MIN, DIST_MAX, 1, DEFAULT_CHOICES.dist),
       angle: clampStep(o.angle, 0, 90, ANGLE_STEP, DEFAULT_CHOICES.angle),
       side: o.side === "L" ? "L" : "R",
@@ -97,6 +100,7 @@ export function parseChoices(text: string | null): SetupChoices | null {
 export function serializeChoices(c: SetupChoices): string {
   return JSON.stringify({
     v: VERSION,
+    ...customConditions(c),
     dist: c.dist,
     angle: c.angle,
     side: c.side,
@@ -110,6 +114,7 @@ export function serializeChoices(c: SetupChoices): string {
 
 // The game's route parameters for a start (parseStartParams reads them).
 export const startParams = (c: SetupChoices) => ({
+  ...customConditions(c),
   dist: String(c.dist),
   angle: String(c.angle),
   side: c.side,

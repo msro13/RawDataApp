@@ -218,6 +218,41 @@ def knock(freq, L, tau, seed):
     return x / np.abs(x).max() * 10 ** (-2 / 20)
 
 
+def rainfall(L=9.0):
+    # Airborne spray behind the glass and a stream of differently sized
+    # impacts. Each impact excites a short, damped panel resonance and a
+    # splash of noise. Wrap the tails so the loop has no audible seam.
+    x = 0.4 * noise(L, lambda f: band(f, 230, 2400, 0.72))
+    x += 0.2 * noise(L, lambda f: band(f, 1100, 6100, 0.22))
+    x *= 1 + 0.18 * lfo(L, 0.5) + 0.07 * lfo(L, 3.4)
+    t = np.arange(n_of(0.048)) / SR
+    for i in range(round(540 * L)):
+        size = rng.random() ** 3
+        freq = rng.uniform(950, 3100) / (1 + 1.8 * size)
+        env = np.exp(-t / (0.002 + size * 0.005)) * np.minimum(1, t / 0.0005)
+        hit = np.sin(2 * np.pi * freq * t * (1 - 2 * t)) + 0.48 * rng.standard_normal(len(t))
+        start = rng.integers(len(x))
+        x[(start + np.arange(len(t))) % len(x)] += env * hit * (0.007 + 0.14 * size ** 2)
+    return level(x, -18)
+
+
+def wiper(L=0.68):
+    # One stroke from rest to rest. A short mechanical knock at the rubber
+    # reversal, motor harmonics under load, then the wet blade sliding.
+    t = np.arange(n_of(L)) / SR
+    speed = np.sin(np.pi * t / L)
+    slip = noise(L, lambda f: band(f, 320, 1800, 0.6))
+    spray = noise(L, lambda f: band(f, 1800, 4200, 0.4))
+    rub = noise(L, lambda f: band(f, 96, 420, 1))
+    phase = 2 * np.pi * np.cumsum(102 + 29 * speed + 2 * lfo(L, 8)) / SR
+    motor = 0.09 * np.sin(phase) + 0.034 * np.sin(phase * 2) + 0.012 * np.sin(phase * 5)
+    x = (0.55 * slip + 0.19 * spray + 0.75 * rub) * speed ** 1.3 * (1 + 0.24 * lfo(L, 7))
+    x += motor * speed ** 0.45
+    x += (0.48 * np.sin(phase * 1.65) + slip) * decay(L, 0.026)
+    x += (0.3 * np.sin(phase * 2.8) + 0.5 * rub) * decay(L, 0.021)[::-1]
+    return level(x * np.minimum(1, t / 0.003) * np.minimum(1, (L - t) / 0.004), -17)
+
+
 def main():
     out = sys.argv[2]
     only = set(sys.argv[3].split(",")) if len(sys.argv) > 3 else None
@@ -241,6 +276,8 @@ def main():
         "single_chime": single_chime(),
         "triple_click": triple_click(),
         "c_chord": c_chord(),
+        "rain": rainfall(),
+        "wiper": wiper(),
     }
     for name, x in sounds.items():
         if only is not None and name not in only:

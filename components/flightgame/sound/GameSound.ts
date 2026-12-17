@@ -18,6 +18,11 @@ import type { CrowdSound } from "@/data/feel";
 import type { Phrase, Say } from "@/sim/aircraft/aural";
 
 import { LOOP_NAMES, type LoopName, type Mix, type SoundEvents } from "./mix";
+import { sweepAt, WIPERS } from "../outside/rain";
+import type { Rain } from "../setup/conditions";
+
+const RAIN = require("@/assets/sound/rain.wav");
+const WIPER = require("@/assets/sound/wiper.wav");
 
 const LOOPS: Record<LoopName, number> = {
   engine: require("@/assets/sound/engine.wav"),
@@ -139,9 +144,13 @@ export class GameSound {
   private cavalrySrc: AudioBufferSourceNode | null = null;
   private crowdSrc: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
   private closed = false;
+  private muted = false;
   private loaded = false;
 
-  constructor() {
+  private rainLoop?: { src: AudioBufferSourceNode; gain: GainNode };
+  private blade?: { src: AudioBufferSourceNode; gain: GainNode; start: number };
+
+  constructor(private readonly rain: Rain = "off") {
     // iOS: a game's sound, silenced by the ring switch and mixed with other audio.
     if (Platform.OS === "ios") AudioManager.setAudioSessionOptions({ iosCategory: "ambient" });
     this.ctx = new AudioContext();
@@ -174,6 +183,7 @@ export class GameSound {
       COUNT,
       COUNT_GO,
       ...Object.values(CROWD),
+      ...(this.rain === "off" ? [] : [RAIN, WIPER]),
     ];
     await Promise.all(
       all.map(async (mod) => {
@@ -184,6 +194,55 @@ export class GameSound {
     if (this.closed) return;
     this.loaded = true;
     this.startLoops();
+  }
+
+  // A continuous wash with individual impacts. Start each swish at its
+  // actual phase, even if the first sound update came late or after a pause.
+  rainfall(seconds: number, speedMS: number, crashed: boolean) {
+    if (this.closed || this.muted || !this.loaded || this.rain === "off") return;
+    const now = this.ctx.currentTime;
+    if (crashed) return this.stopRain(now);
+    if (!this.rainLoop) {
+      const src = this.ctx.createBufferSource();
+      const gain = this.bus(0, this.master);
+      src.buffer = this.buffers.get(RAIN)!;
+      src.loop = true;
+      src.connect(gain);
+      src.start(now);
+      this.rainLoop = { src, gain };
+    }
+    const speed = Math.min(1.3, Math.max(0, speedMS / 75));
+    const { src, gain } = this.rainLoop;
+    gain.gain.setTargetAtTime(WIPERS[this.rain].gain * (0.56 + 0.44 * speed), now, SMOOTH_S);
+    src.playbackRate.setTargetAtTime(0.82 + 0.18 * speed, now, SMOOTH_S);
+
+    const { phase, travel, stroke } = sweepAt(this.rain, seconds);
+    if (travel >= 2) return;
+    const returning = travel >= 1;
+    const elapsed = phase - (returning ? stroke : 0);
+    const start = seconds - elapsed;
+    if (this.blade && Math.abs(this.blade.start - start) < 0.001) return;
+    const blade = this.ctx.createBufferSource();
+    const bus = this.bus(returning ? 0.42 : 0.5, this.master);
+    const buffer = this.buffers.get(WIPER)!;
+    blade.buffer = buffer;
+    blade.playbackRate.value = buffer.duration / stroke;
+    blade.connect(bus);
+    blade.onEnded = () => bus.disconnect();
+    blade.start(now, elapsed * buffer.duration / stroke);
+    this.blade = { src: blade, gain: bus, start };
+  }
+
+  private stopRain(now: number) {
+    if (this.rainLoop) {
+      const { src, gain } = this.rainLoop;
+      gain.gain.setTargetAtTime(0, now, 0.025);
+      src.onEnded = () => gain.disconnect();
+      src.stop(now + 0.15);
+      this.rainLoop = undefined;
+    }
+    this.blade?.gain.gain.setTargetAtTime(0, now, 0.015);
+    this.blade = undefined;
   }
 
   // The loops, silent until the next update sets their gains.
@@ -289,6 +348,7 @@ export class GameSound {
     if (this.closed) return;
     const now = this.ctx.currentTime;
     this.queue = [];
+    this.stopRain(now);
     this.setChime(false, now);
     this.cavalrySrc?.stop(now);
     this.cavalrySrc = null;
@@ -301,6 +361,8 @@ export class GameSound {
   }
 
   setMuted(muted: boolean): void {
+    this.muted = muted;
+    if (muted) this.stopRain(this.ctx.currentTime);
     this.master.gain.setTargetAtTime(muted ? 0 : MASTER, this.ctx.currentTime, 0.03);
   }
 

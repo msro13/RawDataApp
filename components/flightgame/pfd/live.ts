@@ -17,6 +17,7 @@ export type PfdLiveValue = SharedValue<PfdLive>;
 
 export function liveOf(d: PFDData): PfdLive {
   return {
+    simSeconds: 0,
     pitchDeg: d.pitchDeg,
     bankDeg: d.bankDeg,
     headingDeg: d.headingDeg,

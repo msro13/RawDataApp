@@ -19,6 +19,10 @@ export type RankingEntry = {
 };
 export type RankingBoard = { entries: RankingEntry[]; total: number; me: RankingEntry | null; around?: RankingEntry[] };
 
+export function underInvestigation(name: string): boolean {
+  return name.trim().toLocaleLowerCase() === "sander";
+}
+
 // What the server is sent (POST /api/ranking/challenge).
 export type Submission = { name: string; g: number; score: number; landedAt: string; clientId: string; appVersion: string | null };
 

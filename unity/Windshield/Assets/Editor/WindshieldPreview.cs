@@ -106,8 +106,10 @@ public static class WindshieldPreview
             foreach (var s in Shots)
             {
                 if (only.Length > 0 && !only.Contains(s.name)) continue;
-                ws.OnWeather(Csv(s.visM, s.baseFt));
-                ws.OnPose(Csv(s.x, s.y, s.z, s.hdg, s.pitch, s.bank));
+                // An optional app bridge message for a specific view, as sent
+                // by outside/unity/conditions.ts. Freeze the wiper mid-stroke.
+                ws.OnWeather(Environment.GetEnvironmentVariable("WINDSHIELD_PREVIEW_WEATHER") ?? Csv(s.visM, s.baseFt));
+                ws.OnPose(Csv(s.x, s.y, s.z, s.hdg, s.pitch, s.bank, 1.86f, 140f));
                 ws.Refresh();
                 if (scatter != null) scatter.Draw(cam);
                 if (clouds != null) clouds.Sort(cam);

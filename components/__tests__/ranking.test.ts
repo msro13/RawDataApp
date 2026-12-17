@@ -27,6 +27,7 @@ import {
   standingOf,
   submissionOf,
   type RankingEntry,
+  underInvestigation,
 } from "../ranking/ranking";
 
 const REPORT = { score: 92, grade: "Butter", crashed: false, items: [] };
@@ -39,6 +40,14 @@ const landing = (kind: LandingEntry["kind"], rankingG?: number | null): LandingE
   detail: "",
   report: REPORT,
   ...(rankingG === undefined ? {} : { rankingG }),
+});
+
+describe("ranking user flags", () => {
+  it("marks only names that are Sander, ignoring case and surrounding spaces", () => {
+    assert.equal(underInvestigation("Sander"), true);
+    assert.equal(underInvestigation(" sAnDeR "), true);
+    assert.equal(underInvestigation("Alexander"), false);
+  });
 });
 
 describe("the device's best for the ranking", () => {

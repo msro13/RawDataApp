@@ -54,7 +54,7 @@ export class LightPoints {
 
   // `list` in the runway's axes (a along, r right; 0.4 m up); `dynamic`
   // when the colours change (the PAPI: setColours).
-  constructor(list: Light[], u: LightUniforms, dynamic = false) {
+  constructor(list: Light[], u: LightUniforms, dynamic = false, inset = false) {
     const pos = new InstancedBufferAttribute(new Float32Array(list.length * 3), 3);
     this.tint = new InstancedBufferAttribute(new Float32Array(list.length * 3), 3);
     list.forEach(([a, r, colour], i) => {
@@ -77,7 +77,10 @@ export class LightPoints {
     const r = uv().sub(0.5).length().mul(2);
     const lit = smoothstep(core.mul(0.8), core.mul(1.15), r).oneMinus();
     const halo = select(glowing, pow(max(r.oneMinus(), 0), 1.6).mul(u.glow).mul(1.3), 0);
-    const a = max(lit.mul(select(glowing, 1, 0.85)), halo).mul(shown);
+    // Sub-pixel rows of inset lights merge on phone screens. Reduce their
+    // combined energy so the threshold colours and PAPI stay distinct.
+    const intensity = inset ? clamp(u.focal.div(1700), 0.12, 0.72) : dynamic ? float(1) : select(glowing, clamp(u.focal.div(1150), 0.34, 1), 1);
+    const a = max(lit.mul(select(glowing, 1, 0.85)), halo).mul(shown).mul(intensity);
 
     const mat = new PointsNodeMaterial({
       transparent: true,

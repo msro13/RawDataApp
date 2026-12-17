@@ -27,6 +27,7 @@ const day = (at: string) => {
 };
 
 function EntryRow({ e, first }: { e: RankingEntry; first: boolean }) {
+  const investigation = underInvestigation(e.name);
   return (
     <Row
       first={first}
@@ -34,7 +35,9 @@ function EntryRow({ e, first }: { e: RankingEntry; first: boolean }) {
       tint={e.position <= 3 ? MEDAL[e.position - 1] : e.me ? HOME.sunlit : undefined}
       title={`${e.position}. ${e.name}${reviewMark(e)}${e.me ? " (you)" : ""}`}
       titleTint={e.me ? HOME.sunlit : undefined}
-      detail={[day(e.landedAt), e.score === null ? null : `Score ${e.score}`].filter(Boolean).join(" · ")}
+      titleSuffix={investigation ? "*" : undefined}
+      titleSuffixTint={HOME.red}
+      detail={[investigation ? "Under investigation" : null, day(e.landedAt), e.score === null ? null : `Score ${e.score}`].filter(Boolean).join(" · ")}
       value={formatG(e.g)}
     />
   );

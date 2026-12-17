@@ -82,12 +82,13 @@ import { SHOULDER, sillDepth, sillFall, type Sill } from "@/components/flightgam
 import SwipeHint, { Notice } from "@/components/flightgame/SwipeHint";
 import { howToLandDue, noteHowToLandSeen, noteSwipeHintShown, noteSwiped, swipeHintDue } from "@/components/flightgame/hints";
 import { whereShort } from "@/components/flightgame/setup/describe";
+import { conditionsOf, conditionsSuffix, customConditions, DAYLIGHT } from "@/components/flightgame/setup/conditions";
 import {
-  ceilingWeather,
+  approachWeather,
+  ceilingOfPreset,
   parseCeiling,
   parseVisibility,
   turbulenceText,
-  visibilityPreset,
   windLabel,
 } from "@/components/flightgame/setup/weather";
 import { lerpLive, unwrapDeg, type PfdLive } from "@/components/flightgame/pfd/live";
@@ -452,6 +453,8 @@ type StartParams = {
   turb?: string;
   vis?: string; // an old visibility preset (CLEAR, HAZE, MINIMA, FOG)
   ceil?: string; // the ceiling in feet, or "none"; the visibility follows it
+  rain?: string;
+  timeOfDay?: string;
   sens?: string;
   inset?: string; // the web preview of a phone's layout, see previewInsets
   ipad?: string; // "1": the web preview of the iPad's layout (iOS only otherwise)
@@ -514,7 +517,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   // The start chosen on the setup screen; without one, level at 3,000 ft on
   // the localizer, clean (headless twin: a320-game-approach). Ground
   // spoilers armed and autobrake LO either way.
-  const { dist, angle, side, wind, turb, vis, ceil, sens, inset, ipad, mode, level, failure, fail } =
+  const { dist, angle, side, wind, turb, vis, ceil, rain, timeOfDay, sens, inset, ipad, mode, level, failure, fail } =
     useLocalSearchParams<StartParams>();
   // The landing game: 400 ft, the A/THR on VAPP, a countdown to start and a
   // report after the touchdown; the Challenge calm and clear, a Career
@@ -541,16 +544,16 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   const surprise = !round && !landing && drillId === null && fail === "surprise";
   const safeArea = useSafeAreaInsets();
   const insets = useMemo(() => ({ ...safeArea, ...previewInsets(inset) }), [safeArea, inset]);
-  // The cloud base and the visibility the windshield shows.
+  // Ranked starts and drills keep their own conditions, even on a hand-edited link.
+  const conditions = useMemo(() => game || drillId ? DAYLIGHT : conditionsOf(scenario ?? { rain, timeOfDay }),
+    [game, drillId, scenario, rain, timeOfDay]);
   const outsideWeather = useMemo(() => {
-    if (game) return ceilingWeather(game.ceilingFt);
-    if (scenario) return ceilingWeather(scenario.ceiling ?? null);
-    if (drillId) return ceilingWeather(DRILLS[drillId].ceilingFt);
+    if (game) return approachWeather(game.ceilingFt, conditions);
+    if (scenario) return approachWeather(scenario.ceiling ?? null, conditions);
+    if (drillId) return approachWeather(DRILLS[drillId].ceilingFt, conditions);
     const ceiling = parseCeiling(ceil);
-    if (ceiling !== undefined) return ceilingWeather(ceiling);
-    const p = visibilityPreset(parseVisibility(vis));
-    return { cloudBaseFt: p.cloudBaseFt, visibilityM: p.visibilityM };
-  }, [ceil, vis, game, drillId, scenario]);
+    return approachWeather(ceiling === undefined ? ceilingOfPreset(parseVisibility(vis)) : ceiling, conditions);
+  }, [ceil, vis, game, drillId, scenario, conditions]);
   const start = useMemo(
     () => scenario
       ? scenario.approach ?? landingStartIn(game!.wind)
@@ -624,9 +627,9 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
         windLabel(start.wind ?? CALM),
         turbulenceText(turbulence).toLowerCase(),
         ...(ceiling === undefined ? [] : [ceiling === null ? "no ceiling" : `cloud ${ceiling.toLocaleString("en-GB")} ft`]),
-      ].join(" · "),
+      ].join(" · ") + conditionsSuffix(conditions),
     };
-  }, [game, drillId, start, ceil, turb]);
+  }, [game, drillId, start, ceil, turb, conditions]);
   // The stick's sensitivity: the start's (Setup's launches carry it), else
   // Profile's, saved with the setup's choices (the Challenge, the drills
   // and the Ranking's launches carry none: until 1 Dec 2026 they flew at
@@ -724,9 +727,9 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
     (facts: ApproachFacts) => {
       if (!start || round) return;
       const { turbulence = "NONE", ...wind } = start.wind ?? CALM;
-      logApproach({ dist: start.distNm, angle: start.angleDeg, side: start.side, wind, turbulence, ceilingFt }, facts);
+      logApproach({ dist: start.distNm, angle: start.angleDeg, side: start.side, wind, turbulence, ceilingFt, ...customConditions(conditions) }, facts);
     },
-    [start, ceilingFt, round]
+    [start, ceilingFt, round, conditions]
   );
   const afRef = useRef<AutoflightOutput>({ af: autoflight.af });
   // The failure on this approach, if any (sim/failures): a drill's (W/S
@@ -915,7 +918,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   // While reset or close asks in a native alert: the simulation stops, and
   // its sound with it.
   const [paused, setPaused] = useState(false);
-  const { update: updateSound, say: sayFailure, reset: resetSound, beep, crowd, hushCrowd } = useGameSound(AIRCRAFT, muted || paused, autoflight.ctx.ils);
+  const { update: updateSound, say: sayFailure, reset: resetSound, beep, crowd, hushCrowd } = useGameSound(AIRCRAFT, muted || paused, autoflight.ctx.ils, conditions.rain);
   // Once a report or a debrief has stopped the flight: no sound updates
   // from the steps the loop still runs before it stops (they started the
   // engines again under the report), until the next flight.
@@ -1178,7 +1181,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
             setMatchReason(check.why);
             if (check.g !== null) {
               const config = scenario ?? (game ? { day: game.day, seed: initialSeed.current } :
-                { approach: start, ceiling: ceilingFt, seed: initialSeed.current });
+                { approach: start, ceiling: ceilingFt, seed: initialSeed.current, ...customConditions(conditions) });
               const candidate = invitation(config, resultOf(rep.score, check.g, rec.touchdown));
               setShared(decodeInvite(encodeInvite(candidate)) ?? undefined);
             }
@@ -1232,6 +1235,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
       const l = liveRef.current;
       l.prev = l.cur;
       l.cur = pfdLive(stateRef.current, headingRef.current, af, AIRCRAFT);
+      l.cur.simSeconds = timeRef.current;
       const jolt = joltRef.current;
       if (jolt && l.cur.eyeFt >= 0) l.cur.eyeFt += joltFt(timeRef.current - jolt.t0, jolt.sinkFpm);
       // UNRELIABLE SPEED: the player's speed scale and the OVER SPEED
@@ -1339,12 +1343,12 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
       if (soundCountRef.current === 0 && !hushedRef.current) {
         const afNow = afRef.current.af;
         const autolanding = (afNow.ap1 || afNow.ap2) && (afNow.vertical === "FLARE" || afNow.vertical === "ROLL OUT");
-        updateSound(stateRef.current, SOUND_EVERY_N_FRAMES * dt, autolanding, attentionRef.current);
+        updateSound(stateRef.current, SOUND_EVERY_N_FRAMES * dt, autolanding, attentionRef.current, timeRef.current);
         attentionRef.current = { ...NO_ATTENTION, crc: attentionRef.current.crc };
       }
     }, [
       game,
-      round, scenario, start, ceilingFt, drillId, surprise,
+      round, scenario, start, ceilingFt, drillId, surprise, conditions,
       drillLevel,
       autoflight,
       route,

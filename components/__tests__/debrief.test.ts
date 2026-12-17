@@ -63,6 +63,16 @@ const CRASH: ApproachFacts = { ...LANDED, outcome: "crash", gate: { ...LANDED.ga
 const entry = (facts: ApproachFacts, at = "2026-11-18T14:05:00.000Z", setup = SETUP): LoggedApproach => ({ ...newApproach(setup, facts), at });
 
 describe("approach log", () => {
+  it("keeps the rain and time of day with a flight and distinguishes it from a dry retry", () => {
+    const wet: LoggedSetup = { ...SETUP, timeOfDay: "night", rain: "heavy", ceilingFt: null };
+    const [flight] = parseLog(serializeLog([entry(LANDED, undefined, wet)]))!;
+    assert.deepEqual(flight.setup, wet);
+    assert.match(setupText(flight.setup), /visibility 3 km · Night · Heavy rain/);
+    assert.ok(!sameSetup(wet, { ...wet, timeOfDay: "day" }));
+    assert.ok(!sameSetup(wet, { ...wet, rain: "steady" }));
+    assert.ok(sameSetup(SETUP, { ...SETUP, rain: "off", timeOfDay: "day" }));
+  });
+
   it("reads back what it saved, the wind as its ATIS text", () => {
     const log = [entry(LANDED), entry(GO_AROUND), entry(CRASH)];
     const text = serializeLog(log);
