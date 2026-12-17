@@ -35,6 +35,8 @@ export function Row({
   tint = HOME.text,
   title,
   titleTint = HOME.text,
+  titleSuffix,
+  titleSuffixTint = HOME.text,
   detail,
   value,
   onPress,
@@ -45,6 +47,8 @@ export function Row({
   tint?: string;
   title: string;
   titleTint?: string;
+  titleSuffix?: string;
+  titleSuffixTint?: string;
   detail?: string;
   value?: string;
   onPress?: () => void;
@@ -60,7 +64,10 @@ export function Row({
     >
       <IconWell icon={icon} tint={destructive ? HOME.red : tint} />
       <View style={styles.rowText}>
-        <Text style={[styles.rowTitle, { color: destructive ? HOME.red : titleTint }]}>{title}</Text>
+        <View style={styles.titleLine}>
+          <Text style={[styles.rowTitle, { color: destructive ? HOME.red : titleTint }]}>{title}</Text>
+          {titleSuffix ? <Text style={[styles.rowSuffix, { color: titleSuffixTint }]}>{titleSuffix}</Text> : null}
+        </View>
         {detail ? <Text style={styles.rowDetail}>{detail}</Text> : null}
       </View>
       {value ? <Text style={styles.value}>{value}</Text> : null}
@@ -171,10 +178,19 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 2,
   },
+  titleLine: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
   rowTitle: {
     color: HOME.text,
     fontSize: 17,
     fontWeight: "500",
+  },
+  rowSuffix: {
+    marginLeft: 5,
+    fontSize: 17,
+    fontWeight: "800",
   },
   rowDetail: {
     color: HOME.text2,

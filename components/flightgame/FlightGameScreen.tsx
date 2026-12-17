@@ -1366,7 +1366,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
       }
     }, [
       game,
-      teach, round, scenario, start, ceilingFt, drillId, surprise, conditions,
+      round, scenario, start, ceilingFt, drillId, surprise, conditions,
       drillLevel,
       autoflight,
       route,

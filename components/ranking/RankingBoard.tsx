@@ -11,7 +11,7 @@ import { dailyConditions } from "@/components/flightgame/landing/games";
 import { Segmented } from "@/components/tester/Choice";
 import { weekOf, weeklyEvent } from "@/sim/game/events";
 import { utcDay } from "@/sim/game/daily";
-import { bestRanked, formatG, ordinal, standingOf, type RankingEntry } from "@/components/ranking/ranking";
+import { bestRanked, formatG, ordinal, reviewMark, reviewNotes, standingOf, type RankingEntry } from "@/components/ranking/ranking";
 import { standingStore } from "@/components/ranking/standing";
 import { syncRanking, useSyncError } from "@/components/ranking/sync";
 import { Card, Row, SectionLabel } from "@/components/tester/Cards";
@@ -27,14 +27,17 @@ const day = (at: string) => {
 };
 
 function EntryRow({ e, first }: { e: RankingEntry; first: boolean }) {
+  const investigation = underInvestigation(e.name);
   return (
     <Row
       first={first}
       icon={e.position <= 3 ? "emoji-events" : e.me ? "person" : "flight-land"}
       tint={e.position <= 3 ? MEDAL[e.position - 1] : e.me ? HOME.sunlit : undefined}
-      title={`${e.position}. ${e.name}${e.me ? " (you)" : ""}`}
+      title={`${e.position}. ${e.name}${reviewMark(e)}${e.me ? " (you)" : ""}`}
       titleTint={e.me ? HOME.sunlit : undefined}
-      detail={[day(e.landedAt), e.score === null ? null : `Score ${e.score}`].filter(Boolean).join(" · ")}
+      titleSuffix={investigation ? "*" : undefined}
+      titleSuffixTint={HOME.red}
+      detail={[investigation ? "Under investigation" : null, day(e.landedAt), e.score === null ? null : `Score ${e.score}`].filter(Boolean).join(" · ")}
       value={formatG(e.g)}
     />
   );
@@ -130,6 +133,8 @@ export default function RankingBoard({ tab = false }: { tab?: boolean }) {
   const nextPilot = me && nearby?.find(e => e.position === me.position - 1);
   const entries = around && nearby ? nearby : board?.entries ?? [];
   const meShown = !!me && entries.some((e) => e.me);
+  // An asterisk on a pilot under review, and why under the board.
+  const reviews = board ? reviewNotes(me && !meShown ? [...entries, me] : entries) : [];
 
   // The pilot's place, or what it takes to have one.
   let you: React.ReactNode;
@@ -251,6 +256,11 @@ export default function RankingBoard({ tab = false }: { tab?: boolean }) {
                 {me && !meShown ? <EntryRow e={me} first={false} /> : null}
               </Card>
             ) : null}
+            {reviews.map((n) => (
+              <Text key={n} style={styles.footnote}>
+                {n}
+              </Text>
+            ))}
             <Text style={styles.rules}>
               A landing counts with no crash, bounce or tail strike, on the runway, flown until its report. Of two as soft, the one
               ranked first is the one that got there first.
@@ -298,6 +308,12 @@ const styles = StyleSheet.create({
   },
   spinner: {
     marginVertical: SPACING.lg,
+  },
+  footnote: {
+    color: HOME.text,
+    fontSize: 13,
+    lineHeight: 18,
+    paddingHorizontal: SPACING.sm,
   },
   rules: {
     color: HOME.text2,

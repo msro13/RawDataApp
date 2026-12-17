@@ -213,7 +213,7 @@ export class Replay3D {
         const plume = this.spray[i + j];
         plume.visible = old.wheels && old.gear > 0.9 && old.kt > 12;
         if (!plume.visible) continue;
-        const side = (j * 2 - 1) * (this.model.halfTrack + age * 1.7);
+        const side = (j * 2 - 1) * (MAIN.halfTrackM + age * 1.7);
         toFrame(old.n, old.e, 0.25 + age * 1.3 * speed, GAME_ILS, plume.position);
         plume.position.x += side * Math.cos(h) - MAIN.aftM * Math.sin(h);
         plume.position.z += side * Math.sin(h) + MAIN.aftM * Math.cos(h);
@@ -222,7 +222,7 @@ export class Replay3D {
       }
     }
 
-    const s = orbit(shotAt(f, this.aspect, startOf(this.track), this.model.scale), look);
+    const s = orbit(shotAt(f, this.aspect, startOf(this.track)), look);
     const c = GAME_ILS.runwayCourseRad;
     this.at.set(o.position.x - this.model.middle * Math.sin(c), s.lookUp, o.position.z + this.model.middle * Math.cos(c));
     this.eye.set(
