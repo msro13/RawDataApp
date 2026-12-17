@@ -36,6 +36,9 @@ export type RankingEntry = {
   score: number | null;
   landedAt: string;
   me: boolean;
+  // Set while the pilot's results are under review (ranking_reviews): the
+  // place stands, shown with an asterisk as pending verification.
+  review?: string;
 };
 export type RankingBoard = { entries: RankingEntry[]; total: number; me: RankingEntry | null; around?: RankingEntry[] };
 
@@ -46,8 +49,10 @@ export type Row = {
   score: number | null;
   landed_at: string;
   achieved_at: string;
+  review: string | null;
 };
-export const COLUMNS = "account_id, display_name, g_x100, score, landed_at, achieved_at";
+export const COLUMNS =
+  "account_id, display_name, g_x100, score, landed_at, achieved_at, (SELECT note FROM ranking_reviews WHERE account = account_id) AS review";
 
 export const entryOf = (r: Row, position: number, meId: string | null): RankingEntry => ({
   position,
@@ -56,6 +61,7 @@ export const entryOf = (r: Row, position: number, meId: string | null): RankingE
   score: r.score,
   landedAt: r.landed_at,
   me: r.account_id === meId,
+  ...(r.review ? { review: r.review } : {}),
 });
 
 // The place of a row: one more than the rows ahead of it.

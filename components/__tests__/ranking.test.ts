@@ -23,6 +23,7 @@ import {
   parseStanding,
   rankingNote,
   reportRankingLine,
+  reviewNotes,
   standingOf,
   submissionOf,
   type RankingEntry,
@@ -292,5 +293,36 @@ describe("the Daily Challenge's ranking, the app's half", () => {
     assert.equal(dailyReportLine({ ...base, signedIn: false }), "Sign in to be on today's board");
     assert.equal(dailyReportLine({ ...base, accounts: false, signedIn: false }), "Today's board: pilots signed in on an iPhone or iPad");
     assert.equal(dailyReportLine({ ...base, check: { g: null, why: "it bounced" }, signedIn: false }), "Not for today's board: it bounced");
+  });
+});
+
+describe("a pilot under review", () => {
+  // 16 Dec 2026, the user: an asterisk on Sander, his result pending
+  // verification due to "Ongoing Investigation".
+  const b = parseBoard({
+    entries: [
+      { position: 1, name: "Miguel", g: 1.11, score: 90, landedAt: "2026-12-15T09:00:00Z", me: false },
+      { position: 2, name: "Sander", g: 1.11, score: 88, landedAt: "2026-12-15T10:00:00Z", me: false, review: "Ongoing Investigation" },
+      { position: 3, name: "Bea", g: 1.2, score: 80, landedAt: "2026-12-15T11:00:00Z", me: false, review: "" },
+    ],
+    total: 3,
+    me: null,
+  })!;
+
+  it("keeps the review's note from the server, and only a real one", () => {
+    assert.deepEqual(b.entries.map((e) => e.review ?? null), [null, "Ongoing Investigation", null]);
+  });
+
+  it("has one footnote for each pilot shown under review", () => {
+    assert.deepEqual(reviewNotes(b.entries), ["* Sander: result pending verification due to “Ongoing Investigation”."]);
+    assert.deepEqual(reviewNotes([...b.entries, b.entries[1]]).length, 1);
+    assert.deepEqual(reviewNotes([b.entries[0]]), []);
+  });
+
+  it("is marked on Home's card as the one to beat", () => {
+    const top = b.entries[1];
+    const s = { userId: null, me: null, total: 3, top, at: "2026-12-16T09:00:00Z" };
+    assert.equal(challengeFigures({ localBestG: null, standing: s, userId: null })[1].label, "To beat · Sander*");
+    assert.equal(parseStanding(JSON.stringify(s))?.top?.review, "Ongoing Investigation");
   });
 });

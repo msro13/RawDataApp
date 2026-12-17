@@ -13,6 +13,9 @@ export type RankingEntry = {
   score: number | null;
   landedAt: string;
   me: boolean;
+  // Set while the pilot's results are under review (16 Dec 2026, the user):
+  // the place stands, with an asterisk, pending verification.
+  review?: string;
 };
 export type RankingBoard = { entries: RankingEntry[]; total: number; me: RankingEntry | null; around?: RankingEntry[] };
 
@@ -93,7 +96,7 @@ export function challengeFigures(a: { localBestG: number | null; standing: Stand
     a.localBestG === null ? { value: "–", label: "Your best", kind: "none" } : { value: formatG(a.localBestG), label: "Your best", kind: "best" };
   const s = a.standing;
   if (s && a.userId && s.userId === a.userId && s.me) return [best, { value: ordinal(s.me.position), label: `of ${s.total}`, kind: "place" }];
-  if (s?.top) return [best, { value: formatG(s.top.g), label: `To beat · ${s.top.name}`, kind: "toBeat" }];
+  if (s?.top) return [best, { value: formatG(s.top.g), label: `To beat · ${s.top.name}${reviewMark(s.top)}`, kind: "toBeat" }];
   return [best, { value: "–", label: "Not ranked yet", kind: "none" }];
 }
 
@@ -158,7 +161,23 @@ export function parseEntry(o: unknown): RankingEntry | null {
     score: isNumber(e.score) ? e.score : null,
     landedAt: e.landedAt,
     me: e.me === true,
+    ...(isText(e.review) && e.review ? { review: e.review } : {}),
   };
+}
+
+// The board's footnotes: one for each pilot shown whose results are under
+// review, after the asterisk on their row.
+export const reviewMark = (e: RankingEntry) => (e.review ? "*" : "");
+export function reviewNotes(shown: readonly RankingEntry[]): string[] {
+  const seen = new Set<string>();
+  const notes: string[] = [];
+  for (const e of shown) {
+    if (!e.review) continue;
+    const note = `* ${e.name}: result pending verification due to “${e.review}”.`;
+    if (!seen.has(note)) notes.push(note);
+    seen.add(note);
+  }
+  return notes;
 }
 
 export function parseBoard(o: unknown): RankingBoard | null {
