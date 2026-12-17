@@ -17,9 +17,9 @@
 //
 // The app (components/flightgame/outside/unity) sends, to the GameObject
 // "Windshield":
-//   OnView    "w,h,nose"           the view's size and where the nose points, pt from its top (noseLine)
-//   OnPose    "x,y,z,hdg,pitch,bank"  the pilots' eyes, m (x east, y up, z north of the threshold), and the attitude, degrees
-//   OnWeather "visM,cloudBaseFt"   cloudBaseFt -1 for none
+//   OnView    "w,h,nose,bottom"   the view and visible pane in points
+//   OnPose    "x,y,z,hdg,pitch,bank,seconds,iasKt"  the pilots' eyes, m, attitude, simulation time and airspeed
+//   OnWeather "visM,cloudBaseFt[,lighting and rain]"  outside/unity/conditions.ts
 // and gets JSON: {"event":"ready"} once started.
 using System.Globalization;
 using System.Collections.Generic;
@@ -67,6 +67,14 @@ public class Windshield : MonoBehaviour
     Quaternion attitude = Quaternion.identity;
     float visibilityM = 10000f;
     float cloudBaseM = -1f;
+    float paneBottom = 300f, simSeconds, speedKt, heading, windFrom, windKt;
+    float rain, stroke, period;
+    bool customSky;
+    float[] weather;
+    Color horizon, mid, zenith, cloudColour;
+    GameObject rainGlass;
+    UniversalAdditionalCameraData cameraData;
+    Material clearSky;
     // The Three.js view's colours (theme.ts: skyHorizon, fog, overcast).
     static readonly Color SkyHorizon = new Color32(0xb7, 0xca, 0xdb, 0xff);
     static readonly Color FogGrey = new Color32(0xb3, 0xb9, 0xbf, 0xff);
@@ -109,6 +117,8 @@ public class Windshield : MonoBehaviour
         var camData = cam.GetComponent<UniversalAdditionalCameraData>();
         if (camData == null) camData = cam.gameObject.AddComponent<UniversalAdditionalCameraData>();
         camData.renderPostProcessing = true;
+        cameraData = camData;
+        clearSky = RenderSettings.skybox;
         camData.renderShadows = true;
 
         // As the Three.js view, at most 2 pixels a point (MAX_DPR_3D): an
@@ -124,6 +134,12 @@ public class Windshield : MonoBehaviour
         BuildLights();
         Airport.Build(runway, HalfWidth, Mat, MeshObject);
         BuildClouds();
+        // A screen-space pass on the camera. Only rainy flights request
+        // URP's colour copy for refraction or draw the pane.
+        var pane = new MeshBuilder();
+        pane.Quad(new Vector3(-1, 0, -1), new Vector3(1, 0, 1), 0);
+        rainGlass = MeshObject("Rain glass", pane.Build(), Mat("RainGlass"), cam.transform);
+        rainGlass.transform.localPosition = Vector3.forward;
         ApplyWeather();
     }
 
@@ -131,18 +147,22 @@ public class Windshield : MonoBehaviour
 
     public void OnView(string csv)
     {
-        var v = Floats(csv, 3);
+        var v = Floats(csv, 3, 4);
         if (v == null) return;
         viewW = Mathf.Max(1f, v[0]);
         viewH = Mathf.Max(1f, v[1]);
         nose = v[2];
+        paneBottom = v.Length > 3 ? v[3] : viewH;
     }
 
     public void OnPose(string csv)
     {
-        var v = Floats(csv, 6);
+        var v = Floats(csv, 6, 8);
         if (v == null) return;
         eye = new Vector3(v[0], v[1], v[2]);
+        heading = v[3];
+        simSeconds = v.Length > 6 ? v[6] : 0;
+        speedKt = v.Length > 7 ? v[7] : 140;
         // Heading, pitch and bank in turn (Unity's Euler: yaw about y, then
         // pitch about x, then bank about z), then the look down. Unity's
         // axes are left-handed: pitch up and bank right are negative.
@@ -151,11 +171,26 @@ public class Windshield : MonoBehaviour
 
     public void OnWeather(string csv)
     {
-        var v = Floats(csv, 2);
+        var v = Floats(csv, 2, 16);
         if (v == null) return;
         visibilityM = Mathf.Max(50f, v[0]);
         cloudBaseM = v[1] < 0f ? -1f : v[1] * 0.3048f;
+        customSky = v.Length == 16;
+        rain = customSky ? v[2] : 0;
+        if (customSky)
+        {
+            stroke = v[3]; period = v[4];
+            horizon = Rgb(v[9]); mid = Rgb(v[10]); zenith = Rgb(v[11]); cloudColour = Rgb(v[12]);
+            windFrom = v[14]; windKt = v[15];
+        }
+        weather = v;
         ApplyWeather();
+    }
+
+    static Color Rgb(float packed)
+    {
+        int c = (int)packed;
+        return new Color32((byte)(c >> 16), (byte)(c >> 8), (byte)c, 255);
     }
 
     // ---- Each frame ----
@@ -169,6 +204,13 @@ public class Windshield : MonoBehaviour
         UpdatePapi();
         UpdateStrobe();
         UpdateCloud();
+        if (rain > 0)
+        {
+            float cross = -windKt * Mathf.Sin((windFrom - heading) * Mathf.Deg2Rad) / 40f;
+            Shader.SetGlobalVector("_WsPane", new Vector4(viewW, viewH, paneBottom, rain));
+            Shader.SetGlobalVector("_WsMotion", new Vector4(simSeconds, Mathf.Clamp(speedKt / 145f, 0, 1.45f), cross, simSeconds % period));
+            Shader.SetGlobalVector("_WsWipe", new Vector4(stroke, period, 0.115f, 1.76f));
+        }
     }
 
     // Off centre, as placeCamera: the focal length from the width, the
@@ -225,6 +267,14 @@ public class Windshield : MonoBehaviour
         // base or in haze, else the clear sky's.
         Color top = solid ? Color.Lerp(RenderSettings.fogColor, Color.white, 0.12f) : SkyTop;
         Color horizon = solid ? RenderSettings.fogColor : SkyHorizon;
+        if (customSky)
+        {
+            RenderSettings.fogColor = inside ? cloudColour : this.horizon;
+            cam.clearFlags = inside ? CameraClearFlags.SolidColor : CameraClearFlags.Skybox;
+            cam.backgroundColor = RenderSettings.fogColor;
+            top = zenith;
+            horizon = this.horizon;
+        }
         Shader.SetGlobalVector(SkyTopId, (Vector4)top.linear);
         Shader.SetGlobalVector(SkyHorizonId, (Vector4)horizon.linear);
     }
@@ -238,8 +288,31 @@ public class Windshield : MonoBehaviour
     {
         RenderSettings.fog = true;
         RenderSettings.fogMode = FogMode.Exponential;
+        if (rainGlass == null) return;
+        var v = weather;
+        rainGlass.SetActive(rain > 0);
+        cameraData.requiresColorTexture = rain > 0;
+        Shader.SetGlobalFloat("_WsRain", rain);
+        RenderSettings.skybox = customSky ? Mat("WeatherSky") : clearSky;
+        Shader.SetGlobalVector("_WsSkyMid", (Vector4)mid.linear);
+        float ambient = customSky ? Mathf.Sqrt(v[5] / 1.6f) : 1;
+        RenderSettings.ambientSkyColor = new Color(0.62f, 0.68f, 0.78f) * ambient;
+        RenderSettings.ambientEquatorColor = new Color(0.55f, 0.58f, 0.6f) * ambient;
+        RenderSettings.ambientGroundColor = new Color(0.32f, 0.33f, 0.3f) * ambient;
+        Shader.SetGlobalFloat("_WsCloudLight", ambient * ambient);
+        var sun = RenderSettings.sun;
+        if (sun != null)
+        {
+            sun.intensity = customSky ? v[6] * 0.61f : 1.15f;
+            sun.color = customSky ? Rgb(v[13]) : new Color(1f, 0.96f, 0.9f);
+            sun.transform.rotation = customSky ? Quaternion.Euler(v[8], v[7] + 180f, 0) : Quaternion.Euler(48f, 140f, 0);
+        }
         if (cloudBelow != null)
         {
+            var tint = new MaterialPropertyBlock();
+            if (customSky) tint.SetColor("_BaseColor", cloudColour);
+            cloudBelow.GetComponent<Renderer>().SetPropertyBlock(tint);
+            cloudTop.GetComponent<Renderer>().SetPropertyBlock(tint);
             float y = Mathf.Max(30f, cloudBaseM);
             cloudBelow.transform.position = new Vector3(0f, y, 1500f);
             cloudTop.transform.position = new Vector3(0f, y + 0.5f, 1500f);
@@ -427,11 +500,12 @@ public class Windshield : MonoBehaviour
         cloudTop.SetActive(false);
     }
 
-    static float[] Floats(string csv, int n)
+    static float[] Floats(string csv, int n, int extended)
     {
         if (string.IsNullOrEmpty(csv)) return null;
         var parts = csv.Split(',');
         if (parts.Length < n) return null;
+        if (parts.Length >= extended) n = extended;
         var v = new float[n];
         for (int i = 0; i < n; i++)
             if (!float.TryParse(parts[i], NumberStyles.Float, Inv, out v[i])) return null;

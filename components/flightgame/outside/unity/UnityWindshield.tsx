@@ -13,6 +13,7 @@ import type { PfdLiveValue } from "@/components/flightgame/pfd/live";
 import { GAME_ILS } from "@/sim/world/runways";
 
 import { poseOf } from "../livePose";
+import { weatherCsv } from "./conditions";
 import { eyeHeightM, noseLine, type OutsideWeather } from "../scene";
 import type { Sill } from "../sill";
 import { NativeUnityView, toUnity, unity, type UnityMessageEvent } from "./native";
@@ -34,7 +35,8 @@ function poseCsv(live: PfdLiveValue): string {
   const p = poseOf(live.get());
   const x = p.eastM - GAME_ILS.thresholdY_m;
   const z = p.northM - GAME_ILS.thresholdX_m;
-  return [f(x, 2), f(eyeHeightM(p), 2), f(z, 2), f(p.headingDeg, 3), f(p.pitchDeg, 3), f(p.bankDeg, 3)].join(",");
+  return [f(x, 2), f(eyeHeightM(p), 2), f(z, 2), f(p.headingDeg, 3), f(p.pitchDeg, 3), f(p.bankDeg, 3),
+    f(p.simSeconds ?? 0, 3), f(p.iasKt ?? 140, 1)].join(",");
 }
 
 export default function UnityWindshield({ width, height, live, weather, topInset, sill, frameBottom }: Props) {
@@ -44,8 +46,8 @@ export default function UnityWindshield({ width, height, live, weather, topInset
   // glareshield's edge would put it (Windshield.cs's frustum takes any
   // height under it).
   const nose = noseLine(width, topInset, sill ? viewH : (frameBottom ?? viewH));
-  const view = `${f(width, 1)},${f(viewH, 1)},${f(nose, 1)}`;
-  const sky = `${f(weather.visibilityM, 0)},${weather.cloudBaseFt === undefined ? -1 : f(weather.cloudBaseFt, 0)}`;
+  const view = `${f(width, 1)},${f(viewH, 1)},${f(nose, 1)},${f(frameBottom ?? viewH, 1)}`;
+  const sky = weatherCsv(weather);
 
   // What Unity was last told, sent again when it says it is ready (what
   // comes before it starts is dropped).

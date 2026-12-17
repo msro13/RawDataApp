@@ -4,6 +4,7 @@
 // presets stay for choices saved before 13 Nov 2026 and for the game's
 // older start links.
 import { CALM, windComponents, windText, type Turbulence, type WindSetting } from "@/sim/world/wind";
+import { RAIN_VIS_M, type Conditions, type Rain } from "./conditions";
 
 export const WIND_PRESETS: WindSetting[] = [
   CALM,
@@ -63,9 +64,14 @@ export function ceilingWeather(ceilingFt: number | null): { cloudBaseFt?: number
   return { cloudBaseFt: ceilingFt, visibilityM: CLEAR_VISIBILITY_M };
 }
 
-// "Cloud 200 ft, RVR 550 m"; "No ceiling, visibility 10 km".
-export function ceilingText(ceilingFt: number | null): string {
+export function approachWeather(ceilingFt: number | null, conditions: Conditions) {
   const w = ceilingWeather(ceilingFt);
+  return { ...w, ...conditions, visibilityM: Math.min(w.visibilityM, RAIN_VIS_M[conditions.rain]) };
+}
+
+// "Cloud 200 ft, RVR 550 m"; "No ceiling, visibility 10 km".
+export function ceilingText(ceilingFt: number | null, rain: Rain = "off"): string {
+  const w = approachWeather(ceilingFt, { rain, timeOfDay: "day" });
   const vis = w.visibilityM >= 1500 ? `visibility ${Math.round(w.visibilityM / 100) / 10} km` : `RVR ${w.visibilityM} m`;
   return w.cloudBaseFt === undefined ? `No ceiling, ${vis}` : `Cloud ${w.cloudBaseFt.toLocaleString("en-GB")} ft, ${vis}`;
 }

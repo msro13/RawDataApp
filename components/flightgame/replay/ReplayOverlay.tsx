@@ -6,6 +6,7 @@ import React, { useCallback, useState } from "react";
 import { ActivityIndicator, Platform, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import type { EdgeInsets } from "react-native-safe-area-context";
 
+import { gameAircraftStore } from "@/components/aircraft/store";
 import type { OutsideWeather } from "@/components/flightgame/outside/scene";
 import { INK, SPACING } from "@/components/flightgame/theme";
 import { PillButton } from "@/components/ui/Ink";
@@ -36,6 +37,7 @@ export default function ReplayOverlay({
   insets: EdgeInsets;
   onClose: () => void;
 }) {
+  const [aircraft] = useState(gameAircraftStore.get);
   const [run, setRun] = useState(0);
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
   const onReady = useCallback(async () => setState("ready"), []);
@@ -49,6 +51,7 @@ export default function ReplayOverlay({
       {state !== "failed" && (
         <View style={StyleSheet.absoluteFill}>
           <ReplayCanvas
+            aircraft={aircraft}
             track={track}
             ghost={ghost ?? null}
             result={score === undefined ? "Touchdown" : score + "/100" + (invite ? " · " + invite.target.g.toFixed(2) + " g" : "")}

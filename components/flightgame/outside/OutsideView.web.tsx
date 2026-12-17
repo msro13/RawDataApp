@@ -7,14 +7,10 @@
 import React, { useCallback } from "react";
 
 import type { PfdLiveValue } from "@/components/flightgame/pfd/live";
-import { GAME_ILS } from "@/sim/world/runways";
-
+import { poseOf } from "./livePose";
 import type { OutsidePose, OutsideWeather } from "./scene";
 import type { Sill } from "./sill";
 import WindshieldCanvas from "./WindshieldCanvas";
-
-// The game's runway's height: the PFD's altitude is above the sea.
-const RUNWAY_FT = GAME_ILS.thresholdElevation_m / 0.3048;
 
 export type OutsideViewProps = {
   width: number;
@@ -31,17 +27,6 @@ export type OutsideViewProps = {
 };
 
 export default function OutsideView({ width, height, live, weather, topInset = 0, sill, frameBottom }: OutsideViewProps) {
-  const poseAt = useCallback((): OutsidePose => {
-    const v = live.get();
-    return {
-      northM: v.northM,
-      eastM: v.eastM,
-      heightFt: v.altFt - RUNWAY_FT, // above the runway, as the view's frame
-      eyeFt: v.eyeFt >= 0 ? v.eyeFt : undefined,
-      headingDeg: v.headingDeg,
-      pitchDeg: v.pitchDeg,
-      bankDeg: v.bankDeg,
-    };
-  }, [live]);
+  const poseAt = useCallback((): OutsidePose => poseOf(live.get()), [live]);
   return <WindshieldCanvas width={width} height={height} poseAt={poseAt} weather={weather} topInset={topInset} sill={sill} frameBottom={frameBottom} />;
 }

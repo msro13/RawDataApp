@@ -8,10 +8,30 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { clampWind, DEFAULT_CHOICES, parseChoices, parseStartParams, serializeChoices, startParams } from "../flightgame/setup/choices";
-import { ceilingText, ceilingWeather, CEILINGS, parseCeiling, turbulenceText } from "../flightgame/setup/weather";
+import { approachWeather, ceilingText, ceilingWeather, CEILINGS, parseCeiling, turbulenceText } from "../flightgame/setup/weather";
+import { conditionsOf, DAYLIGHT, RAIN, TIMES } from "../flightgame/setup/conditions";
 import { whereShort } from "../flightgame/setup/describe";
 
 describe("Setup's choices", () => {
+  it("preserves all combinations of light and rain in saves and start links", () => {
+    for (const timeOfDay of TIMES) for (const rain of RAIN) {
+      const c = { ...DEFAULT_CHOICES, timeOfDay, rain };
+      assert.deepEqual(parseChoices(serializeChoices(c)), c);
+      assert.deepEqual(conditionsOf(startParams(c)), { timeOfDay, rain });
+    }
+    assert.deepEqual(conditionsOf({ rain: "hail", timeOfDay: ["night"] }), DAYLIGHT);
+    assert.deepEqual(conditionsOf(parseChoices('{"v":2}')!), DAYLIGHT);
+    assert.deepEqual(conditionsOf(parseChoices('{"v":1}')!), DAYLIGHT);
+  });
+
+  it("limits visibility by the shower or the ceiling, whichever is lower", () => {
+    assert.deepEqual(RAIN.map(rain => approachWeather(null, { rain, timeOfDay: "morning" }).visibilityM), [10000, 8000, 5000, 3000]);
+    assert.equal(ceilingText(null, "steady"), "No ceiling, visibility 5 km");
+    assert.equal(ceilingText(200, "heavy"), "Cloud 200 ft, RVR 550 m");
+    assert.deepEqual(approachWeather(200, { rain: "heavy", timeOfDay: "dawn" }),
+      { cloudBaseFt: 200, visibilityM: 550, rain: "heavy", timeOfDay: "dawn" });
+  });
+
   it("round-trip through the saved text", () => {
     const c = { ...DEFAULT_CHOICES, dist: 7, angle: 45, side: "L" as const, wind: { fromDeg: 130, speedKt: 15, gustKt: 25 }, ceilingFt: 200 };
     assert.deepEqual(parseChoices(serializeChoices(c)), c);

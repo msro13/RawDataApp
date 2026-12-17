@@ -16,6 +16,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 
 import { drawScene, drawSillEdge, noseLine, viewOutline, type OutsidePose, type OutsideWeather } from "./scene";
 import { FramePacer } from "./poseTrack";
+import { RainGlass } from "./RainGlass";
 import type { Sill } from "./sill";
 import { Windshield3D } from "./three/Windshield3D";
 
@@ -58,6 +59,7 @@ export default function WindshieldCanvas({ width, height, poseAt, weather, topIn
   const glRef = useRef<HTMLCanvasElement | null>(null);
   const edgeRef = useRef<HTMLCanvasElement | null>(null);
   const flatRef = useRef<HTMLCanvasElement | null>(null);
+  const rainRef = useRef<HTMLCanvasElement | null>(null);
   const [flat, setFlat] = useState(noWebGL2); // the 2D scene
   const engine = useRef<Windshield3D | null>(null);
   const latest = useRef({ width, height, poseAt, weather, topInset, sill, frameBottom });
@@ -117,6 +119,7 @@ export default function WindshieldCanvas({ width, height, poseAt, weather, topIn
   useEffect(() => {
     let raf = 0;
     const pacer = new FramePacer();
+    let glass: RainGlass | undefined;
     const ctx2d = flat ? flatRef.current?.getContext("2d") : null;
     const frame = (t: number) => {
       raf = requestAnimationFrame(frame);
@@ -136,6 +139,19 @@ export default function WindshieldCanvas({ width, height, poseAt, weather, topIn
         ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
         drawScene(ctx2d, p.width, p.height, pose, p.weather, nose, p.sill);
       }
+      const rain = p.weather.rain;
+      const pane = rainRef.current;
+      if (rain && rain !== "off" && pane) {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const ctx = pane.getContext("2d");
+        if (!ctx) return;
+        const cw = Math.round(p.width * dpr), ch = Math.round(p.height * dpr);
+        if (pane.width !== cw) pane.width = cw;
+        if (pane.height !== ch) pane.height = ch;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        glass ??= new RainGlass();
+        glass.draw(ctx, p.width, p.height, p.sill?.y ?? p.frameBottom ?? p.height, pose, p.weather, rain, pose.simSeconds ?? t / 1000);
+      }
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
@@ -150,11 +166,10 @@ export default function WindshieldCanvas({ width, height, poseAt, weather, topIn
       {flat ? (
         <canvas ref={flatRef} style={{ ...full, width, height }} />
       ) : (
-        <>
-          <canvas ref={glRef} style={{ ...full, width, height, clipPath: clip, WebkitClipPath: clip }} />
-          {sill && <canvas ref={edgeRef} style={{ ...full, width, height }} />}
-        </>
+        <canvas ref={glRef} style={{ ...full, width, height, clipPath: clip, WebkitClipPath: clip }} />
       )}
+      {weather.rain && weather.rain !== "off" && <canvas ref={rainRef} style={{ ...full, width, height, clipPath: clip, WebkitClipPath: clip }} />}
+      {!flat && sill && <canvas ref={edgeRef} style={{ ...full, width, height }} />}
     </div>
   );
 }

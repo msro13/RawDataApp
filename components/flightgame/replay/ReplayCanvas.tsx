@@ -10,6 +10,7 @@
 import React, { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import type { DOMProps } from "expo/dom";
 
+import type { GameAircraft } from "@/components/aircraft/choice";
 import type { OutsideWeather } from "@/components/flightgame/outside/scene";
 import { Replay3D } from "@/components/flightgame/outside/three/Replay3D";
 import { INK, SPACING } from "@/components/flightgame/theme";
@@ -31,6 +32,7 @@ const EASE_HOME_S = 0.12; // the camera's way back to the film's shot, time cons
 const num = (v: number) => `${v < 0 ? "−" : ""}${Math.abs(v)}`;
 
 export default function ReplayCanvas({
+  aircraft,
   track,
   ghost,
   result,
@@ -46,6 +48,7 @@ export default function ReplayCanvas({
   onReady,
   onFailed,
 }: {
+  aircraft: GameAircraft;
   track: ReplayTrack;
   ghost: ReplayTrack | null;
   result: string;
@@ -170,7 +173,7 @@ export default function ReplayCanvas({
         }
       }
     };
-    Replay3D.create(c, track, weather, { onLost: fail, forceWebGL: /[?&]gl=webgl\b/.test(location.search) }).then((v) => {
+    Replay3D.create(c, track, weather, { aircraft, onLost: fail, forceWebGL: /[?&]gl=webgl\b/.test(location.search) }).then((v) => {
       if (gone) return v.dispose();
       view = v;
       if (ghost) view.setGhost(ghost);
@@ -187,7 +190,7 @@ export default function ReplayCanvas({
       window.removeEventListener("resize", size);
       view?.dispose();
     };
-  }, [track, weather, ghost]);
+  }, [track, weather, ghost, aircraft]);
 
   // One finger turns the camera; a second is ignored.
   const onDown = (e: ReactPointerEvent<HTMLDivElement>) => {

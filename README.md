@@ -149,7 +149,8 @@ Every flight (Challenge, Career, Daily, customised approach, drill) uses the sam
 
 - After any touchdown (Challenge, approaches, drills), **Replay** plays the landing from the threshold to the report as a film: the camera starts low behind the aircraft, comes abeam for the flare and touchdown, then moves ahead for the nose coming down, the spoilers and the reversers.
 - Drag a finger to swing the camera round the aircraft; double-tap to return to the film's shot.
-- The aircraft is a 3D A321-style model in the app's own livery, standing on the flight model's wheels, with moving flaps, spoilers, reverser doors and gear legs.
+- Select **A320** or **A350** beside the greeting on Home to choose the replay exterior. The choice is saved on the device. Both use the same A320 cockpit and flight model.
+- The Lufthansa A320 has moving fans, flaps, slats, spoilers, reversers and gear. Rebuild the exterior with `blender -b -P scripts/aircraft/bake-a320.py -- /path/to/a320_new.glb`. The Delta A350-900 has moving landing gear and fixed wing surfaces. Rebuild its packed geometry and textures with `blender -b -P scripts/aircraft/bake-a350.py -- /path/to/Delta_Airlines_Airbus_A350-900.usdz`.
 
 ### Career
 
@@ -183,7 +184,7 @@ For pilots who want a full approach rather than the last 400 ft.
 - **Setup**, three steps on one sheet, the preview pinned above the controls:
   1. **The approach.** Distance on final (2–15 NM), intercept angle (straight in to 90°) and the side. The navigation display draws the route as the sliders move.
   2. **The wind.** Direction, speed and gusts, with the headwind and crosswind components and the aircraft's limits spelled out under the sliders.
-  3. **The weather.** Turbulence (none, light, moderate) and a ceiling slider, with the windshield's view breaking out of cloud as it moves. Optional **Surprise failure**.
+  3. **Conditions.** Pick dawn, morning, day, dusk or night and choose off, light, steady or heavy rain. The live preview shows the view below the selected ceiling. Rain reduces visibility, wets the runway and runs the wipers automatically. The cockpit sound button controls the rain and wiper audio along with the other sounds. Turbulence and **Surprise failure** remain separate choices.
   
   A one-line recap sits over **Start**. Every choice is kept for next time.
 - **The flight.** Raw-data ILS by hand, or with the autopilot and autothrust from the FCU. The autoflight can fly a full autoland (LAND, FLARE, RETARD, ROLL OUT); an autoland is debriefed but never ranked.
@@ -361,7 +362,7 @@ The game is fun *because* the aircraft behaves like one. Under the screens is a 
 
 These are **planned, not built yet**. Items move from here into the sections above as they ship.
 
-- 🔜 **Time of day.** Dawn, day, dusk and night approaches on the windshield; liveries unlocked by rank (never sold).
+- 🔜 **Liveries** unlocked by rank (never sold).
 - 🔜 **More drills.** Flashcards already cover Stall warning at lift-off, Emergency descent and Crew incapacitation; flyable drills for them are to come.
 - 🔜 **A full simulator session (in development, web).** A complete, watchable training session from cold and dark at the gate to securing after landing at another airport, flown by an AI crew with ATC, flows and checklists, a non-precision approach, a go-around at the minimum and a manual landing. The plan and every decision are in [`docs/plans/a320-sim-session.md`](docs/plans/a320-sim-session.md).
 - 🔜 **Production accounts** for the public launch (the TestFlight builds use a development sign-in instance).
@@ -477,6 +478,9 @@ docs/plans/             the plan and its decision log
 ```
 
 ## Credits
+
+- [A320 Cockpit 2](https://sketchfab.com/3d-models/a320-cockpit-2-5fb0c671a91042c1a9d8f2cf3e2df021) by [davidmarton1987](https://sketchfab.com/davidmarton1987), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Extracted and rescaled the exterior, compressed geometry and textures, and animated the moving parts for replay.
+- [Delta Airlines Airbus A350-900](https://sketchfab.com/3d-models/delta-airlines-airbus-a350-900-b108d460122f4113960e000fc6f2ad44) by [Dave Love SketchFab](https://sketchfab.com/Tyler_Dave), model by Outpiston, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Converted from USDZ, rescaled, separated the gear and reduced the gear texture for replay.
 
 - **[B612 Mono](https://github.com/polarsys/b612)**, an open cockpit display font, under the SIL Open Font License.
 - **Voices** generated with [ElevenLabs](https://elevenlabs.io). Full sound credits in [`assets/sound/CREDITS.md`](assets/sound/CREDITS.md).

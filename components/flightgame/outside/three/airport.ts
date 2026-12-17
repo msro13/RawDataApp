@@ -504,7 +504,7 @@ function apronMarkings(): { yellow: P[][]; red: P[][] } {
 // The taxiways' lights: blue along their edges every 30 m (none where an
 // apron meets them), green down the links' and the rapid exit's
 // centrelines every 15 m.
-function taxiwayLights(): Light[] {
+export function taxiwayLights(): Light[] {
   const l: Light[] = [];
   const near = (a: number, list: number[], d: number) => list.some((c) => Math.abs(a - c) < d);
   const aprons = [APRON, HANGAR_APRON, CARGO_APRON].map((p) => [p[0][0], p[1][0]]);

@@ -42,6 +42,7 @@ Shader "Windshield/Cloud"
             CBUFFER_END
             TEXTURE2D(_BaseMap);
             SAMPLER(sampler_BaseMap);
+            half _WsCloudLight;
 
             struct Attributes
             {
@@ -107,10 +108,10 @@ Shader "Windshield/Cloud"
                 half own = saturate(dot(n, sun.direction) * 0.5 + 0.5);
                 half cloud = saturate(dot(i.side, sun.direction) * 0.5 + 0.5);
                 half light = saturate(own * 0.55 + cloud * 0.65 - 0.12);
-                half3 colour = lerp(_ShadeColor.rgb, _LitColor.rgb * sun.color, light);
+                half3 colour = lerp(_ShadeColor.rgb * _WsCloudLight, _LitColor.rgb * sun.color, light);
                 // Darker toward the base, where the cloud's own shadow lies.
                 half height = saturate((i.positionWS.y - i.puff.y) / max(1, i.puff.z));
-                colour = lerp(_BaseShade.rgb, colour, smoothstep(0, 0.55, height));
+                colour = lerp(_BaseShade.rgb * _WsCloudLight, colour, smoothstep(0, 0.55, height));
                 colour *= i.color.rgb;
                 // The silver lining: thin vapour against the sun shines.
                 half against = pow(saturate(dot(-v, sun.direction)), 6);

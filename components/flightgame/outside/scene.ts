@@ -29,8 +29,12 @@ import { type RunwayILS } from "@/sim/world/ils";
 import { GAME_ILS } from "@/sim/world/runways";
 
 import { sillOutline, type Sill } from "./sill";
+import type { Conditions } from "../setup/conditions";
+import { blend, skyFor } from "./sky";
 
 export type OutsidePose = {
+  simSeconds?: number; // absent on the animated setup preview
+  iasKt?: number;
   northM: number;
   eastM: number;
   heightFt: number; // above the runway
@@ -42,7 +46,7 @@ export type OutsidePose = {
   bankDeg: number;
 };
 // The wind, for the 3D view's windsock (surroundings.ts): from, kt.
-export type OutsideWeather = { cloudBaseFt?: number; visibilityM: number; wind?: { fromDeg: number; speedKt: number } };
+export type OutsideWeather = Partial<Conditions> & { cloudBaseFt?: number; visibilityM: number; wind?: { fromDeg: number; speedKt: number } };
 
 const D2R = Math.PI / 180;
 export const FT = 0.3048;
@@ -394,9 +398,12 @@ function paintScene(
 ) {
   const vis = Math.max(50, weather.visibilityM);
   const inCloud = cloudOf(pose, weather);
-  const overcast = weather.cloudBaseFt !== undefined;
+  const light = skyFor(weather);
+  const { overcast, horizon: horizonColour } = light;
+  const dim = light.night ? 0.8 : weather.timeOfDay === "dusk" ? 0.54 : weather.timeOfDay === "dawn" ? 0.32 : light.wet ? 0.18 : 0;
+  const shade = (c: string) => blend(c, "#0a1428", dim);
   if (inCloud >= 1) {
-    ctx.fillStyle = C.overcast;
+    ctx.fillStyle = light.cloud;
     ctx.fillRect(0, 0, w, h);
     return;
   }
@@ -425,8 +432,6 @@ function paintScene(
     return t * Math.hypot(x1, y1);
   };
   const fogOf = (d: number) => Math.exp((-3 * d) / vis); // what is left of a thing at d
-  const skyHorizon = overcast ? mix(C.overcast, C.fog, 0.5) : C.skyHorizon;
-  const horizonColour = vis < 5000 ? C.fog : skyHorizon;
 
   // ---- Sky and ground, cut by the horizon ----
   const far = 1e7;
@@ -457,8 +462,8 @@ function paintScene(
 
   const sky = ctx.createLinearGradient(hc.x, hc.y, hc.x - nx * reach, hc.y - ny * reach);
   sky.addColorStop(0, horizonColour);
-  sky.addColorStop(overcast ? 0.25 : 0.6, overcast ? C.overcast : mix(C.skyHorizon, C.skyTop, 0.6));
-  sky.addColorStop(1, overcast ? C.overcast : C.skyTop);
+  sky.addColorStop(overcast ? 0.25 : 0.6, light.mid);
+  sky.addColorStop(1, light.top);
   // The sky over the whole canvas, then the ground over it, cut along the
   // horizon: painted as two shapes meeting there, the edge they share was
   // anti-aliased twice and showed as a thin line across the view.
@@ -480,7 +485,7 @@ function paintScene(
     const g = ctx.createLinearGradient(hc.x, hc.y, hc.x + nx * reach, hc.y + ny * reach);
     for (const t of [0, 0.01, 0.03, 0.07, 0.15, 0.3, 0.6, 1]) {
       const d = groundDistance(hc.x + nx * reach * t + 0.001, hc.y + ny * reach * t + 0.001);
-      g.addColorStop(t, mix(C.ground, horizonColour, 1 - fogOf(Number.isFinite(d) ? d : 1e9)));
+      g.addColorStop(t, mix(shade(C.ground), horizonColour, 1 - fogOf(Number.isFinite(d) ? d : 1e9)));
     }
     ctx.fillStyle = g;
     ctx.beginPath();
@@ -503,7 +508,7 @@ function paintScene(
   // Each piece fogged by its distance, in FOG_STEPS shades, and drawn with
   // the others of its shade in one fill (a few fills a frame, not a hundred).
   const shades = (colour: string) => Array.from({ length: FOG_STEPS + 1 }, (_, i) => mix(colour, horizonColour, i / FOG_STEPS));
-  const fills: Record<Kind, string[]> = { runway: shades(C.runway), marking: shades(C.marking) };
+  const fills: Record<Kind, string[]> = { runway: shades(shade(light.wet ? "#293442" : C.runway)), marking: shades(shade(C.marking)) };
   const groups: Record<Kind, P2[][][]> = { runway: [], marking: [] };
   for (const [a0, a1, r0, r1, kind] of RUNWAY_QUADS) {
     const left = fogOf(distTo((a0 + a1) / 2, (r0 + r1) / 2));
@@ -540,7 +545,7 @@ function paintScene(
   // By day the lights are small points; they glow in fog and under a low
   // cloud, where they are what the pilot sees first. Squares a few pixels
   // across, batched by colour and brightness.
-  const glow = 0.4 * clamp(1 - vis / 3000, 0, 1);
+  const glow = light.glow;
   const dots: Record<LightColour, number[][]> = { white: [], green: [], red: [], blue: [] }; // [x, y, rad] by brightness
   for (const [a, r, colour] of [...LIGHTS, ...papi]) {
     const v = at(a, r, 0.4);
@@ -574,7 +579,7 @@ function paintScene(
   // ---- The cloud's base, ragged: the view goes grey through it ----
   if (inCloud > 0) {
     ctx.globalAlpha = inCloud;
-    ctx.fillStyle = C.overcast;
+    ctx.fillStyle = light.cloud;
     ctx.fillRect(0, 0, w, h);
     ctx.globalAlpha = 1;
   }

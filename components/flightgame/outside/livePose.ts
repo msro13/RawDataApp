@@ -11,6 +11,8 @@ import type { OutsidePose } from "./scene";
 const RUNWAY_FT = GAME_ILS.thresholdElevation_m / 0.3048;
 
 export const poseOf = (v: PfdLive): OutsidePose => ({
+  simSeconds: v.simSeconds,
+  iasKt: v.iasKt,
   northM: v.northM,
   eastM: v.eastM,
   heightFt: v.altFt - RUNWAY_FT, // above the runway, as the view's frame
@@ -21,6 +23,8 @@ export const poseOf = (v: PfdLive): OutsidePose => ({
 });
 
 export const samePose = (a: OutsidePose, b: OutsidePose) =>
+  a.simSeconds === b.simSeconds &&
+  a.iasKt === b.iasKt &&
   a.northM === b.northM &&
   a.eastM === b.eastM &&
   a.heightFt === b.heightFt &&
