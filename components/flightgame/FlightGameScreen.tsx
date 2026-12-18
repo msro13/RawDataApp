@@ -77,9 +77,8 @@ import GameNavDisplay, {
   type NdMode,
 } from "@/components/flightgame/nd/GameNavDisplay";
 import { ndRoute, toWaypoint, type NdRoute } from "@/components/flightgame/nd/route";
-import CockpitCanvas from "./cockpit/CockpitCanvas";
-import type { Readings } from "./cockpit/instruments";
-import { poseOf } from "./outside/livePose";
+import CockpitView from "./cockpit/CockpitView";
+import { gaugesOf } from "./cockpit/feed";
 import OutsideView from "@/components/flightgame/outside/OutsideView";
 import { SHOULDER, sillDepth, sillFall, type Sill } from "@/components/flightgame/outside/sill";
 import SwipeHint, { Notice } from "@/components/flightgame/SwipeHint";
@@ -357,6 +356,12 @@ const PAD_PED_MIN = 0.36;
 const PAD_STRIP_SHARE = 0.065;
 const STICK_KNOB_TABLET = 140; // the stick's knob at most, pt
 const PAD = 4;
+// The live 3D cockpit's controls (styles.lookControls).
+const LOOK_GAP = 12;
+const LOOK_THRUST_W = 84;
+const LOOK_MIN_H = 150;
+const LOOK_MAX_H = 260;
+const LOOK_STICK_MAX_W = 210;
 const BEZEL = 5; // margin round the ECAM strip
 // A slim bar over the windshield's sky holds the page dots and the game
 // buttons (sound, reset, close), so the instruments show only the
@@ -918,10 +923,15 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   const frameCountRef = useRef(0);
   const soundCountRef = useRef(0);
   const [muted, setMuted] = useState(false);
-  // Hold the aircraft and mute its sound during inspection and native alerts.
-  const [inspection, setInspection] = useState<Readings | null>(null);
+  // Hold the aircraft and mute its sound while a native alert asks.
   const [confirming, setConfirming] = useState(false);
-  const paused = confirming || inspection !== null;
+  const paused = confirming;
+  // The live 3D cockpit over the panel (cockpit/CockpitView.tsx): the
+  // flight goes on, the thrust lever and the stick laid over it.
+  const [looking, setLooking] = useState(false);
+  // Where the thrust levers start when they are mounted again: after a
+  // reset, or after the other view's lever moved them (2D and 3D).
+  const [leverSync, setLeverSync] = useState(() => ({ thrust: first.thrustCmd, n: 0 }));
   const { update: updateSound, say: sayFailure, reset: resetSound, beep, crowd, hushCrowd } = useGameSound(AIRCRAFT, muted || paused, autoflight.ctx.ils, conditions.rain);
   // Once a report or a debrief has stopped the flight: no sound updates
   // from the steps the loop still runs before it stops (they started the
@@ -1385,7 +1395,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
 
   useEffect(() => {
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
-      setInspection(null);
+      setLooking(false);
       return true;
     });
     return () => sub.remove();
@@ -1487,6 +1497,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
     gearRef.current = s.gearDown;
     setGearDown(s.gearDown);
     setControlsKey((k) => k + 1);
+    setLeverSync((l) => ({ thrust: s.thrustCmd, n: l.n + 1 }));
     setHud(hudOf(s, headingRef.current, 0, windRef.current, route, afRef.current, autoflight.ctx, null, null, 0).hud);
     resetSound();
     hushCrowd();
@@ -1933,21 +1944,22 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
         </Pressable>
       </GlareshieldStrip>
     ) : null;
-  const inspect = () => {
-    const v = live.get();
-    const { gsKt, tasKt, dmeNm, to } = hud.nd;
-    const { n1Pct, gearPos, conf } = hud.panel;
-    setInspection({
-      pose: poseOf(v), altFt: v.altFt, vsFpm: v.vsFpm, fcu: fcuShown,
-      nd: { gsKt, tasKt, dmeNm, to }, panel: { n1Pct, gearPos, conf },
-      thrust: hud.pfd.thrustLever, lateral: hud.af.lateral ?? "", vertical: hud.af.vertical ?? "",
-    });
+  // In and out of the 3D cockpit: the lever shown next starts where the
+  // aircraft's is.
+  const onLook = (on: boolean) => {
+    setLeverSync((l) => ({ thrust: thrustRef.current, n: l.n + 1 }));
+    setLooking(on);
   };
+  // The controls at the 3D cockpit's foot: the thrust lever for the left
+  // thumb, the stick (or the tilt control's buttons) for the right.
+  const lookH = Math.round(Math.max(LOOK_MIN_H, Math.min(LOOK_MAX_H, (layout.h - insets.top - insets.bottom) * (isLandscape ? 0.5 : 0.28))));
+  const lookStickW = Math.round(Math.min(LOOK_STICK_MAX_W, (layout.w - insets.left - insets.right) * 0.45));
+  const gauges = gaugesOf(fcuShown, hud.nd, hud.panel, hud.pfd.thrustLever, hud.af.lateral ?? "", hud.af.vertical ?? "");
   const bar = (
     <View style={[styles.bar, { height: barH }]}>
       <View style={styles.barSide}>
         {flying && !zoom && (
-          <Pressable onPress={inspect} hitSlop={8} accessibilityRole="button" accessibilityLabel="Pause and explore 3D cockpit">
+          <Pressable onPress={() => onLook(true)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Look around the 3D cockpit">
             <BarCapsule height={btn} style={{ paddingHorizontal: 12 }}>
               <Text style={styles.inspectText}>3D</Text>
             </BarCapsule>
@@ -2015,13 +2027,13 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
       <View style={[styles.row, styles.plateRow, styles.divider, { height: pedH }]}>
         <Module width={thrW - 2 * MODULE_GAP} height={moduleH} padding={MODULE_PAD} style={styles.moduleAt}>
           <ThrustLever
-            key={`thr${controlsKey}`}
+            key={`thr${controlsKey}.${leverSync.n}`}
             width={thrW - inner}
             height={Math.min(Math.round(pedH * PHONE_THRUST_H), pedH - inner)}
             leverCl={AIRCRAFT.leverCl}
             leverMct={AIRCRAFT.leverMct}
             onChange={onThrustChange}
-            initial={lastStart.thrustCmd}
+            initial={leverSync.thrust}
             stretch
           />
         </Module>
@@ -2187,7 +2199,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   const view = (
     <View pointerEvents="none" style={[styles.view, { height: windshieldH }]}>
       {/* Away while the replay or 3D cockpit draws the airport: one at a time on the GPU. */}
-      {!replaying && !inspection && (
+      {!replaying && !looking && (
         <OutsideView
           width={viewW}
           height={windshieldH}
@@ -2265,13 +2277,13 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
       {/* The left thumb's corner. */}
       <View style={[styles.at, styles.row, { left: pl.left.x, top: pl.ct + PAD, height: pl.left.h, gap: PAD }]}>
         <ThrustLever
-          key={`thr${controlsKey}`}
+          key={`thr${controlsKey}.${leverSync.n}`}
           width={pl.left.thrW}
           height={pl.left.h}
           leverCl={AIRCRAFT.leverCl}
           leverMct={AIRCRAFT.leverMct}
           onChange={onThrustChange}
-          initial={lastStart.thrustCmd}
+          initial={leverSync.thrust}
           stretch
         />
         <SpeedbrakeLever
@@ -2405,13 +2417,13 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
       </View>
       <View style={[styles.at, { left: pad.left.thrust.x, top: pad.left.thrust.y }]}>
         <ThrustLever
-          key={`thr${controlsKey}`}
+          key={`thr${controlsKey}.${leverSync.n}`}
           width={pad.left.thrust.w}
           height={pad.left.thrust.h}
           leverCl={AIRCRAFT.leverCl}
           leverMct={AIRCRAFT.leverMct}
           onChange={onThrustChange}
-          initial={lastStart.thrustCmd}
+          initial={leverSync.thrust}
           stretch
         />
       </View>
@@ -2517,6 +2529,47 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
         ]}
       >
         {W > 0 && (isLandscape ? (landscapePhone ?? landscapePad) : portrait)}
+        {/* The live 3D cockpit over the panel, under the landing's words and
+            cards; away while the replay draws the airport (one at a time on
+            the GPU). */}
+        {looking && !replaying && (
+          <View style={styles.look} accessibilityViewIsModal>
+            <CockpitView live={live} gauges={gauges} weather={windshieldWeather} bottom={lookH + insets.bottom + LOOK_GAP} />
+            <View pointerEvents="box-none" style={[styles.lookBar, { top: insets.top + (barH - btn) / 2, left: insets.left + LOOK_GAP, right: insets.right + LOOK_GAP }]}>
+              <Pressable onPress={() => onLook(false)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Back to the instrument panel">
+                <BarCapsule height={btn} style={{ paddingHorizontal: 12 }}>
+                  <Text style={styles.inspectText}>2D</Text>
+                </BarCapsule>
+              </Pressable>
+              {buttons}
+            </View>
+            <View pointerEvents="box-none" style={[styles.lookControls, { left: insets.left + LOOK_GAP, right: insets.right + LOOK_GAP, bottom: insets.bottom + LOOK_GAP, height: lookH }]}>
+              <ThrustLever
+                key={`thr3d.${leverSync.n}`}
+                width={LOOK_THRUST_W}
+                height={lookH}
+                leverCl={AIRCRAFT.leverCl}
+                leverMct={AIRCRAFT.leverMct}
+                onChange={onThrustChange}
+                initial={leverSync.thrust}
+                stretch
+              />
+              {tiltOn ? (
+                <TiltPanel width={lookStickW} height={lookH} tilt stick={tilt.stick} onMode={onTiltMode} onCentre={centreTilt} onTakeover={onTakeover} />
+              ) : (
+                <Sidestick
+                  size={Math.max(80, Math.min(lookStickW, lookH))}
+                  travelScale={travelScale}
+                  zoneWidth={lookStickW}
+                  zoneHeight={lookH}
+                  onChange={onStickChange}
+                  onTakeover={onTakeover}
+                  panel
+                />
+              )}
+            </View>
+          </View>
+        )}
         {/* In portrait over the windshield, between the bar and the
             glareshield, so the instruments stay in view. */}
         {landing && count !== null && (
@@ -2591,19 +2644,6 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
           />
         )}
         {!landing && debriefShown && <DebriefOverlay extra={<>{extra}{result && !round?.invite && <ShareResult invite={result} reply={false} />}</>} debrief={debriefShown} onReplay={replay ? onReplay : undefined} onAgain={onReset} onExit={onClose} />}
-        {inspection && (
-          <View style={styles.inspection} accessibilityViewIsModal>
-            <CockpitCanvas bottom={insets.bottom} readings={inspection} weather={windshieldWeather} dom={{ scrollEnabled: false, style: styles.fill }} />
-            <View pointerEvents="box-none" style={[styles.inspectBar, { top: insets.top + 8, left: insets.left + 12, right: insets.right + 12 }]}>
-              <BarCapsule height={36} style={{ paddingHorizontal: 14 }}>
-                <Text style={styles.inspectText}>Paused</Text>
-              </BarCapsule>
-              <Pressable accessibilityRole="button" accessibilityLabel="Resume flight" onPress={() => setInspection(null)} style={styles.resume}>
-                <Text style={{ color: INK.onButton, fontWeight: "700" }}>Resume flight</Text>
-              </Pressable>
-            </View>
-          </View>
-        )}
         {replaying && replay && <ReplayOverlay ghost={ghost} invite={result} score={report?.report.score ?? debriefShown?.landing?.score} track={replay} weather={windshieldWeather} insets={insets} onClose={onReplayDone} />}
       </View>
     </View>
@@ -2611,10 +2651,10 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
 }
 
 const styles = StyleSheet.create({
-  inspection: { ...StyleSheet.absoluteFill, backgroundColor: INK.bg },
-  inspectBar: { position: "absolute", flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  look: { ...StyleSheet.absoluteFill, backgroundColor: INK.bg },
+  lookBar: { position: "absolute", flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  lookControls: { position: "absolute", flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between" },
   inspectText: { color: INK.text, fontSize: 13, fontWeight: "600" },
-  resume: { backgroundColor: INK.button, paddingHorizontal: 18, paddingVertical: 12, borderRadius: 24 },
   safe: {
     flex: 1,
     backgroundColor: COLORS.black,

@@ -6,7 +6,9 @@ import {
 import { annunciators, engines, guidance, keyPanel, label, navigation, primary, selectors, type Readings } from "./instruments";
 
 // Metres relative to the captain's eye. The first officer sits 1.2 m
-// to the right. Repeated pieces are batched by shape into two draw calls.
+// to the right. Repeated pieces are batched by shape into two draw calls;
+// the screens and the thrust levers move with the flight: `show` repaints
+// them from the latest readings.
 export function interior(data: Readings) {
   const cabin = new Scene();
   const day = new DirectionalLight(0xfff0d9, 2.1);
@@ -18,6 +20,7 @@ export function interior(data: Readings) {
   const surfaces = new MeshStandardMaterial({ roughness: 0.72 });
   const pieces = new Map<BufferGeometry, Object3D[]>();
   const panels: Mesh<PlaneGeometry, MeshBasicMaterial>[] = [];
+  const live: { pen: CanvasRenderingContext2D; map: CanvasTexture; paint: typeof primary }[] = [];
 
   function part(parent: Object3D, geo: BufferGeometry, color: number, x: number, y: number, z: number, w: number, h: number, depth: number) {
     const o = new Object3D();
@@ -37,7 +40,7 @@ export function interior(data: Readings) {
     part(p, round, color, x, y, z + r * 0.63, r, r, r).rotation.x = Math.PI / 2;
     box(p, black, x, y + r * 0.57, z + r * 1.15, r * 0.16, r * 0.7, 0.002);
   }
-  function screen(p: Object3D, x: number, y: number, z: number, w: number, h: number, paint: typeof primary) {
+  function screen(p: Object3D, x: number, y: number, z: number, w: number, h: number, paint: typeof primary, moving = true) {
     const canvas = document.createElement("canvas");
     canvas.width = w === h ? 512 : 1024;
     canvas.height = w === h ? 512 : 192;
@@ -46,6 +49,7 @@ export function interior(data: Readings) {
     c.fillRect(0, 0, canvas.width, canvas.height);
     paint(c, data);
     const map = new CanvasTexture(canvas);
+    if (moving) live.push({ pen: c, map, paint });
     map.colorSpace = SRGBColorSpace;
     map.anisotropy = 4;
     const face = new Mesh(new PlaneGeometry(w, h), new MeshBasicMaterial({ map }));
@@ -125,12 +129,12 @@ export function interior(data: Readings) {
   for (let i = 0; i < 4; i++) knob(shell, 0.36 + i * 0.16, -0.238, -0.72, 0.021);
   for (const sign of [-1, 1]) {
     const x = 0.6 + sign * 0.589;
-    screen(shell, x, -0.212, -0.725, 0.355, 0.12, selectors);
+    screen(shell, x, -0.212, -0.725, 0.355, 0.12, selectors, false);
     for (let i = -1; i <= 1; i++) knob(shell, x + i * 0.11, -0.243, -0.721, 0.023, i ? silver : edge);
 
     const warn = 0.6 + sign * 0.965;
     box(shell, black, warn, -0.21, -0.732, 0.113, 0.113, 0.024);
-    screen(shell, warn, -0.21, -0.719, 0.106, 0.106, annunciators);
+    screen(shell, warn, -0.21, -0.719, 0.106, 0.106, annunciators, false);
   }
 
   // Centre pedestal and overhead switch banks.
@@ -172,14 +176,25 @@ export function interior(data: Readings) {
       box(console, silver, x, 0.108 * Math.sin(angle), 0.024 + 0.108 * Math.cos(angle), 0.017, 0.024, 0.003).rotation.x = -angle;
     }
   }
+  // The thrust levers move, so they stay out of the batches.
+  const levers: Group[] = [];
+  const leverPaint = new MeshStandardMaterial({ roughness: 0.72, color: silver });
+  const gripPaint = new MeshStandardMaterial({ roughness: 0.72, color: black });
   for (const x of [-0.033, 0.033]) {
     box(console, black, x, 0, 0.009, 0.022, 0.38, 0.018);
     const lever = new Group();
     lever.position.set(x, 0, 0.02);
-    lever.rotation.x = (0.5 - data.thrust) * 1.6;
+    lever.rotation.x = leverAngle(data.thrust);
     console.add(lever);
-    box(lever, silver, 0, 0, 0.077, 0.018, 0.043, 0.15);
-    part(lever, round, black, 0, 0, 0.16, 0.034, 0.063, 0.034).rotation.z = Math.PI / 2;
+    const arm = new Mesh(cube, leverPaint);
+    arm.position.set(0, 0, 0.077);
+    arm.scale.set(0.018, 0.043, 0.15);
+    const grip = new Mesh(round, gripPaint);
+    grip.position.set(0, 0, 0.16);
+    grip.scale.set(0.034, 0.063, 0.034);
+    grip.rotation.z = Math.PI / 2;
+    lever.add(arm, grip);
+    levers.push(lever);
   }
 
   shell.updateMatrixWorld(true);
@@ -194,10 +209,22 @@ export function interior(data: Readings) {
   }
   return {
     cabin,
+    // Repaint the moving screens and set the levers from new readings.
+    show(now: Readings) {
+      for (const { pen, map, paint } of live) {
+        pen.fillStyle = "#050b11";
+        pen.fillRect(0, 0, pen.canvas.width, pen.canvas.height);
+        paint(pen, now);
+        map.needsUpdate = true;
+      }
+      for (const lever of levers) lever.rotation.x = leverAngle(now.thrust);
+    },
     dispose() {
       cube.dispose();
       round.dispose();
       surfaces.dispose();
+      leverPaint.dispose();
+      gripPaint.dispose();
       for (const m of panels) {
         m.geometry.dispose();
         m.material.map?.dispose();
@@ -207,3 +234,6 @@ export function interior(data: Readings) {
     },
   };
 }
+
+// The lever's tilt on the pedestal: IDLE back, TOGA forward, reverse further back.
+export const leverAngle = (thrust: number) => (0.5 - thrust) * 1.6;

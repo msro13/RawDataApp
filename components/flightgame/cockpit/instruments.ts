@@ -3,8 +3,9 @@ import type { FcuView } from "../fcu/display";
 import type { NdData } from "../nd/GameNavDisplay";
 import type { PanelData } from "../Ecam";
 
-// A snapshot while looking around. Only values shown in the 3D view
-// cross the native web view bridge.
+// What the 3D cockpit shows. Only values shown in the 3D view cross the
+// native web view bridge: the pose, altitude and V/S about 30 times a
+// second, the rest (Gauges) when it changes (feed.ts).
 export type Readings = {
   pose: OutsidePose;
   altFt: number;
@@ -16,6 +17,8 @@ export type Readings = {
   lateral: string;
   vertical: string;
 };
+
+export type Gauges = Omit<Readings, "pose" | "altFt" | "vsFpm">;
 
 type Pen = CanvasRenderingContext2D;
 const white = "#e9f8ff", green = "#47ff9a", cyan = "#45ddff", amber = "#ffb556", yellow = "#ffe652";
