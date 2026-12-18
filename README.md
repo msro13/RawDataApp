@@ -149,7 +149,9 @@ Every flight (Challenge, Career, Daily, customised approach, drill) uses the sam
 `components/flightgame/replay`, `sim/game/replay.ts`
 
 - After any touchdown (Challenge, approaches, drills), **Replay** plays the landing from the threshold to the report as a film: the camera starts low behind the aircraft, comes abeam for the flare and touchdown, then moves ahead for the nose coming down, the spoilers and the reversers.
-- Drag a finger to swing the camera round the aircraft; double-tap to return to the film's shot.
+- Drag to orbit the aircraft and double-tap to reset the camera. **Technical** shows height, speed and vertical speed. **Cinematic** hides the figures.
+- Pause, restart or scrub to inspect a frame. The clock reads seconds from touchdown. The landing icon pauses at contact, marked on the slider. Playback slows to 40% for the second before and after contact.
+- Open **Replay options** to reset the camera, compare a saved personal best, make and share a clip on supported devices or invite a pilot when available.
 - The aircraft is a 3D A321-style model in the app's own livery, standing on the flight model's wheels, with moving flaps, spoilers, reverser doors and gear legs.
 
 ### Career
