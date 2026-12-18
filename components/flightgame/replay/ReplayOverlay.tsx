@@ -73,28 +73,32 @@ export default function ReplayOverlay({ track, ghost, score, invite, weather, in
   }, [onClose]);
 
   const result = score === undefined ? "Touchdown" : score + "/100" + (invite ? " · " + invite.target.g.toFixed(2) + " g" : "");
+  const makeOrShareClip = () => {
+    if (clip) {
+      shareClip(clip.base64, clip.mime).catch(() => setNotice("Could not share clip. Try again."));
+    } else {
+      setBusy(true);
+      view.current?.record(technical);
+    }
+  };
   const actions: Options["actions"] = [
     { label: "Reset camera", icon: "viewfinder", run: () => view.current?.centre() },
+    ...(ghost ? [{
+      label: compare ? "Hide personal best" : "Show personal best",
+      icon: "airplane",
+      run: () => { view.current?.compare(!compare); setCompare(!compare); },
+    }] as const : []),
+    ...(supported ? [{
+      label: clip ? "Share clip" : "Make clip",
+      icon: clip ? "square.and.arrow.up" : "video",
+      run: makeOrShareClip,
+    }] as const : []),
+    ...(invite ? [{
+      label: "Invite a pilot",
+      icon: "person.badge.plus",
+      run: () => { void shareMessage(shareText(invite)).then(setNotice); },
+    }] as const : []),
   ];
-  if (ghost) actions.push({
-    label: compare ? "Hide personal best" : "Show personal best", icon: "airplane",
-    run: () => { view.current?.compare(!compare); setCompare(!compare); },
-  });
-  if (supported) actions.push({
-    label: clip ? "Share clip" : "Make clip", icon: clip ? "square.and.arrow.up" : "video",
-    run: () => {
-      if (clip) {
-        shareClip(clip.base64, clip.mime).catch(() => setNotice("Could not share clip. Try again."));
-      } else {
-        setBusy(true);
-        view.current?.record(technical);
-      }
-    },
-  });
-  if (invite) actions.push({
-    label: "Invite a pilot", icon: "person.badge.plus",
-    run: () => { void shareMessage(shareText(invite)).then(setNotice); },
-  });
 
   const { width, height } = useWindowDimensions();
   const short = height < 500 && width - insets.left - insets.right >= 540;
