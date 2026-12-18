@@ -122,6 +122,7 @@ A sheet of black glass over a night approach photo, dragged between three height
 
 Every flight (Challenge, Career, Daily, customised approach, drill) uses the same cockpit, laid out for the device in hand.
 
+- **3D cockpit.** Tap **3D** at the top left during flight to pause and explore the interior from the captain’s seat. Drag to turn your head and pinch to zoom (mouse wheel on desktop). The simplified instruments show a snapshot of the flight. Tap **Resume flight** to return to the working controls.
 - **Windshield.** A 3D airport round the runway: terminal and piers with jet bridges, parked airliners in made-up liveries, approach and runway lights, PAPI, ILS aerials, towns, roads, woods, a lake and a river, hills kept clear of every approach, and a windsock showing the actual wind. Weather from the setup: cloud base, fog, turbulence. Every touchdown jolts the eye height, harder the firmer the landing. On iOS it is rendered natively with Unity on Metal; elsewhere with Three.js (WebGPU, or WebGL 2 where WebGPU is not available).
 - **PFD.** Speed, altitude and heading scales, attitude, flight path vector ("bird") and flight path director, vertical speed, localizer and glideslope deviation from simulated receivers, radio altitude, the minimum, and an FMA driven by the autoflight (thrust, vertical and lateral modes, landing capability, AP/FD/A/THR).
 - **ND.** ARC, ROSE NAV and ROSE LS, from 2.5 NM, a swipe away from the PFD (side by side on wider screens), with its EFIS knobs. Traffic and windshear show here during the drills.
