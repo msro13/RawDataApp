@@ -77,6 +77,9 @@ import GameNavDisplay, {
   type NdMode,
 } from "@/components/flightgame/nd/GameNavDisplay";
 import { ndRoute, toWaypoint, type NdRoute } from "@/components/flightgame/nd/route";
+import CockpitCanvas from "./cockpit/CockpitCanvas";
+import type { Readings } from "./cockpit/instruments";
+import { poseOf } from "./outside/livePose";
 import OutsideView from "@/components/flightgame/outside/OutsideView";
 import { SHOULDER, sillDepth, sillFall, type Sill } from "@/components/flightgame/outside/sill";
 import SwipeHint, { Notice } from "@/components/flightgame/SwipeHint";
@@ -915,9 +918,10 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   const frameCountRef = useRef(0);
   const soundCountRef = useRef(0);
   const [muted, setMuted] = useState(false);
-  // While reset or close asks in a native alert: the simulation stops, and
-  // its sound with it.
-  const [paused, setPaused] = useState(false);
+  // Hold the aircraft and mute its sound during inspection and native alerts.
+  const [inspection, setInspection] = useState<Readings | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const paused = confirming || inspection !== null;
   const { update: updateSound, say: sayFailure, reset: resetSound, beep, crowd, hushCrowd } = useGameSound(AIRCRAFT, muted || paused, autoflight.ctx.ils, conditions.rain);
   // Once a report or a debrief has stopped the flight: no sound updates
   // from the steps the loop still runs before it stops (they started the
@@ -1380,7 +1384,10 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   }, [flying, resetSound]);
 
   useEffect(() => {
-    const sub = BackHandler.addEventListener("hardwareBackPress", () => true);
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      setInspection(null);
+      return true;
+    });
     return () => sub.remove();
   }, []);
 
@@ -1569,22 +1576,22 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
         return;
       }
       const a = ALERT[what];
-      setPaused(true);
+      setConfirming(true);
       Alert.alert(
         a.title,
         undefined,
         [
-          { text: "Cancel", style: "cancel", onPress: () => setPaused(false) },
+          { text: "Cancel", style: "cancel", onPress: () => setConfirming(false) },
           {
             text: a.confirm,
             style: "destructive",
             onPress: () => {
-              setPaused(false);
+              setConfirming(false);
               act();
             },
           },
         ],
-        { cancelable: true, onDismiss: () => setPaused(false) }
+        { cancelable: true, onDismiss: () => setConfirming(false) }
       );
     },
     [asking]
@@ -1798,9 +1805,6 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
     [btn, muted, onResetPress, onClosePress, onToggleSound, asking]
   );
   const dots = pair ? null : <PageDots page={display} onPick={onPickPage} hit={btn} />;
-  // The dots at the screen's centre, between two sides of equal width: the
-  // left one empty (the runway and the wind were there until 18 Nov 2026,
-  // when the user crossed them out on a screenshot).
   // The FCU on the glareshield: whole in portrait, centred under the
   // windshield's edge; in landscape its halves either side of the PFD.
   const fcuShown = fcuView(hud.af, presets, hud.t);
@@ -1929,9 +1933,27 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
         </Pressable>
       </GlareshieldStrip>
     ) : null;
+  const inspect = () => {
+    const v = live.get();
+    const { gsKt, tasKt, dmeNm, to } = hud.nd;
+    const { n1Pct, gearPos, conf } = hud.panel;
+    setInspection({
+      pose: poseOf(v), altFt: v.altFt, vsFpm: v.vsFpm, fcu: fcuShown,
+      nd: { gsKt, tasKt, dmeNm, to }, panel: { n1Pct, gearPos, conf },
+      thrust: hud.pfd.thrustLever, lateral: hud.af.lateral ?? "", vertical: hud.af.vertical ?? "",
+    });
+  };
   const bar = (
     <View style={[styles.bar, { height: barH }]}>
-      <View style={styles.barSide} />
+      <View style={styles.barSide}>
+        {flying && !zoom && (
+          <Pressable onPress={inspect} hitSlop={8} accessibilityRole="button" accessibilityLabel="Pause and explore 3D cockpit">
+            <BarCapsule height={btn} style={{ paddingHorizontal: 12 }}>
+              <Text style={styles.inspectText}>3D</Text>
+            </BarCapsule>
+          </Pressable>
+        )}
+      </View>
       {dots && <BarCapsule height={btn}>{dots}</BarCapsule>}
       <View style={[styles.barSide, styles.barEnd]}>{buttons}</View>
     </View>
@@ -2164,8 +2186,8 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
       : viewCanvasH;
   const view = (
     <View pointerEvents="none" style={[styles.view, { height: windshieldH }]}>
-      {/* Away while the replay draws the same airport over it: one at a time on the GPU. */}
-      {!replaying && (
+      {/* Away while the replay or 3D cockpit draws the airport: one at a time on the GPU. */}
+      {!replaying && !inspection && (
         <OutsideView
           width={viewW}
           height={windshieldH}
@@ -2569,6 +2591,19 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
           />
         )}
         {!landing && debriefShown && <DebriefOverlay extra={<>{extra}{result && !round?.invite && <ShareResult invite={result} reply={false} />}</>} debrief={debriefShown} onReplay={replay ? onReplay : undefined} onAgain={onReset} onExit={onClose} />}
+        {inspection && (
+          <View style={styles.inspection} accessibilityViewIsModal>
+            <CockpitCanvas bottom={insets.bottom} readings={inspection} weather={windshieldWeather} dom={{ scrollEnabled: false, style: styles.fill }} />
+            <View pointerEvents="box-none" style={[styles.inspectBar, { top: insets.top + 8, left: insets.left + 12, right: insets.right + 12 }]}>
+              <BarCapsule height={36} style={{ paddingHorizontal: 14 }}>
+                <Text style={styles.inspectText}>Paused</Text>
+              </BarCapsule>
+              <Pressable accessibilityRole="button" accessibilityLabel="Resume flight" onPress={() => setInspection(null)} style={styles.resume}>
+                <Text style={{ color: INK.onButton, fontWeight: "700" }}>Resume flight</Text>
+              </Pressable>
+            </View>
+          </View>
+        )}
         {replaying && replay && <ReplayOverlay ghost={ghost} invite={result} score={report?.report.score ?? debriefShown?.landing?.score} track={replay} weather={windshieldWeather} insets={insets} onClose={onReplayDone} />}
       </View>
     </View>
@@ -2576,6 +2611,10 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
 }
 
 const styles = StyleSheet.create({
+  inspection: { ...StyleSheet.absoluteFill, backgroundColor: INK.bg },
+  inspectBar: { position: "absolute", flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  inspectText: { color: INK.text, fontSize: 13, fontWeight: "600" },
+  resume: { backgroundColor: INK.button, paddingHorizontal: 18, paddingVertical: 12, borderRadius: 24 },
   safe: {
     flex: 1,
     backgroundColor: COLORS.black,

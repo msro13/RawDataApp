@@ -30,6 +30,7 @@ import {
   type Material,
   type Node,
   type Object3D,
+  type PerspectiveCamera,
   type Texture,
 } from "three/webgpu";
 import {
@@ -63,10 +64,10 @@ import { OUTSIDE as C } from "@/components/flightgame/theme";
 import { type RunwayILS } from "@/sim/world/ils";
 import { GAME_ILS, GAME_RUNWAY_ENDS } from "@/sim/world/runways";
 
-import { cloudOf, FT, H_FOV_DEG, papiLights, RWY_HALF, RWY_LEN, type OutsidePose, type OutsideWeather } from "../scene";
+import { cloudOf, eyeHeightM, FT, H_FOV_DEG, papiLights, RWY_HALF, RWY_LEN, type OutsidePose, type OutsideWeather } from "../scene";
 import { skyFor } from "../sky";
 import { buildAirport, LAYER, taxiwayLights } from "./airport";
-import { newCamera, onRunway, placeCamera } from "./camera";
+import { newCamera, onRunway, placeCamera, toFrame } from "./camera";
 import { LightPoints, lightUniforms } from "./lights";
 import { hillsGeometry, RADAR_TURN_MS, type Windsock } from "./surroundings";
 import { flat, layer, rect } from "./shapes";
@@ -401,6 +402,27 @@ export class Windshield3D {
     if (!this.ok) return;
     placeCamera(this.camera, this.w, this.h, nose, pose, this.ils);
     this.draw(pose, this.w / 2 / Math.tan((H_FOV_DEG / 2) * D2R));
+  }
+
+  // The interior and the scenery share a lens. Keep the cabin in its
+  // own metre-scale frame, clear of the airport's fog and depth buffer.
+  renderCockpit(pose: OutsidePose, cabin: Scene, head: PerspectiveCamera) {
+    if (!this.ok) return;
+    const cam = this.camera;
+    toFrame(pose.northM, pose.eastM, eyeHeightM(pose), this.ils, cam.position);
+    cam.rotation.set(pose.pitchDeg * D2R, -pose.headingDeg * D2R, -pose.bankDeg * D2R, "YXZ");
+    cam.quaternion.multiply(head.quaternion);
+    cam.fov = head.fov;
+    cam.aspect = head.aspect;
+    cam.updateProjectionMatrix();
+    cam.updateMatrixWorld(true);
+    this.draw(pose, this.h / 2 / Math.tan(cam.fov * D2R / 2));
+    this.renderer.autoClearColor = false;
+    try {
+      this.renderer.render(cabin, head);
+    } finally {
+      this.renderer.autoClearColor = true;
+    }
   }
 
   // Something more in the world (the replay's aircraft, Replay3D.ts), in

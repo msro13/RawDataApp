@@ -11,7 +11,7 @@ import { dailyConditions } from "@/components/flightgame/landing/games";
 import { Segmented } from "@/components/tester/Choice";
 import { weekOf, weeklyEvent } from "@/sim/game/events";
 import { utcDay } from "@/sim/game/daily";
-import { bestRanked, formatG, ordinal, reviewMark, reviewNotes, standingOf, type RankingEntry } from "@/components/ranking/ranking";
+import { bestRanked, formatG, ordinal, reviewMark, reviewNotes, standingOf, underInvestigation, type RankingEntry } from "@/components/ranking/ranking";
 import { standingStore } from "@/components/ranking/standing";
 import { syncRanking, useSyncError } from "@/components/ranking/sync";
 import { Card, Row, SectionLabel } from "@/components/tester/Cards";
