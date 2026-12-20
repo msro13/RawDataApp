@@ -1,3 +1,4 @@
+import { missingFiles } from "./framework.mjs";
 // Fetches the UnityFramework that the "Unity windshield" workflow built for
 // this checkout's unity/ folder (the release unity-<HEAD's unity/ tree hash,
 // 12 characters>, .github/workflows/unity-windshield.yml) into
@@ -47,7 +48,7 @@ function wantedTag() {
 }
 
 const tag = wantedTag();
-if (existsSync(framework) && existsSync(stamp) && readFileSync(stamp, "utf8").trim() === tag) {
+if (!missingFiles(framework).length && existsSync(stamp) && readFileSync(stamp, "utf8").trim() === tag) {
   console.log(`unity:fetch: unity/builds/ios already holds ${tag}.`);
   process.exit(0);
 }
@@ -82,8 +83,7 @@ rmSync(stamp, { force: true });
 mkdirSync(out, { recursive: true });
 execFileSync("unzip", ["-q", "-o", zip, "-d", out], { cwd: root, stdio: "inherit" });
 rmSync(zip, { force: true });
-if (!existsSync(path.join(framework, "Headers/NativeCallProxy.h"))) {
-  fail("the zip did not hold UnityFramework.framework with its NativeCallProxy.h.");
-}
+const missing = missingFiles(framework);
+if (missing.length) fail(`incomplete UnityFramework.framework, missing ${missing.join(", ")}.`);
 writeFileSync(stamp, `${tag}\n`);
 console.log(`unity:fetch: unity/builds/ios/UnityFramework.framework is ${tag}.`);
