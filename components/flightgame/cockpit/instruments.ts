@@ -14,6 +14,9 @@ export type Readings = {
   nd: Pick<NdData, "gsKt" | "tasKt" | "dmeNm" | "to">;
   panel: Pick<PanelData, "n1Pct" | "gearPos" | "conf">;
   thrust: number;
+  flaps: number;
+  speedbrake: number;
+  gearDown: boolean;
   lateral: string;
   vertical: string;
 };

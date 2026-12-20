@@ -16,6 +16,7 @@ import { gaugesKey } from "./feed";
 import type { Gauges } from "./instruments";
 
 type Props = {
+  a350: boolean;
   live: PfdLiveValue;
   gauges: Gauges;
   weather: OutsideWeather;
@@ -27,7 +28,7 @@ const read = (live: PfdLiveValue) => {
   return { pose: poseOf(v), altFt: Math.round(v.altFt), vsFpm: Math.round(v.vsFpm / 10) * 10, t: performance.now() };
 };
 
-export default function CockpitView({ live, gauges, weather, bottom }: Props) {
+export default function CockpitView({ a350, live, gauges, weather, bottom }: Props) {
   const [sent, setSent] = useState(() => read(live));
   useEffect(() => {
     let raf = 0;
@@ -47,6 +48,7 @@ export default function CockpitView({ live, gauges, weather, bottom }: Props) {
   if (gaugesKey(held) !== gaugesKey(gauges)) setHeld(gauges);
   return (
     <CockpitCanvas
+      a350={a350}
       pose={sent.pose}
       poseT={sent.t}
       altFt={sent.altFt}
