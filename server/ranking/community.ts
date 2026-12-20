@@ -1,3 +1,4 @@
+import { replayAction } from "./replays";
 import { AuthError, clerkUserOf } from "../auth/clerk";
 import { ensureAccount, type AuthConfig } from "../auth/handlers";
 import type { Db } from "../db";
@@ -23,13 +24,14 @@ async function handle(request: Request, db: Db, cfg: AuthConfig, action: string)
   const week = weekOf(now);
   const url = new URL(request.url);
   const post = request.method === "POST";
-  if (post !== ["create", "join", "leave", "rotate", "set", "submit"].includes(action) || (!post && request.method !== "GET"))
+  if (post !== ["create", "join", "leave", "rotate", "set", "submit", "saveReplay", "deleteReplay", "visibility"].includes(action) || (!post && request.method !== "GET"))
     return failure(405, "method", "Unsupported method");
-  const data = post ? await readJson(request) : Object.fromEntries(url.searchParams);
+  const data = post ? await readJson(request, action === "saveReplay" ? 350000 : undefined) : Object.fromEntries(url.searchParams);
   const board = text(data.board, "board", 32) ?? "public";
   const isPublic = board === "public";
-  const anonymous = action === "board" && isPublic && !request.headers.has("authorization");
+  const anonymous = (action === "replay" || (action === "board" && isPublic)) && !request.headers.has("authorization");
   const id = anonymous ? null : (await ensureAccount(db, cfg, await clerkUserOf(request, cfg, now))).id;
+  if (["library", "replay", "saveReplay", "deleteReplay", "visibility"].includes(action)) return replayAction(db, id, action, data, now);
   if (action === "crews") {
     const crews = await db.all(`SELECT c.id, c.title, c.owner = ? AS owner, CASE WHEN c.owner = ? THEN c.code END AS code,
       (SELECT COUNT(*) FROM crew_members WHERE crew=c.id) AS members FROM crews c

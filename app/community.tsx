@@ -3,7 +3,7 @@ import { Alert, Linking, Platform, StyleSheet, Text, TextInput, View } from "rea
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useAccount } from "@/components/account/useAccount";
 import { community, type Crew, type WeeklyBoard } from "@/components/community/api";
-import { decodeInvite, describe, webOrigin, weeklyScenario } from "@/components/community/invite";
+import { crewInviteText, decodeInvite, describe, weeklyScenario } from "@/components/community/invite";
 import { shareMessage } from "@/components/community/share";
 import { HOME, LIGHT } from "@/components/flightgame/theme";
 import Sheet from "@/components/tester/Sheet";
@@ -19,7 +19,7 @@ export default function Community() {
 
 function Boards() {
   const router = useRouter();
-  const { join } = useLocalSearchParams<{ join?: string }>();
+  const { join, friends, flight: incoming } = useLocalSearchParams<{ join?: string; friends?: string; flight?: string }>();
   const account = useAccount();
   const [crews, setCrews] = useState<Crew[]>([]);
   const [id, setId] = useState("public");
@@ -27,7 +27,7 @@ function Boards() {
   const [board, setBoard] = useState<WeeklyBoard | null>(null);
   const [title, setTitle] = useState("");
   const [code, setCode] = useState(typeof join === "string" && /^[a-f0-9]{12}$/.test(join) ? join : "");
-  const [link, setLink] = useState("");
+  const [link, setLink] = useState(!join && decodeInvite(incoming) ? incoming! : "");
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
   const [refresh, setRefresh] = useState(0);
@@ -67,7 +67,9 @@ function Boards() {
     setBusy(true);
     try {
       const answer = await community<{ id?: string }>(action, await token.current(), { board: id, ...fields });
-      setTitle(""); setCode(""); setLink("");
+      setTitle("");
+      setCode("");
+      if (action === "set") setLink("");
       select(answer.id ?? (action === "leave" ? "public" : id), action === "set");
     } catch (e) { setStatus((e as Error).message); }
     finally { setBusy(false); }
@@ -82,9 +84,63 @@ function Boards() {
   const me = board?.places.find(p => p.me);
   const captain = board?.captain;
   const leave = crew?.owner ? "Delete crew" : "Leave crew";
-  const crewLink = webOrigin + "/community?join=";
+  const guestMatch = code && join && decodeInvite(incoming);
+  const pending = decodeInvite(link);
+  const crewFlight = decodeInvite(board?.challenge) ? board?.challenge : null;
+  const groups = <>
+    {guestMatch && !crew && <Card style={[styles.hero, gradient(LIGHT.sunset)]}>
+      <Text style={styles.title}>Beat {guestMatch.target.score}/100</Text>
+      <Text style={styles.detail}>{describe(guestMatch)} · Fly first, join the crew later. No sign-in needed.</Text>
+      <PillButton title="Fly now" onPress={() => router.push({ pathname: "/flightgame/play", params: { mode: "match", flight: incoming } })} />
+    </Card>}
+    <SectionLabel>Friends · Private crews</SectionLabel>
+    <Text style={styles.detail}>{signedIn || account.available
+      ? "Start a crew and invite colleagues. Everyone in your crews can see replays you mark Friends."
+      : "For a group challenge, share your landing link in a group chat. Everyone can fly it in their browser."}</Text>
+    {!account.available && !guestMatch && <PillButton small title="Fly a landing to share"
+      onPress={() => router.push({ pathname: "/flightgame/play", params: { mode: "landing" } })} />}
+    {!signedIn ? <Card>
+      <Row first icon="groups" title="Fly with your crew" detail="Sign in on iPhone or iPad to join a crew or post scores."
+        onPress={account.available ? () => router.push("/account") : undefined} />
+      {!!code && <Row icon="link" title={"Code · " + code} detail="Open in Runway 35 or enter the code under Ranking → Community."
+        onPress={Platform.OS === "web" ? () => void Linking.openURL("flighttrain://community?join=" + code).catch(() => setStatus("Enter the crew code in the app.")) : undefined} />}
+    </Card> : <>
+      {join && code === join && <PillButton title="Join this crew" disabled={busy || code.length !== 12} onPress={() => void change("join", { code })} />}
+      {!crew && crews.length > 0 && <Card>{crews.map((c, i) => <Row key={c.id} first={!i} icon="groups" title={c.title}
+        detail={c.members + (c.members === 1 ? " member" : " members")} onPress={() => select(c.id)} />)}</Card>}
+      {crew && <Card style={styles.hero}>
+        <Text style={styles.kicker}>{crew.title}</Text>
+        {crew.code && <>
+          <Text selectable style={styles.title}>{crew.code}</Text>
+          <PillButton small title={crewFlight ? "Share crew invite + challenge" : "Invite colleagues"} disabled={!board}
+            onPress={async () => setStatus(await shareMessage(crewInviteText(crew.title, crew.code!, crewFlight)))} />
+          <PillButton small dark disabled={busy} title="Replace invitation code" onPress={() => Alert.alert("Replace code?", "Old invitations will stop working.", [
+            { text: "Cancel" }, { text: "Replace", onPress: () => void change("rotate") }])} />
+        </>}
+        {board?.challenge ?
+          <PillButton small title={custom ? "View weekly event" : "View crew challenge"} onPress={() => select(id, !custom)} /> :
+          <>
+            <Text style={styles.detail}>{pending ? "Set your " + pending.target.score + "/100 landing as this week’s crew challenge?" : "Any member can set one extra challenge each week. Paste the link from a landing report."}</Text>
+            {pending ? <PillButton small dark title="Choose another landing" onPress={() => setLink("")} /> : <TextInput accessibilityLabel="Playable challenge link" style={styles.input} autoCapitalize="none" placeholder="Challenge link" placeholderTextColor={HOME.text2} value={link} onChangeText={setLink} />}
+            <PillButton small title="Set crew challenge" disabled={busy || !link} onPress={() => void change("set", { flight: link.trim().split("flight=").pop()! })} />
+          </>}
+        <PillButton small dark title={leave} disabled={busy} onPress={() => Alert.alert(leave + "?", crew.owner ? "The crew and its results will be removed for everyone." : "Your crew scores and any challenge you set will be removed.", [
+          { text: "Cancel" }, { text: leave, style: "destructive", onPress: () => void change("leave") }])} />
+      </Card>}
+      {!crew && <View style={styles.fields}>
+        {!(join && code === join) && <>
+          <TextInput style={styles.input} accessibilityLabel="Invitation code" value={code} autoCapitalize="none" autoCorrect={false} placeholder="Invitation code" placeholderTextColor={HOME.text2} onChangeText={setCode} maxLength={12} />
+          <PillButton small dark title="Join crew" disabled={busy || code.length !== 12} onPress={() => void change("join", { code })} />
+        </>}
+        <TextInput style={styles.input} accessibilityLabel="New crew name" value={title} placeholder="Crew name (optional)" placeholderTextColor={HOME.text2} onChangeText={setTitle} maxLength={40} />
+        <PillButton small dark title="Create a crew" disabled={busy} onPress={() => void change("create", { title: title.trim() || "My crew" })} />
+      </View>}
+    </>}
+  </>;
+  const groupsFirst = !custom && !!(join || friends || crew);
   return <Sheet modal title="Community" onClose={() => router.canGoBack() ? router.back() : router.replace("/")}>
-    {id !== "public" && <PillButton small dark title="Back to public board" onPress={() => select("public")} />}
+    {id !== "public" && <PillButton small dark title="All crews and public board" onPress={() => select("public")} />}
+    {groupsFirst && groups}
     <Card style={[styles.hero, gradient(LIGHT.sunset)]}>
       <Text style={styles.kicker}>{crew?.title ?? "Weekly event"} · {week} UTC</Text>
       <Text style={styles.title}>{custom ? "Crew challenge" : e.title}</Text>
@@ -106,39 +162,7 @@ function Boards() {
       {board.badges.length > 0 && <Card>{board.badges.map((w, i) => <Row key={w} first={!i} icon="emoji-events" tint={HOME.gold}
         title={weeklyEvent(w).title + " · Winner"} detail={"Week of " + w} />)}</Card>}
     </>}
-    <SectionLabel>Private crews</SectionLabel>
-    {!signedIn ? <Card>
-      <Row first icon="groups" title="Fly with your crew" detail="Sign in on iPhone or iPad to join a crew or post scores."
-        onPress={account.available ? () => router.push("/account") : undefined} />
-      {!!code && <Row icon="link" title={"Code · " + code} detail="Open in Runway 35 or enter the code under Ranking → Community."
-        onPress={Platform.OS === "web" ? () => void Linking.openURL("flighttrain://community?join=" + code).catch(() => setStatus("Enter the crew code in the app.")) : undefined} />}
-    </Card> : <>
-      {crews.length > 0 && <Card>{crews.map((c, i) => <Row key={c.id} first={!i} icon="groups" title={c.title}
-        detail={c.members + (c.members === 1 ? " member" : " members")} onPress={() => select(c.id)} />)}</Card>}
-      {crew && <Card style={styles.hero}>
-        {crew.code && <>
-          <Text selectable style={styles.title}>{crew.code}</Text>
-          <PillButton small dark title="Invite colleagues" onPress={async () => setStatus(await shareMessage("Join " + crew.title + " on Runway 35 · " + crew.code + "\n" + crewLink + crew.code))} />
-          <PillButton small dark disabled={busy} title="Replace invitation code" onPress={() => Alert.alert("Replace code?", "Old invitations will stop working.", [
-            { text: "Cancel" }, { text: "Replace", onPress: () => void change("rotate") }])} />
-        </>}
-        {board?.challenge ?
-          <PillButton small title={custom ? "View weekly event" : "View crew challenge"} onPress={() => select(id, !custom)} /> :
-          <>
-            <Text style={styles.detail}>Any member can set one extra challenge each week. Paste the link from a landing report.</Text>
-            <TextInput accessibilityLabel="Playable challenge link" style={styles.input} autoCapitalize="none" placeholder="Challenge link" placeholderTextColor={HOME.text2} value={link} onChangeText={setLink} />
-            <PillButton small title="Set crew challenge" disabled={busy || !link} onPress={() => void change("set", { flight: link.trim().split("flight=").pop()! })} />
-          </>}
-        <PillButton small dark title={leave} disabled={busy} onPress={() => Alert.alert(leave + "?", crew.owner ? "The crew and its results will be removed for everyone." : "Your crew scores and any challenge you set will be removed.", [
-          { text: "Cancel" }, { text: leave, style: "destructive", onPress: () => void change("leave") }])} />
-      </Card>}
-      <View style={styles.fields}>
-        <TextInput style={styles.input} accessibilityLabel="Invitation code" value={code} autoCapitalize="none" autoCorrect={false} placeholder="Invitation code" placeholderTextColor={HOME.text2} onChangeText={setCode} maxLength={12} />
-        <PillButton small dark title="Join crew" disabled={busy || code.length !== 12} onPress={() => void change("join", { code })} />
-        <TextInput style={styles.input} accessibilityLabel="New crew name" value={title} placeholder="Crew name" placeholderTextColor={HOME.text2} onChangeText={setTitle} maxLength={40} />
-        <PillButton small dark title="Create a crew" disabled={busy || !title.trim()} onPress={() => void change("create", { title })} />
-      </View>
-    </>}
+    {!groupsFirst && groups}
   </Sheet>;
 }
 const styles = StyleSheet.create({

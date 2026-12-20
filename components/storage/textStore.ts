@@ -15,12 +15,13 @@ export function readText(name: string): string | null {
   }
 }
 
+// User-initiated saves need confirmation that the write finished.
+export async function persistText(name: string, text: string): Promise<void> {
+  const file = new File(Paths.document, name);
+  if (!file.exists) file.create();
+  await file.write(text);
+}
+
 export function writeText(name: string, text: string): void {
-  try {
-    const file = new File(Paths.document, name);
-    if (!file.exists) file.create();
-    Promise.resolve(file.write(text)).catch(() => {});
-  } catch {
-    // Not saved: the app starts from the defaults next time.
-  }
+  void persistText(name, text).catch(() => {});
 }

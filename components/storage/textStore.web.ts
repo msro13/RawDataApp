@@ -11,10 +11,10 @@ export function readText(name: string): string | null {
   }
 }
 
+export async function persistText(name: string, text: string): Promise<void> {
+  localStorage.setItem(PREFIX + name, text);
+}
+
 export function writeText(name: string, text: string): void {
-  try {
-    if (typeof localStorage !== "undefined") localStorage.setItem(PREFIX + name, text);
-  } catch {
-    // Not saved.
-  }
+  void persistText(name, text).catch(() => {});
 }

@@ -674,7 +674,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   // Its flow (sim/game/challengeFlow.ts, 13 Dec 2026): How to land, the
   // countdown, the flight, the touchdown's stamp, the report. Kept in a ref
   // for the loop too; `send` redraws only on a change.
-  const [flow, setFlow] = useState<ChallengeFlow>(() => flowInit(landing && howToLandDue()));
+  const [flow, setFlow] = useState<ChallengeFlow>(() => flowInit(landing && !round?.briefed && howToLandDue()));
   const flowRef = useRef(flow);
   const send = useCallback((e: FlowEvent) => {
     const next = flowStep(flowRef.current, e);
@@ -1541,7 +1541,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   const extra = (report || debrief) && <>
     {round?.invite && <Comparison target={round.invite.target} current={result?.target} why={matchReason} />}
     {round?.board && <EventResult previous={previous} key={attemptNumber} round={round} result={result?.target} stable={debriefShown?.stable === true} why={matchReason} />}
-    {round?.invite && result && <ShareResult invite={result} reply />}
+    {result && <ShareResult invite={result} reply={!!round?.invite} />}
     {game?.level?.id === "base-1" && report && !report.report.crashed &&
       <Pressable accessibilityRole="button" hitSlop={8} style={{ padding: 12 }}
         onPress={() => router.replace({ pathname: "/flightgame/play", params: { mode: "landing" } })}>
@@ -2613,7 +2613,6 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
             kicker={round ? contestTitle : game.kicker}
             contest={!!round}
             extra={extra}
-            share={result && !round?.invite ? <ShareResult invite={result} reply={false} icon /> : undefined}
             sunset={game.kind !== "career"}
             report={report.report}
             touchdown={report.touchdown}
@@ -2643,7 +2642,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
             ]}
           />
         )}
-        {!landing && debriefShown && <DebriefOverlay extra={<>{extra}{result && !round?.invite && <ShareResult invite={result} reply={false} />}</>} debrief={debriefShown} onReplay={replay ? onReplay : undefined} onAgain={onReset} onExit={onClose} />}
+        {!landing && debriefShown && <DebriefOverlay extra={extra} debrief={debriefShown} onReplay={replay ? onReplay : undefined} onAgain={onReset} onExit={onClose} />}
         {replaying && replay && <ReplayOverlay ghost={ghost} invite={result} score={report?.report.score ?? debriefShown?.landing?.score} track={replay} weather={windshieldWeather} insets={insets} onClose={onReplayDone} />}
       </View>
     </View>
