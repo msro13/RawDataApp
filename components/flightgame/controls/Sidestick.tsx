@@ -4,6 +4,7 @@ import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, { useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 
+import { PULL_TARGET } from "../landing/lesson";
 import { MOVING } from "@/components/flightgame/pfd/live";
 import { UI } from "@/components/flightgame/theme";
 
@@ -13,6 +14,7 @@ export type SidestickValue = {
 };
 
 type Props = {
+  highlight?: boolean;
   size: number; // the drawn stick
   // Touch area, centred on the stick; defaults to the stick's size. A
   // larger area makes the stick easy to grab on small screens.
@@ -61,7 +63,7 @@ function follow(origin: number, at: number, travel: number): number {
   return Math.max(at - travel, Math.min(at + travel, origin));
 }
 
-function Sidestick({ size, zoneWidth, zoneHeight, onChange, knobMax = 88, panel = false, travelScale = 1, onTakeover }: Props) {
+function Sidestick({ highlight, size, zoneWidth, zoneHeight, onChange, knobMax = 88, panel = false, travelScale = 1, onTakeover }: Props) {
   // The stick moves on the UI thread, so the knob follows the thumb even
   // while the JS thread runs the simulation and draws the displays; the
   // model gets each new deflection. Released, it springs back to neutral.
@@ -137,6 +139,11 @@ function Sidestick({ size, zoneWidth, zoneHeight, onChange, knobMax = 88, panel 
             style={{ width: "100%", height: "100%", resizeMode: "contain" }}
           />
         </Animated.View>
+        {highlight && (
+          <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.highlight]}>
+            <View style={[styles.target, { transform: [{ translateY: PULL_TARGET * offY }] }]} />
+          </View>
+        )}
       </View>
     </GestureDetector>
   );
@@ -166,6 +173,8 @@ const WELL = {
 } as ViewStyle;
 
 const styles = StyleSheet.create({
+  highlight: { borderWidth: 3, borderColor: "#78E5FF", borderRadius: 10, justifyContent: "center" },
+  target: { backgroundColor: "#78E5FF", height: 2, marginHorizontal: 8 },
   zone: {
     alignItems: "center",
     justifyContent: "center",

@@ -1,6 +1,5 @@
 import React, { useRef, useState } from "react";
 import { Modal, ScrollView, StyleSheet, Text, View } from "react-native";
-import { useAccount } from "@/components/account/useAccount";
 import { useRouter } from "expo-router";
 import { HOME, LIGHT } from "@/components/flightgame/theme";
 import { PillButton, RoundButton } from "@/components/ui/Ink";
@@ -23,20 +22,20 @@ export function Comparison({ target, current, why }: { target: Result; current?:
   </View>;
 }
 
-export function ShareResult({ invite, reply }: { invite: Invite; reply: boolean }) {
+export function ShareResult({ invite, reply, icon = false }: { invite: Invite; reply: boolean; icon?: boolean }) {
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState("");
   const router = useRouter();
-  const account = useAccount();
   const ref = useRef<React.ComponentRef<typeof View>>(null);
-  const title = reply ? "Challenge back" : "Challenge a colleague";
+  const title = reply ? "Send result back" : "Challenge someone";
   const close = () => { setOpen(false); setMessage(""); };
   const launch = () => {
     close();
     router.push({ pathname: "/duel", params: { flight: encodeInvite(invite), pass: "1" } });
   };
   return <>
-    <PillButton small title={title} style={{ marginVertical: 10 }} onPress={() => setOpen(true)} />
+    {icon ? <RoundButton icon="ios-share" label={title} size={36} onPress={() => setOpen(true)} /> :
+      <PillButton small dark title={title} onPress={() => setOpen(true)} />}
     <Modal transparent visible={open} onRequestClose={close} animationType="fade">
       <View style={s.dim}>
         <ScrollView style={s.sheet} contentContainerStyle={s.content} bounces={false}>
@@ -48,14 +47,13 @@ export function ShareResult({ invite, reply }: { invite: Invite; reply: boolean 
             <Text style={s.hint}>{describe(invite)}</Text>
             <Text style={s.brand}>Your controls · runway35.com</Text>
           </View>
-          <Text style={s.hint}>Send this to a colleague or group chat. Anyone with the link can fly these conditions and see your four landing figures until {invite.expires} UTC.</Text>
-          <PillButton title="Share playable link" onPress={async () => setMessage(await shareMessage(shareText(invite)))} />
+          <Text style={s.hint}>The link shares these conditions and four landing figures. Anyone with it can fly until {invite.expires} UTC.</Text>
+          <PillButton title={title} onPress={async () => setMessage(await shareMessage(shareText(invite)))} />
           <PillButton small dark title="Share scorecard image" onPress={async () => {
             if (!ref.current) return;
             try { await shareCard(ref.current, invite); } catch { setMessage("Image unavailable. Share the link instead."); }
           }} />
           <PillButton small dark title="Pass the controls" onPress={launch} />
-          {account.available && <PillButton small dark title="Challenge a crew" onPress={() => { close(); router.push({ pathname: "/community", params: { friends: "1", flight: encodeInvite(invite) } }); }} />}
           {message ? <Text accessibilityLiveRegion="polite" style={s.hint}>{message}</Text> : null}
           <Text selectable style={s.url}>{inviteUrl(invite)}</Text>
         </ScrollView>

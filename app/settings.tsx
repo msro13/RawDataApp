@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Alert, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, Linking, StyleSheet, Text, TextInput, View } from "react-native";
 import { useRouter } from "expo-router";
 
 import Reminder, { stopReminder } from "@/components/community/Reminder";
@@ -130,6 +130,24 @@ export default function SettingsScreen() {
           value={voiceAllowed(consent) ? "On" : "Off"}
           onPress={() => (voiceAllowed(consent) ? setVoiceConsent(false) : askVoiceConsent(() => {}))}
         />
+      </Card>
+
+      <SectionLabel>Replay credits</SectionLabel>
+      <Card>
+        <Row
+          first
+          icon="flight"
+          title="Lufthansa A320"
+          detail="A320 Cockpit 2 by davidmarton1987. Exterior adapted and animated for replay."
+          onPress={() => void Linking.openURL("https://sketchfab.com/3d-models/a320-cockpit-2-5fb0c671a91042c1a9d8f2cf3e2df021")}
+        />
+        <Row
+          icon="flight"
+          title="Delta A350-900"
+          detail="Model by Outpiston, textures by Dave Love SketchFab. Adapted for replay."
+          onPress={() => void Linking.openURL("https://sketchfab.com/3d-models/delta-airlines-airbus-a350-900-b108d460122f4113960e000fc6f2ad44")}
+        />
+        <Row icon="copyright" title="CC BY 4.0" onPress={() => void Linking.openURL("https://creativecommons.org/licenses/by/4.0/")} />
       </Card>
 
       <Card style={{ marginTop: SPACING.md }}>

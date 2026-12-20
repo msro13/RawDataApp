@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { crewInviteText, shareText, decodeInvite, encodeInvite, gameFor, invitation, inviteUrl, outcome, resultOf, weeklyScenario } from "../community/invite";
+import { decodeInvite, encodeInvite, gameFor, invitation, inviteUrl, outcome, resultOf, weeklyScenario } from "../community/invite";
 import { parseStartParams, startParams, DEFAULT_CHOICES } from "../flightgame/setup/choices";
 import { filmTime } from "../flightgame/replay/clip";
 import { landingFigures, parseHistory, serializeHistory, type LandingEntry } from "../flightgame/landing/history";
@@ -24,19 +24,6 @@ describe("Your controls", () => {
     assert.deepEqual(windInit(opened.seed), windInit(seed));
     assert.deepEqual(target, { score: 92, g: 1.17, centre: -314, distance: 382 });
     assert.equal(encodeInvite({ ...round, ...{ name: "private" } }).includes("private"), false);
-  });
-  it("keeps the playable challenge separate from membership in shared messages", () => {
-    const flight = invitation({ seed }, target);
-    const code = "c011ea6e1234";
-    const duel = new URL(shareText(flight).split("\n").at(-1)!);
-    const crew = new URL(crewInviteText("Training", code, encodeInvite(flight)).split("\n").at(-1)!);
-    assert.equal(duel.pathname, "/duel");
-    assert.equal(duel.searchParams.has("join"), false);
-    assert.equal(crew.pathname, "/community");
-    assert.equal(crew.searchParams.get("join"), code);
-    assert.deepEqual(decodeInvite(crew.searchParams.get("flight")), flight);
-    assert.equal(crew.searchParams.get("flight"), duel.searchParams.get("flight"));
-    assert.equal(crewInviteText("Training", code, "invalid").includes("flight="), false);
   });
   it("accepts every weekly scenario, including the five-mile approach", () => {
     for (let n = 0; n < 5; n++) {

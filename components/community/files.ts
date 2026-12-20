@@ -18,7 +18,7 @@ export async function shareClip(data: string, mime: string) {
   const file = new File(Paths.cache, "runway35-" + Date.now() + (mime === "video/mp4" ? ".mp4" : ".webm"));
   try {
     file.create();
-    await file.write(data, { encoding: "base64" });
+    file.write(data, { encoding: "base64" });
     await send(file.uri, mime);
   } finally { if (file.exists) file.delete(); }
 }

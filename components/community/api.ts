@@ -10,16 +10,13 @@ export type WeeklyBoard = {
 };
 
 export async function community<T>(action: string, token: string | null, data?: Record<string, unknown>): Promise<T> {
-  const offline = /^(replay|library|saveReplay|deleteReplay|visibility)/.test(action)
-    ? "Replays are unavailable. Check your connection and try again."
-    : "The board is offline. You can still practise.";
-  if (!API_URL) throw Error(offline);
+  if (!API_URL) throw Error("The weekly board is offline.");
   const res = await fetch(API_URL + "/api/community/" + action, {
     method: data ? "POST" : "GET",
     headers: { ...(token ? { authorization: "Bearer " + token } : {}), ...(data ? { "content-type": "application/json" } : {}) },
     body: data ? JSON.stringify(data) : undefined,
-  }).catch(() => { throw Error(offline); });
+  }).catch(() => { throw Error("The board is offline. You can still practise."); });
   const body = await res.json().catch(() => null);
-  if (!res.ok || !body) throw Error(body?.message ?? offline);
+  if (!res.ok || !body) throw Error(body?.message ?? "The weekly board is unavailable.");
   return body as T;
 }

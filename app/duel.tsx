@@ -19,19 +19,15 @@ export default function Duel() {
     <ScrollView contentContainerStyle={s.wrap}>
       {ready && <View style={[s.card, gradient(LIGHT.sunset)]}>
         <Text style={s.brand}>RUNWAY 35   /   A320</Text>
-        <Text style={s.title}>{i ? "Beat my landing" : "Challenge unavailable"}</Text>
+        <Text style={s.title}>{i ? "Your controls" : "Challenge unavailable"}</Text>
         {i ? <>
           <Text style={s.detail}>{describe(i)}</Text>
           <Text style={s.score}>{i.target.score}/100</Text>
           <Text style={s.detail}>Score to beat · {i.target.g.toFixed(2)} g</Text>
-          <Text style={s.detail}>{i.approach ? "Fly the approach by hand. Aim for a soft landing on the centreline." :
-            "Use small stick movements. At 30 ft, pull back gently. At “RETARD”, move the thrust levers to idle."}</Text>
-          <PillButton title="Fly now" onPress={() => router.replace({ pathname: "/flightgame/play", params: { mode: "match", flight, briefed: "1" } })} />
-          <Text style={s.small}>{pass ? "Hand over the device. This flight won’t change your profile." : "No sign-in · No download · Unlimited retries"}</Text>
-        </> : <>
-          <Text style={s.detail}>This link is incomplete or expired. Fly a fresh landing and send your own challenge.</Text>
-          <PillButton title="Try a landing" onPress={() => router.replace({ pathname: "/flightgame/play", params: { mode: "landing" } })} />
-        </>}
+          <Text style={s.detail}>Highest landing score wins. Hand-flown touchdowns only. Unlimited retries.</Text>
+          <PillButton title="Fly this challenge" onPress={() => router.replace({ pathname: "/flightgame/play", params: { mode: "match", flight } })} />
+          <Text style={s.small}>{pass ? "Hand over the device. This flight won’t change your profile." : "Friendly match · No sign-in or public ranking"}</Text>
+        </> : <Text style={s.detail}>This link is incomplete or has expired. Ask for a new one or fly the Challenge.</Text>}
         <PillButton dark small title={router.canGoBack() ? "Back" : "Explore Runway 35"} onPress={() => router.canGoBack() ? router.back() : router.replace("/")} />
       </View>}
     </ScrollView>

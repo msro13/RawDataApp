@@ -111,7 +111,7 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
 // the left of its leading edge and the flap track down and to the right of
 // its trailing edge, a white index per lever position, the surfaces in green
 // (the target in cyan while they move) and the configuration below.
-function FlapsDisplay({ w, h, data }: { w: number; h: number; data: PanelData }) {
+export function FlapsDisplay({ w, h, data }: { w: number; h: number; data: PanelData }) {
   const font = Math.max(8.5, Math.min(12, h * 0.16));
   const wingW = Math.min(w * 0.3, 34);
   const wingL = (w - wingW) / 2;
@@ -189,7 +189,7 @@ function FlapsDisplay({ w, h, data }: { w: number; h: number; data: PanelData })
 const angleFor = (n1: number) => -135 + (Math.max(20, Math.min(110, n1)) - 20) * 2.25;
 const deg2rad = (d: number) => (d * Math.PI) / 180;
 
-function Dial({ w, n1, tla, reverser }: { w: number; n1: number; tla?: number; reverser: number }) {
+export function Dial({ w, n1, tla, reverser }: { w: number; n1: number; tla?: number; reverser: number }) {
   const r = w * 0.38;
   const cx = w * 0.42;
   const cy = r + 4;
@@ -302,7 +302,7 @@ const ECAM_COLOR: Record<EcamLine["kind"], string> = { title: C.amber, note: C.a
 // The red warnings over the AUTO BRK pushbuttons while they last, then a
 // failure's E/WD lines, as many as the column holds: when there are more,
 // the E/WD's green arrow under the last.
-function Warnings({ data, font, width, height }: { data: PanelData; font: number; width: number; height: number }) {
+export function Warnings({ data, font, width, height }: { data: PanelData; font: number; width: number; height: number }) {
   const lineH = font * 1.32;
   const line = { fontSize: font, lineHeight: lineH };
   // The warning on one line if it fits, otherwise split evenly in two.
@@ -367,7 +367,7 @@ const AUTOBRK_MIN_W = 88;
 // decelerates at 80 % of its rate (sim/aircraft/systems.ts). A press arms
 // the mode, or disarms it when it is the armed one. Each button's touch
 // runs the strip's whole height.
-function AutobrakePanel({
+export function AutobrakePanel({
   width,
   height,
   data,
