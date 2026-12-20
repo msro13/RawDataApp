@@ -2541,7 +2541,14 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
             the GPU). */}
         {looking && !replaying && (
           <View style={styles.look} accessibilityViewIsModal>
-            <CockpitView a350={a350} live={live} gauges={gauges} weather={windshieldWeather} bottom={lookH + insets.bottom + LOOK_GAP} />
+            <CockpitView
+              a350={a350}
+              live={live}
+              gauges={gauges}
+              weather={windshieldWeather}
+              bottom={lookH + insets.bottom + LOOK_GAP}
+              cameraButton={{ top: insets.top + (barH - btn) / 2, left: insets.left + LOOK_GAP + 58, height: btn }}
+            />
             <View pointerEvents="box-none" style={[styles.lookBar, { top: insets.top + (barH - btn) / 2, left: insets.left + LOOK_GAP, right: insets.right + LOOK_GAP }]}>
               <Pressable onPress={() => onLook(false)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Back to the instrument panel">
                 <BarCapsule height={btn} style={{ paddingHorizontal: 12 }}>

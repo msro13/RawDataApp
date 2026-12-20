@@ -20,6 +20,7 @@ import { blend, drag, focal, FORWARD, isDoubleTap, isTap, pinch, RECENTRE_MS, ty
 
 type Props = {
   a350: boolean;
+  cameraButton: { top: number; left: number; height: number };
   pose: OutsidePose;
   poseT: number; // when the pose was read, ms by the app's clock
   altFt: number;
@@ -32,7 +33,7 @@ type Props = {
 
 const PAINT_MS = 66; // the screens' repaints: about 15 a second
 
-export default function CockpitCanvas({ a350, pose, poseT, altFt, vsFpm, gauges, weather, bottom }: Props) {
+export default function CockpitCanvas({ a350, cameraButton, pose, poseT, altFt, vsFpm, gauges, weather, bottom }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [station, setStation] = useState<Station>("Flight");
   const select = useRef<(v: Station) => void>(undefined);
@@ -213,15 +214,15 @@ export default function CockpitCanvas({ a350, pose, poseT, altFt, vsFpm, gauges,
       <canvas ref={canvas} style={{ width: "100%", height: "100%", display: "block", touchAction: "none", cursor: "grab" }} />
       {status === "ready" && a350 && (
         <button type="button" aria-label="Cycle A350 camera" onClick={() => select.current?.(views[(views.indexOf(station) + 1) % views.length])}
-          style={{ position: "absolute", bottom: bottom + 6, left: "50%", transform: "translateX(-50%)",
+          style={{ position: "absolute", ...cameraButton,
             background: "rgba(10,20,30,0.84)", color: "white", border: "1px solid #ffffff44",
-            padding: "0 16px", height: 40, borderRadius: 22, font: "600 13px system-ui", cursor: "pointer" }}>
+            padding: "0 10px", borderRadius: 22, font: "600 13px system-ui", cursor: "pointer" }}>
           {station}  ›
         </button>
       )}
       {status === "ready" && hint && (
         <div style={{
-          position: "absolute", bottom: bottom + (a350 ? 52 : 12), left: "50%", transform: "translateX(-50%)",
+          position: "absolute", bottom: bottom + 12, left: "50%", transform: "translateX(-50%)",
           width: "max-content", maxWidth: "85%", textAlign: "center", pointerEvents: "none", background: "rgba(0,0,0,0.6)",
           borderRadius: 16, padding: "8px 14px", font: "600 13px system-ui",
         }}>
