@@ -1,5 +1,6 @@
 import { CanvasTexture, Group, Mesh, MeshBasicMaterial, PlaneGeometry, Scene, SRGBColorSpace } from "three";
 
+import { centres, panelPose, panelScale } from "./glassProjection";
 import { engines, label, navigation, primary, type Readings } from "./instruments";
 
 // Mount the game instruments in the source panel's own poster coordinates.
@@ -10,11 +11,11 @@ export function a350Displays(cabin: Scene) {
     const g = new Group();
     g.position.set(x, y, z);
     g.rotation.x = tilt * Math.PI / 180;
-    g.scale.setScalar(0.00122);
+    g.scale.setScalar(panelScale);
     cabin.add(g);
     return { g, centre };
   }
-  const main = panel(0, 1.239, -0.095, -13, 1024);
+  const main = panel(...panelPose);
   const fcu = panel(0.02806, 1.284, 0.071, -5, 1024);
   const standby = panel(0, 0.739, 0.021, -58.2, 267);
   const glass: PlaneGeometry[] = [];
@@ -76,9 +77,10 @@ export function a350Displays(cabin: Scene) {
     c.lineWidth = 3;
     c.stroke();
   }, 512, 120);
-  for (const [px, nx] of [[543.5, 696.5], [1499.5, 1346.5]]) {
-    pfd(main, px, 298, 153, 154);
-    nd(main, nx, 298, 153, 154);
+  // A350Glass supplies the full PFD and ND above these strips.
+  for (const cx of centres) {
+    const offset = cx < main.centre ? 76.5 : -76.5;
+    const px = cx - offset, nx = cx + offset;
     info(main, px, 394, 153, 38);
     profile(main, nx, 394, 153, 38);
   }

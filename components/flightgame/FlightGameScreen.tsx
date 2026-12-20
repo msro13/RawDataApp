@@ -2545,6 +2545,10 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
               a350={a350}
               live={live}
               gauges={gauges}
+              glass={a350 ? {
+                pfd: hud.pfd, ls: lsOn, altLaw: stall || hud.altLaw, leverMct: AIRCRAFT.leverMct,
+                nd: hud.nd, route, mode: ndMode, rangeNm: ndRange,
+              } : undefined}
               weather={windshieldWeather}
               bottom={lookH + insets.bottom + LOOK_GAP}
               cameraButton={{ top: insets.top + (barH - btn) / 2, left: insets.left + LOOK_GAP + 58, height: btn }}

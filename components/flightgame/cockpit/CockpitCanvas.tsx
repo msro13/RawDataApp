@@ -10,6 +10,9 @@ import React, { useEffect, useRef, useState } from "react";
 import type { DOMProps } from "expo/dom";
 import { PerspectiveCamera } from "three";
 
+import { A350Glass, type GlassData } from "./A350Glass";
+import { projectGlass } from "./glassProjection";
+import type { PfdLive } from "../pfd/liveData";
 import { stationFocal, stationLook, stations, views, type Station } from "./a350Layout";
 import { PoseTrack } from "../outside/poseTrack";
 import type { OutsidePose, OutsideWeather } from "../outside/scene";
@@ -20,6 +23,8 @@ import { blend, drag, focal, FORWARD, isDoubleTap, isTap, pinch, RECENTRE_MS, ty
 
 type Props = {
   a350: boolean;
+  glass?: GlassData;
+  sample?: PfdLive;
   cameraButton: { top: number; left: number; height: number };
   pose: OutsidePose;
   poseT: number; // when the pose was read, ms by the app's clock
@@ -33,7 +38,8 @@ type Props = {
 
 const PAINT_MS = 66; // the screens' repaints: about 15 a second
 
-export default function CockpitCanvas({ a350, cameraButton, pose, poseT, altFt, vsFpm, gauges, weather, bottom }: Props) {
+export default function CockpitCanvas({ a350, glass, sample, cameraButton, pose, poseT, altFt, vsFpm, gauges, weather, bottom }: Props) {
+  const faces = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [station, setStation] = useState<Station>("Flight");
   const select = useRef<(v: Station) => void>(undefined);
@@ -110,6 +116,14 @@ export default function CockpitCanvas({ a350, cameraButton, pose, poseT, altFt, 
       head.updateProjectionMatrix();
       try {
         world.renderCockpit(at, deck.cabin, head);
+        if (faces.current) {
+          Array.from(faces.current.children).forEach((face, index) => {
+            const style = (face as HTMLElement).style;
+            const matrix = projectGlass(head, w, h, index);
+            style.visibility = matrix ? "visible" : "hidden";
+            if (matrix) style.transform = "matrix3d(" + matrix.elements.join(",") + ")";
+          });
+        }
       } catch {
         fail();
       }
@@ -212,6 +226,11 @@ export default function CockpitCanvas({ a350, cameraButton, pose, poseT, altFt, 
   return (
     <div style={{ position: "fixed", inset: 0, background: "#0c141c", color: "white", userSelect: "none", touchAction: "none" }}>
       <canvas ref={canvas} style={{ width: "100%", height: "100%", display: "block", touchAction: "none", cursor: "grab" }} />
+      {status === "ready" && a350 && glass && sample && (
+        <div ref={faces} style={{ position: "absolute", inset: 0, overflow: "hidden", pointerEvents: "none" }}>
+          <A350Glass data={glass} sample={sample} />
+        </div>
+      )}
       {status === "ready" && a350 && (
         <button type="button" aria-label="Cycle A350 camera" onClick={() => select.current?.(views[(views.indexOf(station) + 1) % views.length])}
           style={{ position: "absolute", ...cameraButton,

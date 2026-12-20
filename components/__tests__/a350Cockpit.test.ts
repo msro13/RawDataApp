@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { PerspectiveCamera, Vector3 } from "three";
+import { projectGlass, SIDE } from "../flightgame/cockpit/glassProjection";
 
 import { unpack } from "../flightgame/cockpit/a350";
 import data from "../flightgame/cockpit/a350.data.json";
@@ -51,5 +53,35 @@ describe("A350 cockpit", () => {
     }
     assert.equal(stationLook("Flight").yaw, 0);
     assert.ok(stations.Flight.eye[0] < 0);
+  });
+});
+
+describe("A350 main displays", () => {
+  it("keeps both pairs on the glass through camera changes and zoom", () => {
+    for (const station of ["Captain", "Deck", "Flight"] as const) {
+      const { eye, pitch, yaw } = stations[station];
+      for (const [w, h, zoom] of [[393, 852, 1], [852, 393, 4]]) {
+        const f = stationFocal(station, w, h, zoom);
+        const camera = new PerspectiveCamera(360 / Math.PI * Math.atan(h / (2 * f)), w / h, 0.02, 10);
+        camera.position.set(...eye);
+        camera.rotation.set(pitch * Math.PI / 180, -yaw * Math.PI / 180, 0, "YXZ");
+        camera.updateMatrixWorld();
+        for (const [index, left] of [467, 1270].entries()) {
+          const transform = projectGlass(camera, w, h, index);
+          assert.ok(transform);
+          for (const u of [0, 1, 2]) {
+            for (const v of [0, 1]) {
+              const point = new Vector3(left + 153 * u - 1024, -221 - 154 * v, 5.2)
+                .multiplyScalar(0.00122)
+                .applyAxisAngle(new Vector3(1, 0, 0), -13 * Math.PI / 180)
+                .add(new Vector3(0, 1.239, -0.095)).project(camera);
+              const css = new Vector3(u * SIDE, v * SIDE, 0).applyMatrix4(transform);
+              assert.ok(Math.abs(css.x - (point.x + 1) * w / 2) < 1e-6);
+              assert.ok(Math.abs(css.y - (1 - point.y) * h / 2) < 1e-6);
+            }
+          }
+        }
+      }
+    }
   });
 });
