@@ -16,6 +16,7 @@
     "test:intake": "node --test scripts/intake/__tests__/*.test.mjs",
     "sim:run": "tsx sim/headless/cli.ts",
     "unity:fetch": "node scripts/unity/fetch.mjs",
+    "postinstall": "node scripts/unity/check.mjs",
     "eas-build-pre-install": "node scripts/unity/check.mjs",
     "intake:inventory": "node scripts/intake/inventory.mjs",
     "intake:split": "node scripts/intake/split-pdf.mjs",
