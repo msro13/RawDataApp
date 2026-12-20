@@ -63,7 +63,7 @@ describe("A350 main displays", () => {
       for (const [w, h, zoom] of [[393, 852, 1], [852, 393, 4]]) {
         const f = stationFocal(station, w, h, zoom);
         const camera = new PerspectiveCamera(360 / Math.PI * Math.atan(h / (2 * f)), w / h, 0.02, 10);
-        camera.position.set(...eye);
+        camera.position.fromArray(eye);
         camera.rotation.set(pitch * Math.PI / 180, -yaw * Math.PI / 180, 0, "YXZ");
         camera.updateMatrixWorld();
         for (const [index, left] of [467, 1270].entries()) {
