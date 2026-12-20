@@ -77,6 +77,7 @@ import GameNavDisplay, {
   type NdMode,
 } from "@/components/flightgame/nd/GameNavDisplay";
 import { ndRoute, toWaypoint, type NdRoute } from "@/components/flightgame/nd/route";
+import { useGameAircraft } from "@/components/aircraft/store";
 import CockpitView from "./cockpit/CockpitView";
 import { gaugesOf } from "./cockpit/feed";
 import OutsideView from "@/components/flightgame/outside/OutsideView";
@@ -230,6 +231,8 @@ const LEVERS = {
 // isis: the standby instrument's airspeed (ADR 3's probe) and altitude, in
 // the UNRELIABLE SPEED drill.
 type Hud = {
+  flaps: number;
+  speedbrake: number;
   pfd: PFDData;
   panel: PanelData;
   nd: NdData;
@@ -259,6 +262,8 @@ function hudOf(
   return {
     hud: {
       pfd,
+      flaps: s.flapsLever,
+      speedbrake: s.speedbrakeLever,
       af: af.af,
       t,
       altLaw: false,
@@ -928,6 +933,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   const paused = confirming;
   // The live 3D cockpit over the panel (cockpit/CockpitView.tsx): the
   // flight goes on, the thrust lever and the stick laid over it.
+  const a350 = useGameAircraft() === "A350";
   const [looking, setLooking] = useState(false);
   // Where the thrust levers start when they are mounted again: after a
   // reset, or after the other view's lever moved them (2D and 3D).
@@ -1954,14 +1960,15 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   // thumb, the stick (or the tilt control's buttons) for the right.
   const lookH = Math.round(Math.max(LOOK_MIN_H, Math.min(LOOK_MAX_H, (layout.h - insets.top - insets.bottom) * (isLandscape ? 0.5 : 0.28))));
   const lookStickW = Math.round(Math.min(LOOK_STICK_MAX_W, (layout.w - insets.left - insets.right) * 0.45));
-  const gauges = gaugesOf(fcuShown, hud.nd, hud.panel, hud.pfd.thrustLever, hud.af.lateral ?? "", hud.af.vertical ?? "");
+  const gauges = gaugesOf(fcuShown, hud.nd, hud.panel, hud.pfd.thrustLever, hud.af.lateral ?? "", hud.af.vertical ?? "",
+    { flaps: hud.flaps, speedbrake: hud.speedbrake, gearDown });
   const bar = (
     <View style={[styles.bar, { height: barH }]}>
       <View style={styles.barSide}>
         {flying && !zoom && (
           <Pressable onPress={() => onLook(true)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Look around the 3D cockpit">
             <BarCapsule height={btn} style={{ paddingHorizontal: 12 }}>
-              <Text style={styles.inspectText}>3D</Text>
+              <Text style={styles.inspectText}>{a350 ? "A350 3D" : "3D"}</Text>
             </BarCapsule>
           </Pressable>
         )}
@@ -2534,7 +2541,18 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
             the GPU). */}
         {looking && !replaying && (
           <View style={styles.look} accessibilityViewIsModal>
-            <CockpitView live={live} gauges={gauges} weather={windshieldWeather} bottom={lookH + insets.bottom + LOOK_GAP} />
+            <CockpitView
+              a350={a350}
+              live={live}
+              gauges={gauges}
+              glass={a350 ? {
+                pfd: hud.pfd, ls: lsOn, altLaw: stall || hud.altLaw, leverMct: AIRCRAFT.leverMct,
+                nd: hud.nd, route, mode: ndMode, rangeNm: ndRange,
+              } : undefined}
+              weather={windshieldWeather}
+              bottom={lookH + insets.bottom + LOOK_GAP}
+              cameraButton={{ top: insets.top + (barH - btn) / 2, left: insets.left + LOOK_GAP + 58, height: btn }}
+            />
             <View pointerEvents="box-none" style={[styles.lookBar, { top: insets.top + (barH - btn) / 2, left: insets.left + LOOK_GAP, right: insets.right + LOOK_GAP }]}>
               <Pressable onPress={() => onLook(false)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Back to the instrument panel">
                 <BarCapsule height={btn} style={{ paddingHorizontal: 12 }}>

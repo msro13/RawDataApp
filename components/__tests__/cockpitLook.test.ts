@@ -72,12 +72,15 @@ describe("the 3D cockpit's gauges", () => {
   const nd = { gsKt: 136.6, tasKt: 137.2, dmeNm: 1.04, to: { id: "RW36", brgDeg: 359.6, distNm: 1.04 } };
 
   it("crosses the bridge only when what the screens show changes", () => {
-    const a = gaugesOf(fcu, nd, panel, 0.3141, "LOC", "G/S");
-    const b = gaugesOf(fcu, { ...nd, gsKt: 136.9, dmeNm: 1.03 }, { ...panel, n1Pct: 53.38 }, 0.3138, "LOC", "G/S");
+    const levers = { flaps: 4, speedbrake: 0, gearDown: true };
+    const a = gaugesOf(fcu, nd, panel, 0.3141, "LOC", "G/S", levers);
+    const b = gaugesOf(fcu, { ...nd, gsKt: 136.9, dmeNm: 1.03 }, { ...panel, n1Pct: 53.38 }, 0.3138, "LOC", "G/S", levers);
     assert.equal(gaugesKey(a), gaugesKey(b));
     assert.deepEqual(a.nd, { gsKt: 137, tasKt: 137, dmeNm: 1, to: { id: "RW36", brgDeg: 360, distNm: 1 } });
-    const c = gaugesOf(fcu, nd, panel, 0.42, "LOC", "G/S");
+    const c = gaugesOf(fcu, nd, panel, 0.42, "LOC", "G/S", levers);
     assert.notEqual(gaugesKey(a), gaugesKey(c));
     assert.equal(c.thrust, 0.42);
+    const gearUp = gaugesOf(fcu, nd, panel, 0.42, "LOC", "G/S", { ...levers, gearDown: false });
+    assert.notEqual(gaugesKey(c), gaugesKey(gearUp));
   });
 });

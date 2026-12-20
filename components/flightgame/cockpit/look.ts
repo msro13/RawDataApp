@@ -11,11 +11,11 @@ export function focal(height: number, width: number, zoom: number) {
   return height * zoom / (2 * Math.tan(degrees * Math.PI / 360));
 }
 
-export function drag(look: Look, dx: number, dy: number, f: number): Look {
+export function drag(look: Look, dx: number, dy: number, f: number, extended = false): Look {
   const degrees = 180 / (Math.PI * f);
   return {
     yaw: clamp(look.yaw - dx * degrees, -83, 85),
-    pitch: clamp(look.pitch + dy * degrees, -72, 53),
+    pitch: clamp(look.pitch + dy * degrees, extended ? -89 : -72, extended ? 89 : 53),
     zoom: look.zoom,
   };
 }
