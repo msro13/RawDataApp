@@ -89,7 +89,7 @@ export const A350_900: AircraftProfile = {
   togaLkClearLever: 0.05, // lever movement that clears TOGA LK (game choice)
 
   // High-speed protection (FAA SC / Airbus Safety First; gains estimated)
-  vmoKt: 340, // CAS, knotsrt555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555
+  vmoKt: 340, // CAS, knots
   mmo: 0.89,
   hspTriggerKt: 10, // engages at VMO+10 kt (or MMO+0.02) ...
   hspAnticipationS: 3, // ... earlier when accelerating
