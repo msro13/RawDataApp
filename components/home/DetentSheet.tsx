@@ -51,6 +51,7 @@ import { drawsTabPill, tabPillRoom } from "@/components/tabs/pill";
 import { SHEET_CONTENT, SheetHeader } from "@/components/tester/Sheet";
 import { useHydrated } from "@/components/ui/useHydrated";
 
+import AircraftSelector from "./AircraftSelector";
 import { backdropFrame } from "./backdrop";
 import { DETENTS, detentTops, NAMES, OPENS, rubberBand, snapIndex } from "./detents";
 import SheetGlass from "./SheetGlass";
@@ -255,6 +256,17 @@ export default function DetentSheet({
   // into view.
   const below = Math.max(0, restTops[0] - fullTop);
   const middleTop = restTops[DETENTS.indexOf(OPENS)]; // where the picture's runway shows above it
+  const lightStyle = useAnimatedStyle(() => {
+    const extra = Math.max(0, pos.get() - middleTop);
+    return { transform: [{ translateY: extra / 2 }, { scaleY: 1 + extra / Math.max(1, middleTop) }] };
+  });
+  const stageStyle = useAnimatedStyle(() => {
+    const y = pos.get();
+    return {
+      opacity: interpolate(y, [fullTop, Math.max(fullTop + 1, middleTop)], [0, 1], Extrapolation.CLAMP),
+      transform: [{ translateY: (y - middleTop) / 2 }],
+    };
+  });
   const onPageLayout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
     setPage({ w: Math.round(width), h: Math.round(height) });
@@ -266,11 +278,17 @@ export default function DetentSheet({
         <Image
           source={BACKDROP}
           style={[styles.backdrop, backdropFrame(pageW, pageH, middleTop, restTops[last])]}
+          blurRadius={1.5}
           resizeMode="cover"
           accessibilityIgnoresInvertColors
         />
       ) : null}
+      <Animated.View pointerEvents="none" style={[styles.light, { height: middleTop }, lightStyle]} />
       <View pointerEvents="none" style={[styles.scrim, { height: insets.top + 60 }]} />
+      <Animated.View pointerEvents={index === 0 ? "none" : "box-none"}
+        style={[{ position: "absolute", left: insets.left, right: insets.right, top: insets.top, height: middleTop - insets.top }, stageStyle]}>
+        <AircraftSelector height={middleTop - insets.top} covered={!pageH || index === 0} />
+      </Animated.View>
       <GestureDetector gesture={pan}>
         <Animated.View
           style={[styles.sheet, { top: fullTop, height: Math.max(0, pageH - fullTop) }, sheetStyle]}
@@ -348,6 +366,11 @@ const styles = StyleSheet.create({
   backdrop: {
     position: "absolute",
   },
+  light: {
+    position: "absolute", top: 0, left: 0, right: 0,
+    [Platform.OS === "web" ? "backgroundImage" : "experimental_backgroundImage"]:
+      "linear-gradient(180deg, rgba(33,50,73,0.12) 0%, rgba(84,108,140,0.31) 50%, rgba(3,7,13,0.62) 92%, rgba(3,7,13,0.45) 100%)",
+  } as ViewStyle,
   scrim: {
     position: "absolute",
     top: 0,

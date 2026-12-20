@@ -120,9 +120,8 @@ A sheet of black glass over a night approach photo, dragged between three height
 
 `app/flightgame`, `components/flightgame`
 
-Every flight (Challenge, Career, Daily, customised approach, drill) uses the same cockpit, laid out for the device in hand.
+Home selects the aircraft for each flight. Use **Panel** or **2D** for the full instrument panel and **3D** to return. The A320 has pilot and wide views. In the A350, tap the camera name to change stations, drag to look around, pinch to zoom and double-tap to look ahead.
 
-- **3D cockpit.** Tap **3D** at the top left during flight to fly on from the captain’s seat in a 3D cockpit. The flight goes on: one finger looks wherever you point it, two fingers pinch to zoom (mouse wheel on desktop), and a double tap looks ahead again. The screens, the FCU and the thrust levers move with the flight. The thrust lever and the sidestick (or the tilt control's buttons) sit at the foot of the screen; tap **2D** for the full panel again.
 - **Windshield.** A 3D airport round the runway: terminal and piers with jet bridges, parked airliners in made-up liveries, approach and runway lights, PAPI, ILS aerials, towns, roads, woods, a lake and a river, hills kept clear of every approach, and a windsock showing the actual wind. Weather from the setup: cloud base, fog, turbulence. Every touchdown jolts the eye height, harder the firmer the landing. On iOS it is rendered natively with Unity on Metal; elsewhere with Three.js (WebGPU, or WebGL 2 where WebGPU is not available).
 - **PFD.** Speed, altitude and heading scales, attitude, flight path vector ("bird") and flight path director, vertical speed, localizer and glideslope deviation from simulated receivers, radio altitude, the minimum, and an FMA driven by the autoflight (thrust, vertical and lateral modes, landing capability, AP/FD/A/THR).
 - **ND.** ARC, ROSE NAV and ROSE LS, from 2.5 NM, a swipe away from the PFD (side by side on wider screens), with its EFIS knobs. Traffic and windshear show here during the drills.
@@ -149,10 +148,9 @@ Every flight (Challenge, Career, Daily, customised approach, drill) uses the sam
 `components/flightgame/replay`, `sim/game/replay.ts`
 
 - After any touchdown (Challenge, approaches, drills), **Replay** plays the landing from the threshold to the report as a film: the camera starts low behind the aircraft, comes abeam for the flare and touchdown, then moves ahead for the nose coming down, the spoilers and the reversers.
-- Drag to orbit the aircraft and double-tap to reset the camera. **Technical** shows height, speed and vertical speed. **Cinematic** hides the figures.
-- Pause, restart or scrub to inspect a frame. The clock reads seconds from touchdown. The landing icon pauses at contact, marked on the slider. Playback slows to 40% for the second before and after contact.
-- Open **Replay options** to reset the camera, compare a saved personal best, make and share a clip on supported devices or invite a pilot when available.
-- The aircraft is a 3D A321-style model in the app's own livery, standing on the flight model's wheels, with moving flaps, spoilers, reverser doors and gear legs.
+- Drag a finger to swing the camera round the aircraft; double-tap to return to the film's shot.
+- Select **A320** or **A350** by swiping the model on Home or tapping the arrows to choose the flight deck and replay exterior. The choice is saved on the device. Both use the same A320 flight dynamics.
+- The Lufthansa A320 has moving fans, flaps, slats, spoilers, reversers and gear. Rebuild the exterior with `blender -b -P scripts/aircraft/bake-a320.py -- /path/to/a320_new.glb`. The Delta A350-900 has moving landing gear and fixed wing surfaces. Rebuild its packed geometry and textures with `blender -b -P scripts/aircraft/bake-a350-exterior.py -- /path/to/Delta_Airlines_Airbus_A350-900.usdz`.
 
 ### Career
 
@@ -265,7 +263,7 @@ A first officer's interview for command, with an AI fleet manager (Capt. Alex Mo
 - The share icon on a qualifying Challenge or Daily report opens a scorecard. Send a playable link, export a PNG or pass the controls to the next pilot. Eligible customised approaches offer the same actions in the debrief. Surprise failures and Career flights are excluded.
 - The link opens a guest match on the web. The sender’s weather seed and setup stay fixed through retries. Highest overall landing score wins, ties stand and neither the logbook nor the public g rankings change. Reply by sharing the new result. Links are informal and valid through the displayed UTC date.
 - Ranking offers **Around you** for ranked pilots and **Community** for weekly events and private crews. Weekly scores are submitted explicitly. Crew owners share or replace invitation codes. Any member may set one additional challenge per crew each week.
-- Replays slow around touchdown. Switch between technical and cinematic views, compare a local best Challenge ghost, or make a vertical clip on supported devices. Use Invite to share the playable link alongside it.
+- Compare a local best Challenge ghost, or make a vertical clip on supported devices. Use Invite to share the playable link alongside it.
 - Profile shows the last ten calm Challenge scores and a touchdown map. Recurring point losses lead to suggested practice in Train. Settings offers a single opt-in Daily reminder at 18:00 local time on native devices.
 
 See [community release and trial notes](docs/community.md) for rollout and testing.
@@ -480,6 +478,9 @@ docs/plans/             the plan and its decision log
 ```
 
 ## Credits
+
+- [A320 Cockpit 2](https://sketchfab.com/3d-models/a320-cockpit-2-5fb0c671a91042c1a9d8f2cf3e2df021) by [davidmarton1987](https://sketchfab.com/davidmarton1987), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Adapted the cockpit for flight, extracted and rescaled the exterior, compressed geometry and textures, and animated the moving parts for replay.
+- [Delta Airlines Airbus A350-900](https://sketchfab.com/3d-models/delta-airlines-airbus-a350-900-b108d460122f4113960e000fc6f2ad44) by [Dave Love SketchFab](https://sketchfab.com/Tyler_Dave), model by Outpiston, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Converted from USDZ, rescaled, separated the gear and reduced the gear texture for replay.
 
 - **[B612 Mono](https://github.com/polarsys/b612)**, an open cockpit display font, under the SIL Open Font License.
 - **Voices** generated with [ElevenLabs](https://elevenlabs.io). Full sound credits in [`assets/sound/CREDITS.md`](assets/sound/CREDITS.md).

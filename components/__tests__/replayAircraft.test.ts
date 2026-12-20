@@ -10,7 +10,9 @@ import { Box3, Vector3 } from "three";
 
 import { A320CEO_CFM56 } from "../../sim/aircraft/profiles/a320ceo-cfm56";
 import type { ReplayFrame } from "../../sim/game/replay";
-import { fanSpin, NOSE_Z, TAIL_Z, unpack } from "../flightgame/outside/three/a321";
+import { fanSpin, unpack, type PackedMesh } from "../flightgame/outside/three/replayGeometry";
+import { maps, parts } from "../flightgame/outside/three/a320.data";
+import { NOSE_Z, TAIL_Z } from "../flightgame/outside/three/a321";
 import {
   BODY,
   FAN_AXES,
@@ -26,9 +28,11 @@ import {
   NOSE_GEAR,
 } from "../flightgame/outside/three/a321.data";
 
+import * as delta from "../flightgame/outside/three/a350.data";
+
 const { main, nose } = A320CEO_CFM56.landingGear!;
 const near = (a: number, b: number, by: number, what: string) => assert.ok(Math.abs(a - b) <= by, `${what}: ${a}, not ${b}`);
-const boxOf = (part: typeof BODY, below = Infinity) => {
+const boxOf = (part: PackedMesh, below = Infinity) => {
   const p = unpack(part).getAttribute("position");
   const box = new Box3();
   for (let i = 0; i < p.count; i++) if (p.getY(i) < below) box.expandByPoint(new Vector3(p.getX(i), p.getY(i), p.getZ(i)));
@@ -110,5 +114,56 @@ describe("the replay's aircraft", () => {
       assert.equal(index.count % 3, 0);
       for (let i = 0; i < index.count; i++) assert.ok(index.getX(i) < corners);
     }
+  });
+});
+
+describe("Lufthansa A320 replay exterior", () => {
+  it("has the A320 dimensions and follows the recorded gear contact points", () => {
+    const body = boxOf(parts.body);
+    near(body.max.x - body.min.x, 35.8, 0.15, "wingspan");
+    near(body.max.z - body.min.z, 37.57, 0.12, "length");
+    near(boxOf(parts.main).min.y, -main.belowM, 0.01, "main tyres");
+    near(boxOf(parts.main, -main.belowM + 0.5).getCenter(new Vector3()).z, main.aftM, 0.02, "main axle");
+    near(boxOf(parts.nose).min.y, -nose.belowM, 0.01, "nose tyres");
+    assert.ok(boxOf(parts.nose).max.z < -10);
+  });
+
+  it("includes each moving surface and all four offline textures", () => {
+    for (const section of ["LI", "LO", "RI", "RO"] as const) {
+      for (const surface of ["flap", "slat", "spoiler"] as const) {
+        const part = parts[`${surface}${section}`];
+        assert.ok(unpack(part).getIndex()!.count > 0);
+      }
+    }
+    for (const part of Object.values(parts)) {
+      const geometry = unpack(part);
+      const n = geometry.getAttribute("position").count;
+      assert.equal(geometry.getAttribute("normal").count, n);
+      assert.equal(geometry.getAttribute("uv").count, n);
+      assert.ok(geometry.getIndex()!.array.every(i => i < n));
+    }
+    assert.equal(Object.keys(maps).length, 4);
+    for (const map of Object.values(maps)) assert.match(map, /^data:image\/jpeg;base64,\/9j\//);
+  });
+});
+
+describe("Delta A350-900 replay exterior", () => {
+  const bounds = (part: typeof delta.BODY) => {
+    const geometry = unpack(part, 500);
+    geometry.computeBoundingBox();
+    return geometry.boundingBox!;
+  };
+
+  it("keeps the widebody dimensions and aligns the wheels with the recorded flight", () => {
+    const body = bounds(delta.BODY);
+    near(body.max.x - body.min.x, 64.75, 0.1, "span");
+    near(body.max.z - body.min.z, 66.99, 0.2, "length");
+    near(bounds(delta.MAIN).min.y, -main.belowM, 0.01, "main tyres");
+    near(bounds(delta.NOSE).min.y, -nose.belowM, 0.01, "nose tyres");
+    assert.ok(bounds(delta.NOSE).max.z < -20);
+  });
+
+  it("includes the livery and gear textures offline", () => {
+    for (const map of [delta.PAINT, delta.TYRES]) assert.match(map, /^data:image\/jpeg;base64,\/9j\//);
   });
 });

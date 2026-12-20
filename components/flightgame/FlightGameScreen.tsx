@@ -78,6 +78,7 @@ import GameNavDisplay, {
 } from "@/components/flightgame/nd/GameNavDisplay";
 import { ndRoute, toWaypoint, type NdRoute } from "@/components/flightgame/nd/route";
 import { useGameAircraft } from "@/components/aircraft/store";
+import A320Deck from "./cockpit/A320Deck";
 import CockpitView from "./cockpit/CockpitView";
 import { gaugesOf } from "./cockpit/feed";
 import OutsideView from "@/components/flightgame/outside/OutsideView";
@@ -120,7 +121,9 @@ import AwardChips from "@/components/progress/Awards";
 import { bestRanked, challengeSubtitle, NEW_BEST } from "@/components/ranking/ranking";
 import { useReportRanking } from "@/components/ranking/useReportRanking";
 import { useDailyLine } from "@/components/ranking/useDailyLine";
-import { Countdown, FlareCueChip, HowToLand, TouchdownStamp } from "@/components/flightgame/landing/LandingOverlay";
+import { LandingCoach } from "./landing/LandingCoach";
+import { advanceLesson, type Lesson, type LessonEvent } from "./landing/lesson";
+import { Countdown, FlareCueChip, TouchdownStamp } from "@/components/flightgame/landing/LandingOverlay";
 import ChallengeReport from "@/components/flightgame/landing/ChallengeReport";
 import { joltFt } from "@/components/flightgame/feel";
 import { celebrationOf } from "@/components/flightgame/landing/celebration";
@@ -671,15 +674,18 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
               : gameAutoflight(start),
     [gpwsStart, challengeStart, speedDrill, pfSide, stall, vectors, coupled, start]
   );
-  // The landing game: the first time, how to land, until Start; the
-  // countdown (3, 2, 1, then 0 for GO; null when done), the touchdown's
-  // record, the report, the line under its grade and the figure for the
-  // ranking (one figure, the load factor, for "New best" and Home since
-  // 28 Nov 2026), with the best before it.
-  // Its flow (sim/game/challengeFlow.ts, 13 Dec 2026): How to land, the
-  // countdown, the flight, the touchdown's stamp, the report. Kept in a ref
-  // for the loop too; `send` redraws only on a change.
-  const [flow, setFlow] = useState<ChallengeFlow>(() => flowInit(landing && !round?.briefed && howToLandDue()));
+  // Only the first unranked training landing can pause for coaching.
+  const [guided] = useState(() => !round && game?.flareCue === true && howToLandDue() && !landingHistoryStore.get()?.length);
+  const [lesson, setLesson] = useState<Lesson>(guided ? "practice" : "done");
+  const lessonRef = useRef(lesson);
+  // Keep the gesture callbacks stable as the prompt changes mid-drag.
+  const teach = useCallback((e: LessonEvent) => {
+    const next = advanceLesson(lessonRef.current, e);
+    if (lessonRef.current === next) return;
+    lessonRef.current = next;
+    setLesson(next);
+  }, []);
+  const [flow, setFlow] = useState<ChallengeFlow>(() => flowInit(guided));
   const flowRef = useRef(flow);
   const send = useCallback((e: FlowEvent) => {
     const next = flowStep(flowRef.current, e);
@@ -687,12 +693,19 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
     flowRef.current = next;
     setFlow(next);
   }, []);
-  const howTo = landing && flow.phase === "brief";
+  useEffect(() => {
+    if (!guided) return;
+    if (flow.phase === "brief" && (lesson === "approach" || lesson === "done")) send({ type: "start" });
+    if (flow.phase === "landed" || lesson === "done") noteHowToLandSeen();
+  }, [guided, flow.phase, lesson, send]);
+  const waiting = lesson === "flare" || lesson === "idle" || lesson === "hold";
+  const highlightStick = lesson === "practice" || lesson === "centre" || lesson === "flare" || lesson === "hold";
   const count = landing ? flow.count : null;
   const recordRef = useRef<LandingRecord>(RECORD_INIT);
   const reportedRef = useRef(false); // steps can run on until the screen stops them
   const [report, setReport] = useState<{
     report: LandingReport;
+    firstLanding: boolean;
     touchdown: Touchdown;
     peakG: number;
     bounced: boolean;
@@ -934,7 +947,13 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   // The live 3D cockpit over the panel (cockpit/CockpitView.tsx): the
   // flight goes on, the thrust lever and the stick laid over it.
   const a350 = useGameAircraft() === "A350";
-  const [looking, setLooking] = useState(false);
+  const [looking, setLooking] = useState(true);
+  const [wideDeck, setWideDeck] = useState(false);
+  const [deckFailed, setDeckFailed] = useState(false);
+  const onDeckFailed = useCallback(async () => {
+    setDeckFailed(true);
+    setLooking(false);
+  }, []);
   // Where the thrust levers start when they are mounted again: after a
   // reset, or after the other view's lever moved them (2D and 3D).
   const [leverSync, setLeverSync] = useState(() => ({ thrust: first.thrustCmd, n: 0 }));
@@ -969,10 +988,12 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
 
   const onStickChange = useCallback((v: SidestickValue) => {
     stickRef.current = v;
-  }, []);
+    if (lessonRef.current !== "done") teach({ type: "stick", x: v.x, y: v.y });
+  }, [teach]);
   const onThrustChange = useCallback((t: number) => {
     thrustRef.current = t;
-  }, []);
+    if (lessonRef.current === "idle" && t <= AIRCRAFT.idleLeverMax) teach({ type: "idle", pull: stickRef.current.y });
+  }, [teach]);
   const onRudderChange = useCallback((v: number) => {
     rudderRef.current = v;
   }, []);
@@ -1233,6 +1254,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
             setReplay(track);
             setReport({
               report: rep,
+              firstLanding: !round && before.length === 0,
               touchdown: rec.touchdown!,
               peakG: rec.peakG,
               bounced: rec.bounced,
@@ -1297,6 +1319,9 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
         h.hud.pfd.dhShow = dh.show;
         if (game?.flareCue) {
           const s = stateRef.current;
+          if (lessonRef.current !== "done" && h.hud.pfd.raFt != null && !s.onGround) {
+            teach({ type: "height", feet: h.hud.pfd.raFt, idle: thrustRef.current <= AIRCRAFT.idleLeverMax, pull: stickRef.current.y });
+          }
           const c = flareCue(h.hud.pfd.raFt, s.onGround, s.thrustCmd <= AIRCRAFT.idleLeverMax);
           if (c !== cueRef.current) {
             cueRef.current = c;
@@ -1368,7 +1393,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
       }
     }, [
       game,
-      round, scenario, start, ceilingFt, drillId, surprise, conditions,
+      teach, round, scenario, start, ceilingFt, drillId, surprise, conditions,
       drillLevel,
       autoflight,
       route,
@@ -1391,7 +1416,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
       },
       [live]
     ),
-    flying && !paused
+    flying && !paused && !waiting
   );
   // And whenever the flight is not running (a report, a debrief, the
   // countdown), its loops stay stopped.
@@ -1463,7 +1488,8 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
     setCue(null);
     if (landing) {
       setReport(null);
-      send({ type: "retry" }); // over How to land too: its Start
+      teach({ type: "finish" });
+      send({ type: "retry" });
     } else {
       approachRef.current = approachInit(approachContext, s, { ceilingFt });
       debriefedRef.current = false;
@@ -1525,6 +1551,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
     ceilingFt,
     newFailure,
     putPresets,
+    teach,
     send,
   ]);
 
@@ -1537,17 +1564,11 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
     else router.replace(round ? "/" : "/home");
   }, [router, keepLanding, keepApproach, round]);
   const onToggleSound = useCallback(() => setMuted((m) => !m), []);
-  // The Challenge: How to land's Start, the first time; the report's
-  // Ranking, over the game.
-  const onStartChallenge = useCallback(() => {
-    if (!round) noteHowToLandSeen();
-    send({ type: "start" });
-  }, [send, round]);
   const result = debrief && debrief.outcome !== "landed" ? undefined : shared;
   const extra = (report || debrief) && <>
     {round?.invite && <Comparison target={round.invite.target} current={result?.target} why={matchReason} />}
     {round?.board && <EventResult previous={previous} key={attemptNumber} round={round} result={result?.target} stable={debriefShown?.stable === true} why={matchReason} />}
-    {result && <ShareResult invite={result} reply={!!round?.invite} />}
+    {round?.invite && result && <ShareResult invite={result} reply />}
     {game?.level?.id === "base-1" && report && !report.report.crashed &&
       <Pressable accessibilityRole="button" hitSlop={8} style={{ padding: 12 }}
         onPress={() => router.replace({ pathname: "/flightgame/play", params: { mode: "landing" } })}>
@@ -1962,13 +1983,17 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   const lookStickW = Math.round(Math.min(LOOK_STICK_MAX_W, (layout.w - insets.left - insets.right) * 0.45));
   const gauges = gaugesOf(fcuShown, hud.nd, hud.panel, hud.pfd.thrustLever, hud.af.lateral ?? "", hud.af.vertical ?? "",
     { flaps: hud.flaps, speedbrake: hud.speedbrake, gearDown });
+  const glass = {
+    pfd: hud.pfd, ls: lsOn, altLaw: stall || hud.altLaw, leverMct: AIRCRAFT.leverMct,
+    nd: hud.nd, route, mode: ndMode, rangeNm: ndRange,
+  };
   const bar = (
     <View style={[styles.bar, { height: barH }]}>
       <View style={styles.barSide}>
         {flying && !zoom && (
-          <Pressable onPress={() => onLook(true)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Look around the 3D cockpit">
+          <Pressable onPress={() => { setDeckFailed(false); onLook(true); }} hitSlop={8} accessibilityRole="button" accessibilityLabel="Look around the 3D cockpit">
             <BarCapsule height={btn} style={{ paddingHorizontal: 12 }}>
-              <Text style={styles.inspectText}>{a350 ? "A350 3D" : "3D"}</Text>
+              <Text style={styles.inspectText}>{a350 ? "A350 3D" : deckFailed ? "Retry 3D" : "3D"}</Text>
             </BarCapsule>
           </Pressable>
         )}
@@ -2034,6 +2059,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
       <View style={[styles.row, styles.plateRow, styles.divider, { height: pedH }]}>
         <Module width={thrW - 2 * MODULE_GAP} height={moduleH} padding={MODULE_PAD} style={styles.moduleAt}>
           <ThrustLever
+            highlight={lesson === "idle"}
             key={`thr${controlsKey}.${leverSync.n}`}
             width={thrW - inner}
             height={Math.min(Math.round(pedH * PHONE_THRUST_H), pedH - inner)}
@@ -2086,6 +2112,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
         <Module width={stickColW - 2 * MODULE_GAP} height={moduleH} padding={MODULE_PAD} style={[styles.moduleAt, styles.stickModule]} screws>
           {pIsisShown && <View style={styles.isisHead}>{isis(pIsisW)}</View>}
           <Sidestick
+            highlight={highlightStick}
             size={Math.max(80, Math.min(panelW, panelH))}
             travelScale={travelScale}
             zoneWidth={panelW}
@@ -2284,6 +2311,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
       {/* The left thumb's corner. */}
       <View style={[styles.at, styles.row, { left: pl.left.x, top: pl.ct + PAD, height: pl.left.h, gap: PAD }]}>
         <ThrustLever
+          highlight={lesson === "idle"}
           key={`thr${controlsKey}.${leverSync.n}`}
           width={pl.left.thrW}
           height={pl.left.h}
@@ -2355,6 +2383,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
           />
           {!tiltOn && plStickH > 0 && (
             <Sidestick
+              highlight={highlightStick}
               size={Math.max(80, Math.min(pl.right.stickW, plStickH))}
               travelScale={travelScale}
               zoneWidth={pl.right.stickW}
@@ -2424,6 +2453,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
       </View>
       <View style={[styles.at, { left: pad.left.thrust.x, top: pad.left.thrust.y }]}>
         <ThrustLever
+          highlight={lesson === "idle"}
           key={`thr${controlsKey}.${leverSync.n}`}
           width={pad.left.thrust.w}
           height={pad.left.thrust.h}
@@ -2505,6 +2535,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
       {!tiltOn && pad.right.stick.h > 0 && (
         <View style={[styles.at, { left: pad.right.stick.x, top: pad.right.stick.y }]}>
           <Sidestick
+            highlight={highlightStick}
             size={Math.max(80, Math.min(pad.right.stick.w, pad.right.stick.h))}
             travelScale={travelScale}
             zoneWidth={pad.right.stick.w}
@@ -2525,6 +2556,10 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
     </View>
   );
 
+  // Keep the first report focused on replay without changing Career unlocks.
+  const nextLevel = report?.firstLanding ? null : report?.opened;
+  const replayTip = !!report?.firstLanding && !!replay;
+
   // The status bar is hidden by the route (app/flightgame/_layout.tsx).
   return (
     <View style={styles.safe} onLayout={onRootLayout}>
@@ -2535,34 +2570,43 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
           { paddingLeft: isLandscape ? 0 : insets.left, paddingRight: isLandscape ? 0 : insets.right },
         ]}
       >
-        {W > 0 && (isLandscape ? (landscapePhone ?? landscapePad) : portrait)}
+        {W > 0 && !looking && (isLandscape ? (landscapePhone ?? landscapePad) : portrait)}
         {/* The live 3D cockpit over the panel, under the landing's words and
             cards; away while the replay draws the airport (one at a time on
             the GPU). */}
-        {looking && !replaying && (
+        {looking && !replaying && W > 0 && (
           <View style={styles.look} accessibilityViewIsModal>
-            <CockpitView
-              a350={a350}
-              live={live}
-              gauges={gauges}
-              glass={a350 ? {
-                pfd: hud.pfd, ls: lsOn, altLaw: stall || hud.altLaw, leverMct: AIRCRAFT.leverMct,
-                nd: hud.nd, route, mode: ndMode, rangeNm: ndRange,
-              } : undefined}
-              weather={windshieldWeather}
-              bottom={lookH + insets.bottom + LOOK_GAP}
-              cameraButton={{ top: insets.top + (barH - btn) / 2, left: insets.left + LOOK_GAP + 58, height: btn }}
-            />
+            {a350 ? (
+              <CockpitView
+                a350 live={live} gauges={gauges} glass={glass} weather={windshieldWeather}
+                bottom={lookH + insets.bottom + LOOK_GAP}
+                cameraButton={{ top: insets.top + (barH - btn) / 2, left: insets.left + LOOK_GAP + 58, height: btn }}
+              />
+            ) : (
+              <A320Deck width={viewW} height={Math.max(1, layout.h - lookH - insets.bottom - LOOK_GAP)}
+                top={insets.top + barH} wide={wideDeck} live={live} glass={glass} weather={windshieldWeather}
+                gearDown={gearDown} toggleGear={() => onGearChange(!gearDown)} panel={hud.panel} fcu={fcuShown}
+                isis={isis} attention={attn} acknowledge={onGsEnd} onFailed={onDeckFailed}
+                open={page => { if (page) onPickPage(page); onLook(false); }}
+                zoom={() => setZoom({ x: partWidth("all") / 2, closing: false, landscape: zoomLandscape })} />
+            )}
+            {fcuZoom}
             <View pointerEvents="box-none" style={[styles.lookBar, { top: insets.top + (barH - btn) / 2, left: insets.left + LOOK_GAP, right: insets.right + LOOK_GAP }]}>
               <Pressable onPress={() => onLook(false)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Back to the instrument panel">
                 <BarCapsule height={btn} style={{ paddingHorizontal: 12 }}>
-                  <Text style={styles.inspectText}>2D</Text>
+                  <Text style={styles.inspectText}>{a350 ? "2D" : "Panel"}</Text>
                 </BarCapsule>
               </Pressable>
+              {!a350 && <Pressable accessibilityRole="button" accessibilityLabel={wideDeck ? "Pilot view" : "Wide cockpit view"} onPress={() => setWideDeck(!wideDeck)}>
+                <BarCapsule height={btn} style={{ paddingHorizontal: 12 }}>
+                  <Text style={styles.inspectText}>{wideDeck ? "Pilot" : "Wide"}</Text>
+                </BarCapsule>
+              </Pressable>}
               {buttons}
             </View>
             <View pointerEvents="box-none" style={[styles.lookControls, { left: insets.left + LOOK_GAP, right: insets.right + LOOK_GAP, bottom: insets.bottom + LOOK_GAP, height: lookH }]}>
               <ThrustLever
+                highlight={lesson === "idle"}
                 key={`thr3d.${leverSync.n}`}
                 width={LOOK_THRUST_W}
                 height={lookH}
@@ -2576,6 +2620,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
                 <TiltPanel width={lookStickW} height={lookH} tilt stick={tilt.stick} onMode={onTiltMode} onCentre={centreTilt} onTakeover={onTakeover} />
               ) : (
                 <Sidestick
+                  highlight={highlightStick}
                   size={Math.max(80, Math.min(lookStickW, lookH))}
                   travelScale={travelScale}
                   zoneWidth={lookStickW}
@@ -2594,7 +2639,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
           <Countdown count={count} centreY={(insets.top + barH + sillY) / 2} />
         )}
         {landing && flow.stamp && <TouchdownStamp stamp={flow.stamp} centreY={(insets.top + barH + sillY) / 2} />}
-        {landing && cue && !flow.stamp && <FlareCueChip cue={cue} centreY={(insets.top + barH + sillY) / 2} />}
+        {landing && lesson === "done" && cue && !flow.stamp && <FlareCueChip cue={cue} centreY={(insets.top + barH + sillY) / 2} />}
         {/* The GPWS caution drills' GPWS/G/S pushbutton, at the left under the bar. */}
         {gpwsDrill && !failureDebrief && (
           <View pointerEvents="none" style={[styles.gpws, { top: insets.top + barH + NOTICE_GAP, left: insets.left + NOTICE_GAP }]}>
@@ -2625,7 +2670,10 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
             ]}
           />
         )}
-        {game && howTo && <HowToLand onStart={onStartChallenge} contest={round ? event?.rule ?? "Beat the landing score. Fly by hand and land on the runway without bouncing." : undefined} kicker={round ? contestTitle : game.kicker} sunset={game.kind !== "career"} />}
+        {lesson !== "done" && (flow.phase === "brief" || (flow.phase === "flying" && count === null)) && (
+          <LandingCoach step={lesson} tilt={tiltOn} feet={hud.pfd.raFt ?? 400}
+            top={Math.max(insets.top + barH, sillY - 10)} skip={() => teach({ type: "finish" })} />
+        )}
         {game && report && (
           <ChallengeReport
             kicker={round ? contestTitle : game.kicker}
@@ -2636,7 +2684,8 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
             touchdown={report.touchdown}
             peakG={report.peakG}
             bounced={report.bounced}
-            subtitle={report.subtitle}
+            subtitle={report.firstLanding && report.opened ? "" : report.subtitle}
+            replayTip={replayTip}
             stars={report.stars}
             newBest={report.newBest}
             celebrate={report.celebrate}
@@ -2647,15 +2696,15 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
             // Exit's former place (13 Dec 2026, the user).
             onClose={onClose}
             actions={[
-              ...(replay ? [{ label: "Replay", onPress: onReplay }] : []),
+              ...(replay ? [{ label: "Replay", onPress: onReplay, primary: replayTip }] : []),
               ...(game.kind === "career"
                 ? [
-                    { label: "Fly again", onPress: onReset, primary: report.opened === null },
-                    ...(report.opened ? [{ label: "Next level", onPress: () => onLevel(report.opened!), primary: true }] : []),
+                    { label: "Fly again", onPress: onReset, primary: !nextLevel && !replayTip },
+                    ...(nextLevel ? [{ label: "Next level", onPress: () => onLevel(nextLevel), primary: true }] : []),
                   ]
                 : [
                     ...(round ? [] : [{ label: "Ranking", onPress: onRanking }]),
-                    { label: "Fly again", onPress: onReset, primary: true },
+                    { label: "Fly again", onPress: onReset, primary: !replayTip },
                   ]),
             ]}
           />

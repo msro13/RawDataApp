@@ -1,17 +1,20 @@
 // The landing's replay in 3D: the windshield's own airport and weather
-// (Windshield3D) with the aircraft in it (a321.ts), its shadow on the
+// (Windshield3D) with the aircraft in it, its shadow on the
 // runway, the tyres' smoke where they touched, and the camera beside it
 // (replay/shot.ts). Everything it draws follows from the moment alone, so
 // it can be played again, or from anywhere.
 import { CanvasTexture, Mesh, MeshBasicMaterial, PlaneGeometry, Sprite, SpriteMaterial, Vector3, type BufferGeometry } from "three";
 
+import { DEFAULT_GAME_AIRCRAFT, type GameAircraft } from "@/components/aircraft/choice";
 import { A320CEO_CFM56 } from "@/sim/aircraft/profiles/a320ceo-cfm56";
 import type { ReplayFrame, ReplayTrack } from "@/sim/game/replay";
 import { GAME_ILS } from "@/sim/world/runways";
 
 import { frameAt, NO_LOOK, orbit, shotAt, startOf, touchdowns, type Look } from "../../replay/shot";
 import type { OutsideWeather } from "../scene";
-import { fanSpin, NOSE_Z, planTriangles, ReplayAircraft, TAIL_Z } from "./a321";
+import { fanSpin, planTriangles } from "./replayGeometry";
+import { createA320 } from "./a320";
+import { createA350 } from "./a350";
 import { toFrame } from "./camera";
 import { LAYER } from "./shapes";
 import { skyFor } from "../sky";
@@ -19,21 +22,33 @@ import { WIPERS } from "../rain";
 import { sunDirection, Windshield3D, type Windshield3DOptions } from "./Windshield3D";
 
 const D2R = Math.PI / 180;
-const SHADOW_M = 50;
+// Both visuals follow the same recorded A320 flight. Frame the longer body
+// and wider wings at their own scale, with smoke at the actual bogies.
+type Exterior = Awaited<ReturnType<typeof createA320>>;
+type Model = {
+  create: () => Promise<Exterior>;
+  shadow: number;
+  scale: number;
+  middle: number;
+  halfTrack: number;
+};
+const MAIN = A320CEO_CFM56.landingGear!.main;
+const MODELS: Record<GameAircraft, Model> = {
+  A320: { create: createA320, shadow: 46, scale: 0.92, middle: 2.58, halfTrack: MAIN.halfTrackM },
+  A350: { create: createA350, shadow: 76, scale: 1.55, middle: 3.37, halfTrack: 4.65 },
+};
 const PUFFS = 9; // a wheel pair
 const PUFF_STEP_M = 1.3;
 const PUFF_S = 1.8;
-const MIDDLE_AFT_M = (NOSE_Z + TAIL_Z) / 2; // the fuselage's middle, behind the centre of gravity
-const MAIN = A320CEO_CFM56.landingGear!.main;
 
 // The outline from above, soft at its edges (few pixels, smoothed as they
 // are drawn).
-function shadowTexture(body: BufferGeometry): CanvasTexture {
+function shadowTexture(body: BufferGeometry, size: number): CanvasTexture {
   const px = 160;
   const c = document.createElement("canvas");
   c.width = c.height = px;
   const ctx = c.getContext("2d")!;
-  ctx.setTransform(px / SHADOW_M, 0, 0, px / SHADOW_M, px / 2, px / 2);
+  ctx.setTransform(px / size, 0, 0, px / size, px / 2, px / 2);
   ctx.fillStyle = "#000";
   ctx.beginPath();
   for (const poly of planTriangles(body)) {
@@ -66,10 +81,11 @@ function puffTexture(): CanvasTexture {
 type Puff = { sprite: Sprite; t: number; at: Vector3; spread: Vector3; size: number };
 
 export class Replay3D {
-  static async create(canvas: HTMLCanvasElement, track: ReplayTrack, weather: OutsideWeather, options: Windshield3DOptions = {}): Promise<Replay3D> {
-    const [view, aircraft] = await Promise.all([Windshield3D.create(canvas, options), ReplayAircraft.create()]);
+  static async create(canvas: HTMLCanvasElement, track: ReplayTrack, weather: OutsideWeather, options: Windshield3DOptions & { aircraft?: GameAircraft } = {}): Promise<Replay3D> {
+    const model = MODELS[options.aircraft ?? DEFAULT_GAME_AIRCRAFT];
+    const [view, aircraft] = await Promise.all([Windshield3D.create(canvas, options), model.create()]);
     view.setWeather(weather);
-    return new Replay3D(view, aircraft, track, weather);
+    return new Replay3D(view, aircraft, model, track, weather);
   }
 
   private ghost?: { body: Mesh; track: ReplayTrack };
@@ -98,7 +114,8 @@ export class Replay3D {
 
   private constructor(
     private view: Windshield3D,
-    private aircraft: ReplayAircraft,
+    private aircraft: Exterior,
+    private model: Model,
     private track: ReplayTrack,
     weather: OutsideWeather
   ) {
@@ -110,8 +127,8 @@ export class Replay3D {
     view.add(this.aircraft.object);
 
     // The shadow lies on the paving like its markings, over them.
-    this.shadowMat = new MeshBasicMaterial({ map: shadowTexture(this.aircraft.body), transparent: true, depthTest: false, depthWrite: false });
-    this.shadow = new Mesh(new PlaneGeometry(SHADOW_M, SHADOW_M).rotateX(-Math.PI / 2), this.shadowMat);
+    this.shadowMat = new MeshBasicMaterial({ map: shadowTexture(this.aircraft.body, model.shadow), transparent: true, depthTest: false, depthWrite: false });
+    this.shadow = new Mesh(new PlaneGeometry(model.shadow, model.shadow).rotateX(-Math.PI / 2), this.shadowMat);
     this.shadow.renderOrder = LAYER.marking + 1;
     this.shadow.frustumCulled = false;
     view.add(this.shadow);
@@ -134,7 +151,7 @@ export class Replay3D {
         for (let k = 0; k < PUFFS; k++) {
           // Along the first metres the wheels spin up in.
           const fwd = -MAIN.aftM + k * PUFF_STEP_M;
-          const right = s * MAIN.halfTrackM;
+          const right = s * this.model.halfTrack;
           const at = wheels.clone().add(new Vector3(Math.sin(h) * fwd + Math.cos(h) * right, 0, -Math.cos(h) * fwd + Math.sin(h) * right));
           const sprite = new Sprite(new SpriteMaterial({ map: smoke, color: "#dfe3e6", transparent: true, depthWrite: false }));
           sprite.renderOrder = LAYER.standing + 5;
@@ -207,7 +224,7 @@ export class Replay3D {
 
     const s = orbit(shotAt(f, this.aspect, startOf(this.track)), look);
     const c = GAME_ILS.runwayCourseRad;
-    this.at.set(o.position.x - MIDDLE_AFT_M * Math.sin(c), s.lookUp, o.position.z + MIDDLE_AFT_M * Math.cos(c));
+    this.at.set(o.position.x - this.model.middle * Math.sin(c), s.lookUp, o.position.z + this.model.middle * Math.cos(c));
     this.eye.set(
       this.at.x + s.along * Math.sin(c) + s.right * Math.cos(c),
       s.up,
