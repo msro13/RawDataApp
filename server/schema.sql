@@ -221,3 +221,13 @@ CREATE TABLE IF NOT EXISTS event_badges (
   week TEXT PRIMARY KEY,
   account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS replays (
+  id TEXT PRIMARY KEY,
+  owner TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  created TEXT NOT NULL,
+  audience TEXT NOT NULL CHECK(audience IN ('private','friends','public')),
+  score INTEGER,
+  recording TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS replay_library ON replays(owner, created DESC);

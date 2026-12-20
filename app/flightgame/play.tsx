@@ -6,12 +6,12 @@ import { weekOf } from "@/sim/game/events";
 
 export { default as ErrorBoundary } from "@/components/flightgame/GameError";
 
-function RoundScreen({ mode, flight, crew, week }: { mode?: string; flight?: string; crew?: string; week?: string }) {
+function RoundScreen({ mode, flight, crew, week, briefed }: { briefed?: string; mode?: string; flight?: string; crew?: string; week?: string }) {
   // Freeze the scenario across midnight, a change of week and all same-flight retries.
   const [round] = useState<Round | null | undefined>(() => {
     if (mode === "match") {
       const invite = decodeInvite(flight);
-      return invite ? { scenario: invite, invite } : null;
+      return invite ? { scenario: invite, invite, briefed: briefed === "1" } : null;
     }
     if (mode !== "event") return undefined;
     if (!week || week !== weekOf() || (crew && !/^[a-f0-9]{32}$/.test(crew))) return null;
@@ -26,7 +26,7 @@ function RoundScreen({ mode, flight, crew, week }: { mode?: string; flight?: str
 }
 
 export default function FlightGameRoute() {
-  const params = useLocalSearchParams<{ mode?: string; level?: string; failure?: string; flight?: string; crew?: string; week?: string }>();
+  const params = useLocalSearchParams<{ briefed?: string; mode?: string; level?: string; failure?: string; flight?: string; crew?: string; week?: string }>();
   const { mode, level, failure, flight, crew, week } = params;
   return <RoundScreen key={JSON.stringify([mode, level, failure, flight, crew, week])} {...params} />;
 }

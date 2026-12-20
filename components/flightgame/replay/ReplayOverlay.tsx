@@ -7,7 +7,11 @@ import type { EdgeInsets } from "react-native-safe-area-context";
 
 import { shareClip } from "@/components/community/files";
 import { shareMessage } from "@/components/community/share";
-import { shareText, type Invite } from "@/components/community/invite";
+import { useRouter } from "expo-router";
+import { useAccount } from "@/components/account/useAccount";
+import { community } from "@/components/community/api";
+import { saveLocal } from "@/components/community/library";
+import { encodeInvite, shareText, type Invite } from "@/components/community/invite";
 import { gradient } from "@/components/ui/gradient";
 import type { ReplayTrack } from "@/sim/game/replay";
 import BarCapsule from "../BarCapsule";
@@ -25,6 +29,7 @@ const dom = { scrollEnabled: false, style: { flex: 1, backgroundColor: INK.bg } 
 const signed = (n: number) => n < 0 ? "−" + Math.abs(n) : String(n);
 
 type Props = {
+  archived?: boolean;
   track: ReplayTrack;
   ghost?: ReplayTrack | null;
   score?: number;
@@ -34,7 +39,7 @@ type Props = {
   onClose: () => void;
 };
 
-export default function ReplayOverlay({ track, ghost, score, invite, weather, insets, onClose }: Props) {
+export default function ReplayOverlay({ archived, track, ghost, score, invite, weather, insets, onClose }: Props) {
   const view = useRef<ReplayHandle>(null);
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
   const [technical, setTechnical] = useState(true);
@@ -81,7 +86,30 @@ export default function ReplayOverlay({ track, ghost, score, invite, weather, in
       view.current?.record(technical);
     }
   };
+  const account = useAccount();
+  const router = useRouter();
+  const [saved, setSaved] = useState(false);
+  const save = async () => {
+    setBusy(true);
+    setNotice("Saving replay…");
+    try {
+      const recording = { track, weather, score, flight: invite ? encodeInvite(invite) : undefined };
+      if (account.signedIn) await community("saveReplay", await account.getToken(), recording);
+      else await saveLocal(recording);
+      setSaved(true);
+      setNotice(account.signedIn ? "Saved privately · Profile → Replays" : "Saved on device · Profile → Replays");
+    } catch (e) { setNotice((e as Error).message); }
+    finally { setBusy(false); }
+  };
   const actions: Options["actions"] = [
+    ...(!archived && account.loaded ? [{
+      label: saved ? "View replays" : account.signedIn ? "Save privately" : "Save locally",
+      icon: saved ? "film" : "bookmark",
+      run: () => {
+        if (saved) { onClose(); router.push("/replays"); }
+        else void save();
+      },
+    }] as const : []),
     { label: "Reset camera", icon: "viewfinder", run: () => view.current?.centre() },
     ...(ghost ? [{
       label: compare ? "Hide personal best" : "Show personal best",
@@ -150,7 +178,7 @@ export default function ReplayOverlay({ track, ghost, score, invite, weather, in
         </View>
       )}
       <View pointerEvents="box-none" style={[styles.header, sides, { paddingTop: insets.top + 8 }]}>
-        <CloseButton onPress={onClose} label="Back to the debrief" />
+        <CloseButton onPress={onClose} label={archived ? "Back to replays" : "Back to the debrief"} />
         {state === "ready" && !busy && (
           <>
             <ReplayMode technical={technical} change={next => {

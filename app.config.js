@@ -24,7 +24,27 @@ function withUnityIos(config) {
   const mods = { ...out.mods };
   if (android) mods.android = android;
   else delete mods.android;
-  return { ...out, mods };
+  // The bridge imports <UnityFramework/...> in a separate Pods target.
+  // Its compiler needs the directory containing the framework, even if
+  // CocoaPods drops the podspec's conditional xcconfig during integration.
+  const { withPodfile } = require("expo/config-plugins");
+  return withPodfile({ ...out, mods }, (mod) => {
+    const podfile = mod.modResults;
+    const marker = "# Runway 35 Unity device headers";
+    if (podfile.contents.includes(marker)) return mod;
+    const hook = "post_install do |installer|";
+    if (!podfile.contents.includes(hook)) throw new Error("Cannot configure ExpoUnity without the CocoaPods post_install hook");
+    podfile.contents = podfile.contents.replace(hook, `${hook}
+    ${marker}
+    unity_path = File.expand_path('../unity/builds/ios', __dir__)
+    bridge = installer.pods_project.targets.find { |target| target.name == 'ExpoUnity' }
+    raise 'ExpoUnity pod missing' unless bridge
+    bridge.build_configurations.each do |config|
+      config.build_settings['FRAMEWORK_SEARCH_PATHS[sdk=iphoneos*]'] = ['$(inherited)', %Q("#{unity_path}")]
+    end
+`);
+    return mod;
+  });
 }
 
 function gitCommit() {

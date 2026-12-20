@@ -51,7 +51,6 @@ export default function ChallengeReport({
   kicker = "The Challenge",
   stars: starsGiven,
   awards,
-  share,
   extra,
   contest = false,
   sunset = true,
@@ -76,7 +75,6 @@ export default function ChallengeReport({
   kicker?: string;
   stars?: number;
   awards?: React.ReactNode;
-  share?: React.ReactNode;
   extra?: React.ReactNode;
   contest?: boolean;
   // The sunset's light: the Challenge's and the Daily's only (theme.ts's
@@ -164,7 +162,6 @@ export default function ChallengeReport({
           {details && <ReportItems items={report.items} />}
         </ScrollView>
         <Buttons actions={actions} />
-        {share ? <View style={{ position: "absolute", top: CLOSE_INSET, right: CLOSE_INSET }}>{share}</View> : null}
         <CloseButton onPress={onClose} style={styles.close} />
         {show.glints > 0 && hero.w > 0 && <Glints count={show.glints} x={hero.x + hero.w / 2} y={hero.y + hero.h / 2} w={hero.w} h={hero.h} />}
         {show.confetti === "burst" && hero.w > 0 && (

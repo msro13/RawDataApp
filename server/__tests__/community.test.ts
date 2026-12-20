@@ -114,3 +114,73 @@ describe("community API", () => {
     }
   });
 });
+
+describe("saved replays", () => {
+  const frame = {
+    t: 0, n: 1, e: 0, h: 2, hdg: 90, pitch: 2, bank: 0, strut: 0, gear: 1, conf: 5,
+    spoilers: 0, rev: 0, n1: 0.2, wheels: true, raFt: 0, kt: 120, fpm: -100,
+  };
+  const flight = encodeInvite(invitation({ seed: 35 }, { score: 90, centre: 0, distance: 300, g: 1.1 }));
+  const recording = {
+    flight, score: 90, weather: { visibilityM: 10000 },
+    track: { frames: [frame, { ...frame, t: 0.033 }], crashed: false, sinkFpm: 100 },
+  };
+
+  it("keeps recordings private, checks current friendships and revokes links", async () => {
+    const { call } = setup();
+    await call("saveReplay", undefined, recording, 401);
+    await call("library", undefined, undefined, 401);
+    const { id } = await call("saveReplay", "user_a", { ...recording, audience: "public" });
+    const url = "replay?id=" + id;
+    assert.equal((await call(url, "user_a")).score, 90);
+    await call(url, undefined, undefined, 404);
+    await call("visibility", "user_b", { id, audience: "public" }, 404);
+    await call("deleteReplay", "user_b", { id }, 404);
+    await call("visibility", "user_a", { id, audience: "everyone" }, 400);
+
+    const { id: board } = await call("create", "user_a", { title: "Friends" });
+    const [crew] = (await call("crews", "user_a")).crews as { code: string }[];
+    await call("join", "user_b", { code: crew.code });
+    await call(url, "user_b", undefined, 404);
+    assert.deepEqual((await call("library", "user_b")).friends, []);
+    await call("visibility", "user_a", { id, audience: "friends" });
+    assert.deepEqual((await call(url, "user_b")).track, recording.track);
+    assert.equal(((await call("library", "user_b")).friends as unknown[]).length, 1);
+    await call(url, undefined, undefined, 404);
+    await call("leave", "user_b", { board });
+    await call(url, "user_b", undefined, 404);
+    assert.deepEqual((await call("library", "user_b")).friends, []);
+
+    await call("visibility", "user_a", { id, audience: "public" });
+    assert.equal((await call(url)).flight, flight);
+    await call("visibility", "user_a", { id, audience: "private" });
+    await call(url, undefined, undefined, 404);
+    await call("deleteReplay", "user_a", { id });
+    await call(url, "user_a", undefined, 404);
+  });
+
+  it("checks the frame order, strips unrelated fields and removes recordings with the account", async () => {
+    const { call, db, cfg } = setup();
+    await call("saveReplay", "user_a", {}, 400);
+    for (const frames of [[frame], [frame, frame], [frame, { ...frame, t: 1, n: null }]]) {
+      await call("saveReplay", "user_a", { ...recording, track: { ...recording.track, frames } }, 400);
+    }
+    const frames = Array.from({ length: 690 }, (_, i) => ({ ...frame, t: (i - 450) / 30, pilot: "secret" }));
+    const { id } = await call("saveReplay", "user_a", {
+      ...recording, track: { ...recording.track, frames }, weather: { ...recording.weather, email: "secret" },
+    });
+    const library = await call("library", "user_a");
+    assert.ok(!JSON.stringify(library).includes("frames"));
+    await call("visibility", "user_a", { id, audience: "public" });
+    const request = () => req("GET", "/api/community/replay?id=" + id);
+    const result = await handleCommunity(request(), db, cfg);
+    assert.equal(result?.headers.get("access-control-allow-origin"), "*");
+    const body = await result!.text();
+    assert.equal(JSON.parse(body).track.frames.length, frames.length);
+    assert.ok(!body.includes("secret"));
+    await db.run("DELETE FROM accounts");
+    const missing = await handleCommunity(request(), db, cfg);
+    assert.equal(missing?.status, 404);
+    assert.equal(missing?.headers.get("access-control-allow-origin"), "*");
+  });
+});

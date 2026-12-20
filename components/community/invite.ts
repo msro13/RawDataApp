@@ -10,7 +10,7 @@ import { conditionsText } from "../progress/career";
 export type Result = { score: number; g: number; centre: number; distance: number };
 export type Scenario = Partial<Conditions> & { seed: number; day?: string; week?: string; approach?: GameStart; ceiling?: number | null };
 export type Invite = Scenario & { target: Result; expires: string };
-export type Round = { scenario: Scenario; invite?: Invite; board?: string; week?: string; challenge?: string };
+export type Round = { briefed?: boolean; scenario: Scenario; invite?: Invite; board?: string; week?: string; challenge?: string };
 
 export function resultOf(score: number, g: number, td: { centreM: number; distM: number }): Result {
   return { score, g, centre: Math.round(td.centreM * 100), distance: Math.round(td.distM) };
@@ -35,7 +35,14 @@ export function encodeInvite(i: Invite) {
 export const webOrigin = (process.env.EXPO_PUBLIC_WEB_ORIGIN || "https://runway35.com").replace(/\/$/, "");
 export const inviteUrl = (i: Invite) => webOrigin + "/duel?flight=" + encodeInvite(i);
 export const shareText = (i: Invite) =>
-  "Runway 35 · " + describe(i) + "\n" + i.target.score + "/100 · " + i.target.g.toFixed(2) + " g. Your controls!\n" + inviteUrl(i);
+  "Can you beat this " + i.target.score + "/100 landing? " + describe(i) + "\nFly free in your browser. No sign-in.\n" + inviteUrl(i);
+
+export function crewInviteText(title: string, code: string, flight?: string | null) {
+  const match = decodeInvite(flight);
+  const url = webOrigin + "/community?join=" + code;
+  const intro = match ? "Can you beat " + match.target.score + "/100? Fly in your browser without signing in.\n" : "";
+  return intro + "Join " + title + " on Runway 35 · " + code + "\n" + url + (match ? "&flight=" + encodeInvite(match) : "");
+}
 
 export function weeklyScenario(week: string): Scenario {
   const { index, wind, seed } = weeklyEvent(week);
