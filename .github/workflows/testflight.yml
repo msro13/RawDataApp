@@ -54,7 +54,7 @@ jobs:
       - name: Verify release target
         run: |
           set -euo pipefail
-          jq -e '.expo.extra.eas.projectId == "b26da935-fb2a-43d8-b69b-68031a70eece" and .expo.owner == "runway35" and .expo.slug == "runway35" and .expo.ios.bundleIdentifier == "com.msro13.flighttrain"' app.json > /dev/null
+          jq -e '.expo.extra.eas.projectId == "b26da935-fb2a-43d8-b69b-68031a70eece" and .expo.owner == "final-approach" and .expo.slug == "runway35" and .expo.ios.bundleIdentifier == "com.msro13.flighttrain"' app.json > /dev/null
           jq -e '.submit.production.ios.ascAppId == "6832934485" and .submit.production.ios.ascApiKeyPath == "./.asc/AuthKey_855QSDAN34.p8"' eas.json > /dev/null
 
       - name: Fetch matching Unity framework
@@ -83,7 +83,7 @@ jobs:
           build_id=$(jq -er 'if type == "array" and length == 1 and .[0].status == "FINISHED" and .[0].platform == "IOS" then .[0].id else error("Expected one finished iOS build") end' "$result")
           [[ "$build_id" =~ ^[0-9a-fA-F-]{36}$ ]]
           echo "id=$build_id" >> "$GITHUB_OUTPUT"
-          echo "EAS build: https://expo.dev/accounts/runway35/projects/runway35/builds/$build_id" >> "$GITHUB_STEP_SUMMARY"
+          echo "EAS build: https://expo.dev/accounts/final-approach/projects/runway35/builds/$build_id" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Submit exact build to App Store Connect
         env:
