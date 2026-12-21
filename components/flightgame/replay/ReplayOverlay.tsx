@@ -7,8 +7,13 @@ import type { EdgeInsets } from "react-native-safe-area-context";
 
 import { shareClip } from "@/components/community/files";
 import { shareMessage } from "@/components/community/share";
+import { useRouter } from "expo-router";
+import { GAME_AIRCRAFT, type GameAircraft } from "@/components/aircraft/choice";
 import { gameAircraftStore } from "@/components/aircraft/store";
-import { shareText, type Invite } from "@/components/community/invite";
+import { useAccount } from "@/components/account/useAccount";
+import { community } from "@/components/community/api";
+import { saveLocal } from "@/components/community/library";
+import { encodeInvite, shareText, type Invite } from "@/components/community/invite";
 import { gradient } from "@/components/ui/gradient";
 import type { ReplayTrack } from "@/sim/game/replay";
 import BarCapsule from "../BarCapsule";
@@ -26,6 +31,8 @@ const dom = { scrollEnabled: false, style: { flex: 1, backgroundColor: INK.bg } 
 const signed = (n: number) => n < 0 ? "−" + Math.abs(n) : String(n);
 
 type Props = {
+  archived?: boolean; // opened from Profile → Replays: no Save
+  aircraft?: GameAircraft; // a saved recording's; else Home's choice
   track: ReplayTrack;
   ghost?: ReplayTrack | null;
   score?: number;
@@ -35,11 +42,11 @@ type Props = {
   onClose: () => void;
 };
 
-export default function ReplayOverlay({ track, ghost, score, invite, weather, insets, onClose }: Props) {
+export default function ReplayOverlay({ archived, aircraft: saved, track, ghost, score, invite, weather, insets, onClose }: Props) {
   const view = useRef<ReplayHandle>(null);
-  // The exterior chosen on Home (A320 or A350), read once: it stays the
-  // same while the replay plays.
-  const [aircraft] = useState(gameAircraftStore.get);
+  // The exterior: a saved recording's own, else the one chosen on Home
+  // (A320 or A350), read once so it stays the same while the replay plays.
+  const [aircraft] = useState(() => saved && GAME_AIRCRAFT.includes(saved) ? saved : gameAircraftStore.get());
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
   const [technical, setTechnical] = useState(true);
   const [compare, setCompare] = useState(false);
@@ -85,7 +92,32 @@ export default function ReplayOverlay({ track, ghost, score, invite, weather, in
       view.current?.record(technical);
     }
   };
+  // Save to the library (#166, restored 21 Dec 2026): the account's,
+  // private at first, when signed in; else this device's.
+  const account = useAccount();
+  const router = useRouter();
+  const [kept, setKept] = useState(false);
+  const save = async () => {
+    setBusy(true);
+    setNotice("Saving replay…");
+    try {
+      const recording = { track, weather, score, aircraft, flight: invite ? encodeInvite(invite) : undefined };
+      if (account.signedIn) await community("saveReplay", await account.getToken(), recording);
+      else await saveLocal(recording);
+      setKept(true);
+      setNotice(account.signedIn ? "Saved privately · Profile → Replays" : "Saved on device · Profile → Replays");
+    } catch (e) { setNotice((e as Error).message); }
+    finally { setBusy(false); }
+  };
   const actions: Options["actions"] = [
+    ...(!archived && account.loaded ? [{
+      label: kept ? "View replays" : account.signedIn ? "Save privately" : "Save locally",
+      icon: kept ? "film" : "bookmark",
+      run: () => {
+        if (kept) { onClose(); router.push("/replays"); }
+        else void save();
+      },
+    }] as const : []),
     { label: "Reset camera", icon: "viewfinder", run: () => view.current?.centre() },
     ...(ghost ? [{
       label: compare ? "Hide personal best" : "Show personal best",
@@ -154,7 +186,7 @@ export default function ReplayOverlay({ track, ghost, score, invite, weather, in
         </View>
       )}
       <View pointerEvents="box-none" style={[styles.header, sides, { paddingTop: insets.top + 8 }]}>
-        <CloseButton onPress={onClose} label="Back to the debrief" />
+        <CloseButton onPress={onClose} label={archived ? "Back to replays" : "Back to the debrief"} />
         {state === "ready" && !busy && (
           <>
             <ReplayMode technical={technical} change={next => {

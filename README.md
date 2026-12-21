@@ -266,6 +266,7 @@ A first officer's interview for command, with an AI fleet manager (Capt. Alex Mo
 - The link opens a guest match on the web. The sender’s weather seed and setup stay fixed through retries. Highest overall landing score wins, ties stand and neither the logbook nor the public g rankings change. Reply by sharing the new result. Links are informal and valid through the displayed UTC date.
 - Ranking offers **Around you** for ranked pilots and **Community** for weekly events and private crews. Weekly scores are submitted explicitly. Crew owners share or replace invitation codes. Any member may set one additional challenge per crew each week.
 - Replays slow around touchdown. Switch between technical and cinematic views, compare a local best Challenge ghost, or make a vertical clip on supported devices. Use Invite to share the playable link alongside it.
+- **Save** in the replay's ••• menu keeps the landing in **Profile → Replays**: on the device without an account (up to 12), or on the account when signed in (up to 100), private at first. Choose **Friends** (everyone in your crews) or **Public** (anyone with the link), watch again with the aircraft it was flown in, or fly a saved challenge as a rematch.
 - Profile shows the last ten calm Challenge scores and a touchdown map. Recurring point losses lead to suggested practice in Train. Settings offers a single opt-in Daily reminder at 18:00 local time on native devices.
 
 See [community release and trial notes](docs/community.md) for rollout and testing.

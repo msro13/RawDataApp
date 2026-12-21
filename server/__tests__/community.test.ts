@@ -159,6 +159,19 @@ describe("saved replays", () => {
     await call(url, "user_a", undefined, 404);
   });
 
+  it("keeps the aircraft a replay was saved with, and only a known one", async () => {
+    const { call } = setup();
+    const saved = async (aircraft: unknown) => {
+      const { id } = await call("saveReplay", "user_a", { ...recording, aircraft });
+      return (await call("replay?id=" + id, "user_a")).aircraft;
+    };
+    assert.equal(await saved("A350"), "A350");
+    assert.equal(await saved("A320"), "A320");
+    assert.equal(await saved("B747"), undefined);
+    assert.equal(await saved({ evil: true }), undefined);
+    assert.equal(await saved(undefined), undefined);
+  });
+
   it("checks the frame order, strips unrelated fields and removes recordings with the account", async () => {
     const { call, db, cfg } = setup();
     await call("saveReplay", "user_a", {}, 400);

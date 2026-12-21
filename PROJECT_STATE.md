@@ -1,6 +1,6 @@
 # Runway 35: current state of the project
 
-**Snapshot of `main` at `8993026` (merge of #169), 21 Dec 2026, plus PR #170, which brings back the native replay controls (section 4).**
+**Snapshot of `main` at `8993026` (merge of #169), 21 Dec 2026, plus PR #170, which brings back the native replay controls and the saved replay library (section 4).**
 This file is the shared hand-off between Claude Code and Codex. Read it before starting work. When you merge something that changes what is written here, update this file in the same PR.
 
 - `CLAUDE.md` holds the project's standing rules and the long history of the user's decisions. It is still authoritative for the rules (EAS, source documents, worklets, tests). **Some of its feature descriptions are out of date since #169; see [Where CLAUDE.md is now wrong](#where-claudemd-is-now-wrong).**
@@ -58,12 +58,12 @@ PR #169 rebuilt the iOS 3.2 (82) client from the 17 Dec TestFlight source and ar
 - **Settings → Replay credits** and README credits for the two CC BY 4.0 Sketchfab models.
 
 **Removed**
-- The replay library and sharing from #166: `app/replays.tsx`, `components/community/library.ts`, the Profile entries, the share action on every report (now only on invite rounds), and the privacy text about saved replays.
+- The replay library and sharing from #166: `app/replays.tsx`, `components/community/library.ts`, the Profile entries and the privacy text about saved replays (**restored by #170**), and the share action on every report, now only on invite rounds (not restored).
 - **#163's native replay controls**: `ReplayTools.tsx`, `.ios.tsx`, `.android.tsx`, `.types.ts`, `PlaybackButtons.tsx`, `playback.ts` and its test. **Restored by #170** (the user's call, 21 Dec 2026).
 - "How to land" (`HowToLand`) from `LandingOverlay.tsx`.
 
 **Kept**
-- Server storage and APIs from #166 (`server/ranking/replays.ts`, `replays` table in `server/schema.sql`). **No client uses them now.**
+- Server storage and APIs from #166 (`server/ranking/replays.ts`, `replays` table in `server/schema.sql`). Used again by the client since #170.
 - #167's Expo organization and the signing and TestFlight workflows. Shared flight dynamics.
 
 ---
@@ -117,7 +117,13 @@ It renders only on change: the eye position, gear lever angle and light. A horiz
 - `ReplayOverlay.tsx` holds the controls in native UI: the close button (`landing/CloseButton`), **Technical/Cinematic** (`ReplayMode`), the **•••** menu (`ReplayMenu`: reset camera, show/hide personal best, make/share clip, invite a pilot), and play/pause, restart and jump to touchdown (`PlaybackButtons`). It also has the `@expo/ui` `Slider` timeline, in seconds from touchdown with the contact marked, and the height/speed/V/S figures. The controls are SwiftUI in `ReplayTools.ios.tsx`, Compose in `.android.tsx`, and React Native in `.tsx` for the web. A phone in landscape puts everything in one row.
 - `ReplayCanvas.tsx` (`"use dom"`) draws the picture and owns the clock: `playback.ts`'s `Playback` (2.5× slower between −1 s and +1 s, tested in `replayPlayback.test.ts`), the drag orbit and double tap (`shot.ts`), and clip capture (`clip.ts`). Native code drives it through `useDOMImperativeHandle` commands (`play`, `pause`, `seek`, `compare`, `centre`, `record`), validated at the bridge. Progress comes back through `onProgress`.
 - The aircraft is Home's choice, read once by the overlay and passed as `aircraft` to `Replay3D.create`. `Replay3D`'s `MODELS` table sets each exterior's shadow, fuselage middle, main-gear half track and camera `scale` (A320 0.92, A350 1.55). #169 declared the scale but never passed it to `shotAt`; #170 passes it, so the A350 is filmed from further off.
-- **Still out**: the saved replay library and public/friends sharing (#166's `app/replays.tsx`, `community/library.ts`, the overlay's "Save privately/locally" action). The code is in `d539031`; its server half is still in `server/ranking/replays.ts`.
+- **Saved replay library** (#166, removed by #169, restored by #170 on 21 Dec 2026, the user's call):
+  - The **•••** menu's **Save locally** / **Save privately** action becomes **View replays** once saved; it's hidden when the overlay is opened from the library (`archived`).
+  - Signed out, saves go to the device: `components/community/library.ts`, `guest-replays-v1.json`, 12 at most. Signed in, they go to the account through `community("saveReplay")`: 100 at most, private at first.
+  - `app/replays.tsx` (modal, from **Profile → Fly together → Replays**) lists My replays, On this device and Friends' shared ones. It sets who can watch (Private, Friends meaning everyone in your crews, Public), shares a public link (`/replays?id=`), copies a device save to the account, deletes, and offers **Fly this landing** as a `mode=match` rematch when the save carries a challenge.
+  - Server: `server/ranking/replays.ts`, D1 table `replays`. Each recording keeps its `aircraft` (A320 or A350, anything else dropped by the server; tested in `server/__tests__/community.test.ts`), so it replays with the exterior it was flown in.
+  - **Rollout**: on 21 Dec 2026 the live Worker (`raw-data-api.raw-data-flight.workers.dev`) answered `{"error":"not_found"}` to `/api/community/board?board=public`, `/api/community/library` and `/api/community/replay`, while `/api/health` was fine. The whole community API (weekly board, crews, replays) is not deployed. Apply `server/schema.sql`'s community and `replays` tables to D1 and deploy the Worker before a client with the library ships. Until then the device saves work, but everything signed in fails with "Replays are unavailable" / "The board is offline".
+  - #166's other client changes (duel page wording, share button on every report, crew invite links carrying a challenge) stay as #169 left them.
 
 ---
 
@@ -127,7 +133,7 @@ It renders only on change: the eye position, gear lever angle and light. A horiz
 - **iOS builds** need the Unity framework: `npm run unity:fetch` (release `unity-<tree hash of unity/>`), then `EAS_NO_VCS=1`. #166 added `scripts/unity/check.mjs` and `framework.mjs`, which validate the binary and both bridge headers. `app.config.js` sets the ExpoUnity device framework search path during prebuild.
 - **GitHub workflows**: `checks.yml` (types, lint, sim, app and server tests, `expo install --check` on every PR), `expo-versions.yml` (weekly), `unity-windshield.yml` (Unity framework), `testflight.yml` (manual, main only; needs `EXPO_TOKEN` from a final-approach robot and `ASC_API_KEY_P8`).
 - **Still to do after #167** (from that PR): the `EXPO_TOKEN` robot on final-approach (session and Actions secret), and the iOS distribution credentials plus `ASC_API_KEY_P8` on the new organization.
-- **Server rollout from #166**: apply the additive `replays` table in `server/schema.sql` to D1 and deploy the API Worker. Whether this was done is unknown; no client needs it now.
+- **Server rollout**: the live API Worker has none of the community routes (weekly board, crews, replays): checked 21 Dec 2026, see section 4. Apply `server/schema.sql` to D1 and deploy (`npx wrangler@4 deploy` in `server/worker`, a dry run first; only when the user asks).
 - **Web**: Cloudflare Workers Builds deploys `main` to `rawdataapp.maseromiguel.workers.dev`, with a Preview for every other branch.
 
 ---
@@ -157,8 +163,8 @@ Run in this session on Node 22 after `npm ci`:
 
 Judgement calls; none of them breaks the build.
 
-1. **A user decision was reverted without a record.** #169 removed the native replay controls (the user's choice of 18 Dec 2026) as part of "restore build 82". The user had them restored on 21 Dec 2026 (#170). Whether the library of #166 should return is still open.
-2. **Orphaned server feature.** The replay library API and table (`server/ranking/replays.ts`) have no client. The privacy page no longer mentions stored replays, while the server can still store them and account deletion still covers them. Either remove the server half or bring the client back.
+1. **A user decision was reverted without a record.** #169 removed the native replay controls (the user's choice of 18 Dec 2026) as part of "restore build 82". The user had them restored on 21 Dec 2026 (#170). The library of #166 came back the same day.
+2. **Server rollout pending.** The replay library is back in the client (#170). The Worker must be deployed with the `replays` table applied to D1 before a build with it ships; until then Save while signed in fails with "Replays are unavailable".
 3. **Bundle size.** New 3D data is inlined into JS: `cockpit/a320.data.json` 9.3 MB, `outside/three/a320.data.ts` 4.3 MB, `cockpit/a350.data.json` 3.1 MB, `a350.data.ts` 1.4 MB. On top of that, `a321.data.ts` (0.5 MB) is dead. This affects OTA update size, web load and DOM-component start-up.
 4. **Opening in 3D by default** (`looking` starts `true`) means every flight, including Challenge, Career, Daily and drills, starts in a web-view cockpit. On the A350 that's the heaviest view in the app.
 5. **CLAUDE.md conventions not followed in #169** (documented rules):
@@ -180,7 +186,7 @@ Update these the next time CLAUDE.md is touched, or ask the user first if a feat
 | The aircraft choice is A321 or A350, a compact switch on Home's greeting, A321 by default | A320 or A350, a rotating carousel above Home's sheet, A320 by default. |
 | The bar's 3D button lays a live 3D cockpit over the panel (`interior.ts`'s cabin) | The game **starts** in 3D. A320: `A320Deck` (mesh plus native instruments, Pilot/Wide). A350: `CockpitView` (stations, live glass). Panel/2D goes to the flat panel. |
 | Onboarding: "Can you grease an A320?", Fly; "How to land" card before the first countdown | "Your first landing", Start landing; the `LandingCoach` lesson (`lesson.ts`) on the first unranked training landing. |
-| (nothing about) the replay library, crews' replay sharing (#166) | Client removed by #169, server code kept. |
+| (nothing about) the replay library, crews' replay sharing (#166) | On `main` after #170: Save in the ••• menu, Profile → Replays (section 4). |
 
 ---
 
