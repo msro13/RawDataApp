@@ -15,7 +15,7 @@ A qualifying landing offers Challenge a colleague on its report or debrief. The 
 
 To release it:
 
-1. Put the TestFlight public link in `INSTALL_URL` (`components/community/install.ts`). It is in App Store Connect under TestFlight, the Testers group, Public Link, and works only while that group has an approved build. Without it Get Runway 35 does not show. Change it to the App Store’s address later the same way; only the site needs deploying again.
+1. `INSTALL_URL` (`components/community/install.ts`) holds the TestFlight public link (App Store Connect, TestFlight, the Testers group, Public Link). It works only while that group has an approved build. Change it to the App Store’s address later the same way; only the site needs deploying again.
 2. Create `invite_counts` in D1 (the last table of `server/schema.sql`), then deploy the API Worker. Until then the counts are lost and nothing else changes.
 3. Merge to `main`, which deploys the site, then publish the iOS update. Links from older apps get a card without a name.
 4. Send a link to yourself in WhatsApp and check the card, then open it on an iPhone.
