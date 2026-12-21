@@ -148,7 +148,8 @@ Home selects the aircraft for each flight. Use **Panel** or **2D** for the full 
 `components/flightgame/replay`, `sim/game/replay.ts`
 
 - After any touchdown (Challenge, approaches, drills), **Replay** plays the landing from the threshold to the report as a film: the camera starts low behind the aircraft, comes abeam for the flare and touchdown, then moves ahead for the nose coming down, the spoilers and the reversers.
-- Drag a finger to swing the camera round the aircraft; double-tap to return to the film's shot.
+- Select **Runway camera** for a fixed position to the right, 50 m beyond the first touchdown. It pans to keep the aircraft in view.
+- Pinch to zoom on either camera, or use the mouse wheel on desktop. Drag to orbit in the follow view. Double-tap to reset the current view.
 - Select **A320** or **A350** by swiping the model on Home or tapping the arrows to choose the flight deck and replay exterior. The choice is saved on the device. Both use the same A320 flight dynamics.
 - The Lufthansa A320 has moving fans, flaps, slats, spoilers, reversers and gear. Rebuild the exterior with `blender -b -P scripts/aircraft/bake-a320.py -- /path/to/a320_new.glb`. The Delta A350-900 has moving landing gear and fixed wing surfaces. Rebuild its packed geometry and textures with `blender -b -P scripts/aircraft/bake-a350-exterior.py -- /path/to/Delta_Airlines_Airbus_A350-900.usdz`.
 
