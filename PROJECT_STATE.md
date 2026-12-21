@@ -122,7 +122,10 @@ It renders only on change: the eye position, gear lever angle and light. A horiz
   - Signed out, saves go to the device: `components/community/library.ts`, `guest-replays-v1.json`, 12 at most. Signed in, they go to the account through `community("saveReplay")`: 100 at most, private at first.
   - `app/replays.tsx` (modal, from **Profile → Fly together → Replays**) lists My replays, On this device and Friends' shared ones. It sets who can watch (Private, Friends meaning everyone in your crews, Public), shares a public link (`/replays?id=`), copies a device save to the account, deletes, and offers **Fly this landing** as a `mode=match` rematch when the save carries a challenge.
   - Server: `server/ranking/replays.ts`, D1 table `replays`. Each recording keeps its `aircraft` (A320 or A350, anything else dropped by the server; tested in `server/__tests__/community.test.ts`), so it replays with the exterior it was flown in.
-  - **Rollout**: on 21 Dec 2026 the live Worker (`raw-data-api.raw-data-flight.workers.dev`) answered `{"error":"not_found"}` to `/api/community/board?board=public`, `/api/community/library` and `/api/community/replay`, while `/api/health` was fine. The whole community API (weekly board, crews, replays) is not deployed. Apply `server/schema.sql`'s community and `replays` tables to D1 and deploy the Worker before a client with the library ships. Until then the device saves work, but everything signed in fails with "Replays are unavailable" / "The board is offline".
+  - **Deployed 21 Dec 2026** (the user asked). Before that, the live Worker had no community routes at all.
+    - D1 `raw-data-beta`: `server/schema.sql` was applied after every live table's columns were checked against it. It created `crews`, `crew_members`, `crew_tasks`, `event_results`, `guest_captains`, `event_badges` and `replays`, with their indexes and triggers; no existing rows changed.
+    - `raw-data-api` was deployed from this branch at `512b3e2` (version `614f9c40-4046-462e-8ad6-c5bda568b74c`), so production runs #170's server code, including the replay's `aircraft` field, ahead of the merge.
+    - Checked live: the weekly board (200), `replay` (404 "missing"), `library` (401 "Sign in first"), the Challenge ranking and the Daily board (200), health OK.
   - #166's other client changes (duel page wording, share button on every report, crew invite links carrying a challenge) stay as #169 left them.
 
 ---
@@ -133,7 +136,9 @@ It renders only on change: the eye position, gear lever angle and light. A horiz
 - **iOS builds** need the Unity framework: `npm run unity:fetch` (release `unity-<tree hash of unity/>`), then `EAS_NO_VCS=1`. #166 added `scripts/unity/check.mjs` and `framework.mjs`, which validate the binary and both bridge headers. `app.config.js` sets the ExpoUnity device framework search path during prebuild.
 - **GitHub workflows**: `checks.yml` (types, lint, sim, app and server tests, `expo install --check` on every PR), `expo-versions.yml` (weekly), `unity-windshield.yml` (Unity framework), `testflight.yml` (manual, main only; needs `EXPO_TOKEN` from a final-approach robot and `ASC_API_KEY_P8`).
 - **Still to do after #167** (from that PR): the `EXPO_TOKEN` robot on final-approach (session and Actions secret), and the iOS distribution credentials plus `ASC_API_KEY_P8` on the new organization.
-- **Server rollout**: the live API Worker has none of the community routes (weekly board, crews, replays): checked 21 Dec 2026, see section 4. Apply `server/schema.sql` to D1 and deploy (`npx wrangler@4 deploy` in `server/worker`, a dry run first; only when the user asks).
+- **API Worker** `raw-data-api` (Cloudflare account `bc50da6862148b00360a045fbb294877`, not the connector's): deployed 21 Dec 2026 from `512b3e2` with the community tables (section 4).
+  - From a Claude Code session on the environment "Full On", the token is a network secret for `api.cloudflare.com`. Run `CLOUDFLARE_API_TOKEN=proxy-injected CLOUDFLARE_ACCOUNT_ID=bc50da6862148b00360a045fbb294877 npx wrangler@4 deploy` in `server/worker`, a dry run first, and only when the user asks.
+  - Before applying `schema.sql`, compare the live tables' columns with it (one `PRAGMA table_info(t)` per table; D1 refuses `pragma_table_info` in a join).
 - **Web**: Cloudflare Workers Builds deploys `main` to `rawdataapp.maseromiguel.workers.dev`, with a Preview for every other branch.
 
 ---
@@ -164,7 +169,7 @@ Run in this session on Node 22 after `npm ci`:
 Judgement calls; none of them breaks the build.
 
 1. **A user decision was reverted without a record.** #169 removed the native replay controls (the user's choice of 18 Dec 2026) as part of "restore build 82". The user had them restored on 21 Dec 2026 (#170). The library of #166 came back the same day.
-2. **Server rollout pending.** The replay library is back in the client (#170). The Worker must be deployed with the `replays` table applied to D1 before a build with it ships; until then Save while signed in fails with "Replays are unavailable".
+2. **Production runs unmerged server code.** The API Worker was deployed on 21 Dec 2026 from #170's branch, so the community and replay API is live. If #170 isn't merged, redeploy from `main`. The only server difference is the stored `aircraft` field.
 3. **Bundle size.** New 3D data is inlined into JS: `cockpit/a320.data.json` 9.3 MB, `outside/three/a320.data.ts` 4.3 MB, `cockpit/a350.data.json` 3.1 MB, `a350.data.ts` 1.4 MB. On top of that, `a321.data.ts` (0.5 MB) is dead. This affects OTA update size, web load and DOM-component start-up.
 4. **Opening in 3D by default** (`looking` starts `true`) means every flight, including Challenge, Career, Daily and drills, starts in a web-view cockpit. On the A350 that's the heaviest view in the app.
 5. **CLAUDE.md conventions not followed in #169** (documented rules):
