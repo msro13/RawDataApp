@@ -11,6 +11,8 @@ import { skyFor } from "../outside/sky";
 import data from "./a350.data.json";
 import { a350Displays } from "./a350Displays";
 import { leverOffsets } from "./a350Layout";
+import { cockpitSide } from "./sides";
+import { sideGraphics } from "./sideGraphics";
 import type { Readings } from "./instruments";
 
 // Mirrors scripts/aircraft/bake-a350.py. Expand to floats for identical
@@ -50,6 +52,31 @@ async function atlas(src: string) {
   return map;
 }
 
+// The GLB batches the placeholder sticks, tillers and cup rests with
+// unrelated hardware of the same material. Omit only complete triangles
+// within their envelopes, keeping the seat, pillars and console supports.
+function removeStockConsoles(g: BufferGeometry, material: string) {
+  if (material === "Upholstery") return;
+  const pos = g.getAttribute("position");
+  const inside = new Uint8Array(pos.count);
+  for (let i = 0; i < pos.count; i++) {
+    const x = Math.abs(pos.getX(i)), y = pos.getY(i), z = pos.getZ(i);
+    const top = material === "Enamel" && x > 1.05 && z > 0.15;
+    const fittings = x > 1.03 && x < 1.322 && y > 0.835 && y < 1.12 && z > 0.14 && z < 1.32
+      && (y < 1 || x < 1.17);
+    if (top || fittings) inside[i] = 1;
+  }
+  const ix = g.getIndex()!.array;
+  let end = 0;
+  for (let i = 0; i < ix.length; i += 3) {
+    if (inside[ix[i]] && inside[ix[i + 1]] && inside[ix[i + 2]]) continue;
+    ix[end++] = ix[i];
+    ix[end++] = ix[i + 1];
+    ix[end++] = ix[i + 2];
+  }
+  g.setDrawRange(0, end);
+}
+
 export async function a350Interior(weather: OutsideWeather) {
   const cabin = new Scene();
   const maps = await Promise.all(data.images.map(atlas));
@@ -64,10 +91,14 @@ export async function a350Interior(weather: OutsideWeather) {
   cabin.add(...Object.values(levers));
   const geometry = data.parts.map(p => {
     const geo = unpack(p);
+    if (!p.motion) removeStockConsoles(geo, materials[p.material].name);
     const parent = p.motion ? levers[p.motion as keyof typeof levers] : cabin;
     parent.add(new Mesh(geo, materials[p.material]));
     return geo;
   });
+  const legends = sideGraphics();
+  const sides = [cockpitSide(1, legends), cockpitSide(-1, legends)];
+  for (const side of sides) cabin.add(side.mesh);
   // Close the aft edge of the display model so the sky stays outside the windows.
   const lining = new MeshStandardMaterial({ color: 0x8292a5, roughness: 0.9, side: DoubleSide });
   const roof = new Mesh(new PlaneGeometry(3.2, 1.65), lining);
@@ -92,9 +123,12 @@ export async function a350Interior(weather: OutsideWeather) {
       levers.flaps.position.z = o.flaps;
       levers.speedbrake.position.z = o.speedbrake;
       levers.gear.position.set(0, o.gearY, o.gearZ);
+      for (const side of sides) side.update(d.stick);
       displays.update(d);
     },
     dispose() {
+      for (const side of sides) side.dispose();
+      legends.dispose();
       displays.dispose();
       roof.geometry.dispose();
       bulkhead.geometry.dispose();

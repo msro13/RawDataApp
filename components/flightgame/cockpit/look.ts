@@ -1,4 +1,4 @@
-// The eye stays in the captain's seat. Positive yaw looks right, positive
+// The eye stays at the selected station. Positive yaw looks right, positive
 // pitch looks up. Scale changes the focal length, never the seat position.
 export type Look = { yaw: number; pitch: number; zoom: number };
 export const FORWARD: Look = { yaw: 9, pitch: -16, zoom: 1 };
@@ -14,7 +14,7 @@ export function focal(height: number, width: number, zoom: number) {
 export function drag(look: Look, dx: number, dy: number, f: number, extended = false): Look {
   const degrees = 180 / (Math.PI * f);
   return {
-    yaw: clamp(look.yaw - dx * degrees, -83, 85),
+    yaw: clamp(look.yaw - dx * degrees, extended ? -155 : -83, extended ? 155 : 85),
     pitch: clamp(look.pitch + dy * degrees, extended ? -89 : -72, extended ? 89 : 53),
     zoom: look.zoom,
   };

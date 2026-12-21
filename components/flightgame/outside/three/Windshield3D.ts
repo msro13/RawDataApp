@@ -411,6 +411,8 @@ export class Windshield3D {
     const cam = this.camera;
     toFrame(pose.northM, pose.eastM, eyeHeightM(pose), this.ils, cam.position);
     cam.rotation.set(pose.pitchDeg * D2R, -pose.headingDeg * D2R, -pose.bankDeg * D2R, "YXZ");
+    // Offset in the aircraft frame before the pilot turns their head.
+    cam.translateX(head.position.x);
     cam.quaternion.multiply(head.quaternion);
     cam.fov = head.fov;
     cam.aspect = head.aspect;

@@ -12,7 +12,7 @@ type Panel = Gauges["panel"];
 const to = (v: number, step: number) => Math.round(v / step) * step;
 
 export function gaugesOf(fcu: FcuView, nd: Nd, panel: Panel, thrust: number, lateral: string, vertical: string,
-  levers: Pick<Gauges, "flaps" | "speedbrake" | "gearDown">,
+  levers: Pick<Gauges, "flaps" | "speedbrake" | "gearDown" | "stick">,
 ): Gauges {
   return {
     fcu,
@@ -24,6 +24,9 @@ export function gaugesOf(fcu: FcuView, nd: Nd, panel: Panel, thrust: number, lat
     },
     panel: { n1Pct: to(panel.n1Pct, 0.1), gearPos: to(panel.gearPos, 0.01), conf: panel.conf },
     thrust: to(thrust, 0.01),
+    stick: levers.stick && {
+      side: levers.stick.side, roll: to(levers.stick.roll, 0.01), pitch: to(levers.stick.pitch, 0.01),
+    },
     flaps: levers.flaps,
     speedbrake: to(levers.speedbrake, 0.01),
     gearDown: levers.gearDown,
