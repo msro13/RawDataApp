@@ -6,8 +6,8 @@
 // held. Over it the figures of the moment, the touchdown's as it happens,
 // and how far it has got. A finger dragged over it swings the camera round
 // the aircraft (14 Dec 2026, the user), kept as the film goes on and plays
-// again; a double tap brings back the film's own shot.
-import React, { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+// again. Pinch to zoom on either camera and double-tap to reset the view.
+import React, { useEffect, useRef, useState } from "react";
 import type { DOMProps } from "expo/dom";
 
 import type { GameAircraft } from "@/components/aircraft/choice";
@@ -17,17 +17,14 @@ import { INK, SPACING } from "@/components/flightgame/theme";
 import type { ReplayFrame, ReplayTrack } from "@/sim/game/replay";
 
 import { filmTime, recordClip, clipFormat, type Clip } from "./clip";
-import { dragLook, easeLook, endOf, NO_LOOK, startOf, type Look } from "./shot";
+import { ReplayGestures } from "./gestures";
+import { endOf, NO_LOOK, startOf, type CameraMode } from "./shot";
 
 const tool = { border: 0, background: "#09090bba", color: "white", borderRadius: 24, padding: "12px 11px", font: "600 13px system-ui" };
 const MAX_DPR = 2;
 const BADGE_S = 2.5; // the touchdown's figure
 const LEAD_MS = 250; // the first moment held, as the picture comes up
-const HINT_S = 3.5; // "Drag to look around", from each run's start, until the first drag
-const DOUBLE_TAP_MS = 300; // from the first tap's lift to the second's touch
-const TAP_SLOP_PX = 10;
-const HINT_BELOW_PX = 56; // under the touchdown's badge
-const EASE_HOME_S = 0.12; // the camera's way back to the film's shot, time constant
+const HINT_S = 3.5;
 
 const num = (v: number) => `${v < 0 ? "−" : ""}${Math.abs(v)}`;
 
@@ -66,6 +63,8 @@ export default function ReplayCanvas({
   dom?: DOMProps;
 }) {
   const [technical, setTechnical] = useState(true);
+  const [camera, setCamera] = useState<CameraMode>("follow");
+  const [gestures] = useState(() => new ReplayGestures());
   const [compare, setCompare] = useState(false);
   const [busy, setBusy] = useState(false);
   const [clip, setClip] = useState<Clip | null>(null);
@@ -82,14 +81,6 @@ export default function ReplayCanvas({
   const sink = useRef<HTMLSpanElement | null>(null);
   const hint = useRef<HTMLDivElement | null>(null);
   const from = useRef<number | null>(null); // when this run began, ms
-  // The pilot's look round, and the finger dragging it: where it was last,
-  // how far it has gone, when the last tap ended (a second one soon after
-  // sends the camera home).
-  const look = useRef<Look>(NO_LOOK);
-  const home = useRef(false);
-  const dragged = useRef(false);
-  const finger = useRef<{ id: number; x: number; y: number; moved: number; second: boolean } | null>(null);
-  const lastTap = useRef(-Infinity);
   const told = useRef({ onReady, onFailed });
   useEffect(() => {
     told.current = { onReady, onFailed };
@@ -145,7 +136,7 @@ export default function ReplayCanvas({
         badge.current.textContent = label;
         badge.current.style.opacity = t >= 0 && t < BADGE_S ? "1" : "0";
       }
-      if (hint.current) hint.current.style.opacity = !dragged.current && t < start + HINT_S ? "1" : "0";
+      if (hint.current) hint.current.style.opacity = !gestures.used && t < start + HINT_S ? "1" : "0";
     };
     let last: number | null = null;
     const frame = (now: number) => {
@@ -157,11 +148,8 @@ export default function ReplayCanvas({
       const t = Math.min(until, filmTime(capture ? Math.max(-4, start) : start, Math.max(0, now - from.current) / 1000));
       const dt = last === null ? 0 : Math.min(0.1, (now - last) / 1000);
       last = now;
-      if (home.current) {
-        look.current = easeLook(look.current, 1 - Math.exp(-dt / EASE_HOME_S));
-        if (look.current === NO_LOOK) home.current = false;
-      }
-      const f = view.render(t, capture ? NO_LOOK : look.current, !capture && comparing.current);
+      gestures.step(dt);
+      const f = view.render(t, capture ? NO_LOOK : gestures.look, !capture && comparing.current, gestures.mode);
       figures(t, f);
       if (capture) {
         capture.draw(t, f);
@@ -181,64 +169,56 @@ export default function ReplayCanvas({
       raf = requestAnimationFrame(frame);
       void told.current.onReady();
     }, fail);
+    const down = (e: PointerEvent) => {
+      if (e.button !== 0 || recorder.current) return;
+      try {
+        c.setPointerCapture(e.pointerId);
+      } catch {
+        // The browser may have stopped tracking the pointer already.
+      }
+      gestures.down(e);
+    };
+    const move = (e: PointerEvent) => gestures.move(e);
+    const up = (e: PointerEvent) => gestures.up(e.pointerId, e.timeStamp);
+    const cancel = (e: PointerEvent) => gestures.up(e.pointerId);
+    const wheel = (e: WheelEvent) => {
+      e.preventDefault();
+      if (!recorder.current) gestures.wheel(e.deltaY);
+    };
+    c.addEventListener("pointerdown", down);
+    c.addEventListener("pointermove", move);
+    c.addEventListener("pointerup", up);
+    c.addEventListener("pointercancel", cancel);
+    c.addEventListener("lostpointercapture", cancel);
+    c.addEventListener("wheel", wheel, { passive: false });
     window.addEventListener("resize", size);
     return () => {
       gone = true;
       recorder.current?.stop(true);
       recorder.current = null;
       cancelAnimationFrame(raf);
+      c.removeEventListener("pointerdown", down);
+      c.removeEventListener("pointermove", move);
+      c.removeEventListener("pointerup", up);
+      c.removeEventListener("pointercancel", cancel);
+      c.removeEventListener("lostpointercapture", cancel);
+      c.removeEventListener("wheel", wheel);
       window.removeEventListener("resize", size);
       view?.dispose();
     };
-  }, [track, weather, ghost, aircraft]);
+  }, [track, weather, ghost, aircraft, gestures]);
 
-  // One finger turns the camera; a second is ignored.
-  const onDown = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (finger.current) return;
-    try {
-      // Moves outside the picture still reach it (a mouse on the web).
-      e.currentTarget.setPointerCapture(e.pointerId);
-    } catch {
-      // A pointer the browser no longer tracks: the drag works without it.
-    }
-    finger.current = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0, second: e.timeStamp - lastTap.current < DOUBLE_TAP_MS };
-    home.current = false;
-  };
-  const onMove = (e: ReactPointerEvent<HTMLDivElement>) => {
-    const f = finger.current;
-    if (!f || f.id !== e.pointerId) return;
-    const dx = e.clientX - f.x;
-    const dy = e.clientY - f.y;
-    f.x = e.clientX;
-    f.y = e.clientY;
-    f.moved += Math.abs(dx) + Math.abs(dy);
-    if (f.moved > TAP_SLOP_PX) dragged.current = true;
-    look.current = dragLook(look.current, dx, dy);
-  };
-  const onUp = (e: ReactPointerEvent<HTMLDivElement>) => {
-    const f = finger.current;
-    if (!f || f.id !== e.pointerId) return;
-    finger.current = null;
-    if (f.moved > TAP_SLOP_PX) {
-      lastTap.current = -Infinity;
-    } else if (f.second) {
-      home.current = true;
-      lastTap.current = -Infinity;
-    } else {
-      lastTap.current = e.timeStamp;
-    }
-  };
-  const onCancel = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (finger.current?.id === e.pointerId) finger.current = null;
+  const switchCamera = () => {
+    const next = camera === "follow" ? "runway" : "follow";
+    gestures.select(next);
+    setCamera(next);
+    setClip(null);
+    setNotice("");
   };
 
   const touchAt = (0 - startOf(track)) / (endOf(track) - startOf(track));
   return (
     <div
-      onPointerDown={onDown}
-      onPointerMove={onMove}
-      onPointerUp={onUp}
-      onPointerCancel={onCancel}
       style={{
         position: "fixed",
         inset: 0,
@@ -250,36 +230,38 @@ export default function ReplayCanvas({
         WebkitUserSelect: "none",
         WebkitTouchCallout: "none",
         touchAction: "none",
-        cursor: "grab",
+        cursor: camera === "follow" ? "grab" : "default",
       }}
     >
       <canvas ref={canvas} style={{ objectFit: busy ? "contain" : "fill", position: "absolute", inset: 0, width: "100%", height: "100%", display: "block" }} />
-      <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: foot + (row ? 90 : 150), background: "linear-gradient(to top, rgba(0,0,0,0.75), rgba(0,0,0,0))" }} />
-      <div onPointerDown={e => e.stopPropagation()} style={{ position: "absolute", top, left: side, right: side, display: "flex", justifyContent: "center", gap: 6, flexWrap: "wrap", zIndex: 2 }}>
-        <button style={tool} type="button" disabled={busy} onClick={() => { setTechnical(!technical); setClip(null); }}>
-          {technical ? "Technical" : "Cinematic"}
-        </button>
-        {ghost && <button style={tool} type="button" disabled={busy} onClick={() => { setCompare(!compare); from.current = null; }}>
-          {compare ? "Hide best" : "Show best"}
-        </button>}
-        {supported && <button style={tool} type="button" disabled={busy} onClick={exportFilm}>
-          {busy ? "Recording…" : clip ? "Share clip" : "Make clip"}
-        </button>}
-        {canInvite && <button style={tool} type="button" disabled={busy} onClick={async () => setNotice(await onInvite())}>Invite</button>}
-      </div>
-      <div style={{ position: "absolute", left: 0, right: 0, top: top + 50, display: "flex", justifyContent: "center" }}>
+      <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: foot + (row ? 90 : 150), background: "linear-gradient(to top, rgba(0,0,0,0.75), rgba(0,0,0,0))", pointerEvents: "none" }} />
+      <div style={{ position: "absolute", top, left: side, right: side, display: "flex", flexDirection: "column", alignItems: "center", gap: 8, pointerEvents: "none" }}>
+        <div style={{ display: "flex", justifyContent: "center", gap: 6, flexWrap: "wrap", pointerEvents: "auto" }}>
+          <button style={tool} type="button" disabled={busy} onClick={() => { setTechnical(!technical); setClip(null); }}>
+            {technical ? "Technical" : "Cinematic"}
+          </button>
+          <button style={{ ...tool, color: camera === "runway" ? INK.sky : tool.color }}
+            type="button" disabled={busy} aria-pressed={camera === "runway"} onClick={switchCamera}>
+            Runway camera
+          </button>
+          {ghost && <button style={tool} type="button" disabled={busy} onClick={() => { setCompare(!compare); from.current = null; }}>
+            {compare ? "Hide best" : "Show best"}
+          </button>}
+          {supported && <button style={tool} type="button" disabled={busy} onClick={exportFilm}>
+            {busy ? "Recording…" : clip ? "Share clip" : "Make clip"}
+          </button>}
+          {canInvite && <button style={tool} type="button" disabled={busy} onClick={async () => setNotice(await onInvite())}>Invite</button>}
+        </div>
         <div
           ref={badge}
           style={{ padding: "11px 18px", borderRadius: 999, background: "rgba(0,0,0,0.62)", fontSize: 17, fontWeight: 600, fontVariantNumeric: "tabular-nums", opacity: 0, transition: "opacity 180ms" }}
         />
-      </div>
-      <div style={{ position: "absolute", left: 0, right: 0, top: top + 42 + HINT_BELOW_PX, display: "flex", justifyContent: "center", pointerEvents: "none" }}>
         <div ref={hint} style={{ display: busy || !!notice ? "none" : "block", padding: "11px 18px", borderRadius: 999, background: "rgba(0,0,0,0.62)", fontSize: 15, fontWeight: 600, opacity: 0, transition: "opacity 300ms" }}>
-          Drag to look around
+          {camera === "follow" ? "Drag to orbit · Pinch to zoom" : "Pinch to zoom"}
         </div>
       </div>
       {notice && <div role="status" style={{ position: "absolute", left: side, right: side, bottom: foot + 90, textAlign: "center" }}>{notice}</div>}
-      <div style={{ position: "absolute", left: side, right: side + row, bottom: foot, maxWidth: 520, margin: row ? 0 : "0 auto" }}>
+      <div style={{ position: "absolute", left: side, right: side + row, bottom: foot, maxWidth: 520, margin: row ? 0 : "0 auto", pointerEvents: "none" }}>
         <div style={{ display: technical ? "flex" : "none", justifyContent: "space-between", marginBottom: row ? SPACING.xs : SPACING.md }}>
           <Figure of={height} name="Height" unit="ft" />
           <Figure of={speed} name="Speed" unit="kt" />
