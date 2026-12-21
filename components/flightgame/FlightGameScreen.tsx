@@ -815,7 +815,9 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   // raw data).
   const commandsRef = useRef<Command[]>([]);
   const [lsOn, setLsOn] = useState(true);
-  // The sidestick's takeover pushbutton: the autopilot off.
+  // The takeover pushbutton: the autopilot off. On the tilt control's
+  // panel only since 21 Dec 2026 (the user: the stick's panel without it);
+  // flying the stick, the FCU's AP pushbuttons take the autopilot off.
   const onTakeover = useCallback(() => {
     commandsRef.current.push({ press: AF_CONTROLS.AP_DISC });
   }, []);
@@ -2131,7 +2133,6 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
             zoneWidth={panelW}
             zoneHeight={panelH}
             onChange={onStickChange}
-            onTakeover={onTakeover}
             knobMax={tablet ? STICK_KNOB_TABLET : undefined}
             panel
           />
@@ -2417,7 +2418,6 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
               zoneWidth={pl.right.stickW}
               zoneHeight={plStickH}
               onChange={onStickChange}
-              onTakeover={onTakeover}
               panel
             />
           )}
@@ -2569,7 +2569,6 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
             zoneWidth={pad.right.stick.w}
             zoneHeight={pad.right.stick.h}
             onChange={onStickChange}
-            onTakeover={onTakeover}
             knobMax={STICK_KNOB_TABLET}
             panel
           />
@@ -2654,7 +2653,6 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
                   zoneWidth={lookStickW}
                   zoneHeight={lookH}
                   onChange={onStickChange}
-                  onTakeover={onTakeover}
                   panel
                 />
               )}
