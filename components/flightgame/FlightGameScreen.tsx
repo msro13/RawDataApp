@@ -846,6 +846,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   const dhSinceRef = useRef<number | null>(null);
   const overspeedRef = useRef<OverspeedLimit | null>(null);
   const timeRef = useRef(0);
+  const taxiStartRef = useRef<number | null>(null);
   // The last touchdown, for the windshield's jolt (feel.ts).
   const joltRef = useRef<{ t0: number; sinkFpm: number } | null>(null);
   // Base training's flare cue (landing/cue.ts), as the HUD last gave it.
@@ -1141,6 +1142,11 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
         tripleClick: heard.tripleClick || r.fwc.sounds.tripleClick,
         cChord: heard.cChord || r.fwc.sounds.cChord,
       };
+      // Start the airport movements within 5 km so even a long intercept
+      // reaches a busy taxiway. Keep one clock through pause and rollout.
+      if (taxiStartRef.current === null && Math.hypot(before.x - GAME_ILS.thresholdX_m, before.y - GAME_ILS.thresholdY_m) <= 5000) {
+        taxiStartRef.current = timeRef.current;
+      }
       timeRef.current += dt;
       replayRef.current = replayStep(replayRef.current, before, stateRef.current, dt, { p: AIRCRAFT, ils: autoflight.ctx.ils ?? GAME_ILS });
       // The wheels meeting the runway, felt: harder landings, stronger; and
@@ -1185,7 +1191,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
           if (rep) {
             const best = bestLike(failureHistoryStore.get(), rep, failureMode);
             noteFailure({ mode: failureMode, title: rep.title, detail: historyLabel.title, report: rep, ...(drillLevel ? { level: drillLevel } : {}) });
-            setReplay(replayTrack(replayRef.current));
+            setReplay(replayTrack(replayRef.current, taxiStartRef.current));
             setFailureDebrief({ report: rep, best, newBest: best !== null && rep.score > best });
             chipsKeyRef.current = "";
             setChips(null);
@@ -1205,7 +1211,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
         if (facts) {
           debriefedRef.current = true;
           setDebrief(facts);
-          setReplay(replayTrack(replayRef.current));
+          setReplay(replayTrack(replayRef.current, taxiStartRef.current));
           hushedRef.current = true;
           resetSound();
           noteApproach(facts);
@@ -1259,7 +1265,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
               const subtitle = challengeSubtitle({ g: check?.g ?? null, bestBefore: rankedBefore, first, kind });
               line = { subtitle, bestBefore: rankedBefore, celebrate: subtitle === NEW_BEST, opened: null };
             }
-            const track = replayTrack(replayRef.current);
+            const track = replayTrack(replayRef.current, taxiStartRef.current);
             if (!round && game.kind === "challenge") setGhost(ghostFor(track, check?.g != null ? rep.score : null));
             setReplay(track);
             setReport({
@@ -1288,6 +1294,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
       l.prev = l.cur;
       l.cur = pfdLive(stateRef.current, headingRef.current, af, AIRCRAFT);
       l.cur.simSeconds = timeRef.current;
+      l.cur.taxiSeconds = taxiStartRef.current === null ? 0 : timeRef.current - taxiStartRef.current;
       const jolt = joltRef.current;
       if (jolt && l.cur.eyeFt >= 0) l.cur.eyeFt += joltFt(timeRef.current - jolt.t0, jolt.sinkFpm);
       // UNRELIABLE SPEED: the player's speed scale and the OVER SPEED
@@ -1523,6 +1530,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
     dhSinceRef.current = null;
     overspeedRef.current = null;
     timeRef.current = 0;
+    taxiStartRef.current = null;
     weatherRef.current = newWeather(scenario?.seed);
     initialSeed.current = weatherRef.current.rng;
     if (event?.index === 3) {

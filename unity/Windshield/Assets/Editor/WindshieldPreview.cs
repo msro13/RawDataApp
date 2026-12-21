@@ -53,6 +53,9 @@ public static class WindshieldPreview
         new Shot("overview", -2600f, 520f, 3300f, 138f, -6f),
         new Shot("short-final-left", -60f, OnPath(1200f), -1200f, 345f, 1f),
         // The countryside under short final (Countryside.cs, 15 Dec 2026).
+        new Shot("traffic", -10f, 22f, -290f, 335f, 2f),
+        new Shot("rescue", 20f, 98f, -385f, 27f, -7f),
+        new Shot("interchange", 0f, 655f, -1660f, 0f, -56f),
         new Shot("final-1nm", 0f, OnPath(1850f), -1850f, 0f, 2.5f),
         new Shot("final-300ft", 0f, OnPath(1500f), -1500f, 0f, 2.5f),
         new Shot("final-200ft", 0f, OnPath(900f), -900f, 0f, 2.5f),
@@ -109,7 +112,9 @@ public static class WindshieldPreview
                 // An optional app bridge message for a specific view, as sent
                 // by outside/unity/conditions.ts. Freeze the wiper mid-stroke.
                 ws.OnWeather(Environment.GetEnvironmentVariable("WINDSHIELD_PREVIEW_WEATHER") ?? Csv(s.visM, s.baseFt));
-                ws.OnPose(Csv(s.x, s.y, s.z, s.hdg, s.pitch, s.bank, 1.86f, 140f));
+                // Sample the three routes in outside/taxi.ts at 22 s, mid-turn.
+                ws.OnPose(Csv(s.x, s.y, s.z, s.hdg, s.pitch, s.bank, 1.86f, 140f,
+                    -183.22f, -19f, 140.71f, -293.26f, 1037.78f, 146.26f, -300f, 2101.33f, 180f));
                 ws.Refresh();
                 if (scatter != null) scatter.Draw(cam);
                 if (clouds != null) clouds.Sort(cam);

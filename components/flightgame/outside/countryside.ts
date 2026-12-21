@@ -8,7 +8,8 @@
 // and bungalows on them, cows and sheep in the fields, round bales, a
 // tractor, woods, a stream with its willows; at the airport's fence its
 // perimeter road, the approach lights' meadow and the spotters' viewing
-// mound with its car park.
+// mound with its car park. The interchange, warehouses, village and
+// balancing pond are in approachLandmarks.ts.
 //
 // Laid out once, here, for both windshields: the web view draws it in
 // outside/three/countryside3d.ts, the Unity windshield from
@@ -22,8 +23,14 @@
 // the road that crosses under the final 2 NM out and the airport's fence,
 // 1,250 m either side of the centreline.
 import { rng } from "./three/textures";
+import { atLandmark, layLandmarks } from "./approachLandmarks";
+import {
+  car, faceUp, FLAT, laneL, laneR, LOOK, rectFlat, shade, solidTri, strip, toLine, TREE,
+  type Box, type Countryside, type Cylinder, type Flat, type FlatKind, type P, type Roof, type Solid, type Tree,
+} from "./countrysideGeometry";
 
-export type P = [a: number, r: number];
+export { faceUp, FLAT, laneL, laneR, LOOK, TREE } from "./countrysideGeometry";
+export type { Box, Countryside, Cylinder, Flat, FlatKind, Look, P, Roof, Solid, Tree, TreeKind } from "./countrysideGeometry";
 
 // ---- Where it is ----
 
@@ -79,8 +86,6 @@ export function inCountryside(a: number, r: number): boolean {
 // meadow, then over to the road from the airport.
 export const LANE_W = 6;
 const LANE_GAP = LANE_W / 2 + 4; // a field's edge from a lane's middle
-export const laneL = (a: number) => -405 + 20 * Math.sin((a + 3900) / 430);
-export const laneR = (a: number) => 440 + 16 * Math.sin((a + 3900) / 530 + 1);
 const R_TAIL: P[] = [
   [-1050, 560],
   [-955, 760],
@@ -106,90 +111,6 @@ function rightEdge(a: number): number {
 }
 const leftEdge = (_a: number) => -SIDE_M;
 
-// ---- What it is made of ----
-
-// The flat things: fields, yards, gardens, lanes, water; each a list of
-// triangles over its points (wound as shapes.ts's flat(): clockwise in
-// (a, r)), `along` the way its texture's rows run (rad from a toward r).
-export const FLAT = {
-  field: 0,
-  rows: 1,
-  paved: 2,
-  water: 3,
-  tarmac: 4,
-  gravel: 5,
-} as const;
-export type FlatKind = (typeof FLAT)[keyof typeof FLAT];
-export type Flat = {
-  kind: FlatKind;
-  colour: number;
-  pts: P[];
-  tris: number[];
-  along: number;
-  lift: number;
-};
-
-// Boxes standing on the ground (`y0` up): walls, hedges, animals' bodies,
-// cars, people; `turn` the way w runs (rad from a toward r); `look` what
-// the Unity windshield draws them in.
-export const LOOK = { plain: 0, house: 1, metal: 2, leafy: 3 } as const;
-export type Look = (typeof LOOK)[keyof typeof LOOK];
-export type Box = {
-  a: number;
-  r: number;
-  w: number;
-  d: number;
-  h: number;
-  y0: number;
-  turn: number;
-  colour: number;
-  look: Look;
-};
-// Pitched roofs: the ridge along w, the eaves at y0, rise m high.
-export type Roof = {
-  a: number;
-  r: number;
-  w: number;
-  d: number;
-  y0: number;
-  rise: number;
-  turn: number;
-  colour: number;
-};
-// Cylinders: silos and tanks standing, bales and wheels lying (along turn).
-export type Cylinder = {
-  a: number;
-  r: number;
-  y: number;
-  radius: number;
-  length: number;
-  upright: boolean;
-  turn: number;
-  colour: number;
-};
-// Trees: a broadleaf's crown, a conifer, a bush.
-export const TREE = { broadleaf: 0, conifer: 1, bush: 2 } as const;
-export type TreeKind = (typeof TREE)[keyof typeof TREE];
-export type Tree = {
-  a: number;
-  r: number;
-  radius: number;
-  height: number;
-  kind: TreeKind;
-  colour: number;
-};
-// Anything else, as coloured triangles: the mound.
-export type Solid = { tris: [number, number, number][]; colours: number[] };
-
-export type Countryside = {
-  flats: Flat[];
-  boxes: Box[];
-  roofs: Roof[];
-  cylinders: Cylinder[];
-  trees: Tree[];
-  solid: Solid;
-};
-
 // The fields' crops (sRGB, times their texture's greys, ~0.92), muted as
 // farmland is from the air, as Landscape.cs's: grazed pasture in several
 // greens most of all; silage cut in swathes, hay standing; rough grazing,
@@ -206,8 +127,8 @@ const CROPS: Crop[] = [
   { name: "silage", colours: [0x8f9a5a, 0x96a160], rows: true, weight: 0.13 },
   { name: "hay", colours: [0x808a58, 0x87905c], rows: false, weight: 0.1 },
   { name: "rough", colours: [0x5d6640, 0x626a44], rows: false, weight: 0.12 },
-  { name: "barley", colours: [0xb0a067], rows: true, weight: 0.05 },
-  { name: "ploughed", colours: [0x76624d], rows: true, weight: 0.04 },
+  { name: "barley", colours: [0xb0a067, 0xc3ac78, 0xb9a57e], rows: true, weight: 0.16 },
+  { name: "ploughed", colours: [0x76624d, 0x9c8061], rows: true, weight: 0.07 },
   { name: "maize", colours: [0x4f6632], rows: true, weight: 0.04 },
   { name: "reseeded", colours: [0x7a9449], rows: false, weight: 0.05 },
   { name: "wood", colours: [0x4a5a36], rows: false, weight: 0.035 },
@@ -234,23 +155,7 @@ const smooth = (e0: number, e1: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
   return t * t * (3 - 2 * t);
 };
-const toSegment = ([a, r]: P, [a0, r0]: P, [a1, r1]: P) => {
-  const [da, dr] = [a1 - a0, r1 - r0];
-  const t = Math.max(0, Math.min(1, ((a - a0) * da + (r - r0) * dr) / (da * da + dr * dr || 1)));
-  return Math.hypot(a - a0 - t * da, r - r0 - t * dr);
-};
-const toLine = (p: P, pts: P[]) => {
-  let best = Infinity;
-  for (let i = 0; i + 1 < pts.length; i++) best = Math.min(best, toSegment(p, pts[i], pts[i + 1]));
-  return best;
-};
 const pick = <T>(list: T[], u: number): T => list[Math.min(list.length - 1, Math.floor(u * list.length))];
-// A colour a little lighter or darker.
-const shade = (rgb: number, k: number) => {
-  const c = [(rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255].map((v) => Math.max(0, Math.min(255, Math.round(v * k))));
-  return (c[0] << 16) | (c[1] << 8) | c[2];
-};
-
 // The lanes' lines.
 function laneLine(f: (a: number) => number, a1: number, tail: P[] = []): P[] {
   const out: P[] = [];
@@ -553,6 +458,8 @@ export function layCountryside(): Countryside {
     const yd = farm ? 50 + rand() * 16 : 34;
     const a0 = farm ? aLo + 30 : aLo + 12 + rand() * (len - 56);
     const r0 = by.lane(a0) + by.side * (LANE_GAP + 2);
+    // Reserve the entire plot, including its outbuildings and driveway.
+    if (atLandmark([a0 + yw / 2, r0 + by.side * yd / 2], Math.hypot(yw, yd) / 2 + 25)) continue;
     plots.push({ r0, a0, out: by.side, field, farm, yw, yd });
     farmFields.add(field);
     const far = r0 + by.side * (yd + 6);
@@ -588,6 +495,12 @@ export function layCountryside(): Countryside {
     if (onWay(from, 1.5) || onWay(to, 1.5) || onWay(mid, 1.5) || atMound(mid, 4) || atFarm(mid)) return;
     const len = Math.hypot(to[0] - from[0], to[1] - from[1]);
     if (len < 2) return;
+    // Even the long sides of a field must stop at a curved slip road.
+    const steps = Math.ceil(len / 20);
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      if (atLandmark([from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t], 5)) return;
+    }
     const turn = Math.atan2(to[1] - from[1], to[0] - from[0]);
     if (kind === "wall") {
       boxes.push({
@@ -696,20 +609,6 @@ export function layCountryside(): Countryside {
 
   // -- The lanes, the tracks to the farms, the perimeter road, the track
   // along the lights, the mound's car park.
-  const strip = (line: P[], width: number): { pts: P[]; tris: number[] } => {
-    const pts: P[] = [];
-    const tris: number[] = [];
-    line.forEach((p, k) => {
-      const prev = line[Math.max(0, k - 1)];
-      const next = line[Math.min(line.length - 1, k + 1)];
-      const [da, dr] = [next[0] - prev[0], next[1] - prev[1]];
-      const len = Math.hypot(da, dr) || 1;
-      const [na, nr] = [(-dr / len) * (width / 2), (da / len) * (width / 2)];
-      pts.push([p[0] - na, p[1] - nr], [p[0] + na, p[1] + nr]);
-      if (k > 0) tris.push(2 * k - 2, 2 * k, 2 * k + 1, 2 * k - 2, 2 * k + 1, 2 * k - 1);
-    });
-    return { pts, tris: faceUp(pts, tris) };
-  };
   const lay = (line: P[], width: number, kind: FlatKind, colour: number, lift: number) => {
     // In pieces of 400 m at most (a GPU can drop a long thin triangle).
     let piece: P[] = [line[0]];
@@ -1069,7 +968,7 @@ export function layCountryside(): Countryside {
     // Fine things (animals, bales, bushes) thinner far out, where they are
     // under a pixel, thickest over the last 1.5 km.
     const near = 0.45 + 0.55 * smooth(-3500, -1600, field.mid[0]);
-    const free = (p: P, m: number) => !onWay(p, m) && !atMound(p, m) && !(inMeadow(p, m) && Math.abs(p[1]) < MEADOW.half + m);
+    const free = (p: P, m: number) => !atLandmark(p, m + 5) && !onWay(p, m) && !atMound(p, m) && !(inMeadow(p, m) && Math.abs(p[1]) < MEADOW.half + m);
     if (field.region === "meadow") {
       // The lights' meadow: gorse in clumps, clear of the lights' line.
       for (let k = 0; k < 10; k++) {
@@ -1422,67 +1321,14 @@ export function layCountryside(): Countryside {
       person(boxes, CAR_PARK.a1 - 9 + rand() * 6, (CAR_PARK.r0 + CAR_PARK.r1) / 2 - 3.5 - rand() * 2, 0, rand() * 6.3, pick(SHIRTS, rand()));
   }
 
+  const land = { flats, boxes, roofs, cylinders, trees, solid };
+  layLandmarks(land);
   // Every tree under the approach surface.
   for (const t of trees) t.height = Math.min(t.height, Math.max(1.2, approachLimit(t.a, t.r) - 1));
-  return { flats, boxes, roofs, cylinders, trees, solid };
+  return land;
 }
 
 // ---- Things ----
-
-function rectFlat(a0: number, a1: number, r0: number, r1: number): { pts: P[]; tris: number[] } {
-  const pts: P[] = [
-    [a0, r0],
-    [a1, r0],
-    [a1, r1],
-    [a0, r1],
-  ];
-  return { pts, tris: faceUp(pts, [0, 1, 2, 0, 2, 3]) };
-}
-
-// Each triangle wound as shapes.ts's flat() winds them (clockwise in a, r),
-// which faces up in three.js; the Unity windshield turns them its way.
-export function faceUp(pts: P[], tris: number[]): number[] {
-  const out = tris.slice();
-  for (let k = 0; k < out.length; k += 3) {
-    const [p0, p1, p2] = [pts[out[k]], pts[out[k + 1]], pts[out[k + 2]]];
-    const area = (p1[0] - p0[0]) * (p2[1] - p0[1]) - (p2[0] - p0[0]) * (p1[1] - p0[1]);
-    if (area > 0) [out[k + 1], out[k + 2]] = [out[k + 2], out[k + 1]];
-  }
-  return out;
-}
-
-// A triangle of a solid, wound to face up and out as faceUp's.
-function solidTri(solid: Solid, p0: [number, number, number], p1: [number, number, number], p2: [number, number, number], colour: number) {
-  const area = (p1[0] - p0[0]) * (p2[2] - p0[2]) - (p2[0] - p0[0]) * (p1[2] - p0[2]);
-  solid.tris.push(...(area > 0 ? [p0, p2, p1] : [p0, p1, p2]));
-  solid.colours.push(colour);
-}
-
-// A car: its body and its cabin.
-function car(boxes: Box[], a: number, r: number, turn: number, colour: number) {
-  boxes.push({
-    a,
-    r,
-    w: 4.4,
-    d: 1.8,
-    h: 0.8,
-    y0: 0.25,
-    turn,
-    colour,
-    look: LOOK.plain,
-  });
-  boxes.push({
-    a: a - 0.3 * Math.cos(turn),
-    r: r - 0.3 * Math.sin(turn),
-    w: 2.3,
-    d: 1.6,
-    h: 0.55,
-    y0: 1.05,
-    turn,
-    colour: shade(colour, 0.75),
-    look: LOOK.plain,
-  });
-}
 
 // A person standing at y: legs, a shirt, a head.
 function person(boxes: Box[], a: number, r: number, y: number, turn: number, shirt: number) {

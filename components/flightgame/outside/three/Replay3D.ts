@@ -238,7 +238,8 @@ export class Replay3D {
       s.up,
       origin.z - s.along * Math.cos(c) + s.right * Math.sin(c)
     );
-    this.view.renderFrom(this.eye, this.at, zoomFov(s.vFovDeg, look.zoom));
+    const taxiTime = this.track.taxiSecondsAtTouchdown;
+    this.view.renderFrom(this.eye, this.at, zoomFov(s.vFovDeg, look.zoom), taxiTime === undefined ? 0 : taxiTime + t);
     return f;
   }
 
