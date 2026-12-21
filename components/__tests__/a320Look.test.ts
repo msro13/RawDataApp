@@ -11,7 +11,7 @@ import { deckLayout } from "../flightgame/cockpit/deckLayout";
 import { projectGlass, SIDE } from "../flightgame/cockpit/glassProjection";
 
 describe("A321 free look: the cabin", () => {
-  it("unpacks every part, textured, with the gear lever apart", () => {
+  it("unpacks every part, with the gear lever apart, at the A350 deck's detail", () => {
     let triangles = 0;
     const bounds = { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] };
     for (const part of data.parts) {
@@ -19,9 +19,11 @@ describe("A321 free look: the cabin", () => {
       const count = g.attributes.position.count;
       assert.equal(count, part.count);
       assert.equal(g.attributes.normal.count, count);
-      assert.equal(g.attributes.uv.count, count);
+      const image = data.materials[part.material].image;
+      assert.ok(image < data.images.length);
+      // Texture coordinates where there is a texture, none where not.
+      assert.equal(g.attributes.uv?.count, image >= 0 ? count : undefined);
       assert.ok(g.index!.array.every(i => i < count));
-      assert.ok(data.materials[part.material].image < data.images.length);
       g.computeBoundingBox();
       for (const k of [0, 1, 2] as const) {
         bounds.min[k] = Math.min(bounds.min[k], g.boundingBox!.min.getComponent(k));
@@ -31,7 +33,10 @@ describe("A321 free look: the cabin", () => {
       g.dispose();
     }
     assert.equal(data.parts.filter(p => "motion" in p && p.motion === "gear").length, 1);
-    assert.ok(triangles > 400_000);
+    // Simplified for an iPhone's web view: the source's 422,000 triangles
+    // and 10 MB did not load there; the A350's 219,000 and 2.9 MB do.
+    assert.ok(triangles > 80_000 && triangles < 200_000, `${triangles} triangles`);
+    assert.ok(JSON.stringify(data).length < 3.5e6);
     // The flight deck only, in the fixed deck's frame: about 3.2 m across.
     assert.ok(bounds.min[0] > -0.45 && bounds.max[0] < 0.45);
     assert.ok(bounds.min[2] > -0.2 && bounds.max[2] < 0.5);

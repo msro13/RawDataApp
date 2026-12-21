@@ -19,9 +19,9 @@ import { engines, label, type Readings } from "./instruments";
 
 type Part = (typeof data.parts)[number];
 
-// Mirrors the bake: indices, positions, texture coordinates, normals;
-// expanded to floats, as a350.ts does, for the same vertex formats on
-// Metal and WebGL.
+// Mirrors the bake: indices, positions, texture coordinates (textured
+// materials only), normals; expanded to floats, as a350.ts does, for the
+// same vertex formats on Metal and WebGL.
 export function unpackA320(p: Part) {
   const binary = atob(p.data);
   const zipped = new Uint8Array(binary.length);
@@ -35,12 +35,14 @@ export function unpackA320(p: Part) {
   const pos = new Int16Array(buf.slice(start, start + p.count * 6));
   g.setAttribute("position", new BufferAttribute(Float32Array.from(pos, n => n / data.units), 3));
   start += p.count * 6;
-  const [u0, v0, u1, v1] = p.uv;
-  const uv = new Uint16Array(buf.slice(start, start + p.count * 4));
-  g.setAttribute("uv", new BufferAttribute(Float32Array.from(uv, (n, i) => i % 2
-    ? v0 + n / 65535 * (v1 - v0)
-    : u0 + n / 65535 * (u1 - u0)), 2));
-  start += p.count * 4;
+  if (p.uv) { // textured materials only
+    const [u0, v0, u1, v1] = p.uv;
+    const uv = new Uint16Array(buf.slice(start, start + p.count * 4));
+    g.setAttribute("uv", new BufferAttribute(Float32Array.from(uv, (n, i) => i % 2
+      ? v0 + n / 65535 * (v1 - v0)
+      : u0 + n / 65535 * (u1 - u0)), 2));
+    start += p.count * 4;
+  }
   const norm = new Int8Array(buf, start, p.count * 3);
   g.setAttribute("normal", new BufferAttribute(Float32Array.from(norm, n => n / 127), 3));
   return g;
