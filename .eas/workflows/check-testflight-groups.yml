@@ -1,8 +1,0 @@
-name: Check TestFlight notification settings
-jobs:
-  inspect:
-    environment: production
-    steps:
-      - uses: eas/checkout
-      - name: Read current TestFlight groups and build settings
-        run: node scripts/asc/check-groups.mjs
