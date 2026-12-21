@@ -42,7 +42,7 @@ import ToeBrakes from "@/components/flightgame/controls/ToeBrakes";
 import TiltPanel, { TILT_BUTTON_H } from "@/components/flightgame/controls/TiltPanel";
 import { useTilt } from "@/components/flightgame/controls/useTilt";
 import ThrustLever from "@/components/flightgame/controls/ThrustLever";
-import { EcamStrip, panelData, type PanelData } from "@/components/flightgame/Ecam";
+import { EcamColumn, EcamStrip, panelData, type PanelData } from "@/components/flightgame/Ecam";
 import {
   fcuPress,
   fcuPull,
@@ -99,7 +99,7 @@ import { lerpLive, unwrapDeg, type PfdLive } from "@/components/flightgame/pfd/l
 import Isis from "@/components/flightgame/pfd/Isis";
 import { phoneLandscape } from "@/components/flightgame/phoneLandscape";
 import { padLandscape } from "@/components/flightgame/padLandscape";
-import PFD, { PFD_SILL, pfdFrame, type PFDData } from "@/components/flightgame/pfd/PFD";
+import PFD, { PFD_BEZEL, PFD_FACE, PFD_SILL, pfdFrame, type PFDData } from "@/components/flightgame/pfd/PFD";
 import { useGameLoop } from "@/components/flightgame/useGameLoop";
 import { BUFFET_TAP_MS, buffetFeel, detent, gearFeel } from "@/components/flightgame/haptics";
 import { ghostFor } from "@/components/flightgame/replay/ghost";
@@ -379,6 +379,14 @@ const LOOK_MIN_H = 150;
 const LOOK_MAX_H = 260;
 const LOOK_STICK_MAX_W = 210;
 const BEZEL = 5; // margin round the ECAM strip
+// A phone's portrait: the ECAM strip's columns either side of the PFD
+// (EcamColumn): their width at least, the room they take from the PFD's
+// side margin besides it (the bezel's), their gap from the screen's edge
+// and the PFD's, and from the row's foot.
+const PANEL_SIDE_W = 62;
+const PANEL_SIDE_INSET = 2;
+const PANEL_SIDE_PAD = 6;
+const PANEL_SIDE_FOOT = 2;
 // A phone's portrait (21 Dec 2026, the user, from a picture of a
 // three-dimensional A320 cockpit): the window's frame round the windshield,
 // pt: the header over it (under the status bar where it is deeper), a thin
@@ -1721,7 +1729,10 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   // the safe area's less the bar.
   const H = safeH - barH;
   const pair = tablet || isLandscape; // the PFD and the ND side by side
-  const reserve = Math.min(bottom, HOME_RESERVE);
+  // (A phone's portrait ends on the rudder since the ECAM strip went
+  // beside the PFD, 21 Dec 2026: it keeps out of the home indicator's
+  // inset, whose sideways swipe changes apps.)
+  const reserve = !isLandscape && !tablet ? bottom : Math.min(bottom, HOME_RESERVE);
 
   // Phone portrait: the windshield's extra height, and the height left for
   // the cockpit, which the shares below are of; the PFD's share before the
@@ -1792,10 +1803,17 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
 
   // The displays, each pfdW × pfdH (a phone's PFD laid out taller, pfdLayoutH),
   // in a row rowW wide.
-  const pfdW = isLandscape ? lS : phone ? W : pD;
-  const pfdH = isLandscape ? lPfdH : phone ? baseH - winPart : pD;
+  // A phone's portrait (21 Dec 2026, the user): the ECAM strip's
+  // instruments in a column either side of the PFD (EcamColumn), the PFD
+  // down to the pedestal in the strip's place; each column as wide as the
+  // room the PFD leaves, PANEL_SIDE_W at least (the PFD a little narrower
+  // where it leaves less).
+  const phoneBoxH = baseH - winPart + bandH;
+  const sideW = phone ? Math.max(PANEL_SIDE_W, Math.floor((W - phoneBoxH) / 2) + PANEL_SIDE_INSET) : 0;
+  const pfdW = isLandscape ? lS : phone ? W - 2 * sideW : pD;
+  const pfdH = isLandscape ? lPfdH : phone ? phoneBoxH : pD;
   const rowW = (pair ? 2 : 1) * pfdW;
-  const pfdLayoutH = phone ? pfdH + bandH : wideL ? lS : undefined;
+  const pfdLayoutH = phone ? pfdH : wideL ? lS : undefined;
   const frame = pfdFrame(pfdW, pfdH, pfdLayoutH);
   // The row's top and left on the screen (portrait: in the safe area's width,
   // under the FCU's strip).
@@ -2148,9 +2166,13 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
       <View style={[styles.plateRow, styles.rudderRow, phone && !brakesShown && styles.rudderLeft, { height: rudderH }]}>
         {pedals(phone && !brakesShown ? Math.round(W / 2) - GS_SIDE : Math.min(W - 2 * GS_SIDE, RUDDER_MAX_W), rudderH)}
       </View>
-      <View style={[styles.band, styles.foot, see && styles.plateRow]}>
-        <EcamStrip width={W - 2 * BEZEL} height={bandH - 2 * BEZEL} data={hud.panel} gearLights onAutobrake={onAutobrake} />
-      </View>
+      {phone ? (
+        <View style={[styles.foot, styles.plateRow]} />
+      ) : (
+        <View style={[styles.band, styles.foot, see && styles.plateRow]}>
+          <EcamStrip width={W - 2 * BEZEL} height={bandH - 2 * BEZEL} data={hud.panel} gearLights onAutobrake={onAutobrake} />
+        </View>
+      )}
     </>
   );
   const pfdView = (
@@ -2218,6 +2240,20 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
         route={route}
       />
       {efisH > 0 && efisPanel(pfdW, efisH, false)}
+    </View>
+  );
+  // A phone's portrait: the ECAM strip's columns either side of the
+  // displays, from the PFD's bezel's top to the row's foot.
+  const sideTop = Math.max(0, Math.round(PFD_FACE.top * frame.k) - PFD_BEZEL.width - 1);
+  const ecamSide = (side: "left" | "right") => (
+    <View style={[styles.ecamSide, { width: sideW, paddingTop: sideTop }, side === "left" ? styles.ecamLeft : styles.ecamRight]}>
+      <EcamColumn
+        side={side}
+        width={sideW - PANEL_SIDE_PAD}
+        height={pfdH - sideTop - PANEL_SIDE_FOOT}
+        data={hud.panel}
+        onAutobrake={onAutobrake}
+      />
     </View>
   );
   // A pair side by side; one at a time, a swipe apart.
@@ -2304,7 +2340,9 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
       {see && view}
       <View style={{ height: viewH + pGsH + panelGap }} />
       <View style={[styles.rowCentre, see && styles.instrumentPanel, see && PANEL_SHADE, { height: pfdH }]}>
+        {sideW > 0 && ecamSide("left")}
         {displays}
+        {sideW > 0 && ecamSide("right")}
       </View>
       {pedestal}
       {gsPortrait}
@@ -2912,6 +2950,15 @@ const styles = StyleSheet.create({
   },
   foot: {
     flex: 1, // the ECAM strip, then black down the home indicator's reserve
+  },
+  ecamSide: {
+    height: "100%",
+  },
+  ecamLeft: {
+    alignItems: "flex-end",
+  },
+  ecamRight: {
+    alignItems: "flex-start",
   },
   divider: {
     borderTopWidth: 1,
