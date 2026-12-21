@@ -33,6 +33,7 @@ import type { Conditions } from "../setup/conditions";
 import { blend, skyFor } from "./sky";
 
 export type OutsidePose = {
+  taxiSeconds?: number;
   simSeconds?: number; // absent on the animated setup preview
   iasKt?: number;
   northM: number;
