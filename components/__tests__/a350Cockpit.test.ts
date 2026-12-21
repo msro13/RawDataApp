@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { PerspectiveCamera, Vector3 } from "three";
+import { PerspectiveCamera, Texture, Vector3 } from "three";
 import { projectGlass, SIDE } from "../flightgame/cockpit/glassProjection";
 
 import { unpack } from "../flightgame/cockpit/a350";
 import data from "../flightgame/cockpit/a350.data.json";
 import { leverOffsets, stationFocal, stationLook, stations, views } from "../flightgame/cockpit/a350Layout";
+import { cockpitSide } from "../flightgame/cockpit/sides";
 import { drag } from "../flightgame/cockpit/look";
 
 describe("A350 cockpit", () => {
@@ -41,6 +42,31 @@ describe("A350 cockpit", () => {
     assert.ok(b.gearY > a.gearY && b.gearZ < a.gearZ);
   });
 
+  it("mirrors the side stations and moves only the flying pilot's grip", () => {
+    const atlas = new Texture();
+    for (const sign of [-1, 1]) {
+      const side = cockpitSide(sign, atlas);
+      const grip = side.mesh.children[0];
+      const joint = grip.getWorldPosition(new Vector3());
+      assert.ok(Math.abs(joint.x - sign * 1.163) < 0.001);
+      assert.ok(joint.z < stations.Flight.eye[2]);
+      assert.ok(joint.y < stations.Flight.eye[1]);
+      const g = side.mesh.geometry;
+      assert.ok(g.index!.array.every(v => v < g.attributes.position.count));
+      assert.ok(g.attributes.normal.array.every(Number.isFinite));
+      assert.equal(g.attributes.uv.count, g.attributes.position.count);
+      side.update({ side: sign > 0 ? 2 : 1, roll: 1, pitch: 1 });
+      assert.ok(grip.rotation.y * sign > 0);
+      assert.ok(grip.rotation.x > 0);
+      assert.ok(grip.getWorldPosition(new Vector3()).equals(joint));
+      side.update({ side: sign > 0 ? 1 : 2, roll: 1, pitch: 1 });
+      assert.equal(grip.rotation.x, 0);
+      assert.equal(grip.rotation.y, 0);
+      side.dispose();
+    }
+    atlas.dispose();
+  });
+
   it("preserves aim on drag start from every panel, including the ceiling", () => {
     for (const v of views) {
       const aim = stationLook(v);
@@ -52,7 +78,9 @@ describe("A350 cockpit", () => {
       }
     }
     assert.equal(stationLook("Flight").yaw, 0);
-    assert.ok(stations.Flight.eye[0] < 0);
+    assert.ok(stations.Flight.eye[0] > 0);
+    assert.ok(stations.Captain.eye[0] < 0);
+    assert.deepEqual(stations.Right.eye, stations.Flight.eye);
   });
 });
 
