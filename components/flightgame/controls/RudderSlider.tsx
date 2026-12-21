@@ -16,10 +16,13 @@ import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 
+import { detent, knobTick } from "../haptics";
+import { stickLandmark } from "./a320ControlFeel";
 import { MOVING } from "@/components/flightgame/pfd/live";
 import { COLORS, PFD_FONT, UI } from "@/components/flightgame/theme";
 
 type Props = {
+  tactile?: boolean;
   width: number;
   height: number; // the caption and the track
   onChange: (v: number) => void;
@@ -37,7 +40,7 @@ function deflection(x: number, w: number): number {
   return Math.max(-1, Math.min(1, (x - w / 2) / half));
 }
 
-export default function RudderSlider({ width, height, onChange }: Props) {
+export default function RudderSlider({ width, height, onChange, tactile = false }: Props) {
   const trackW = Math.max(60, width - 2 * SIDE);
   const v = useSharedValue(0);
   const emit = useCallback((d: number) => onChange(d), [onChange]);
@@ -49,6 +52,7 @@ export default function RudderSlider({ width, height, onChange }: Props) {
         .onBegin((e) => {
           "worklet";
           const d = deflection(e.x, trackW);
+          if (tactile) scheduleOnRN(knobTick);
           v.set(d);
           scheduleOnRN(emit, d);
         })
@@ -56,6 +60,7 @@ export default function RudderSlider({ width, height, onChange }: Props) {
           "worklet";
           const d = deflection(e.x, trackW);
           if (d === v.get()) return;
+          if (tactile && stickLandmark(v.get(), d)) scheduleOnRN(detent, Math.abs(d) === 1);
           v.set(d);
           scheduleOnRN(emit, d);
         })
@@ -64,7 +69,7 @@ export default function RudderSlider({ width, height, onChange }: Props) {
           v.set(withTiming(0, { duration: CENTRE_MS }));
           scheduleOnRN(emit, 0);
         }),
-    [trackW, emit, v]
+    [trackW, emit, v, tactile]
   );
 
   const reach = (trackW - KNOB_W) / 2;
