@@ -338,6 +338,9 @@ const LEVER_GAP = 4; // between the flaps and the gear
 // levers' side (phoneLandscape.ts, padLandscape.ts); its height, pt.
 const RUDDER_H = 38;
 const RUDDER_MAX_W = 420;
+// A phone's portrait (21 Dec 2026, the user, on a picture of it): the rudder
+// in the left half of its row, its knob bigger, so the row a little taller.
+const PORTRAIT_RUDDER_H = 50;
 // With a LOSS OF BRAKING's panel the BRAKES pad takes this share of the
 // rudder's row, on its left.
 const TOE_SHARE = 0.4;
@@ -1744,7 +1747,8 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   const pGsH = stripHeight(pGsS);
   const pD = Math.max(0, Math.floor(Math.min(W / 2, H - pWin - pStripH - pGsH - H * PAD_PED_MIN)));
   const panelGap = phone ? PANEL_GAP : 0; // under the coaming, over the displays
-  const pedH = (phone ? cockpitH - baseH - bandH - pGsH - panelGap : H - pWin - pD - pStripH - pGsH) - RUDDER_H;
+  const rudderH = phone ? PORTRAIT_RUDDER_H : RUDDER_H;
+  const pedH = (phone ? cockpitH - baseH - bandH - pGsH - panelGap : H - pWin - pD - pStripH - pGsH) - rudderH;
   // The view above the displays' row, which sits lower by the home
   // indicator's inset less its reserve.
   const viewH = top + barH + winH + bottom - reserve;
@@ -2028,14 +2032,14 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   // The rudder row: the rudder slider; with a LOSS OF BRAKING's panel, the
   // BRAKES pad on its left (the toe brakes, ToeBrakes.tsx).
   const brakesShown = brakeReadings !== null;
-  const pedals = (w: number) =>
+  const pedals = (w: number, h: number = RUDDER_H) =>
     brakesShown ? (
       <View style={[styles.row, { width: w, gap: PEDALS_GAP }]}>
-        <ToeBrakes width={Math.round((w - PEDALS_GAP) * TOE_SHARE)} height={RUDDER_H} onChange={onPedals} />
-        <RudderSlider width={w - PEDALS_GAP - Math.round((w - PEDALS_GAP) * TOE_SHARE)} height={RUDDER_H} onChange={onRudderChange} />
+        <ToeBrakes width={Math.round((w - PEDALS_GAP) * TOE_SHARE)} height={h} onChange={onPedals} />
+        <RudderSlider width={w - PEDALS_GAP - Math.round((w - PEDALS_GAP) * TOE_SHARE)} height={h} onChange={onRudderChange} />
       </View>
     ) : (
-      <RudderSlider width={w} height={RUDDER_H} onChange={onRudderChange} />
+      <RudderSlider width={w} height={h} onChange={onRudderChange} />
     );
 
   // Portrait: the controls under the displays, the ECAM strip under them at
@@ -2139,7 +2143,11 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
         </Module>
         <View pointerEvents="none" style={[styles.shade, SHADE]} />
       </View>
-      <View style={[styles.plateRow, styles.rudderRow, { height: RUDDER_H }]}>{pedals(Math.min(W - 2 * GS_SIDE, RUDDER_MAX_W))}</View>
+      {/* The rudder in the row's left half on a phone (with a LOSS OF
+          BRAKING's BRAKES pad, the whole row). */}
+      <View style={[styles.plateRow, styles.rudderRow, phone && !brakesShown && styles.rudderLeft, { height: rudderH }]}>
+        {pedals(phone && !brakesShown ? Math.round(W / 2) - GS_SIDE : Math.min(W - 2 * GS_SIDE, RUDDER_MAX_W), rudderH)}
+      </View>
       <View style={[styles.band, styles.foot, see && styles.plateRow]}>
         <EcamStrip width={W - 2 * BEZEL} height={bandH - 2 * BEZEL} data={hud.panel} gearLights onAutobrake={onAutobrake} />
       </View>
@@ -2897,6 +2905,10 @@ const styles = StyleSheet.create({
   rudderRow: {
     alignItems: "center",
     justifyContent: "center",
+  },
+  rudderLeft: {
+    alignItems: "flex-start",
+    paddingLeft: GS_SIDE,
   },
   foot: {
     flex: 1, // the ECAM strip, then black down the home indicator's reserve

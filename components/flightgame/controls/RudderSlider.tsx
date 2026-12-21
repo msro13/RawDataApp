@@ -26,7 +26,11 @@ type Props = {
   onChange: (v: number) => void;
 };
 
-const KNOB_W = 26;
+// The knob: wide and tall enough to grab at a glance (21 Dec 2026, the
+// user: "make the knob bigger"), its height what the row leaves under the
+// caption, between KNOB_H's bounds.
+const KNOB_W = 44;
+const KNOB_H = { min: 22, max: 30 };
 const TRACK_H = 14;
 const SIDE = 18; // the L and R either side
 const CENTRE_MS = 120;
@@ -70,7 +74,9 @@ export default function RudderSlider({ width, height, onChange }: Props) {
 
   const reach = (trackW - KNOB_W) / 2;
   const knob = useAnimatedStyle(() => ({ transform: [{ translateX: v.get() * reach }] }));
-  const captionH = Math.max(0, height - TRACK_H - 6);
+  const knobH = Math.max(KNOB_H.min, Math.min(KNOB_H.max, height - 20));
+  const touchH = knobH + 4;
+  const captionH = Math.max(0, height - touchH + 6);
 
   return (
     <View style={{ width, height }} accessible accessibilityLabel="Rudder pedals: slide left or right, let go to centre">
@@ -81,14 +87,15 @@ export default function RudderSlider({ width, height, onChange }: Props) {
         <Text style={styles.side}>L</Text>
         <GestureDetector gesture={pan}>
           {/* A taller touch area than the track, easy to catch. */}
-          <View style={[styles.touch, { width: trackW, height: TRACK_H + 12 }]}>
+          <View style={[styles.touch, { width: trackW, height: touchH }]}>
             <View style={[styles.track, { width: trackW }]}>
               <View style={styles.centre} />
             </View>
-            <Animated.View style={[MOVING, styles.knob, KNOB_FACE, knob]}>
-              <View style={styles.grip} />
-              <View style={styles.grip} />
-              <View style={styles.grip} />
+            <Animated.View style={[MOVING, styles.knob, KNOB_FACE, { height: knobH }, knob]}>
+              <View style={[styles.grip, { height: knobH - 10 }]} />
+              <View style={[styles.grip, { height: knobH - 10 }]} />
+              <View style={[styles.grip, { height: knobH - 10 }]} />
+              <View style={[styles.grip, { height: knobH - 10 }]} />
             </Animated.View>
           </View>
         </GestureDetector>
@@ -145,20 +152,18 @@ const styles = StyleSheet.create({
   knob: {
     position: "absolute",
     width: KNOB_W,
-    height: TRACK_H + 8,
-    borderRadius: 6,
+    borderRadius: 7,
     backgroundColor: COCKPIT.knobTop,
     borderWidth: 1,
     borderColor: UI.knobEdge,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 3,
+    gap: 4,
     boxShadow: `0px 3px 5px ${COCKPIT.shadow}, inset 0px 1px 0px rgba(255, 255, 255, 0.8)`,
   },
   grip: {
-    width: 1.5,
-    height: TRACK_H - 2,
+    width: 2,
     borderRadius: 1,
     backgroundColor: COCKPIT.knobGrip,
   },
