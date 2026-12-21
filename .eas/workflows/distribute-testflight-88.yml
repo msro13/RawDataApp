@@ -1,0 +1,7 @@
+name: Distribute Runway 35 build 88 on TestFlight
+jobs:
+  distribute:
+    environment: production
+    steps:
+      - uses: eas/checkout
+      - run: node scripts/asc/release-build-88.mjs
