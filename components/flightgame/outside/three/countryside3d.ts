@@ -2,7 +2,7 @@
 // its fields, yards, lanes and water as flat layers over the land, each
 // kind one mesh; its hedges, walls, buildings, animals, cars and people as
 // instanced boxes, its roofs, bales and silos, trees and bushes instanced,
-// the mound one mesh: about a dozen draw calls.
+// the mound and flyover in one mesh.
 import {
   BufferAttribute,
   BufferGeometry,
@@ -174,7 +174,7 @@ export function countryside3d(): Group {
   const field = repeat(fieldTexture(), 1, 1);
   const rows = rowsTexture();
   const concrete = concreteTexture();
-  for (let lift = 0; lift <= 3; lift++) {
+  for (let lift = 0; lift <= 4; lift++) {
     for (const [kind, map, tile] of [
       [FLAT.field, field, 40],
       [FLAT.rows, rows, 24],
@@ -252,7 +252,7 @@ export function countryside3d(): Group {
     })
   );
 
-  // The mound.
+  // The mound and flyover.
   const pos: number[] = [];
   const col: number[] = [];
   c.solid.tris.forEach((v, i) => {

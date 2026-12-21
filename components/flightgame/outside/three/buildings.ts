@@ -1,8 +1,5 @@
-// The made-up airport's buildings and its standing things in more detail,
-// for the picture behind Home only (airport.ts's `still`; 9 Dec 2026, the
-// user, on a screenshot of Home: "more detailed and realistic airport
-// buildings and elements like the terminal, taxiways, light posts"; the
-// game's windshield stays as it was): the terminal's pier with its glass
+// The airport buildings and aircraft shared by the game and Home’s still:
+// the terminal's pier with its glass
 // storey and the hall in its middle under a curved roof, the airbridges to
 // the aircraft's front doors, the control tower, the apron's floodlight
 // masts and the forecourt's lamp posts, the airliners with swept wings,
@@ -21,6 +18,7 @@ import {
   InstancedMesh,
   Matrix4,
   Mesh,
+  MeshBasicMaterial,
   MeshLambertMaterial,
   PlaneGeometry,
   Shape,
@@ -30,7 +28,7 @@ import {
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
-import { box, coloured, lambert, repeat, standing } from "./shapes";
+import { box, coloured, flat, lambert, repeat, standing } from "./shapes";
 import { curtainWallTexture, serviceTexture, signAtlas, type SignKind } from "./textures";
 
 export type Footprint = { a0: number; a1: number; r0: number; r1: number; h: number };
@@ -225,10 +223,16 @@ export function richAirlinerGeometry(): { body: BufferGeometry; tail: BufferGeom
   tailCone.rotateX(Math.PI / 2);
   tailCone.translate(0, Y + 0.55, 19);
   add(tailCone, white);
-  // The cabin's windows, the cockpit's, the belly's fairing.
+  // The windscreen follows the rounded nose. Keep it just outside the
+  // fuselage so it also reads from ahead when a departure turns.
+  const windscreen = new SphereGeometry(R + 0.045, 16, 3, 0.36, Math.PI - 0.72, 0.48, 0.61);
+  windscreen.rotateX(-Math.PI / 2);
+  windscreen.scale(1, 1, 2.2);
+  windscreen.translate(0, Y, -15);
+  add(windscreen, "#1c303e");
+  // The cabin's windows and the belly fairing.
   for (const s of [-1, 1]) {
     add(box(-0.04, 0.04, -12, 13, 0.3, Y + 0.45).translate(s * 1.93, 0, 0), "#29323a");
-    add(box(-0.05, 0.05, -17.2, -16.0, 0.45, Y + 0.85).translate(s * 1.05, 0, 0), "#1f262c");
   }
   add(box(-1.6, 1.6, -4.5, 5.5, 0.9, Y - R - 0.05), grey);
   // The wings: swept, a kink in the trailing edge, dihedral; sharklets.
@@ -313,15 +317,37 @@ export function richAirlinerGeometry(): { body: BufferGeometry; tail: BufferGeom
   return { body: mergeGeometries(parts)!, tail };
 }
 
+// Navigation lights share the taxiing jets' transforms. These are small
+// unlit surfaces so the wingtips stay visible at dusk without casting light.
+export function navigationLights(count: number): InstancedMesh {
+  const lamps = mergeGeometries([
+    coloured(new BoxGeometry(0.55, 0.4, 0.55).translate(-17, 3.75, 5.3), "#ff351f"),
+    coloured(new BoxGeometry(0.55, 0.4, 0.55).translate(17, 3.75, 5.3), "#34ff83"),
+    coloured(new BoxGeometry(0.38, 0.38, 0.38).translate(0, 3.95, 23), "#fff6d8"),
+  ])!;
+  const lights = new InstancedMesh(lamps, new MeshBasicMaterial({ vertexColors: true }), count);
+  lights.frustumCulled = false;
+  return standing(lights);
+}
+
 // The airlines' colours on the tails.
 export const TAILS = ["#1f4e8c", "#c8102e", "#0b6e4f", "#f2a900", "#1d1d6b", "#7a1f5c", "#2a2a2a"];
 
 // Airliners placed by `at` (each a matrix), the tails coloured in turn.
-export function airliners(at: Matrix4[], body: BufferGeometry, tail: BufferGeometry, tints: string[]): Mesh[] {
+export function airliners(at: Matrix4[], body: BufferGeometry, tail: BufferGeometry, tints: string[]): InstancedMesh[] {
   const bodies = new InstancedMesh(body, new MeshLambertMaterial({ vertexColors: true }), at.length);
   const tails = new InstancedMesh(tail, new MeshLambertMaterial({ color: 0xffffff }), at.length);
+  // A low-cost contact shadow on the pavement, sharing the jet's transform.
+  const plan = flat([
+    [[-2, -14], [0, -19], [2, -14], [2, 15], [0, 21], [-2, 15]],
+    [[-17, 5], [-2, -2], [2, -2], [17, 5], [17, 7], [-17, 7]],
+    [[-6, 20], [0, 16], [6, 20]],
+  ]);
+  plan.translate(0, 0.08, 0);
+  const shadows = new InstancedMesh(plan, new MeshBasicMaterial({ color: 0x141820, transparent: true, opacity: 0.27, depthWrite: false }), at.length);
   const c = new Color();
   at.forEach((m, i) => {
+    shadows.setMatrixAt(i, m);
     bodies.setMatrixAt(i, m);
     bodies.setColorAt(i, c.set(1, 1, 1));
     tails.setMatrixAt(i, m);
@@ -329,7 +355,8 @@ export function airliners(at: Matrix4[], body: BufferGeometry, tail: BufferGeome
   });
   bodies.frustumCulled = false;
   tails.frustumCulled = false;
-  return [standing(bodies), standing(tails)];
+  shadows.frustumCulled = false;
+  return [standing(bodies), standing(tails), standing(shadows)];
 }
 
 // ---- The taxiways' signs ----

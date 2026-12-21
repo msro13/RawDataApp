@@ -538,6 +538,16 @@ export function surroundings(
   }
   cars(blocks);
   apronVehicles(stands, standR, blocks);
+  // Maintenance bays and rescue trucks on the east aprons. Batch them
+  // with the other buildings and vehicles.
+  for (const a of [482, 640]) {
+    blocks.push(
+      { a, r: 339, w: 121, d: 85, h: 23, turn: 0, colour: "#d1d6d9" },
+      { a, r: 296, w: 104, d: 2, h: 18, turn: 0, colour: "#586671" },
+    );
+    for (let k = -2; k <= 2; k++) blocks.push({ a: a + 21 * k, r: 294, w: 20, d: 2, h: 16, turn: 0, colour: "#98a5ac" });
+  }
+  for (const a of [1390, 1410, 1430]) blocks.push({ a, r: 243, w: 3.5, d: 10, h: 3.4, turn: 0, colour: "#ce3c26" });
   group.add(instanced(unitBox(), blocks));
 
   // The houses: their walls, then their roofs (two meshes, so each has its

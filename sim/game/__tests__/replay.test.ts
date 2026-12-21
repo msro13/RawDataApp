@@ -10,9 +10,8 @@ import { A320CEO_CFM56 as P } from "../../aircraft/profiles/a320ceo-cfm56";
 import type { AircraftState } from "../../aircraft/state";
 import { GAME_ILS } from "../../world/runways";
 import { CALM, windInit } from "../../world/wind";
-import { landingGameAutoflight, landingGameStart, RECORD_INIT } from "../landing";
+import { landingGameAutoflight, landingGameStart, RECORD_INIT, REPORT_AFTER_S } from "../landing";
 import { runwayFrame } from "../../world/ils";
-import { REPORT_AFTER_S } from "../landing";
 import {
   REPLAY_AFTER_S,
   REPLAY_INIT,
@@ -77,6 +76,13 @@ describe("the landing's replay", () => {
       assert.ok(gap > 0 && gap < 0.05, `${gap} s between frames`);
     }
     assert.ok(inFlight <= 30 * REPLAY_LOOKBACK_S + 3, "only the last seconds are kept in flight");
+  });
+
+  it("anchors ground traffic to the same simulation time during replay", () => {
+    assert.ok(record.td);
+    const replay = replayTrack(record, 5);
+    assert.equal(replay?.taxiSecondsAtTouchdown, record.td.t - 5);
+    assert.equal(track.taxiSecondsAtTouchdown, undefined);
   });
 
   it("starts over the threshold, or just before a touchdown short of it, and keeps a float within bounds", () => {
