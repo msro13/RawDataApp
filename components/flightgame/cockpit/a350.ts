@@ -11,6 +11,8 @@ import { skyFor } from "../outside/sky";
 import data from "./a350.data.json";
 import { a350Displays } from "./a350Displays";
 import { leverOffsets } from "./a350Layout";
+import { cockpitSide } from "./sides";
+import { sideGraphics } from "./sideGraphics";
 import type { Readings } from "./instruments";
 
 // Mirrors scripts/aircraft/bake-a350.py. Expand to floats for identical
@@ -68,6 +70,9 @@ export async function a350Interior(weather: OutsideWeather) {
     parent.add(new Mesh(geo, materials[p.material]));
     return geo;
   });
+  const legends = sideGraphics();
+  const sides = [cockpitSide(1, legends), cockpitSide(-1, legends)];
+  for (const side of sides) cabin.add(side.mesh);
   // Close the aft edge of the display model so the sky stays outside the windows.
   const lining = new MeshStandardMaterial({ color: 0x8292a5, roughness: 0.9, side: DoubleSide });
   const roof = new Mesh(new PlaneGeometry(3.2, 1.65), lining);
@@ -92,9 +97,12 @@ export async function a350Interior(weather: OutsideWeather) {
       levers.flaps.position.z = o.flaps;
       levers.speedbrake.position.z = o.speedbrake;
       levers.gear.position.set(0, o.gearY, o.gearZ);
+      for (const side of sides) side.update(d.stick);
       displays.update(d);
     },
     dispose() {
+      for (const side of sides) side.dispose();
+      legends.dispose();
       displays.dispose();
       roof.geometry.dispose();
       bulkhead.geometry.dispose();

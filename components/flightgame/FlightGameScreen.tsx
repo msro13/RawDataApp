@@ -236,6 +236,8 @@ const LEVERS = {
 type Hud = {
   flaps: number;
   speedbrake: number;
+  stickX: number;
+  stickY: number;
   pfd: PFDData;
   panel: PanelData;
   nd: NdData;
@@ -267,6 +269,8 @@ function hudOf(
       pfd,
       flaps: s.flapsLever,
       speedbrake: s.speedbrakeLever,
+      stickX: s.stickX,
+      stickY: s.stickY,
       af: af.af,
       t,
       altLaw: false,
@@ -1988,7 +1992,10 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   const lookH = Math.round(Math.max(LOOK_MIN_H, Math.min(LOOK_MAX_H, (layout.h - insets.top - insets.bottom) * (isLandscape ? 0.5 : 0.28))));
   const lookStickW = Math.round(Math.min(LOOK_STICK_MAX_W, (layout.w - insets.left - insets.right) * 0.45));
   const gauges = gaugesOf(fcuShown, hud.nd, hud.panel, hud.pfd.thrustLever, hud.af.lateral ?? "", hud.af.vertical ?? "",
-    { flaps: hud.flaps, speedbrake: hud.speedbrake, gearDown });
+    {
+      flaps: hud.flaps, speedbrake: hud.speedbrake, gearDown,
+      stick: a350 && looking ? { side: pfSide, roll: hud.stickX, pitch: hud.stickY } : undefined,
+    });
   const glass = {
     pfd: hud.pfd, ls: lsOn, altLaw: stall || hud.altLaw, leverMct: AIRCRAFT.leverMct,
     nd: hud.nd, route, mode: ndMode, rangeNm: ndRange,

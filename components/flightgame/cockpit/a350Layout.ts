@@ -1,17 +1,20 @@
 import type { Readings } from "./instruments";
 import type { Look } from "./look";
 
-// Metres in the GLB's Y-up frame. Live flight looks straight along the
-// aircraft centreline so the runway and the controls share a centre.
+// Metres in the GLB's Y-up frame. Flight looks straight ahead from
+// the first officer's right seat. Side views turn about the pilot's eye.
 export const stations = {
   Captain:  { eye: [-0.663, 1.371, 0.928], yaw: 11.6, pitch: -19 },
   Deck:     { eye: [0, 1.48, 1.72], yaw: 0, pitch: -15.6 },
   Overhead: { eye: [0, 0.89, 1.29], yaw: 0, pitch: 71.5 },
   Pedestal: { eye: [0, 1.639, 1.047], yaw: 0, pitch: -68.3 },
-  Flight:   { eye: [-0.602, 1.398, 0.94], yaw: 0, pitch: -15.5 },
+  Right:    { eye: [0.602, 1.398, 0.94], yaw: 78, pitch: -40 },
+  Left:     { eye: [-0.602, 1.398, 0.94], yaw: -78, pitch: -40 },
+  Stowage:  { eye: [1.005, 1.375, 0.998], yaw: 149, pitch: -49 },
+  Flight:   { eye: [0.602, 1.398, 0.94], yaw: 0, pitch: -15.5 },
 } as const;
 export type Station = keyof typeof stations;
-export const views: Station[] = ["Flight", "Captain", "Deck", "Overhead", "Pedestal"];
+export const views: Station[] = ["Flight", "Captain", "Deck", "Overhead", "Pedestal", "Right", "Stowage", "Left"];
 
 export function stationLook(view: Station): Look {
   const { yaw, pitch } = stations[view];
@@ -25,6 +28,9 @@ export function stationFocal(view: Station, w: number, h: number, zoom: number) 
     Deck: Math.max(1.72 * h, 1.12 * w),
     Pedestal: Math.max(0.86 * h, 1.55 * w),
     Overhead: Math.max(0.81 * h, 1.98 * w),
+    Right: Math.max(1.13 * h, 1.42 * w),
+    Left: Math.max(1.13 * h, 1.42 * w),
+    Stowage: Math.max(1.15 * h, 1.28 * w),
     Flight: Math.max(0.77 * h, 0.96 * w),
   }[view];
   return w * h * zoom / extent;

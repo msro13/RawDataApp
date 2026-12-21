@@ -50,6 +50,23 @@ def moving_parts(name, pos, triangles):
     return parts
 
 
+# The two new side assemblies (sides.ts) sit on the original console
+# supports. Leave out their Blender counterparts before material batching.
+SIDE_FITTINGS = {
+    'Cockpit sill', 'Side pocket', 'Sidestick rest', 'Bellows', 'Sidestick',
+    'Grip', 'Priority', 'Radio trigger', 'Tiller surround', 'Steering sector',
+    'Index', 'Disconnect button', 'Cap', 'Tiller grip', 'Horn', 'Document rail',
+    'Side console vent', 'Cup recess', 'Insert',
+}
+
+
+def replaced_fitting(node):
+    # Blender numbers duplicates, e.g. Bellows.001. Restrict the replacement
+    # to the outboard consoles so identically named panel controls survive.
+    return (abs(node.get('translation', [0])[0]) > 1
+            and node['name'].split('.')[0] in SIDE_FITTINGS)
+
+
 def bake(path):
     raw = path.read_bytes()
     end = 20 + struct.unpack_from('<I', raw, 12)[0]
@@ -70,7 +87,7 @@ def bake(path):
     groups = defaultdict(list)
     for node in doc['nodes']:
         assert not any(key in node for key in ('children', 'scale', 'matrix'))
-        if 'mesh' not in node:
+        if 'mesh' not in node or replaced_fitting(node):
             continue
         rot = Rotation.from_quat(node.get('rotation', [0, 0, 0, 1]))
         for p in doc['meshes'][node['mesh']]['primitives']:
