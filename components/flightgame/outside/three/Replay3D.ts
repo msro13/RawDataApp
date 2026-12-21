@@ -222,7 +222,7 @@ export class Replay3D {
       }
     }
 
-    const s = orbit(shotAt(f, this.aspect, startOf(this.track)), look);
+    const s = orbit(shotAt(f, this.aspect, startOf(this.track), this.model.scale), look);
     const c = GAME_ILS.runwayCourseRad;
     this.at.set(o.position.x - this.model.middle * Math.sin(c), s.lookUp, o.position.z + this.model.middle * Math.cos(c));
     this.eye.set(

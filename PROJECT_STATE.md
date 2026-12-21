@@ -1,6 +1,6 @@
 # Runway 35: current state of the project
 
-**Snapshot of `main` at `8993026` (merge of #169), 21 Dec 2026.**
+**Snapshot of `main` at `8993026` (merge of #169), 21 Dec 2026, plus PR #170, which brings back the native replay controls (section 4).**
 This file is the shared hand-off between Claude Code and Codex. Read it before starting work. When you merge something that changes what is written here, update this file in the same PR.
 
 - `CLAUDE.md` holds the project's standing rules and the long history of the user's decisions. It is still authoritative for the rules (EAS, source documents, worklets, tests). **Some of its feature descriptions are out of date since #169; see [Where CLAUDE.md is now wrong](#where-claudemd-is-now-wrong).**
@@ -59,7 +59,7 @@ PR #169 rebuilt the iOS 3.2 (82) client from the 17 Dec TestFlight source and ar
 
 **Removed**
 - The replay library and sharing from #166: `app/replays.tsx`, `components/community/library.ts`, the Profile entries, the share action on every report (now only on invite rounds), and the privacy text about saved replays.
-- **#163's native replay controls**: `ReplayTools.tsx`, `.ios.tsx`, `.android.tsx`, `.types.ts`, `PlaybackButtons.tsx`, `playback.ts` and its test. **No more scrubbing, pause, jump-to-touchdown or slow motion near contact.**
+- **#163's native replay controls**: `ReplayTools.tsx`, `.ios.tsx`, `.android.tsx`, `.types.ts`, `PlaybackButtons.tsx`, `playback.ts` and its test. **Restored by #170** (the user's call, 21 Dec 2026).
 - "How to land" (`HowToLand`) from `LandingOverlay.tsx`.
 
 **Kept**
@@ -112,15 +112,12 @@ It renders only on change: the eye position, gear lever angle and light. A horiz
 
 ## 4. The landing replay as it is now
 
-After #169, the replay is roughly the build 82 version:
+**#169 replaced #163's native controls with build 82's simpler replay. #170 brought them back on 21 Dec 2026, when the user chose "Restore replay controls".** #169's exteriors stay.
 
-- `ReplayOverlay.tsx` is full screen and shows **Play again** and **Done** at its foot. Its aircraft is read once from `gameAircraftStore`.
-- `ReplayCanvas.tsx` (`"use dom"`) plays the whole track by its own clock. It shows height, speed and V/S plus a touchdown badge. A drag orbits the camera and a double tap returns to the film's shot (`shot.ts`).
-- Its in-web-view buttons: **Technical/Cinematic**, **Show/Hide best** (ghost of the personal best, `ghost.ts`), **Make/Share clip** where `MediaRecorder` works (`clip.ts`), **Invite** on invite rounds.
-- `Replay3D.ts` takes `{ aircraft }` and has a per-model table `MODELS` (shadow size, scale, fuselage middle, main-gear half track). The A350's smoke uses its own 4.65 m half track.
-- **Gone since #169**: native controls, timeline scrubbing, pause, restart, jump to touchdown, the 40% slow motion at contact, the saved replay library and public/friends sharing.
-
-If the user wants the #163 controls or the #166 library back, the code is in git: `196b2e6` and `291e409` for the controls, `d539031` for the library. The server half of the library is still deployed in code.
+- `ReplayOverlay.tsx` holds the controls in native UI: the close button (`landing/CloseButton`), **Technical/Cinematic** (`ReplayMode`), the **•••** menu (`ReplayMenu`: reset camera, show/hide personal best, make/share clip, invite a pilot), and play/pause, restart and jump to touchdown (`PlaybackButtons`). It also has the `@expo/ui` `Slider` timeline, in seconds from touchdown with the contact marked, and the height/speed/V/S figures. The controls are SwiftUI in `ReplayTools.ios.tsx`, Compose in `.android.tsx`, and React Native in `.tsx` for the web. A phone in landscape puts everything in one row.
+- `ReplayCanvas.tsx` (`"use dom"`) draws the picture and owns the clock: `playback.ts`'s `Playback` (2.5× slower between −1 s and +1 s, tested in `replayPlayback.test.ts`), the drag orbit and double tap (`shot.ts`), and clip capture (`clip.ts`). Native code drives it through `useDOMImperativeHandle` commands (`play`, `pause`, `seek`, `compare`, `centre`, `record`), validated at the bridge. Progress comes back through `onProgress`.
+- The aircraft is Home's choice, read once by the overlay and passed as `aircraft` to `Replay3D.create`. `Replay3D`'s `MODELS` table sets each exterior's shadow, fuselage middle, main-gear half track and camera `scale` (A320 0.92, A350 1.55). #169 declared the scale but never passed it to `shotAt`; #170 passes it, so the A350 is filmed from further off.
+- **Still out**: the saved replay library and public/friends sharing (#166's `app/replays.tsx`, `community/library.ts`, the overlay's "Save privately/locally" action). The code is in `d539031`; its server half is still in `server/ranking/replays.ts`.
 
 ---
 
@@ -160,7 +157,7 @@ Run in this session on Node 22 after `npm ci`:
 
 Judgement calls; none of them breaks the build.
 
-1. **A user decision was reverted without a record.** The native replay controls and scrubbing were the user's choice of 18 Dec 2026, and CLAUDE.md still describes them. #169 removed them as part of "restore build 82". Confirm with the user whether that was intended.
+1. **A user decision was reverted without a record.** #169 removed the native replay controls (the user's choice of 18 Dec 2026) as part of "restore build 82". The user had them restored on 21 Dec 2026 (#170). Whether the library of #166 should return is still open.
 2. **Orphaned server feature.** The replay library API and table (`server/ranking/replays.ts`) have no client. The privacy page no longer mentions stored replays, while the server can still store them and account deletion still covers them. Either remove the server half or bring the client back.
 3. **Bundle size.** New 3D data is inlined into JS: `cockpit/a320.data.json` 9.3 MB, `outside/three/a320.data.ts` 4.3 MB, `cockpit/a350.data.json` 3.1 MB, `a350.data.ts` 1.4 MB. On top of that, `a321.data.ts` (0.5 MB) is dead. This affects OTA update size, web load and DOM-component start-up.
 4. **Opening in 3D by default** (`looking` starts `true`) means every flight, including Challenge, Career, Daily and drills, starts in a web-view cockpit. On the A350 that's the heaviest view in the app.
@@ -179,7 +176,6 @@ Update these the next time CLAUDE.md is touched, or ask the user first if a feat
 
 | CLAUDE.md says | Actually on `main` |
 |---|---|
-| Replay controls are native (`ReplayTools.tsx`, SwiftUI `ReplayTools.ios.tsx`), with play/pause, restart, jump to touchdown, slider scrubbing, 40% slow motion (`playback.ts`, `replayPlayback.test.ts`), and a ••• menu | Removed. Play again / Done plus web-view buttons (Technical, Show best, Make clip, Invite). |
 | The replay's aircraft is the user's A321neo (`a321.ts`), in the app's livery | Lufthansa A320 (`a320.ts`) or Delta A350 (`a350.ts`), by the Home choice. The A321neo model is unused. |
 | The aircraft choice is A321 or A350, a compact switch on Home's greeting, A321 by default | A320 or A350, a rotating carousel above Home's sheet, A320 by default. |
 | The bar's 3D button lays a live 3D cockpit over the panel (`interior.ts`'s cabin) | The game **starts** in 3D. A320: `A320Deck` (mesh plus native instruments, Pilot/Wide). A350: `CockpitView` (stations, live glass). Panel/2D goes to the flat panel. |

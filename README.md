@@ -148,7 +148,9 @@ Home selects the aircraft for each flight. Use **Panel** or **2D** for the full 
 `components/flightgame/replay`, `sim/game/replay.ts`
 
 - After any touchdown (Challenge, approaches, drills), **Replay** plays the landing from the threshold to the report as a film: the camera starts low behind the aircraft, comes abeam for the flare and touchdown, then moves ahead for the nose coming down, the spoilers and the reversers.
-- Drag a finger to swing the camera round the aircraft; double-tap to return to the film's shot.
+- Drag to orbit the aircraft and double-tap to reset the camera. **Technical** shows height, speed and vertical speed. **Cinematic** hides the figures.
+- Pause, restart or scrub to inspect a frame. The clock reads seconds from touchdown. The landing icon pauses at contact, marked on the slider. Playback slows to 40% for the second before and after contact.
+- Open **Replay options** to reset the camera, compare a saved personal best, make and share a clip on supported devices or invite a pilot when available.
 - Select **A320** or **A350** by swiping the model on Home or tapping the arrows to choose the flight deck and replay exterior. The choice is saved on the device. Both use the same A320 flight dynamics.
 - The Lufthansa A320 has moving fans, flaps, slats, spoilers, reversers and gear. Rebuild the exterior with `blender -b -P scripts/aircraft/bake-a320.py -- /path/to/a320_new.glb`. The Delta A350-900 has moving landing gear and fixed wing surfaces. Rebuild its packed geometry and textures with `blender -b -P scripts/aircraft/bake-a350-exterior.py -- /path/to/Delta_Airlines_Airbus_A350-900.usdz`.
 
@@ -263,7 +265,7 @@ A first officer's interview for command, with an AI fleet manager (Capt. Alex Mo
 - The share icon on a qualifying Challenge or Daily report opens a scorecard. Send a playable link, export a PNG or pass the controls to the next pilot. Eligible customised approaches offer the same actions in the debrief. Surprise failures and Career flights are excluded.
 - The link opens a guest match on the web. The sender’s weather seed and setup stay fixed through retries. Highest overall landing score wins, ties stand and neither the logbook nor the public g rankings change. Reply by sharing the new result. Links are informal and valid through the displayed UTC date.
 - Ranking offers **Around you** for ranked pilots and **Community** for weekly events and private crews. Weekly scores are submitted explicitly. Crew owners share or replace invitation codes. Any member may set one additional challenge per crew each week.
-- Compare a local best Challenge ghost, or make a vertical clip on supported devices. Use Invite to share the playable link alongside it.
+- Replays slow around touchdown. Switch between technical and cinematic views, compare a local best Challenge ghost, or make a vertical clip on supported devices. Use Invite to share the playable link alongside it.
 - Profile shows the last ten calm Challenge scores and a touchdown map. Recurring point losses lead to suggested practice in Train. Settings offers a single opt-in Daily reminder at 18:00 local time on native devices.
 
 See [community release and trial notes](docs/community.md) for rollout and testing.
