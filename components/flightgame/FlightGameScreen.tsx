@@ -78,6 +78,7 @@ import GameNavDisplay, {
 } from "@/components/flightgame/nd/GameNavDisplay";
 import { ndRoute, toWaypoint, type NdRoute } from "@/components/flightgame/nd/route";
 import { useGameAircraft } from "@/components/aircraft/store";
+import { flightFrame } from "./cockpit/a350Layout";
 import CockpitView from "./cockpit/CockpitView";
 import { gaugesOf } from "./cockpit/feed";
 import OutsideView from "@/components/flightgame/outside/OutsideView";
@@ -1986,7 +1987,14 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   // The controls at the 3D cockpit's foot: the thrust lever for the left
   // thumb, the stick (or the tilt control's buttons) for the right.
   const lookH = Math.round(Math.max(LOOK_MIN_H, Math.min(LOOK_MAX_H, (layout.h - insets.top - insets.bottom) * (isLandscape ? 0.5 : 0.28))));
-  const lookStickW = Math.round(Math.min(LOOK_STICK_MAX_W, (layout.w - insets.left - insets.right) * 0.45));
+  // A 152 pt touch zone preserves the stick's full 64 pt travel. Leave
+  // space for the instruments on landscape phones with wide safe insets.
+  const lookStickW = Math.round(Math.min(LOOK_STICK_MAX_W, W * 0.45, isLandscape ? Math.max(STICK_ZONE_MIN, W * 0.24) : W));
+  const framing = useMemo(() => flightFrame(layout.w, layout.h, {
+    top: insets.top, bottom: insets.bottom,
+    left: insets.left + LOOK_GAP + LOOK_THRUST_W, right: insets.right + LOOK_GAP + lookStickW,
+    controlsTop: layout.h - lookH - insets.bottom - LOOK_GAP,
+  }), [layout, insets, lookH, lookStickW]);
   const gauges = gaugesOf(fcuShown, hud.nd, hud.panel, hud.pfd.thrustLever, hud.af.lateral ?? "", hud.af.vertical ?? "",
     {
       flaps: hud.flaps, speedbrake: hud.speedbrake, gearDown,
@@ -2595,7 +2603,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
           <View style={styles.look} accessibilityViewIsModal>
             <CockpitView
               a350 live={live} gauges={gauges} glass={glass} weather={windshieldWeather}
-              bottom={lookH + insets.bottom + LOOK_GAP}
+              framing={framing}
               cameraButton={{ top: insets.top + (barH - btn) / 2, left: insets.left + LOOK_GAP + 58, height: btn }}
             />
             {fcuZoom}
