@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { PerspectiveCamera, Vector3 } from "three";
-import { projectGlass, SIDE } from "../flightgame/cockpit/glassProjection";
+import { a350Faces, projectGlass, SIDE } from "../flightgame/cockpit/glassProjection";
 
 import { unpack } from "../flightgame/cockpit/a350";
 import data from "../flightgame/cockpit/a350.data.json";
@@ -67,7 +67,7 @@ describe("A350 main displays", () => {
         camera.rotation.set(pitch * Math.PI / 180, -yaw * Math.PI / 180, 0, "YXZ");
         camera.updateMatrixWorld();
         for (const [index, left] of [467, 1270].entries()) {
-          const transform = projectGlass(camera, w, h, index);
+          const transform = projectGlass(camera, w, h, a350Faces[index]);
           assert.ok(transform);
           for (const u of [0, 1, 2]) {
             for (const v of [0, 1]) {

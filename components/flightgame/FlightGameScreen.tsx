@@ -949,6 +949,12 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   const a350 = useGameAircraft() === "A350";
   const [looking, setLooking] = useState(true);
   const [wideDeck, setWideDeck] = useState(false);
+  // The A321's free look (21 Dec 2026, the user: "Add free look view"):
+  // the whole flight deck, looked round as the A350's, in the fixed
+  // deck's place until Pilot brings that back.
+  const [freeLook, setFreeLook] = useState(false);
+  // Where the free look's camera button goes: after the bar's own buttons.
+  const [lookLeftW, setLookLeftW] = useState(58);
   const [deckFailed, setDeckFailed] = useState(false);
   const onDeckFailed = useCallback(async () => {
     setDeckFailed(true);
@@ -2576,11 +2582,11 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
             the GPU). */}
         {looking && !replaying && W > 0 && (
           <View style={styles.look} accessibilityViewIsModal>
-            {a350 ? (
+            {a350 || freeLook ? (
               <CockpitView
-                a350 live={live} gauges={gauges} glass={glass} weather={windshieldWeather}
+                model={a350 ? "a350" : "a320"} live={live} gauges={gauges} glass={glass} weather={windshieldWeather}
                 bottom={lookH + insets.bottom + LOOK_GAP}
-                cameraButton={{ top: insets.top + (barH - btn) / 2, left: insets.left + LOOK_GAP + 58, height: btn }}
+                cameraButton={{ top: insets.top + (barH - btn) / 2, left: insets.left + LOOK_GAP + lookLeftW, height: btn }}
               />
             ) : (
               <A320Deck width={viewW} height={Math.max(1, layout.h - lookH - insets.bottom - LOOK_GAP)}
@@ -2592,16 +2598,24 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
             )}
             {fcuZoom}
             <View pointerEvents="box-none" style={[styles.lookBar, { top: insets.top + (barH - btn) / 2, left: insets.left + LOOK_GAP, right: insets.right + LOOK_GAP }]}>
-              <Pressable onPress={() => onLook(false)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Back to the instrument panel">
-                <BarCapsule height={btn} style={{ paddingHorizontal: 12 }}>
-                  <Text style={styles.inspectText}>{a350 ? "2D" : "Panel"}</Text>
-                </BarCapsule>
-              </Pressable>
-              {!a350 && <Pressable accessibilityRole="button" accessibilityLabel={wideDeck ? "Pilot view" : "Wide cockpit view"} onPress={() => setWideDeck(!wideDeck)}>
-                <BarCapsule height={btn} style={{ paddingHorizontal: 12 }}>
-                  <Text style={styles.inspectText}>{wideDeck ? "Pilot" : "Wide"}</Text>
-                </BarCapsule>
-              </Pressable>}
+              <View style={styles.lookLeft} onLayout={e => setLookLeftW(Math.round(e.nativeEvent.layout.width) + LOOK_GAP)}>
+                <Pressable onPress={() => onLook(false)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Back to the instrument panel">
+                  <BarCapsule height={btn} style={{ paddingHorizontal: 12 }}>
+                    <Text style={styles.inspectText}>{a350 ? "2D" : "Panel"}</Text>
+                  </BarCapsule>
+                </Pressable>
+                {!a350 && <Pressable accessibilityRole="button" accessibilityLabel={freeLook || wideDeck ? "Pilot view" : "Wide cockpit view"}
+                  onPress={() => { if (freeLook) { setFreeLook(false); setWideDeck(false); } else setWideDeck(!wideDeck); }}>
+                  <BarCapsule height={btn} style={{ paddingHorizontal: 12 }}>
+                    <Text style={styles.inspectText}>{freeLook || wideDeck ? "Pilot" : "Wide"}</Text>
+                  </BarCapsule>
+                </Pressable>}
+                {!a350 && !freeLook && <Pressable accessibilityRole="button" accessibilityLabel="Look around the whole cockpit" onPress={() => setFreeLook(true)}>
+                  <BarCapsule height={btn} style={{ paddingHorizontal: 12 }}>
+                    <Text style={styles.inspectText}>Free look</Text>
+                  </BarCapsule>
+                </Pressable>}
+              </View>
               {buttons}
             </View>
             <View pointerEvents="box-none" style={[styles.lookControls, { left: insets.left + LOOK_GAP, right: insets.right + LOOK_GAP, bottom: insets.bottom + LOOK_GAP, height: lookH }]}>
@@ -2719,6 +2733,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
 const styles = StyleSheet.create({
   look: { ...StyleSheet.absoluteFill, backgroundColor: INK.bg },
   lookBar: { position: "absolute", flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  lookLeft: { flexDirection: "row", alignItems: "center", gap: LOOK_GAP },
   lookControls: { position: "absolute", flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between" },
   inspectText: { color: INK.text, fontSize: 13, fontWeight: "600" },
   safe: {

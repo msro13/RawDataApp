@@ -12,12 +12,12 @@ import { poseOf } from "../outside/livePose";
 import { SEND_MS } from "../outside/poseTrack";
 import type { OutsideWeather } from "../outside/scene";
 import type { GlassData } from "./A350Glass";
-import CockpitCanvas from "./CockpitCanvas";
+import CockpitCanvas, { type DeckModel } from "./CockpitCanvas";
 import { gaugesKey } from "./feed";
 import type { Gauges } from "./instruments";
 
 type Props = {
-  a350: boolean;
+  model?: DeckModel; // none: the drawn cabin
   glass?: GlassData;
   cameraButton: { top: number; left: number; height: number };
   live: PfdLiveValue;
@@ -31,7 +31,7 @@ const read = (live: PfdLiveValue) => {
   return { sample: v, pose: poseOf(v), altFt: Math.round(v.altFt), vsFpm: Math.round(v.vsFpm / 10) * 10, t: performance.now() };
 };
 
-export default function CockpitView({ a350, glass, cameraButton, live, gauges, weather, bottom }: Props) {
+export default function CockpitView({ model, glass, cameraButton, live, gauges, weather, bottom }: Props) {
   const [sent, setSent] = useState(() => read(live));
   useEffect(() => {
     let raf = 0;
@@ -51,9 +51,9 @@ export default function CockpitView({ a350, glass, cameraButton, live, gauges, w
   if (gaugesKey(held) !== gaugesKey(gauges)) setHeld(gauges);
   return (
     <CockpitCanvas
-      a350={a350}
+      model={model}
       glass={glass}
-      sample={a350 ? sent.sample : undefined}
+      sample={model ? sent.sample : undefined}
       cameraButton={cameraButton}
       pose={sent.pose}
       poseT={sent.t}
