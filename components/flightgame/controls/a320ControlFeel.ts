@@ -18,13 +18,3 @@ export function stickLandmark(previous: number, next: number) {
   return (Math.abs(next) === 1 && Math.abs(previous) !== 1)
     || (Math.abs(previous) > 0.06 && (Math.abs(next) <= 0.06 || previous * next < 0));
 }
-
-export function a320PedestalLayout(width: number, height: number, stickWidth: number) {
-  const gap = 6;
-  const rudderWidth = Math.floor(width / 2);
-  const rudderHeight = 38;
-  const thrust = Math.min(96, Math.floor(width * 0.27));
-  const stick = Math.min(stickWidth, Math.floor(width * 0.43));
-  const lever = Math.max(0, Math.min(64, Math.floor((width - thrust - stick - 3 * gap) / 2)));
-  return { gap, rudderWidth, rudderHeight, thrust, stick, lever, controlHeight: height - rudderHeight };
-}
