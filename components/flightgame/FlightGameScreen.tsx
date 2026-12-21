@@ -462,7 +462,7 @@ const NO_BROWSER_GESTURES = (Platform.OS === "web" ? { touchAction: "none", user
 // The coaming round the FCU, lit from above (COCKPIT).
 const COAMING_SHADE = gradient(`linear-gradient(180deg, ${COCKPIT.coamingTop} 0%, ${COCKPIT.coamingBottom} 100%)`);
 // The instrument panel and the pedestal, lit from above (21 Dec 2026, the
-// graphite cockpit).
+// three-dimensional cockpit).
 const PANEL_SHADE = gradient(`linear-gradient(180deg, ${COCKPIT.panelTop} 0%, ${COCKPIT.panelBottom} 100%)`);
 const PEDESTAL_SHADE = gradient(`linear-gradient(180deg, ${COCKPIT.pedestalTop} 0%, ${COCKPIT.pedestal} 100%)`);
 

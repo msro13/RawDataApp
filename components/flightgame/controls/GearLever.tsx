@@ -35,7 +35,7 @@ const UNLIT = 0.08;
 const ART: Art = { w: 264, h: 462, frame: [8, 14, 242, 418] };
 const KNOB_UP = -180;
 const ARROW = { shaft: [165, 177, 289, 336], head: [159, 183, 334, 355] };
-const plate = require("@/assets/pedestal/graphite/gear_plate.png");
+const plate = require("@/assets/pedestal/slate/gear_plate.png");
 const knob = require("@/assets/pedestal/gear_knob.png");
 const shaft = require("@/assets/pedestal/gear_shaft.png");
 

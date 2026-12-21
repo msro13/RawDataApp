@@ -35,7 +35,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     borderRadius: 5,
     backgroundColor: UI.caption,
-    // A lit window set in the plate (21 Dec 2026, the graphite cockpit):
+    // A lit window set in the plate (21 Dec 2026, the three-dimensional cockpit):
     // its rim catching the light, sunk a little.
     borderWidth: 1,
     borderColor: "rgba(255, 255, 255, 0.22)",

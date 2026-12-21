@@ -9,8 +9,8 @@ import React from "react";
 import { Image, type ImageSourcePropType, View } from "react-native";
 
 // The plates' colour, behind and around the cut-outs: the poster's blue-grey
-// (#607180) made graphite by scripts/poster/graphite.py.
-export const POSTER_PLATE = "#373b3f";
+// (#607180) made the render's slate by scripts/poster/slate.py.
+export const POSTER_PLATE = "#3b4755";
 
 export type Art = {
   w: number; // canvas, poster pixels
@@ -78,7 +78,7 @@ export default function PosterPart({ width, height, art, plate, parts, stretch, 
     );
   });
   return (
-    // Clear round the art: the graphite plates show what they stand on.
+    // Clear round the art: the plates show what they stand on.
     <View style={{ width, height, overflow: "hidden" }}>
       {warp ? slices : <Image source={plate} resizeMode="stretch" style={[box, { top: fit.top }]} />}
       {parts.map((p, i) => (

@@ -136,7 +136,7 @@ function Sidestick({ highlight, size, zoneWidth, zoneHeight, onChange, knobMax =
         )}
         <Animated.View style={[MOVING, styles.knob, { width: knobSize, height: knobSize }, knobStyle]}>
           <Image
-            source={require("@/components/flightgame/controls/sidestick_graphite.png")}
+            source={require("@/components/flightgame/controls/sidestick_rubber.png")}
             style={{ width: "100%", height: "100%", resizeMode: "contain" }}
           />
         </Animated.View>
@@ -166,11 +166,11 @@ function Sidestick({ highlight, size, zoneWidth, zoneHeight, onChange, knobMax =
 }
 
 // The stick's well in the side console: a recessed disc, lit from above;
-// graphite since 21 Dec 2026, as the cockpit (COCKPIT).
+// the cockpit's slate since 21 Dec 2026 (COCKPIT).
 const WELL = {
-  backgroundColor: "#2a2d31",
+  backgroundColor: "#2a323d",
   [Platform.OS === "web" ? "backgroundImage" : "experimental_backgroundImage"]:
-    "radial-gradient(circle at 50% 42%, #17191c 0%, #212428 48%, #2e3237 78%, #3b4046 100%)",
+    "radial-gradient(circle at 50% 42%, #161b22 0%, #212832 48%, #2e3742 78%, #3c4756 100%)",
   boxShadow: "inset 0px 4px 9px rgba(0, 0, 0, 0.7), 0px 1px 0px rgba(255, 255, 255, 0.14)",
 } as ViewStyle;
 // The takeover pushbutton's red dome, lit from the top left.

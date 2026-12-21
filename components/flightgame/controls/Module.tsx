@@ -2,7 +2,7 @@
 // from a picture of a refined cockpit; COCKPIT in theme.ts): a pedestal
 // module is a plate with rounded corners, a lit top edge and a shadow under
 // it, held by a screw in each corner where asked. Since 21 Dec 2026 (the
-// user, from a picture of a three-dimensional cockpit) graphite, lit from
+// user, from a picture of a three-dimensional cockpit) slate, lit from
 // above, standing off the pedestal on a soft shadow; the screws domed.
 import React from "react";
 import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";

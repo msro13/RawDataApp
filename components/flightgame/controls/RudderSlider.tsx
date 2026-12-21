@@ -98,7 +98,7 @@ export default function RudderSlider({ width, height, onChange }: Props) {
   );
 }
 
-// Since 21 Dec 2026 (the graphite cockpit): the track sunk in the pedestal,
+// Since 21 Dec 2026 (the three-dimensional cockpit): the track sunk in the pedestal,
 // the knob a block of brushed metal with three grip ridges, standing on it.
 const KNOB_FACE = gradient(`linear-gradient(180deg, ${COCKPIT.knobTop} 0%, ${COCKPIT.knobBottom} 100%)`);
 

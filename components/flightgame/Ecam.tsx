@@ -599,7 +599,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
     borderColor: "#0b0f14",
-    borderTopColor: "#2a2f36", // its rim lit along the top (21 Dec 2026, the graphite cockpit)
+    borderTopColor: "#2a323d", // its rim lit along the top (21 Dec 2026, the three-dimensional cockpit)
     boxShadow:
       "0px 1px 0px rgba(255, 255, 255, 0.16), 0px 4px 10px rgba(0, 0, 0, 0.55), inset 0px 2px 6px rgba(0, 0, 0, 0.6)",
     overflow: "hidden",

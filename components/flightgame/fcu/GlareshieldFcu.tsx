@@ -720,7 +720,7 @@ function Triangle({ s, c, size, color, at }: { s: number; c: number; size: numbe
   );
 }
 
-// The panel lit from above (21 Dec 2026, the graphite cockpit).
+// The panel lit from above (21 Dec 2026, the three-dimensional cockpit).
 const PANEL_FACE = gradient(`linear-gradient(180deg, ${FCU.panelTop} 0%, ${FCU.panel} 55%, ${FCU.panelEdge} 100%)`);
 
 const styles = StyleSheet.create({
