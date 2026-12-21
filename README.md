@@ -1,6 +1,6 @@
 # Runway 35
 
-**Can you grease an A320?** A landing game for airline pilots and trainees: fly the last 400 ft by hand, land as softly as you can, and see where you stand against your colleagues. Then stay for the training underneath it.
+**Can you grease an A320?** A landing game for airline pilots and trainees: fly the last 340 ft by hand, land as softly as you can, and see where you stand against your colleagues. Then stay for the training underneath it.
 
 ![Expo SDK 58](https://img.shields.io/badge/Expo-SDK%2058-000020?logo=expo&logoColor=white)
 ![React Native 0.88](https://img.shields.io/badge/React%20Native-0.88-61DAFB?logo=react&logoColor=black)
@@ -57,7 +57,7 @@
 
 Pilots already have plenty of serious training material. What they don't have is something they *want* to open on a layover, in the crew room or on the train home. So Runway 35 is built as a funnel:
 
-1. **The hook: a short, fun landing game.** One tap from Home puts you on short final at 400 ft, fully configured, cleared to land. About 30 seconds later you know your touchdown in *g*, with a word for it (Greaser, Soft, Positive, Firm, Hard landing), a score and stars. Fly again is one tap. Pilots love arguing about who lands softest, so the number that matters is the one everyone in the crew room understands: the load factor.
+1. **The hook: a short, fun landing game.** One tap from Home puts you on short final at 340 ft, fully configured, cleared to land. About 30 seconds later you know your touchdown in *g*, with a word for it (Greaser, Soft, Positive, Firm, Hard landing), a score and stars. Fly again is one tap. Pilots love arguing about who lands softest, so the number that matters is the one everyone in the crew room understands: the load factor.
 2. **The pull: competing with colleagues.** Every signed-in pilot's best Challenge touchdown goes on a shared ranking, softest first. A Daily Challenge gives everyone the same wind and cloud each day, with its own board. Your place on the ranking sits on Home, so there is always someone just above you to beat.
 3. **The habit: reasons to come back.** A Career of 18 levels, XP and ranks from Cadet to Training Captain, a currency streak, badges. Everything is earned by flying well; nothing is bought.
 4. **The depth: a tool that keeps you sharp.** Once pilots are hooked, the app reveals what is underneath: full customised ILS approaches with a stabilisation debrief, memory-item drills flown in the cockpit with the items scored in order, flashcards, crew task sharing by flight phase with a quiz, and an AI command upgrade interview. The same cockpit that makes the game feel real is what makes the training credible.
@@ -84,7 +84,7 @@ Product guardrails that follow from this:
 
 1. **Splash.** The app icon (a glass attitude sphere: the aircraft symbol and the green flight path "bird") comes alive: the wings slide in, the bird comes down banked and rolls wings level, with haptics. A tap skips it; Reduce Motion only fades.
 2. **Onboarding.** "Can you grease an A320?" over a cockpit at sunset, a line of thanks, and one button: **Fly**. No forms, no questions. Skip goes straight to Home.
-3. **First landing.** Home slides up with the Career's first level over it. A one-time *How to land* card explains the stick, the flare and the retard; a countdown, then you are at 400 ft.
+3. **First landing.** Home slides up with the Career's first level over it. A one-time *How to land* card explains the stick, the flare and the retard; a countdown, then you are at 340 ft.
 4. **The report.** Your touchdown in *g*, a word for it, stars, one headline and one tip.
 5. **Join the ranking (optional).** On iPhone and iPad, a sheet offers Sign in with Apple or Google to put that landing on the board. *Not now* is always fine.
 
@@ -136,7 +136,7 @@ Home selects the aircraft for each flight. Use **Panel** or **2D** for the full 
 
 `sim/game/landing.ts`, `sim/game/challengeFlow.ts`, `components/flightgame/landing`
 
-- **The setup.** 400 ft above the runway on the ILS, calm and clear, flaps FULL, gear down, autothrust holding the approach speed. You fly the stick, pull the levers to idle at RETARD and land.
+- **The setup.** 340 ft above the runway on the ILS, calm and clear, flaps FULL, gear down, autothrust holding the approach speed. You fly the stick, pull the levers to idle at RETARD and land.
 - **The flow.** One state machine: *How to land* the first time, a countdown (1, then GO on Fly again), the flight, the touchdown, the report.
 - **The touchdown moment.** The word and the *g* are stamped over the windshield as the wheels settle: **Greaser** (to 1.10 g), **Soft** (1.30), **Positive** (1.60), **Firm** (2.0), **Hard landing**, or Bounced / Crash.
 - **The report** (8 s after touchdown, once the rollout has begun). Led by the *g* figure, with up to three stars, one headline and *one* tip for the figure that cost the most points (`landing/coach.ts`). Under **Details**: sink rate, load factor, touchdown point, distance from centreline, speed against VAPP, pitch, bank, flare time and more, each with its verdict. Confetti for a new best; the cabin reacts to the load: cheering for a Greaser, cheers for a Soft touchdown, boos for a Firm one or a bounce, a groan for a hard landing, screams for a crash.
@@ -173,14 +173,14 @@ Each level has a brief in a training captain's words and its own star thresholds
 
 `sim/game/daily.ts`, `server/ranking/daily.ts`
 
-- One setup per day with unlimited attempts and a daily best, the same conditions for every pilot worldwide. The flight starts at 400 ft in wind up to 25 kt, sometimes gusting. Wind and cloud base come from the UTC date.
+- One setup per day with unlimited attempts and a daily best, the same conditions for every pilot worldwide. The flight starts at 340 ft in wind up to 25 kt, sometimes gusting. Wind and cloud base come from the UTC date.
 - Its own board for the day, shown on Home's Today row and in the Ranking tab.
 
 ### Customised approach: Setup and debrief
 
 `app/setup.tsx`, `components/flightgame/setup`, `sim/game/approach.ts`, `components/flightgame/debrief`
 
-For pilots who want a full approach rather than the last 400 ft.
+For pilots who want a full approach rather than the last 340 ft.
 
 - **Setup**, three steps on one sheet, the preview pinned above the controls:
   1. **The approach.** Distance on final (2–15 NM), intercept angle (straight in to 90°) and the side. The navigation display draws the route as the sliders move.

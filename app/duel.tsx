@@ -1,8 +1,9 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { decodeInvite, describe } from "@/components/community/invite";
+import { countInvite } from "@/components/community/countInvite";
+import { decodeInvite, describe, senderName } from "@/components/community/invite";
 import { HOME, LIGHT } from "@/components/flightgame/theme";
 import { gradient } from "@/components/ui/gradient";
 import { PillButton } from "@/components/ui/Ink";
@@ -11,9 +12,13 @@ import { useHydrated } from "@/components/ui/useHydrated";
 
 export default function Duel() {
   const router = useRouter();
-  const { flight, pass } = useLocalSearchParams<{ flight: string; pass?: string }>();
+  const { flight, pass, from: sender } = useLocalSearchParams<{ flight: string; pass?: string; from?: string }>();
   const i = decodeInvite(flight);
+  const from = senderName(sender);
   const ready = useHydrated();
+  // Opened from a link, not handed over on the sender's own device.
+  const opened = i && !pass ? flight : null;
+  useEffect(() => { if (opened) countInvite("opened", opened); }, [opened]);
   return <SafeAreaView style={s.fill}>
     <PageHead title="Your controls · Runway 35" description="Can you beat this A320 landing? Open the challenge and fly in your browser." />
     <ScrollView contentContainerStyle={s.wrap}>
@@ -23,9 +28,9 @@ export default function Duel() {
         {i ? <>
           <Text style={s.detail}>{describe(i)}</Text>
           <Text style={s.score}>{i.target.score}/100</Text>
-          <Text style={s.detail}>Score to beat · {i.target.g.toFixed(2)} g</Text>
+          <Text style={s.detail}>{from ? from + "’s landing" : "Score"} to beat · {i.target.g.toFixed(2)} g</Text>
           <Text style={s.detail}>Highest landing score wins. Hand-flown touchdowns only. Unlimited retries.</Text>
-          <PillButton title="Fly this challenge" onPress={() => router.replace({ pathname: "/flightgame/play", params: { mode: "match", flight } })} />
+          <PillButton title="Fly this challenge" onPress={() => router.replace({ pathname: "/flightgame/play", params: { mode: "match", flight, ...(from ? { from } : {}), ...(pass ? { pass } : {}) } })} />
           <Text style={s.small}>{pass ? "Hand over the device. This flight won’t change your profile." : "Friendly match · No sign-in or public ranking"}</Text>
         </> : <Text style={s.detail}>This link is incomplete or has expired. Ask for a new one or fly the Challenge.</Text>}
         <PillButton dark small title={router.canGoBack() ? "Back" : "Explore Runway 35"} onPress={() => router.canGoBack() ? router.back() : router.replace("/")} />

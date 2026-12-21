@@ -219,7 +219,7 @@ export function startWorld(
   surprise = false
 ): { world: GameWorld; setup: Parameters<typeof gameTick>[4] } {
   const coupled = !surprise && plan !== null && DRILLS[plan.id].coupled === true;
-  // A drill that starts as the Challenge does (LOSS OF BRAKING): 400 ft,
+  // A drill that starts as the Challenge does (LOSS OF BRAKING): 340 ft,
   // the A/THR active.
   const challenge = !surprise && plan !== null && DRILLS[plan.id].challengeStart === true;
   // One that starts on radar vectors (EGPWS): its own start, the AP on.

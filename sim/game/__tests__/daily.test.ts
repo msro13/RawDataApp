@@ -56,9 +56,9 @@ describe("the Daily Challenge", () => {
     assert.ok(year.some((d) => dailyOf(d).wind.turbulence === "MODERATE"));
   });
 
-  it("starts the game at the Challenge's 400 ft in its wind", () => {
+  it("starts the game at the Challenge's 340 ft in its wind", () => {
     const plan = gameStartPlan(landingStartIn(dailyOf("2026-12-13").wind));
-    assert.ok(plan.altFt > 380 && plan.altFt < 440, `${plan.altFt} ft`);
+    assert.ok(plan.altFt > 330 && plan.altFt < 380, `${plan.altFt} ft`);
   });
 
   it("knows its days", () => {

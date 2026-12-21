@@ -231,3 +231,13 @@ CREATE TABLE IF NOT EXISTS replays (
   recording TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS replay_library ON replays(owner, created DESC);
+
+-- What the invitations come to (21 Dec 2026, the user: the invite loop,
+-- server/ranking/invites.ts): a day's total for each step of a shared
+-- challenge. No account, device, address or landing.
+CREATE TABLE IF NOT EXISTS invite_counts (
+  day TEXT NOT NULL,                  -- YYYY-MM-DD, UTC
+  event TEXT NOT NULL,                -- sender, sent, opened, flown, replied, get (components/community/counts.ts)
+  n INTEGER NOT NULL,
+  PRIMARY KEY (day, event)
+);

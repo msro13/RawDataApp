@@ -1,7 +1,8 @@
 // The landing game (decided 15 Nov 2026, the user: a purely entertaining
-// mode, just a game): 400 ft on the game's ILS (Malé's runway 36 since 21
+// mode, just a game): 340 ft on the game's ILS (Malé's runway 36 since 21
 // Nov 2026; 2 NM until 17 Nov 2026, when
-// the user chose 400 ft), calm and clear, in CONF FULL
+// the user chose 400 ft; 340 ft since 21 Dec 2026, the user: just before
+// HUNDRED ABOVE), calm and clear, in CONF FULL
 // with the gear down and the autothrust holding VAPP; the player flies the
 // stick, retards at RETARD and lands. 8 s after the touchdown (5 s until
 // 18 Nov 2026, when the user found it came too soon: the autobrake had
@@ -25,17 +26,18 @@ import { GAME_ILS } from "../world/runways";
 import { CALM, type WindSetting } from "../world/wind";
 import { beyond, gradeOf, scoreOf, signed, sinkItem, verdict, type ReportItem } from "./score";
 
-// 1.142 NM out the radio altimeter reads 400 ft (the CG is 11 ft higher).
-// The 400 callout is not said: it is said coming down into 400–410 ft.
-export const LANDING_START_RA_FT = 400;
-export const LANDING_GAME: GameStart = { distNm: 1.142, angleDeg: 0, side: "R", wind: CALM };
+// 0.953 NM out the radio altimeter reads 340 ft (the CG is 11 ft higher).
+// HUNDRED ABOVE, at 320 ft on the altimeter, is the first callout, about 3 s
+// after the start.
+export const LANDING_START_RA_FT = 340;
+export const LANDING_GAME: GameStart = { distNm: 0.953, angleDeg: 0, side: "R", wind: CALM };
 export const REPORT_AFTER_S = 8; // after the touchdown
 
 // The landing game's start in a wind (the Career's levels and the Daily
-// Challenge, 13 Dec 2026): the Challenge's 400 ft, the tower's wind.
+// Challenge, 13 Dec 2026): the Challenge's 340 ft, the tower's wind.
 export const landingStartIn = (wind: WindSetting): GameStart => ({ ...LANDING_GAME, wind });
 
-// On the glideslope at 400 ft, the thrust levers in the CL detent so the
+// On the glideslope at 340 ft, the thrust levers in the CL detent so the
 // autothrust is active. The Challenge's calm unless another start is given.
 export function landingGameStart(p: AircraftProfile = A320CEO_CFM56, start: GameStart = LANDING_GAME): AircraftState {
   return { ...gameStartPlan(start).state, thrustCmd: p.leverCl };

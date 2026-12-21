@@ -1,27 +1,26 @@
-// The report card's way out on iOS: a round Liquid Glass button with an SF
-// Symbol cross, as the game's own (GameButtons.ios.tsx); a blur before iOS
-// 26, solid with Reduce Transparency (components/ios/Glass.tsx). Same props
-// and place as CloseButton.tsx.
+// The report card's way out on iOS: a round SwiftUI button in Liquid Glass
+// with an SF Symbol cross, as the game's own (GameButtons.ios.tsx); the
+// system's blur before iOS 26. Same props and place as CloseButton.tsx.
 import React from "react";
-import { SymbolView } from "expo-symbols";
 
-import { UI } from "@/components/flightgame/theme";
-import { GlassButton } from "@/components/ios/Glass";
+import { NativeButton } from "@/components/ios/NativeButton";
 
 import { CLOSE_SIZE, type CloseButtonProps } from "./CloseButton.types";
 
+const SLOP = { x: 10, y: 10 };
+
 export default function CloseButton({ onPress, label = "Exit", style }: CloseButtonProps) {
   return (
-    <GlassButton
+    <NativeButton
+      look="glass"
+      round
+      symbol="xmark"
+      symbolSize={CLOSE_SIZE * 0.42}
+      label={label}
+      haptic
+      slop={SLOP}
       onPress={onPress}
-      accessibilityLabel={label}
-      hitSlop={12}
-      scheme="dark"
-      radius={CLOSE_SIZE / 2}
-      containerStyle={style}
-      style={{ width: CLOSE_SIZE, height: CLOSE_SIZE, alignItems: "center", justifyContent: "center" }}
-    >
-      <SymbolView name="xmark" size={CLOSE_SIZE * 0.46} tintColor={UI.text} weight="semibold" />
-    </GlassButton>
+      style={[{ width: CLOSE_SIZE, height: CLOSE_SIZE }, style]}
+    />
   );
 }

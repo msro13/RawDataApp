@@ -1,13 +1,13 @@
-import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useFocusEffect } from "expo-router";
 import React, { useCallback, useState } from "react";
-import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { Image, StyleSheet, Text, View } from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 
 import { DEFAULT_GAME_AIRCRAFT, GAME_AIRCRAFT, type GameAircraft } from "../aircraft/choice";
 import { setGameAircraft, useGameAircraft } from "../aircraft/store";
+import { RoundButton } from "../ui/Ink";
 import AircraftCanvas from "./AircraftCanvas";
 
 const stills = {
@@ -67,16 +67,12 @@ export default function AircraftSelector({ height, covered }: { height: number; 
           {focused && !still ? <Preview aircraft={aircraft} /> : <Image source={stills[aircraft]} resizeMode="contain" style={styles.image} />}
         </Animated.View>
         <View style={styles.controls}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Previous aircraft" style={styles.arrow} onPress={() => change(-1)}>
-            <MaterialIcons name="chevron-left" color="white" size={24} />
-          </Pressable>
+          <RoundButton bare icon="chevron-left" label="Previous aircraft" size={44} iconSize={20} onPress={() => change(-1)} style={styles.arrow} />
           <View style={styles.label}>
             <Text accessibilityLiveRegion="polite" style={styles.name}>Airbus {aircraft}</Text>
             <View style={styles.pages}>{GAME_AIRCRAFT.map(a => <View key={a} style={[styles.dot, a === aircraft && styles.active]} />)}</View>
           </View>
-          <Pressable accessibilityRole="button" accessibilityLabel="Next aircraft" style={styles.arrow} onPress={() => change(1)}>
-            <MaterialIcons name="chevron-right" color="white" size={24} />
-          </Pressable>
+          <RoundButton bare icon="chevron-right" label="Next aircraft" size={44} iconSize={20} onPress={() => change(1)} style={styles.arrow} />
         </View>
       </View>
     </GestureDetector>
@@ -89,7 +85,7 @@ const styles = StyleSheet.create({
   clear: { flex: 1, backgroundColor: "transparent" },
   image: { position: "absolute", width: "100%", height: "100%" },
   controls: { flexDirection: "row", alignItems: "center", height: 44, marginBottom: 6 },
-  arrow: { width: 50, height: 44, alignItems: "center", justifyContent: "center" },
+  arrow: { marginHorizontal: 3 },
   label: { alignItems: "center", gap: 7, minWidth: 116 },
   name: { color: "white", fontSize: 19, fontWeight: "600" },
   pages: { flexDirection: "row", gap: 5 },

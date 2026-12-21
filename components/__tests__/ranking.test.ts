@@ -156,7 +156,7 @@ describe("Home's Challenge card", () => {
   it("says what the Challenge is before anything is known", () => {
     const f = challengeFigures({ localBestG: null, standing: null, userId: null });
     assert.deepEqual(f[1], { value: "–", label: "Not ranked yet", kind: "none" });
-    assert.equal(challengeLine(f), "From 400 ft, as softly as you can");
+    assert.equal(challengeLine(f), "From 340 ft, as softly as you can");
   });
 });
 
