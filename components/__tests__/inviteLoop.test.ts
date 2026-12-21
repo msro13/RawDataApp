@@ -49,7 +49,7 @@ describe("Get Runway 35", () => {
     for (const bad of ["", "http://testflight.apple.com/join/AbCd1234", "https://testflight.apple.com.evil.com/join/a", "https://testflight.apple.com/", "https://example.com"]) {
       assert.equal(isInstallUrl(bad), false, bad);
     }
-    assert.ok(INSTALL_URL === "" || isInstallUrl(INSTALL_URL));
+    assert.ok(isInstallUrl(INSTALL_URL));
   });
   it("shows on the web only, off Android, and only once there is an address", () => {
     const url = "https://testflight.apple.com/join/AbCd1234";
