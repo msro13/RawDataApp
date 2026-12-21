@@ -7,7 +7,6 @@ import {
   Platform,
   Pressable,
   StyleSheet,
-  Text,
   View,
   type ViewStyle,
 } from "react-native";
@@ -140,6 +139,7 @@ import {
   landingGameAutoflight,
   landingGameStart,
   landingReport,
+  LANDING_START_RA_FT,
   landingStartIn,
   rankingCheck,
   reportDue,
@@ -177,6 +177,7 @@ import { DRILLS, drillPlan, surprisePlan } from "@/sim/failures/catalog";
 import { failureAlerted, failureInit, type FailureRun } from "@/sim/failures/engine";
 import { gpwsDrillStart } from "@/sim/failures/gpwsStarts";
 import { profileStore } from "@/components/tester/store";
+import { PillButton, TextLink } from "@/components/ui/Ink";
 import { adrTasKt, airDataEcam, pfKtOf, speedAutoflight, speedStartState, type AirDataOut, type Side } from "@/sim/failures/airdata";
 import { stallAutoflight, stallBuffet, stallStartState, vswKt } from "@/sim/failures/stall";
 import { egpwsAutoflight, egpwsStartState, type TerrainAlert } from "@/sim/failures/terrain";
@@ -541,7 +542,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   // spoilers armed and autobrake LO either way.
   const { dist, angle, side, wind, turb, vis, ceil, rain, timeOfDay, sens, inset, ipad, mode, level, failure, fail } =
     useLocalSearchParams<StartParams>();
-  // The landing game: 400 ft, the A/THR on VAPP, a countdown to start and a
+  // The landing game: 340 ft, the A/THR on VAPP, a countdown to start and a
   // report after the touchdown; the Challenge calm and clear, a Career
   // level or the Daily Challenge in its own wind and cloud (the day's as
   // the game opened).
@@ -596,7 +597,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   // A drill that starts coupled on the ILS (the TCAS drill): AP1, the FDs
   // and the A/THR on, the levers in CL.
   const coupled = drillId !== null && DRILLS[drillId].coupled === true;
-  // A drill that starts as the Challenge does (LOSS OF BRAKING): 400 ft,
+  // A drill that starts as the Challenge does (LOSS OF BRAKING): 340 ft,
   // stable, the A/THR active; without its countdown or its report.
   const challengeStart = landing || (drillId !== null && DRILLS[drillId].challengeStart === true);
   // A drill that starts on radar vectors (EGPWS): in cloud, AP1 in HDG and
@@ -1598,10 +1599,8 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
     {result && <ShareResult invite={result} replyTo={round?.invite} />}
     {round?.invite && !round.passed && <GetApp />}
     {game?.level?.id === "base-1" && report && !report.report.crashed &&
-      <Pressable accessibilityRole="button" hitSlop={8} style={{ padding: 12 }}
-        onPress={() => router.replace({ pathname: "/flightgame/play", params: { mode: "landing" } })}>
-        <Text style={{ color: INK.sky, fontWeight: "600" }}>Fly the unassisted Challenge</Text>
-      </Pressable>}
+      <TextLink strong tint={INK.sky} title="Fly the unassisted Challenge"
+        onPress={() => router.replace({ pathname: "/flightgame/play", params: { mode: "landing" } })} />}
   </>;
   const onRanking = useCallback(
     () => router.push(game?.kind === "daily" ? { pathname: "/ranking", params: { board: "daily" } } : "/ranking"),
@@ -2023,11 +2022,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
     <View style={[styles.bar, { height: barH }]}>
       <View style={styles.barSide}>
         {a350 && flying && !zoom && (
-          <Pressable onPress={() => onLook(true)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Look around the 3D cockpit">
-            <BarCapsule height={btn} style={{ paddingHorizontal: 12 }}>
-              <Text style={styles.inspectText}>A350 3D</Text>
-            </BarCapsule>
-          </Pressable>
+          <PillButton small glass text="footnote" title="A350 3D" accessibilityLabel="Look around the 3D cockpit" onPress={() => onLook(true)} style={{ height: btn, paddingHorizontal: 12 }} />
         )}
       </View>
       {dots && <BarCapsule height={btn}>{dots}</BarCapsule>}
@@ -2623,11 +2618,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
             />
             {fcuZoom}
             <View pointerEvents="box-none" style={[styles.lookBar, { top: insets.top + (barH - btn) / 2, left: insets.left + LOOK_GAP, right: insets.right + LOOK_GAP }]}>
-              <Pressable onPress={() => onLook(false)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Back to the instrument panel">
-                <BarCapsule height={btn} style={{ paddingHorizontal: 12 }}>
-                  <Text style={styles.inspectText}>2D</Text>
-                </BarCapsule>
-              </Pressable>
+              <PillButton small glass text="footnote" title="2D" accessibilityLabel="Back to the instrument panel" onPress={() => onLook(false)} style={{ height: btn, paddingHorizontal: 12 }} />
               {buttons}
             </View>
             <View pointerEvents="box-none" style={[styles.lookControls, { left: insets.left + LOOK_GAP, right: insets.right + LOOK_GAP, bottom: insets.bottom + LOOK_GAP, height: lookH }]}>
@@ -2697,7 +2688,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
           />
         )}
         {lesson !== "done" && (flow.phase === "brief" || (flow.phase === "flying" && count === null)) && (
-          <LandingCoach step={lesson} tilt={tiltOn} feet={hud.pfd.raFt ?? 400}
+          <LandingCoach step={lesson} tilt={tiltOn} feet={hud.pfd.raFt ?? LANDING_START_RA_FT}
             top={Math.max(insets.top + barH, sillY - 10)} skip={() => teach({ type: "finish" })} />
         )}
         {game && report && (
@@ -2746,7 +2737,6 @@ const styles = StyleSheet.create({
   look: { ...StyleSheet.absoluteFill, backgroundColor: INK.bg },
   lookBar: { position: "absolute", flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   lookControls: { position: "absolute", flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between" },
-  inspectText: { color: INK.text, fontSize: 13, fontWeight: "600" },
   safe: {
     flex: 1,
     backgroundColor: COLORS.black,

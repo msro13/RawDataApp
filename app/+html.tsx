@@ -6,9 +6,10 @@
 // insets are always zero and the screens could not keep clear of it. The
 // app is always dark (13 Nov 2026), so the theme colour stays black.
 import type { PropsWithChildren } from "react";
+import { LANDING_START_RA_FT } from "@/sim/game/landing";
 import { ScrollViewStyleReset, useServerDocumentContext } from "expo-router/html";
 
-const ABOUT = "Hand-fly an A320 to touchdown from 400 ft, in your browser or on iPhone and iPad.";
+const ABOUT = `Hand-fly an A320 to touchdown from ${LANDING_START_RA_FT} ft, in your browser or on iPhone and iPad.`;
 
 // No pull-to-refresh or rubber-band of the whole page, no tap flash, no
 // long-press callout, and no double-tap zoom while flying.

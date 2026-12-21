@@ -27,7 +27,7 @@ describe("a shared link's card", () => {
     const html = await r.text();
     assert.ok(html.includes('<meta property="og:title" content="Marco: 98/100 · 1.40 g. Your controls."/>'));
     assert.ok(html.includes("<title>Marco: 98/100 · 1.40 g. Your controls.</title>"));
-    assert.equal(html.match(/content="400 ft · Calm and clear\. [^"]*"/g)?.length, 2); // description and og:description
+    assert.equal(html.match(/content="340 ft · Calm and clear\. [^"]*"/g)?.length, 2); // description and og:description
     assert.ok(html.includes("share-card.jpg"));
     assert.ok(html.endsWith("<body>Runway 35</body>"));
     assert.equal(r.headers.get("x-kept"), "1");

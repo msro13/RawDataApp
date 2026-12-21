@@ -1,5 +1,6 @@
 import { isDay, utcDay } from "@/sim/game/daily";
 import { weeklyEvent, weekOf } from "@/sim/game/events";
+import { LANDING_START_RA_FT } from "@/sim/game/landing";
 import type { GameStart } from "@/sim/headless/scenarios";
 import { CALM, windText } from "@/sim/world/wind";
 import { parseChoices, parseStartParams, startParams } from "../flightgame/setup/choices";
@@ -73,7 +74,7 @@ export function gameFor(s: Scenario) {
 export function describe(s: Scenario) {
   const a = s.approach;
   if (a) return a.distNm + " NM · " + (a.angleDeg ? a.angleDeg + "° " + a.side + " · " : "") + conditionsText(a.wind, s.ceiling ?? null) + conditionsSuffix(s);
-  return "400 ft · " + (s.week || s.day ? gameFor(s)!.detail : "Calm and clear");
+  return LANDING_START_RA_FT + " ft · " + (s.week || s.day ? gameFor(s)!.detail : "Calm and clear");
 }
 
 export function decodeInvite(raw: unknown, now = new Date()): Invite | null {

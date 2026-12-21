@@ -38,7 +38,7 @@ describe("the link's card", () => {
   it("leads with the landing to beat, and who flew it", () => {
     assert.equal(previewOf(invite, "Marco").title, "Marco: 98/100 · 1.40 g. Your controls.");
     assert.equal(previewOf(invite, null).title, "98/100 · 1.40 g. Your controls.");
-    assert.match(previewOf(invite, null).description, /^400 ft · Calm and clear\. /);
+    assert.match(previewOf(invite, null).description, /^340 ft · Calm and clear\. /);
   });
 });
 

@@ -20,6 +20,7 @@ import { MaterialIcons } from "@expo/vector-icons";
 import { INK, LIGHT, SPACING } from "@/components/flightgame/theme";
 import type { Figure } from "@/components/ranking/ranking";
 import { gradient } from "@/components/ui/gradient";
+import { LANDING_START_RA_FT } from "@/sim/game/landing";
 import { PillButton } from "@/components/ui/Ink";
 
 import { FIRST_LANDING } from "./today";
@@ -54,7 +55,7 @@ export default function ChallengeCard({
         <Text style={styles.kicker}>The Challenge</Text>
         <Text style={styles.title}>Perfect Touchdowns</Text>
       </View>
-      <Text style={styles.detail}>Short final · 400 ft · Calm and clear</Text>
+      <Text style={styles.detail}>Short final · {LANDING_START_RA_FT} ft · Calm and clear</Text>
       {fresh ? <Text style={styles.first}>{FIRST_LANDING}</Text> : null}
       <View style={[styles.buttons, fill && styles.foot]}>
         <PillButton style={{ flex: 1.25 }} title="Fly Now!" onPress={onFly} />

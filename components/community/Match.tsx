@@ -1,14 +1,22 @@
 import React, { useRef, useState } from "react";
-import { Modal, Platform, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
+import { Modal, Platform, ScrollView, StyleSheet, Text, View, type ModalProps } from "react-native";
 import { useRouter } from "expo-router";
-import { HOME, INK, LIGHT } from "@/components/flightgame/theme";
+import { HOME, LIGHT } from "@/components/flightgame/theme";
 import { PillButton, RoundButton } from "@/components/ui/Ink";
+import Toggle from "@/components/ui/Toggle";
 import { gradient } from "@/components/ui/gradient";
 import { useTesterProfile } from "@/components/tester/store";
 import { describe, encodeInvite, inviteUrl, outcome, senderName, type Invite, type Result } from "./invite";
 import { nameShownStore } from "./nameShown";
 import { shareInvite } from "./share";
 import { shareCard } from "./files";
+
+// On iOS the system's own sheet, swiped down to close; elsewhere a card over
+// the dimmed page.
+const IOS = Platform.OS === "ios";
+const SHEET: Partial<ModalProps> = IOS
+  ? { animationType: "slide", presentationStyle: "pageSheet", allowSwipeDismissal: true }
+  : { animationType: "fade", transparent: true };
 
 // `from`: whose landing the target is, when their link said so.
 export function Comparison({ target, current, why, from }: { target: Result; current?: Result; why?: string | null; from?: string | null }) {
@@ -44,9 +52,9 @@ export function ShareResult({ invite, replyTo }: { invite: Invite; replyTo?: Inv
   };
   return <>
     <PillButton small dark title={title} onPress={() => setOpen(true)} style={s.open} />
-    <Modal transparent visible={open} onRequestClose={close} animationType="fade">
-      <View style={s.dim}>
-        <ScrollView style={s.sheet} contentContainerStyle={s.content} bounces={false}>
+    <Modal visible={open} onRequestClose={close} {...SHEET}>
+      <View style={IOS ? s.page : s.dim}>
+        <ScrollView style={IOS ? s.fill : s.sheet} contentContainerStyle={s.content} bounces={false}>
           <RoundButton icon="close" label="Close sharing" size={36} onPress={close} />
           <View ref={ref} collapsable={false} style={[s.card, gradient(LIGHT.sunset)]}>
             <Text style={s.brand}>RUNWAY 35   /   A320</Text>
@@ -58,7 +66,7 @@ export function ShareResult({ invite, replyTo }: { invite: Invite; replyTo?: Inv
           <Text style={s.hint}>The link shares these conditions{from ? ", four landing figures and your name" : " and four landing figures"}. Anyone with it can fly until {invite.expires} UTC.</Text>
           {name ? <View style={s.row}>
             <Text style={[s.label, s.name]}>Send it as {name}</Text>
-            <Switch value={shown} onValueChange={nameShownStore.set} accessibilityLabel={"Send it as " + name} trackColor={{ true: INK.sky }} {...KNOB} />
+            <Toggle value={shown} onChange={nameShownStore.set} label={"Send it as " + name} />
           </View> : null}
           <PillButton title={title} onPress={async () => setMessage(await shareInvite(invite, replyTo))} />
           <PillButton small dark title="Share scorecard image" onPress={async () => {
@@ -74,9 +82,6 @@ export function ShareResult({ invite, replyTo }: { invite: Invite; replyTo?: Inv
   </>;
 }
 
-// White on, as iOS draws it; the web has its own green.
-const KNOB = Platform.OS === "web" ? { activeThumbColor: INK.text } : {};
-
 const s = StyleSheet.create({
   panel: { backgroundColor: "#ffffff0d", padding: 14, borderRadius: 18, gap: 7, alignSelf: "stretch", marginVertical: 12 },
   row: { flexDirection: "row", alignItems: "center" },
@@ -85,6 +90,8 @@ const s = StyleSheet.create({
   name: { fontSize: 15 },
   open: { alignSelf: "stretch", marginTop: 12 },
   title: { color: HOME.text, fontSize: 19, fontWeight: "700", textAlign: "center" },
+  page: { flex: 1, backgroundColor: HOME.sheet },
+  fill: { flex: 1 },
   dim: { flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: "rgba(0,0,0,.78)", padding: 16 },
   sheet: { flexGrow: 0, maxWidth: 408, width: "100%", maxHeight: "90%", borderRadius: HOME.cardRadius, backgroundColor: HOME.sheet },
   content: { padding: 18, gap: 12 },

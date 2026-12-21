@@ -8,12 +8,12 @@
 // and setup, and Close. A failure's memory-item debrief uses the same
 // card, with each item's reference.
 import React from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import Animated, { BounceIn, FadeOut, Keyframe, ZoomIn } from "react-native-reanimated";
 
 import ReplayBubble from "@/components/flightgame/replay/ReplayBubble";
 import { HOME, INK, SPACING, UI, VERDICT_TINT } from "@/components/flightgame/theme";
-import { Dot, PillButton } from "@/components/ui/Ink";
+import { Dot, PillButton, TextLink } from "@/components/ui/Ink";
 import { touchdownWord } from "@/components/flightgame/feel";
 import type { Stamp } from "@/sim/game/challengeFlow";
 
@@ -162,9 +162,7 @@ export function ReportCard({
           <ReportItems items={report.items} />
           {footnote ? (
             onFootnote ? (
-              <Pressable onPress={onFootnote} hitSlop={8} accessibilityRole="button">
-                {({ pressed }) => <Text style={[styles.footnote, styles.footnoteLink, pressed && styles.footnotePressed]}>{footnote}</Text>}
-              </Pressable>
+              <TextLink strong tint={HOME.accent} text="subheadline" title={footnote} onPress={onFootnote} style={styles.footnoteLink} />
             ) : (
               <Text style={styles.footnote}>{footnote}</Text>
             )
@@ -392,18 +390,14 @@ const styles = StyleSheet.create({
     color: HOME.text3,
     fontSize: 13,
   },
+  footnoteLink: {
+    marginTop: SPACING.xs,
+  },
   footnote: {
     color: HOME.text2,
     fontSize: 15,
     marginTop: SPACING.md,
     textAlign: "center",
-  },
-  footnoteLink: {
-    color: HOME.accent,
-    fontWeight: "600",
-  },
-  footnotePressed: {
-    opacity: 0.6,
   },
   // Held at the card's foot, under the scrolling body.
   buttons: {
