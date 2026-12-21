@@ -6,7 +6,8 @@ import { scheduleOnRN } from "react-native-worklets";
 
 import { PULL_TARGET } from "../landing/lesson";
 import { MOVING } from "@/components/flightgame/pfd/live";
-import { UI } from "@/components/flightgame/theme";
+import { COCKPIT, UI } from "@/components/flightgame/theme";
+import { gradient } from "@/components/ui/gradient";
 
 export type SidestickValue = {
   x: number;
@@ -135,7 +136,7 @@ function Sidestick({ highlight, size, zoneWidth, zoneHeight, onChange, knobMax =
         )}
         <Animated.View style={[MOVING, styles.knob, { width: knobSize, height: knobSize }, knobStyle]}>
           <Image
-            source={require("@/components/flightgame/controls/sidestick.png")}
+            source={require("@/components/flightgame/controls/sidestick_graphite.png")}
             style={{ width: "100%", height: "100%", resizeMode: "contain" }}
           />
         </Animated.View>
@@ -158,19 +159,24 @@ function Sidestick({ highlight, size, zoneWidth, zoneHeight, onChange, knobMax =
         hitSlop={8}
         accessibilityRole="button"
         accessibilityLabel="Autopilot disconnect"
-        style={({ pressed }) => [styles.takeover, pressed && styles.takeoverPressed]}
+        style={({ pressed }) => [styles.takeover, TAKEOVER_FACE, pressed && styles.takeoverPressed]}
       />
     </View>
   );
 }
 
-// The stick's well in the side console: a recessed disc, lit from above.
+// The stick's well in the side console: a recessed disc, lit from above;
+// graphite since 21 Dec 2026, as the cockpit (COCKPIT).
 const WELL = {
-  backgroundColor: "#3a4552",
+  backgroundColor: "#2a2d31",
   [Platform.OS === "web" ? "backgroundImage" : "experimental_backgroundImage"]:
-    "radial-gradient(circle at 50% 42%, #29313b 0%, #333c47 48%, #45515f 78%, #56636f 100%)",
-  boxShadow: "inset 0px 3px 7px rgba(0, 0, 0, 0.55), 0px 1px 0px rgba(255, 255, 255, 0.16)",
+    "radial-gradient(circle at 50% 42%, #17191c 0%, #212428 48%, #2e3237 78%, #3b4046 100%)",
+  boxShadow: "inset 0px 4px 9px rgba(0, 0, 0, 0.7), 0px 1px 0px rgba(255, 255, 255, 0.14)",
 } as ViewStyle;
+// The takeover pushbutton's red dome, lit from the top left.
+const TAKEOVER_FACE = gradient(
+  `radial-gradient(circle at 38% 32%, ${COCKPIT.takeoverTop} 0%, ${UI.takeover} 45%, ${COCKPIT.takeoverBottom} 100%)`
+);
 
 const styles = StyleSheet.create({
   highlight: { borderWidth: 3, borderColor: "#78E5FF", borderRadius: 10, justifyContent: "center" },
@@ -196,6 +202,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     borderRadius: 18,
     backgroundColor: "rgba(0, 0, 0, 0.18)", // recessed in its module (14 Dec 2026)
+    boxShadow: "inset 0px 3px 8px rgba(0, 0, 0, 0.55), 0px 1px 0px rgba(255, 255, 255, 0.08)",
   },
   guide: {
     position: "absolute",
@@ -221,7 +228,8 @@ const styles = StyleSheet.create({
     backgroundColor: UI.takeover,
     borderWidth: 2,
     borderColor: UI.takeoverRim,
-    boxShadow: "0px 2px 3px rgba(0, 0, 0, 0.5)",
+    // Standing proud of the panel in its rim.
+    boxShadow: "0px 3px 5px rgba(0, 0, 0, 0.6), 0px 0px 0px 3px rgba(20, 22, 25, 0.9), inset 0px -2px 3px rgba(0, 0, 0, 0.35)",
   },
   takeoverPressed: {
     transform: [{ scale: 0.92 }],

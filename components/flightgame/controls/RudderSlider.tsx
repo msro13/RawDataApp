@@ -17,7 +17,8 @@ import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-na
 import { scheduleOnRN } from "react-native-worklets";
 
 import { MOVING } from "@/components/flightgame/pfd/live";
-import { COLORS, PFD_FONT, UI } from "@/components/flightgame/theme";
+import { COCKPIT, PFD_FONT, PFD_FONT_BOLD, UI } from "@/components/flightgame/theme";
+import { gradient } from "@/components/ui/gradient";
 
 type Props = {
   width: number;
@@ -25,7 +26,7 @@ type Props = {
   onChange: (v: number) => void;
 };
 
-const KNOB_W = 18;
+const KNOB_W = 26;
 const TRACK_H = 14;
 const SIDE = 18; // the L and R either side
 const CENTRE_MS = 120;
@@ -84,7 +85,11 @@ export default function RudderSlider({ width, height, onChange }: Props) {
             <View style={[styles.track, { width: trackW }]}>
               <View style={styles.centre} />
             </View>
-            <Animated.View style={[MOVING, styles.knob, knob]} />
+            <Animated.View style={[MOVING, styles.knob, KNOB_FACE, knob]}>
+              <View style={styles.grip} />
+              <View style={styles.grip} />
+              <View style={styles.grip} />
+            </Animated.View>
           </View>
         </GestureDetector>
         <Text style={styles.side}>R</Text>
@@ -93,10 +98,14 @@ export default function RudderSlider({ width, height, onChange }: Props) {
   );
 }
 
+// Since 21 Dec 2026 (the graphite cockpit): the track sunk in the pedestal,
+// the knob a block of brushed metal with three grip ridges, standing on it.
+const KNOB_FACE = gradient(`linear-gradient(180deg, ${COCKPIT.knobTop} 0%, ${COCKPIT.knobBottom} 100%)`);
+
 const styles = StyleSheet.create({
   caption: {
     color: UI.text,
-    fontFamily: PFD_FONT,
+    fontFamily: PFD_FONT_BOLD,
     textAlign: "center",
     letterSpacing: 1,
   },
@@ -120,9 +129,11 @@ const styles = StyleSheet.create({
   track: {
     height: TRACK_H,
     borderRadius: TRACK_H / 2,
-    backgroundColor: UI.barGlass,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: UI.glassEdge,
+    backgroundColor: COCKPIT.track,
+    borderWidth: 1,
+    borderColor: COCKPIT.shadow,
+    borderBottomColor: COCKPIT.lit,
+    boxShadow: "inset 0px 3px 4px rgba(0, 0, 0, 0.9)",
     alignItems: "center",
     justifyContent: "center",
   },
@@ -135,9 +146,20 @@ const styles = StyleSheet.create({
     position: "absolute",
     width: KNOB_W,
     height: TRACK_H + 8,
-    borderRadius: 4,
-    backgroundColor: COLORS.white,
-    borderWidth: 2,
+    borderRadius: 6,
+    backgroundColor: COCKPIT.knobTop,
+    borderWidth: 1,
     borderColor: UI.knobEdge,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 3,
+    boxShadow: `0px 3px 5px ${COCKPIT.shadow}, inset 0px 1px 0px rgba(255, 255, 255, 0.8)`,
+  },
+  grip: {
+    width: 1.5,
+    height: TRACK_H - 2,
+    borderRadius: 1,
+    backgroundColor: COCKPIT.knobGrip,
   },
 });

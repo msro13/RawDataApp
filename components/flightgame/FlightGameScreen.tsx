@@ -161,6 +161,7 @@ import { parseStartParams } from "@/components/flightgame/setup/choices";
 import { savedChoices } from "@/components/flightgame/setup/saved";
 import { useGameSound } from "@/components/flightgame/sound/useGameSound";
 import { COCKPIT, COLORS, GLARESHIELD, INK } from "@/components/flightgame/theme";
+import { gradient } from "@/components/ui/gradient";
 import Module from "@/components/flightgame/controls/Module";
 import { flightPathAngle, groundSpeed, noseHeading, verticalSpeed } from "@/sim/aircraft/kinematics";
 import type { AutobrakeMode } from "@/sim/aircraft/profile";
@@ -375,6 +376,12 @@ const LOOK_MIN_H = 150;
 const LOOK_MAX_H = 260;
 const LOOK_STICK_MAX_W = 210;
 const BEZEL = 5; // margin round the ECAM strip
+// A phone's portrait (21 Dec 2026, the user, from a picture of a
+// three-dimensional A320 cockpit): the window's frame round the windshield,
+// pt: the header over it (under the status bar where it is deeper), a thin
+// post on the left and the pillar on the right, the opening's corners
+// rounded.
+const WINDOW_FRAME = { top: 14, left: 6, right: 16, radius: 26 };
 // A slim bar over the windshield's sky holds the page dots and the game
 // buttons (sound, reset, close), so the instruments show only the
 // aircraft; each sits on a dark capsule (BarCapsule).
@@ -453,15 +460,14 @@ const BAR_SHADE = {
 const NO_BROWSER_GESTURES = (Platform.OS === "web" ? { touchAction: "none", userSelect: "none" } : {}) as ViewStyle;
 
 // The coaming round the FCU, lit from above (COCKPIT).
-const COAMING_SHADE = {
-  [Platform.OS === "web" ? "backgroundImage" : "experimental_backgroundImage"]: `linear-gradient(180deg, ${COCKPIT.coamingTop} 0%, ${COCKPIT.coamingBottom} 100%)`,
-} as ViewStyle;
+const COAMING_SHADE = gradient(`linear-gradient(180deg, ${COCKPIT.coamingTop} 0%, ${COCKPIT.coamingBottom} 100%)`);
+// The instrument panel and the pedestal, lit from above (21 Dec 2026, the
+// graphite cockpit).
+const PANEL_SHADE = gradient(`linear-gradient(180deg, ${COCKPIT.panelTop} 0%, ${COCKPIT.panelBottom} 100%)`);
+const PEDESTAL_SHADE = gradient(`linear-gradient(180deg, ${COCKPIT.pedestalTop} 0%, ${COCKPIT.pedestal} 100%)`);
 
 // The pedestal's top edge, in the shadow of the instrument panel.
-const SHADE = {
-  [Platform.OS === "web" ? "backgroundImage" : "experimental_backgroundImage"]:
-    "linear-gradient(180deg, rgba(0, 0, 0, 0.32) 0%, rgba(0, 0, 0, 0) 100%)",
-} as ViewStyle;
+const SHADE = gradient("linear-gradient(180deg, rgba(0, 0, 0, 0.5) 0%, rgba(0, 0, 0, 0) 100%)");
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -2063,7 +2069,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   const isis = (size: number) => <Isis size={size} live={live} kt={isisData.kt} altFt={isisData.altFt} />;
   const pedestal = (
     <>
-      <View style={[styles.row, styles.plateRow, styles.divider, { height: pedH }]}>
+      <View style={[styles.row, styles.plateRow, PEDESTAL_SHADE, styles.divider, { height: pedH }]}>
         <Module width={thrW - 2 * MODULE_GAP} height={moduleH} padding={MODULE_PAD} style={styles.moduleAt}>
           <ThrustLever
             highlight={lesson === "idle"}
@@ -2252,6 +2258,21 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
           game
         />
       )}
+      {/* A phone's portrait: the window's frame round the view, its
+          opening's lower corners under the coaming. */}
+      {see && (
+        <View
+          style={[
+            styles.windowOpening,
+            {
+              left: WINDOW_FRAME.left,
+              right: WINDOW_FRAME.right,
+              top: Math.max(insets.top, WINDOW_FRAME.top),
+              height: windshieldH + WINDOW_FRAME.radius,
+            },
+          ]}
+        />
+      )}
     </View>
   );
   const barOver = (
@@ -2273,7 +2294,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
     <View style={styles.column}>
       {see && view}
       <View style={{ height: viewH + pGsH + panelGap }} />
-      <View style={[styles.rowCentre, see && styles.instrumentPanel, { height: pfdH }]}>
+      <View style={[styles.rowCentre, see && styles.instrumentPanel, see && PANEL_SHADE, { height: pfdH }]}>
         {displays}
       </View>
       {pedestal}
@@ -2788,6 +2809,8 @@ const styles = StyleSheet.create({
     borderTopWidth: 1.5,
     borderColor: COCKPIT.coamingEdge,
     backgroundColor: COCKPIT.coamingBottom,
+    // Over the instrument panel, its shadow on it.
+    boxShadow: `0px 6px 12px ${COCKPIT.shadow}`,
   },
   coamingShade: {
     position: "absolute",
@@ -2798,6 +2821,8 @@ const styles = StyleSheet.create({
     position: "absolute",
     borderRadius: 10,
     backgroundColor: COCKPIT.recess,
+    // Sunk in the coaming: dark along its top inside, lit along its foot.
+    boxShadow: `inset 0px 3px 5px rgba(0, 0, 0, 0.9), 0px 1px 0px ${COCKPIT.lit}`,
   },
   column: {
     flex: 1,
@@ -2837,6 +2862,16 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     top: 0,
+    overflow: "hidden",
+  },
+  // The window's opening: the frame is its shadow, spread over the rest of
+  // the view; its edge lit, the glass shaded just inside it.
+  windowOpening: {
+    position: "absolute",
+    borderRadius: WINDOW_FRAME.radius,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.14)",
+    boxShadow: `0px 0px 0px 3px ${COCKPIT.frameTop}, 0px 0px 0px 400px ${COCKPIT.frameBottom}, inset 0px 2px 10px rgba(0, 0, 0, 0.45)`,
   },
   barOver: {
     position: "absolute",

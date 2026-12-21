@@ -37,7 +37,7 @@ const HANDLE_H = 143 * 0.5;
 const LAST = 4;
 const LABELS = ["0", "1", "2", "3", "FULL"];
 const TAP_PX = 6; // a touch that moves less than this is a tap
-const plate = require("@/assets/pedestal/flaps_plate.png");
+const plate = require("@/assets/pedestal/graphite/flaps_plate.png");
 const handle = require("@/assets/pedestal/flaps_handle.png");
 
 const gateY = (n: number) => ZERO_Y + (n / LAST) * (FULL_Y - ZERO_Y);

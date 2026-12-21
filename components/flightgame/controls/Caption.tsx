@@ -33,8 +33,14 @@ const styles = StyleSheet.create({
     marginTop: 4,
     alignSelf: "center",
     justifyContent: "center",
-    borderRadius: 4,
+    borderRadius: 5,
     backgroundColor: UI.caption,
+    // A lit window set in the plate (21 Dec 2026, the graphite cockpit):
+    // its rim catching the light, sunk a little.
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.22)",
+    borderBottomColor: "rgba(255, 255, 255, 0.08)",
+    boxShadow: "0px 1px 2px rgba(0, 0, 0, 0.6), inset 0px 2px 3px rgba(0, 0, 0, 0.7)",
   },
   text: {
     fontFamily: PFD_FONT_BOLD,

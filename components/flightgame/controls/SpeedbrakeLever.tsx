@@ -33,7 +33,7 @@ const HALF_Y = 321.6;
 const FULL_Y = 423.6;
 // ARM: the knob lifted this far above RET, towards the placard.
 const ARM_LIFT = 22;
-const plate = require("@/assets/pedestal/speedbrake_plate.png");
+const plate = require("@/assets/pedestal/graphite/speedbrake_plate.png");
 const knob = require("@/assets/pedestal/speedbrake_knob.png");
 
 const DETENTS = [0, 0.5, 1];

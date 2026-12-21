@@ -34,7 +34,7 @@ export const UI = {
   glass: "rgba(255, 255, 255, 0.1)", // buttons over the displays
   glassPressed: "rgba(255, 255, 255, 0.24)",
   glassEdge: "rgba(255, 255, 255, 0.18)",
-  caption: "rgba(0, 0, 0, 0.45)", // behind a lever's caption on the pedestal
+  caption: "rgba(8, 9, 11, 0.82)", // behind a lever's caption on the pedestal
   stickGuide: "rgba(255, 255, 255, 0.14)", // the sidestick panel's crosshair
   takeover: "#c4231b", // the sidestick's takeover pushbutton (red, as on the stick)
   takeoverRim: "rgba(0, 0, 0, 0.45)",
@@ -51,10 +51,10 @@ export const UI = {
 };
 
 // The EFIS control panel's knobs, as the A320's (decided 15 Nov 2026, the
-// user's photos): the glareshield's blue-grey, the knobs' cream arc, white
-// legends.
+// user's photos): the glareshield's colour (graphite since 21 Dec 2026),
+// the knobs' cream arc, white legends.
 export const EFIS = {
-  panel: "#5f7180", // the FCU's blue-grey (14 Dec 2026, the user's picture; #374258 before)
+  panel: "#33373c", // the FCU's graphite (21 Dec 2026); its blue-grey #5f7180 from 14 Dec 2026, #374258 before
   arc: "#efe1b6",
   legend: "#f4f6f8",
 };
@@ -80,14 +80,16 @@ export const ISIS = {
 };
 
 // The FCU (components/flightgame/fcu), as on the user's photo of an A320
-// FCU of 14 Dec 2026: a blue-grey panel, white legends and lines, black
+// FCU of 14 Dec 2026 (its panel graphite since 21 Dec 2026, as the rest of
+// the cockpit, COCKPIT): a blue-grey panel, white legends and lines, black
 // windows with orange seven-segment digits, light grey knobs in white rings
 // (the altitude's dark and serrated, the heading's with a blue triangle),
 // round black pushbuttons in white rings, square dark ones whose three bars
 // light green, screws.
 export const FCU = {
-  panel: "#5f7987",
-  panelEdge: "#46596a",
+  panel: "#33373c", // graphite since 21 Dec 2026 (COCKPIT); #5f7987 before
+  panelTop: "#3d4248",
+  panelEdge: "#1b1e21",
   legend: "#f2f4f5",
   line: "#e9edf0", // the lines either side of the middle
   ring: "rgba(255, 255, 255, 0.9)", // round a knob while a finger turns it
@@ -102,8 +104,8 @@ export const FCU = {
   knobDark: "#2a2e33", // the altitude knob's serrated skirt
   hdgMark: "#1f5fd0", // the heading knob's blue triangle
   shadow: "rgba(0, 0, 0, 0.35)",
-  screw: "#4f6271",
-  screwSlot: "#26313a",
+  screw: "#7b838b",
+  screwSlot: "#1d2023",
   roundFace: "#1b1d20",
   face: "#25282c",
   faceEdge: "#121416",
@@ -115,27 +117,50 @@ export const FCU = {
 };
 
 // The cockpit round the displays and the controls (decided 14 Dec 2026, the
-// user, from a picture of a refined cockpit; the panels' shade the same
-// evening, from a picture of an FCU: its light blue-grey, #5f7180): panels
-// with rounded edges. The coaming over the instrument panel, the FCU in a
-// recess in it; the PFD in a black bezel on the instrument panel, screws in
-// its corners; the pedestal's three rounded modules (the thrust levers, the
-// levers, the stick) on a darker pedestal. The modules are the pedestal
-// art's plates' blue-grey (POSTER_PLATE).
+// user, from a picture of a refined cockpit): panels with rounded edges. The
+// coaming over the instrument panel, the FCU in a recess in it; the PFD in a
+// black bezel on the instrument panel, screws in its corners; the pedestal's
+// three rounded modules (the thrust levers, the levers, the stick) on a
+// darker pedestal. Since 21 Dec 2026 (the user, from a picture of a
+// three-dimensional A320 cockpit: "refined components, shadows") in
+// graphite: every panel lit from above (a gradient from its `…Top` to its
+// `…Bottom`), raised with a lit top edge and a shadow under it, the PFD's
+// bezel deep, the rudder's track sunk in the pedestal; the modules the
+// pedestal art's plates' graphite (POSTER_PLATE, scripts/poster/graphite.py).
 export const COCKPIT = {
-  coamingTop: "#596875",
-  coamingBottom: "#46535e",
-  coamingEdge: "#8b98a3", // the coaming's rounded top, catching the light
-  recess: "#333c44", // round the FCU
-  panel: "#4e5c68", // the instrument panel
-  screw: "#8e9aa5",
-  screwSlot: "#3b454e",
-  bezel: "#141518",
-  bezelEdge: "#7a8691",
-  pedestal: "#44505b",
-  module: "#607180", // = POSTER_PLATE
-  moduleEdge: "rgba(255, 255, 255, 0.14)",
-  moduleShade: "rgba(0, 0, 0, 0.4)",
+  coamingTop: "#41464d",
+  coamingBottom: "#25292e",
+  coamingEdge: "#7d858e", // the coaming's rounded top, catching the light
+  recess: "#121417", // round the FCU
+  panel: "#2b2f34", // the instrument panel
+  panelTop: "#353a40",
+  panelBottom: "#24282c",
+  screw: "#9aa1a8",
+  screwLit: "#d9dde1", // a screw head's lit side
+  screwSlot: "#24272b",
+  bezel: "#0b0c0e",
+  bezelFrame: "#1a1d21", // the bezel's raised frame round the black ring
+  bezelEdge: "#5f6770",
+  pedestal: "#1d2024",
+  pedestalTop: "#2a2e33",
+  module: "#373b3f", // = POSTER_PLATE
+  moduleTop: "#43484e",
+  moduleBottom: "#2f3337",
+  moduleEdge: "rgba(255, 255, 255, 0.16)",
+  moduleShade: "rgba(0, 0, 0, 0.6)",
+  shadow: "rgba(0, 0, 0, 0.55)", // what a raised part casts
+  lit: "rgba(255, 255, 255, 0.14)", // a raised part's lit top edge
+  // The rudder's track, sunk in the pedestal, and its metal knob.
+  track: "#0d0f11",
+  knobTop: "#e4e7ea",
+  knobBottom: "#80878f",
+  knobGrip: "rgba(0, 0, 0, 0.35)",
+  // The red takeover pushbutton.
+  takeoverTop: "#ff5a4e",
+  takeoverBottom: "#b3140c",
+  // The window's frame round the windshield.
+  frameTop: "#3a3f45",
+  frameBottom: "#1f2226",
 };
 
 // The glareshield the FCU lies on (fcu/glareshield.ts; decided 21 Nov 2026):
