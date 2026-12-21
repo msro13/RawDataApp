@@ -1,7 +1,0 @@
-name: Verify distribution of Runway 35 build 88
-jobs:
-  inspect:
-    environment: production
-    steps:
-      - uses: eas/checkout
-      - run: node scripts/asc/verify-build-88.mjs
