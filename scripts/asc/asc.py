@@ -13,7 +13,7 @@ import jwt
 KEY_ID = "855QSDAN34"
 ISSUER = "0a60297f-b58a-4010-8f6b-676b7817fbf2"
 APP = "6832934485"  # Runway 35 (com.msro13.flighttrain)
-EXTERNAL_GROUP = "e38b4661-22a0-432b-a967-727d73d94536"
+EXTERNAL_GROUP = "0e7ad5b5-799e-460f-91c5-80a577d51eaa"
 
 
 class Asc:
