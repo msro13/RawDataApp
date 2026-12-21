@@ -78,9 +78,7 @@ import GameNavDisplay, {
 } from "@/components/flightgame/nd/GameNavDisplay";
 import { ndRoute, toWaypoint, type NdRoute } from "@/components/flightgame/nd/route";
 import { useGameAircraft } from "@/components/aircraft/store";
-import A320Deck from "./cockpit/A320Deck";
 import CockpitView from "./cockpit/CockpitView";
-import { a320PedestalLayout } from "./controls/a320ControlFeel";
 import { gaugesOf } from "./cockpit/feed";
 import OutsideView from "@/components/flightgame/outside/OutsideView";
 import { SHOULDER, sillDepth, sillFall, type Sill } from "@/components/flightgame/outside/sill";
@@ -950,11 +948,11 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   const [confirming, setConfirming] = useState(false);
   const paused = confirming;
   // The live 3D cockpit over the panel (cockpit/CockpitView.tsx): the
-  // flight goes on, the thrust lever and the stick laid over it.
+  // flight goes on, the thrust lever and the stick laid over it. The A350
+  // only: the A320 flies from the 2D panel (21 Dec 2026, the user).
   const a350 = useGameAircraft() === "A350";
-  const [looking, setLooking] = useState(true);
-  const [wideDeck, setWideDeck] = useState(false);
-  const [deckFailed, setDeckFailed] = useState(false);
+  const [lookOn, setLooking] = useState(a350);
+  const looking = a350 && lookOn;
   // A new control view starts from the actual lever positions, without
   // generating a tactile event or resetting the aircraft.
   const [leverSync, setLeverSync] = useState(() => ({
@@ -967,10 +965,6 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
     setLeverSync(l => ({ ...positions, n: l.n + 1 }));
     setLooking(on);
   }, []);
-  const onDeckFailed = useCallback(async () => {
-    setDeckFailed(true);
-    onLook(false);
-  }, [onLook]);
   const { update: updateSound, say: sayFailure, reset: resetSound, beep, crowd, hushCrowd } = useGameSound(AIRCRAFT, muted || paused, autoflight.ctx.ils, conditions.rain);
   // Once a report or a debrief has stopped the flight: no sound updates
   // from the steps the loop still runs before it stops (they started the
@@ -1993,7 +1987,6 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   // thumb, the stick (or the tilt control's buttons) for the right.
   const lookH = Math.round(Math.max(LOOK_MIN_H, Math.min(LOOK_MAX_H, (layout.h - insets.top - insets.bottom) * (isLandscape ? 0.5 : 0.28))));
   const lookStickW = Math.round(Math.min(LOOK_STICK_MAX_W, (layout.w - insets.left - insets.right) * 0.45));
-  const a320Controls = a320PedestalLayout(Math.max(0, W - 2 * LOOK_GAP), lookH, lookStickW);
   const gauges = gaugesOf(fcuShown, hud.nd, hud.panel, hud.pfd.thrustLever, hud.af.lateral ?? "", hud.af.vertical ?? "",
     {
       flaps: hud.flaps, speedbrake: hud.speedbrake, gearDown,
@@ -2006,10 +1999,10 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   const bar = (
     <View style={[styles.bar, { height: barH }]}>
       <View style={styles.barSide}>
-        {flying && !zoom && (
-          <Pressable onPress={() => { setDeckFailed(false); onLook(true); }} hitSlop={8} accessibilityRole="button" accessibilityLabel="Look around the 3D cockpit">
+        {a350 && flying && !zoom && (
+          <Pressable onPress={() => onLook(true)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Look around the 3D cockpit">
             <BarCapsule height={btn} style={{ paddingHorizontal: 12 }}>
-              <Text style={styles.inspectText}>{a350 ? "A350 3D" : deckFailed ? "Retry 3D" : "3D"}</Text>
+              <Text style={styles.inspectText}>A350 3D</Text>
             </BarCapsule>
           </Pressable>
         )}
@@ -2600,96 +2593,47 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
             the GPU). */}
         {looking && !replaying && W > 0 && (
           <View style={styles.look} accessibilityViewIsModal>
-            {a350 ? (
-              <CockpitView
-                a350 live={live} gauges={gauges} glass={glass} weather={windshieldWeather}
-                bottom={lookH + insets.bottom + LOOK_GAP}
-                cameraButton={{ top: insets.top + (barH - btn) / 2, left: insets.left + LOOK_GAP + 58, height: btn }}
-              />
-            ) : (
-              <A320Deck width={viewW} height={Math.max(1, layout.h - lookH - insets.bottom - LOOK_GAP)}
-                top={insets.top + barH} wide={wideDeck} live={live} glass={glass} weather={windshieldWeather}
-                gearDown={gearDown} toggleGear={() => { detent(true); onGearChange(!gearDown); }} panel={hud.panel} fcu={fcuShown}
-                isis={isis} attention={attn} acknowledge={onGsEnd} onFailed={onDeckFailed}
-                open={page => { if (page) onPickPage(page); onLook(false); }}
-                zoom={() => setZoom({ x: partWidth("all") / 2, closing: false, landscape: zoomLandscape })} />
-            )}
+            <CockpitView
+              a350 live={live} gauges={gauges} glass={glass} weather={windshieldWeather}
+              bottom={lookH + insets.bottom + LOOK_GAP}
+              cameraButton={{ top: insets.top + (barH - btn) / 2, left: insets.left + LOOK_GAP + 58, height: btn }}
+            />
             {fcuZoom}
             <View pointerEvents="box-none" style={[styles.lookBar, { top: insets.top + (barH - btn) / 2, left: insets.left + LOOK_GAP, right: insets.right + LOOK_GAP }]}>
               <Pressable onPress={() => onLook(false)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Back to the instrument panel">
                 <BarCapsule height={btn} style={{ paddingHorizontal: 12 }}>
-                  <Text style={styles.inspectText}>{a350 ? "2D" : "Panel"}</Text>
+                  <Text style={styles.inspectText}>2D</Text>
                 </BarCapsule>
               </Pressable>
-              {!a350 && <Pressable accessibilityRole="button" accessibilityLabel={wideDeck ? "Pilot view" : "Wide cockpit view"} onPress={() => setWideDeck(!wideDeck)}>
-                <BarCapsule height={btn} style={{ paddingHorizontal: 12 }}>
-                  <Text style={styles.inspectText}>{wideDeck ? "Pilot" : "Wide"}</Text>
-                </BarCapsule>
-              </Pressable>}
               {buttons}
             </View>
-            {a350 ? (
-              <View pointerEvents="box-none" style={[styles.lookControls, { left: insets.left + LOOK_GAP, right: insets.right + LOOK_GAP, bottom: insets.bottom + LOOK_GAP, height: lookH }]}>
-                <ThrustLever
-                  highlight={lesson === "idle"}
-                  key={`thr3d.${leverSync.n}`}
-                  width={LOOK_THRUST_W}
-                  height={lookH}
-                  leverCl={AIRCRAFT.leverCl}
-                  leverMct={AIRCRAFT.leverMct}
-                  onChange={onThrustChange}
-                  initial={leverSync.thrust}
-                  stretch
+            <View pointerEvents="box-none" style={[styles.lookControls, { left: insets.left + LOOK_GAP, right: insets.right + LOOK_GAP, bottom: insets.bottom + LOOK_GAP, height: lookH }]}>
+              <ThrustLever
+                highlight={lesson === "idle"}
+                key={`thr3d.${leverSync.n}`}
+                width={LOOK_THRUST_W}
+                height={lookH}
+                leverCl={AIRCRAFT.leverCl}
+                leverMct={AIRCRAFT.leverMct}
+                onChange={onThrustChange}
+                initial={leverSync.thrust}
+                stretch
+              />
+              {tiltOn ? (
+                <TiltPanel width={lookStickW} height={lookH} tilt stick={tilt.stick} onMode={onTiltMode} onCentre={centreTilt} onTakeover={onTakeover} />
+              ) : (
+                <Sidestick
+                  highlight={highlightStick}
+                  size={Math.max(80, Math.min(lookStickW, lookH))}
+                  travelScale={travelScale}
+                  zoneWidth={lookStickW}
+                  zoneHeight={lookH}
+                  onChange={onStickChange}
+                  onTakeover={onTakeover}
+                  panel
                 />
-                {tiltOn ? (
-                  <TiltPanel width={lookStickW} height={lookH} tilt stick={tilt.stick} onMode={onTiltMode} onCentre={centreTilt} onTakeover={onTakeover} />
-                ) : (
-                  <Sidestick
-                    highlight={highlightStick}
-                    size={Math.max(80, Math.min(lookStickW, lookH))}
-                    travelScale={travelScale}
-                    zoneWidth={lookStickW}
-                    zoneHeight={lookH}
-                    onChange={onStickChange}
-                    onTakeover={onTakeover}
-                    panel
-                  />
-                )}
-              </View>
-            ) : (
-              <View pointerEvents="box-none" style={[styles.a320Pedestal, { left: insets.left + LOOK_GAP, right: insets.right + LOOK_GAP, bottom: insets.bottom + LOOK_GAP }]}>
-                <View pointerEvents="box-none" style={[styles.a320LeverRow, { height: a320Controls.controlHeight, gap: a320Controls.gap }]}>
-                  <ThrustLever
-                    key={`thr320.${leverSync.n}`} width={a320Controls.thrust} height={a320Controls.controlHeight}
-                    leverCl={AIRCRAFT.leverCl} leverMct={AIRCRAFT.leverMct} initial={leverSync.thrust}
-                    highlight={lesson === "idle"} onChange={onThrustChange} detentNotice reverseAvailable={reverseAvailable} stretch
-                  />
-                  {a320Controls.lever >= 28 && (
-                    <View pointerEvents="box-none" style={[styles.a320AuxLevers, { gap: a320Controls.gap }]}>
-                      <SpeedbrakeLever
-                        key={`sb320.${leverSync.n}`} width={a320Controls.lever} height={a320Controls.controlHeight}
-                        onChange={onSpeedbrakeChange} onArm={onSpoilersArm} initial={leverSync.speedbrake} armed={leverSync.armed} caption
-                      />
-                      <FlapsLever
-                        key={`fl320.${leverSync.n}`} width={a320Controls.lever} height={a320Controls.controlHeight}
-                        onChange={onFlapsChange} initial={leverSync.flaps} caption
-                      />
-                    </View>
-                  )}
-                  {tiltOn ? (
-                    <TiltPanel width={a320Controls.stick} height={a320Controls.controlHeight}
-                      tilt stick={tilt.stick} onMode={onTiltMode} onCentre={centreTilt} onTakeover={onTakeover} />
-                  ) : (
-                    <Sidestick
-                      highlight={highlightStick} size={Math.min(a320Controls.stick, a320Controls.controlHeight)}
-                      travelScale={travelScale} zoneWidth={a320Controls.stick} zoneHeight={a320Controls.controlHeight}
-                      onChange={onStickChange} onTakeover={onTakeover} panel tactile
-                    />
-                  )}
-                </View>
-                <RudderSlider width={a320Controls.rudderWidth} height={a320Controls.rudderHeight} onChange={onRudderChange} tactile />
-              </View>
-            )}
+              )}
+            </View>
           </View>
         )}
         {/* In portrait over the windshield, between the bar and the
@@ -2778,9 +2722,6 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
 const styles = StyleSheet.create({
   look: { ...StyleSheet.absoluteFill, backgroundColor: INK.bg },
   lookBar: { position: "absolute", flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  a320Pedestal: { position: "absolute" },
-  a320LeverRow: { flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between" },
-  a320AuxLevers: { flexDirection: "row", borderRadius: 8, backgroundColor: "rgba(36,51,65,0.82)" },
   lookControls: { position: "absolute", flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between" },
   inspectText: { color: INK.text, fontSize: 13, fontWeight: "600" },
   safe: {
