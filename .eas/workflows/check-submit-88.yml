@@ -1,0 +1,20 @@
+name: Check Expo submission for Runway 35 build 88
+jobs:
+  inspect:
+    environment: production
+    steps:
+      - uses: eas/checkout
+      - run: |
+          set -eu
+          umask 077
+          capture="$(mktemp -d)"
+          trap 'rm -f -- "$capture/job.json" "$capture/job.err"; rmdir "$capture"' EXIT
+          if ! npx --yes eas-cli@latest submit:view 1c7bc295-87fe-4a86-a2ca-8cca06f06b9f --json > "$capture/job.json" 2> "$capture/job.err"; then
+            if grep -Eqi 'login|logged in|authentication|Expo account is required' "$capture/job.err"; then
+              echo 'Expo CLI has no authenticated session on this worker.'
+            else
+              echo 'Expo CLI could not read this submission.'
+            fi
+            exit 1
+          fi
+          node -e 'const x = require(process.argv[1]); const y = x.submission ?? x; console.log(JSON.stringify({id:y.id,status:y.status,errorCode:y.error?.errorCode ?? null}))' "$capture/job.json"
