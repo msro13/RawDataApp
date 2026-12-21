@@ -8,6 +8,8 @@
 import type { PropsWithChildren } from "react";
 import { ScrollViewStyleReset, useServerDocumentContext } from "expo-router/html";
 
+const ABOUT = "Hand-fly an A320 to touchdown from 400 ft, in your browser or on iPhone and iPad.";
+
 // No pull-to-refresh or rubber-band of the whole page, no tap flash, no
 // long-press callout, and no double-tap zoom while flying.
 const PAGE_CSS = `
@@ -37,6 +39,20 @@ export default function Root({ children }: PropsWithChildren) {
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black" />
         <meta name="apple-mobile-web-app-title" content="Runway 35" />
+        {/* The card a link to the site shows in WhatsApp and the like, which
+            read only this file: the site's own, which its Worker replaces on
+            a shared challenge (server/web, 21 Dec 2026). The picture is made
+            by scripts/share/card.mjs. */}
+        <title>Runway 35</title>
+        <meta name="description" content={ABOUT} />
+        <meta property="og:type" content="website" />
+        <meta property="og:site_name" content="Runway 35" />
+        <meta property="og:title" content="Can you grease an A320?" />
+        <meta property="og:description" content={ABOUT} />
+        <meta property="og:image" content="https://runway35.com/share-card.jpg" />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+        <meta name="twitter:card" content="summary_large_image" />
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
         <link rel="manifest" href="/manifest.webmanifest" />
         <ScrollViewStyleReset />

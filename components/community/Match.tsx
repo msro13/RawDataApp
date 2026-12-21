@@ -1,41 +1,49 @@
 import React, { useRef, useState } from "react";
-import { Modal, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Modal, Platform, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
 import { useRouter } from "expo-router";
-import { HOME, LIGHT } from "@/components/flightgame/theme";
+import { HOME, INK, LIGHT } from "@/components/flightgame/theme";
 import { PillButton, RoundButton } from "@/components/ui/Ink";
 import { gradient } from "@/components/ui/gradient";
-import { describe, encodeInvite, inviteUrl, outcome, shareText, type Invite, type Result } from "./invite";
-import { shareMessage } from "./share";
+import { useTesterProfile } from "@/components/tester/store";
+import { describe, encodeInvite, inviteUrl, outcome, senderName, type Invite, type Result } from "./invite";
+import { nameShownStore } from "./nameShown";
+import { shareInvite } from "./share";
 import { shareCard } from "./files";
 
-export function Comparison({ target, current, why }: { target: Result; current?: Result; why?: string | null }) {
+// `from`: whose landing the target is, when their link said so.
+export function Comparison({ target, current, why, from }: { target: Result; current?: Result; why?: string | null; from?: string | null }) {
   const lines: [string, (r: Result) => string][] = [
     ["Landing score", r => r.score + "/100"], ["Touchdown", r => r.g.toFixed(2) + " g"],
     ["Centreline", r => (Math.abs(r.centre) / 100).toFixed(2) + " m"], ["Distance", r => r.distance + " m"],
   ];
   return <View style={s.panel}>
     <Text accessibilityRole="header" style={s.title}>{current ? outcome(current.score, target.score) : "No result · " + (why ?? "try again")}</Text>
-    <View style={s.row}><Text style={s.label}>Your controls</Text><Text style={s.value}>You</Text><Text style={s.value}>Target</Text></View>
+    <View style={s.row}><Text style={s.label}>Your controls</Text><Text style={s.value}>You</Text><Text style={s.value} numberOfLines={1}>{from ?? "Target"}</Text></View>
     {lines.map(([label, value]) => <View key={label} style={s.row}>
       <Text style={s.label}>{label}</Text><Text style={s.value}>{current ? value(current) : "–"}</Text><Text style={s.value}>{value(target)}</Text>
     </View>)}
   </View>;
 }
 
-export function ShareResult({ invite, reply, icon = false }: { invite: Invite; reply: boolean; icon?: boolean }) {
+// On every report and debrief whose landing qualifies (rankingCheck): an
+// invitation to beat it, or with `replyTo` the answer to one (21 Dec 2026,
+// the user: the invite loop; it was on a match's report only since #169).
+export function ShareResult({ invite, replyTo }: { invite: Invite; replyTo?: Invite }) {
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState("");
   const router = useRouter();
   const ref = useRef<React.ComponentRef<typeof View>>(null);
-  const title = reply ? "Send result back" : "Challenge someone";
+  const title = replyTo ? "Send result back" : "Challenge a colleague";
+  const name = senderName(useTesterProfile()?.username);
+  const shown = nameShownStore.use() !== false;
+  const from = shown ? name : null;
   const close = () => { setOpen(false); setMessage(""); };
   const launch = () => {
     close();
-    router.push({ pathname: "/duel", params: { flight: encodeInvite(invite), pass: "1" } });
+    router.push({ pathname: "/duel", params: { flight: encodeInvite(invite), pass: "1", ...(from ? { from } : {}) } });
   };
   return <>
-    {icon ? <RoundButton icon="ios-share" label={title} size={36} onPress={() => setOpen(true)} /> :
-      <PillButton small dark title={title} onPress={() => setOpen(true)} />}
+    <PillButton small dark title={title} onPress={() => setOpen(true)} style={s.open} />
     <Modal transparent visible={open} onRequestClose={close} animationType="fade">
       <View style={s.dim}>
         <ScrollView style={s.sheet} contentContainerStyle={s.content} bounces={false}>
@@ -45,28 +53,37 @@ export function ShareResult({ invite, reply, icon = false }: { invite: Invite; r
             <Text style={s.score}>{invite.target.score}/100</Text>
             <Text style={s.title}>{invite.target.g.toFixed(2)} g</Text>
             <Text style={s.hint}>{describe(invite)}</Text>
-            <Text style={s.brand}>Your controls · runway35.com</Text>
+            <Text style={s.brand}>{from ? "Beat " + from : "Your controls"} · runway35.com</Text>
           </View>
-          <Text style={s.hint}>The link shares these conditions and four landing figures. Anyone with it can fly until {invite.expires} UTC.</Text>
-          <PillButton title={title} onPress={async () => setMessage(await shareMessage(shareText(invite)))} />
+          <Text style={s.hint}>The link shares these conditions{from ? ", four landing figures and your name" : " and four landing figures"}. Anyone with it can fly until {invite.expires} UTC.</Text>
+          {name ? <View style={s.row}>
+            <Text style={[s.label, s.name]}>Send it as {name}</Text>
+            <Switch value={shown} onValueChange={nameShownStore.set} accessibilityLabel={"Send it as " + name} trackColor={{ true: INK.sky }} {...KNOB} />
+          </View> : null}
+          <PillButton title={title} onPress={async () => setMessage(await shareInvite(invite, replyTo))} />
           <PillButton small dark title="Share scorecard image" onPress={async () => {
             if (!ref.current) return;
-            try { await shareCard(ref.current, invite); } catch { setMessage("Image unavailable. Share the link instead."); }
+            try { await shareCard(ref.current, invite, from); } catch { setMessage("Image unavailable. Share the link instead."); }
           }} />
           <PillButton small dark title="Pass the controls" onPress={launch} />
           {message ? <Text accessibilityLiveRegion="polite" style={s.hint}>{message}</Text> : null}
-          <Text selectable style={s.url}>{inviteUrl(invite)}</Text>
+          <Text selectable style={s.url}>{inviteUrl(invite, from)}</Text>
         </ScrollView>
       </View>
     </Modal>
   </>;
 }
 
+// White on, as iOS draws it; the web has its own green.
+const KNOB = Platform.OS === "web" ? { activeThumbColor: INK.text } : {};
+
 const s = StyleSheet.create({
   panel: { backgroundColor: "#ffffff0d", padding: 14, borderRadius: 18, gap: 7, alignSelf: "stretch", marginVertical: 12 },
   row: { flexDirection: "row", alignItems: "center" },
   label: { color: HOME.text2, flex: 1.35, fontSize: 13 },
   value: { color: HOME.text, flex: 1, textAlign: "right", fontWeight: "600", fontVariant: ["tabular-nums"] },
+  name: { fontSize: 15 },
+  open: { alignSelf: "stretch", marginTop: 12 },
   title: { color: HOME.text, fontSize: 19, fontWeight: "700", textAlign: "center" },
   dim: { flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: "rgba(0,0,0,.78)", padding: 16 },
   sheet: { flexGrow: 0, maxWidth: 408, width: "100%", maxHeight: "90%", borderRadius: HOME.cardRadius, backgroundColor: HOME.sheet },

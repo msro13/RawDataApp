@@ -108,6 +108,8 @@ import { DebriefOverlay } from "@/components/flightgame/debrief/DebriefCard";
 import { logApproach } from "@/components/flightgame/debrief/logStore";
 import { landingFigures, type LandingKind } from "@/components/flightgame/landing/history";
 import { landingHistoryStore, noteLanding } from "@/components/flightgame/landing/historyStore";
+import { countInvite } from "@/components/community/countInvite";
+import GetApp from "@/components/community/GetApp";
 import { Comparison, ShareResult } from "@/components/community/Match";
 import { decodeInvite, encodeInvite, gameFor, invitation, resultOf, type Invite, type Round } from "@/components/community/invite";
 import { EventResult } from "@/components/community/EventResult";
@@ -1586,10 +1588,15 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   }, [router, keepLanding, keepApproach, round]);
   const onToggleSound = useCallback(() => setMuted((m) => !m), []);
   const result = debrief && debrief.outcome !== "landed" ? undefined : shared;
+  // A colleague's link flown to its end, whatever the end (a crew's
+  // challenge and a device handed over are not links).
+  const flown = round?.invite && !round.board && !round.passed && (report || debrief) ? round.invite : null;
+  useEffect(() => { if (flown) countInvite("flown", encodeInvite(flown)); }, [flown]);
   const extra = (report || debrief) && <>
-    {round?.invite && <Comparison target={round.invite.target} current={result?.target} why={matchReason} />}
+    {round?.invite && <Comparison target={round.invite.target} current={result?.target} why={matchReason} from={round.from} />}
     {round?.board && <EventResult previous={previous} key={attemptNumber} round={round} result={result?.target} stable={debriefShown?.stable === true} why={matchReason} />}
-    {round?.invite && result && <ShareResult invite={result} reply />}
+    {result && <ShareResult invite={result} replyTo={round?.invite} />}
+    {round?.invite && !round.passed && <GetApp />}
     {game?.level?.id === "base-1" && report && !report.report.crashed &&
       <Pressable accessibilityRole="button" hitSlop={8} style={{ padding: 12 }}
         onPress={() => router.replace({ pathname: "/flightgame/play", params: { mode: "landing" } })}>
@@ -2729,7 +2736,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
           />
         )}
         {!landing && debriefShown && <DebriefOverlay extra={extra} debrief={debriefShown} onReplay={replay ? onReplay : undefined} onAgain={onReset} onExit={onClose} />}
-        {replaying && replay && <ReplayOverlay ghost={ghost} invite={result} score={report?.report.score ?? debriefShown?.landing?.score} track={replay} weather={windshieldWeather} insets={insets} onClose={onReplayDone} />}
+        {replaying && replay && <ReplayOverlay ghost={ghost} invite={result} replyTo={round?.invite} score={report?.report.score ?? debriefShown?.landing?.score} track={replay} weather={windshieldWeather} insets={insets} onClose={onReplayDone} />}
       </View>
     </View>
   );

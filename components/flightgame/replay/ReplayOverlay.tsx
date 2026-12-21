@@ -13,8 +13,8 @@ import { PillButton } from "@/components/ui/Ink";
 import type { ReplayTrack } from "@/sim/game/replay";
 
 import { shareClip } from "@/components/community/files";
-import { shareMessage } from "@/components/community/share";
-import { shareText, type Invite } from "@/components/community/invite";
+import { shareInvite } from "@/components/community/share";
+import { type Invite } from "@/components/community/invite";
 import ReplayCanvas from "./ReplayCanvas";
 
 const SHORT_H = 500;
@@ -25,6 +25,7 @@ export default function ReplayOverlay({
   ghost,
   score,
   invite,
+  replyTo,
   weather,
   insets,
   onClose,
@@ -33,6 +34,7 @@ export default function ReplayOverlay({
   ghost?: ReplayTrack | null;
   score?: number;
   invite?: Invite;
+  replyTo?: Invite; // a friendly match's: the invitation it answers
   weather: OutsideWeather;
   insets: EdgeInsets;
   onClose: () => void;
@@ -57,7 +59,7 @@ export default function ReplayOverlay({
             result={score === undefined ? "Touchdown" : score + "/100" + (invite ? " · " + invite.target.g.toFixed(2) + " g" : "")}
             onExport={shareClip}
             canInvite={!!invite}
-            onInvite={async () => invite ? shareMessage(shareText(invite)) : ""}
+            onInvite={async () => invite ? shareInvite(invite, replyTo) : ""}
             weather={weather}
             run={run}
             foot={short ? foot : foot + INK.pillHeightSmall + SPACING.xl}

@@ -6,11 +6,14 @@ import { parseChoices, parseStartParams, startParams } from "../flightgame/setup
 import { conditionsOf, conditionsSuffix, customConditions, type Conditions } from "../flightgame/setup/conditions";
 import { CHALLENGE_GAME, dailyGame } from "../flightgame/landing/games";
 import { conditionsText } from "../progress/career";
+import { DEFAULT_USERNAME, usernameProblem } from "../tester/profile";
 
 export type Result = { score: number; g: number; centre: number; distance: number };
 export type Scenario = Partial<Conditions> & { seed: number; day?: string; week?: string; approach?: GameStart; ceiling?: number | null };
 export type Invite = Scenario & { target: Result; expires: string };
-export type Round = { scenario: Scenario; invite?: Invite; board?: string; week?: string; challenge?: string };
+// `from`: who sent the invitation, when they gave a name; `passed`: opened
+// with Pass the controls on the sender's own device, not from a link.
+export type Round = { scenario: Scenario; invite?: Invite; from?: string | null; passed?: boolean; board?: string; week?: string; challenge?: string };
 
 export function resultOf(score: number, g: number, td: { centreM: number; distM: number }): Result {
   return { score, g, centre: Math.round(td.centreM * 100), distance: Math.round(td.distM) };
@@ -33,9 +36,25 @@ export function encodeInvite(i: Invite) {
 }
 
 export const webOrigin = (process.env.EXPO_PUBLIC_WEB_ORIGIN || "https://runway35.com").replace(/\/$/, "");
-export const inviteUrl = (i: Invite) => webOrigin + "/duel?flight=" + encodeInvite(i);
-export const shareText = (i: Invite) =>
-  "Runway 35 · " + describe(i) + "\n" + i.target.score + "/100 · " + i.target.g.toFixed(2) + " g. Your controls!\n" + inviteUrl(i);
+
+// The sender's name (21 Dec 2026, the user: the invite loop), beside the
+// flight in the link rather than in it, so a link opens in every version.
+// Anyone can edit an address: only what the app takes as a username is
+// shown, and the default one says nothing.
+export function senderName(raw: unknown): string | null {
+  if (typeof raw !== "string" || usernameProblem(raw) !== null) return null;
+  const name = raw.trim();
+  return name === DEFAULT_USERNAME ? null : name;
+}
+
+const landingToBeat = (i: Invite, from?: string | null) => (from ? from + ": " : "") + i.target.score + "/100 · " + i.target.g.toFixed(2) + " g. Your controls";
+export const inviteUrl = (i: Invite, from?: string | null) => webOrigin + "/duel?flight=" + encodeInvite(i) + (from ? "&from=" + encodeURIComponent(from) : "");
+export const shareText = (i: Invite, from?: string | null) => "Runway 35 · " + describe(i) + "\n" + landingToBeat(i, from) + "!\n" + inviteUrl(i, from);
+// The card WhatsApp and the like show for the link (server/web).
+export const previewOf = (i: Invite, from: string | null) => ({
+  title: landingToBeat(i, from) + ".",
+  description: describe(i) + ". Fly the same A320 landing in your browser, no app needed.",
+});
 
 export function weeklyScenario(week: string): Scenario {
   const { index, wind, seed } = weeklyEvent(week);
