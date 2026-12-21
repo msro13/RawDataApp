@@ -5,6 +5,8 @@ import Animated, { useAnimatedStyle, useSharedValue } from "react-native-reanima
 import { scheduleOnRN } from "react-native-worklets";
 
 import { PULL_TARGET } from "../landing/lesson";
+import { detent, knobTick } from "../haptics";
+import { stickLandmark } from "./a320ControlFeel";
 import { MOVING } from "@/components/flightgame/pfd/live";
 import { UI } from "@/components/flightgame/theme";
 
@@ -14,6 +16,7 @@ export type SidestickValue = {
 };
 
 type Props = {
+  tactile?: boolean;
   highlight?: boolean;
   size: number; // the drawn stick
   // Touch area, centred on the stick; defaults to the stick's size. A
@@ -63,7 +66,7 @@ function follow(origin: number, at: number, travel: number): number {
   return Math.max(at - travel, Math.min(at + travel, origin));
 }
 
-function Sidestick({ highlight, size, zoneWidth, zoneHeight, onChange, knobMax = 88, panel = false, travelScale = 1, onTakeover }: Props) {
+function Sidestick({ highlight, size, zoneWidth, zoneHeight, onChange, knobMax = 88, panel = false, travelScale = 1, onTakeover, tactile = false }: Props) {
   // The stick moves on the UI thread, so the knob follows the thumb even
   // while the JS thread runs the simulation and draws the displays; the
   // model gets each new deflection. Released, it springs back to neutral.
@@ -85,6 +88,7 @@ function Sidestick({ highlight, size, zoneWidth, zoneHeight, onChange, knobMax =
         .minDistance(0)
         .onBegin(() => {
           "worklet";
+          if (tactile) scheduleOnRN(knobTick);
           ox.set(0);
           oy.set(0);
         })
@@ -95,6 +99,9 @@ function Sidestick({ highlight, size, zoneWidth, zoneHeight, onChange, knobMax =
           const nx = (e.translationX - ox.get()) / tx;
           const ny = (e.translationY - oy.get()) / ty;
           if (nx === x.get() && ny === y.get()) return;
+          if (tactile && (stickLandmark(x.get(), nx) || stickLandmark(y.get(), ny))) {
+            scheduleOnRN(detent, Math.abs(nx) === 1 || Math.abs(ny) === 1);
+          }
           x.set(nx);
           y.set(ny);
           scheduleOnRN(emit, nx, ny);
@@ -105,7 +112,7 @@ function Sidestick({ highlight, size, zoneWidth, zoneHeight, onChange, knobMax =
           y.set(0);
           scheduleOnRN(emit, 0, 0);
         }),
-    [tx, ty, emit, x, y, ox, oy]
+    [tx, ty, emit, x, y, ox, oy, tactile]
   );
 
   const knobSize = Math.max(56, Math.min(knobMax, size * 0.46));
