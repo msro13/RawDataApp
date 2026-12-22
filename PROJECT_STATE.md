@@ -51,6 +51,7 @@ Agents alternate on this repo. Branches are `claude/*` (Claude Code) and `codex/
 | #181 | 21 Dec | `claude/stoic-clarke-cmd5jp` | **The invite loop** (`docs/community.md`), the landing game from 340 ft, native controls on iOS (`nativeControls.test.ts` keeps them so). |
 | #182 | 21 Dec | `claude/stoic-clarke-cmd5jp` | Get Runway 35 opens the TestFlight public link. |
 | #170 | 22 Dec | `claude/happy-heisenberg-wfavs3` | The native replay controls and the saved replay library back (section 4), with #179's zoom and runway camera. |
+| #177 | 22 Dec | `claude/vigilant-bell-vnekgo` | The TestFlight script names the Testers group. |
 
 ### What #169 changed
 
@@ -136,7 +137,7 @@ PR #168's own caveats: some panel pages and switches are illustrative only. Perf
 - **Web**: Cloudflare Workers Builds deploys `main` to runway35.com, with a Preview for every other branch. Only `/duel` passes through its own code (`server/web`).
 - **iOS update**: the last one published to `production` (runtime 3.2) is from `abf34e1`, 21 Dec 2026, group `0edaa1b0-51cc-4575-9adb-e13d4b6fdd80`. It has none of #170, which reached iPhones in build 89 instead.
 - **TestFlight**: build **3.2 (89)**, 22 Dec 2026, from `main` at `65b9c63`: EAS build `810cf33c-8fcd-4cfe-9af8-b8287784715c`, Unity framework `unity-460e586b1e49`, uploaded with `scripts/asc/upload.py` (App Store Connect build `fac71e51-6640-478c-ac1b-d4a9cc90f264`). In beta testing for the internal groups and for the external group **Testers** (`0e7ad5b5-799e-460f-91c5-80a577d51eaa`), whose public link is the one Get Runway 35 opens.
-  - `scripts/asc/testflight.py` on `main` still names the old External group, which is gone; PR #177 corrects it, and its version sent build 89.
+  - `scripts/asc/testflight.py` sends builds to Testers, and to the app's only external group if that one goes too (#177); this version sent build 89.
   - `scripts/unity/check.mjs` on `main` still pins `unity-1ea27fd6f0c2` for builds sent without the framework: run `npm run unity:fetch` first, as CLAUDE.md says, or the build gets the older scenery or stops.
 
 ---
