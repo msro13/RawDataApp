@@ -6,6 +6,10 @@
 // few per cent with N1 and its level a few dB, as heard in the cabin. It
 // follows the simulated N1, which spools a few seconds behind the levers
 // (sim/aircraft/engines.ts), so the engines wind up and down with that lag.
+// Since 15 Dec 2026 (the user: on the phone's speaker it sounded like wind)
+// the engine carries overtones a phone's speaker can play, and it is louder
+// and the airflow quieter: on final, on a phone's speaker, the engine is
+// heard over the wind, which still grows with the speed.
 import { groundSpeed, verticalSpeed } from "@/sim/aircraft/kinematics";
 import type { AircraftProfile } from "@/sim/aircraft/profile";
 import type { AircraftState } from "@/sim/aircraft/state";
@@ -36,8 +40,8 @@ export function mixFor(p: AircraftProfile, s: AircraftState): Mix {
   // The airframe's buffet past the stall warning's α (alternate law).
   const stall = stallBuffet(p, s);
   return {
-    engine: { gain: 0.16 + 0.24 * power, rate: 1 + ENGINE_PITCH * (s.n1 - ENGINE_REF_N1) },
-    wind: { gain: 1.1 * Math.min(q2, 1.2), rate: 0.8 + 0.3 * q },
+    engine: { gain: 0.3 + 0.4 * power, rate: 1 + ENGINE_PITCH * (s.n1 - ENGINE_REF_N1) },
+    wind: { gain: 0.45 * Math.min(q2, 1.2), rate: 0.8 + 0.3 * q },
     buffet: { gain: Math.max(clamp(1.8 * drag * q2, 0, 1), stall), rate: stall > 0 ? 0.6 + 0.3 * stall : 0.8 + 0.4 * q },
     runway: { gain: 0.7 * clamp(roll / 30, 0, 1), rate: clamp(roll / RUNWAY_REF_MS, 0.2, 1.5) },
     reverse: { gain: 1.4 * s.reverser * (0.2 + 0.8 * power), rate: 0.8 + 0.4 * power },
