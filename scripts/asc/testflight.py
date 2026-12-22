@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 # Sends a processed build to the testers: its What to Test (en-US), the
-# External group and Beta App Review. The internal groups (Alpha, Beta,
-# Charlie) have every build already.
+# external group ("Testers", asc.py's EXTERNAL_GROUP) and Beta App Review.
+# The internal groups (Team (Expo) and 1) have every build already.
 #
 #   python3 scripts/asc/testflight.py .asc/AuthKey_855QSDAN34.p8 3.1 52 whats-new.txt
 import sys
 import time
 
-from asc import APP, EXTERNAL_GROUP, Asc
+from asc import APP, Asc, external_group
 
 key_path, version, number, whats_new_path = sys.argv[1:5]
 asc = Asc(key_path)
@@ -38,8 +38,9 @@ else:
         "relationships": {"build": {"data": {"type": "builds", "id": build}}}}})
 print("What to Test set")
 
-asc.call("POST", f"/v1/betaGroups/{EXTERNAL_GROUP}/relationships/builds", {"data": [{"type": "builds", "id": build}]})
-print("added to the External group")
+group, group_name = external_group(asc)
+asc.call("POST", f"/v1/betaGroups/{group}/relationships/builds", {"data": [{"type": "builds", "id": build}]})
+print("added to the external group", group_name)
 
 review = asc.call("POST", "/v1/betaAppReviewSubmissions", {"data": {
     "type": "betaAppReviewSubmissions", "relationships": {"build": {"data": {"type": "builds", "id": build}}}}})

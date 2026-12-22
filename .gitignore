@@ -59,3 +59,6 @@ docs/sources/
 .sim-out/
 # Local secrets written by `elevenlabs onboard`
 /.env
+
+# Python
+__pycache__/
