@@ -15,7 +15,7 @@ import { useReduceTransparency } from "@/components/ios/Glass";
 import ReplayBubble from "@/components/flightgame/replay/ReplayBubble";
 import { HOME, INK, SPACING } from "@/components/flightgame/theme";
 import type { ReportAction } from "@/components/flightgame/landing/LandingOverlay";
-import { Dot, PillButton } from "@/components/ui/Ink";
+import { Dot, PillButton, RoundButton } from "@/components/ui/Ink";
 
 import CardSurface from "./CardSurface";
 import Deck from "./Deck";
@@ -124,27 +124,11 @@ export default function DebriefDeck({
           )}
         </View>
         <View style={styles.foot}>
-          <Pressable
-            onPress={() => go(index - 1)}
-            disabled={index === 0}
-            accessibilityRole="button"
-            accessibilityLabel="Previous card"
-            style={({ pressed }) => [styles.arrow, index === 0 && styles.disabled, pressed && styles.pressed]}
-          >
-            <MaterialIcons name="chevron-left" size={26} color={HOME.text} />
-          </Pressable>
+          <RoundButton icon="chevron-left" label="Previous card" size={INK.pillHeightSmall} iconSize={20} disabled={index === 0} onPress={() => go(index - 1)} />
           {actions.map((a) => (
             <PillButton key={a.label} small dark={!a.primary} title={a.label} onPress={a.onPress} style={styles.button} />
           ))}
-          <Pressable
-            onPress={() => go(index + 1)}
-            disabled={index === cards.length - 1}
-            accessibilityRole="button"
-            accessibilityLabel="Next card"
-            style={({ pressed }) => [styles.arrow, index === cards.length - 1 && styles.disabled, pressed && styles.pressed]}
-          >
-            <MaterialIcons name="chevron-right" size={26} color={HOME.text} />
-          </Pressable>
+          <RoundButton icon="chevron-right" label="Next card" size={INK.pillHeightSmall} iconSize={20} disabled={index === cards.length - 1} onPress={() => go(index + 1)} />
         </View>
       </View>
     </Animated.View>
@@ -329,17 +313,6 @@ const styles = StyleSheet.create({
     gap: SPACING.sm,
     paddingHorizontal: SPACING.lg,
     paddingTop: SPACING.md,
-  },
-  arrow: {
-    width: INK.pillHeightSmall,
-    height: INK.pillHeightSmall,
-    borderRadius: INK.pillHeightSmall / 2,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: INK.raised,
-  },
-  disabled: {
-    opacity: 0.35,
   },
   button: {
     flex: 1,

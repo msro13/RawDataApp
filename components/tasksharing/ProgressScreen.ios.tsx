@@ -3,9 +3,10 @@
 // results, the phases not yet practised, Clear history), on
 // dark cards.
 import React from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { InkPanel, backdrop, usePalette, type Palette } from "@/components/ios/Glass";
+import { NativeButton } from "@/components/ios/NativeButton";
 
 import { confirmAction } from "./confirm";
 import { pct, summarize, untouched, whenText, type Run, type Summary } from "./history";
@@ -96,13 +97,14 @@ export default function ProgressScreen() {
       )}
 
       {runs.length > 0 && (
-        <Pressable
+        <NativeButton
+          title="Clear history"
+          look="borderless"
+          weight="regular"
+          color={colors.destructive}
           onPress={() => confirmAction("Clear your history?", "Every practice session and quiz result is removed from this device, with the questions waiting for review.", "Clear", clearHistory)}
-          accessibilityRole="button"
           style={styles.clear}
-        >
-          <Text style={[styles.clearText, { color: colors.destructive }]}>Clear history</Text>
-        </Pressable>
+        />
       )}
     </ScrollView>
   );
@@ -131,6 +133,10 @@ function Chart({ runs, colors, level }: { runs: Run[]; colors: { separator: Pale
 const CHART_H = 72;
 
 const styles = StyleSheet.create({
+  clear: {
+    minHeight: 44,
+    marginTop: 20,
+  },
   content: {
     width: "100%",
     maxWidth: 760,
@@ -249,15 +255,6 @@ const styles = StyleSheet.create({
     marginTop: 16,
     fontSize: 15,
     lineHeight: 20,
-  },
-  clear: {
-    alignItems: "center",
-    justifyContent: "center",
-    minHeight: 44,
-    marginTop: 20,
-  },
-  clearText: {
-    fontSize: 17,
   },
   resultRow: {
     flexDirection: "row",

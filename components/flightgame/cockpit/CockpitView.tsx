@@ -13,6 +13,7 @@ import { SEND_MS } from "../outside/poseTrack";
 import type { OutsideWeather } from "../outside/scene";
 import type { GlassData } from "./A350Glass";
 import CockpitCanvas from "./CockpitCanvas";
+import type { FlightFrame } from "./a350Layout";
 import { gaugesKey } from "./feed";
 import type { Gauges } from "./instruments";
 
@@ -23,7 +24,7 @@ type Props = {
   live: PfdLiveValue;
   gauges: Gauges;
   weather: OutsideWeather;
-  bottom: number; // room kept at the foot for the controls
+  framing: FlightFrame;
 };
 
 const read = (live: PfdLiveValue) => {
@@ -31,7 +32,7 @@ const read = (live: PfdLiveValue) => {
   return { sample: v, pose: poseOf(v), altFt: Math.round(v.altFt), vsFpm: Math.round(v.vsFpm / 10) * 10, t: performance.now() };
 };
 
-export default function CockpitView({ a350, glass, cameraButton, live, gauges, weather, bottom }: Props) {
+export default function CockpitView({ a350, glass, cameraButton, live, gauges, weather, framing }: Props) {
   const [sent, setSent] = useState(() => read(live));
   useEffect(() => {
     let raf = 0;
@@ -61,7 +62,7 @@ export default function CockpitView({ a350, glass, cameraButton, live, gauges, w
       vsFpm={sent.vsFpm}
       gauges={held}
       weather={weather}
-      bottom={bottom}
+      framing={framing}
       dom={{ scrollEnabled: false, style: StyleSheet.absoluteFill }}
     />
   );

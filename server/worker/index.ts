@@ -21,6 +21,7 @@ import { handleInterview } from "../interview/handlers";
 import { handleRanking } from "../ranking/handlers";
 import { handleCommunity } from "../ranking/community";
 import { handleDaily } from "../ranking/daily";
+import { handleInvites } from "../ranking/invites";
 
 export type Env = {
   DB: D1Like;
@@ -73,6 +74,7 @@ export default {
       guestKey: env.INTERVIEW_GUEST_KEY || undefined,
     };
     return (
+      (await handleInvites(request, db)) ??
       (await handleCommunity(request, db, cfg)) ??
       (await handleRanking(request, db, cfg)) ??
       (await handleDaily(request, db, cfg)) ??

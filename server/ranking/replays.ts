@@ -30,7 +30,11 @@ function recording(data: Record<string, unknown>, now: Date) {
     flight: decodeInvite(data.flight, now) ? data.flight : undefined,
     // The exterior it is drawn with; a recording without one is shown with the viewer's choice.
     aircraft: GAME_AIRCRAFT.includes(data.aircraft as GameAircraft) ? data.aircraft : undefined,
-    track: { frames, crashed: track.crashed, sinkFpm: track.sinkFpm },
+    // The taxiing traffic's clock is not in every recording.
+    track: {
+      frames, crashed: track.crashed, sinkFpm: track.sinkFpm,
+      taxiSecondsAtTouchdown: finite(track.taxiSecondsAtTouchdown) ? track.taxiSecondsAtTouchdown : undefined,
+    },
     weather: {
       ...conditionsOf(w), visibilityM: w.visibilityM, cloudBaseFt: w.cloudBaseFt,
       wind: w.wind ? { fromDeg: w.wind.fromDeg, speedKt: w.wind.speedKt } : undefined,

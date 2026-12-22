@@ -1,5 +1,5 @@
 // The landing game's three (13 Dec 2026, the plan's "Fun and progression"
-// row, Phase 2), all from the Challenge's 400 ft with its flow, countdown
+// row, Phase 2), all from the Challenge's 340 ft with its flow, countdown
 // and report: the Challenge (calm and clear, the world ranking), a Career
 // level (data/career.ts: its wind and cloud, the flare cue in Base
 // training, never ranked) and the Daily Challenge (sim/game/daily.ts: the

@@ -6,6 +6,7 @@ import { handleDaily } from "../ranking/daily";
 import worker from "../worker";
 import { clerkKeys, d1Over, req, sqlite, ISSUER, signToken, type ClerkKeys } from "./fixtures";
 import { weekOf, weeklyEvent } from "../../sim/game/events";
+import type { ReplayTrack } from "../../sim/game/replay";
 import { encodeInvite, invitation } from "../../components/community/invite";
 
 let clerk: ClerkKeys;
@@ -170,6 +171,18 @@ describe("saved replays", () => {
     assert.equal(await saved("B747"), undefined);
     assert.equal(await saved({ evil: true }), undefined);
     assert.equal(await saved(undefined), undefined);
+  });
+
+  it("keeps the taxiing traffic's clock, and only a number", async () => {
+    const { call } = setup();
+    const saved = async (taxiSecondsAtTouchdown: unknown) => {
+      const { id } = await call("saveReplay", "user_a", { ...recording, track: { ...recording.track, taxiSecondsAtTouchdown } });
+      const { track } = await call("replay?id=" + id, "user_a");
+      return (track as ReplayTrack).taxiSecondsAtTouchdown;
+    };
+    assert.equal(await saved(12.5), 12.5);
+    assert.equal(await saved(undefined), undefined); // recorded before the traffic moved
+    assert.equal(await saved("12"), undefined);
   });
 
   it("checks the frame order, strips unrelated fields and removes recordings with the account", async () => {

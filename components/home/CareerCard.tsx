@@ -8,12 +8,12 @@
 // rule over INK). `fill`: beside the Challenge on an iPad (columns.ts), as
 // tall as it, its button at its foot.
 import React from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
 
 import { INK, SPACING } from "@/components/flightgame/theme";
 import { chapterOf, levelConditions, starText, type CareerProgress, type LevelState } from "@/components/progress/career";
-import { PillButton } from "@/components/ui/Ink";
+import { PillButton, TextLink } from "@/components/ui/Ink";
 
 export default function CareerCard({
   career,
@@ -33,18 +33,16 @@ export default function CareerCard({
     <View style={[styles.card, fill && styles.fill]}>
       <View style={styles.head}>
         <Text style={styles.kicker}>{next ? `Career · ${chapterOf(next.level).title}` : "Career"}</Text>
-        <Pressable
-          onPress={onLevels}
-          hitSlop={10}
-          accessibilityRole="link"
+        <TextLink
+          title={`${career.stars}/${career.max} ★`}
           accessibilityLabel={`Levels: ${career.stars} of ${career.max} stars`}
-          style={({ pressed }) => [styles.levels, pressed && styles.pressed]}
-        >
-          <Text style={styles.levelsText}>
-            {career.stars}/{career.max} ★
-          </Text>
-          <MaterialIcons name="chevron-right" size={20} color={INK.sky} />
-        </Pressable>
+          icon="chevron-right"
+          tint={INK.sky}
+          text="subheadline"
+          strong
+          onPress={onLevels}
+          style={styles.levels}
+        />
       </View>
       {next ? (
         <>
@@ -95,6 +93,11 @@ function Steps({ levels, next }: { levels: LevelState[]; next: string }) {
 }
 
 const styles = StyleSheet.create({
+  // As tall as its words on the card's first line; touched beyond them.
+  levels: {
+    minHeight: 44,
+    marginVertical: -12,
+  },
   card: {
     borderRadius: INK.cardRadius,
     borderCurve: "continuous",
@@ -116,19 +119,6 @@ const styles = StyleSheet.create({
     color: INK.text2,
     fontSize: 15,
     fontWeight: "500",
-  },
-  levels: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  pressed: {
-    opacity: 0.6,
-  },
-  levelsText: {
-    color: INK.sky,
-    fontSize: 15,
-    fontWeight: "600",
-    fontVariant: ["tabular-nums"],
   },
   title: {
     color: INK.text,

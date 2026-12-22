@@ -104,7 +104,7 @@ public static class Airport
 
     static readonly HashSet<string> Flat = new HashSet<string> { "Asphalt", "Concrete", "Paint", "Mown", "Fields", "LightBlue", "LightRed" };
 
-    public static void Build(Transform runway, float halfWidth, Func<string, Material> mat,
+    public static Transform[] Build(Transform runway, float halfWidth, Func<string, Material> mat,
         Func<string, Mesh, Material, Transform, bool, GameObject> meshObject)
     {
         var p = new Parts();
@@ -130,6 +130,31 @@ public static class Airport
         var antenna = meshObject("Radar", radar.Build(), mat("Wall"), runway, true);
         antenna.transform.localPosition = new Vector3(-800f, 20.4f, 700f);
         antenna.AddComponent<Spin>();
+
+        // These jets need independent transforms. The app supplies their
+        // runway-local positions on the simulation clock (outside/taxi.ts).
+        int[] paint = { 4, 0, 3 };
+        var traffic = new Transform[paint.Length];
+        // Reuse a single small lamp mesh across all three aircraft.
+        var lamp = new MeshBuilder();
+        lamp.Box(Vector3.zero, V(0.55f, 0.4f, 0.55f));
+        var bulb = lamp.Build();
+        void NavLight(Transform parent, string material, Vector3 pos)
+        {
+            meshObject(material, bulb, mat(material), parent, false).transform.localPosition = pos;
+        }
+        for (int i = 0; i < traffic.Length; i++)
+        {
+            var jet = new MeshBuilder();
+            Jet(jet, Vector3.zero, 0f, 1f, Liveries[paint[i]], false);
+            var go = meshObject("Taxi " + i, jet.Build(), mat("Jet"), runway, true);
+            go.SetActive(false);
+            traffic[i] = go.transform;
+            NavLight(go.transform, "LightRed", V(-17.2f, 3.7f, -3.7f));
+            NavLight(go.transform, "LightGreen", V(17.2f, 3.7f, -3.7f));
+            NavLight(go.transform, "LightWhite", V(0f, 4.6f, -20.6f));
+        }
+        return traffic;
     }
 
     static Vector3 V(float x, float y, float z) => new Vector3(x, y, z);
@@ -211,7 +236,10 @@ public static class Airport
                 taxi.Fan(Fillet(new Vector2(TaxiX + TaxiHalf, z + s * TaxiHalf), new Vector2(1f, 0f), new Vector2(0f, s), 22f), 10f);
             }
             if (z < 0f)
+            {
+                Line(paint, Yellow, 0.8f, Arc(new Vector2(TaxiX + 30f, z + 30f), 30f, 180f, 270f));
                 Line(paint, Yellow, 0.8f, Concat(new[] { new Vector2(TaxiX, z) }, Arc(new Vector2(-60f, 30f), 60f, 270f, 360f)));
+            }
             else
                 Line(paint, Yellow, 0.8f, Concat(Arc(new Vector2(-60f, z - 60f), 60f, 0f, 90f), new[] { new Vector2(TaxiX, z) }));
             Hold(paint, z, HoldX, -1f);
@@ -348,6 +376,7 @@ public static class Airport
         Line(paint, Yellow, 0.8f, new Vector2(TaxilaneX, ApronZ0 + 60f), new Vector2(TaxilaneX, ApronZ1 - 60f));
         Line(paint, Yellow, 0.8f, Concat(Arc(new Vector2(TaxilaneX + 40f, ApronZ0 + 60f), 40f, 180f, 270f), new[] { new Vector2(TaxiX, ApronZ0 + 20f) }));
         Line(paint, Yellow, 0.8f, Concat(Arc(new Vector2(TaxilaneX + 40f, ApronZ1 - 60f), 40f, 180f, 90f), new[] { new Vector2(TaxiX, ApronZ1 - 20f) }));
+        Line(paint, Yellow, 0.8f, Arc(new Vector2(TaxiX - 40f, ApronZ0 - 20f), 40f, 90f, 0f));
         const float roadW = -508f;
         Line(paint, White, 0.4f, new Vector2(roadW - 6f, ApronZ0), new Vector2(roadW - 6f, ApronZ1));
         Line(paint, White, 0.4f, new Vector2(roadW + 6f, ApronZ0), new Vector2(roadW + 6f, ApronZ1));
@@ -392,6 +421,12 @@ public static class Airport
         {
             float cx = RemoteNoseX + 19.7f * s.scale;
             Line(paint, Yellow, 0.6f, Concat(Arc(new Vector2(TaxilaneX - 45f, s.z + 45f), 45f, 0f, -90f), new[] { new Vector2(RemoteNoseX + 1f, s.z) }));
+            // The first remote stand receives the arrival from the far link.
+            if (s.z == 2020f)
+            {
+                Line(paint, Yellow, 0.8f, new Vector2(cx - 13f, s.z - 3f), new Vector2(cx - 13f, s.z + 3f));
+                continue;
+            }
             var place = Jet(p["Jet"], V(cx, 0f, s.z), 270f, s.scale, Liveries[li++ % Liveries.Length], false);
             Vehicle(p, "stairs", At(place, V(-2.05f, 0f, 14.6f), V(-5.4f, 0f, 0f), 90f));
             Vehicle(p, "stairs", At(place, V(-2.05f, 0f, -14f), V(-5.4f, 0f, 0f), 90f));
@@ -407,7 +442,7 @@ public static class Airport
         // The floodlight masts.
         var mast = p["Vehicle"];
         foreach (var at in new[] { V(-512f, 0f, 1170f), V(-512f, 0f, 1380f), V(-512f, 0f, 1620f), V(-512f, 0f, 1830f), V(-512f, 0f, 2055f), V(-512f, 0f, 2205f),
-                                   V(ApronEast + 8f, 0f, 1100f), V(ApronEast + 8f, 0f, 1500f), V(ApronEast + 8f, 0f, 1900f), V(ApronEast + 8f, 0f, 2250f) })
+                                   V(ApronEast - 28f, 0f, 1100f), V(ApronEast - 28f, 0f, 1500f), V(ApronEast - 28f, 0f, 1900f), V(ApronEast - 28f, 0f, 2210f) })
         {
             mast.color = new Color(0.62f, 0.63f, 0.64f);
             mast.Box(at + V(0f, 15f, 0f), V(0.8f, 30f, 0.8f));

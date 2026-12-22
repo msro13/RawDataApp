@@ -6,14 +6,14 @@ import { Host, Slider } from "@expo/ui";
 import type { EdgeInsets } from "react-native-safe-area-context";
 
 import { shareClip } from "@/components/community/files";
-import { shareMessage } from "@/components/community/share";
+import { shareInvite } from "@/components/community/share";
 import { useRouter } from "expo-router";
 import { GAME_AIRCRAFT, type GameAircraft } from "@/components/aircraft/choice";
 import { gameAircraftStore } from "@/components/aircraft/store";
 import { useAccount } from "@/components/account/useAccount";
 import { community } from "@/components/community/api";
 import { saveLocal } from "@/components/community/library";
-import { encodeInvite, shareText, type Invite } from "@/components/community/invite";
+import { encodeInvite, type Invite } from "@/components/community/invite";
 import { gradient } from "@/components/ui/gradient";
 import type { ReplayTrack } from "@/sim/game/replay";
 import BarCapsule from "../BarCapsule";
@@ -37,12 +37,13 @@ type Props = {
   ghost?: ReplayTrack | null;
   score?: number;
   invite?: Invite;
+  replyTo?: Invite; // a friendly match's: the invitation it answers
   weather: OutsideWeather;
   insets: EdgeInsets;
   onClose: () => void;
 };
 
-export default function ReplayOverlay({ archived, aircraft: saved, track, ghost, score, invite, weather, insets, onClose }: Props) {
+export default function ReplayOverlay({ archived, aircraft: saved, track, ghost, score, invite, replyTo, weather, insets, onClose }: Props) {
   const view = useRef<ReplayHandle>(null);
   // The exterior: a saved recording's own, else the one chosen on Home
   // (A320 or A350), read once so it stays the same while the replay plays.
@@ -50,15 +51,16 @@ export default function ReplayOverlay({ archived, aircraft: saved, track, ghost,
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
   const [technical, setTechnical] = useState(true);
   const [compare, setCompare] = useState(false);
+  const [runway, setRunway] = useState(false); // the fixed camera beside the touchdown, else the film's
   const [supported, setSupported] = useState(false);
   const [busy, setBusy] = useState(false);
   const [clip, setClip] = useState<Clip | null>(null);
   const [notice, setNotice] = useState("");
   const start = startOf(track);
   const end = endOf(track);
-  const [{ time, playing, dragged }, setProgress] = useState({ time: start, playing: true, dragged: false });
-  const onProgress = useCallback(async (time: number, playing: boolean, dragged: boolean) => {
-    setProgress({ time, playing, dragged });
+  const [{ time, playing, touched }, setProgress] = useState({ time: start, playing: true, touched: false });
+  const onProgress = useCallback(async (time: number, playing: boolean, touched: boolean) => {
+    setProgress({ time, playing, touched });
   }, []);
   const onReady = useCallback(async (canRecord: boolean) => {
     setSupported(canRecord);
@@ -118,6 +120,11 @@ export default function ReplayOverlay({ archived, aircraft: saved, track, ghost,
         else void save();
       },
     }] as const : []),
+    {
+      label: runway ? "Follow camera" : "Runway camera",
+      icon: runway ? "airplane.arrival" : "binoculars",
+      run: () => { view.current?.runway(!runway); setRunway(!runway); setClip(null); setNotice(""); },
+    },
     { label: "Reset camera", icon: "viewfinder", run: () => view.current?.centre() },
     ...(ghost ? [{
       label: compare ? "Hide personal best" : "Show personal best",
@@ -132,7 +139,7 @@ export default function ReplayOverlay({ archived, aircraft: saved, track, ghost,
     ...(invite ? [{
       label: "Invite a pilot",
       icon: "person.badge.plus",
-      run: () => { void shareMessage(shareText(invite)).then(setNotice); },
+      run: () => { void shareInvite(invite, replyTo).then(setNotice); },
     }] as const : []),
   ];
 
@@ -142,7 +149,7 @@ export default function ReplayOverlay({ archived, aircraft: saved, track, ghost,
   const contact = track.crashed ? "Crash" : "Touchdown";
   const badge = notice || (busy ? "Recording clip…" : time >= 0 && time < 2.5
     ? contact + (track.sinkFpm > 0 ? " · −" + track.sinkFpm + " fpm" : "")
-    : !dragged && playing && time < start + 3.5 ? "Drag to look around" : compare ? "Comparing personal best" : "");
+    : !touched && playing && time < start + 3.5 ? (runway ? "Pinch to zoom" : "Drag to orbit · Pinch to zoom") : compare ? "Comparing personal best" : "");
   const f = frameAt(track, time);
   const tenth = Math.round(time * 10) / 10;
   const timeLabel = (tenth < 0 ? "−" : tenth > 0 ? "+" : "") + Math.abs(tenth).toFixed(1) + " s";

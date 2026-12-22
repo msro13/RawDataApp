@@ -9,7 +9,6 @@ import React, { useCallback, useMemo, useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { MaterialIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 
 import Deck from "@/components/flashcards/Deck";
@@ -18,6 +17,7 @@ import { CARD } from "@/components/flashcards/look";
 import { MemoryCardBack, MemoryCardFront } from "@/components/flashcards/MemoryCardFaces";
 import PageHead from "@/components/PageHead";
 import { INK, SPACING } from "@/components/flightgame/theme";
+import { Segmented } from "@/components/tester/Segmented";
 import { PillButton, RoundButton } from "@/components/ui/Ink";
 import { useHydrated } from "@/components/ui/useHydrated";
 import { cardDrills, MEMORY_CARDS } from "@/data/memoryitems";
@@ -80,25 +80,16 @@ export default function FlashcardsScreen() {
             {index + 1} of {MEMORY_CARDS.length}
           </Text>
         </View>
-        <View style={styles.segment}>
-          {(["Learn", "Test"] as const).map((m) => {
-            const on = (m === "Test") === test;
-            return (
-              <Pressable
-                key={m}
-                onPress={() => {
-                  tap();
-                  setTest(m === "Test");
-                }}
-                accessibilityRole="button"
-                accessibilityState={{ selected: on }}
-                style={[styles.segmentItem, on && styles.segmentOn]}
-              >
-                <Text style={[styles.segmentText, on && styles.segmentTextOn]}>{m}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
+        <Segmented
+          compact
+          label="Learn or Test"
+          options={["Learn", "Test"]}
+          value={test ? "Test" : "Learn"}
+          onChange={(m) => {
+            tap();
+            setTest(m === "Test");
+          }}
+        />
       </View>
 
       <View style={styles.area} onLayout={onArea}>
@@ -133,7 +124,7 @@ export default function FlashcardsScreen() {
       </View>
 
       <View style={[styles.foot, { paddingBottom: insets.bottom + SPACING.md }]}>
-        <Arrow icon="chevron-left" label="Previous card" onPress={() => go(index - 1)} disabled={index === 0} hydrated={hydrated} />
+        {hydrated && <RoundButton icon="chevron-left" label="Previous card" size={INK.pillHeight} iconSize={24} disabled={index === 0} onPress={() => go(index - 1)} />}
         {drills.length > 0 ? (
           <PillButton
             title="Practice"
@@ -150,36 +141,9 @@ export default function FlashcardsScreen() {
             accessibilityLabel="Turn the card over"
           />
         )}
-        <Arrow icon="chevron-right" label="Next card" onPress={() => go(index + 1)} disabled={index === MEMORY_CARDS.length - 1} hydrated={hydrated} />
+        {hydrated && <RoundButton icon="chevron-right" label="Next card" size={INK.pillHeight} iconSize={24} disabled={index === MEMORY_CARDS.length - 1} onPress={() => go(index + 1)} />}
       </View>
     </View>
-  );
-}
-
-function Arrow({
-  icon,
-  label,
-  onPress,
-  disabled,
-  hydrated,
-}: {
-  icon: "chevron-left" | "chevron-right";
-  label: string;
-  onPress: () => void;
-  disabled: boolean;
-  hydrated: boolean;
-}) {
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled }}
-      style={({ pressed }) => [styles.arrow, pressed && styles.arrowPressed, disabled && styles.arrowOff]}
-    >
-      {hydrated && <MaterialIcons name={icon} size={32} color={INK.text} />}
-    </Pressable>
   );
 }
 
@@ -210,30 +174,6 @@ const styles = StyleSheet.create({
     color: INK.text2,
     fontSize: 13,
     fontVariant: ["tabular-nums"],
-  },
-  segment: {
-    flexDirection: "row",
-    padding: 3,
-    borderRadius: 23,
-    backgroundColor: INK.raised,
-  },
-  segmentItem: {
-    paddingHorizontal: SPACING.lg,
-    height: 40,
-    borderRadius: 20,
-    justifyContent: "center",
-  },
-  segmentOn: {
-    backgroundColor: INK.button,
-  },
-  segmentText: {
-    color: INK.text,
-    fontSize: 16,
-    fontWeight: "500",
-  },
-  segmentTextOn: {
-    color: INK.onButton,
-    fontWeight: "600",
   },
   area: {
     flex: 1,
@@ -266,20 +206,6 @@ const styles = StyleSheet.create({
     alignSelf: "center",
     paddingHorizontal: SPACING.xl,
     paddingTop: SPACING.lg,
-  },
-  arrow: {
-    width: INK.pillHeight,
-    height: INK.pillHeight,
-    borderRadius: INK.pillHeight / 2,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: INK.raised,
-  },
-  arrowPressed: {
-    backgroundColor: INK.raisedPressed,
-  },
-  arrowOff: {
-    opacity: 0.35,
   },
   action: {
     flex: 1,

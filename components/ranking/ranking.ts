@@ -5,6 +5,7 @@
 // (sim/game/landing.ts, rankingCheck), each time it changes or the
 // username does. Pure: sync.ts sends it, app/ranking.tsx shows the board.
 import type { LandingEntry } from "@/components/flightgame/landing/history";
+import { LANDING_START_RA_FT } from "@/sim/game/landing";
 
 export type RankingEntry = {
   position: number; // 1 = the softest
@@ -102,7 +103,7 @@ export function challengeLine([best, place]: [Figure, Figure]): string {
     best.kind === "best" ? `Best ${best.value}` : null,
     place.kind === "place" ? `${place.value} ${place.label}` : place.kind === "toBeat" ? `${best.kind === "best" ? "to beat" : "To beat"} ${place.value}` : null,
   ];
-  return parts.filter(Boolean).join(" · ") || "From 400 ft, as softly as you can";
+  return parts.filter(Boolean).join(" · ") || `From ${LANDING_START_RA_FT} ft, as softly as you can`;
 }
 
 export const NEW_BEST = "New best!";

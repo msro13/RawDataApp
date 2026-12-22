@@ -2,8 +2,10 @@
 // and the iOS twin), each passing its own colours: the three-way role
 // choice for an action, and the form that adds an action to a section.
 import React, { useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { StyleSheet, TextInput, View } from "react-native";
 
+import { Segmented } from "@/components/tester/Segmented";
+import { PillButton, TextLink } from "@/components/ui/Ink";
 import type { CrewRole, RoleLabeling } from "@/data/tasksharing";
 
 import { roleOptions, type AddedItem } from "./procedures";
@@ -28,22 +30,14 @@ export function RoleSegment({
   colors: EditorColors;
 }) {
   return (
-    <View style={[styles.segment, { backgroundColor: colors.field }]}>
-      {roleOptions(labeling).map((role) => {
-        const on = role === value;
-        return (
-          <Pressable
-            key={role}
-            onPress={() => onChange(role)}
-            accessibilityRole="button"
-            accessibilityState={{ selected: on }}
-            style={[styles.segmentItem, on && { backgroundColor: colors.accent }]}
-          >
-            <Text style={[styles.segmentText, { color: on ? colors.onAccent : colors.text }]}>{role === "BOTH" ? "Both" : role}</Text>
-          </Pressable>
-        );
-      })}
-    </View>
+    <Segmented
+      compact
+      label="Who does it"
+      options={roleOptions(labeling)}
+      value={value}
+      onChange={onChange}
+      labelOf={(role) => (role === "BOTH" ? "Both" : role)}
+    />
   );
 }
 
@@ -95,10 +89,11 @@ export function AddActionForm({
       <View style={styles.formRow}>
         <RoleSegment labeling={labeling} value={role} onChange={setRole} colors={colors} />
         <View style={styles.formButtons}>
-          <Pressable onPress={onCancel} accessibilityRole="button" style={styles.formButton}>
-            <Text style={[styles.formButtonText, { color: colors.secondary }]}>Cancel</Text>
-          </Pressable>
-          <Pressable
+          <TextLink title="Cancel" strong tint={colors.secondary} onPress={onCancel} style={styles.formButton} />
+          <PillButton
+            small
+            title="Add"
+            disabled={!ready}
             onPress={() =>
               ready &&
               onAdd({
@@ -108,12 +103,8 @@ export function AddActionForm({
                 ...(condition.trim() ? { condition: condition.trim() } : {}),
               })
             }
-            disabled={!ready}
-            accessibilityRole="button"
-            style={[styles.formButton, styles.addButton, { backgroundColor: colors.accent, opacity: ready ? 1 : 0.4 }]}
-          >
-            <Text style={[styles.formButtonText, { color: colors.onAccent }]}>Add</Text>
-          </Pressable>
+            style={styles.addButton}
+          />
         </View>
       </View>
     </View>
@@ -121,22 +112,13 @@ export function AddActionForm({
 }
 
 const styles = StyleSheet.create({
-  segment: {
-    flexDirection: "row",
-    borderRadius: 22,
-    padding: 2,
-    alignSelf: "flex-start",
+  formButton: {
+    minHeight: 44,
+    paddingHorizontal: 12,
   },
-  // 44 pt to touch (1 Dec 2026, the design critique's batch D: 26 pt).
-  segmentItem: {
-    minHeight: 40,
-    justifyContent: "center",
-    paddingHorizontal: 13,
-    borderRadius: 20,
-  },
-  segmentText: {
-    fontSize: 15,
-    fontWeight: "600",
+  addButton: {
+    height: 44,
+    minWidth: 72,
   },
   form: {
     gap: 10,
@@ -160,19 +142,5 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-  },
-  formButton: {
-    minHeight: 44,
-    justifyContent: "center",
-    paddingHorizontal: 16,
-    borderRadius: 22,
-  },
-  addButton: {
-    minWidth: 64,
-    alignItems: "center",
-  },
-  formButtonText: {
-    fontSize: 17,
-    fontWeight: "600",
   },
 });

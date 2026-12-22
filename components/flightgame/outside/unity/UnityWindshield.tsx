@@ -12,6 +12,7 @@ import { View } from "react-native";
 import type { PfdLiveValue } from "@/components/flightgame/pfd/live";
 import { GAME_ILS } from "@/sim/world/runways";
 
+import { unityTraffic } from "../taxi";
 import { poseOf } from "../livePose";
 import { weatherCsv } from "./conditions";
 import { eyeHeightM, noseLine, type OutsideWeather } from "../scene";
@@ -35,8 +36,14 @@ function poseCsv(live: PfdLiveValue): string {
   const p = poseOf(live.get());
   const x = p.eastM - GAME_ILS.thresholdY_m;
   const z = p.northM - GAME_ILS.thresholdX_m;
-  return [f(x, 2), f(eyeHeightM(p), 2), f(z, 2), f(p.headingDeg, 3), f(p.pitchDeg, 3), f(p.bankDeg, 3),
-    f(p.simSeconds ?? 0, 3), f(p.iasKt ?? 140, 1)].join(",");
+  const fields = [f(x, 2), f(eyeHeightM(p), 2), f(z, 2), f(p.headingDeg, 3), f(p.pitchDeg, 3), f(p.bankDeg, 3),
+    f(p.simSeconds ?? 0, 3), f(p.iasKt ?? 140, 1)];
+  // Append local runway poses. Older frameworks read just the first eight fields.
+  for (const route of unityTraffic) {
+    const { a, r, heading } = route.at(p.taxiSeconds ?? 0);
+    fields.push(f(r, 2), f(a, 2), f(heading * 180 / Math.PI, 2));
+  }
+  return fields.join(",");
 }
 
 export default function UnityWindshield({ width, height, live, weather, topInset, sill, frameBottom }: Props) {

@@ -5,11 +5,12 @@
 // go at the first tap, right or wrong, the debrief saying which (decided 19
 // Nov 2026, the user), or after a few seconds.
 import React from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 
 import { detent } from "@/components/flightgame/haptics";
 import { RADIUS, SPACING, UI } from "@/components/flightgame/theme";
+import { PillButton } from "@/components/ui/Ink";
 import { CALLOUT_TEXT, type CalloutId } from "@/sim/failures/types";
 
 export default function CalloutChips({
@@ -36,21 +37,19 @@ export default function CalloutChips({
       </Text>
       <View style={styles.row}>
         {chips.map((id) => (
-          <Pressable
+          <PillButton
             key={id}
+            small
+            dark
+            text={compact ? "caption" : "subheadline"}
+            title={CALLOUT_TEXT[id]}
+            accessibilityLabel={`Callout: ${CALLOUT_TEXT[id]}`}
             onPress={() => {
               detent();
               onTap(id);
             }}
-            accessibilityRole="button"
-            accessibilityLabel={`Callout: ${CALLOUT_TEXT[id]}`}
-            style={({ pressed }) => [styles.chip, compact && styles.chipCompact, pressed && styles.pressed]}
-            hitSlop={4}
-          >
-            <Text style={[styles.text, compact && styles.textCompact]} numberOfLines={1}>
-              {CALLOUT_TEXT[id]}
-            </Text>
-          </Pressable>
+            style={[styles.chip, compact && styles.chipCompact]}
+          />
         ))}
       </View>
     </Animated.View>
@@ -58,6 +57,13 @@ export default function CalloutChips({
 }
 
 const styles = StyleSheet.create({
+  chip: {
+    height: 40,
+  },
+  chipCompact: {
+    height: 32,
+    paddingHorizontal: SPACING.md,
+  },
   // On a dark capsule, so the label reads over the windshield's sky.
   wrap: {
     alignItems: "center",
@@ -79,27 +85,5 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     justifyContent: "center",
     gap: SPACING.sm,
-  },
-  chip: {
-    minHeight: 40,
-    justifyContent: "center",
-    paddingHorizontal: SPACING.lg,
-    borderRadius: RADIUS.full,
-    backgroundColor: UI.chip,
-  },
-  chipCompact: {
-    minHeight: 32,
-    paddingHorizontal: SPACING.sm + 2,
-  },
-  pressed: {
-    backgroundColor: UI.glassPressed,
-  },
-  text: {
-    color: UI.text,
-    fontSize: 14,
-    fontWeight: "700",
-  },
-  textCompact: {
-    fontSize: 12,
   },
 });
