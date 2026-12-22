@@ -22,7 +22,7 @@ This file is the shared hand-off between Claude Code and Codex. Read it before s
 | 3D cockpit | `components/flightgame/cockpit` | See [section 3](#3-the-3d-cockpit-a320-and-a350). |
 | Home, tabs (Home, Train, Ranking, Profile), onboarding | `app/(tabs)`, `components/home`, `components/tester` | Home now has a rotating aircraft carousel (#169). |
 | Ranking, Daily board, community and crews, accounts | `server/` (Cloudflare Worker `raw-data-api`, D1), `components/ranking`, `components/community`, `components/account` | Clerk sign-in, iOS only. |
-| Command upgrade interview | `server/interview`, `components/interview`, `app/interview` | Claude Sonnet via the Worker; ElevenLabs voice; consent required. |
+| Command upgrade interview | `server/interview`, `components/interview`, `app/interview` | Claude Sonnet via the Worker; ElevenLabs voice; consent required. Written, or live since 22 Dec 2026: spoken both ways against the clock, the coaching at the end (`live.ts`, `app/interview/live.tsx`; the Worker's `/api/interview/coach` must be deployed before an app that has it). |
 | Task Sharing / Procedures, A320 Systems Quiz, memory-item flashcards | `data/`, `components/tasksharing`, `components/systemsquiz`, `components/flashcards` | |
 
 ---

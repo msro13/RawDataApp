@@ -124,6 +124,7 @@ export function useLive(entry: InterviewEntry, { getToken, ready, demo }: { getT
       clearInterval(clock);
       app.remove();
       interview.close();
+      first.current = interview.state.entry;
       live.current = null;
       setTimeout(() => player.release(), RELEASE_MS);
       keepAwake?.deactivate(AWAKE_TAG).catch(() => {});

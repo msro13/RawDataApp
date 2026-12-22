@@ -110,7 +110,7 @@ export default function SettingsScreen() {
           first
           icon="smart-toy"
           title={`Share answers with ${AI_PROVIDERS.interview.name}`}
-          detail={`${AI_PROVIDERS.interview.product} writes the fleet manager and the coach from what you type.`}
+          detail={`${AI_PROVIDERS.interview.product} writes the fleet manager and the coach from your answers.`}
           value={interviewAllowed(consent) ? "On" : "Off"}
           onPress={() =>
             interviewAllowed(consent)
@@ -126,7 +126,7 @@ export default function SettingsScreen() {
         <Row
           icon="record-voice-over"
           title={`Fleet manager's voice by ${AI_PROVIDERS.voice.name}`}
-          detail="Their messages, never your answers, when you tap Listen."
+          detail="Their messages, never your answers, when you tap Listen and in a live interview."
           value={voiceAllowed(consent) ? "On" : "Off"}
           onPress={() => (voiceAllowed(consent) ? setVoiceConsent(false) : askVoiceConsent(() => {}))}
         />

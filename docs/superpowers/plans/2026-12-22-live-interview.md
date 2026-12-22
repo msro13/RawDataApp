@@ -1,6 +1,6 @@
 # Live Command Interview Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** A spoken command interview: the fleet manager asks aloud, the pilot answers aloud against the clock, the coaching comes at the end.
 
@@ -39,9 +39,9 @@
 - `type Task = { system: string; schema: object; maxTokens?: number }`; `WRITTEN`, `LIVE`, `COACH`, `VERDICT` tasks in `prompt.ts`; `ModelOptions.task?: Task`
 - `coachMessages(setup, turns, part): PromptMessage[]`
 
-- [ ] Tests first: a live turn asks with the live brief and schema and returns no feedback and no verdict even if the model writes one; the live conversation leaves the coach's words out; a setup without `mode` is written and the written request is unchanged; the coach judges the last answer; the verdict needs a finished interview and carries the ratings; both count as turns, are given back on failure, and are refused signed out; a non-answer's feedback is null.
-- [ ] Run `npx tsx --test server/__tests__/interview.test.ts`: the new ones fail.
-- [ ] Implement; all pass. Commit.
+- [x] Tests first: a live turn asks with the live brief and schema and returns no feedback and no verdict even if the model writes one; the live conversation leaves the coach's words out; a setup without `mode` is written and the written request is unchanged; the coach judges the last answer; the verdict needs a finished interview and carries the ratings; both count as turns, are given back on failure, and are refused signed out; a non-answer's feedback is null.
+- [x] Run `npx tsx --test server/__tests__/interview.test.ts`: the new ones fail.
+- [x] Implement; all pass. Commit.
 
 ### Task 2: The interview's data and API in the app
 
@@ -52,7 +52,7 @@
 - `withFeedback(e, answer: number, f: Feedback | null): InterviewEntry` (sets it on the turn after the answer and clears `due`), `withOverall(e, o)`, `verdictDue(e): boolean`, `coachOwes(e): boolean`, `asWritten(e): InterviewEntry`, `isNoAnswer(text): boolean`
 - `askFeedback(e, answer, getToken, demo): Promise<Feedback | null>`, `askVerdict(e, getToken, demo): Promise<Overall>`; `demoFeedback`, `demoVerdict`
 
-- [ ] Tests first (the functions above, the saved file with `mode` and `due` read back, an old file read as written); fail; implement; pass. Commit.
+- [x] Tests first (the functions above, the saved file with `mode` and `due` read back, an old file read as written); fail; implement; pass. Commit.
 
 ### Task 3: The turn-taking
 
@@ -64,18 +64,18 @@
 - `class LiveInterview { constructor(entry, deps: LiveDeps); start(); pause(); resume(); done(); heard(text); level(v); listening(); stopped(problem: string | null); retry(); close(); state: LiveState }`
 - `LiveDeps = { ask, feedback, verdict, say, prepare, listen, hush, save, onState, now, every }`
 
-- [ ] Tests first, with stand-ins and a hand-driven clock: the whole interview to the verdict; the prompt once, then no answer; the Review Focus cases; feedback arriving before and after the next turn; a failed turn retried; the voice failing shows the words and gives reading time; pause and resume.
-- [ ] Fail; implement; pass. Commit.
+- [x] Tests first, with stand-ins and a hand-driven clock: the whole interview to the verdict; the prompt once, then no answer; the Review Focus cases; feedback arriving before and after the next turn; a failed turn retried; the voice failing shows the words and gives reading time; pause and resume.
+- [x] Fail; implement; pass. Commit.
 
 ### Task 4: The phone's voice and microphone, and the screen
 
 **Files:** Modify `voicePlayer.ts` (`hold`: the one session kept between turns), `useDictation.ts` (`live` option: the same session, the words' time), `chat.tsx`, `index.tsx`, `consent.tsx`, `review.tsx`, `Conversation.tsx`, `ChatBits.tsx`, `askVoiceConsent.ts`; create `components/interview/useLive.ts`, `LiveStage.tsx`, `app/interview/live.tsx`. Add `expo-keep-awake` (already in every build through `expo`).
 
-- [ ] Screen, hook and start screen; the review shows the verdict first and asks the coach again where it owes.
-- [ ] `npx tsc --noEmit`, `npx expo lint`, `npm run test:app`; then the whole flow in the web preview with `demo=1`, with screenshots. Commit.
+- [x] Screen, hook and start screen; the review shows the verdict first and asks the coach again where it owes.
+- [x] `npx tsc --noEmit`, `npx expo lint`, `npm run test:app`; then the whole flow in the web preview with `demo=1`, with screenshots. Commit.
 
 ### Task 5: What the app says, and the project's notes
 
 **Files:** `app/privacy.tsx`, `docs/store/app-privacy.md`, `app.json` (the microphone's purpose string, for the next build), `CLAUDE.md`, `PROJECT_STATE.md`, `docs/plans/a320-sim-session.md`.
 
-- [ ] Say that a live interview listens after each question, and that every line of the fleet manager's goes to ElevenLabs. Run all the tests. Commit, push, draft pull request.
+- [x] Say that a live interview listens after each question, and that every line of the fleet manager's goes to ElevenLabs. Run all the tests. Commit, push, draft pull request.
