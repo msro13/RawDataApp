@@ -1,7 +1,7 @@
 // The interview's endpoint on our server (server/interview/handlers.ts):
-// the fleet manager's next turn for the interview so far, and their words
-// spoken, and a live interview's coach, with Clerk's session token; signed out, a development build may
-// go as a guest (GUEST_KEY). In a development build on the web, `demo` plays a
+// the fleet manager's next turn for the interview so far, a live interview's
+// coach, and the fleet manager's words spoken, with Clerk's session token;
+// signed out, a development build may go as a guest (GUEST_KEY). In a development build on the web, `demo` plays a
 // scripted interview instead (demo.ts), for the preview. Nothing leaves the
 // device without the pilot's permission (consent.ts): the interview's turns
 // without it throw `no_consent`, the voice without its own `no_voice_consent`.
@@ -24,6 +24,11 @@ export class InterviewError extends Error {
     super(message);
   }
 }
+
+// Where trying again cannot help: the day's turns spent, the server without
+// its key, the sign-in refused, the pilot's permission withdrawn (consent.ts:
+// the consent screen asks again).
+export const FINAL_ERRORS: ReadonlySet<string> = new Set(["daily_limit", "not_configured", "no_session", "invalid_session", "no_consent"]);
 
 export const interviewAvailable = () => API_URL !== null;
 

@@ -6,6 +6,8 @@ import { MaterialIcons } from "@expo/vector-icons";
 import { INK, SPACING } from "@/components/flightgame/theme";
 import { AI_PROVIDERS, CONSENT_COPY, voiceAllowed } from "@/components/interview/consent";
 import { consentStore, setInterviewConsent, setVoiceConsent } from "@/components/interview/consentStore";
+import { interviewById } from "@/components/interview/historyStore";
+import { isLive } from "@/components/interview/interview";
 import { Footer, InkScreen, PillButton, RoundButton, TextLink } from "@/components/ui/Ink";
 import Toggle from "@/components/ui/Toggle";
 import { useHydrated } from "@/components/ui/useHydrated";
@@ -19,12 +21,16 @@ export default function InterviewConsent() {
   const router = useRouter();
   const hydrated = useHydrated(); // the list has icons: see useHydrated
   const { id, demo } = useLocalSearchParams<{ id?: string; demo?: string }>();
+  const [live] = useState(() => {
+    const entry = interviewById(id);
+    return entry !== null && isLive(entry);
+  });
   const [voice, setVoice] = useState(() => voiceAllowed(consentStore.get()));
 
   const agree = () => {
     setInterviewConsent(true);
     setVoiceConsent(voice);
-    if (id) router.replace({ pathname: "/interview/chat", params: { id, ...(demo ? { demo } : {}) } });
+    if (id) router.replace({ pathname: live ? "/interview/live" : "/interview/chat", params: { id, ...(demo ? { demo } : {}) } });
     else router.back();
   };
 
@@ -59,6 +65,7 @@ export default function InterviewConsent() {
             <Toggle value={voice} onChange={setVoice} label={`${CONSENT_COPY.voiceTitle}, with ${AI_PROVIDERS.voice.name}`} />
           </View>
           <Text style={styles.detail}>{CONSENT_COPY.voiceDetail}</Text>
+          {live ? <Text style={styles.detail}>{CONSENT_COPY.voiceLive}</Text> : null}
           <TextLink title={`${AI_PROVIDERS.voice.name}'s privacy policy`} tint={INK.text} onPress={() => void Linking.openURL(AI_PROVIDERS.voice.policy)} />
         </View>
 

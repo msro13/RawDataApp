@@ -79,4 +79,6 @@ export const CONSENT_COPY = {
   voiceAskMessage:
     "To read the fleet manager's messages aloud, the app sends their text to ElevenLabs, which makes the voice with AI. Your answers and your voice are never sent. You can turn this off in Profile's Settings.",
   voiceAskAllow: "Allow",
+  // Beside the voice's question, for a live interview.
+  voiceLive: "Without the voice, a live interview shows the questions in writing.",
 } as const;

@@ -8,18 +8,23 @@ import { useAccount } from "@/components/account/useAccount";
 import { INK, SPACING } from "@/components/flightgame/theme";
 import { VERDICT_TINT } from "@/components/interview/ChatBits";
 import { guestsAllowed, interviewAvailable } from "@/components/interview/api";
-import { AI_PROVIDERS, interviewAllowed } from "@/components/interview/consent";
+import { askVoiceConsent } from "@/components/interview/askVoiceConsent";
+import { AI_PROVIDERS, interviewAllowed, voiceAllowed } from "@/components/interview/consent";
 import { consentStore } from "@/components/interview/consentStore";
 import { interviewStore, saveInterview } from "@/components/interview/historyStore";
+import { speech } from "@/components/interview/speech";
 import { Chips, Footer, GlassLabel, InkScreen, PillButton, RoundButton, TextLink } from "@/components/ui/Ink";
 import {
+  asWritten,
   DEFAULT_CHOICE,
   FOCUS_INFO,
   FOCUSES,
   INTERVIEW_AIRCRAFT,
   INTERVIEWER,
   interviewAircraftOf,
+  isLive,
   LENGTH_INFO,
+  MODE_INFO,
   newEntry,
   newSetup,
   nextStep,
@@ -30,23 +35,25 @@ import {
   type InterviewAircraft,
   type InterviewEntry,
   type Length,
+  type Mode,
 } from "@/components/interview/interview";
 import { useTesterProfile } from "@/components/tester/store";
 
 const LENGTHS_ORDER: readonly Length[] = ["short", "full"];
+const MODES_ORDER: readonly Mode[] = ["written", "live"];
 const dateOf = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" });
 // The game's airport, as Home shows it, for the picture at the top.
 const PICTURE = require("@/assets/images/home-backdrop.jpg");
 
 // The command upgrade interview, a modal from Home (10 Dec 2026, the user:
 // an AI fleet manager interviewing first officers for command, to practise
-// the answers; text only, in English, feedback after every answer, a
-// generic airline), in the black-and-white look of the user's reference
+// the answers; in English, a generic airline), in the black-and-white look of the user's reference
 // screenshots (INK): a picture with glass labels, the headline, the
-// interview's focus, length and aircraft, the interviews kept, and Start
-// at the foot (signed in, the server spending the API key on testers only,
-// or a development build with the guest key, api.ts),
-// with one left half-way to carry on under it. `demo=1` in a development
+// interview's format (written, or live where the phone can turn speech into
+// text, 22 Dec 2026), focus, length and aircraft, the interviews kept, and
+// Start at the foot (signed in, the server spending the API key on testers
+// only, or a development build with the guest key, api.ts), with one left
+// half-way to carry on under it. `demo=1` in a development
 // build plays a scripted interview (demo.ts). Until the pilot has agreed to
 // share their answers with the outside AI (consent.ts), Start and Carry on
 // go through the consent screen first (13 Dec 2026, guideline 5.1.2(i)).
@@ -58,17 +65,25 @@ export default function InterviewHome() {
   const consent = consentStore.use();
   const { demo: demoParam } = useLocalSearchParams<{ demo?: string }>();
   const demo = __DEV__ && demoParam === "1";
+  const canLive = demo || speech !== null;
+  const [mode, setMode] = useState<Mode>(DEFAULT_CHOICE.mode);
   const [focus, setFocus] = useState<Focus>(DEFAULT_CHOICE.focus);
   const [length, setLength] = useState<Length>(DEFAULT_CHOICE.length);
   const [aircraft, setAircraft] = useState<InterviewAircraft>(() => interviewAircraftOf(profile?.aircraft));
 
   const open = (e: InterviewEntry) => {
     const params = { id: e.id, ...(demo ? { demo: "1" } : {}) };
-    if (nextStep(e) === "over") router.push({ pathname: "/interview/review", params });
-    else router.push({ pathname: demo || interviewAllowed(consent) ? "/interview/chat" : "/interview/consent", params });
+    if (nextStep(e) === "over") return router.push({ pathname: "/interview/review", params });
+    // A live one opened where nothing can listen goes on in writing.
+    const live = isLive(e) && canLive;
+    if (isLive(e) && !live) saveInterview(asWritten(e));
+    if (!demo && !interviewAllowed(consent)) return router.push({ pathname: "/interview/consent", params });
+    const go = () => router.push({ pathname: live ? "/interview/live" : "/interview/chat", params });
+    if (live && !demo && !voiceAllowed(consent)) askVoiceConsent(go, go);
+    else go();
   };
   const start = () => {
-    const entry = newEntry(newSetup({ focus, length, aircraft }, profile?.username ?? null));
+    const entry = newEntry(newSetup({ mode, focus, length, aircraft }, profile?.username ?? null));
     saveInterview(entry);
     open(entry);
   };
@@ -83,17 +98,23 @@ export default function InterviewHome() {
           <Image source={PICTURE} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top" accessibilityIgnoresInvertColors />
           <GlassLabel icon="person" text={INTERVIEWER.name} />
           <View style={styles.flex} />
-          <GlassLabel icon="school" text="Feedback after every answer" style={styles.labelRight} />
+          <GlassLabel icon="school" text={MODE_INFO[mode].coach} style={styles.labelRight} />
         </View>
 
         <Text style={styles.headline} accessibilityRole="header">
           Your command interview
         </Text>
-        <Text style={styles.lead}>
-          The fleet manager asks what an upgrade panel asks, one question at a time. After each answer, a coach tells you how it landed and how to say it better.
-        </Text>
+        <Text style={styles.lead}>{MODE_INFO[mode].lead}</Text>
 
         <View style={styles.card}>
+          {canLive ? (
+            <>
+              <Text style={styles.fieldLabel}>Format</Text>
+              <Chips value={mode} options={MODES_ORDER} label="Format" onChange={setMode} labelOf={(m) => MODE_INFO[m].label} />
+              <Text style={styles.fieldDetail}>{MODE_INFO[mode].detail}</Text>
+              <View style={styles.rule} />
+            </>
+          ) : null}
           <Text style={styles.fieldLabel}>Focus</Text>
           <Chips value={focus} options={FOCUSES} label="Focus" onChange={setFocus} labelOf={(f) => FOCUS_INFO[f].short} />
           <Text style={styles.fieldDetail}>{FOCUS_INFO[focus].detail}</Text>
@@ -119,7 +140,7 @@ export default function InterviewHome() {
                     accessibilityRole="button"
                     style={({ pressed }) => [styles.row, i > 0 && styles.rowRule, pressed && styles.rowPressed]}>
                     <View style={styles.flex}>
-                      <Text style={styles.rowTitle}>{`${FOCUS_INFO[e.setup.focus].label} · ${e.setup.aircraft}`}</Text>
+                      <Text style={styles.rowTitle}>{`${FOCUS_INFO[e.setup.focus].label} · ${e.setup.aircraft}${isLive(e) ? ` · ${MODE_INFO.live.label}` : ""}`}</Text>
                       <View style={styles.verdict}>
                         {overall ? <View style={[styles.verdictDot, { backgroundColor: VERDICT_TINT[overall.verdict] }]} /> : null}
                         <Text style={styles.verdictText}>{overall ? `${VERDICT_INFO[overall.verdict].short} · ${dateOf(e.at)}` : dateOf(e.at)}</Text>
@@ -146,7 +167,7 @@ export default function InterviewHome() {
 
       <Footer>
         {canStart ? (
-          <PillButton title="Start the interview" onPress={start} />
+          <PillButton title={mode === "live" ? "Start the live interview" : "Start the interview"} onPress={start} />
         ) : account.available ? (
           <PillButton title="Sign in to start" onPress={() => router.push("/account")} />
         ) : (

@@ -178,6 +178,11 @@ export class LiveInterview {
     this.go();
   }
 
+  // It cannot begin: the microphone is not allowed.
+  refuse(problem: string): void {
+    this.fail({ message: problem, code: "microphone" });
+  }
+
   // The app has left the front: silence, and nothing sent.
   pause(): void {
     if (this.closed || !["thinking", "speaking", "listening"].includes(this.state.phase)) return;

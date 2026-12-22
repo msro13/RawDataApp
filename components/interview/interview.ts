@@ -172,6 +172,12 @@ export function nextStep(e: Pick<InterviewEntry, "turns">): "ask" | "answer" | "
 // The question being asked, for the progress line.
 export const currentQuestion = (e: Pick<InterviewEntry, "turns">) => lastInterviewer(e)?.questionNumber ?? 0;
 
+// Where the interview is, for its screen's top.
+export function questionLine(e: Pick<InterviewEntry, "turns" | "questions">): string {
+  const n = currentQuestion(e);
+  return n > 0 ? `Question ${Math.min(n, e.questions)} of ${e.questions}` : "Joining the room";
+}
+
 export const overallOf = (e: Pick<InterviewEntry, "turns">): Overall | null => (isFinished(e) ? (lastInterviewer(e)?.overall ?? null) : null);
 
 // Every answer's rating, in order.

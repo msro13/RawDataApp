@@ -17,7 +17,21 @@ import { VoicePlayer } from "./voicePlayer";
 export type VoiceState = { turn: number; phase: "loading" | "speaking" } | { turn: number; phase: "failed"; message: string } | null;
 export type Voice = { state: VoiceState; toggle: (turn: number, text: string) => void; stop: () => void };
 
-export function useVoice(getToken: () => Promise<string | null>, demo = false): Voice {
+type GetToken = () => Promise<string | null>;
+
+// A message's recording: the one kept on the device, else the server's,
+// then kept.
+export async function recordingOf(text: string, getToken: GetToken, demo = false): Promise<ArrayBuffer> {
+  if (demo) return askVoice(text, getToken, demo);
+  const kept = await readVoice(text);
+  if (kept) return kept;
+  const audio = await askVoice(text, getToken);
+  // A copy: the decoder may take the original's memory.
+  await keepVoice(text, audio.slice(0));
+  return audio;
+}
+
+export function useVoice(getToken: GetToken, demo = false): Voice {
   const [state, setState] = useState<VoiceState>(null);
   const [player] = useState(() => new VoicePlayer());
   // Each tap is a run; whatever an older run was waiting for is dropped.
@@ -39,12 +53,7 @@ export function useVoice(getToken: () => Promise<string | null>, demo = false): 
       void (async () => {
         setState({ turn, phase: "loading" });
         try {
-          let audio = demo ? null : await readVoice(text);
-          if (!audio) {
-            audio = await askVoice(text, getToken, demo);
-            // A copy: the decoder may take the original's memory.
-            if (!demo) await keepVoice(text, audio.slice(0));
-          }
+          const audio = await recordingOf(text, getToken, demo);
           if (!current()) return;
           await player.play(audio, current, () => setState({ turn, phase: "speaking" }));
           if (current()) setState(null);
