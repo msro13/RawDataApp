@@ -13,8 +13,9 @@ import type { Db } from "../db";
 import { BANK } from "../interview/bank";
 import { GUEST_USER, handleInterview, type InterviewConfig } from "../interview/handlers";
 import { askInterviewer, INTERVIEW_MODEL } from "../interview/model";
-import { messagesOf, planOf, SYSTEM_PROMPT, turnJson, type PromptMessage } from "../interview/prompt";
+import { COACH, coachMessages, LIVE, messagesOf, planOf, SYSTEM_PROMPT, turnJson, VERDICT, WRITTEN, type PromptMessage, type Task } from "../interview/prompt";
 import {
+  COACH_PATH,
   FOCUSES,
   GUEST_HEADER,
   INTERVIEW_PATH,
@@ -26,6 +27,7 @@ import {
   type Turn,
   type TurnResponse,
   MAX_SPOKEN,
+  NO_ANSWER,
   VOICE_PATH,
 } from "../interview/protocol";
 import { DEFAULT_VOICE, VOICE_MODEL } from "../interview/voice";
@@ -37,7 +39,8 @@ before(async () => {
   clerk = await clerkKeys();
 });
 
-const SETUP: InterviewSetup = { aircraft: "A320", focus: "mixed", length: "short", seed: 42, name: "Miguel" };
+const SETUP: InterviewSetup = { aircraft: "A320", focus: "mixed", length: "short", seed: 42, name: "Miguel", mode: "written" };
+const SPOKEN: InterviewSetup = { ...SETUP, mode: "live" };
 
 const opening: InterviewerTurn = {
   role: "interviewer",
@@ -61,11 +64,13 @@ const next = (n: number, extra: Partial<InterviewerTurn> = {}): InterviewerTurn 
 // The model as the tests want it: what it was asked, and its answer.
 function fakeModel(output: (messages: PromptMessage[]) => unknown = () => ({ ...next(2) })) {
   const asked: PromptMessage[][] = [];
-  const ask: InterviewConfig["ask"] = async (messages) => {
+  const tasks: (Task | undefined)[] = [];
+  const ask: InterviewConfig["ask"] = async (messages, o) => {
     asked.push(messages);
+    tasks.push(o.task);
     return { output: output(messages), usage: { input: 1200, output: 300 } };
   };
-  return { asked, ask };
+  return { asked, tasks, ask };
 }
 
 const config = (o: Partial<InterviewConfig> = {}): InterviewConfig => ({
@@ -286,6 +291,148 @@ describe("a turn of the interview", () => {
   });
 });
 
+// The live interview (22 Dec 2026): spoken both ways, so a turn is the
+// fleet manager's line alone, and the coach is asked apart.
+describe("a live interview's turn", () => {
+  it("asks for the fleet manager's line alone, and passes on nothing of the coach's", async () => {
+    const { db } = sqlite();
+    const overall = { verdict: "recommend", summary: "Ready.", strengths: [], workOn: [] };
+    const model = fakeModel(() => ({ ...next(5), finished: true, overall }));
+    const { status, body } = await call(db, config({ ask: model.ask }), { setup: SPOKEN, turns: [opening, answer("Because I am ready.")] });
+    assert.equal(status, 200);
+    assert.equal(model.tasks[0], LIVE);
+    assert.equal(body.turn.message, "Question 5?");
+    assert.equal(body.turn.finished, true);
+    assert.equal(body.turn.feedback, null);
+    assert.equal(body.turn.overall, null);
+  });
+
+  it("reads the model's three fields", async () => {
+    const { db } = sqlite();
+    const model = fakeModel(() => ({ message: "Tell me about fuel.", questionNumber: 2, finished: false }));
+    const { status, body } = await call(db, config({ ask: model.ask }), { setup: SPOKEN, turns: [opening, answer("…")] });
+    assert.equal(status, 200);
+    assert.deepEqual(body.turn, { role: "interviewer", feedback: null, message: "Tell me about fuel.", questionNumber: 2, finished: false, overall: null });
+  });
+
+  it("gives the model its own lines back without the coach's words, whenever those came in", () => {
+    const judged = messagesOf(SPOKEN, [opening, answer("One."), next(2), answer("Two.")]);
+    const notYet = messagesOf(SPOKEN, [opening, answer("One."), next(2, { feedback: null }), answer("Two.")]);
+    assert.deepEqual(judged, notYet, "the same conversation, so it stays cached");
+    assert.deepEqual(JSON.parse(judged[1].content), { message: opening.message, questionNumber: 1, finished: false });
+  });
+
+  it("is written where the app does not say (older builds), or refused where it says something else", async () => {
+    const { db } = sqlite();
+    const model = fakeModel();
+    const { mode: _, ...old } = SETUP;
+    const { status, body } = await call(db, config({ ask: model.ask }), { setup: old, turns: [opening, answer("…")] });
+    assert.equal(status, 200);
+    assert.equal(model.tasks[0], WRITTEN);
+    assert.equal(body.turn.feedback?.rating, "good");
+    assert.equal((await call(db, config({ ask: model.ask }), { setup: { ...SETUP, mode: "video" }, turns: [] })).status, 400);
+  });
+
+  it("knows what silence is", () => {
+    assert.ok(LIVE.system.includes(NO_ANSWER) && COACH.system.includes(NO_ANSWER));
+    for (const t of [LIVE, COACH, VERDICT]) assert.doesNotMatch(t.system, /A320|Miguel|\d{4}-\d{2}-\d{2}/, "nothing that changes: it is cached");
+  });
+});
+
+describe("the live interview's coach", () => {
+  const coach = async (db: Db, cfg: InterviewConfig, body: unknown, t?: string | null) => {
+    const res = await handleInterview(req("POST", COACH_PATH, t === null ? undefined : (t ?? (await token())), body), db, cfg);
+    assert.ok(res, "handled");
+    return { status: res.status, body: (await res.json()) as { feedback?: unknown; overall?: unknown; error?: string; message?: string } };
+  };
+  const FB = { rating: "fair", assessment: "Short.", betterAnswer: "I would…", english: null };
+  const OVERALL = { verdict: "borderline", summary: "Nearly.", strengths: ["Calm"], workOn: ["Fuel"] };
+  const over = next(5, { feedback: null, finished: true, message: "Thank you." });
+
+  it("judges the last answer, the last thing it reads", async () => {
+    const { db, raw } = sqlite();
+    const model = fakeModel(() => ({ feedback: FB }));
+    const turns = [opening, answer("One."), next(2, { feedback: null }), answer("Two.")];
+    const { status, body } = await coach(db, config({ ask: model.ask }), { setup: SPOKEN, turns, part: "feedback" });
+    assert.equal(status, 200);
+    assert.deepEqual(body, { feedback: FB });
+    assert.equal(model.tasks[0], COACH);
+    const said = model.asked[0].map((m) => m.content);
+    assert.match(said[0], /Plan: 5 questions/);
+    assert.doesNotMatch(said[0], /Open the interview/);
+    assert.match(said[said.length - 1], /^Candidate: Two\.$/);
+    const usage = raw.prepare("SELECT turns, input_tokens FROM interview_usage").all();
+    assert.deepEqual(usage.map((r) => ({ ...r })), [{ turns: 1, input_tokens: 1200 }]);
+  });
+
+  it("reads the interview in the same words as it grows", () => {
+    const short = coachMessages(SPOKEN, [opening, answer("One.")], "feedback");
+    const long = coachMessages(SPOKEN, [opening, answer("One."), next(2), answer("Two.")], "feedback");
+    assert.deepEqual(long.slice(0, short.length), short);
+  });
+
+  it("says nothing of what was not an answer", async () => {
+    const { db } = sqlite();
+    const { status, body } = await coach(db, config({ ask: fakeModel(() => ({ feedback: null })).ask }), {
+      setup: SPOKEN,
+      turns: [opening, answer("Could you repeat that?")],
+      part: "feedback",
+    });
+    assert.equal(status, 200);
+    assert.deepEqual(body, { feedback: null });
+  });
+
+  it("gives the verdict on an interview that is over, with its own ratings before it", async () => {
+    const { db } = sqlite();
+    const model = fakeModel(() => ({ overall: OVERALL }));
+    const turns = [opening, answer("One."), next(2, { feedback: { ...FB, rating: "weak", english: null } as never }), answer("Two."), over];
+    const { status, body } = await coach(db, config({ ask: model.ask }), { setup: SPOKEN, turns, part: "verdict" });
+    assert.equal(status, 200);
+    assert.deepEqual(body, { overall: OVERALL });
+    assert.equal(model.tasks[0], VERDICT);
+    const said = model.asked[0].map((m) => m.content);
+    assert.match(said[said.length - 1], /answer 1: weak/);
+    assert.match(said[said.length - 1], /answer 2: not rated/);
+  });
+
+  it("refuses the wrong moment, the wrong part and a stranger", async () => {
+    const { db } = sqlite();
+    const model = fakeModel(() => ({ feedback: FB, overall: OVERALL }));
+    const cfg = config({ ask: model.ask });
+    const answered = [opening, answer("One.")];
+    assert.equal((await coach(db, cfg, { setup: SPOKEN, turns: answered, part: "verdict" })).status, 400, "not over");
+    assert.equal((await coach(db, cfg, { setup: SPOKEN, turns: [...answered, over], part: "feedback" })).status, 400, "no answer last");
+    assert.equal((await coach(db, cfg, { setup: SPOKEN, turns: [], part: "feedback" })).status, 400, "nothing to judge");
+    assert.equal((await coach(db, cfg, { setup: SPOKEN, turns: answered, part: "gossip" })).status, 400);
+    assert.equal((await coach(db, cfg, { setup: SPOKEN, turns: answered, part: "feedback" }, null)).status, 401);
+    assert.equal((await coach(db, config({ apiKey: undefined }), { setup: SPOKEN, turns: answered, part: "feedback" })).status, 503);
+    assert.equal(model.asked.length, 0, "the model never asked");
+  });
+
+  it("counts with the day's turns, and gives a failure back", async () => {
+    const { db, raw } = sqlite();
+    const body = { setup: SPOKEN, turns: [opening, answer("One.")], part: "feedback" };
+    const unread = await coach(db, config({ ask: fakeModel(() => ({ overall: null })).ask }), { ...body, turns: [...body.turns, over], part: "verdict" });
+    assert.equal(unread.status, 502);
+    assert.equal(unread.body.error, "model_failed");
+    const failing: InterviewConfig["ask"] = async () => {
+      throw new Error("down");
+    };
+    raw.exec("DELETE FROM interview_usage");
+    assert.equal((await coach(db, config({ ask: failing, dailyTurns: 1 }), body)).status, 500);
+    const ok = config({ ask: fakeModel(() => ({ feedback: FB })).ask, dailyTurns: 1 });
+    assert.equal((await coach(db, ok, body)).status, 200, "the failed one was given back");
+    const third = await coach(db, ok, body);
+    assert.equal(third.status, 429);
+    assert.equal(third.body.error, "daily_limit");
+  });
+
+  it("is routed by the Worker", async () => {
+    const env = { DB: d1Over(sqlite().raw), CLERK_ISSUER: ISSUER };
+    assert.equal((await worker.fetch(req("POST", COACH_PATH, await token(), {}), env)).status, 503);
+  });
+});
+
 // For now (11 Dec 2026): a development build, signed out, with the guest key.
 describe("a guest's interview", () => {
   const KEY = "guest-key";
@@ -385,6 +532,17 @@ describe("the request to Claude", () => {
     assert.deepEqual(body.cache_control, { type: "ephemeral" });
     assert.deepEqual(body.metadata, { user_id: "acc_1" });
     assert.equal(body.temperature, undefined);
+  });
+
+  it("asks a live turn with its own brief and shape, the rest the same", async () => {
+    const api = anthropic(() => message([{ type: "text", text: '{"message":"Hello.","questionNumber":1,"finished":false}' }]));
+    await askInterviewer(messagesOf(SPOKEN, []), { apiKey: "k", fetch: api.fetchFn, task: LIVE });
+    const { body } = api.sent[0];
+    const out = body.output_config as { effort: string; format: { schema: { required: string[] } } };
+    assert.deepEqual(out.format.schema.required, ["message", "questionNumber", "finished"]);
+    assert.equal((body.system as { text: string }[])[0].text, LIVE.system);
+    assert.equal(body.model, INTERVIEW_MODEL);
+    assert.equal(out.effort, "low");
   });
 
   it("turns a refusal, a busy API and a refused key into the interview's errors", async () => {

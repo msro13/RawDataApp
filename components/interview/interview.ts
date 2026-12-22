@@ -5,12 +5,19 @@
 // manager's turns and keeps nothing: the interview lives here, on the
 // device, turn by turn (historyStore.ts), and goes to the server whole with
 // each answer. Pure, tested in components/__tests__/interview.test.ts.
+//
+// Live (22 Dec 2026, the user: voice to voice, "so there is no time to think
+// much about the answers", the coaching at the end): the same interview
+// spoken (live.ts takes the turns); the coach's word on each answer comes
+// apart, and what it still owes is kept with the interview (`due`).
 import {
   FOCUSES,
   INTERVIEW_AIRCRAFT,
   LENGTHS,
   MAX_ANSWER,
   MAX_SPOKEN,
+  MODES,
+  NO_ANSWER,
   RATINGS,
   VERDICTS,
   type Feedback,
@@ -19,6 +26,7 @@ import {
   type InterviewerTurn,
   type InterviewSetup,
   type Length,
+  type Mode,
   type Overall,
   type Rating,
   type Turn,
@@ -30,12 +38,15 @@ export {
   INTERVIEW_AIRCRAFT,
   LENGTHS,
   MAX_ANSWER,
+  MODES,
+  NO_ANSWER,
   type Feedback,
   type Focus,
   type InterviewAircraft,
   type InterviewerTurn,
   type InterviewSetup,
   type Length,
+  type Mode,
   type Overall,
   type Rating,
   type Turn,
@@ -75,6 +86,21 @@ export const LENGTH_INFO: Record<Length, { label: string; detail: string }> = {
   full: { label: `Full · ${LENGTHS.full}`, detail: `${LENGTHS.full} questions, about 20 minutes` },
 };
 
+export const MODE_INFO: Record<Mode, { label: string; coach: string; lead: string; detail: string }> = {
+  written: {
+    label: "Written",
+    coach: "Feedback after every answer",
+    lead: "The fleet manager asks what an upgrade panel asks, one question at a time. After each answer, a coach tells you how it landed and how to say it better.",
+    detail: "Read, think and type. Listen and the microphone are there if you want them.",
+  },
+  live: {
+    label: "Live",
+    coach: "Feedback at the end",
+    lead: "The fleet manager asks aloud and you answer aloud, straight away, as at the real panel. The coach goes through every answer with you at the end.",
+    detail: "Five seconds to begin each answer, and no second try. Find a quiet place. The voice is made by ElevenLabs.",
+  },
+};
+
 export const RATING_INFO: Record<Rating, { label: string; tone: "good" | "fair" | "poor" | "best" }> = {
   strong: { label: "Strong", tone: "best" },
   good: { label: "Good", tone: "good" },
@@ -93,8 +119,8 @@ export function interviewAircraftOf(aircraft: string | null | undefined): Interv
   return (INTERVIEW_AIRCRAFT as readonly string[]).includes(aircraft ?? "") ? (aircraft as InterviewAircraft) : "A320";
 }
 
-export type SetupChoice = { focus: Focus; length: Length; aircraft: InterviewAircraft };
-export const DEFAULT_CHOICE: Omit<SetupChoice, "aircraft"> = { focus: "mixed", length: "full" };
+export type SetupChoice = { focus: Focus; length: Length; aircraft: InterviewAircraft; mode: Mode };
+export const DEFAULT_CHOICE: Omit<SetupChoice, "aircraft"> = { focus: "mixed", length: "full", mode: "written" };
 
 const USERNAME = /^[A-Za-z0-9._-]{1,20}$/;
 
@@ -115,6 +141,7 @@ export type InterviewEntry = {
   setup: InterviewSetup;
   questions: number; // the plan's length, once the server has said
   turns: Turn[];
+  due?: number[]; // live: the answers (their places in `turns`) the coach has not judged yet
 };
 
 export const MAX_KEPT = 30;
@@ -152,10 +179,42 @@ export function ratingsOf(e: Pick<InterviewEntry, "turns">): Rating[] {
   return e.turns.flatMap((t) => (t.role === "interviewer" && t.feedback ? [t.feedback.rating] : []));
 }
 
+// --- Live: spoken, the coach's word coming apart ---
+
+export const isLive = (e: Pick<InterviewEntry, "setup">) => e.setup.mode === "live";
+export const isNoAnswer = (text: string) => text === NO_ANSWER;
+
+// What the coach owes once these answers are judged (none: no `due` at all).
+export function withDue(e: InterviewEntry, due: readonly number[]): InterviewEntry {
+  const { due: _, ...rest } = e;
+  return due.length ? { ...rest, due: [...due].sort((a, b) => a - b) } : rest;
+}
+
+// The coach's word on the answer at `answer`, put where the written
+// interview has it: on the fleet manager's next turn. Unchanged while that
+// turn has not come.
+export function withFeedback(e: InterviewEntry, answer: number, feedback: Feedback | null): InterviewEntry {
+  const next = e.turns[answer + 1];
+  if (next?.role !== "interviewer") return e;
+  const turns = e.turns.map((t, i) => (i === answer + 1 ? { ...next, feedback } : t));
+  return withDue({ ...e, turns }, (e.due ?? []).filter((i) => i !== answer));
+}
+
+export function withOverall(e: InterviewEntry, overall: Overall): InterviewEntry {
+  return { ...e, turns: e.turns.map((t, i) => (i === e.turns.length - 1 && t.role === "interviewer" ? { ...t, overall } : t)) };
+}
+
+// Over, its verdict still to come; and whether the coach owes anything.
+export const verdictDue = (e: Pick<InterviewEntry, "setup" | "turns">) => isLive(e) && isFinished(e) && overallOf(e) === null;
+export const coachOwes = (e: InterviewEntry) => (e.due?.length ?? 0) > 0 || verdictDue(e);
+
+// Carried on in the chat: the coach speaks after every answer from here.
+export const asWritten = (e: InterviewEntry): InterviewEntry => ({ ...e, setup: { ...e.setup, mode: "written" } });
+
 // A line for the list: the ratings counted, best first.
 export function ratingsLine(e: Pick<InterviewEntry, "turns">): string {
   const r = ratingsOf(e);
-  if (r.length === 0) return "No answers yet";
+  if (r.length === 0) return e.turns.some((t) => t.role === "candidate") ? "Not judged yet" : "No answers yet";
   return RATINGS.filter((x) => r.includes(x))
     .map((x) => `${r.filter((y) => y === x).length} ${RATING_INFO[x].label.toLowerCase()}`)
     .join(" · ");
@@ -209,6 +268,14 @@ export function parseTurn(v: unknown): Turn | null {
   return { role: "interviewer", feedback: parseFeedback(o.feedback), message, questionNumber: n, finished, overall: finished ? parseOverall(o.overall) : null };
 }
 
+// The coach's answers (server/interview/protocol.ts CoachResponse);
+// undefined where one does not read.
+export function parseCoachFeedback(v: unknown): Feedback | null | undefined {
+  if (!v || typeof v !== "object" || !("feedback" in v)) return undefined;
+  return v.feedback === null ? null : (parseFeedback(v.feedback) ?? undefined);
+}
+export const parseCoachOverall = (v: unknown): Overall | undefined => (v && typeof v === "object" && "overall" in v ? (parseOverall(v.overall) ?? undefined) : undefined);
+
 export type TurnReply = { turn: InterviewerTurn; questions: number; remainingToday: number | null };
 
 export function parseTurnReply(v: unknown): TurnReply | null {
@@ -230,7 +297,8 @@ function parseSetup(v: unknown): InterviewSetup | null {
   const focus = one(o.focus, FOCUSES);
   const length = one(o.length, Object.keys(LENGTHS) as Length[]);
   if (!aircraft || !focus || !length || typeof o.seed !== "number") return null;
-  return { aircraft, focus, length, seed: o.seed, name: str(o.name) };
+  // One kept before the live interview has no mode.
+  return { aircraft, focus, length, seed: o.seed, name: str(o.name), mode: one(o.mode, MODES) ?? "written" };
 }
 
 export function parseEntries(text: string | null): InterviewEntry[] | null {
@@ -243,7 +311,8 @@ export function parseEntries(text: string | null): InterviewEntry[] | null {
       const setup = parseSetup(v.setup);
       if (!setup || !Array.isArray(v.turns)) return [];
       const turns = v.turns.map(parseTurn).filter((t: Turn | null): t is Turn => t !== null);
-      return [{ v: 1, id: v.id, at: v.at, setup, questions: typeof v.questions === "number" ? v.questions : LENGTHS[setup.length], turns }];
+      const due = Array.isArray(v.due) ? v.due.filter((i: unknown): i is number => typeof i === "number" && turns[i]?.role === "candidate") : [];
+      return [withDue({ v: 1, id: v.id, at: v.at, setup, questions: typeof v.questions === "number" ? v.questions : LENGTHS[setup.length], turns }, due)];
     });
   } catch {
     return null;

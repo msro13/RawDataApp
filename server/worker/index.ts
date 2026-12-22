@@ -9,7 +9,8 @@
 // ranking is server/ranking. The command upgrade interview (server/interview,
 // 10 Dec 2026) needs a second secret, ANTHROPIC_API_KEY (Claude, for the
 // fleet manager); without it the interviewer answers that it is not open.
-// INTERVIEW_DAILY_TURNS, a var, may change each pilot's daily turns. A third
+// INTERVIEW_DAILY_TURNS, a var, may change each pilot's daily turns (a live
+// interview's coach counts too). A third
 // secret, ELEVENLABS_API_KEY (11 Dec 2026), gives the fleet manager a voice;
 // without it the interview is in writing only. ELEVENLABS_VOICE_ID and
 // INTERVIEW_DAILY_VOICE_CHARS, vars, may change the voice and each pilot's
