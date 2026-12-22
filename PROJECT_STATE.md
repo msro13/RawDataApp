@@ -1,6 +1,6 @@
 # Runway 35: current state of the project
 
-**Snapshot of `main` at `65b9c63` (merge of #170), 22 Dec 2026, released the same day: TestFlight build 3.2 (89), the API Worker and runway35.com (section 5).**
+**Snapshot of `main` at `a95314d` (merge of #183), 22 Dec 2026, released the same day: TestFlight build 3.2 (90), the API Worker and runway35.com (section 5).**
 This file is the shared hand-off between Claude Code and Codex. Read it before starting work. When you merge something that changes what is written here, update this file in the same PR.
 
 - `CLAUDE.md` holds the project's standing rules and the long history of the user's decisions. It is still authoritative for the rules (EAS, source documents, worklets, tests). **Some of its feature descriptions are out of date since #169; see [Where CLAUDE.md is now wrong](#where-claudemd-is-now-wrong).**
@@ -22,7 +22,7 @@ This file is the shared hand-off between Claude Code and Codex. Read it before s
 | 3D cockpit | `components/flightgame/cockpit` | See [section 3](#3-the-3d-cockpit-a320-and-a350). |
 | Home, tabs (Home, Train, Ranking, Profile), onboarding | `app/(tabs)`, `components/home`, `components/tester` | Home now has a rotating aircraft carousel (#169). |
 | Ranking, Daily board, community and crews, accounts | `server/` (Cloudflare Worker `raw-data-api`, D1), `components/ranking`, `components/community`, `components/account` | Clerk sign-in, iOS only. |
-| Command upgrade interview | `server/interview`, `components/interview`, `app/interview` | Claude Sonnet via the Worker; ElevenLabs voice; consent required. Written, or live since 22 Dec 2026: spoken both ways against the clock, the coaching at the end (`live.ts`, `app/interview/live.tsx`; the Worker's `/api/interview/coach` must be deployed before an app that has it). |
+| Command upgrade interview | `server/interview`, `components/interview`, `app/interview` | Claude Sonnet via the Worker; ElevenLabs voice; consent required. Written, or live since 22 Dec 2026: spoken both ways against the clock, the coaching at the end (`live.ts`, `app/interview/live.tsx`; the Worker's `/api/interview/coach`, deployed 22 Dec 2026). |
 | Task Sharing / Procedures, A320 Systems Quiz, memory-item flashcards | `data/`, `components/tasksharing`, `components/systemsquiz`, `components/flashcards` | |
 
 ---
@@ -53,6 +53,7 @@ Agents alternate on this repo. Branches are `claude/*` (Claude Code) and `codex/
 | #170 | 22 Dec | `claude/happy-heisenberg-wfavs3` | The native replay controls and the saved replay library back (section 4), with #179's zoom and runway camera. |
 | #177 | 22 Dec | `claude/vigilant-bell-vnekgo` | The TestFlight script names the Testers group. |
 | #183 | 22 Dec | `claude/trusting-meitner-qucsys` | The live command interview, voice to voice, with the coaching at the end; the Worker's `/api/interview/coach`. |
+| #173 | 22 Dec | `claude/project-thread-n6q1mx` | The engine heard on a phone's speaker. |
 
 ### What #169 changed
 
@@ -132,29 +133,31 @@ PR #168's own caveats: some panel pages and switches are illustrative only. Perf
 - **iOS builds** need the Unity framework: `npm run unity:fetch` (release `unity-<tree hash of unity/>`), then `EAS_NO_VCS=1`. #166 added `scripts/unity/check.mjs` and `framework.mjs`, which validate the binary and both bridge headers. `app.config.js` sets the ExpoUnity device framework search path during prebuild.
 - **GitHub workflows**: `checks.yml` (types, lint, sim, app and server tests, `expo install --check` on every PR), `expo-versions.yml` (weekly), `unity-windshield.yml` (Unity framework), `testflight.yml` (manual, main only; needs `EXPO_TOKEN` from a final-approach robot and `ASC_API_KEY_P8`).
 - **Still to do after #167** (from that PR): the `EXPO_TOKEN` robot on final-approach (session and Actions secret), and the iOS distribution credentials plus `ASC_API_KEY_P8` on the new organization.
-- **API Worker** `raw-data-api` (Cloudflare account `bc50da6862148b00360a045fbb294877`, not the connector's): last deployed 22 Dec 2026 from `main` at `65b9c63`, version `6933db03-b288-4ccf-b206-e5c067d213fd`. D1 has every table of `server/schema.sql`, `invite_counts` included.
+- **API Worker** `raw-data-api` (Cloudflare account `bc50da6862148b00360a045fbb294877`, not the connector's): last deployed 22 Dec 2026 with the live interview (#183), from its branch at `a691fe2`, whose `server/` is `main`'s at `a95314d`, version `401190f8-5933-4119-9db7-243dccc89296` (before it, the same day, `6933db03-b288-4ccf-b206-e5c067d213fd` from `65b9c63`). D1 has every table of `server/schema.sql`, `invite_counts` included.
   - From a Claude Code session on the environment "Full On", the token is a network secret for `api.cloudflare.com`. Run `CLOUDFLARE_API_TOKEN=proxy-injected CLOUDFLARE_ACCOUNT_ID=bc50da6862148b00360a045fbb294877 npx wrangler@4 deploy` in `server/worker`, a dry run first, and only when the user asks.
   - Before applying `schema.sql`, compare the live tables' columns with it (one `PRAGMA table_info(t)` per table; D1 refuses `pragma_table_info` in a join).
 - **Web**: Cloudflare Workers Builds deploys `main` to runway35.com, with a Preview for every other branch. Only `/duel` passes through its own code (`server/web`).
 - **iOS update**: the last one published to `production` (runtime 3.2) is from `abf34e1`, 21 Dec 2026, group `0edaa1b0-51cc-4575-9adb-e13d4b6fdd80`. It has none of #170, which reached iPhones in build 89 instead.
-- **TestFlight**: build **3.2 (89)**, 22 Dec 2026, from `main` at `65b9c63`: EAS build `810cf33c-8fcd-4cfe-9af8-b8287784715c`, Unity framework `unity-460e586b1e49`, uploaded with `scripts/asc/upload.py` (App Store Connect build `fac71e51-6640-478c-ac1b-d4a9cc90f264`). In beta testing for the internal groups and for the external group **Testers** (`0e7ad5b5-799e-460f-91c5-80a577d51eaa`), whose public link is the one Get Runway 35 opens.
+- **TestFlight**: build **3.2 (90)**, 22 Dec 2026, the live command interview (#183) and the engine on a phone's speaker (#173): the tree of `main` at `a95314d`, EAS build `cd065b6e-aac3-4c76-99b0-080f8471703d`, Unity framework `unity-460e586b1e49`, uploaded with `scripts/asc/upload.py` (App Store Connect build `8e734d69-0daa-4367-a8d9-50ef43713f45`). In beta testing for the internal groups and, sent with `scripts/asc/testflight.py` the same day at the user's word, for the external group **Testers**. The live interview had not been tried on an iPhone when it went out (section 6).
+- The build before, **3.2 (89)**, 22 Dec 2026, from `main` at `65b9c63`: EAS build `810cf33c-8fcd-4cfe-9af8-b8287784715c`, Unity framework `unity-460e586b1e49`, uploaded with `scripts/asc/upload.py` (App Store Connect build `fac71e51-6640-478c-ac1b-d4a9cc90f264`). In beta testing for the internal groups and for the external group **Testers** (`0e7ad5b5-799e-460f-91c5-80a577d51eaa`), whose public link is the one Get Runway 35 opens.
   - `scripts/asc/testflight.py` sends builds to Testers, and to the app's only external group if that one goes too (#177); this version sent build 89.
   - `scripts/unity/check.mjs` on `main` still pins `unity-1ea27fd6f0c2` for builds sent without the framework: run `npm run unity:fetch` first, as CLAUDE.md says, or the build gets the older scenery or stops.
 
 ---
 
-## 6. Verification status of `main` at `65b9c63`
+## 6. Verification status of `main` at `a95314d`
 
 | Check | Result |
 |---|---|
 | `npx tsc --noEmit`, `npm run lint` | pass |
-| `npm run test:app` | 529/529 |
+| `npm run test:app` | 558/558 |
 | `npm run test:sim` | 437/437 |
-| `npm run test:server` | 79/79 |
+| `npm run test:server` | 92/92 |
 | Web and iOS bundles | export |
 | Web preview (Chromium, 393×852): a landing's replay | play, pause, jump to touchdown, runway camera, zoom, reset, orbit, save on the device, watch again from Replays |
 
 **Not verified anywhere yet:**
+- The live interview on an iPhone: the voice and the microphone taking turns in one audio session, on the speaker and over Bluetooth; whether 5 s and 2 s feel right; how long the fleet manager takes to answer.
 - The native replay controls and #181's native controls on an iPhone.
 - On an iPhone: startup, Home carousel, flying and replay on **both** aircraft against build 82. Controls, frame rate, cockpit alignment.
 - A350 deck performance and memory on device.
