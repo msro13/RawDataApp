@@ -1,6 +1,6 @@
 # Runway 35: current state of the project
 
-**Snapshot of `main` at `a5328ff` (merge of #182), 21 Dec 2026, plus PR #170, which brings back the native replay controls and the saved replay library (section 4).**
+**Snapshot of `main` at `65b9c63` (merge of #170), 22 Dec 2026, released the same day: TestFlight build 3.2 (89), the API Worker and runway35.com (section 5).**
 This file is the shared hand-off between Claude Code and Codex. Read it before starting work. When you merge something that changes what is written here, update this file in the same PR.
 
 - `CLAUDE.md` holds the project's standing rules and the long history of the user's decisions. It is still authoritative for the rules (EAS, source documents, worklets, tests). **Some of its feature descriptions are out of date since #169; see [Where CLAUDE.md is now wrong](#where-claudemd-is-now-wrong).**
@@ -50,6 +50,7 @@ Agents alternate on this repo. Branches are `claude/*` (Claude Code) and `codex/
 | #180 | 21 Dec | `codex/approach-scenery-taxi-traffic` | Scenery on final and taxiing traffic, in Unity and on the web, on the simulation's clock. |
 | #181 | 21 Dec | `claude/stoic-clarke-cmd5jp` | **The invite loop** (`docs/community.md`), the landing game from 340 ft, native controls on iOS (`nativeControls.test.ts` keeps them so). |
 | #182 | 21 Dec | `claude/stoic-clarke-cmd5jp` | Get Runway 35 opens the TestFlight public link. |
+| #170 | 22 Dec | `claude/happy-heisenberg-wfavs3` | The native replay controls and the saved replay library back (section 4), with #179's zoom and runway camera. |
 
 ### What #169 changed
 
@@ -114,10 +115,10 @@ PR #168's own caveats: some panel pages and switches are illustrative only. Perf
   - The **•••** menu's **Save locally** / **Save privately** action becomes **View replays** once saved; it's hidden when the overlay is opened from the library (`archived`).
   - Signed out, saves go to the device: `components/community/library.ts`, `guest-replays-v1.json`, 12 at most. Signed in, they go to the account through `community("saveReplay")`: 100 at most, private at first.
   - `app/replays.tsx` (modal, from **Profile → Fly together → Replays**) lists My replays, On this device and Friends' shared ones. It sets who can watch (Private, Friends meaning everyone in your crews, Public), shares a public link (`/replays?id=`), copies a device save to the account, deletes, and offers **Fly this landing** as a `mode=match` rematch when the save carries a challenge.
-  - Server: `server/ranking/replays.ts`, D1 table `replays`. Each recording keeps its `aircraft` (A320 or A350, anything else dropped by the server; tested in `server/__tests__/community.test.ts`), so it replays with the exterior it was flown in, and #180's `taxiSecondsAtTouchdown`, so the taxiing traffic moves in it (**this needs the Worker deployed again after the merge**; until then a replay saved to an account shows the traffic standing still).
+  - Server: `server/ranking/replays.ts`, D1 table `replays`. Each recording keeps its `aircraft` (A320 or A350, anything else dropped by the server; tested in `server/__tests__/community.test.ts`), so it replays with the exterior it was flown in, and #180's `taxiSecondsAtTouchdown`, so the taxiing traffic moves in it.
   - **Deployed 21 Dec 2026** (the user asked). Before that, the live Worker had no community routes at all.
     - D1 `raw-data-beta`: `server/schema.sql` was applied after every live table's columns were checked against it. It created `crews`, `crew_members`, `crew_tasks`, `event_results`, `guest_captains`, `event_badges` and `replays`, with their indexes and triggers; no existing rows changed.
-    - `raw-data-api` was deployed from this branch at `512b3e2`, then on 21 Dec again for the invite loop (version `37ea75de-c202-4c9d-81bc-d8374de03327`): `main` at `a5e3b91` with `512b3e2`'s `aircraft` field, so production still runs that part of #170 ahead of the merge.
+    - `raw-data-api` was deployed from this branch at `512b3e2`, then on 21 Dec again for the invite loop (version `37ea75de-c202-4c9d-81bc-d8374de03327`): `main` at `a5e3b91` with `512b3e2`'s `aircraft` field, and on 22 Dec from `main` at `65b9c63` (section 5).
     - Checked live: the weekly board (200), `replay` (404 "missing"), `library` (401 "Sign in first"), the Challenge ranking and the Daily board (200), health OK.
   - #166's other client changes (duel page wording, share button on every report, crew invite links carrying a challenge) stay as #169 left them.
 
@@ -129,15 +130,18 @@ PR #168's own caveats: some panel pages and switches are illustrative only. Perf
 - **iOS builds** need the Unity framework: `npm run unity:fetch` (release `unity-<tree hash of unity/>`), then `EAS_NO_VCS=1`. #166 added `scripts/unity/check.mjs` and `framework.mjs`, which validate the binary and both bridge headers. `app.config.js` sets the ExpoUnity device framework search path during prebuild.
 - **GitHub workflows**: `checks.yml` (types, lint, sim, app and server tests, `expo install --check` on every PR), `expo-versions.yml` (weekly), `unity-windshield.yml` (Unity framework), `testflight.yml` (manual, main only; needs `EXPO_TOKEN` from a final-approach robot and `ASC_API_KEY_P8`).
 - **Still to do after #167** (from that PR): the `EXPO_TOKEN` robot on final-approach (session and Actions secret), and the iOS distribution credentials plus `ASC_API_KEY_P8` on the new organization.
-- **API Worker** `raw-data-api` (Cloudflare account `bc50da6862148b00360a045fbb294877`, not the connector's): last deployed 21 Dec 2026, version `37ea75de` (section 4). D1 has every table of `server/schema.sql`, `invite_counts` included.
+- **API Worker** `raw-data-api` (Cloudflare account `bc50da6862148b00360a045fbb294877`, not the connector's): last deployed 22 Dec 2026 from `main` at `65b9c63`, version `6933db03-b288-4ccf-b206-e5c067d213fd`. D1 has every table of `server/schema.sql`, `invite_counts` included.
   - From a Claude Code session on the environment "Full On", the token is a network secret for `api.cloudflare.com`. Run `CLOUDFLARE_API_TOKEN=proxy-injected CLOUDFLARE_ACCOUNT_ID=bc50da6862148b00360a045fbb294877 npx wrangler@4 deploy` in `server/worker`, a dry run first, and only when the user asks.
   - Before applying `schema.sql`, compare the live tables' columns with it (one `PRAGMA table_info(t)` per table; D1 refuses `pragma_table_info` in a join).
 - **Web**: Cloudflare Workers Builds deploys `main` to runway35.com, with a Preview for every other branch. Only `/duel` passes through its own code (`server/web`).
-- **iOS update**: the last one published to `production` (runtime 3.2) is from `abf34e1`, 21 Dec 2026, group `0edaa1b0-51cc-4575-9adb-e13d4b6fdd80`. It has none of #170.
+- **iOS update**: the last one published to `production` (runtime 3.2) is from `abf34e1`, 21 Dec 2026, group `0edaa1b0-51cc-4575-9adb-e13d4b6fdd80`. It has none of #170, which reached iPhones in build 89 instead.
+- **TestFlight**: build **3.2 (89)**, 22 Dec 2026, from `main` at `65b9c63`: EAS build `810cf33c-8fcd-4cfe-9af8-b8287784715c`, Unity framework `unity-460e586b1e49`, uploaded with `scripts/asc/upload.py` (App Store Connect build `fac71e51-6640-478c-ac1b-d4a9cc90f264`). In beta testing for the internal groups and for the external group **Testers** (`0e7ad5b5-799e-460f-91c5-80a577d51eaa`), whose public link is the one Get Runway 35 opens.
+  - `scripts/asc/testflight.py` on `main` still names the old External group, which is gone; PR #177 corrects it, and its version sent build 89.
+  - `scripts/unity/check.mjs` on `main` still pins `unity-1ea27fd6f0c2` for builds sent without the framework: run `npm run unity:fetch` first, as CLAUDE.md says, or the build gets the older scenery or stops.
 
 ---
 
-## 6. Verification status of #170 with `main` at `a5328ff`
+## 6. Verification status of `main` at `65b9c63`
 
 | Check | Result |
 |---|---|
@@ -160,7 +164,7 @@ PR #168's own caveats: some panel pages and switches are illustrative only. Perf
 Judgement calls; none of them breaks the build.
 
 1. **A user decision was reverted without a record.** #169 removed the native replay controls (the user's choice of 18 Dec 2026) as part of "restore build 82". The user had them restored on 21 Dec 2026 (#170). The library of #166 came back the same day.
-2. **Production runs unmerged server code** until #170 is merged: the replay's stored `aircraft`. A deploy from `main` alone would drop it. After the merge, deploy the Worker from `main` once for the taxiing traffic's clock.
+2. ~~Production runs unmerged server code.~~ Closed on 22 Dec 2026: #170 merged, the Worker deployed from `main`.
 3. **Bundle size.** New 3D data is inlined into JS: `outside/three/a320.data.ts` 4.3 MB, `cockpit/a350.data.json` 3.1 MB, `a350.data.ts` 1.4 MB. On top of that, `a321.data.ts` (0.5 MB) is dead. This affects OTA update size, web load and DOM-component start-up.
 4. **The A350 opens in 3D**, a web-view cockpit and the heaviest view in the app, in every kind of flight.
 5. **CLAUDE.md conventions not followed in #169** (documented rules):
@@ -180,7 +184,7 @@ Update these the next time CLAUDE.md is touched, or ask the user first if a feat
 | The aircraft choice is A321 or A350, a compact switch on Home's greeting, A321 by default | A320 or A350, a rotating carousel above Home's sheet, A320 by default. |
 | The 3D cockpit draws `interior.ts`'s cabin | The A350's own deck (`a350.ts`), at stations, with live glass. It opens in 3D; the A320 has no 3D cockpit. |
 | Onboarding: "Can you grease an A320?", Fly; "How to land" card before the first countdown | "Your first landing", Start landing; the `LandingCoach` lesson (`lesson.ts`) on the first unranked training landing. |
-| (nothing about) the replay library, crews' replay sharing (#166) | On `main` after #170: Save in the ••• menu, Profile → Replays (section 4). |
+| (nothing about) the replay library, crews' replay sharing (#166) | On `main` since #170: Save in the ••• menu, Profile → Replays (section 4). |
 
 ---
 
