@@ -13,6 +13,10 @@ import { Platform } from "react-native";
 import { requireOptionalNativeModule } from "expo";
 import type { ExpoSpeechRecognitionModule } from "expo-speech-recognition";
 
+// A live interview's audio: the fleet manager's voice (voicePlayer.ts, the
+// same settings) and the microphone in turn, over the speaker or a headset.
+export const LIVE_SESSION = { category: "playAndRecord", categoryOptions: ["defaultToSpeaker", "allowBluetooth"], mode: "default" } as const;
+
 export type SpeechModule = typeof ExpoSpeechRecognitionModule;
 
 export const speech: SpeechModule | null = Platform.OS === "ios" ? requireOptionalNativeModule<SpeechModule>("ExpoSpeechRecognition") : null;

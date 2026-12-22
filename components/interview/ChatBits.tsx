@@ -83,11 +83,12 @@ export function VoiceButton({ state, onPress }: { state: VoiceState; onPress: ()
   );
 }
 
-export function CandidateBubble({ text }: { text: string }) {
+// `silent`: a question let pass in a live interview, said as such.
+export function CandidateBubble({ text, silent }: { text: string; silent?: boolean }) {
   return (
     <View style={styles.right} accessible accessibilityLabel={`You: ${text}`}>
-      <View style={[styles.bubble, styles.mine]}>
-        <Text style={styles.myText} selectable>
+      <View style={[styles.bubble, styles.mine, silent && styles.silent]}>
+        <Text style={[styles.myText, silent && styles.silentText]} selectable={!silent}>
           {text}
         </Text>
       </View>
@@ -279,6 +280,14 @@ const styles = StyleSheet.create({
   mine: {
     backgroundColor: INK.button,
     borderBottomRightRadius: 6,
+  },
+  silent: {
+    backgroundColor: INK.bg,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: INK.edge,
+  },
+  silentText: {
+    color: INK.text2,
   },
   theirText: {
     color: INK.text,

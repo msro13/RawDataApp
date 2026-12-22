@@ -2,13 +2,15 @@
 // microphone listens, on the device (speech.ts), and the words go into the
 // field as they are said, after what was typed (dictation.ts). Stopped by a
 // tap, by sending, by the screen closing or the app leaving the front.
+// A live interview (22 Dec 2026, useLive.ts) listens through it too: `live`
+// is told what the microphone does, and shares the voice's audio.
 // `demo` (the scripted interview of a development build) types a scripted
 // answer instead, for the web's preview.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Animated, AppState } from "react-native";
 
 import { dictationProblem, hear, INTERVIEW_WORDS, levelOf, NOTHING_HEARD, spoken, withSpoken, type Heard } from "./dictation";
-import { speech } from "./speech";
+import { LIVE_SESSION, speech } from "./speech";
 
 export type DictationPhase = "off" | "starting" | "listening" | "stopping";
 export type Dictation = {
@@ -25,6 +27,16 @@ export type Dictation = {
   // Stops at once (the words so far stay in the field).
   cancel: () => void;
   dismissProblem: () => void;
+  // Asks for the microphone and speech recognition ahead of listening: why
+  // not, or null.
+  allow: () => Promise<string | null>;
+};
+export type LiveEvents = {
+  onListening: () => void;
+  onLevel: (v: number) => void;
+  // It stopped by itself, not by finish or cancel; and why, if something is
+  // wrong.
+  onStopped: (problem: string | null) => void;
 };
 
 // The longest wait for the last words after a stop.
@@ -32,7 +44,14 @@ const FINISH_TIMEOUT_MS = 2000;
 const DEMO_ANSWER =
   "I joined the airline six years ago as a second officer on the A320, and I have been a first officer on the A350 for the last three. What I would bring to the left seat is a calm way of sharing the workload.";
 
-export function useDictation(onText: (text: string) => void, demo = false): Dictation {
+async function permitted(): Promise<string | null> {
+  if (!speech) return dictationProblem("service-not-allowed");
+  let allowed = await speech.getPermissionsAsync();
+  if (!allowed.granted && allowed.canAskAgain) allowed = await speech.requestPermissionsAsync();
+  return allowed.granted ? null : dictationProblem("not-allowed");
+}
+
+export function useDictation(onText: (text: string) => void, demo = false, live?: LiveEvents): Dictation {
   const available = demo || speech !== null;
   const [phase, setPhase] = useState<DictationPhase>("off");
   const [problem, setProblem] = useState<string | null>(null);
@@ -44,14 +63,17 @@ export function useDictation(onText: (text: string) => void, demo = false): Dict
   const text = useRef("");
   const waiting = useRef<((t: string | null) => void)[]>([]);
   const textOut = useRef(onText);
+  const liveOut = useRef(live);
   const demoTimer = useRef<ReturnType<typeof setInterval> | null>(null);
   useEffect(() => {
     textOut.current = onText;
-  }, [onText]);
+    liveOut.current = live;
+  }, [onText, live]);
 
   const go = useCallback((p: DictationPhase) => {
     phaseRef.current = p;
     setPhase(p);
+    if (p === "listening") liveOut.current?.onListening();
   }, []);
 
   // Listening has ended, however: the field's last words to whoever waits.
@@ -67,6 +89,17 @@ export function useDictation(onText: (text: string) => void, demo = false): Dict
     resolve.forEach((r) => r(result));
   }, [go, level]);
 
+  // Listening has ended by itself, or never began.
+  const stopped = useCallback(
+    (why: string | null) => {
+      const unasked = phaseRef.current === "starting" || phaseRef.current === "listening";
+      if (why) setProblem(why);
+      ended();
+      if (unasked) liveOut.current?.onStopped(why);
+    },
+    [ended]
+  );
+
   const heardWords = useCallback((transcript: string, isFinal: boolean) => {
     heard.current = hear(heard.current, transcript, isFinal);
     text.current = withSpoken(before.current, spoken(heard.current));
@@ -80,15 +113,22 @@ export function useDictation(onText: (text: string) => void, demo = false): Dict
         if (phaseRef.current === "starting") go("listening");
       }),
       speech.addListener("result", (e) => heardWords(e.results[0]?.transcript ?? "", e.isFinal)),
-      speech.addListener("volumechange", (e) => level.setValue(levelOf(e.value))),
-      speech.addListener("error", (e) => {
-        setProblem(dictationProblem(e.error));
-        ended();
+      speech.addListener("volumechange", (e) => {
+        level.setValue(levelOf(e.value));
+        liveOut.current?.onLevel(levelOf(e.value));
       }),
-      speech.addListener("end", () => ended()),
+      // An abort is ours (cancel): its "aborted" and "end" come later, and
+      // may find the microphone opening again, which they must not close.
+      // A start that fails says so with an error first.
+      speech.addListener("error", (e) => {
+        if (e.error !== "aborted") stopped(dictationProblem(e.error));
+      }),
+      speech.addListener("end", () => {
+        if (phaseRef.current !== "starting") stopped(null);
+      }),
     ];
     return () => subs.forEach((s) => s.remove());
-  }, [go, heardWords, ended, level]);
+  }, [go, heardWords, stopped, level]);
 
   const start = useCallback(
     (field: string) => {
@@ -106,7 +146,11 @@ export function useDictation(onText: (text: string) => void, demo = false): Dict
           n += 1;
           level.setValue(0.3 + 0.7 * Math.abs(Math.sin(n * 1.7)));
           heardWords(words.slice(0, n).join(" "), false);
-          if (n >= words.length) {
+          // Live, the silence after the last word ends the answer.
+          if (n >= words.length && liveOut.current) {
+            level.setValue(0);
+            if (demoTimer.current) clearInterval(demoTimer.current);
+          } else if (n >= words.length) {
             heardWords(DEMO_ANSWER, true);
             ended();
           }
@@ -116,14 +160,9 @@ export function useDictation(onText: (text: string) => void, demo = false): Dict
       const s = speech;
       void (async () => {
         try {
-          let allowed = await s.getPermissionsAsync();
-          if (!allowed.granted && allowed.canAskAgain) allowed = await s.requestPermissionsAsync();
+          const refused = await permitted();
           if (phaseRef.current !== "starting") return;
-          if (!allowed.granted) {
-            setProblem(dictationProblem("not-allowed"));
-            go("off");
-            return;
-          }
+          if (refused) return stopped(refused);
           s.start({
             lang: "en-US",
             interimResults: true,
@@ -134,14 +173,14 @@ export function useDictation(onText: (text: string) => void, demo = false): Dict
             iosTaskHint: "dictation",
             contextualStrings: INTERVIEW_WORDS,
             volumeChangeEventOptions: { enabled: true, intervalMillis: 100 },
+            ...(liveOut.current ? { iosCategory: { ...LIVE_SESSION, categoryOptions: [...LIVE_SESSION.categoryOptions] } } : {}),
           });
         } catch {
-          setProblem(dictationProblem("unknown"));
-          go("off");
+          stopped(dictationProblem("unknown"));
         }
       })();
     },
-    [available, demo, go, heardWords, ended, level]
+    [available, demo, go, heardWords, ended, stopped, level]
   );
 
   const finish = useCallback((): Promise<string | null> => {
@@ -184,5 +223,7 @@ export function useDictation(onText: (text: string) => void, demo = false): Dict
     };
   }, [cancel]);
 
-  return { available, phase, level, problem, start, finish, cancel, dismissProblem: useCallback(() => setProblem(null), []) };
+  const allow = useCallback(() => (demo ? Promise.resolve(null) : permitted().catch(() => dictationProblem("unknown"))), [demo]);
+
+  return { available, phase, level, problem, start, finish, cancel, dismissProblem: useCallback(() => setProblem(null), []), allow };
 }

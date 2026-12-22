@@ -5,22 +5,18 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useAccount } from "@/components/account/useAccount";
 import { INK, SPACING } from "@/components/flightgame/theme";
-import { askTurn, InterviewError } from "@/components/interview/api";
+import { askTurn, FINAL_ERRORS, InterviewError } from "@/components/interview/api";
 import { InterviewerAvatar } from "@/components/interview/ChatBits";
 import Composer from "@/components/interview/Composer";
 import Conversation from "@/components/interview/Conversation";
 import { interviewById, saveInterview } from "@/components/interview/historyStore";
-import { answerProblem, canSpeak, currentQuestion, INTERVIEWER, MAX_ANSWER, nextStep, type InterviewEntry } from "@/components/interview/interview";
+import { answerProblem, canSpeak, INTERVIEWER, MAX_ANSWER, nextStep, questionLine, type InterviewEntry } from "@/components/interview/interview";
 import { Footer, InkScreen, PillButton, RoundButton, TextLink } from "@/components/ui/Ink";
 import KeyboardScreen from "@/components/interview/KeyboardScreen";
 import { useDictation } from "@/components/interview/useDictation";
 import { useVoice, type Voice } from "@/components/interview/useVoice";
 import { useHydrated } from "@/components/ui/useHydrated";
 
-// Where trying again cannot help: the day's turns spent, the server without
-// its key, the sign-in refused, the pilot's permission withdrawn (consent.ts:
-// the consent screen asks again).
-const FINAL = new Set(["daily_limit", "not_configured", "no_session", "invalid_session", "no_consent"]);
 // Shown under the field once the answer comes near the limit.
 const COUNT_FROM = MAX_ANSWER - 300;
 // Shown once the day's turns run low.
@@ -31,7 +27,8 @@ const FEW_LEFT = 10;
 // pilot's answers as a chat, the coach's feedback on each answer, the
 // verdict at the end. Each turn is saved as it
 // comes, so the pilot can leave and carry on later; a turn that failed is
-// tried again from here (or the answer taken back to change it).
+// tried again from here (or the answer taken back to change it). The spoken
+// one is app/interview/live.tsx; one begun there can be carried on here.
 export default function InterviewChat() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -147,9 +144,7 @@ export default function InterviewChat() {
     setError(null);
   };
 
-  const n = currentQuestion(entry);
-  const subtitle =
-    step === "over" ? "Interview over" : n > 0 ? `Question ${Math.min(n, entry.questions)} of ${entry.questions} · ${entry.setup.aircraft}` : "Joining the room";
+  const subtitle = step === "over" ? "Interview over" : entry.turns.length > 0 ? `${questionLine(entry)} · ${entry.setup.aircraft}` : questionLine(entry);
   const answerPending = entry.turns[entry.turns.length - 1]?.role === "candidate";
 
   return (
@@ -200,7 +195,7 @@ export default function InterviewChat() {
             <View style={styles.error} accessibilityLiveRegion="polite">
               <Text style={styles.errorText}>{error.message}</Text>
               <View style={styles.errorButtons}>
-                {!FINAL.has(error.code) ? <TextLink title="Try again" tint={INK.text} onPress={() => void ask(entry)} /> : null}
+                {!FINAL_ERRORS.has(error.code) ? <TextLink title="Try again" tint={INK.text} onPress={() => void ask(entry)} /> : null}
                 {error.code === "no_consent" ? (
                   <TextLink title="Review and agree" tint={INK.text} onPress={() => router.replace({ pathname: "/interview/consent", params: { id: entry.id } })} />
                 ) : null}

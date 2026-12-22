@@ -22,7 +22,7 @@ This file is the shared hand-off between Claude Code and Codex. Read it before s
 | 3D cockpit | `components/flightgame/cockpit` | See [section 3](#3-the-3d-cockpit-a320-and-a350). |
 | Home, tabs (Home, Train, Ranking, Profile), onboarding | `app/(tabs)`, `components/home`, `components/tester` | Home now has a rotating aircraft carousel (#169). |
 | Ranking, Daily board, community and crews, accounts | `server/` (Cloudflare Worker `raw-data-api`, D1), `components/ranking`, `components/community`, `components/account` | Clerk sign-in, iOS only. |
-| Command upgrade interview | `server/interview`, `components/interview`, `app/interview` | Claude Sonnet via the Worker; ElevenLabs voice; consent required. |
+| Command upgrade interview | `server/interview`, `components/interview`, `app/interview` | Claude Sonnet via the Worker; ElevenLabs voice; consent required. Written, or live since 22 Dec 2026: spoken both ways against the clock, the coaching at the end (`live.ts`, `app/interview/live.tsx`; the Worker's `/api/interview/coach` must be deployed before an app that has it). |
 | Task Sharing / Procedures, A320 Systems Quiz, memory-item flashcards | `data/`, `components/tasksharing`, `components/systemsquiz`, `components/flashcards` | |
 
 ---
@@ -52,6 +52,7 @@ Agents alternate on this repo. Branches are `claude/*` (Claude Code) and `codex/
 | #182 | 21 Dec | `claude/stoic-clarke-cmd5jp` | Get Runway 35 opens the TestFlight public link. |
 | #170 | 22 Dec | `claude/happy-heisenberg-wfavs3` | The native replay controls and the saved replay library back (section 4), with #179's zoom and runway camera. |
 | #177 | 22 Dec | `claude/vigilant-bell-vnekgo` | The TestFlight script names the Testers group. |
+| #183 | 22 Dec | `claude/trusting-meitner-qucsys` | The live command interview, voice to voice, with the coaching at the end; the Worker's `/api/interview/coach`. |
 
 ### What #169 changed
 
