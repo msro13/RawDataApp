@@ -3,8 +3,11 @@
 # - scripts/sound/recordings/a320_cfm_hum.wav (7 Dec 2026, the user's third
 #   recording, 15 s, the CFM's low hum, almost all of it under 150 Hz): the
 #   loop the game plays, used as it is, its end crossfaded into its start
-#   ("whole", the default). Quiet on a phone's own speaker, by the user's
-#   choice; headphones play it fully.
+#   ("whole", the default). Since 15 Dec 2026 (the user: on the phone's
+#   speaker it sounded like wind) it carries its own overtones, made by
+#   speaker(): a phone's speaker plays little under 200-300 Hz, where all of
+#   the hum is, and the ear hears the overtones of its 143 Hz tone as that
+#   tone (the missing fundamental). Headphones still play the hum itself.
 # - scripts/sound/recordings/a320_engine_cabin.m4a (20 Nov 2026, the second,
 #   5 s, the engines' low rumble): the loop until 7 Dec, made the same way.
 # - scripts/sound/recordings/a320_engine.m4a (the first, 1.6 s at approach
@@ -74,6 +77,30 @@ def whole(src):
     return out
 
 
+# The hum's overtones for a phone's speaker: its 60-220 Hz band (the 143 Hz
+# tone and its neighbours) bent by a soft clip and a rectifier, which give
+# its odd and even harmonics, kept between about 230 Hz and 1.6 kHz, and
+# mixed under the hum so that their band holds SPEAKER_SHARE of the power.
+# The filters work on the whole loop at once (FFT, circular), so the loop
+# still runs on from its end into its start.
+SPEAKER_SHARE = 0.35
+
+
+def band_pass(x, lo, hi, slope=2.0):
+    f = np.fft.rfftfreq(len(x), 1 / SR)
+    g = 1 / np.sqrt(1 + (lo / np.maximum(f, 1e-6)) ** (2 * slope)) / np.sqrt(1 + (f / hi) ** (2 * slope))
+    return np.fft.irfft(np.fft.rfft(x) * g, len(x))
+
+
+def speaker(x):
+    b = band_pass(x, 60, 220, 3)
+    b = b / np.sqrt(np.mean(b**2))
+    bent = np.tanh(1.5 * b) + 0.6 * (np.abs(b) - np.mean(np.abs(b)))
+    over = band_pass(bent, 230, 1600, 4)
+    p_hum, p_over = np.mean(x**2), np.mean(over**2)
+    return x + over * np.sqrt(SPEAKER_SHARE / (1 - SPEAKER_SHARE) * p_hum / p_over)
+
+
 def level(x, rms_db=-20.0, peak_db=-1.0):
     rms = np.sqrt(np.mean(x**2))
     return x * min(10 ** (rms_db / 20) / rms, 10 ** (peak_db / 20) / np.abs(x).max())
@@ -89,7 +116,7 @@ def write(path, x):
 
 def main():
     mode = sys.argv[4] if len(sys.argv) > 4 else "whole"
-    x = level((weave if mode == "weave" else whole)(decode(sys.argv[2])))
+    x = level(speaker((weave if mode == "weave" else whole)(decode(sys.argv[2]))))
     write(f"{sys.argv[3]}/engine.wav", x)
     print(f"engine.wav {len(x) / SR:.2f} s")
 
