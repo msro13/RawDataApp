@@ -28,7 +28,7 @@ Anthropic, ElevenLabs, Expo) keep.
 | Contact Info → **Email Address** | Sign in with Apple or Google: Clerk and our `accounts` table keep it (may be Apple's relay address) | App Functionality | Yes | No |
 | Contact Info → **Name** | First and last name that Apple or Google share at sign-in, on Clerk and in `accounts` | App Functionality | Yes | No |
 | User Content → **Photos or Videos** | The profile photo, kept on the Clerk account when signed in | App Functionality | Yes | No |
-| User Content → **Gameplay Content** | Challenge and Daily bests, weekly and crew entries, winner badges and shared scenarios saved to crew boards | App Functionality | Yes | No |
+| User Content → **Gameplay Content** | Challenge and Daily bests, weekly and crew entries, winner badges, shared scenarios saved to crew boards, and the replays a signed-in pilot chooses to save (`replays`) | App Functionality | Yes | No |
 | User Content → **Other User Content** | Crew names and membership, plus interview answers sent to Anthropic with our account ID | App Functionality | Yes | No |
 | Identifiers → **User ID** | Our account ID, Clerk's user ID, and the username shown on the rankings | App Functionality | Yes | No |
 | Identifiers → **Device ID** | The iPhone's identifierForVendor, linked to the account at sign-in; also expo-updates' installation ID, which Expo says to declare | App Functionality, Analytics | Yes | No |
@@ -36,7 +36,7 @@ Anthropic, ElevenLabs, Expo) keep.
 | Usage Data → **Product Interaction** (the same type, one more purpose) | Daily totals of challenges sent, opened, flown and answered (`invite_counts`, 21 Dec 2026): a day, a step and a number, no account, device or address | Analytics | No | No |
 | Diagnostics → **Crash Data** | expo-updates sends Expo the failed update's ID and launch error | App Functionality | No | No |
 
-The 3.2 release also adds user-directed links, image and video export, a local personal best replay and an optional device reminder. Friendly challenge links include the flight setup and result in the URL, and since 21 Dec 2026 the pilot’s username unless they turn it off on the sharing sheet. Recipients and the web host can read those values. The app does not upload replay files to its server.
+The 3.2 release also adds user-directed links, image and video export, a local personal best replay and an optional device reminder. Friendly challenge links include the flight setup and result in the URL, and since 21 Dec 2026 the pilot’s username unless they turn it off on the sharing sheet. Recipients and the web host can read those values. A replay goes to our server only when a signed-in pilot saves it (the flight path, the aircraft’s movements, the aircraft shown, weather, score, time and any playable challenge; private until they share it, deleted by them or with the account); signed out it stays on the device. The personal best is never uploaded, and neither are images or clips.
 
 Notes on the choices:
 

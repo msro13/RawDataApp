@@ -142,6 +142,22 @@ describe("the pilot's look round the replay", () => {
   });
 });
 
+describe("the replay's framing by aircraft", () => {
+  // Replay3D passes each exterior's scale (A320 0.92, A350 1.55): the
+  // bigger aircraft is filmed from further off, through the same lens.
+  it("stands further off for a larger aircraft", () => {
+    const a320 = shotAt(frame(0.3), 0.46, -6, 0.92);
+    const a350 = shotAt(frame(0.3), 0.46, -6, 1.55);
+    const ground = (s: { along: number; right: number }) => Math.hypot(s.along, s.right);
+    assert.ok(ground(a350) > 1.6 * ground(a320), `${ground(a350)} m against ${ground(a320)} m`);
+    assert.equal(a350.vFovDeg, a320.vFovDeg);
+  });
+
+  it("is the shot it was at scale 1", () => {
+    assert.deepEqual(shotAt(frame(0.3), 0.46, -6, 1), shotAt(frame(0.3), 0.46, -6));
+  });
+});
+
 describe("replay gestures", () => {
   const finger = (pointerId: number, clientX: number, clientY = 0) => ({ pointerId, clientX, clientY });
 

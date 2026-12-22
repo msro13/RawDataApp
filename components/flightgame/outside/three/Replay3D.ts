@@ -229,7 +229,7 @@ export class Replay3D {
     const fixed = camera === "runway";
     const s = fixed
       ? runwayShot(f, this.aspect, this.model.scale)
-      : orbit(shotAt(f, this.aspect, startOf(this.track)), look);
+      : orbit(shotAt(f, this.aspect, startOf(this.track), this.model.scale), look);
     const c = GAME_ILS.runwayCourseRad;
     this.at.set(o.position.x - this.model.middle * Math.sin(c), s.lookUp, o.position.z + this.model.middle * Math.cos(c));
     const origin = fixed ? this.touchdown : this.at;
