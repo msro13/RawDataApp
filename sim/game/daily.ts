@@ -1,6 +1,6 @@
 // The Daily Challenge (13 Dec 2026, the plan's "Fun and progression" row,
 // Phase 2): one landing a day, the same for every pilot, the Challenge's
-// 400 ft start in a wind and a cloud base drawn from the UTC date. Its
+// 340 ft start in a wind and a cloud base drawn from the UTC date. Its
 // ranges are here, inside what the setup offers (components/flightgame/
 // setup/weather.ts: wind to 40 kt and gusts to 20 more, the tailwind to
 // 10 kt; the sim stays on its own, without the app's data). Pure: tested

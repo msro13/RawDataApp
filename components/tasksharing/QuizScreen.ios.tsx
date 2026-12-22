@@ -9,12 +9,13 @@
 // procedures), in the system's action sheets; either way it leaves the
 // quiz's score (flags.ts; decided 20 Nov 2026, the user).
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActionSheetIOS, Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActionSheetIOS, Alert, ScrollView, StyleSheet, Text, View } from "react-native";
 import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
 import { SymbolView } from "expo-symbols";
 
 import { InkButton, InkPanel, backdrop, usePalette } from "@/components/ios/Glass";
+import { NativeButton } from "@/components/ios/NativeButton";
 import type { CrewRole, RoleLabeling } from "@/data/tasksharing";
 
 import { pickQuiz } from "./deck";
@@ -282,16 +283,16 @@ export default function QuizScreen({ phaseId }: { phaseId?: string }) {
                 <Text style={[styles.reviewText, { color: p.text }]}>Missed before</Text>
               </View>
             )}
-            <Pressable
-              onPress={onFlag}
+            <NativeButton
+              round
+              symbol={flag ? "flag.fill" : "flag"}
+              symbolSize={17}
+              color={flag ? p.yellow : p.text}
               disabled={flag !== null}
-              hitSlop={10}
-              accessibilityRole="button"
-              accessibilityLabel={flag ? "Flagged" : "Flag this question: possibly incorrect, or different in my airline"}
-              style={({ pressed }) => [styles.flagButton, { backgroundColor: p.fill }, pressed && styles.flagPressed]}
-            >
-              <SymbolView name={flag ? "flag.fill" : "flag"} size={18} tintColor={flag ? p.yellow : p.text} weight="semibold" />
-            </Pressable>
+              label={flag ? "Flagged" : "Flag this question: possibly incorrect, or different in my airline"}
+              onPress={onFlag}
+              style={styles.flagButton}
+            />
           </View>
         </View>
         <Text style={[styles.action, { color: p.text }]}>{currentItem.action}</Text>
@@ -340,6 +341,10 @@ export default function QuizScreen({ phaseId }: { phaseId?: string }) {
 }
 
 const styles = StyleSheet.create({
+  flagButton: {
+    width: 40,
+    height: 40,
+  },
   content: {
     width: "100%",
     maxWidth: 680,
@@ -398,16 +403,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-  },
-  flagButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  flagPressed: {
-    opacity: 0.6,
   },
   phase: {
     flexShrink: 1,

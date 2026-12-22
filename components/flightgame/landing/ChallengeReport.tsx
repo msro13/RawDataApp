@@ -12,7 +12,7 @@
 // (CloseButton; 13 Dec 2026, the user), Replay at the foot in Exit's
 // former place. The approaches' and the drills' reports keep ReportCard.
 import React, { useEffect, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
+import { ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
 import Animated, { FadeIn, FadeInDown, ZoomIn } from "react-native-reanimated";
 import { MaterialIcons } from "@expo/vector-icons";
 
@@ -20,6 +20,7 @@ import { starsOf, touchdownWord } from "@/components/flightgame/feel";
 import { reportFeel } from "@/components/flightgame/haptics";
 import { HOME, INK, LIGHT, SPACING } from "@/components/flightgame/theme";
 import Confetti from "@/components/ui/Celebration";
+import { TextLink } from "@/components/ui/Ink";
 import { gradient } from "@/components/ui/gradient";
 import { FEEL } from "@/data/feel";
 import type { LandingReport, Touchdown } from "@/sim/game/landing";
@@ -145,24 +146,21 @@ export default function ChallengeReport({
 
           {footnote ? (
             onFootnote ? (
-              <Pressable onPress={onFootnote} hitSlop={8} accessibilityRole="button">
-                {({ pressed }) => <Text style={[styles.footnote, styles.footnoteLink, pressed && styles.pressed]}>{footnote}</Text>}
-              </Pressable>
+              <TextLink strong tint={HOME.accent} text="subheadline" title={footnote} onPress={onFootnote} style={styles.footnoteLink} />
             ) : (
               <Text style={styles.footnote}>{footnote}</Text>
             )
           ) : null}
 
-          <Pressable
+          <TextLink
+            strong
+            text="subheadline"
+            title="Details"
+            accessibilityLabel={details ? "Hide the details" : "Show the details"}
+            icon={details ? "expand-less" : "expand-more"}
             onPress={() => setDetails((d) => !d)}
-            accessibilityRole="button"
-            accessibilityState={{ expanded: details }}
-            hitSlop={8}
-            style={({ pressed }) => [styles.detailsRow, pressed && styles.pressed]}
-          >
-            <Text style={styles.detailsText}>Details</Text>
-            <MaterialIcons name={details ? "expand-less" : "expand-more"} size={22} color={INK.text2} />
-          </Pressable>
+            style={styles.detailsRow}
+          />
           {details && <ReportItems items={report.items} />}
         </ScrollView>
         {replayTip && (
@@ -182,6 +180,12 @@ export default function ChallengeReport({
 }
 
 const styles = StyleSheet.create({
+  footnoteLink: {
+    marginTop: SPACING.xs,
+  },
+  detailsRow: {
+    marginTop: SPACING.xs,
+  },
   fill: {
     position: "absolute",
     left: 0,
@@ -318,24 +322,5 @@ const styles = StyleSheet.create({
     fontSize: 15,
     marginTop: SPACING.md,
     textAlign: "center",
-  },
-  footnoteLink: {
-    color: HOME.accent,
-    fontWeight: "600",
-  },
-  pressed: {
-    opacity: 0.6,
-  },
-  detailsRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 2,
-    marginTop: SPACING.md,
-    paddingVertical: 4,
-  },
-  detailsText: {
-    color: HOME.text2,
-    fontSize: 15,
-    fontWeight: "600",
   },
 });

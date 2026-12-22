@@ -1,8 +1,9 @@
 // The iOS screens' surfaces (*.ios.tsx). On the app's black pages, solid
 // dark ones (INK; 11 Dec 2026): InkPanel and InkButton, with the palette of
 // those pages (usePalette). Over a picture (the game's windshield, the tab
-// bar), Liquid Glass panels and buttons (iOS 26 and later; a material blur
-// before): Glass and GlassButton. After
+// bar), Liquid Glass panels (iOS 26 and later; a material blur before):
+// Glass. The buttons are SwiftUI's (NativeButton.tsx); InkButton is a whole
+// card that is pressed. After
 // Expo's guidance for expo-glass-effect: glass only where both the system
 // and the API have it; a solid surface with Reduce Transparency on; the
 // glass shapes itself by its radius and is never clipped from outside
@@ -180,7 +181,7 @@ export function InkPanel({ style, tint, radius = INK.cardRadius, clip, children 
 }
 type InkPanelProps = Pick<GlassProps, "style" | "tint" | "radius" | "clip" | "children">;
 
-type ButtonProps = GlassProps & {
+type PressProps = {
   onPress: () => void;
   disabled?: boolean;
   containerStyle?: StyleProp<ViewStyle>; // layout of the button in its parent
@@ -195,19 +196,7 @@ export function useHover() {
   return [hovered, { onPointerEnter: () => setHovered(true), onPointerLeave: () => setHovered(false) }] as const;
 }
 
-type PressProps = Pick<ButtonProps, "onPress" | "disabled" | "containerStyle" | "accessibilityLabel" | "hitSlop">;
-
-export function GlassButton({ onPress, disabled, containerStyle, accessibilityLabel, hitSlop, ...glass }: ButtonProps) {
-  // Liquid Glass answers the touch itself; the blur gets a press scale.
-  return (
-    <PressSurface {...{ onPress, disabled, containerStyle, accessibilityLabel, hitSlop }} pressStyle={LIQUID ? undefined : styles.pressScale}>
-      <Glass interactive {...glass} />
-    </PressSurface>
-  );
-}
-
-// A solid dark button on a black page or a card (a round one, a small pill);
-// `tint` fills it: white for the main one, black on it.
+// A solid card pressed as a whole (a tile, a quiz answer); `tint` fills it.
 export function InkButton({ onPress, disabled, containerStyle, accessibilityLabel, hitSlop, tint, ...panel }: PressProps & Omit<InkPanelProps, "clip">) {
   return (
     <PressSurface {...{ onPress, disabled, containerStyle, accessibilityLabel, hitSlop }} pressStyle={styles.pressDim}>
@@ -274,8 +263,5 @@ const styles = StyleSheet.create({
   },
   pressDim: {
     opacity: 0.7,
-  },
-  pressScale: {
-    transform: [{ scale: 0.97 }],
   },
 });

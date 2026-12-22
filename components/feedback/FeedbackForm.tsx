@@ -5,17 +5,18 @@
 // incorrect (components/tasksharing/flags.ts) are listed above Send and go
 // with it, then are cleared; with some waiting, Send needs no answers.
 import React, { useState } from "react";
-import { Linking, Platform, Pressable, Share, StyleSheet, Switch, Text, TextInput, View } from "react-native";
+import { Linking, Platform, Share, StyleSheet, Text, TextInput, View } from "react-native";
 import Constants from "expo-constants";
 import { MaterialIcons } from "@expo/vector-icons";
 
-import { HOME, INK, SPACING } from "@/components/flightgame/theme";
+import { HOME, SPACING } from "@/components/flightgame/theme";
 import { createStore } from "@/components/storage/store";
 import { flagsStore } from "@/components/tasksharing/stores";
 import { Card, FieldLabel, SectionLabel } from "@/components/tester/Cards";
 import { seatLine } from "@/components/tester/profile";
 import { useTesterProfile } from "@/components/tester/store";
-import { PillButton, TextLink } from "@/components/ui/Ink";
+import { Chip, PillButton, RoundButton, TextLink } from "@/components/ui/Ink";
+import Toggle from "@/components/ui/Toggle";
 
 import {
   AREAS,
@@ -35,9 +36,6 @@ import {
 } from "./questions";
 
 const sentStore = createStore<SentFeedback[]>("feedback-sent.json", parseSent, [], serializeSent);
-
-// The web's switch has a teal thumb of its own.
-const WEB_THUMB = Platform.OS === "web" ? { activeThumbColor: HOME.text, thumbColor: HOME.text } : null;
 
 export default function FeedbackForm() {
   const profile = useTesterProfile();
@@ -98,16 +96,16 @@ export default function FeedbackForm() {
       <Card style={styles.pad}>
         <View style={styles.stars} accessibilityRole="radiogroup" accessibilityLabel="How useful, 1 to 5">
           {[1, 2, 3, 4, 5].map((n) => (
-            <Pressable
+            <RoundButton
               key={n}
+              bare
+              icon={f.rating !== null && n <= f.rating ? "star" : "star-border"}
+              label={`${n} of 5${f.rating === n ? ", chosen" : ""}`}
               onPress={() => set({ rating: f.rating === n ? null : n })}
-              hitSlop={6}
-              accessibilityRole="radio"
-              accessibilityLabel={`${n} of 5`}
-              accessibilityState={{ checked: f.rating === n }}
-            >
-              <MaterialIcons name={f.rating !== null && n <= f.rating ? "star" : "star-border"} size={40} color={f.rating === null || n <= f.rating ? HOME.sky : HOME.text3} />
-            </Pressable>
+              size={48}
+              iconSize={34}
+              tint={f.rating === null || n <= f.rating ? HOME.sky : HOME.text3}
+            />
           ))}
         </View>
       </Card>
@@ -168,15 +166,15 @@ export default function FeedbackForm() {
                   </Text>
                   {fl.note ? <Text style={styles.flagNote}>{`“${fl.note}”`}</Text> : null}
                 </View>
-                <Pressable
+                <RoundButton
+                  bare
+                  icon="close"
+                  label={`Remove the flag on ${fl.action}`}
                   onPress={() => flagsStore.set(flags.filter((x) => x.id !== fl.id))}
-                  hitSlop={10}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Remove the flag on ${fl.action}`}
-                  style={styles.flagRemove}
-                >
-                  <MaterialIcons name="close" size={18} color={HOME.text2} />
-                </Pressable>
+                  size={36}
+                  iconSize={16}
+                  tint={HOME.text2}
+                />
               </View>
             ))}
           </Card>
@@ -186,7 +184,7 @@ export default function FeedbackForm() {
 
       <Card style={[styles.pad, styles.contact]}>
         <Text style={styles.contactText}>You may write back to me about this</Text>
-        <Switch value={f.contact} onValueChange={(contact) => set({ contact })} trackColor={{ true: HOME.green }} {...WEB_THUMB} />
+        <Toggle value={f.contact} onChange={(contact) => set({ contact })} label="You may write back to me about this" />
       </Card>
 
       <PillButton title="Send feedback" onPress={send} disabled={!canSend} style={styles.send} />
@@ -198,21 +196,9 @@ export default function FeedbackForm() {
 function Chips({ options, selected, onToggle }: { options: Option[]; selected: string[]; onToggle: (id: string) => void }) {
   return (
     <View style={styles.chips}>
-      {options.map((o) => {
-        const on = selected.includes(o.id);
-        return (
-          <Pressable
-            key={o.id}
-            onPress={() => onToggle(o.id)}
-            accessibilityRole="checkbox"
-            accessibilityState={{ checked: on }}
-            style={({ pressed }) => [styles.chip, on && styles.chipOn, pressed && !on && styles.chipPressed]}
-          >
-            {on ? <MaterialIcons name="check" size={16} color={HOME.onAccent} /> : null}
-            <Text style={[styles.chipText, on && styles.chipTextOn]}>{o.label}</Text>
-          </Pressable>
-        );
-      })}
+      {options.map((o) => (
+        <Chip key={o.id} many title={o.label} on={selected.includes(o.id)} onPress={() => onToggle(o.id)} />
+      ))}
     </View>
   );
 }
@@ -238,30 +224,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     flexWrap: "wrap",
     gap: SPACING.sm,
-  },
-  chip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    minHeight: 40,
-    paddingHorizontal: SPACING.lg,
-    borderRadius: 20,
-    backgroundColor: HOME.field,
-  },
-  chipOn: {
-    backgroundColor: HOME.accent,
-  },
-  chipPressed: {
-    backgroundColor: INK.raisedPressed,
-  },
-  chipText: {
-    color: HOME.text,
-    fontSize: 16,
-    fontWeight: "500",
-  },
-  chipTextOn: {
-    color: HOME.onAccent,
-    fontWeight: "600",
   },
   text: {
     minHeight: 96,
@@ -307,12 +269,6 @@ const styles = StyleSheet.create({
     color: HOME.text2,
     fontSize: 15,
     fontStyle: "italic",
-  },
-  flagRemove: {
-    minWidth: 28,
-    minHeight: 28,
-    alignItems: "center",
-    justifyContent: "center",
   },
   contact: {
     flexDirection: "row",

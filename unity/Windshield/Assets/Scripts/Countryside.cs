@@ -118,7 +118,7 @@ public static partial class Landscape
             else CrownOf(b, new Vector2(x, z), r, h, c, kind == 2, (x * 0.37f + z * 0.11f) % 6.283f);
         }
 
-        // The mound.
+        // The viewing mound and flyover.
         var so = CountrysideData.Solid;
         for (int i = 0; i < so.Length; i += 10)
         {

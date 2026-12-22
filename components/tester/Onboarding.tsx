@@ -1,5 +1,5 @@
 import React from "react";
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { Image } from "expo-image";
@@ -8,7 +8,8 @@ import { useAccount } from "@/components/account/useAccount";
 import { landingHistoryStore } from "@/components/flightgame/landing/historyStore";
 import { HOME, SPACING } from "@/components/flightgame/theme";
 import { gradient } from "@/components/ui/gradient";
-import { PillButton } from "@/components/ui/Ink";
+import { PillButton, TextLink } from "@/components/ui/Ink";
+import { LANDING_START_RA_FT } from "@/sim/game/landing";
 
 import { setSignInOffer } from "./firstFlight";
 import { DEFAULT_USERNAME, newProfile, type TesterProfile } from "./profile";
@@ -36,21 +37,13 @@ export default function Onboarding({ onDone }: { onDone: (p: TesterProfile, fly:
       )}
       <View style={[styles.top, { marginTop: insets.top + SPACING.sm }]}>
         <Text style={styles.brand}>RUNWAY 35</Text>
-        <Pressable
-          onPress={() => finish(false)}
-          hitSlop={12}
-          accessibilityRole="button"
-          accessibilityHint="Goes straight to Home"
-          style={styles.skip}
-        >
-          {({ pressed }) => <Text style={[styles.skipText, pressed && styles.skipPressed]}>Skip</Text>}
-        </Pressable>
+        <TextLink title="Skip" accessibilityLabel="Skip, straight to Home" tint="#C2C2C8" text="callout" onPress={() => finish(false)} style={styles.skip} />
       </View>
       <View style={{ flexGrow: 1, minHeight: compact ? 16 : height * 0.38 }} />
       <Animated.View entering={FadeIn.duration(400)} style={[styles.body, { paddingBottom: Math.max(insets.bottom, 28) }]}>
         <Text accessibilityRole="header" style={[styles.title, { fontSize: width < 380 ? 34 : 40 }]}>Your first landing</Text>
         <Text style={styles.lead}>
-          You’re lined up at 400 feet. Keep the runway centred and follow the cues to touch down.
+          You’re lined up at {LANDING_START_RA_FT} feet. Keep the runway centred and follow the cues to touch down.
         </Text>
         <PillButton title="Start landing" onPress={() => finish(true)} style={{ marginTop: compact ? 24 : 44 }} />
       </Animated.View>
@@ -72,9 +65,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   brand: { color: HOME.text, fontSize: 14, fontWeight: "700", letterSpacing: 2.4 },
-  skip: { minWidth: 44, minHeight: 44, alignItems: "flex-end", justifyContent: "center" },
-  skipText: { color: "#C2C2C8", fontSize: 16 },
-  skipPressed: { opacity: 0.5 },
+  skip: { minWidth: 44, minHeight: 44, justifyContent: "flex-end" },
   body: { width: "100%", maxWidth: 520 },
   title: { color: HOME.text, fontWeight: "700", letterSpacing: -1.3 },
   lead: { marginTop: 14, color: "#BCBCC4", fontSize: 18, lineHeight: 26 },

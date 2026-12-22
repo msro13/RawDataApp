@@ -12,6 +12,7 @@ const RUNWAY_FT = GAME_ILS.thresholdElevation_m / 0.3048;
 
 export const poseOf = (v: PfdLive): OutsidePose => ({
   simSeconds: v.simSeconds,
+  taxiSeconds: v.taxiSeconds,
   iasKt: v.iasKt,
   northM: v.northM,
   eastM: v.eastM,
@@ -24,6 +25,7 @@ export const poseOf = (v: PfdLive): OutsidePose => ({
 
 export const samePose = (a: OutsidePose, b: OutsidePose) =>
   a.simSeconds === b.simSeconds &&
+  a.taxiSeconds === b.taxiSeconds &&
   a.iasKt === b.iasKt &&
   a.northM === b.northM &&
   a.eastM === b.eastM &&

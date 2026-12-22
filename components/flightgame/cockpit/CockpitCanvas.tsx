@@ -1,5 +1,5 @@
 "use dom";
-// The live 3D cockpit, from the captain's seat (18 Dec 2026, the user: "point
+// The live 3D cockpit, from the selected seat (18 Dec 2026, the user: "point
 // at whatever part of the cockpit he wants", one finger to look, two to
 // zoom). The flight goes on: the pose comes about 30 times a second with
 // the time it was read at and is played back by those times (poseTrack.ts),
@@ -11,9 +11,9 @@ import type { DOMProps } from "expo/dom";
 import { PerspectiveCamera } from "three";
 
 import { A350Glass, type GlassData } from "./A350Glass";
-import { projectGlass } from "./glassProjection";
+import { flightGlass, glassTransform, projectGlass } from "./glassProjection";
 import type { PfdLive } from "../pfd/liveData";
-import { stationFocal, stationLook, stations, views, type Station } from "./a350Layout";
+import { type FlightFrame, stationFocal, stationLook, stations, views, type Station } from "./a350Layout";
 import { PoseTrack } from "../outside/poseTrack";
 import type { OutsidePose, OutsideWeather } from "../outside/scene";
 import { Windshield3D } from "../outside/three/Windshield3D";
@@ -32,24 +32,20 @@ type Props = {
   vsFpm: number;
   gauges: Gauges;
   weather: OutsideWeather;
-  bottom: number; // room kept at the foot for the controls, px
+  framing: FlightFrame;
   dom?: DOMProps;
 };
 
 const PAINT_MS = 66; // the screens' repaints: about 15 a second
 
-export default function CockpitCanvas({ a350, glass, sample, cameraButton, pose, poseT, altFt, vsFpm, gauges, weather, bottom }: Props) {
+export default function CockpitCanvas({ a350, glass, sample, cameraButton, pose, poseT, altFt, vsFpm, gauges, weather, framing }: Props) {
   const faces = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [station, setStation] = useState<Station>("Flight");
   const select = useRef<(v: Station) => void>(undefined);
-  const [hint, setHint] = useState(true);
+  const bounds = useRef(framing);
+  useEffect(() => { bounds.current = framing; }, [framing]);
   const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
-  useEffect(() => {
-    if (!a350 || status !== "ready") return;
-    const timer = setTimeout(() => setHint(false), 3500);
-    return () => clearTimeout(timer);
-  }, [a350, status]);
   const track = useRef<PoseTrack | null>(null);
   const latest = useRef<Readings>({ pose, altFt, vsFpm, ...gauges });
   const sky = useRef<Windshield3D | undefined>(undefined);
@@ -72,21 +68,22 @@ export default function CockpitCanvas({ a350, glass, sample, cameraButton, pose,
     let world: Windshield3D | undefined;
     let deck: ReturnType<typeof interior> | undefined;
     const head = new PerspectiveCamera(60, 1, 0.02, 10);
-    const forward = a350 ? stationLook("Flight") : FORWARD;
+    let layout = bounds.current;
+    let glassPlane = flightGlass(layout);
+    let forward = a350 ? stationLook("Flight", layout) : FORWARD;
     let look = forward;
     let view: Station = "Flight";
     const lens = () => a350
-      ? stationFocal(view, c.clientWidth, c.clientHeight, look.zoom)
+      ? stationFocal(view, c.clientWidth, c.clientHeight, look.zoom, layout)
       : focal(c.clientHeight, c.clientWidth, look.zoom);
     if (a350) head.position.set(...stations.Flight.eye);
     let easing: { from: typeof look; t0: number } | null = null;
     select.current = (next) => {
       view = next;
       setStation(next);
-      setHint(false);
       const [x, y, z] = stations[next].eye;
       head.position.set(x, y, z);
-      look = stationLook(next);
+      look = stationLook(next, layout);
       easing = null;
     };
     let painted = 0;
@@ -110,6 +107,14 @@ export default function CockpitCanvas({ a350, glass, sample, cameraButton, pose,
         deck.show({ ...latest.current, pose: at });
       }
       const w = c.clientWidth, h = c.clientHeight;
+      const flight = a350 && view === "Flight";
+      if (layout !== bounds.current) {
+        layout = bounds.current;
+        glassPlane = flightGlass(layout);
+        const next = stationLook("Flight", layout);
+        if (flight) look = { ...look, pitch: Math.max(-89, Math.min(89, look.pitch + next.pitch - forward.pitch)) };
+        forward = next;
+      }
       head.aspect = w / h;
       head.fov = Math.atan(h / (2 * lens())) * 360 / Math.PI;
       head.rotation.set(look.pitch * Math.PI / 180, -look.yaw * Math.PI / 180, 0, "YXZ");
@@ -119,9 +124,9 @@ export default function CockpitCanvas({ a350, glass, sample, cameraButton, pose,
         if (faces.current) {
           Array.from(faces.current.children).forEach((face, index) => {
             const style = (face as HTMLElement).style;
-            const matrix = projectGlass(head, w, h, index);
+            const matrix = projectGlass(head, w, h, index, flight ? glassPlane : undefined);
             style.visibility = matrix ? "visible" : "hidden";
-            if (matrix) style.transform = "matrix3d(" + matrix.elements.join(",") + ")";
+            if (matrix) style.transform = glassTransform(matrix);
           });
         }
       } catch {
@@ -158,7 +163,6 @@ export default function CockpitCanvas({ a350, glass, sample, cameraButton, pose,
     };
     const down = (e: PointerEvent) => {
       if (contacts.size === 2 || e.button !== 0) return;
-      setHint(false);
       easing = null;
       c.setPointerCapture(e.pointerId);
       contacts.set(e.pointerId, e);
@@ -195,7 +199,6 @@ export default function CockpitCanvas({ a350, glass, sample, cameraButton, pose,
     };
     const wheel = (e: WheelEvent) => {
       e.preventDefault();
-      setHint(false);
       look = pinch(look, 100, 100 * Math.exp(-e.deltaY * 0.002));
     };
     c.addEventListener("pointerdown", down);
@@ -228,25 +231,16 @@ export default function CockpitCanvas({ a350, glass, sample, cameraButton, pose,
       <canvas ref={canvas} style={{ width: "100%", height: "100%", display: "block", touchAction: "none", cursor: "grab" }} />
       {status === "ready" && a350 && glass && sample && (
         <div ref={faces} style={{ position: "absolute", inset: 0, overflow: "hidden", pointerEvents: "none" }}>
-          <A350Glass data={glass} sample={sample} />
+          <A350Glass data={glass} sample={sample} flight={station === "Flight" ? framing : undefined} gauges={gauges} />
         </div>
       )}
       {status === "ready" && a350 && (
-        <button type="button" aria-label="Cycle A350 camera" onClick={() => select.current?.(views[(views.indexOf(station) + 1) % views.length])}
+        <button type="button" aria-label="Cycle A350 camera" title="Drag to look around · Pinch to zoom · Double-tap to look ahead" onClick={() => select.current?.(views[(views.indexOf(station) + 1) % views.length])}
           style={{ position: "absolute", ...cameraButton,
             background: "rgba(10,20,30,0.84)", color: "white", border: "1px solid #ffffff44",
             padding: "0 10px", borderRadius: 22, font: "600 13px system-ui", cursor: "pointer" }}>
           {station}  ›
         </button>
-      )}
-      {status === "ready" && hint && (
-        <div style={{
-          position: "absolute", bottom: bottom + 12, left: "50%", transform: "translateX(-50%)",
-          width: "max-content", maxWidth: "85%", textAlign: "center", pointerEvents: "none", background: "rgba(0,0,0,0.6)",
-          borderRadius: 16, padding: "8px 14px", font: "600 13px system-ui",
-        }}>
-          Drag to look around · Pinch to zoom · Double-tap to look ahead
-        </div>
       )}
       {status !== "ready" && (
         <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", font: "16px system-ui" }}>

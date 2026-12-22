@@ -1,5 +1,5 @@
 // LOSS OF BRAKING (PRO-ABN-32 p.255; QRH p.65; FCTM AO-032 p.270-271),
-// flown through the game's own step with scripted crews: from 400 ft as the
+// flown through the game's own step with scripted crews: from 340 ft as the
 // Challenge, the brakes do nothing after the touchdown; the memory items in
 // the QRH's order stop the aircraft, the alternate braking at 1,000 PSI or,
 // without it, the parking brake's short applications; the mistakes the QRH
@@ -125,7 +125,7 @@ describe("LOSS OF BRAKING: the brakes", () => {
 });
 
 describe("LOSS OF BRAKING: the drill", () => {
-  it("starts at 400 ft, comes at the touchdown, and the normal brakes and the autobrake do nothing", () => {
+  it("starts at 340 ft, comes at the touchdown, and the normal brakes and the autobrake do nothing", () => {
     // No crew on the brakes: the pedals pressed, A/SKID on, the autobrake
     // armed, idle reverse: it rolls off the runway's end.
     const f = fly(start, plan(true), brakingCrew({ switchS: null, rev: false, pedals: 1, call: null }), 200);

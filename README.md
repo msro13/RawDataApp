@@ -1,6 +1,6 @@
 # Runway 35
 
-**Can you grease an A320?** A landing game for airline pilots and trainees: fly the last 400 ft by hand, land as softly as you can, and see where you stand against your colleagues. Then stay for the training underneath it.
+**Can you grease an A320?** A landing game for airline pilots and trainees: fly the last 340 ft by hand, land as softly as you can, and see where you stand against your colleagues. Then stay for the training underneath it.
 
 ![Expo SDK 58](https://img.shields.io/badge/Expo-SDK%2058-000020?logo=expo&logoColor=white)
 ![React Native 0.88](https://img.shields.io/badge/React%20Native-0.88-61DAFB?logo=react&logoColor=black)
@@ -57,7 +57,7 @@
 
 Pilots already have plenty of serious training material. What they don't have is something they *want* to open on a layover, in the crew room or on the train home. So Runway 35 is built as a funnel:
 
-1. **The hook: a short, fun landing game.** One tap from Home puts you on short final at 400 ft, fully configured, cleared to land. About 30 seconds later you know your touchdown in *g*, with a word for it (Greaser, Soft, Positive, Firm, Hard landing), a score and stars. Fly again is one tap. Pilots love arguing about who lands softest, so the number that matters is the one everyone in the crew room understands: the load factor.
+1. **The hook: a short, fun landing game.** One tap from Home puts you on short final at 340 ft, fully configured, cleared to land. About 30 seconds later you know your touchdown in *g*, with a word for it (Greaser, Soft, Positive, Firm, Hard landing), a score and stars. Fly again is one tap. Pilots love arguing about who lands softest, so the number that matters is the one everyone in the crew room understands: the load factor.
 2. **The pull: competing with colleagues.** Every signed-in pilot's best Challenge touchdown goes on a shared ranking, softest first. A Daily Challenge gives everyone the same wind and cloud each day, with its own board. Your place on the ranking sits on Home, so there is always someone just above you to beat.
 3. **The habit: reasons to come back.** A Career of 18 levels, XP and ranks from Cadet to Training Captain, a currency streak, badges. Everything is earned by flying well; nothing is bought.
 4. **The depth: a tool that keeps you sharp.** Once pilots are hooked, the app reveals what is underneath: full customised ILS approaches with a stabilisation debrief, memory-item drills flown in the cockpit with the items scored in order, flashcards, crew task sharing by flight phase with a quiz, and an AI command upgrade interview. The same cockpit that makes the game feel real is what makes the training credible.
@@ -84,7 +84,7 @@ Product guardrails that follow from this:
 
 1. **Splash.** The app icon (a glass attitude sphere: the aircraft symbol and the green flight path "bird") comes alive: the wings slide in, the bird comes down banked and rolls wings level, with haptics. A tap skips it; Reduce Motion only fades.
 2. **Onboarding.** "Can you grease an A320?" over a cockpit at sunset, a line of thanks, and one button: **Fly**. No forms, no questions. Skip goes straight to Home.
-3. **First landing.** Home slides up with the Career's first level over it. A one-time *How to land* card explains the stick, the flare and the retard; a countdown, then you are at 400 ft.
+3. **First landing.** Home slides up with the Career's first level over it. A one-time *How to land* card explains the stick, the flare and the retard; a countdown, then you are at 340 ft.
 4. **The report.** Your touchdown in *g*, a word for it, stars, one headline and one tip.
 5. **Join the ranking (optional).** On iPhone and iPad, a sheet offers Sign in with Apple or Google to put that landing on the board. *Not now* is always fine.
 
@@ -122,7 +122,7 @@ A sheet of black glass over a night approach photo, dragged between three height
 
 Home selects the aircraft for each flight. Use **Panel** or **2D** for the full instrument panel and **3D** to return. The A320 has pilot and wide views. In the A350, tap the camera name to change stations, drag to look around, pinch to zoom and double-tap to look ahead.
 
-- **Windshield.** A 3D airport round the runway: terminal and piers with jet bridges, parked airliners in made-up liveries, approach and runway lights, PAPI, ILS aerials, towns, roads, woods, a lake and a river, hills kept clear of every approach, and a windsock showing the actual wind. Weather from the setup: cloud base, fog, turbulence. Every touchdown jolts the eye height, harder the firmer the landing. On iOS it is rendered natively with Unity on Metal; elsewhere with Three.js (WebGPU, or WebGL 2 where WebGPU is not available).
+- **Windshield.** On short final you pass a village, freight yards, a motorway interchange and a pond. Two airliners taxi toward the runway while an arrival heads to its stand. The airport has a terminal with jet bridges, parked aircraft in fictional liveries, a rescue apron with helipads, approach and runway lights, PAPI, ILS aerials and a windsock showing the actual wind. Beyond the airport are towns, roads, woods, a lake, a river and hills kept clear of every approach. The setup controls cloud base, fog and turbulence. Every touchdown jolts the eye height, harder the firmer the landing. The iOS windshield uses Unity on Metal. Other platforms use Three.js with WebGPU or WebGL 2.
 - **PFD.** Speed, altitude and heading scales, attitude, flight path vector ("bird") and flight path director, vertical speed, localizer and glideslope deviation from simulated receivers, radio altitude, the minimum, and an FMA driven by the autoflight (thrust, vertical and lateral modes, landing capability, AP/FD/A/THR).
 - **ND.** ARC, ROSE NAV and ROSE LS, from 2.5 NM, a swipe away from the PFD (side by side on wider screens), with its EFIS knobs. Traffic and windshear show here during the drills.
 - **FCU on the glareshield.** Laid out like the real panel: SPD/MACH, HDG/TRK, ALT, V/S-FPA knobs that turn, push and pull with a swipe, tap or drag; AP1, AP2, A/THR, LOC, APPR, HDG-V/S/TRK-FPA. Tapping its empty space brings it up close. At its ends: MASTER WARN, MASTER CAUT, FD and LS.
@@ -136,7 +136,7 @@ Home selects the aircraft for each flight. Use **Panel** or **2D** for the full 
 
 `sim/game/landing.ts`, `sim/game/challengeFlow.ts`, `components/flightgame/landing`
 
-- **The setup.** 400 ft above the runway on the ILS, calm and clear, flaps FULL, gear down, autothrust holding the approach speed. You fly the stick, pull the levers to idle at RETARD and land.
+- **The setup.** 340 ft above the runway on the ILS, calm and clear, flaps FULL, gear down, autothrust holding the approach speed. You fly the stick, pull the levers to idle at RETARD and land.
 - **The flow.** One state machine: *How to land* the first time, a countdown (1, then GO on Fly again), the flight, the touchdown, the report.
 - **The touchdown moment.** The word and the *g* are stamped over the windshield as the wheels settle: **Greaser** (to 1.10 g), **Soft** (1.30), **Positive** (1.60), **Firm** (2.0), **Hard landing**, or Bounced / Crash.
 - **The report** (8 s after touchdown, once the rollout has begun). Led by the *g* figure, with up to three stars, one headline and *one* tip for the figure that cost the most points (`landing/coach.ts`). Under **Details**: sink rate, load factor, touchdown point, distance from centreline, speed against VAPP, pitch, bank, flare time and more, each with its verdict. Confetti for a new best; the cabin reacts to the load: cheering for a Greaser, cheers for a Soft touchdown, boos for a Firm one or a bounce, a groan for a hard landing, screams for a crash.
@@ -148,7 +148,9 @@ Home selects the aircraft for each flight. Use **Panel** or **2D** for the full 
 `components/flightgame/replay`, `sim/game/replay.ts`
 
 - After any touchdown (Challenge, approaches, drills), **Replay** plays the landing from the threshold to the report as a film: the camera starts low behind the aircraft, comes abeam for the flare and touchdown, then moves ahead for the nose coming down, the spoilers and the reversers.
-- Drag a finger to swing the camera round the aircraft; double-tap to return to the film's shot.
+- Drag to orbit the aircraft, pinch to zoom (the mouse wheel on desktop) and double-tap to reset the view. **Technical** shows height, speed and vertical speed. **Cinematic** hides the figures.
+- Pause, restart or scrub to inspect a frame. The clock reads seconds from touchdown. The landing icon pauses at contact, marked on the slider. Playback slows to 40% for the second before and after contact.
+- Open **Replay options** (•••) for the **Runway camera**: fixed to the right, 50 m beyond the first touchdown, panning to keep the aircraft in view; it zooms but does not orbit. The same menu saves the replay, resets the camera, compares a saved personal best, makes and shares a clip on supported devices, or invites a pilot when available.
 - Select **A320** or **A350** by swiping the model on Home or tapping the arrows to choose the flight deck and replay exterior. The choice is saved on the device. Both use the same A320 flight dynamics.
 - The Lufthansa A320 has moving fans, flaps, slats, spoilers, reversers and gear. Rebuild the exterior with `blender -b -P scripts/aircraft/bake-a320.py -- /path/to/a320_new.glb`. The Delta A350-900 has moving landing gear and fixed wing surfaces. Rebuild its packed geometry and textures with `blender -b -P scripts/aircraft/bake-a350-exterior.py -- /path/to/Delta_Airlines_Airbus_A350-900.usdz`.
 
@@ -172,14 +174,14 @@ Each level has a brief in a training captain's words and its own star thresholds
 
 `sim/game/daily.ts`, `server/ranking/daily.ts`
 
-- One setup per day with unlimited attempts and a daily best, the same conditions for every pilot worldwide. The flight starts at 400 ft in wind up to 25 kt, sometimes gusting. Wind and cloud base come from the UTC date.
+- One setup per day with unlimited attempts and a daily best, the same conditions for every pilot worldwide. The flight starts at 340 ft in wind up to 25 kt, sometimes gusting. Wind and cloud base come from the UTC date.
 - Its own board for the day, shown on Home's Today row and in the Ranking tab.
 
 ### Customised approach: Setup and debrief
 
 `app/setup.tsx`, `components/flightgame/setup`, `sim/game/approach.ts`, `components/flightgame/debrief`
 
-For pilots who want a full approach rather than the last 400 ft.
+For pilots who want a full approach rather than the last 340 ft.
 
 - **Setup**, three steps on one sheet, the preview pinned above the controls:
   1. **The approach.** Distance on final (2–15 NM), intercept angle (straight in to 90°) and the side. The navigation display draws the route as the sliders move.
@@ -263,7 +265,8 @@ A first officer's interview for command, with an AI fleet manager (Capt. Alex Mo
 - The share icon on a qualifying Challenge or Daily report opens a scorecard. Send a playable link, export a PNG or pass the controls to the next pilot. Eligible customised approaches offer the same actions in the debrief. Surprise failures and Career flights are excluded.
 - The link opens a guest match on the web. The sender’s weather seed and setup stay fixed through retries. Highest overall landing score wins, ties stand and neither the logbook nor the public g rankings change. Reply by sharing the new result. Links are informal and valid through the displayed UTC date.
 - Ranking offers **Around you** for ranked pilots and **Community** for weekly events and private crews. Weekly scores are submitted explicitly. Crew owners share or replace invitation codes. Any member may set one additional challenge per crew each week.
-- Compare a local best Challenge ghost, or make a vertical clip on supported devices. Use Invite to share the playable link alongside it.
+- Replays slow around touchdown. Switch between technical and cinematic views, compare a local best Challenge ghost, or make a vertical clip on supported devices. Use Invite to share the playable link alongside it.
+- **Save** in the replay's ••• menu keeps the landing in **Profile → Replays**: on the device without an account (up to 12), or on the account when signed in (up to 100), private at first. Choose **Friends** (everyone in your crews) or **Public** (anyone with the link), watch again with the aircraft it was flown in, or fly a saved challenge as a rematch.
 - Profile shows the last ten calm Challenge scores and a touchdown map. Recurring point losses lead to suggested practice in Train. Settings offers a single opt-in Daily reminder at 18:00 local time on native devices.
 
 See [community release and trial notes](docs/community.md) for rollout and testing.

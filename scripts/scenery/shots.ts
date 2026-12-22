@@ -26,6 +26,7 @@ type Shot = {
   heightFt?: number;
   headingDeg?: number;
   pitchDeg?: number;
+  taxiSeconds?: number;
   conditions?: Conditions;
 };
 
@@ -41,6 +42,13 @@ export const SHOTS: Shot[] = [
   { name: "morning", alongM: -1200, conditions: { rain: "off", timeOfDay: "morning" } },
   { name: "dusk", alongM: -1200, conditions: { rain: "off", timeOfDay: "dusk" } },
   { name: "night", alongM: -1200, conditions: { rain: "off", timeOfDay: "night" } },
+  { name: "interchange", alongM: -1660, heightFt: 2150, pitchDeg: -56 },
+  { name: "challenge", alongM: -2050 },
+  { name: "freight", alongM: -3200, heightFt: 2850, pitchDeg: -52 },
+  { name: "traffic", alongM: -575, heightFt: 125, taxiSeconds: 21 },
+  { name: "holding", alongM: -290, rightM: -10, heightFt: 65, headingDeg: -19, taxiSeconds: 40 },
+  { name: "apron", alongM: 810, rightM: -55, headingDeg: -29, heightFt: 270, pitchDeg: -7, taxiSeconds: 28 },
+  { name: "rescue", alongM: -385, rightM: 20, heightFt: 320, headingDeg: 27, pitchDeg: -7 },
   { name: "final-2nm", alongM: -3700 },
   { name: "final-1nm", alongM: -1850 },
   { name: "final-500ft", alongM: -2600 + 0 },
@@ -106,6 +114,7 @@ async function main() {
     const s = SHOTS.find((x) => x.name === name)!;
     const right = s.rightM ?? 0;
     const pose = {
+      taxiSeconds: s.taxiSeconds ?? 0,
       northM: ils.thresholdX_m + s.alongM * Math.cos(c) - right * Math.sin(c),
       eastM: ils.thresholdY_m + s.alongM * Math.sin(c) + right * Math.cos(c),
       heightFt: s.heightFt ?? onPath(s.alongM),

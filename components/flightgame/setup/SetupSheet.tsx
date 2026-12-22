@@ -119,7 +119,7 @@ export default function SetupSheet({ choices, onChange, onStep, onStart, onClose
           <Animated.View key={step} entering={(forward ? FadeInRight : FadeInLeft).duration(220)} style={styles.page}>
             {page}
             {compact && recap}
-            {last && !choices.surprise && <Text style={styles.recap}>Challenge someone from the debrief after a qualifying hand-flown landing.</Text>}
+            {last && !choices.surprise && <Text style={styles.recap}>Challenge a colleague from the debrief after a qualifying hand-flown landing.</Text>}
           </Animated.View>
         </ScrollView>
       </View>

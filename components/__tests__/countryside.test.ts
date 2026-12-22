@@ -16,6 +16,7 @@ import {
   approachLimit,
   BUILT_OFF_M,
   FENCE_A,
+  FLAT,
   inCountryside,
   LANE_L,
   LANE_W,
@@ -103,6 +104,20 @@ describe("the countryside under short final", () => {
     assert.ok(land.trees.some((t) => t.kind === TREE.conifer));
     assert.ok(land.trees.some((t) => t.kind === TREE.bush));
     assert.ok(land.cylinders.filter((k) => !k.upright).length > 100);
+  });
+
+  it("keeps the flyover below the approach and the roadside pond off the lights", () => {
+    const bridge = land.solid.tris.filter(([a]) => a > -1600 && a < -1200);
+    assert.ok(bridge.some(([, y]) => y >= 7));
+    for (const [a, y, r] of bridge) assert.ok(y <= approachLimit(a, r));
+    const pond = land.flats.find(f => f.kind === FLAT.water && f.pts[0][0] > -1000 && f.pts[0][1] > 0);
+    assert.ok(pond && pond.pts.every(([, r]) => r > LIGHTS_HALF));
+  });
+
+  it("has freight sheds outside the fence and a rescue hangar inside", () => {
+    const sheds = land.boxes.filter(b => b.look === LOOK.metal && b.w > 100);
+    assert.ok(sheds.filter(b => b.a < FENCE_A && b.r < 0).length >= 5);
+    assert.ok(sheds.some(b => b.a > 0 && b.r > 200));
   });
 
   it("stays within its triangles in the Unity windshield", () => {

@@ -32,7 +32,7 @@ const SECTIONS: Section[] = [
     heading: "Common questions",
     paragraphs: [
       [
-        "How do I challenge a colleague? After a qualifying Challenge or Daily landing, use the share icon on the report. For a customised approach, choose Challenge someone in the debrief. Send the link or pass the device to a guest. Friendly matches compare scores out of 100.",
+        "How do I challenge a colleague? After a qualifying Challenge or Daily landing, choose Challenge a colleague on the report. After a customised approach it is in the debrief. Send the link, which opens in any browser, or pass the device to a guest. Turn off Send it as to leave your name out. Friendly matches compare scores out of 100.",
       ],
       [
         "Where are the weekly events? Open Ranking, then Community. Anyone can practise. Sign in on iPhone or iPad to post a score or join a crew. Enter the code from the crew owner there.",

@@ -5,11 +5,12 @@
 // button, so the Challenge is flown without raising the sheet.
 // DetentSheet shows it in the body's place as the body fades.
 import React from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 
 import { INK, LIGHT, SPACING } from "@/components/flightgame/theme";
 import { challengeLine, type Figure } from "@/components/ranking/ranking";
 import { gradient } from "@/components/ui/gradient";
+import { PillButton } from "@/components/ui/Ink";
 
 export default function ChallengePeek({ figures, onFly }: { figures: [Figure, Figure]; onFly: () => void }) {
   const line = challengeLine(figures);
@@ -23,22 +24,16 @@ export default function ChallengePeek({ figures, onFly }: { figures: [Figure, Fi
           {line}
         </Text>
       </View>
-      <Pressable
-        onPress={onFly}
-        hitSlop={8}
-        accessibilityRole="button"
-        accessibilityLabel="Fly the Challenge"
-        style={({ pressed }) => [styles.fly, pressed && styles.flyPressed]}
-      >
-        <Text style={styles.flyText} numberOfLines={1}>
-          Fly
-        </Text>
-      </Pressable>
+      <PillButton small text="callout" title="Fly" accessibilityLabel="Fly the Challenge" onPress={onFly} style={styles.fly} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  fly: {
+    height: 40,
+    paddingHorizontal: SPACING.xl,
+  },
   row: {
     height: 60,
     flexDirection: "row",
@@ -61,21 +56,5 @@ const styles = StyleSheet.create({
   line: {
     color: INK.text2,
     fontSize: 13,
-  },
-  fly: {
-    alignItems: "center",
-    justifyContent: "center",
-    height: 40,
-    paddingHorizontal: SPACING.xl,
-    borderRadius: 20,
-    backgroundColor: INK.button,
-  },
-  flyPressed: {
-    backgroundColor: INK.buttonPressed,
-  },
-  flyText: {
-    color: INK.onButton,
-    fontSize: 16,
-    fontWeight: "600",
   },
 });

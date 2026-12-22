@@ -1,5 +1,7 @@
 import React from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
+import { TextLink } from "@/components/ui/Ink";
+import { LANDING_START_RA_FT } from "@/sim/game/landing";
 import type { Lesson } from "./lesson";
 
 export function LandingCoach({ step, tilt, feet, top, skip }: {
@@ -11,7 +13,7 @@ export function LandingCoach({ step, tilt, feet, top, skip }: {
       case "practice": return ["Try the controls", pull + " This raises the nose."];
       case "centre": return ["Now centre the stick", tilt ? "Return to your starting angle to begin." : "Let go of the stick to start the approach."];
       case "approach":
-        if (feet > 325) return ["Keep the runway centred", "Use small movements. Speed is automatic."];
+        if (feet > LANDING_START_RA_FT - 75) return ["Keep the runway centred", "Use small movements. Speed is automatic."];
         if (feet <= 110 && feet > 45) return ["Get ready to flare", "At 30 feet, gently raise the nose to slow your descent."];
         return null;
       case "flare": return ["Flare now", pull + " Hold it there."];
@@ -30,9 +32,7 @@ export function LandingCoach({ step, tilt, feet, top, skip }: {
           <Text style={styles.title}>{words[0]}</Text>
           <Text style={styles.text}>{words[1]}</Text>
         </View>
-        <Pressable onPress={skip} accessibilityRole="button" accessibilityLabel="Skip tutorial" style={styles.skip}>
-          <Text style={styles.text}>Skip</Text>
-        </Pressable>
+        <TextLink title="Skip" accessibilityLabel="Skip tutorial" tint="#D8DDE5" text="subheadline" onPress={skip} style={styles.skip} />
       </View>
     </View>
   );
@@ -45,5 +45,5 @@ const styles = StyleSheet.create({
   meta: { color: "#78E5FF", fontSize: 11, letterSpacing: 1.2, fontWeight: "700" },
   title: { color: "white", fontSize: 18, fontWeight: "700" },
   text: { color: "#D8DDE5", fontSize: 15, lineHeight: 19 },
-  skip: { padding: 16 },
+  skip: { minWidth: 62, minHeight: 50, paddingHorizontal: 16 },
 });
