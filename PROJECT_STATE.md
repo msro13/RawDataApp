@@ -52,6 +52,7 @@ Agents alternate on this repo. Branches are `claude/*` (Claude Code) and `codex/
 | #182 | 21 Dec | `claude/stoic-clarke-cmd5jp` | Get Runway 35 opens the TestFlight public link. |
 | #170 | 22 Dec | `claude/happy-heisenberg-wfavs3` | The native replay controls and the saved replay library back (section 4), with #179's zoom and runway camera. |
 | #177 | 22 Dec | `claude/vigilant-bell-vnekgo` | The TestFlight script names the Testers group. |
+| #183 | 22 Dec | `claude/trusting-meitner-qucsys` | The live command interview, voice to voice, with the coaching at the end; the Worker's `/api/interview/coach`. |
 
 ### What #169 changed
 
