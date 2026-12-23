@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { DoubleSide, Mesh, MeshBasicMaterial, Raycaster, PerspectiveCamera, Texture, Vector3 } from "three";
-import { flightGlass, glassTransform, projectGlass, SIDE } from "../flightgame/cockpit/glassProjection";
+import { a350Faces, flightGlass, glassTransform, projectGlass, SIDE } from "../flightgame/cockpit/glassProjection";
 
 import { unpack } from "../flightgame/cockpit/a350";
 import data from "../flightgame/cockpit/a350.data.json";
@@ -75,7 +75,7 @@ describe("A350 cockpit", () => {
         const f = stationFocal(v, w, h, 1);
         assert.ok(f > 0);
         assert.equal(stationFocal(v, w, h, 2), 2 * f);
-        assert.deepEqual(drag(aim, 0, 0, f, true), aim);
+        assert.deepEqual(drag(aim, 0, 0, f), aim);
       }
     }
     assert.equal(stationLook("Flight").yaw, 0);
@@ -103,7 +103,7 @@ describe("A350 right-seat framing", () => {
       cam.position.fromArray(stations.Flight.eye);
       cam.rotation.set(aim.pitch * Math.PI / 180, -aim.yaw * Math.PI / 180, 0, "YXZ");
       cam.updateMatrixWorld();
-      const transform = projectGlass(cam, w, h, 1, flightGlass(frame));
+      const transform = projectGlass(cam, w, h, flightGlass(frame, stations.Flight.eye));
       assert.ok(transform);
       assert.ok(glassTransform(transform).startsWith("matrix("));
       const tl = new Vector3(SIDE, 0, 0).applyMatrix4(transform);
@@ -125,7 +125,7 @@ describe("A350 right-seat framing", () => {
       }
       cam.rotation.y += 0.2;
       cam.updateMatrixWorld();
-      const panned = projectGlass(cam, w, h, 1, flightGlass(frame));
+      const panned = projectGlass(cam, w, h, flightGlass(frame, stations.Flight.eye));
       assert.ok(panned && glassTransform(panned).startsWith("matrix3d("));
     }
   });
@@ -157,8 +157,12 @@ describe("A350 main displays", () => {
         camera.rotation.set(pitch * Math.PI / 180, -yaw * Math.PI / 180, 0, "YXZ");
         camera.updateMatrixWorld();
         for (const [index, left] of [467, 1270].entries()) {
-          const transform = projectGlass(camera, w, h, index);
+          const transform = projectGlass(camera, w, h, a350Faces[index * 2]);
           assert.ok(transform);
+          // The second of the pair follows on from the first.
+          const next = projectGlass(camera, w, h, a350Faces[index * 2 + 1]);
+          const edge = new Vector3(SIDE, SIDE, 0).applyMatrix4(transform);
+          assert.ok(next && new Vector3(0, SIDE, 0).applyMatrix4(next).distanceTo(edge) < 1e-6);
           for (const u of [0, 1, 2]) {
             for (const v of [0, 1]) {
               const point = new Vector3(left + 153 * u - 1024, -221 - 154 * v, 5.2)
