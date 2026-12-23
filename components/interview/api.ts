@@ -1,18 +1,18 @@
 // The interview's endpoint on our server (server/interview/handlers.ts):
-// the fleet manager's next turn for the interview so far, and their words
-// spoken, with Clerk's session token; signed out, a development build may
-// go as a guest (GUEST_KEY). In a development build on the web, `demo` plays a
+// the fleet manager's next turn for the interview so far, a live interview's
+// coach, and the fleet manager's words spoken, with Clerk's session token;
+// signed out, a development build may go as a guest (GUEST_KEY). In a development build on the web, `demo` plays a
 // scripted interview instead (demo.ts), for the preview. Nothing leaves the
 // device without the pilot's permission (consent.ts): the interview's turns
 // without it throw `no_consent`, the voice without its own `no_voice_consent`.
 import { API_URL } from "@/components/account/config";
-import { GUEST_HEADER, INTERVIEW_PATH, VOICE_PATH } from "@/server/interview/protocol";
+import { COACH_PATH, GUEST_HEADER, INTERVIEW_PATH, VOICE_PATH, type CoachRequest } from "@/server/interview/protocol";
 
 import { interviewAllowed, voiceAllowed } from "./consent";
 import { consentStore } from "./consentStore";
-import { demoTurn } from "./demo";
+import { demoFeedback, demoTurn, demoVerdict } from "./demo";
 import { demoVoice } from "./demoVoice";
-import { parseTurnReply, type InterviewEntry, type TurnReply } from "./interview";
+import { parseCoachFeedback, parseCoachOverall, parseTurnReply, type Feedback, type InterviewEntry, type Overall, type TurnReply } from "./interview";
 
 type GetToken = () => Promise<string | null>;
 
@@ -24,6 +24,11 @@ export class InterviewError extends Error {
     super(message);
   }
 }
+
+// Where trying again cannot help: the day's turns spent, the server without
+// its key, the sign-in refused, the pilot's permission withdrawn (consent.ts:
+// the consent screen asks again).
+export const FINAL_ERRORS: ReadonlySet<string> = new Set(["daily_limit", "not_configured", "no_session", "invalid_session", "no_consent"]);
 
 export const interviewAvailable = () => API_URL !== null;
 
@@ -57,13 +62,35 @@ async function post(path: string, body: unknown, getToken: GetToken): Promise<Re
   throw new InterviewError(message, code);
 }
 
+function needConsent(): void {
+  if (!interviewAllowed(consentStore.get())) throw new InterviewError("Agree to share your answers with Anthropic to talk to the fleet manager.", "no_consent");
+}
+
 export async function askTurn(entry: InterviewEntry, getToken: GetToken, demo = false): Promise<TurnReply> {
   if (demo) return demoTurn(entry);
-  if (!interviewAllowed(consentStore.get())) throw new InterviewError("Agree to share your answers with Anthropic to talk to the fleet manager.", "no_consent");
+  needConsent();
   const res = await post(INTERVIEW_PATH, { setup: entry.setup, turns: entry.turns }, getToken);
   const reply = parseTurnReply(await res.json().catch(() => null));
   if (!reply) throw new InterviewError("The fleet manager's answer did not read. Try again.", "unreadable");
   return reply;
+}
+
+async function askCoach<T>(request: CoachRequest, getToken: GetToken, read: (v: unknown) => T | undefined): Promise<T> {
+  needConsent();
+  const answer = read(await (await post(COACH_PATH, request, getToken)).json().catch(() => null));
+  if (answer === undefined) throw new InterviewError("The coach's answer did not read. Try again.", "unreadable");
+  return answer;
+}
+
+// The coach on a live interview: its word on the answer at `answer` in the
+// turns (null: it was not one), and the verdict once it is over.
+export async function askFeedback(entry: InterviewEntry, answer: number, getToken: GetToken, demo = false): Promise<Feedback | null> {
+  if (demo) return demoFeedback(entry, answer);
+  return askCoach({ setup: entry.setup, turns: entry.turns.slice(0, answer + 1), part: "feedback" }, getToken, parseCoachFeedback);
+}
+export async function askVerdict(entry: InterviewEntry, getToken: GetToken, demo = false): Promise<Overall> {
+  if (demo) return demoVerdict();
+  return askCoach({ setup: entry.setup, turns: entry.turns, part: "verdict" }, getToken, parseCoachOverall);
 }
 
 // One of the fleet manager's messages spoken, as an MP3.

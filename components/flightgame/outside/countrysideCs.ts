@@ -83,7 +83,7 @@ export function countrysideCs(c: Countryside): string {
     ints("Roofs", "Pitched roofs, the ridge along w: x, z, w, d, eaves, rise, yaw, colour.", roofs, 8),
     ints("Cylinders", "Cylinders: x, y (an upright one's foot, a lying one's axis), z, radius, length, upright, yaw, colour.", cylinders, 8),
     ints("Trees", "Trees: x, z, radius, height, kind (0 broadleaf, 1 conifer, 2 bush), colour.", trees, 6),
-    ints("Solid", "The mound's triangles: three points (x, y, z), colour; wound as Tris.", solid, 10),
+    ints("Solid", "Mound and flyover triangles: three points (x, y, z), colour; wound as Tris.", solid, 10),
     "}",
     "",
   ].join("\n");

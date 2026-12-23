@@ -38,7 +38,7 @@ export const defaultILS: RunwayILS = {
   tch_m: 15,
 };
 
-export function runwayFrame(ac: AircraftState, ils: RunwayILS) {
+export function runwayFrame(ac: Pick<AircraftState, "x" | "y">, ils: RunwayILS) {
   const dx = ils.thresholdX_m - ac.x;
   const dy = ils.thresholdY_m - ac.y;
 

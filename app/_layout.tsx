@@ -50,6 +50,7 @@ export default function RootLayout() {
         <Stack.Screen name="(tabs)" options={{ statusBarStyle: "light", animation: "slide_from_bottom", gestureEnabled: false }} />
         {/* Modal sheets over the tabs: Setup (three steps, then the approach), the Challenge's ranking (from Home and the report; the Ranking tab shows the same boards), and a logged approach's debrief. From Profile (14 Dec 2026, the user: Profile a tab, Feedback off the tab bar): the logbook, Settings and Feedback. */}
         <Stack.Screen name="community" options={{ presentation: "modal", statusBarStyle: "light" }} />
+        <Stack.Screen name="replays" options={{ presentation: "modal", statusBarStyle: "light" }} />
         <Stack.Screen name="duel" options={{ statusBarStyle: "light" }} />
         <Stack.Screen name="setup" options={{ presentation: "modal", statusBarStyle: "light" }} />
         <Stack.Screen name="ranking" options={{ presentation: "modal", statusBarStyle: "light" }} />

@@ -5,7 +5,7 @@
 // everything). On the iPad (a window 760 pt wide or more) the list is a
 // sidebar and the chosen phase's duties sit beside it.
 import React, { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { useRouter } from "expo-router";
 import * as Haptics from "expo-haptics";
 import { SymbolView, type SFSymbol } from "expo-symbols";
@@ -13,6 +13,7 @@ import { SymbolView, type SFSymbol } from "expo-symbols";
 // The iOS screen itself (the import without .ios types as the shared one).
 import BrowseScreen from "@/components/tasksharing/BrowseScreen.ios";
 import { HoverPressable, InkButton, InkPanel, backdrop, usePalette } from "@/components/ios/Glass";
+import { NativeButton } from "@/components/ios/NativeButton";
 import { getPhaseStats } from "@/data/tasksharing";
 
 import { confirmAction } from "./confirm";
@@ -135,15 +136,16 @@ export default function PhaseListScreen() {
                 <View style={styles.info}>
                   <Text style={[styles.name, styles.struck, { color: p.secondary }]}>{phase.name}</Text>
                 </View>
-                <InkButton
+                <NativeButton
+                  title="Restore"
+                  symbol="arrow.uturn.backward"
+                  symbolSize={14}
+                  text="callout"
+                  label={`Restore ${phase.name}`}
+                  haptic
                   onPress={() => update(withPhaseRestored(overrides, phase.id))}
-                  radius={20}
                   style={styles.restore}
-                  accessibilityLabel={`Restore ${phase.name}`}
-                >
-                  <SymbolView name="arrow.uturn.backward" size={14} tintColor={p.text} weight="semibold" />
-                  <Text style={[styles.restoreText, { color: p.text }]}>Restore</Text>
-                </InkButton>
+                />
                 {index < deleted.length - 1 && <View style={[styles.separator, { backgroundColor: p.separator }]} />}
               </View>
             ))}
@@ -152,9 +154,7 @@ export default function PhaseListScreen() {
       )}
 
       {!isDefault(overrides) && (
-        <Pressable onPress={resetAll} accessibilityRole="button" style={styles.resetAll}>
-          <Text style={[styles.resetAllText, { color: p.secondary }]}>Reset all procedures to the Airbus default</Text>
-        </Pressable>
+        <NativeButton title="Reset all procedures to the Airbus default" look="borderless" wrap weight="regular" color={p.secondary} onPress={resetAll} style={styles.resetAll} />
       )}
     </ScrollView>
   );
@@ -175,6 +175,14 @@ export default function PhaseListScreen() {
 }
 
 const styles = StyleSheet.create({
+  restore: {
+    height: 40,
+    paddingHorizontal: 16,
+  },
+  resetAll: {
+    minHeight: 44,
+    marginTop: 20,
+  },
   split: {
     flex: 1,
     flexDirection: "row",
@@ -269,26 +277,6 @@ const styles = StyleSheet.create({
   bestText: {
     fontSize: 17,
     fontVariant: ["tabular-nums"],
-  },
-  restore: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    height: 40,
-    paddingHorizontal: 16,
-  },
-  restoreText: {
-    fontSize: 16,
-    fontWeight: "500",
-  },
-  resetAll: {
-    alignItems: "center",
-    justifyContent: "center",
-    minHeight: 44,
-    marginTop: 20,
-  },
-  resetAllText: {
-    fontSize: 17,
   },
   separator: {
     position: "absolute",

@@ -268,7 +268,9 @@ export function auralStep(
       next[phrase] = Math.min(left, everyS);
     }
   };
-  repeat("PULL UP", egpws === "PULL UP", 1);
+  // WHOOP WHOOP PULL UP lasts 1.4 s (the user's recording, 23 Dec 2026): said
+  // over and over, without a gap.
+  repeat("PULL UP", egpws === "PULL UP", 1.45);
   repeat("SINK RATE", egpws === "SINK RATE", 2);
   repeat("TOO LOW GEAR", egpws === "TOO LOW GEAR", 2);
   repeat("SPEED SPEED SPEED", lowEnergy && !gpwsActive, 5);

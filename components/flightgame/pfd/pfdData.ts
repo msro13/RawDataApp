@@ -110,6 +110,7 @@ export function pfdLive(
   const casKt = tasToCas(s.vTAS, -s.z) * MS_TO_KT;
   return {
     simSeconds: 0,
+    taxiSeconds: 0,
     pitchDeg: s.theta * R2D,
     bankDeg: s.phi * R2D,
     headingDeg,

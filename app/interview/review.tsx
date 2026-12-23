@@ -5,25 +5,56 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useAccount } from "@/components/account/useAccount";
 import { INK, SPACING } from "@/components/flightgame/theme";
+import { askFeedback, askVerdict, InterviewError } from "@/components/interview/api";
+import { OverallCard } from "@/components/interview/ChatBits";
 import Conversation from "@/components/interview/Conversation";
-import { interviewById, removeInterview } from "@/components/interview/historyStore";
+import { interviewById, removeInterview, saveInterview } from "@/components/interview/historyStore";
+import { askOwed } from "@/components/interview/live";
 import { useVoice } from "@/components/interview/useVoice";
-import { InkScreen, RoundButton, TextLink } from "@/components/ui/Ink";
-import { FOCUS_INFO, ratingsLine } from "@/components/interview/interview";
+import { InkScreen, PillButton, RoundButton, TextLink } from "@/components/ui/Ink";
+import { coachOwes, FOCUS_INFO, isLive, overallOf, ratingsLine, type InterviewEntry } from "@/components/interview/interview";
 
 const dateOf = (iso: string) => new Date(iso).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
 
 // A past interview, read back (from app/interview/index.tsx), in the
 // black-and-white look (INK): what was asked and answered, the coach's
 // feedback on each answer (a tap opens its better answer) and the verdict;
-// Delete asks for a second tap.
+// Delete asks for a second tap. A live one ends here, its verdict first, as
+// the coach was silent until now; what the coach still owes (no connection,
+// the day's turns spent) is asked for again with a tap.
 export default function InterviewReview() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { id, demo } = useLocalSearchParams<{ id?: string; demo?: string }>();
-  const [entry] = useState(() => interviewById(id));
+  const [entry, setEntry] = useState(() => interviewById(id));
+  const [asking, setAsking] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
   const [confirm, setConfirm] = useState(false);
-  const voice = useVoice(useAccount().getToken, __DEV__ && demo === "1");
+  const { getToken } = useAccount();
+  const scripted = __DEV__ && demo === "1";
+  const voice = useVoice(getToken, scripted);
+  const verdict = entry && isLive(entry) ? overallOf(entry) : null;
+
+  const askCoach = async (e: InterviewEntry) => {
+    setAsking(true);
+    setProblem(null);
+    try {
+      await askOwed(
+        e,
+        { feedback: (x, answer) => askFeedback(x, answer, getToken, scripted), verdict: (x) => askVerdict(x, getToken, scripted) },
+        (next) => {
+          // Deleted meanwhile: not brought back.
+          if (!interviewById(next.id)) return;
+          saveInterview(next);
+          setEntry(next);
+        }
+      );
+    } catch (err) {
+      setProblem(err instanceof InterviewError ? err.message : "Something went wrong. Try again.");
+    } finally {
+      setAsking(false);
+    }
+  };
 
   return (
     <InkScreen left={<RoundButton icon="chevron-left" label="Back to your interviews" onPress={() => router.back()} />}>
@@ -35,8 +66,19 @@ export default function InterviewReview() {
             </Text>
             <Text style={styles.meta}>{`${dateOf(entry.at)} · ${entry.questions} questions`}</Text>
             <Text style={styles.meta}>{ratingsLine(entry)}</Text>
+            {coachOwes(entry) ? (
+              <View style={styles.owed}>
+                <Text style={styles.owedText}>{problem ?? "The coach has not finished with this interview."}</Text>
+                <PillButton small title="Ask the coach" busy={asking} disabled={asking} onPress={() => void askCoach(entry)} />
+              </View>
+            ) : null}
+            {verdict ? (
+              <View style={styles.verdict}>
+                <OverallCard overall={verdict} />
+              </View>
+            ) : null}
             <View style={styles.conversation}>
-              <Conversation entry={entry} voice={voice} />
+              <Conversation entry={entry} voice={voice} verdictShown={verdict !== null} />
             </View>
             <TextLink
               title={confirm ? "Tap again to delete it from this device" : "Delete this interview"}
@@ -81,6 +123,22 @@ const styles = StyleSheet.create({
     color: INK.text2,
     fontSize: 16,
     marginHorizontal: SPACING.xs,
+  },
+  owed: {
+    marginTop: SPACING.lg,
+    padding: SPACING.lg,
+    gap: SPACING.md,
+    borderRadius: INK.cardRadius,
+    borderCurve: "continuous",
+    backgroundColor: INK.card,
+  },
+  owedText: {
+    color: INK.text,
+    fontSize: 16,
+    lineHeight: 22,
+  },
+  verdict: {
+    marginTop: SPACING.lg,
   },
   conversation: {
     marginTop: SPACING.xl,

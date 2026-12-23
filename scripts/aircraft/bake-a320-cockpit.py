@@ -1,291 +1,294 @@
-"""python3 scripts/aircraft/bake-a320-cockpit.py /path/to/a320-cockpit.glb
+"""Bake the user's "A320 Part Cockpit" for the A320's live 3D cockpit.
 
-A320 Cockpit 2 by davidmarton1987, CC BY 4.0. See README credits.
+Run python scripts/aircraft/bake-a320-cockpit.py /path/to/scene.usdc
+(or the .usdz) with usd-core, numpy, scipy and Pillow. The model, by
+CloudHub on Sketchfab (CC BY 4.0), is a panel kit: every cutout is empty.
+This writes components/flightgame/cockpit/a320.data.json: the panels and
+levers at true scale in the app's cockpit frame, and every cutout's place
+on its panel, which a320Fittings.ts fills with its instrument.
 
-Bakes the whole flight deck, cut from a320_new.glb by cut-a320-cockpit.py,
-into components/flightgame/cockpit/a320Look.data.json for the A321's free
-look (a320Look.ts): every mesh but the windows' glass (the windshield's
-view is drawn behind the cabin), in the frame of a320.data.json, the fixed
-deck's (the source's axes and units, y up, the nose towards -z, z less
-0.5), so deckLayout.ts's coordinates apply to both.
-
-Simplified to the A350 deck's detail (a350.data.json, about 220,000
-triangles and 3 MB), which an iPhone's web view draws; the source's
-422,000 triangles and 10 MB did not load there (build 3.2 (85)). Each
-mesh is welded by position and texture coordinate, then simplified by
-meshoptimizer (simplify-mesh.mjs, run with node) to within ERROR, the
-breakers behind the pilots to within COARSE; its normals are made again,
-smooth across edges under CREASE degrees. The two materials on the
-livery's texture (a few white fittings, a few black) become its mean
-colour under them; the other textures are scaled to at most their SIZE
-and saved as JPEG.
-
-Each part is at most 65,535 corners, packed and gzipped:
-
-  uint16 indices, int16 positions (1/50,000 of a unit), uint16 UVs
-  (textured materials only, over the part's range, `uv`: u0, v0, u1,
-  v1), int8 normals (1/127)
-
-the gear lever a part of its own. Needs numpy, Pillow and node (with
-npm install's node_modules).
+The frame: metres, x to the right, y up from the floor, z aft. The kit
+is drawn at 1.92 times life size (an MCDU is 146 mm across).
 """
 import base64
+from collections import defaultdict
 import gzip
-import io
 import json
-import math
-import struct
-import subprocess
-import sys
 from pathlib import Path
-
-import importlib.util
+import sys
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
+from pxr import Usd, UsdGeom
+from scipy import ndimage
 
-sys.dont_write_bytecode = True  # no __pycache__ beside the scripts
+SCALE = 0.52 / 100
+CENTRE = -52.25  # the kit's middle, across
+# The kit hangs its overhead panel low, 0.3 m over the glareshield: set it
+# where the A350's deck has it, over the pilots' heads and the eyes' level.
+OVERHEAD = np.array([0, .25, .07])
 
-here = Path(__file__).resolve().parent
-spec = importlib.util.spec_from_file_location("cut", here / "cut-a320-cockpit.py")
-cut = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(cut)
+# The trolley under the kit, its electronics, wiring and wooden cores:
+# nothing a pilot sees.
+HIDDEN = (
+    'roulette', 'Group4/', 'Group5/', 'Group34/', 'Group35/', 'Group66/', 'Group73/', 'Group413/',
+    'Group322/', 'Group391/', 'Group339/', 'Group360/', 'Group364/', 'Group389/', 'Group362/', 'Group387/',
+    'Group80/', 'Group82/', 'Spectrol', 'G_15D',
+    'Group131/Group132', 'Group131/Group139', 'Group131/Group169', 'Group131/Group197', 'Group131/Group229',
+    'Group131/Group234', 'Group131/Group260', 'Group131/Group161', 'Group131/Group163', 'Group131/Group165',
+    'Group131/Group167', 'Group131/Group195', 'Group131/Group227',
+)
+# The thrust levers' sensor lamps, by their materials.
+LAMPS = {'Color_A01', 'Color_I01'}
 
-OUTPUT = here.parents[1] / "components/flightgame/cockpit/a320Look.data.json"
-UNITS = 50000  # per unit of the source, as a320.data.json
-Z_SHIFT = -0.5  # a320.data.json's origin, half a unit aft of the source's
-LIMIT = 65535
-# Parts that move: the gear lever (as a320.data.json's, about its pivot).
-MOTION = {"Object_65": "gear"}
-ERROR = 0.00025  # units of the source (4.12 m): 1 mm
-COARSE = {"Object_40": 0.002, "Object_41": 0.002}  # the breakers behind the pilots: 8 mm
-CREASE = 40  # degrees
-FLAT = {"m0mat", "m0mat_010"}  # on the livery's texture
-SIZE = {"m0mat_004": 2048}  # the panels' legends; the others DEFAULT_SIZE at most
-DEFAULT_SIZE = 1024
-QUALITY = 80
-
-
-def simplify(jobs):
-    """[(positions (n, 3), triangles (m, 3), error)] -> [triangles]"""
-    blob = b"".join(
-        struct.pack("<IIf", len(p), t.size, e) + p.astype("<f4").tobytes() + t.astype("<u4").tobytes()
-        for p, t, e in jobs)
-    out = subprocess.run(["node", str(here / "simplify-mesh.mjs")], input=blob, capture_output=True,
-                         check=True, cwd=here.parents[1]).stdout
-    result, at = [], 0
-    for _ in jobs:
-        (count,) = struct.unpack_from("<I", out, at)
-        result.append(np.frombuffer(out, "<u4", count, at + 4).reshape(-1, 3).astype(np.int64))
-        at += 4 + count * 4
-    return result
+DARK = 'Color_I19 Stone_Vein_Gray Color_008 Color_009_1 FrontColor Color_M08 Color_007_1 Blinds_Vertical_Stripe_Gray ' \
+       'Sketchy_Lines_Wavy_Vertical Color_I25 Color_006 Color_000 Color_007'.split()
+WOOD = 'Wood_OSB_1 Wood_OSB_2 Birch_Plywood2 Metal_Corrogated_Shiny'.split()
+STEEL = 'Metal_Corrogated_Shiny_1 Metal_Aluminum_Anodized_1 Screw_Threads1'.split()
 
 
-def face_normals(p, t):
-    n = np.cross(p[t[:, 1]] - p[t[:, 0]], p[t[:, 2]] - p[t[:, 0]])
-    return n, n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-30)
+def paint(mat):
+    """The paint of a material: its index in PAINTS."""
+    if mat in DARK:
+        return 1
+    if mat in WOOD:
+        return 2
+    if mat in STEEL:
+        return 3
+    if mat == 'Color_A06':
+        return 4
+    if mat in ('Color_000_3', 'Color_001'):
+        return 5
+    return 6 if mat == 'Color_I20' else 0
 
 
-def creased(p, t):
-    """Corner normals, smooth across edges whose faces meet under CREASE:
-    corners linked over such edges share their faces' (area-weighted)
-    normal. Returns each corner's group and the groups' normals."""
-    _, pid = np.unique(np.rint(p * 1e6).astype(np.int64), axis=0, return_inverse=True)
-    pid = pid.ravel()
-    area, unit = face_normals(p, t)
-    corners = np.arange(t.size)
-    nxt = 3 * (corners // 3) + (corners % 3 + 1) % 3  # each edge: from a corner to the next
-    a, b = pid[t.ravel()], pid[t.ravel()[nxt]]
-    lo, hi = np.minimum(a, b), np.maximum(a, b)
-    order = np.lexsort((hi, lo))
-    same = (lo[order][1:] == lo[order][:-1]) & (hi[order][1:] == hi[order][:-1])
-    e1, e2 = order[:-1][same], order[1:][same]
-    smooth = (unit[e1 // 3] * unit[e2 // 3]).sum(1) >= math.cos(math.radians(CREASE))
-    e1, e2 = e1[smooth], e2[smooth]
-    straight = a[e1] == a[e2]  # both edges run the same way
-    links = np.concatenate([
-        np.stack([e1, np.where(straight, e2, nxt[e2])], 1),
-        np.stack([nxt[e1], np.where(straight, nxt[e2], e2)], 1),
-    ])
-    label = corners.copy()
-    while True:
-        low = np.minimum(label[links[:, 0]], label[links[:, 1]])
-        before = label.copy()
-        np.minimum.at(label, links[:, 0], low)
-        np.minimum.at(label, links[:, 1], low)
-        label = label[label]
-        if np.array_equal(label, before):
-            break
-    _, group = np.unique(label, return_inverse=True)
-    group = group.ravel()
-    sums = np.stack([np.bincount(group, area[corners // 3, k], group.max() + 1) for k in range(3)], 1)
-    length = np.linalg.norm(sums, axis=1, keepdims=True)
-    normals = np.where(length > 0, sums / np.maximum(length, 1e-30), [0, 1, 0])
-    return group, normals
+PAINTS = ['panel', 'black', 'core', 'steel', 'red', 'white', 'frame']
+
+MAIN, PEDESTAL, FLAT = (0, .334, .943), (0, .986, .166), (0, 1, 0)
+CEILING, CEILING_L, CEILING_R = (0, -.939, .343), (.087, -.936, .342), (-.087, -.936, .342)
+PANELS = {
+    'main': (('Group33/', 'Group32/', 'Group37/'), MAIN),
+    'ventL': (('Group30/',), MAIN), 'ventR': (('Group31/',), MAIN),
+    'fcu': (('Group64/',), MAIN), 'efisL': (('Group67/',), MAIN), 'efisR': (('Group65/',), MAIN),
+    'wingL': (('Group70/',), MAIN), 'wingR': (('Group69/',), MAIN),
+    'mcduL': (('Group427/',), PEDESTAL), 'mcduR': (('Group409/',), PEDESTAL),
+    'rmpL': (('Group416/',), PEDESTAL), 'rmpR': (('Group404/',), PEDESTAL),
+    'acpL': (('ACP_1_2/',), PEDESTAL), 'acpR': (('ACP_1_1/',), PEDESTAL),
+    'lightL': (('Group432/',), PEDESTAL), 'lightR': (('Group424/',), PEDESTAL),
+    'radar': (('Radar_1_1/',), PEDESTAL), 'atc': (('Group420/',), PEDESTAL),
+    'switching': (('Group438/',), PEDESTAL), 'ecam': (('Group400/',), PEDESTAL),
+    'engine': (('Group131/Panel_Engine_1_1',), PEDESTAL),
+    'aft': (('Group268/',), FLAT),
+    'fuelHyd': (('Group85/Group89/',), CEILING), 'fire': (('Group85/Group98/',), CEILING),
+    'elec': (('Group85/Group110/',), CEILING), 'air': (('Group85/Group116/',), CEILING),
+    'lights': (('Group85/Group113/',), CEILING), 'blankC': (('Group85/Group95/',), CEILING),
+    'blankL': (('Group85/Group101/',), CEILING_L), 'leftOps': (('Group85/Group104/',), CEILING_L),
+    'adirs': (('Group85/Group119/',), CEILING_L), 'fltL': (('Group85/Group122/',), CEILING_L),
+    'blankR': (('Group85/Group92/',), CEILING_R), 'rightOps': (('Group85/Group107/',), CEILING_R),
+    'fltR': (('Group85/Group86/',), CEILING_R),
+    'acp3': (('Group85/ACP1/',), CEILING_R), 'rmp3': (('Group85/Radio1/',), CEILING_R),
+}
 
 
-def srgb_to_linear(c):
-    return np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
+# The trim wheels' two white bands, as angles forward of the top round the
+# rim's own centre (y, z).
+WHEELS, RIM = ('Group320/', 'Group396/'), (.3732, .3267)
+BANDS = ((.62, .9), (-.78, -.5))
 
 
-def bake(source):
-    gltf, binary = cut.read_glb(source)
+def banded(pos, nor, tri):
+    """A trim wheel cut across at its bands' edges, and which of its
+    triangles lie in them."""
+    pos, nor, tri = list(map(tuple, pos)), list(map(tuple, nor)), [tuple(t) for t in tri]
+    for edge in (k for band in BANDS for k in band):
+        n = np.array([0, np.sin(edge), np.cos(edge)])  # across the rim there
+        side = [float(np.array(p) @ n - np.array([0, *RIM]) @ n) for p in pos]
+        new, out = {}, []
 
-    def image_bytes(index):
-        view = gltf["bufferViews"][gltf["images"][index]["bufferView"]]
-        return binary[view["byteOffset"]:view["byteOffset"] + view["byteLength"]]
+        def cut(a, b):
+            key = min(a, b), max(a, b)
+            if key not in new:
+                k = side[a] / (side[a] - side[b])
+                new[key] = len(pos)
+                pos.append(tuple(np.array(pos[a]) * (1 - k) + np.array(pos[b]) * k))
+                m = np.array(nor[a]) * (1 - k) + np.array(nor[b]) * k
+                nor.append(tuple(m / max(np.linalg.norm(m), 1e-9)))
+            return new[key]
+        for t in tri:
+            above = [side[i] > 0 for i in t]
+            if all(above) or not any(above):
+                out.append(t)
+                continue
+            lone = above.index(sum(above) == 1)
+            a, b, c = t[lone], t[(lone + 1) % 3], t[(lone + 2) % 3]
+            p, q = cut(a, b), cut(a, c)
+            out += [(a, p, q), (p, b, c), (p, c, q)]
+        tri = out
+    pos, nor, tri = np.array(pos), np.array(nor), np.array(tri)
+    mid = pos[tri].mean(1) - [0, *RIM]
+    a = np.arctan2(-mid[:, 2], mid[:, 1])
+    return pos, nor, tri, np.any([(a > lo) & (a < hi) for lo, hi in BANDS], axis=0)
 
-    materials = []
-    by_material = {}
-    for index, material in enumerate(gltf["materials"]):
-        pbr = material.get("pbrMetallicRoughness", {})
-        if material.get("alphaMode") == "BLEND":
-            continue  # the windows' glass
-        texture = pbr.get("baseColorTexture", {}).get("index")
-        by_material[index] = len(materials)
-        materials.append({
-            "name": material.get("name", ""),
-            "image": gltf["textures"][texture]["source"] if texture is not None else -1,
-            "color": pbr.get("baseColorFactor", [1, 1, 1, 1])[:3],
-            "metal": round(pbr.get("metallicFactor", 1), 3),
-            "rough": round(pbr.get("roughnessFactor", 1), 3),
-        })
-    flat = {i for i, m in enumerate(materials) if m["name"] in FLAT and m["image"] >= 0}
-    texels = {}  # a flat material's texture, linear, for its mean colour
-    mean = {i: [np.zeros(3), 0.0] for i in flat}
 
-    # Each mesh: positions in the deck's frame, welded, to simplify.
+def encode(data):
+    return base64.b64encode(gzip.compress(data, mtime=0)).decode('ascii')
+
+
+def read(path):
+    stage = Usd.Stage.Open(str(path))
+    cache = UsdGeom.XformCache()
     meshes = []
-
-    def walk(index, parent):
-        node = gltf["nodes"][index]
-        world = cut.multiply(parent, cut.local_matrix(node))
-        if "mesh" in node:
-            name = gltf["meshes"][node["mesh"]].get("name")
-            m4 = np.array(world)
-            for primitive in gltf["meshes"][node["mesh"]]["primitives"]:
-                material = by_material.get(primitive.get("material"))
-                if material is None:
-                    continue
-                attributes = primitive["attributes"]
-                p = np.array(cut.positions(gltf, binary, attributes["POSITION"])) @ m4[:3, :3].T + m4[:3, 3]
-                p[:, 2] += Z_SHIFT
-                uv = np.array(cut.positions(gltf, binary, attributes["TEXCOORD_0"]))
-                t = np.array(cut.positions(gltf, binary, primitive["indices"])).reshape(-1, 3)
-                if material in flat:
-                    image = materials[material]["image"]
-                    if image not in texels:
-                        rgb = Image.open(io.BytesIO(image_bytes(image))).convert("RGB")
-                        texels[image] = srgb_to_linear(np.asarray(rgb, float) / 255)
-                    tex = texels[image]
-                    centre = uv[t].mean(1) % 1
-                    rows = (centre[:, 1] * tex.shape[0]).astype(int).clip(0, tex.shape[0] - 1)
-                    cols = (centre[:, 0] * tex.shape[1]).astype(int).clip(0, tex.shape[1] - 1)
-                    area = np.linalg.norm(face_normals(p, t)[0], axis=1)
-                    mean[material][0] += (tex[rows, cols] * area[:, None]).sum(0)
-                    mean[material][1] += area.sum()
-                    key = np.rint(p * 1e5)
-                else:
-                    key = np.column_stack([np.rint(p * 1e5), np.rint(uv * 8192)])
-                _, first, weld = np.unique(key.astype(np.int64), axis=0, return_index=True, return_inverse=True)
-                t = weld.ravel()[t]
-                t = t[(t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 2] != t[:, 0])]
-                meshes.append({"name": name, "material": material, "motion": MOTION.get(name),
-                               "p": p[first], "uv": uv[first], "t": t})
-        for child in node.get("children", []):
-            walk(child, world)
-
-    identity = [[float(r == c) for c in range(4)] for r in range(4)]
-    scene = gltf["scenes"][gltf.get("scene", 0)]
-    for root in scene["nodes"]:
-        walk(root, identity)
-    for i, (total, area) in mean.items():
-        color = np.array(materials[i]["color"]) * total / max(area, 1e-30)
-        materials[i]["color"], materials[i]["image"] = color.tolist(), -1
-    for m in materials:
-        m["color"] = [round(c, 4) for c in m["color"]]
-
-    simplified = simplify([(m["p"], m["t"], COARSE.get(m["name"], ERROR)) for m in meshes])
-
-    # Normals made again; corners welded by vertex and normal; grouped by
-    # material and motion.
-    groups = {}
-    for mesh, t in zip(meshes, simplified):
-        if not len(t):
+    for prim in stage.Traverse():
+        if not prim.IsA(UsdGeom.Mesh):
             continue
-        used, t = np.unique(t, return_inverse=True)
-        t = t.reshape(-1, 3)
-        p, uv = mesh["p"][used], mesh["uv"][used]
-        group, normals = creased(p, t)
-        corner_vertex = t.ravel()
-        _, first, corner = np.unique(np.stack([corner_vertex, group], 1), axis=0, return_index=True,
-                                     return_inverse=True)
-        v = corner_vertex[first]
-        groups.setdefault((mesh["material"], mesh["motion"]), []).append(
-            (p[v], uv[v], normals[group[first]], corner.reshape(-1, 3)))
-
-    packed = []
-    for (material, motion), items in groups.items():
-        offset, tris = 0, []
-        for p, _, _, t in items:
-            tris.append(t + offset)
-            offset += len(p)
-        p, uv, n = (np.concatenate([item[k] for item in items]) for k in range(3))
-        t = np.concatenate(tris)
-        textured = materials[material]["image"] >= 0
-        start = 0
-        while start < len(t):
-            # As many triangles as keep the part within LIMIT corners.
-            end = len(t)
-            while len(np.unique(t[start:end])) > LIMIT:
-                end = start + (end - start) * 3 // 4
-            used, local = np.unique(t[start:end], return_inverse=True)
-            blob = [local.astype("<u2").tobytes(), np.rint(p[used] * UNITS).astype("<i2").tobytes()]
-            extra = {}
-            if textured:
-                # The texture coordinates over the part's own range (the
-                # dash's plain colour and the floor tile theirs).
-                part_uv = uv[used]
-                u0, v0 = part_uv.min(0)
-                u1, v1 = np.maximum(part_uv.max(0), [u0 + 1e-6, v0 + 1e-6])
-                if 0 <= u0 and 0 <= v0 and u1 <= 1 and v1 <= 1:
-                    u0, v0, u1, v1 = 0, 0, 1, 1
-                scaled = (part_uv - [u0, v0]) / [u1 - u0, v1 - v0]
-                blob.append(np.rint(scaled * 65535).astype("<u2").tobytes())
-                extra["uv"] = [round(float(x), 5) for x in (u0, v0, u1, v1)]
-            blob.append(np.rint(n[used] * 127).astype("i1").tobytes())
-            packed.append({
-                **({"motion": motion} if motion else {}), **extra,
-                "material": material, "count": len(used), "indices": int(local.size),
-                "data": base64.b64encode(gzip.compress(b"".join(blob), 9, mtime=0)).decode("ascii"),
-            })
-            start = end
-
-    used = sorted({m["image"] for m in materials if m["image"] >= 0})
-    renumber = {old: new for new, old in enumerate(used)}
-    sizes = {}
-    for m in materials:
-        if m["image"] >= 0:
-            sizes[m["image"]] = max(sizes.get(m["image"], 0), SIZE.get(m["name"], DEFAULT_SIZE))
-        m["image"] = renumber.get(m["image"], -1)
-    images = []
-    for old in used:
-        image = Image.open(io.BytesIO(image_bytes(old))).convert("RGB")
-        image.thumbnail((sizes[old], sizes[old]), Image.Resampling.LANCZOS)
-        buf = io.BytesIO()
-        image.save(buf, "JPEG", quality=QUALITY, optimize=True)
-        images.append("data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode("ascii"))
-    return {
-        "credit": "A320 Cockpit 2 by davidmarton1987, CC BY 4.0; baked by scripts/aircraft/bake-a320-cockpit.py",
-        "units": UNITS, "materials": materials, "images": images, "parts": packed,
-    }
+        name = str(prim.GetPath()).split('RootNode/')[1].replace('Model/', '')
+        mat = prim.GetRelationship('material:binding').GetTargets()[0].name
+        if name.startswith(HIDDEN) or '/roulette' in name or mat in LAMPS or (name.startswith('Mesh418') and mat == 'FrontColor'):
+            continue
+        mesh = UsdGeom.Mesh(prim)
+        m = np.array(cache.GetLocalToWorldTransform(prim))
+        pos = np.array(mesh.GetPointsAttr().Get(), float) @ m[:3, :3] + m[3, :3]
+        nor = np.array(mesh.GetNormalsAttr().Get(), float) @ np.linalg.inv(m[:3, :3]).T
+        nor /= np.maximum(np.linalg.norm(nor, axis=1), 1e-9)[:, None]
+        tri = np.array(mesh.GetFaceVertexIndicesAttr().Get()).reshape(-1, 3)
+        assert set(mesh.GetFaceVertexCountsAttr().Get()) == {3}
+        # The kit faces along its x axis: turn it to look along -z.
+        turn = lambda v: np.c_[-v[:, 2], v[:, 1], v[:, 0]]
+        pos = turn(pos - [0, 0, CENTRE]) * SCALE
+        nor = turn(nor)
+        if name.startswith('Group131/'):
+            # The engine panel hangs exploded over the pedestal: set it
+            # down behind the thrust quadrant, on the pedestal's slope.
+            a = np.arctan2(.166, .986)
+            r = np.array([[1, 0, 0], [0, np.cos(a), -np.sin(a)], [0, np.sin(a), np.cos(a)]])
+            up, aft = np.array([0, .986, .166]), np.array([0, -.166, .986])
+            pos = (pos - [-.020, .762, .482]) @ r.T + [-.0025, 0, 0] + .4445 * up + .410 * aft
+            nor = nor @ r.T
+        elif name.startswith('Group85/'):
+            pos = pos + OVERHEAD
+        meshes.append((name, mat, pos, nor, tri))
+    return meshes
 
 
-if __name__ == "__main__":
-    data = bake(Path(sys.argv[1]))
-    OUTPUT.write_text(json.dumps(data, separators=(",", ":")))
-    triangles = sum(p["indices"] for p in data["parts"]) // 3
-    corners = sum(p["count"] for p in data["parts"])
-    images = sum(len(i) for i in data["images"])
-    print(f"{OUTPUT}: {len(data['parts'])} parts, {triangles:,} triangles, {corners:,} corners, "
-          f"{len(data['images'])} images ({images / 1e6:.1f} MB), {OUTPUT.stat().st_size / 1e6:.1f} MB")
+def bare(pos):
+    """The kit's two boxes for side consoles: a320Shell.ts has the real ones."""
+    return len(pos) and np.abs(pos[:, 0]).min() > .77 and pos[:, 1].max() < .49
+
+
+def motion(name, pos):
+    if name.startswith(('Group340/', 'Group366/')):
+        return 'thrust'
+    if name.startswith('Group268/Speed_Brake') and pos[:, 1].max() > .368:
+        return 'speedbrake'
+    return ''
+
+
+STEP = .00025
+
+
+def cutouts(meshes, prefixes, normal):
+    """The openings through a panel's plates, from a drawing of them at a
+    quarter of a millimetre: [x, y, width, height, round] in mm on the
+    panel, and the panel's frame."""
+    n = np.array(normal, float)
+    n /= np.linalg.norm(n)
+    u = np.array([1., 0, 0]) - n[0] * n
+    u /= np.linalg.norm(u)
+    v = np.cross(n, u)
+    faces = []
+    for name, _, pos, _, tri in meshes:
+        if not name.startswith(prefixes):
+            continue
+        p = pos[tri]
+        c = np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0])
+        a = np.linalg.norm(c, axis=1)
+        k = (a > 1e-12) & (c @ n > .995 * a)
+        faces.append((p[k], a[k] / 2))
+    p = np.concatenate([f[0] for f in faces])
+    area = np.concatenate([f[1] for f in faces])
+    depth = p.mean(1) @ n
+    layers = defaultdict(float)
+    for d, a in zip(np.round(depth * 2000) / 2000, area):
+        layers[d] += a
+    front = max(d for d, a in layers.items() if a > .25 * max(layers.values()))
+    p = p[(depth < front + .0006) & (depth > front - .006)]
+    q = np.stack([p @ u, p @ v], -1)
+    lo, hi = q.min((0, 1)), q.max((0, 1))
+    w, h = (np.ceil((hi - lo) / STEP) + 3).astype(int)
+    image = Image.new('1', (int(w), int(h)))
+    draw = ImageDraw.Draw(image)
+    for t in (q - lo) / STEP + 1:
+        draw.polygon([tuple(c) for c in t], fill=1, outline=1)
+    label, _ = ndimage.label(~np.array(image))
+    outside = set(np.r_[label[0], label[-1], label[:, 0], label[:, -1]])
+    holes = []
+    for i, s in enumerate(ndimage.find_objects(label), 1):
+        size = (label[s] == i).sum() * STEP * STEP
+        if i in outside or size < 6e-6:
+            continue
+        a, b = [(k.stop - k.start) * STEP for k in s][::-1]
+        x, y = [(k.start + k.stop) / 2 * STEP - STEP + o for k, o in zip(s[::-1], lo)]
+        holes.append([x * 1000, y * 1000, a * 1000, b * 1000, int(size / a / b < .9)])
+    # Rows from the top, each from the left.
+    holes.sort(key=lambda c: -c[1])
+    rows = []
+    for c in holes:
+        if rows and rows[-1][0][1] - c[1] < 3:
+            rows[-1].append(c)
+        else:
+            rows.append([c])
+    holes = [[round(k, 1) for k in c] for row in rows for c in sorted(row)]
+    # Points on a panel: x u + y v + d n.
+    return dict(u=u.round(5).tolist(), v=v.round(5).tolist(), n=n.round(5).tolist(), d=round(float(front) * 1000, 2),
+                box=[round(float(k) * 1000, 1) for k in (*lo, *hi)], holes=holes)
+
+
+def bake(path):
+    meshes = read(path)
+    panels = {k: cutouts(meshes, *spec) for k, spec in PANELS.items()}
+    backs = [(prefixes, np.array(n) / np.linalg.norm(n)) for prefixes, n in PANELS.values()]
+    groups = defaultdict(list)
+    for name, mat, pos, nor, tri in meshes:
+        # A panel's back never shows: leave it out.
+        p = pos[tri]
+        c = np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0])
+        keep = np.linalg.norm(c, axis=1) > 1e-10
+        for prefixes, n in backs:
+            if name.startswith(prefixes) and not motion(name, pos):
+                keep &= c @ n > -.9 * np.linalg.norm(c, axis=1)
+        if keep.any() and not bare(pos):
+            tri, ink = tri[keep], paint(mat)
+            if name.startswith('Group131/Mesh238/'):
+                ink = PAINTS.index('white')  # the engines' mode selector
+            if name.startswith(WHEELS):
+                pos, nor, tri, band = banded(pos, nor, tri)
+                groups[motion(name, pos)].append((pos, nor, tri[band], PAINTS.index('white')))
+                tri = tri[~band]
+            groups[motion(name, pos)].append((pos, nor, tri, ink))
+    parts = []
+    for part, items in sorted(groups.items()):
+        pos, nor, idx, ink, at = [], [], [], [], 0
+        for p, n, t, k in items:
+            pos.append(p)
+            nor.append(n)
+            idx.append(t + at)
+            ink.append(np.full(len(p), k))
+            at += len(p)
+        rows = np.c_[np.rint(np.concatenate(pos) * 10000), np.rint(np.concatenate(nor) * 127), np.concatenate(ink)].astype(int)
+        used, inverse = np.unique(np.concatenate(idx).ravel(), return_inverse=True)
+        rows, again = np.unique(rows[used], axis=0, return_inverse=True)
+        index = again.ravel()[inverse.ravel()].reshape(-1, 3)
+        index = index[(index[:, 0] != index[:, 1]) & (index[:, 1] != index[:, 2]) & (index[:, 0] != index[:, 2])]
+        packed = (index.astype('<u4').tobytes() + rows[:, :3].astype('<i2').tobytes()
+                  + rows[:, 3:6].astype('i1').tobytes() + rows[:, 6].astype('u1').tobytes())
+        parts.append(dict(motion=part, count=len(rows), indices=index.size, data=encode(packed)))
+        lo, hi = rows[:, :3].min(0) / 10000, rows[:, :3].max(0) / 10000
+        print(part or 'fixed', len(rows), 'vertices', index.size // 3, 'triangles', lo, hi)
+    out = Path(__file__).resolve().parents[2] / 'components/flightgame/cockpit/a320.data.json'
+    out.write_text(json.dumps(dict(paints=PAINTS, parts=parts, panels=panels), separators=(',', ':')) + '\n')
+    print(sum(len(p['holes']) for p in panels.values()), 'cutouts,', out.stat().st_size, 'bytes')
+    return panels
+
+
+if __name__ == '__main__':
+    bake(Path(sys.argv[1]))

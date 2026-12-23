@@ -1,7 +1,7 @@
 // The flight game's sound files (assets/sound), read as WAV in Node: every
 // callout the game plays (GameSound.ts's VOICES) is there, in the format the
 // voice channel expects and short enough for the game's timing, and the
-// engine loop (the user's CFM recording since 7 Dec 2026) is long and joins
+// engine loop (the user's cockpit recording since 23 Dec 2026) is long and joins
 // its end to its start without a click, since the player starts it at a
 // random place and loops it.
 //
@@ -43,8 +43,11 @@ function readWav(path: string): Wav {
   throw new Error(`${path}: no data chunk`);
 }
 
-// The longest each phrase may last, in seconds: scripts/sound/voices.py's
-// LIMITS (the game's timing, explained there), by file name.
+// The longest each phrase may last, in seconds, by file name: the game's
+// timing, explained over scripts/sound/voices.py's LIMITS. Since 23 Dec 2026
+// most phrases are the user's recording as it is (scripts/sound/aurals.py):
+// PULL UP is WHOOP WHOOP PULL UP, repeated every 1.45 s (sim/aircraft/aural.ts),
+// and SPEED SPEED SPEED, every 5 s, may last 2.1 s.
 const HEIGHT_S = 0.85;
 const LIMITS: Record<string, number> = {
   "2500": 1.6,
@@ -55,10 +58,10 @@ const LIMITS: Record<string, number> = {
   retard: 0.9,
   hundred_above: 1.1,
   minimum: HEIGHT_S,
-  pull_up: 0.9,
+  pull_up: 1.45,
   sink_rate: 1.8,
   too_low_gear: 1.8,
-  speed: 2.0,
+  speed: 2.1,
   windshear: 2.4,
   go_around_windshear_ahead: 2.0,
   monitor_radar_display: 2.0,
@@ -89,7 +92,7 @@ describe("callouts", () => {
       assert.equal(wav.bits, 16);
       assert.equal(wav.rate, 22050);
       const seconds = wav.samples.length / wav.rate;
-      assert.ok(seconds > 0.3, `${seconds.toFixed(2)} s is too short to be speech`);
+      assert.ok(seconds > 0.25, `${seconds.toFixed(2)} s is too short to be speech`);
       assert.ok(seconds <= (LIMITS[name] ?? HEIGHT_S), `${seconds.toFixed(2)} s`);
       // Level-matched by the loudspeaker shaping: peaks under -1 dBFS, not silent.
       let peak = 0;
@@ -98,6 +101,36 @@ describe("callouts", () => {
       assert.ok(peak > 32767 * 0.3, `peak ${peak}`);
     });
   }
+});
+
+// The warning computer's sounds from the user's recording (23 Dec 2026,
+// scripts/sound/aurals.py).
+describe("chimes", () => {
+  for (const name of ["crc", "cavalry", "single_chime", "triple_click", "c_chord"]) {
+    it(`${name} is mono 16-bit 22,050 Hz, heard but not clipped`, () => {
+      const { samples, channels, rate, bits } = readWav(join(SOUND, `${name}.wav`));
+      assert.deepEqual([channels, rate, bits], [1, 22050, 16]);
+      const peak = samples.reduce((m, s) => Math.max(m, Math.abs(s)), 0) / 32768;
+      assert.ok(peak > 0.15 && peak < 0.95, `peak ${peak.toFixed(2)}`);
+    });
+  }
+
+  it("the repetitive chime loops on the beat: four strikes, a quarter of a second apart", () => {
+    // Each strike dies away over its quarter, and the file ends where the
+    // next would begin, so the player can loop it.
+    const { samples, rate } = readWav(join(SOUND, "crc.wav"));
+    assert.ok(Math.abs(samples.length / rate - 1) < 0.01, `${samples.length / rate} s`);
+    const strike = samples.length / 4;
+    const level = (at: number) => {
+      const part = samples.slice(Math.round(at), Math.round(at + 0.05 * rate));
+      return 10 * Math.log10(part.reduce((a, s) => a + (s / 32768) ** 2, 0) / part.length);
+    };
+    for (let i = 0; i < 4; i++) {
+      const [start, end] = [level(i * strike), level((i + 1) * strike - 0.05 * rate)];
+      assert.ok(start - end > 3, `strike ${i + 1}: ${start.toFixed(1)} then ${end.toFixed(1)} dBFS`);
+      assert.ok(Math.abs(start - level(0)) < 0.5, `strike ${i + 1}: ${start.toFixed(1)} dBFS`);
+    }
+  });
 });
 
 describe("rainy approach", () => {
@@ -139,6 +172,45 @@ describe("engine loop", () => {
     const rms = (a: number[]) => Math.sqrt(a.reduce((s, v) => s + v * v, 0) / a.length);
     const ratio = rms(x.slice(-n)) / rms(x.slice(0, n));
     assert.ok(Math.abs(20 * Math.log10(ratio)) < 3, `${(20 * Math.log10(ratio)).toFixed(1)} dB`);
+  });
+
+  it("has overtones a phone's speaker can play", () => {
+    // 15 Dec 2026, the user: on the phone's speaker the engine sounded like
+    // wind, the hum of the time being all under 200 Hz, where a phone's
+    // speaker plays almost nothing. The cockpit recording of 23 Dec 2026 has
+    // its own sound above it, the lows eased by engine.py's master(). At
+    // least a fifth of the loop's power is above 200 Hz (a second-order
+    // high-pass, RBJ's biquad, run over the loop twice to settle).
+    const w0 = (2 * Math.PI * 200) / wav.rate;
+    const alpha = Math.sin(w0) / Math.SQRT2;
+    const cos = Math.cos(w0);
+    const a0 = 1 + alpha;
+    const [b0, b1, b2] = [(1 + cos) / 2 / a0, -(1 + cos) / a0, (1 + cos) / 2 / a0];
+    const [a1, a2] = [(-2 * cos) / a0, (1 - alpha) / a0];
+    let [x1, x2, y1, y2] = [0, 0, 0, 0];
+    let high = 0;
+    for (let pass = 0; pass < 2; pass++) {
+      for (const v of x) {
+        const y = b0 * v + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+        [x2, x1, y2, y1] = [x1, v, y1, y];
+        if (pass === 1) high += y * y;
+      }
+    }
+    const share = high / x.reduce((a, v) => a + v * v, 0);
+    assert.ok(share > 0.2, `${(100 * share).toFixed(1)} % above 200 Hz`);
+  });
+
+  it("stays even all the way round, splices included", () => {
+    // Its level in half-second steps, the last running on into the first,
+    // within 3 dB of the whole loop's: no dip or bump at a splice.
+    const n = Math.round(0.5 * wav.rate);
+    const whole = x.reduce((a, v) => a + v * v, 0) / x.length;
+    for (let at = 0; at < x.length; at += Math.round(n / 4)) {
+      let power = 0;
+      for (let i = 0; i < n; i++) power += x[(at + i) % x.length] ** 2;
+      const db = 10 * Math.log10(power / n / whole);
+      assert.ok(Math.abs(db) < 3, `${db.toFixed(1)} dB at ${(at / wav.rate).toFixed(2)} s`);
+    }
   });
 });
 

@@ -1,36 +1,39 @@
-// The game's buttons on iOS: Liquid Glass circles with SF Symbols, grouped
-// so the glass blends between them; the glass tinted red while a button
+// The game's buttons on iOS: SwiftUI's, round, in Liquid Glass with SF
+// Symbols (the system's blur before iOS 26); the glass red while a button
 // asks for its second tap. Same layout as GameButtons.tsx.
 import React from "react";
-import { StyleSheet } from "react-native";
-import { GlassContainer } from "expo-glass-effect";
-import { SymbolView, type SFSymbol } from "expo-symbols";
+import { StyleSheet, View } from "react-native";
+import type { SFSymbol } from "expo-symbols";
 
 import { UI } from "@/components/flightgame/theme";
-import { GlassButton } from "@/components/ios/Glass";
+import { NativeButton } from "@/components/ios/NativeButton";
 
 import type { GameButtonsProps } from "./GameButtons.types";
 
+const GAP = 5;
+const SLOP = { x: GAP / 2, y: 7 }; // up to the next button, never over it
+
 export default function GameButtons({ size, muted, onReset, onClose, onToggleSound, asking }: GameButtonsProps) {
   const button = (symbol: SFSymbol, label: string, onPress: () => void, hot = false) => (
-    <GlassButton
+    <NativeButton
+      look="glass"
+      round
+      symbol={symbol}
+      symbolSize={size * 0.46}
+      fill={hot ? UI.danger : undefined}
+      label={hot ? `${label}: tap again to confirm` : label}
+      haptic
+      slop={SLOP}
       onPress={onPress}
-      accessibilityLabel={hot ? `${label}: tap again to confirm` : label}
-      hitSlop={10}
-      scheme="dark"
-      tint={hot ? UI.danger : undefined}
-      radius={size / 2}
-      style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}
-    >
-      <SymbolView name={symbol} size={size * 0.5} tintColor="#fff" weight="semibold" />
-    </GlassButton>
+      style={{ width: size, height: size }}
+    />
   );
   return (
-    <GlassContainer spacing={6} style={styles.buttons}>
+    <View style={styles.buttons}>
       {button(muted ? "speaker.slash.fill" : "speaker.wave.2.fill", muted ? "Sound on" : "Sound off", onToggleSound)}
       {button("arrow.counterclockwise", "Reset", onReset, asking === "reset")}
       {button("xmark", "Close", onClose, asking === "close")}
-    </GlassContainer>
+    </View>
   );
 }
 
@@ -39,7 +42,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     flexWrap: "wrap",
     justifyContent: "center",
-    gap: 5,
+    gap: GAP,
     padding: 5,
   },
 });

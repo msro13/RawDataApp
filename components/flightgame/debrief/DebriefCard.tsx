@@ -20,8 +20,9 @@ export const LIMITS_NOTE =
   "the localizer and glideslope within ½ dot, sink rate up to 1,000 fpm. The PM calls bank past 7° and pitch outside −2.5° to +10° too (FCOM).";
 
 // The headline, its line and the sections. `setup`: the approach in words,
-// under the kicker.
-export function DebriefBody({ debrief, kicker = "Approach debrief", setup }: { debrief: Debrief; kicker?: string; setup?: string }) {
+// under the kicker. `extra`: a match's comparison and the invitation, under
+// the headline, clear of the replay's bubble at the top.
+export function DebriefBody({ debrief, kicker = "Approach debrief", setup, extra }: { debrief: Debrief; kicker?: string; setup?: string; extra?: React.ReactNode }) {
   return (
     <>
       <Text style={styles.kicker}>{kicker}</Text>
@@ -33,6 +34,7 @@ export function DebriefBody({ debrief, kicker = "Approach debrief", setup }: { d
         </Text>
       </View>
       <Text style={styles.line}>{debrief.line}</Text>
+      {extra}
       {debrief.sections.map((s) => (
         <View key={s.title} style={styles.section}>
           <Text style={styles.sectionTitle}>{s.title}</Text>
@@ -73,8 +75,7 @@ export function DebriefOverlay({ debrief, onReplay, onAgain, onExit, extra }: { 
     <View style={styles.dim}>
       <View style={styles.card} accessibilityViewIsModal>
         <ScrollView contentContainerStyle={styles.body} bounces={false}>
-          {extra}
-          <DebriefBody debrief={debrief} />
+          <DebriefBody debrief={debrief} extra={extra} />
           {onReplay && <ReplayBubble onPress={onReplay} style={styles.replay} />}
         </ScrollView>
         <View style={styles.buttons}>

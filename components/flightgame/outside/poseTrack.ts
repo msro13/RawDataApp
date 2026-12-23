@@ -27,6 +27,7 @@ function along(a: OutsidePose, b: OutsidePose, k: number): OutsidePose {
   const on = (x: number, y: number) => x + (y - x) * k;
   return {
     simSeconds: a.simSeconds !== undefined && b.simSeconds !== undefined ? on(a.simSeconds, b.simSeconds) : b.simSeconds,
+    taxiSeconds: a.taxiSeconds !== undefined && b.taxiSeconds !== undefined ? on(a.taxiSeconds, b.taxiSeconds) : b.taxiSeconds,
     iasKt: a.iasKt !== undefined && b.iasKt !== undefined ? on(a.iasKt, b.iasKt) : b.iasKt,
     northM: on(a.northM, b.northM),
     eastM: on(a.eastM, b.eastM),

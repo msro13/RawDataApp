@@ -9,7 +9,7 @@ import { GAME_ILS } from "../world/runways";
 import { MICROBURST_LAMBDA, MICROBURST_LAMBDA_LIGHT, microburstOnFinal } from "../world/microburst";
 import { CALM } from "../world/wind";
 import type { AthrState } from "../autoflight/types";
-import { LANDING_GAME } from "../game/landing";
+import { LANDING_GAME, LANDING_START_RA_FT } from "../game/landing";
 import type { BrakePlan } from "./brakes";
 import { EGPWS_START, egpwsHill } from "./terrain";
 import { STALL_START } from "./stall";
@@ -29,7 +29,7 @@ export type Drill = {
   // with the levers in CL, LOC and G/S engaged (decided 18 Nov 2026, the
   // user, for the TCAS drill).
   coupled?: boolean;
-  // The drill starts as the Challenge does: at 400 ft on the glideslope,
+  // The drill starts as the Challenge does: at 340 ft on the glideslope,
   // stable, the A/THR active (sim/game/landing.ts).
   challengeStart?: boolean;
   // The drill starts on radar vectors in cloud, AP1 in HDG and V/S, the
@@ -990,7 +990,7 @@ export const DRILLS: Record<FailureId, Drill> = {
   LOSS_OF_BRAKING: {
     id: "LOSS_OF_BRAKING",
     title: "LOSS OF BRAKING",
-    situation: "From 400 ft, stable: after the touchdown the brakes do nothing",
+    situation: `From ${LANDING_START_RA_FT} ft, stable: after the touchdown the brakes do nothing`,
     ref: "FCOM PRO-ABN-32 p.255 · QRH 32.01A",
     start: LANDING_GAME,
     ceilingFt: null,

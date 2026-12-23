@@ -4,10 +4,11 @@
 // under each answer (a card of its own, its rim fine, the rating its only
 // colour), the closing verdict, and the fleet manager writing.
 import React, { useEffect, useState } from "react";
-import { ActivityIndicator, Animated, Easing, Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, Easing, StyleSheet, Text, View } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
 
 import { INK, SPACING } from "@/components/flightgame/theme";
+import { PillButton, TextLink } from "@/components/ui/Ink";
 
 import { INTERVIEWER, RATING_INFO, VERDICT_INFO, type Feedback, type Overall, type Rating, type Verdict } from "./interview";
 import type { VoiceState } from "./useVoice";
@@ -62,18 +63,17 @@ export function VoiceButton({ state, onPress }: { state: VoiceState; onPress: ()
   const on = phase === "loading" || phase === "speaking";
   return (
     <View style={styles.voice}>
-      <Pressable
-        onPress={onPress}
-        accessibilityRole="button"
+      <PillButton
+        small
+        dark
+        text="subheadline"
+        icon={on ? "stop" : "play-arrow"}
+        busy={phase === "loading"}
+        title={on ? "Stop" : "Listen"}
         accessibilityLabel={on ? "Stop the voice" : "Listen to this message"}
-        accessibilityState={{ busy: phase === "loading" }}
-        hitSlop={6}
-        style={({ pressed }) => [styles.voiceButton, pressed && { backgroundColor: INK.raisedPressed }]}>
-        <View style={styles.voiceIcon}>
-          {phase === "loading" ? <ActivityIndicator size="small" color={INK.text} /> : <MaterialIcons name={on ? "stop" : "play-arrow"} size={20} color={INK.text} />}
-        </View>
-        <Text style={styles.voiceLabel}>{on ? "Stop" : "Listen"}</Text>
-      </Pressable>
+        onPress={onPress}
+        style={styles.voiceButton}
+      />
       {state?.phase === "failed" ? (
         <Text style={styles.voiceError} accessibilityLiveRegion="polite">
           {state.message}
@@ -83,11 +83,12 @@ export function VoiceButton({ state, onPress }: { state: VoiceState; onPress: ()
   );
 }
 
-export function CandidateBubble({ text }: { text: string }) {
+// `silent`: a question let pass in a live interview, said as such.
+export function CandidateBubble({ text, silent }: { text: string; silent?: boolean }) {
   return (
     <View style={styles.right} accessible accessibilityLabel={`You: ${text}`}>
-      <View style={[styles.bubble, styles.mine]}>
-        <Text style={styles.myText} selectable>
+      <View style={[styles.bubble, styles.mine, silent && styles.silent]}>
+        <Text style={[styles.myText, silent && styles.silentText]} selectable={!silent}>
           {text}
         </Text>
       </View>
@@ -135,15 +136,16 @@ export function FeedbackCard({ feedback, open: startOpen = false }: { feedback: 
           </Text>
         </View>
       ) : null}
-      <Pressable
+      <TextLink
+        title="A better answer"
+        accessibilityLabel={open ? "Hide a better answer" : "Show a better answer"}
+        icon={open ? "expand-less" : "expand-more"}
+        tint={INK.text}
+        text="subheadline"
+        strong
         onPress={() => setOpen((o) => !o)}
-        accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
-        hitSlop={6}
-        style={styles.betterToggle}>
-        <Text style={styles.betterLabel}>A better answer</Text>
-        <MaterialIcons name={open ? "expand-less" : "expand-more"} size={22} color={INK.text2} />
-      </Pressable>
+        style={styles.betterToggle}
+      />
       {open ? (
         <Text style={styles.betterText} selectable>
           {feedback.betterAnswer}
@@ -246,23 +248,8 @@ const styles = StyleSheet.create({
     marginLeft: 32 + SPACING.sm, // under the bubble, past the avatar
   },
   voiceButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    minHeight: 36,
-    paddingLeft: 10,
-    paddingRight: 14,
-    borderRadius: 18,
-    backgroundColor: INK.raised,
-  },
-  voiceIcon: {
-    width: 20,
-    alignItems: "center",
-  },
-  voiceLabel: {
-    color: INK.text,
-    fontSize: 15,
-    fontWeight: "600",
+    height: 36,
+    paddingHorizontal: SPACING.md,
   },
   voiceError: {
     flex: 1,
@@ -293,6 +280,14 @@ const styles = StyleSheet.create({
   mine: {
     backgroundColor: INK.button,
     borderBottomRightRadius: 6,
+  },
+  silent: {
+    backgroundColor: INK.bg,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: INK.edge,
+  },
+  silentText: {
+    color: INK.text2,
   },
   theirText: {
     color: INK.text,
@@ -375,15 +370,7 @@ const styles = StyleSheet.create({
     fontStyle: "italic",
   },
   betterToggle: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    minHeight: 32,
-  },
-  betterLabel: {
-    color: INK.text,
-    fontSize: 15,
-    fontWeight: "600",
+    alignSelf: "flex-start",
   },
   betterText: {
     color: INK.text2,
