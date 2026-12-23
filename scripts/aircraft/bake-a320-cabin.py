@@ -109,13 +109,20 @@ def weld(items):
     return np.concatenate(pos), np.concatenate(nor), np.concatenate(idx)
 
 
-def split(pos, nor, idx, longest):
+# The longest edges, m: shorter in the ceiling's lining round the overhead
+# panel, whose shade there is sharp.
+LONGEST, CEILING = .13, .045
+
+
+def split(pos, nor, idx, longest, ceiling):
     """Halve the long edges, the same on both their faces, until the shade
     has corners enough to fall softly."""
     while True:
         e = np.sort(np.stack([idx, np.roll(idx, -1, 1)], -1), -1).reshape(-1, 2)
         u, inv = np.unique(e, axis=0, return_inverse=True)
-        cut = np.linalg.norm(pos[u[:, 0]] - pos[u[:, 1]], axis=1) > longest
+        x, y, _ = np.abs(pos[u].mean(1)).T
+        most = np.where((x < .5) & (y > 1.5), ceiling, longest)
+        cut = np.linalg.norm(pos[u[:, 0]] - pos[u[:, 1]], axis=1) > most
         if not cut.any():
             return pos, nor, idx
         mid = np.full(len(u), -1)
@@ -213,7 +220,7 @@ def encode(b):
 def bake():
     materials, parts = cabin()
     own = json.loads((HERE / 'a320.data.json').read_text())
-    cab = {m: split(*weld(items), .13) for m, items in parts.items()}
+    cab = {m: split(*weld(items), LONGEST, CEILING if materials[m]['name'] == 'Interior trim' else LONGEST) for m, items in parts.items()}
     kit = [read(p) for p in own['parts']]
     solids = [trimesh.Trimesh(p, t, process=False) for p, _, t in cab.values()]
     solids += [trimesh.Trimesh(p, t, process=False) for t, p, _ in kit] + list(consoles())
