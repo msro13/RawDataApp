@@ -117,6 +117,7 @@ Illustrative only: the radios, the MCDU's page, the overhead, and the engine fig
 | `cockpit/a350Displays.ts` | Canvas-textured screens painted in the panel's poster coordinates (engines/E-WD, FCU windows, standby); `instruments.ts` paints them. |
 | `cockpit/Glass.tsx` + `glassProjection.ts` (both aircraft's) | The **game's real 2D `PFD` and `GameNavDisplay`** rendered by RN Web inside the web view, then placed onto both pilots' panels with CSS `matrix3d` from the 3D camera (`projectGlass`). |
 | `cockpit/look.ts` | Drag/pinch/blend math, tap and double-tap detection. A double tap returns to the `Flight` station first. |
+| `cockpit/CockpitLoading.tsx`, `deckReady.ts` (both aircraft's) | The loading screen over the deck each time it comes up (23 Dec 2026, the user): Home's still of the aircraft on black, approach lights running under it. The countdown, the simulation and the sounds wait (`deckLoading` in `FlightGameScreen.tsx`) until the canvas has drawn a few even frames with the displays on them (`onReady`). No 3D, or not within 20 s: the 2D panel, with a notice. |
 | Tests | `components/__tests__/a350Cockpit.test.ts` (geometry, lever motion, camera limits, instrument updates), `cockpitLook.test.ts`. |
 
 PR #168's own caveats: some panel pages and switches are illustrative only. Performance and memory on an iPhone were **not yet checked**. Bar button label: **A350 3D** / **2D**.

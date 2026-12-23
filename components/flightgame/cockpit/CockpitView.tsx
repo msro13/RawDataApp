@@ -4,7 +4,7 @@
 // windshield's are (outside/OutsideView.tsx); the gauges only when what
 // they show changes (feed.ts). It takes the touches: one finger looks
 // around, two zoom.
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { StyleSheet } from "react-native";
 
 import type { PfdLiveValue } from "../pfd/live";
@@ -26,6 +26,8 @@ type Props = {
   gauges: Gauges;
   weather: OutsideWeather;
   framing: FlightFrame;
+  onReady: () => void; // drawn: the loading screen over it can go
+  onFailed: () => void;
 };
 
 const read = (live: PfdLiveValue) => {
@@ -33,7 +35,7 @@ const read = (live: PfdLiveValue) => {
   return { sample: v, pose: poseOf(v), altFt: Math.round(v.altFt), vsFpm: Math.round(v.vsFpm / 10) * 10, t: performance.now() };
 };
 
-export default function CockpitView({ aircraft, glass, cameraButton, live, gauges, weather, framing }: Props) {
+export default function CockpitView({ aircraft, glass, cameraButton, live, gauges, weather, framing, onReady, onFailed }: Props) {
   const [sent, setSent] = useState(() => read(live));
   useEffect(() => {
     let raf = 0;
@@ -48,6 +50,9 @@ export default function CockpitView({ aircraft, glass, cameraButton, live, gauge
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
   }, [live]);
+  // Across the web view a function answers with a promise.
+  const ready = useCallback(async () => onReady(), [onReady]);
+  const failed = useCallback(async () => onFailed(), [onFailed]);
   // The same object while the screens would show the same: nothing crosses.
   const [held, setHeld] = useState(gauges);
   if (gaugesKey(held) !== gaugesKey(gauges)) setHeld(gauges);
@@ -64,6 +69,8 @@ export default function CockpitView({ aircraft, glass, cameraButton, live, gauge
       gauges={held}
       weather={weather}
       framing={framing}
+      onReady={ready}
+      onFailed={failed}
       dom={{ scrollEnabled: false, style: StyleSheet.absoluteFill }}
     />
   );

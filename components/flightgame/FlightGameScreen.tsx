@@ -78,7 +78,9 @@ import GameNavDisplay, {
 import { ndRoute, toWaypoint, type NdRoute } from "@/components/flightgame/nd/route";
 import { useGameAircraft } from "@/components/aircraft/store";
 import { flightFrame } from "./cockpit/a350Layout";
+import CockpitLoading from "./cockpit/CockpitLoading";
 import CockpitView from "./cockpit/CockpitView";
+import { DECK_WAIT_MS } from "./cockpit/deckReady";
 import { gaugesOf } from "./cockpit/feed";
 import OutsideView from "@/components/flightgame/outside/OutsideView";
 import { SHOULDER, sillDepth, sillFall, type Sill } from "@/components/flightgame/outside/sill";
@@ -445,6 +447,7 @@ const GS_GAP = 8;
 // the web, which has none, a second tap within CONFIRM_MS.
 const CONFIRM_MS = 3500;
 const ASKING = { reset: "Tap again to restart the approach", close: "Tap again to leave the approach" } as const;
+const DECK_FAILED = "3D cockpit unavailable, flying the 2D panel";
 const ALERT = {
   reset: { title: "Restart the approach?", confirm: "Restart approach" },
   close: { title: "Leave the approach?", confirm: "Exit to menu" },
@@ -740,9 +743,6 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   const replayRef = useRef<ReplayRecord>(REPLAY_INIT);
   const [replay, setReplay] = useState<ReplayTrack | null>(null);
   const [ghost, setGhost] = useState<ReplayTrack | null>(null);
-  const [replaying, setReplaying] = useState(false);
-  const onReplay = useCallback(() => setReplaying(true), []);
-  const onReplayDone = useCallback(() => setReplaying(false), []);
   // An approach (not the landing game): its recorder from the start, and
   // the debrief once it has ended (sim/game/approach.ts), kept in the
   // Approach tab's log.
@@ -955,13 +955,19 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   const [muted, setMuted] = useState(false);
   // Hold the aircraft and mute its sound while a native alert asks.
   const [confirming, setConfirming] = useState(false);
-  const paused = confirming;
   // The live 3D cockpit over the panel (cockpit/CockpitView.tsx): the
   // flight goes on, the thrust lever and the stick laid over it. The A350
   // opens on it; the A320, whose deck is the user's own model (23 Dec
   // 2026), on its 2D panel, the 3D button beside it.
   const a350 = useGameAircraft() === "A350";
   const [looking, setLooking] = useState(a350);
+  // Until the deck is drawn its loading screen covers it, and the flight
+  // waits: the countdown, the simulation and its sounds (23 Dec 2026, the
+  // user). Each time it comes up, as it is made anew.
+  const [replaying, setReplaying] = useState(false);
+  const [deckUp, setDeckUp] = useState(false);
+  const deckLoading = looking && !replaying && !deckUp;
+  const paused = confirming || deckLoading;
   // A new control view starts from the actual lever positions, without
   // generating a tactile event or resetting the aircraft.
   const [leverSync, setLeverSync] = useState(() => ({
@@ -972,8 +978,32 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
     const positions = { thrust: thrustRef.current, flaps: flapsRef.current, speedbrake: speedbrakeRef.current, armed: armedRef.current };
     rudderRef.current = 0;
     setLeverSync(l => ({ ...positions, n: l.n + 1 }));
+    setDeckUp(false);
     setLooking(on);
   }, []);
+  const onReplay = useCallback(() => {
+    setDeckUp(false);
+    setReplaying(true);
+  }, []);
+  const onReplayDone = useCallback(() => setReplaying(false), []);
+  const onDeckUp = useCallback(() => setDeckUp(true), []);
+  // No 3D here, or not in time: the 2D panel, and a word why.
+  const [deckFailed, setDeckFailed] = useState(false);
+  const onDeckFailed = useCallback(() => {
+    onLook(false);
+    setDeckFailed(true);
+    AccessibilityInfo.announceForAccessibility(DECK_FAILED);
+  }, [onLook]);
+  useEffect(() => {
+    if (!deckLoading) return;
+    const t = setTimeout(onDeckFailed, DECK_WAIT_MS);
+    return () => clearTimeout(t);
+  }, [deckLoading, onDeckFailed]);
+  useEffect(() => {
+    if (!deckFailed) return;
+    const t = setTimeout(() => setDeckFailed(false), CONFIRM_MS);
+    return () => clearTimeout(t);
+  }, [deckFailed]);
   const { update: updateSound, say: sayFailure, reset: resetSound, beep, crowd, hushCrowd } = useGameSound(AIRCRAFT, muted || paused, autoflight.ctx.ils, conditions.rain);
   // Once a report or a debrief has stopped the flight: no sound updates
   // from the steps the loop still runs before it stops (they started the
@@ -987,12 +1017,12 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   const attentionRef = useRef<FwcSounds>(NO_ATTENTION);
   const attempt = flow.attempt;
   useEffect(() => {
-    if (count === null) return;
+    if (count === null || deckLoading) return;
     beep(count === 0);
     detent(count === 0);
     const t = setTimeout(() => send({ type: "count" }), count === 0 ? GO_MS : COUNT_MS);
     return () => clearTimeout(t);
-  }, [count, attempt, beep, send]);
+  }, [count, attempt, beep, send, deckLoading]);
 
   const [hud, setHud] = useState<Hud>(
     () => hudOf(first, noseHeading(first) * R2D, 0, { n: first.windN, e: first.windE }, route, { af: autoflight.af }, autoflight.ctx, null, null, 0).hud
@@ -2043,6 +2073,8 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   // the first-time hint.
   const notice = asking ? (
     <Notice key={asking} text={ASKING[asking]} />
+  ) : deckFailed ? (
+    <Notice key="deck" text={DECK_FAILED} />
   ) : hint !== null && hint.to !== display && !pair ? (
     <SwipeHint key={hint.to} to={hint.to} />
   ) : null;
@@ -2623,7 +2655,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
           <View style={styles.look} accessibilityViewIsModal>
             <CockpitView
               aircraft={a350 ? "A350" : "A320"} live={live} gauges={gauges} glass={glass} weather={windshieldWeather}
-              framing={framing}
+              framing={framing} onReady={onDeckUp} onFailed={onDeckFailed}
               cameraButton={{ top: insets.top + (barH - btn) / 2, left: insets.left + LOOK_GAP + 58, height: btn }}
             />
             {fcuZoom}
@@ -2660,9 +2692,14 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
             </View>
           </View>
         )}
+        {deckLoading && (
+          <CockpitLoading aircraft={a350 ? "A350" : "A320"} width={layout.w} height={layout.h}
+            close={{ top: insets.top + (barH - btn) / 2, right: insets.right + LOOK_GAP, size: btn }}
+            note={asking ? ASKING[asking] : undefined} onClose={onClosePress} />
+        )}
         {/* In portrait over the windshield, between the bar and the
             glareshield, so the instruments stay in view. */}
-        {landing && count !== null && (
+        {landing && count !== null && !deckLoading && (
           <Countdown count={count} centreY={(insets.top + barH + sillY) / 2} />
         )}
         {landing && flow.stamp && <TouchdownStamp stamp={flow.stamp} centreY={(insets.top + barH + sillY) / 2} />}
@@ -2697,7 +2734,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
             ]}
           />
         )}
-        {lesson !== "done" && (flow.phase === "brief" || (flow.phase === "flying" && count === null)) && (
+        {lesson !== "done" && !deckLoading && (flow.phase === "brief" || (flow.phase === "flying" && count === null)) && (
           <LandingCoach step={lesson} tilt={tiltOn} feet={hud.pfd.raFt ?? LANDING_START_RA_FT}
             top={Math.max(insets.top + barH, sillY - 10)} skip={() => teach({ type: "finish" })} />
         )}
