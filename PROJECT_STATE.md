@@ -84,7 +84,7 @@ PR #169 rebuilt the iOS 3.2 (82) client from the 17 Dec TestFlight source and ar
 
 ## 3. The 3D cockpit
 
-Both aircraft fly the same A320 flight model. The aircraft choice changes only the cockpit and the replay exterior. The A350 opens in its 3D deck; the A320 opens on the 2D panel with a **3D** button beside it, its deck built from the user's own model since 23 Dec 2026 (#176 had removed the earlier one on 21 Dec). `looking` in `FlightGameScreen.tsx` says which is up; **2D** in the 3D view's bar goes back. In 3D only the thrust levers and the sidestick (or tilt) work; flaps, gear, speedbrake, rudder and the FCU are flown from the 2D panel.
+Both aircraft fly the same A320 flight model. The aircraft choice changes only the cockpit and the replay exterior. The A350 opens in its 3D deck; the A320 opens on the 2D panel with a **3D** button beside it, its deck built from the user's own model since 23 Dec 2026 (#176 had removed the earlier one on 21 Dec). `looking` in `FlightGameScreen.tsx` says which is up; **2D** in the 3D view's bar goes back. In 3D the thrust levers, the rudder knob and the sidestick (or tilt) work; flaps, gear, speedbrake and the FCU are flown from the 2D panel. Their sizes are in `cockpit/foot.ts` (23 Dec 2026, the user: the levers about 39% of a phone's width in portrait; the knob between them and the stick, `controls/RudderKnob.tsx`, slid left or right to decrab, springing back; in landscape it sits over the levers, clear of the displays). The knob's pictures come from `scripts/knob/render.mjs`; tested in `cockpitFoot.test.ts`.
 
 The flat 2D panel is rendered only when `!looking`. At most one 3D view uses the GPU: the replay hides the cockpit.
 
@@ -118,6 +118,7 @@ Illustrative only: the radios, the MCDU's page, the overhead, and the engine fig
 | `cockpit/a350Displays.ts` | Canvas-textured screens painted in the panel's poster coordinates (engines/E-WD, FCU windows, standby); `instruments.ts` paints them. |
 | `cockpit/Glass.tsx` + `glassProjection.ts` (both aircraft's) | The **game's real 2D `PFD` and `GameNavDisplay`** rendered by RN Web inside the web view, then placed onto both pilots' panels with CSS `matrix3d` from the 3D camera (`projectGlass`). |
 | `cockpit/look.ts` | Drag/pinch/blend math, tap and double-tap detection. A double tap returns to the `Flight` station first. |
+| `cockpit/CockpitLoading.tsx`, `deckReady.ts` (both aircraft's) | The loading screen over the deck each time it comes up (23 Dec 2026, the user): Home's still of the aircraft on black, approach lights running under it. The countdown, the simulation and the sounds wait (`deckLoading` in `FlightGameScreen.tsx`) until the canvas has drawn a few even frames with the displays on them (`onReady`). No 3D, or not within 20 s: the 2D panel, with a notice. |
 | Tests | `components/__tests__/a350Cockpit.test.ts` (geometry, lever motion, camera limits, instrument updates), `cockpitLook.test.ts`. |
 
 PR #168's own caveats: some panel pages and switches are illustrative only. Performance and memory on an iPhone were **not yet checked**. Bar button label: **A350 3D** / **2D**.

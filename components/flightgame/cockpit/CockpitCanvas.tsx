@@ -14,6 +14,7 @@ import type { DOMProps } from "expo/dom";
 import { type Matrix4, PerspectiveCamera } from "three";
 
 import { type FlightFrame, type Station, stationFocal, stationLook, views } from "./a350Layout";
+import { deckSettled } from "./deckReady";
 import { type Aircraft3D, type DeckModel, DECKS } from "./decks";
 import { Glass, type GlassData } from "./Glass";
 import { between, dockedPair, floatingPair, glassTransform, projectGlass, SIDE, tapsPair } from "./glassProjection";
@@ -36,13 +37,17 @@ type Props = {
   gauges: Gauges;
   weather: OutsideWeather;
   framing: FlightFrame;
+  // Drawn and steady (deckReady.ts): the loading screen over it can go; or
+  // no 3D here, for the 2D panel to take over.
+  onReady: () => Promise<void>;
+  onFailed: () => Promise<void>;
   dom?: DOMProps;
 };
 
 const PAINT_MS = 66; // the screens' repaints: about 15 a second
 const AHEAD: Station = "Flight"; // the view it opens on and a double tap goes back to
 
-export default function CockpitCanvas({ aircraft, glass, sample, cameraButton, pose, poseT, altFt, vsFpm, gauges, weather, framing }: Props) {
+export default function CockpitCanvas({ aircraft, glass, sample, cameraButton, pose, poseT, altFt, vsFpm, gauges, weather, framing, onReady, onFailed }: Props) {
   const faces = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [station, setStation] = useState<Station>(AHEAD);
@@ -50,7 +55,9 @@ export default function CockpitCanvas({ aircraft, glass, sample, cameraButton, p
   const select = useRef<(v: Station) => void>(undefined);
   const bounds = useRef(framing);
   useEffect(() => { bounds.current = framing; }, [framing]);
-  const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
+  const [loaded, setLoaded] = useState(false);
+  const tell = useRef({ onReady, onFailed });
+  useEffect(() => { tell.current = { onReady, onFailed }; }, [onReady, onFailed]);
   const track = useRef<PoseTrack | null>(null);
   const latest = useRef<Readings>({ pose, altFt, vsFpm, ...gauges });
   const sky = useRef<Windshield3D | undefined>(undefined);
@@ -123,11 +130,15 @@ export default function CockpitCanvas({ aircraft, glass, sample, cameraButton, p
       return pair;
     };
     let painted = 0;
+    // The frames drawn with the displays on them, until it is steady.
+    let shown = 0;
+    let shownT = 0;
+    let told = false;
     let frame = 0;
     const fail = () => {
       if (gone) return;
       cancelAnimationFrame(frame);
-      setStatus("failed");
+      void tell.current.onFailed();
     };
     const draw = (now: number) => {
       frame = requestAnimationFrame(draw);
@@ -166,6 +177,11 @@ export default function CockpitCanvas({ aircraft, glass, sample, cameraButton, p
       try {
         world.renderCockpit(at, model.cabin, head);
         drawn = place(w, h);
+        if (!told && faces.current) {
+          told = deckSettled(++shown, now - shownT);
+          shownT = now;
+          if (told) void tell.current.onReady();
+        }
       } catch {
         fail();
       }
@@ -180,10 +196,10 @@ export default function CockpitCanvas({ aircraft, glass, sample, cameraButton, p
       world = renderer;
       sky.current = renderer;
       world.setWeather(weather);
-      const loaded = await deck.load(weather);
-      if (gone) return loaded.dispose();
-      model = loaded;
-      setStatus("ready");
+      const made = await deck.load(weather);
+      if (gone) return made.dispose();
+      model = made;
+      setLoaded(true);
       resize();
       frame = requestAnimationFrame(draw);
     }).catch(fail);
@@ -267,12 +283,12 @@ export default function CockpitCanvas({ aircraft, glass, sample, cameraButton, p
   return (
     <div style={{ position: "fixed", inset: 0, background: "#0c141c", color: "white", userSelect: "none", touchAction: "none" }}>
       <canvas ref={canvas} style={{ width: "100%", height: "100%", display: "block", touchAction: "none", cursor: "grab" }} />
-      {status === "ready" && glass && sample && (
+      {loaded && glass && sample && (
         <div ref={faces} style={{ position: "absolute", inset: 0, overflow: "hidden", pointerEvents: "none" }}>
           <Glass data={glass} sample={sample} floating={floating && station === AHEAD} navGap={framing.navGap} gauges={gauges} />
         </div>
       )}
-      {status === "ready" && (
+      {loaded && (
         <button type="button" aria-label={`Cycle ${aircraft} camera`} title="Drag to look around · Pinch to zoom · Double-tap to look ahead · Tap the PFD or ND to put it back on the panel"
           onClick={() => select.current?.(views[(views.indexOf(station) + 1) % views.length])}
           style={{ position: "absolute", ...cameraButton,
@@ -280,11 +296,6 @@ export default function CockpitCanvas({ aircraft, glass, sample, cameraButton, p
             padding: "0 10px", borderRadius: 22, font: "600 13px system-ui", cursor: "pointer" }}>
           {station}  ›
         </button>
-      )}
-      {status !== "ready" && (
-        <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", font: "16px system-ui" }}>
-          {status === "loading" ? "Loading cockpit…" : "3D view unavailable on this device."}
-        </div>
       )}
     </div>
   );
