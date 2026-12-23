@@ -83,7 +83,7 @@ PR #169 rebuilt the iOS 3.2 (82) client from the 17 Dec TestFlight source and ar
 
 ## 3. The 3D cockpit
 
-Both aircraft fly the same A320 flight model. The aircraft choice changes only the cockpit and the replay exterior. The A350 opens in its 3D deck; the A320 opens on the 2D panel with a **3D** button beside it, its deck built from the user's own model since 23 Dec 2026 (#176 had removed the earlier one on 21 Dec). `looking` in `FlightGameScreen.tsx` says which is up; **2D** in the 3D view's bar goes back. In 3D only the thrust levers and the sidestick (or tilt) work; flaps, gear, speedbrake, rudder and the FCU are flown from the 2D panel.
+Both aircraft fly the same A320 flight model. The aircraft choice changes only the cockpit and the replay exterior. The A350 opens in its 3D deck; the A320 opens on the 2D panel with a **3D** button beside it, its deck built from the user's own model since 23 Dec 2026 (#176 had removed the earlier one on 21 Dec). `looking` in `FlightGameScreen.tsx` says which is up; **2D** in the 3D view's bar goes back. In 3D the thrust levers, the rudder knob and the sidestick (or tilt) work; flaps, gear, speedbrake and the FCU are flown from the 2D panel. Their sizes are in `cockpit/foot.ts` (23 Dec 2026, the user: the levers about 39% of a phone's width in portrait; the knob between them and the stick, `controls/RudderKnob.tsx`, slid left or right to decrab, springing back; in landscape it sits over the levers, clear of the displays). The knob's pictures come from `scripts/knob/render.mjs`; tested in `cockpitFoot.test.ts`.
 
 The flat 2D panel is rendered only when `!looking`. At most one 3D view uses the GPU: the replay hides the cockpit.
 
