@@ -1,21 +1,14 @@
 // The eye stays at the selected station. Positive yaw looks right, positive
 // pitch looks up. Scale changes the focal length, never the seat position.
 export type Look = { yaw: number; pitch: number; zoom: number };
-export const FORWARD: Look = { yaw: 9, pitch: -16, zoom: 1 };
 
 const clamp = (x: number, min: number, max: number) => Math.min(max, Math.max(min, x));
 
-export function focal(height: number, width: number, zoom: number) {
-  // A taller field in portrait, so both the runway and the PFD fit.
-  const degrees = clamp(90 - 16 * width / height, 58, 84);
-  return height * zoom / (2 * Math.tan(degrees * Math.PI / 360));
-}
-
-export function drag(look: Look, dx: number, dy: number, f: number, extended = false): Look {
+export function drag(look: Look, dx: number, dy: number, f: number): Look {
   const degrees = 180 / (Math.PI * f);
   return {
-    yaw: clamp(look.yaw - dx * degrees, extended ? -155 : -83, extended ? 155 : 85),
-    pitch: clamp(look.pitch + dy * degrees, extended ? -89 : -72, extended ? 89 : 53),
+    yaw: clamp(look.yaw - dx * degrees, -155, 155),
+    pitch: clamp(look.pitch + dy * degrees, -89, 89),
     zoom: look.zoom,
   };
 }
@@ -28,10 +21,18 @@ export function pinch(look: Look, before: number, after: number): Look {
 // A double tap looks ahead again, easing back over this long.
 export const RECENTRE_MS = 350;
 
+// A share of a movement's time to a share of its way, eased in and out.
+export function eased(k: number): number {
+  const t = clamp(k, 0, 1);
+  return t * t * (3 - 2 * t);
+}
+
+// The floating displays' way to the panel, or back to the pilot.
+export const DOCK_MS = 520;
+
 // Part of the way from one look to another, eased in and out: 0 a, 1 b.
 export function blend(a: Look, b: Look, k: number): Look {
-  const t = clamp(k, 0, 1);
-  const s = t * t * (3 - 2 * t);
+  const s = eased(k);
   const on = (x: number, y: number) => x + (y - x) * s;
   return { yaw: on(a.yaw, b.yaw), pitch: on(a.pitch, b.pitch), zoom: on(a.zoom, b.zoom) };
 }
