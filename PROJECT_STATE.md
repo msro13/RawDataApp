@@ -19,7 +19,7 @@ This file is the shared hand-off between Claude Code and Codex. Read it before s
 | Simulation core | `sim/` | Pure TypeScript, no React, runs headless (`npm run sim:run -- <scenario>`). The A350 profile's output must stay bit-for-bit unchanged. |
 | Windshield | iOS: Unity (`unity/Windshield`, via `@dolami-inc/react-native-expo-unity`). Elsewhere: Three.js WebGPU/WebGL 2 in a DOM component (`components/flightgame/outside/three`) | Unity framework fetched with `npm run unity:fetch` before an iOS build. |
 | Replay | `components/flightgame/replay`, `outside/three/Replay3D.ts`, `sim/game/replay.ts` | See [section 4](#4-the-landing-replay-as-it-is-now). |
-| 3D cockpit | `components/flightgame/cockpit` | See [section 3](#3-the-3d-cockpit-a320-and-a350). |
+| 3D cockpit | `components/flightgame/cockpit` | See [section 3](#3-the-3d-cockpit). |
 | Home, tabs (Home, Train, Ranking, Profile), onboarding | `app/(tabs)`, `components/home`, `components/tester` | Home now has a rotating aircraft carousel (#169). |
 | Ranking, Daily board, community and crews, accounts | `server/` (Cloudflare Worker `raw-data-api`, D1), `components/ranking`, `components/community`, `components/account` | Clerk sign-in, iOS only. |
 | Command upgrade interview | `server/interview`, `components/interview`, `app/interview` | Claude Sonnet via the Worker; ElevenLabs voice; consent required. Written, or live since 22 Dec 2026: spoken both ways against the clock, the coaching at the end (`live.ts`, `app/interview/live.tsx`; the Worker's `/api/interview/coach`, deployed 22 Dec 2026). |
@@ -82,11 +82,30 @@ PR #169 rebuilt the iOS 3.2 (82) client from the 17 Dec TestFlight source and ar
 
 ---
 
-## 3. The 3D cockpit (A350 only)
+## 3. The 3D cockpit
 
-Both aircraft fly the same A320 flight model. The aircraft choice changes only the cockpit and the replay exterior. Since #176 (21 Dec 2026, the user) the A320 flies from the 2D panel, with no 3D button; the A350 opens in its 3D deck (`looking = a350 && lookOn` in `FlightGameScreen.tsx`), with **2D** and **A350 3D** in the bar.
+Both aircraft fly the same A320 flight model. The aircraft choice changes only the cockpit and the replay exterior. The A350 opens in its 3D deck; the A320 opens on the 2D panel with a **3D** button beside it, its deck built from the user's own model since 23 Dec 2026 (#176 had removed the earlier one on 21 Dec). `looking` in `FlightGameScreen.tsx` says which is up; **2D** in the 3D view's bar goes back. In 3D only the thrust levers and the sidestick (or tilt) work; flaps, gear, speedbrake, rudder and the FCU are flown from the 2D panel.
 
 The flat 2D panel is rendered only when `!looking`. At most one 3D view uses the GPU: the replay hides the cockpit.
+
+Both share `CockpitView`, `CockpitCanvas`, `Glass.tsx`, `look.ts` and the stations (Flight, Captain, Deck, Overhead, Pedestal, Right, Stowage, Left); `decks.ts` gives the canvas each aircraft's views, lens, display faces and model. Both open on **Flight**, the first officer's view at the same eye and angle over the glareshield whatever the seat in Profile, with the PFD and the ND floating forward. A tap on either sends both back to their places on the panel, a tap there brings them forward again, each move animated (`DOCK_MS` in `look.ts`; 23 Dec 2026, the user).
+
+### A320: the user's model
+
+| File | Role |
+|---|---|
+| `scripts/aircraft/bake-a320-cockpit.py` | Bakes the user's USDZ (Sketchfab's "A320 Part Cockpit" by CloudHub, CC BY 4.0: credited in README and Settings; the file is not in the repository) into `cockpit/a320.data.json`: the geometry at life size, the lever groups, and every cutout of its 35 panels, measured. Run it with a Python that has `usd-core`, `numpy` and `scipy`. |
+| `scripts/aircraft/bake-a320-cabin.py` | Run it after the one above (needs `embreex` and `trimesh` too). Writes `cockpit/a320Cabin.data.json`: the parts of the A350's cabin the A320 borrows (windows, lining, ceiling, seats, pedals), drawn in to its narrower deck, the soft shade each vertex gets from what stands round it, and which of the model's triangles can be seen at all; the rest are dropped on loading. |
+| `cockpit/a320Panels.ts` | What fills each cutout, in the bake's order, and `EXTRAS`, what stands on bare panel. Checked against the user's three A320 panel posters (23 Dec 2026), which are reference only and not in the repository. The test fails if a panel's list and its cutouts differ. |
+| `cockpit/a320Kit.ts`, `a320Fittings.ts` | Knobs, pushbuttons, guards, keys, screws and legends, merged into one mesh and one sheet of text, each with a soft contact shadow. |
+| `cockpit/a320Markings.ts`, `a320Breakers.ts` | What is printed on the panels (headings, rules, the synoptics' lines, the levers' scales) and the circuit breaker panel. |
+| `cockpit/a320Materials.ts`, `a320Light.ts`, `a320Cabin.ts` | The paints, plastics and metals with their grain and reflections; the sun's shadow, drawn again only when a lever moves; the cabin's parts and the baked shade. |
+| `cockpit/a320Displays.ts` | The live screens and lights (E/WD, WHEEL page, ISIS, clock, DDRMI, FCU windows, gear panel, MCDU), painted in millimetres on three sheets, each face only when what it shows changes. |
+| `cockpit/a320Shell.ts` | What stands round the panels besides the cabin: the plates closing the gaps, the footrests and tables, the landing gear's panel and lever, the flap lever, the quadrant's detents, placards. The side consoles, sidesticks and tillers are the A350's (`sides.ts`, `stick.ts`). |
+| `cockpit/a320Layout.ts` | The A350's stations moved to the A320's narrower deck, the lever travel, where the four display units are and what the glareshield hides of them. |
+| Tests | `components/__tests__/a320Cockpit.test.ts`, `cockpitDisplays.test.ts` (the floating pair, docking, the taps; both aircraft). |
+
+Illustrative only: the radios, the MCDU's page, the overhead, and the engine figures other than N1 (worked out from it). About 335,000 triangles (the A350's deck about 296,000). Not yet seen on an iPhone.
 
 ### A350: `CockpitView` → `CockpitCanvas` (#168, Codex)
 
@@ -97,14 +116,13 @@ The flat 2D panel is rendered only when `!looking`. At most one 3D view uses the
 | `cockpit/a350.ts` | Unpacks `a350.data.json` (41 gzip+base64 parts, 5 PNG atlases; baked by `scripts/aircraft/bake-a350.py`). Lever groups: thrust, flaps, speedbrake, gear. Adds a roof and bulkhead lining so the sky stays outside. |
 | `cockpit/a350Layout.ts` | Camera **stations**: `Flight` (default, looks along the centreline), `Captain`, `Deck`, `Overhead`, `Pedestal`, with focal fits per station. `leverOffsets()` maps game levers to model travel. |
 | `cockpit/a350Displays.ts` | Canvas-textured screens painted in the panel's poster coordinates (engines/E-WD, FCU windows, standby); `instruments.ts` paints them. |
-| `cockpit/A350Glass.tsx` + `glassProjection.ts` | The **game's real 2D `PFD` and `GameNavDisplay`** rendered by RN Web inside the web view, then placed onto both pilots' panels with CSS `matrix3d` from the 3D camera (`projectGlass`). |
-| `cockpit/look.ts` | Drag/pinch/blend math, tap and double-tap detection. On the A350 a double tap returns to `Flight` station first. |
+| `cockpit/Glass.tsx` + `glassProjection.ts` (both aircraft's) | The **game's real 2D `PFD` and `GameNavDisplay`** rendered by RN Web inside the web view, then placed onto both pilots' panels with CSS `matrix3d` from the 3D camera (`projectGlass`). |
+| `cockpit/look.ts` | Drag/pinch/blend math, tap and double-tap detection. A double tap returns to the `Flight` station first. |
 | Tests | `components/__tests__/a350Cockpit.test.ts` (geometry, lever motion, camera limits, instrument updates), `cockpitLook.test.ts`. |
 
 PR #168's own caveats: some panel pages and switches are illustrative only. Performance and memory on an iPhone were **not yet checked**. Bar button label: **A350 3D** / **2D**.
 
 ### Dead or unreachable code from earlier rounds
-- `cockpit/interior.ts`, the procedural A321 cockpit from #163/#164, is reached only when `CockpitCanvas` gets `a350={false}`. The screen now always passes `a350`, so the app never shows it.
 - `outside/three/a321.ts` and `a321.data.ts` (the user's A321neo replay model, 15 Dec) are now imported only by `replayAircraft.test.ts`. The `LIVERY` comment in `theme.ts` still points at it.
 
 ---
@@ -172,12 +190,12 @@ Judgement calls; none of them breaks the build.
 
 1. **A user decision was reverted without a record.** #169 removed the native replay controls (the user's choice of 18 Dec 2026) as part of "restore build 82". The user had them restored on 21 Dec 2026 (#170). The library of #166 came back the same day.
 2. ~~Production runs unmerged server code.~~ Closed on 22 Dec 2026: #170 merged, the Worker deployed from `main`.
-3. **Bundle size.** New 3D data is inlined into JS: `outside/three/a320.data.ts` 4.3 MB, `cockpit/a350.data.json` 3.1 MB, `a350.data.ts` 1.4 MB. On top of that, `a321.data.ts` (0.5 MB) is dead. This affects OTA update size, web load and DOM-component start-up.
+3. **Bundle size.** New 3D data is inlined into JS: `outside/three/a320.data.ts` 4.3 MB, `cockpit/a350.data.json` 3.1 MB, `cockpit/a320.data.json` 1.2 MB and `a320Cabin.data.json` 0.8 MB, `a350.data.ts` 1.4 MB. On top of that, `a321.data.ts` (0.5 MB) is dead. This affects OTA update size, web load and DOM-component start-up.
 4. **The A350 opens in 3D**, a web-view cockpit and the heaviest view in the app, in every kind of flight.
 5. **CLAUDE.md conventions not followed in #169** (documented rules):
    - Hex colours inlined in `LandingCoach.tsx` and `AircraftSelector.tsx`. CLAUDE.md says to take values from `theme.ts`.
    - The dated decision comments heading `Onboarding.tsx` and parts of `FlightGameScreen.tsx` were deleted, not updated.
-6. **Dead code to clean up**: `cockpit/interior.ts`, `outside/three/a321.ts` + `a321.data.ts` + their test, `LIVERY` in `theme.ts` (A321 livery no longer drawn), and `scripts/aircraft/bake.mjs` (A321 bake).
+6. **Dead code to clean up**: `outside/three/a321.ts` + `a321.data.ts` + their test, `LIVERY` in `theme.ts` (A321 livery no longer drawn), and `scripts/aircraft/bake.mjs` (A321 bake).
 
 ---
 
@@ -189,7 +207,7 @@ Update these the next time CLAUDE.md is touched, or ask the user first if a feat
 |---|---|
 | The replay's aircraft is the user's A321neo (`a321.ts`), in the app's livery | Lufthansa A320 (`a320.ts`) or Delta A350 (`a350.ts`), by the Home choice. The A321neo model is unused. |
 | The aircraft choice is A321 or A350, a compact switch on Home's greeting, A321 by default | A320 or A350, a rotating carousel above Home's sheet, A320 by default. |
-| The 3D cockpit draws `interior.ts`'s cabin | The A350's own deck (`a350.ts`), at stations, with live glass. It opens in 3D; the A320 has no 3D cockpit. |
+| The 3D cockpit draws `interior.ts`'s cabin | The A350's own deck (`a350.ts`), at stations, with live glass. It opens in 3D. The A320's is the user's model (`a320.ts`), behind the 3D button. |
 | Onboarding: "Can you grease an A320?", Fly; "How to land" card before the first countdown | "Your first landing", Start landing; the `LandingCoach` lesson (`lesson.ts`) on the first unranked training landing. |
 | (nothing about) the replay library, crews' replay sharing (#166) | On `main` since #170: Save in the ••• menu, Profile → Replays (section 4). |
 

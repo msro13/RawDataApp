@@ -240,6 +240,7 @@ const LEVERS = {
 type Hud = {
   flaps: number;
   speedbrake: number;
+  spoilersArmed: boolean;
   stickX: number;
   stickY: number;
   pfd: PFDData;
@@ -273,6 +274,7 @@ function hudOf(
       pfd,
       flaps: s.flapsLever,
       speedbrake: s.speedbrakeLever,
+      spoilersArmed: s.spoilersArmed,
       stickX: s.stickX,
       stickY: s.stickY,
       af: af.af,
@@ -956,10 +958,10 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   const paused = confirming;
   // The live 3D cockpit over the panel (cockpit/CockpitView.tsx): the
   // flight goes on, the thrust lever and the stick laid over it. The A350
-  // only: the A320 flies from the 2D panel (21 Dec 2026, the user).
+  // opens on it; the A320, whose deck is the user's own model (23 Dec
+  // 2026), on its 2D panel, the 3D button beside it.
   const a350 = useGameAircraft() === "A350";
-  const [lookOn, setLooking] = useState(a350);
-  const looking = a350 && lookOn;
+  const [looking, setLooking] = useState(a350);
   // A new control view starts from the actual lever positions, without
   // generating a tactile event or resetting the aircraft.
   const [leverSync, setLeverSync] = useState(() => ({
@@ -2015,7 +2017,12 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   const gauges = gaugesOf(fcuShown, hud.nd, hud.panel, hud.pfd.thrustLever, hud.af.lateral ?? "", hud.af.vertical ?? "",
     {
       flaps: hud.flaps, speedbrake: hud.speedbrake, gearDown,
-      stick: a350 && looking ? { side: pfSide, roll: hud.stickX, pitch: hud.stickY } : undefined,
+      stick: looking ? { side: pfSide, roll: hud.stickX, pitch: hud.stickY } : undefined,
+      a320: a350 || !looking ? undefined : {
+        autobrake: hud.panel.autobrake, decel: hud.panel.decel, slatIdx: hud.panel.slatIdx, flapIdx: hud.panel.flapIdx,
+        confMoving: hud.panel.confMoving, gearNotDown: hud.panel.gearNotDown, overspeed: hud.panel.overspeed, ecam: hud.panel.ecam,
+        armed: hud.spoilersArmed, warn: attn.warn, caut: attn.caut, fd: [hud.af.fd1, hud.af.fd2], ls: lsOn,
+      },
     });
   const glass = {
     pfd: hud.pfd, ls: lsOn, altLaw: stall || hud.altLaw, leverMct: AIRCRAFT.leverMct,
@@ -2024,8 +2031,8 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   const bar = (
     <View style={[styles.bar, { height: barH }]}>
       <View style={styles.barSide}>
-        {a350 && flying && !zoom && (
-          <PillButton small glass text="footnote" title="A350 3D" accessibilityLabel="Look around the 3D cockpit" onPress={() => onLook(true)} style={{ height: btn, paddingHorizontal: 12 }} />
+        {flying && !zoom && (
+          <PillButton small glass text="footnote" title={a350 ? "A350 3D" : "3D"} accessibilityLabel="Look around the 3D cockpit" onPress={() => onLook(true)} style={{ height: btn, paddingHorizontal: 12 }} />
         )}
       </View>
       {dots && <BarCapsule height={btn}>{dots}</BarCapsule>}
@@ -2615,7 +2622,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
         {looking && !replaying && W > 0 && (
           <View style={styles.look} accessibilityViewIsModal>
             <CockpitView
-              a350 live={live} gauges={gauges} glass={glass} weather={windshieldWeather}
+              aircraft={a350 ? "A350" : "A320"} live={live} gauges={gauges} glass={glass} weather={windshieldWeather}
               framing={framing}
               cameraButton={{ top: insets.top + (barH - btn) / 2, left: insets.left + LOOK_GAP + 58, height: btn }}
             />
