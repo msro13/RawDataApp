@@ -60,7 +60,7 @@ Agents alternate on this repo. Branches are `claude/*` (Claude Code) and `codex/
 | #192 | 23 Dec | `claude/project-thread-cquwsz` | **The engines and the wind are one loop**, the user's cockpit recording (`engine.wav`, `scripts/sound/engine.py`); the synthesised wind is gone. Not yet heard on a device. |
 | #186 | 23 Dec | `claude/project-thread-2pbe4y` | **Home on deep black with small colour blooms** that move with the sheet and the scroll (`components/home/Blooms.tsx`, `bloomField.ts`), and a tidier menu. |
 | #194 | 23 Dec | `claude/project-thread-8m0veg` | **A new app icon, the user's picture**: an airliner head on over a runway in glass (`scripts/icon/build.py`; `ios.icon` is now `assets/images/icon.png`). The splash still animates the icon before it. |
-| #PRNUM | 23 Dec | `claude/project-thread-vq49vf` | **The engine failure after take-off, a hands-on practice** (the user), from Train: `sim/efato`, `components/efato`. On the PFD: the β target, V1 and VR on the speed scale, LVR MCT. New callout: V1, from the user's recording. The plan's "EFATO practice" row. |
+| #196 | 23 Dec | `claude/project-thread-vq49vf` | **The engine failure after take-off, a hands-on practice** (the user), from Train: `sim/efato`, `components/efato`. On the PFD: the β target, V1 and VR on the speed scale, LVR MCT. New callout: V1, from the user's recording. The plan's "EFATO practice" row. |
 
 ### What #169 changed
 
