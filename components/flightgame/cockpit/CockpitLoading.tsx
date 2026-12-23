@@ -18,16 +18,14 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 
+import { DEFAULT_GAME_LIVERY } from "@/components/aircraft/choice";
+import { LIVERY_STILLS } from "@/components/aircraft/stills";
+import { useGameLivery } from "@/components/aircraft/store";
 import CloseButton from "@/components/flightgame/landing/CloseButton";
 import { HOME, INK, SPACING } from "@/components/flightgame/theme";
 
 import type { Aircraft3D } from "./decks";
 
-// Home's own pictures (components/home/AircraftSelector.tsx).
-const STILLS = {
-  A320: require("@/assets/images/home-a320.webp"),
-  A350: require("@/assets/images/home-a350.webp"),
-};
 const STILL_SHAPE = 1440 / 732;
 const LIGHTS = 9;
 const RUN_MS = 1300; // one run of the lights
@@ -45,6 +43,7 @@ type Props = {
 };
 
 export default function CockpitLoading({ aircraft, width, height, close, note, onClose }: Props) {
+  const livery = useGameLivery() ?? DEFAULT_GAME_LIVERY; // its aircraft is the one above
   const still = useReducedMotion();
   const run = useSharedValue(0);
   useEffect(() => {
@@ -56,7 +55,7 @@ export default function CockpitLoading({ aircraft, width, height, close, note, o
   const w = Math.min(width, 560, height * 0.5 * STILL_SHAPE);
   return (
     <Animated.View exiting={FadeOut.duration(300)} style={styles.page} accessibilityViewIsModal>
-      <Image source={STILLS[aircraft]} resizeMode="contain" fadeDuration={0} style={{ width: w, height: w / STILL_SHAPE }} />
+      <Image source={LIVERY_STILLS[livery]} resizeMode="contain" fadeDuration={0} style={{ width: w, height: w / STILL_SHAPE }} />
       <Text style={styles.name}>Airbus {aircraft}</Text>
       <View style={styles.lights}>
         {Array.from({ length: LIGHTS }, (_, i) => <Light key={i} i={i} run={run} still={still} />)}
