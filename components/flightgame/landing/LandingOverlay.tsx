@@ -13,6 +13,7 @@ import Animated, { BounceIn, FadeOut, Keyframe, ZoomIn } from "react-native-rean
 
 import ReplayBubble from "@/components/flightgame/replay/ReplayBubble";
 import { HOME, INK, SPACING, UI, VERDICT_TINT } from "@/components/flightgame/theme";
+import type { ButtonIcon } from "@/components/ui/Buttons.types";
 import { Dot, PillButton, TextLink } from "@/components/ui/Ink";
 import { touchdownWord } from "@/components/flightgame/feel";
 import type { Stamp } from "@/sim/game/challengeFlow";
@@ -115,7 +116,7 @@ export function FlareCueChip({ cue, centreY }: { cue: Exclude<FlareCue, null>; c
   );
 }
 
-export type ReportAction = { label: string; onPress: () => void; primary?: boolean };
+export type ReportAction = { label: string; onPress: () => void; primary?: boolean; icon?: ButtonIcon };
 
 // A scored report: the landing's, or a failure's memory items
 // (sim/failures/assess.ts), whose rows give their FCOM or QRH page.

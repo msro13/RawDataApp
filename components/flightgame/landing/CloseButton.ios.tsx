@@ -9,18 +9,18 @@ import { CLOSE_SIZE, type CloseButtonProps } from "./CloseButton.types";
 
 const SLOP = { x: 10, y: 10 };
 
-export default function CloseButton({ onPress, label = "Exit", style }: CloseButtonProps) {
+export default function CloseButton({ onPress, icon = "close", size = CLOSE_SIZE, label = "Exit", style }: CloseButtonProps) {
   return (
     <NativeButton
       look="glass"
       round
-      symbol="xmark"
-      symbolSize={CLOSE_SIZE * 0.42}
+      symbol={icon === "share" ? "square.and.arrow.up" : "xmark"}
+      symbolSize={size * 0.42}
       label={label}
       haptic
       slop={SLOP}
       onPress={onPress}
-      style={[{ width: CLOSE_SIZE, height: CLOSE_SIZE }, style]}
+      style={[{ width: size, height: size }, style]}
     />
   );
 }
