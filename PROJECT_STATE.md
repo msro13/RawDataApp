@@ -21,6 +21,7 @@ This file is the shared hand-off between Claude Code and Codex. Read it before s
 | Replay | `components/flightgame/replay`, `outside/three/Replay3D.ts`, `sim/game/replay.ts` | See [section 4](#4-the-landing-replay-as-it-is-now). |
 | 3D cockpit | `components/flightgame/cockpit` | See [section 3](#3-the-3d-cockpit). |
 | Home, tabs (Home, Train, Ranking, Profile), onboarding | `app/(tabs)`, `components/home`, `components/tester` | Home now has a rotating aircraft carousel (#169). Since 23 Dec 2026 its sheet is over a deep black page with small colour blooms that answer the scroll (`Blooms.tsx`), its tiles grouped as Train and Your record; not yet seen on an iPhone. |
+| Engine failure after take-off (EFATO) | `sim/efato`, `components/efato`, `app/efato.tsx` (its page, from Train), `app/efatoflight` (the flight) | Since 23 Dec 2026: flown by hand from 70 kt on the roll to the after take-off checklist, coached or alone, scored against the manuals. The A320's flight model, untouched: `flight.ts` takes the dead engine's thrust off and turns its yaw into rudder. Its own screen, not `FlightGameScreen`. Not yet flown on an iPhone. |
 | Ranking, Daily board, community and crews, accounts | `server/` (Cloudflare Worker `raw-data-api`, D1), `components/ranking`, `components/community`, `components/account` | Clerk sign-in, iOS only. |
 | Command upgrade interview | `server/interview`, `components/interview`, `app/interview` | Claude Sonnet via the Worker; ElevenLabs voice; consent required. Written, or live since 22 Dec 2026: spoken both ways against the clock, the coaching at the end (`live.ts`, `app/interview/live.tsx`; the Worker's `/api/interview/coach`, deployed 22 Dec 2026). |
 | Task Sharing / Procedures, A320 Systems Quiz, memory-item flashcards | `data/`, `components/tasksharing`, `components/systemsquiz`, `components/flashcards` | |
@@ -59,6 +60,7 @@ Agents alternate on this repo. Branches are `claude/*` (Claude Code) and `codex/
 | #192 | 23 Dec | `claude/project-thread-cquwsz` | **The engines and the wind are one loop**, the user's cockpit recording (`engine.wav`, `scripts/sound/engine.py`); the synthesised wind is gone. Not yet heard on a device. |
 | #186 | 23 Dec | `claude/project-thread-2pbe4y` | **Home on deep black with small colour blooms** that move with the sheet and the scroll (`components/home/Blooms.tsx`, `bloomField.ts`), and a tidier menu. |
 | #194 | 23 Dec | `claude/project-thread-8m0veg` | **A new app icon, the user's picture**: an airliner head on over a runway in glass (`scripts/icon/build.py`; `ios.icon` is now `assets/images/icon.png`). The splash still animates the icon before it. |
+| #PRNUM | 23 Dec | `claude/project-thread-vq49vf` | **The engine failure after take-off, a hands-on practice** (the user), from Train: `sim/efato`, `components/efato`. On the PFD: the β target, V1 and VR on the speed scale, LVR MCT. New callout: V1, from the user's recording. The plan's "EFATO practice" row. |
 
 ### What #169 changed
 
