@@ -48,6 +48,7 @@ export const UI = {
   knob: "#1b2026", // the EFIS knobs under the ND
   knobEdge: "#56616c",
   hint: "rgba(0, 0, 0, 0.88)", // a first-time hint's pill over a display
+  coach: "#78E5FF", // the control or button the coach points at (as the first landing's)
 };
 
 // The EFIS control panel's knobs, as the A320's (decided 15 Nov 2026, the

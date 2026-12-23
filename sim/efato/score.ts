@@ -15,9 +15,11 @@ export type Judged = {
   ref: string;
 };
 
+export type Grade = "good" | "fair" | "poor";
 export type EfatoScore = {
   how: EndedHow;
   total: number; // 0..100
+  grade: Grade;
   heading: string;
   line: string; // the one thing to take away
   items: Judged[];
@@ -25,8 +27,10 @@ export type EfatoScore = {
 
 // A lost aircraft scores at most this.
 const LOST_MAX = 40;
+const BIG = 8; // the points of an item the flight turns on
 
 const s0 = (v: number) => `${Math.round(v)}`;
+const feet = (v: number) => `${Math.round(v).toLocaleString("en-US")} ft`;
 const seconds = (v: number) => `${Math.max(0, Math.round(v))} s`;
 
 export function judge(w: EfatoWorld): EfatoScore {
@@ -70,7 +74,7 @@ export function judge(w: EfatoWorld): EfatoScore {
         : m.rotateKt === null
           ? "Never rotated"
           : `From ${s0(m.rotateKt)} kt${m.rotateDegS === null ? "" : `, ${m.rotateDegS.toFixed(1)}° a second`}, to ${s0(m.pitchPeak)}°`,
-      `At VR, one steady pull of about 3° a second toward ${target}°, then the flight director.`,
+      `At VR, one steady pull, ${fire ? "about 3° a second" : tech.pull}, toward ${target}°, then the flight director.`,
       tech.ref.pitch
     );
   }
@@ -131,7 +135,7 @@ export function judge(w: EfatoWorld): EfatoScore {
       10,
       m.ap ? (trimmed && m.apLost === 0 ? 1 : 0.5) : byHand && m.handS > 60 ? 0.5 : 0,
       m.ap
-        ? `AP at ${s0(m.ap.ft)} ft, ${trimmed ? "trimmed" : "before the rudder was trimmed"}${m.apLost > 0 ? ", lost again" : ""}`
+        ? `AP at ${feet(m.ap.ft)}, ${trimmed ? "trimmed" : "before the rudder was trimmed"}${m.apLost > 0 ? ", lost again" : ""}`
         : "Flown by hand throughout",
       m.ap && !trimmed
         ? "Run the rudder trim until the pedals are free, then engage: the AP takes over a trimmed aircraft."
@@ -150,7 +154,7 @@ export function judge(w: EfatoWorld): EfatoScore {
     10,
     ecamS === null ? 0 : ecamS <= 20 && m.ecamEarly === 0 ? 1 : ecamS <= 45 ? 0.5 : 0,
     m.ecam
-      ? `Ordered at ${s0(m.ecam.ft)} ft${m.ecamEarly > 0 ? ", first asked below 400" : ""}`
+      ? `Ordered at ${feet(m.ecam.ft)}${m.ecamEarly > 0 ? ", first asked below 400" : ""}`
       : m.ecamEarly > 0
         ? "Only asked for below 400 ft"
         : "Never ordered",
@@ -202,7 +206,7 @@ export function judge(w: EfatoWorld): EfatoScore {
     "Secured, STOP ECAM",
     6,
     e.secured === null ? 0 : m.stop ? 1 : 0.5,
-    e.secured === null ? "Never secured" : `Secured at ${s0(e.secured.ft)} ft${m.stop ? "" : ", the ECAM not stopped"}`,
+    e.secured === null ? "Never secured" : `Secured at ${feet(e.secured.ft)}${m.stop ? "" : ", the ECAM not stopped"}`,
     `Secured is ${fire ? "the fire out, or agent 2 discharged" : "the master off, or with damage agent 1 discharged"}. Stop the ECAM there and fly the acceleration.`,
     tech.ref.secure
   );
@@ -215,8 +219,8 @@ export function judge(w: EfatoWorld): EfatoScore {
     "Acceleration altitude",
     8,
     !lvl ? 0 : lvl.secured && lvl.ft >= TAKEOFF.eoAccFt - 60 && lvl.ft <= due + 200 ? 1 : lvl.ft >= 1000 && lvl.ft <= due + 700 ? 0.5 : 0,
-    !lvl ? "Never levelled off" : `Levelled off at ${s0(lvl.ft)} ft${lvl.secured ? "" : ", the engine not secured"}`,
-    `At ${TAKEOFF.eoAccFt.toLocaleString("en-US")} ft, ${tech.levelOff.how}. Go above it only to finish securing the engine.`,
+    !lvl ? "Never levelled off" : `Levelled off at ${feet(lvl.ft)}${lvl.secured ? "" : ", the engine not secured"}`,
+    `At ${feet(TAKEOFF.eoAccFt)}, ${tech.levelOff.how}. Go above it only to finish securing the engine.`,
     tech.ref.accelerate
   );
   const flaps = m.flaps1 && m.flaps0;
@@ -252,7 +256,7 @@ export function judge(w: EfatoWorld): EfatoScore {
   );
   item(
     "status",
-    "ECAM and checklist finished",
+    "ECAM finished",
     4,
     m.afterTo ? 1 : m.resume ? 0.5 : 0,
     m.afterTo ? "Status read, checklist done" : m.resume ? "The checklist was not read" : "The ECAM was not finished",
@@ -265,7 +269,7 @@ export function judge(w: EfatoWorld): EfatoScore {
     "Mayday",
     4,
     !m.mayday ? 0 : early ? 0.5 : 1,
-    m.mayday ? `Sent at ${s0(m.mayday.ft)} ft` : "Not sent",
+    m.mayday ? `Sent at ${feet(m.mayday.ft)}` : "Not sent",
     early ? "Fly first: call once the aircraft is under control." : "Tell ATC when the workload allows: Mayday, the failure, standby.",
     "EBT, communicate"
   );
@@ -274,19 +278,21 @@ export function judge(w: EfatoWorld): EfatoScore {
   const of = items.reduce((n, i) => n + i.of, 0);
   const raw = Math.round((100 * items.reduce((n, i) => n + i.points, 0)) / of);
   const total = how === "DONE" ? raw : Math.min(LOST_MAX, raw);
+  // One of the big things missed outright: safe at most, whatever the rest
+  // adds up to.
+  const missed = items.some((i) => i.of >= BIG && i.points === 0);
+  const grade: Grade = how !== "DONE" || total < 55 ? "poor" : total < 75 || missed ? "fair" : "good";
   // The item that cost the most, first where two cost the same.
   const worst = items.reduce<Judged | null>((a, i) => (i.points < i.of && (!a || i.of - i.points > a.of - a.points) ? i : a), null);
   return {
     how,
     total,
-    heading: headingOf(how, total),
+    grade,
+    heading: how !== "DONE" ? LOST_HEADING[how] : grade === "poor" ? "Fly it again" : grade === "fair" ? "Safe, not tidy" : total >= 90 ? "By the book" : "Well flown",
     line: how === "DONE" ? (worst?.tip ?? "Flown as the book has it, from V1 to the checklist.") : LOST[how],
     items,
   };
 }
-
-const headingOf = (how: EndedHow, total: number) =>
-  how !== "DONE" ? LOST_HEADING[how] : total >= 90 ? "By the book" : total >= 75 ? "Well flown" : total >= 55 ? "Safe, not tidy" : "Fly it again";
 
 const LOST_HEADING: Record<Exclude<EndedHow, "DONE">, string> = {
   CRASH: "The aircraft was lost",

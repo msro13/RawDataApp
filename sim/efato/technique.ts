@@ -22,6 +22,7 @@ export const otherSide = (side: Side): Side => (side === "L" ? "R" : "L");
 
 export type Technique = {
   pitchDeg: number; // the first attitude with an engine out
+  pull: string; // how the rotation is flown
   // Rudder trim, as a share of full rudder a second: slow, then fast once
   // the switch has been held for `fastAfterS`.
   trim: { slow: number; fast: number; fastAfterS: number };
@@ -47,6 +48,7 @@ export type Technique = {
 export const TECHNIQUE: Record<EfatoAircraft, Technique> = {
   A320: {
     pitchDeg: 12.5,
+    pull: "slower than with both engines",
     trim: { slow: 0.09, fast: 0.09, fastAfterS: 0 },
     levelOff: { button: "Push V/S", how: "push the V/S knob to level off" },
     ref: {
@@ -68,6 +70,7 @@ export const TECHNIQUE: Record<EfatoAircraft, Technique> = {
   },
   A350: {
     pitchDeg: 10,
+    pull: "about 3° a second",
     trim: { slow: 0.08, fast: 0.16, fastAfterS: 1.5 },
     levelOff: { button: "Press ALT", how: "press the ALT pushbutton to level off" },
     ref: {

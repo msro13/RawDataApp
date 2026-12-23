@@ -6,8 +6,8 @@
   cut into one file per sound by `scripts/sound/aurals.py`. It gives the
   heights, HUNDRED ABOVE, MINIMUM, RETARD (TWENTY, RETARD joined from its two
   words), SINK RATE, WHOOP WHOOP PULL UP, TOO LOW GEAR, SPEED SPEED SPEED,
-  WINDSHEAR, GO AROUND WINDSHEAR AHEAD, the cricket and STALL STALL, and the
-  repetitive chime, the cavalry charge, the single chime and the triple click.
+  WINDSHEAR, GO AROUND WINDSHEAR AHEAD, V1 (the engine failure practice), the
+  cricket and STALL STALL, and the repetitive chime, the cavalry charge, the single chime and the triple click.
   They are only cut, faded and level-matched. Which piece is which was worked
   out by comparing spectra with spoken references, not by ear: STALL STALL and
   the single chime are the least certain. Where the recording comes from, and

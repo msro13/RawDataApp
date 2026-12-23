@@ -6,8 +6,9 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { canHurry, cueOf } from "../coach";
+import { EGT_RED_C, indications, leverN1, OIL_RED_PSI, VIB_ADVISORY } from "../engines";
 import { flightInit, flightStep, HANDS_OFF, NO_CUTS, P, readings, START_KT, type EfatoPlan, type Flight, type FlightControls } from "../flight";
-import { apOn, efatoInit, efatoTick, questionOf, trimOff, type EfatoWorld, type Hands, type Tap } from "../game";
+import { apOn, betaTarget, efatoInit, efatoTick, questionOf, trimOff, type EfatoWorld, type Hands, type Tap } from "../game";
 import { CHOICES_DEFAULT, drawPlan } from "../plan";
 import { judge } from "../score";
 import { ecamLines, EFATO_KINDS, TAKEOFF, TECHNIQUE, type Side } from "../technique";
@@ -96,6 +97,49 @@ describe("the flight with an engine out", () => {
     let vs = 0;
     fly({}, { maxS: 60, each: (w) => (vs = (w.f.s.vTAS * Math.sin(w.f.s.gamma) * 196.85)) });
     assert.ok(vs > 400 && vs < 1200, `${vs} ft/min`);
+  });
+});
+
+describe("what the E/WD says of the engines", () => {
+  const signs = (w: EfatoWorld) => {
+    const i = indications(w)[w.plan.side];
+    return [i.egtC > EGT_RED_C, i.oilPsi < OIL_RED_PSI, i.vib > VIB_ADVISORY, i.n1 < 5].filter(Boolean).length;
+  };
+  // Looked at while the pilot monitoring asks for the judgement.
+  const asked = (kind: EfatoPlan["kind"]) => {
+    let at: EfatoWorld | null = null;
+    fly({ kind }, { maxS: 90, each: (w) => (questionOf(w)?.ask === "DAMAGE" ? (at = w) : null) });
+    return at as EfatoWorld | null;
+  };
+  it("a flameout only runs down: no sign of damage when it is asked", () => {
+    const w = asked("FLAMEOUT")!;
+    assert.equal(signs(w), 0);
+    const i = indications(w)[w.plan.side];
+    assert.ok(i.egtC < 300 && i.ff < 5 && i.n1 > 8 && i.n1 < 20);
+  });
+  it("damage shows two signs or more, and still does when it is asked", () => {
+    assert.ok(signs(asked("DAMAGE")!) >= 3);
+  });
+  it("the live engine reads as before, a fire's too until its lever", () => {
+    const w = fly({ kind: "FIRE" }, { maxS: 25 });
+    const { L, R } = indications(w);
+    assert.deepEqual(L, R);
+    assert.ok(L.egtC < EGT_RED_C && L.n1 > 80);
+  });
+});
+
+describe("the N1 the levers ask for", () => {
+  it("is the FLEX take-off's in the gate, CL's when they come back, then MCT's", () => {
+    const at: Record<string, number> = {};
+    fly({}, { each: (w) => {
+      const n1 = leverN1(w);
+      const where = w.marks.mct ? "MCT" : w.f.s.thrustCmd < P.leverMct - 0.05 ? "CL" : "FLX";
+      if (where !== "FLX") at[where] ??= n1;
+      // The live engine is where they ask it to be.
+      else assert.ok(Math.abs(n1 - indications(w).R.n1) < 0.6, `${n1} for ${indications(w).R.n1}`);
+      at[where] ??= n1;
+    } });
+    assert.ok(at.CL < at.FLX && at.CL < at.MCT, JSON.stringify(at));
   });
 });
 
@@ -295,6 +339,16 @@ describe("the hands and the feet", () => {
     assert.ok(Math.abs(trimOff(w)) < 0.02);
   });
 
+  it("the index turns blue with the thrust uneven and the flaps out, and yellow again once clean", () => {
+    const seen: string[] = [];
+    fly({}, { each: (w) => {
+      const now = `${betaTarget(w) ? "blue" : "yellow"} ${w.f.s.onGround ? "ground" : `flaps ${w.flapsLever}`}`;
+      if (seen[seen.length - 1] !== now) seen.push(now);
+    } });
+    assert.deepEqual(seen, ["yellow ground", "blue flaps 2", "blue flaps 1", "yellow flaps 0"]);
+    fly({ kind: "FIRE" }, { maxS: 40, each: (w) => assert.ok(!betaTarget(w) || w.ecam.leverT !== null) });
+  });
+
   it("feet hard on the pedals take the AP off", () => {
     const w = fly({}, { maxS: 45, hands: (x, h) => (apOn(x) && x.f.t > 35 && x.f.t < 37 ? { ...h, pedals: -0.4 } : h), taps: (x, u) => (x.marks.apLost ? [] : u) });
     assert.equal(w.marks.apLost, 1);
@@ -304,6 +358,14 @@ describe("the hands and the feet", () => {
   it("the index left alone costs the β target", () => {
     const w = fly({}, { maxS: 60, hands: (x, h) => (x.f.s.onGround ? h : { ...h, pedals: null, trim: 0 }), taps: never("AP") });
     assert.equal(points(w, "beta"), 0);
+  });
+
+  it("and with it missed outright the flight is safe at most, whatever the rest adds up to", () => {
+    const w = fly({}, { hands: (x, h) => (x.f.s.onGround ? h : { ...h, pedals: (h.pedals ?? 0) * 0.5, trim: 0 }), taps: when("AP", (x) => x.r.raFt > 130) });
+    const s = judge(w);
+    assert.equal(points(w, "beta"), 0);
+    assert.ok(s.total >= 75, `${s.total}`);
+    assert.deepEqual([s.grade, s.heading], ["fair", "Safe, not tidy"]);
   });
 
   it("trims faster the longer it is held on the A350, at one rate on the A320", () => {
@@ -369,6 +431,15 @@ describe("the coach", () => {
       assert.ok(s.total >= 90, `${s.total}: ${s.items.filter((i) => i.points < i.of).map((i) => `${i.label}: ${i.said}`)}`);
     });
   }
+
+  it("asks for nothing but the attitude and the feet until the positive climb is called", () => {
+    const ids = new Set<string>();
+    fly({}, { maxS: 40, each: (w) => {
+      if (w.marks.liftoff && w.marks.positiveT === null) ids.add(cueOf(w).id);
+    } });
+    assert.ok(ids.has("lift"));
+    for (const id of ids) assert.ok(["lift", "beta", "fd", "level"].includes(id), id);
+  });
 
   it("says which rudder: toward the live engine", () => {
     for (const side of ["L", "R"] as Side[]) {

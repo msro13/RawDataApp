@@ -93,6 +93,7 @@ VOICES = {
     "speed": "speed_speed_speed",
     "windshear": "windshear",
     "go_around_windshear_ahead": "go_around_windshear_ahead",
+    "v1": "v1",
 }
 CRICKET_S = 0.70  # the cricket ahead of STALL, STALL, which come every 2 s
 

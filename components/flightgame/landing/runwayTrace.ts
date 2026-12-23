@@ -109,8 +109,8 @@ export function earlierOf(history: readonly LandingEntry[]): { distM: number; ce
 
 export type Label = { x: number; y: number; w: number; h: number; align: "left" | "center" | "right" };
 
-const hits = (a: Label, b: Label) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-const crosses = (l: Label, line: readonly Point[]) =>
+export const overlaps = (a: Label, b: Label) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+export const crosses = (l: Label, line: readonly Point[]) =>
   line.some((p, k) => {
     const q = line[k + 1] ?? p;
     // The chords are short: their ends and their middle tell.
@@ -135,7 +135,7 @@ export function placeLabel(
     places.push({ x: at.x - w / 2, y, w, h, align: "center" });
   }
   return (
-    places.find((l) => l.x >= PAD_X && l.x + l.w <= within - 8 && l.y >= 0 && !lines.some((line) => crosses(l, line)) && !taken.some((t) => hits(l, t))) ?? null
+    places.find((l) => l.x >= PAD_X && l.x + l.w <= within - 8 && l.y >= 0 && !lines.some((line) => crosses(l, line)) && !taken.some((t) => overlaps(l, t))) ?? null
   );
 }
 

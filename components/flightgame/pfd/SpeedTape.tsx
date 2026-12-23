@@ -30,6 +30,9 @@ type Props = {
   // selected on the FCU (cyan).
   targetKt?: number;
   targetManaged?: boolean;
+  // The take-off's V1 ("1") and VR (a ring), cyan beside the scale.
+  v1Kt?: number;
+  vrKt?: number;
   // Reference line and tape ends; a taller PFD lengthens the tape.
   cy?: number;
   y0?: number;
@@ -292,6 +295,25 @@ const SpeedTarget = React.memo(function SpeedTarget({
   );
 });
 
+// Green dot, and the take-off's VR: a ring beside the scale.
+function Ring({ k, y, color }: { k: number; y: number; color: string }) {
+  return (
+    <View
+      pointerEvents="none"
+      style={{
+        position: "absolute",
+        left: (X1 + 4) * k,
+        top: (y - 11) * k,
+        width: 22 * k,
+        height: 22 * k,
+        borderRadius: 11 * k,
+        borderWidth: 5 * k,
+        borderColor: color,
+      }}
+    />
+  );
+}
+
 const Tape = React.memo(function Tape({
   k,
   live,
@@ -305,6 +327,8 @@ const Tape = React.memo(function Tape({
   sKt,
   fKt,
   vfeNextKt,
+  v1Kt,
+  vrKt,
   cy = CY,
   y0: Y0 = 253,
   y1: Y1 = 765,
@@ -376,21 +400,13 @@ const Tape = React.memo(function Tape({
               <Seg k={k} x1={X1 - 4} y1={yAt(vfeNextKt) + 6} x2={X1 + 18} y2={yAt(vfeNextKt) + 6} w={4} color={COLORS.amber} />
             </>
           )}
-          {greenDotKt !== undefined && (
-            <View
-              pointerEvents="none"
-              style={{
-                position: "absolute",
-                left: (X1 + 4) * k,
-                top: (yAt(greenDotKt) - 11) * k,
-                width: 22 * k,
-                height: 22 * k,
-                borderRadius: 11 * k,
-                borderWidth: 5 * k,
-                borderColor: COLORS.green,
-              }}
-            />
+          {v1Kt !== undefined && (
+            <Txt k={k} x={X1 + 8} y={yAt(v1Kt)} size={32} color={COLORS.cyan}>
+              1
+            </Txt>
           )}
+          {vrKt !== undefined && <Ring k={k} y={yAt(vrKt)} color={COLORS.cyan} />}
+          {greenDotKt !== undefined && <Ring k={k} y={yAt(greenDotKt)} color={COLORS.green} />}
           {[
             { v: sKt, label: "S" },
             { v: fKt, label: "F" },

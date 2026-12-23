@@ -3,7 +3,7 @@
 // the path, then the ECAM). The same rules tell the screen when the flight
 // may be hurried along: nothing to do but wait. Pure.
 import { airborne, apOn, BETA_CENTRED_DEG, countdownS, failedNo, questionOf, trimOff, yawing, type EfatoWorld, type Tap } from "./game";
-import { TAKEOFF, TECHNIQUE } from "./technique";
+import { TAKEOFF, TECHNIQUE, type Side } from "./technique";
 
 // Where to act: an order or an answer, or a control.
 export type CueTarget = Tap | "STICK" | "RUDDER" | "TRIM" | "LEVER";
@@ -12,6 +12,7 @@ export type Cue = {
   text: string; // what to do
   why: string;
   target: CueTarget | null;
+  side?: Side; // which way, for the rudder and its trim
   // Seconds count (the runway, the rotation): the coached flight slows down
   // while it is read.
   urgent?: boolean;
@@ -20,6 +21,7 @@ export type Cue = {
 
 // Right for a rudder order of this sign.
 const toward = (v: number) => (v > 0 ? "Right" : "Left");
+const sideOf = (v: number): Side => (v > 0 ? "R" : "L");
 const ft = (v: number) => `${v.toLocaleString("en-US")} ft`;
 
 export function cueOf(w: EfatoWorld): Cue {
@@ -36,7 +38,7 @@ export function cueOf(w: EfatoWorld): Cue {
         ? {
             id: "rotate",
             text: `Stick back, to ${tech.pitchDeg}°`,
-            why: `About 3° a second, one steady pull. Keep the rudder in.`,
+            why: `One steady pull, ${tech.pull}. Keep the rudder in.`,
             target: "STICK",
             urgent: true,
           }
@@ -50,6 +52,7 @@ export function cueOf(w: EfatoWorld): Cue {
             text: `${toward(f.need)} rudder, now`,
             why: `Engine ${no} has failed. Past V1 the take-off goes on: hold the centreline.`,
             target: "RUDDER",
+            side: sideOf(f.need),
             urgent: true,
           }
         : wait("hold", "Hold it there", "On the centreline until the PM calls rotate.");
@@ -82,18 +85,21 @@ export function cueOf(w: EfatoWorld): Cue {
       text: `${toward(r.slipDeg)} rudder: centre the blue index`,
       why: "The β target is the least drag. Push toward it, no hurry, then keep it there.",
       target: "RUDDER",
+      side: sideOf(r.slipDeg),
     };
   }
   if (m.positiveT !== null && w.gearDown && !w.hands.some((x) => x.do === "GEAR_UP")) {
     return { id: "gear", text: "Gear up", why: "Positive climb: lose the gear's drag.", target: "GEAR_UP" };
   }
   if (!m.fail) return wait("climb", "Follow the flight director", "It is still to come. Runway track, V2 and a little more.");
+  if (m.positiveT === null) return wait("lift", "Hold the attitude", "The PM calls the positive climb.");
   if (!ap && yawing(w) && Math.abs(trimOff(w)) > 0.06) {
     return {
       id: "trim",
-      text: `Hold rudder trim ${trimOff(w) > 0 ? "R" : "L"}`,
+      text: `Hold rudder trim ${sideOf(trimOff(w))}`,
       why: "Until its mark meets the pedals: then your feet carry nothing.",
       target: "TRIM",
+      side: sideOf(trimOff(w)),
     };
   }
   const q = questionOf(w);

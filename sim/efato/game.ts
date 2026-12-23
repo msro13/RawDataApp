@@ -48,6 +48,8 @@ export const ORDERS = [
   "AFTER_TO",
 ] as const;
 export type Order = (typeof ORDERS)[number];
+// Orders that only make sense with an engine out.
+const AFTER_FAILURE: readonly Tap[] = ["MAYDAY", "ECAM", "LEVEL_OFF", "FLAPS_1", "FLAPS_0", "OP_CLB"];
 export type Answer = "LEVER_1" | "LEVER_2" | "DAMAGE" | "NO_DAMAGE" | "CONFIRM" | "NEGATIVE";
 export type Tap = Order | Answer;
 
@@ -75,10 +77,11 @@ export type EcamRun = {
   done: readonly EcamStep[];
   damage: boolean | null; // the crew's judgement
   leverT: number | null; // the failed engine's lever at idle
+  masterT: number | null; // its master off
   fireT: number | null; // its FIRE pushbutton pushed
   agentT: number | null; // the first agent discharged
   fireOut: boolean;
-  secured: { t: number; ft: number } | null;
+  secured: Moment | null;
   status: number | null; // the STATUS page, since
 };
 
@@ -192,7 +195,6 @@ export type EfatoWorld = {
   levelled: boolean;
   climbing: boolean; // OP CLB at green dot
   lvrMct: boolean; // LVR MCT flashing
-  leverIn: number | null; // CL seen since LVR MCT began
   pedalHeldS: number; // pushed against the AP
   rejectS: number;
   ecam: EcamRun;
@@ -212,6 +214,7 @@ const ECAM_INIT: EcamRun = {
   done: [],
   damage: null,
   leverT: null,
+  masterT: null,
   fireT: null,
   agentT: null,
   fireOut: false,
@@ -236,7 +239,6 @@ export function efatoInit(plan: EfatoPlan): EfatoWorld {
     levelled: false,
     climbing: false,
     lvrMct: false,
-    leverIn: null,
     pedalHeldS: 0,
     rejectS: 0,
     ecam: ECAM_INIT,
@@ -271,6 +273,13 @@ export const trimOff = (w: EfatoWorld) => w.f.need - w.f.trim;
 // Between the failure and the first moment the yaw is there to hold.
 export const yawing = (w: EfatoWorld) => Math.abs(w.f.need) > YAWING;
 
+// The PFD's sideslip index turned blue, the β target: slats and flaps out,
+// one engine above 80% N1 and the two more than 35% apart (general A320
+// knowledge; the 80% is in FCOM PRO-SUP-27-30 too). It goes back to yellow
+// once clean (FCOM PRO-ABN-10).
+export const betaTarget = (w: EfatoWorld) =>
+  airborne(w) && w.f.dead !== null && w.flapsLever > 0 && w.f.s.n1 > 0.8 && w.f.s.n1 - w.f.dead.n1 > 0.35;
+
 export type TickOut = { world: EfatoWorld; sounds: FwcSounds };
 
 export function efatoTick(w0: EfatoWorld, h: Hands, taps: readonly Tap[], dt: number): TickOut {
@@ -302,6 +311,10 @@ export function efatoTick(w0: EfatoWorld, h: Hands, taps: readonly Tap[], dt: nu
   function order(tap: Tap) {
     const { t } = w.f;
     const r = w.r;
+    if (!m.fail && AFTER_FAILURE.includes(tap)) {
+      say("PM", "Both engines are running");
+      return;
+    }
     switch (tap) {
       case "GEAR_UP":
         if (!w.gearDown || w.hands.some((x) => x.do === "GEAR_UP")) return;
@@ -331,14 +344,18 @@ export function efatoTick(w0: EfatoWorld, h: Hands, taps: readonly Tap[], dt: nu
         return;
       }
       case "MAYDAY":
-        if (m.mayday || !m.fail) return;
+        if (m.mayday) return;
         m.mayday = now();
         say("PF", `MAYDAY, MAYDAY, MAYDAY, engine ${w.plan.kind === "FIRE" ? "fire" : "failure"}, standby`);
         w.called = { ...w.called, atc: t };
         return;
       case "ECAM":
-        if (e.on || e.done.length > 0 || !m.fail || m.alertT === null) return;
+        if (e.on || e.done.length > 0) return;
         say("PF", "ECAM ACTION");
+        if (m.alertT === null) {
+          say("PM", "Nothing on the ECAM");
+          return;
+        }
         if (!airborne(w) || r.heightFt < TAKEOFF.ecamMinFt) {
           m.ecamEarly += 1;
           say("PM", `We are below ${TAKEOFF.ecamMinFt} ft`);
@@ -367,7 +384,7 @@ export function efatoTick(w0: EfatoWorld, h: Hands, taps: readonly Tap[], dt: nu
         begin(e.step ?? "SD_IGN");
         return;
       case "LEVEL_OFF":
-        if (w.levelled || !m.fail) return;
+        if (w.levelled) return;
         say("PF", tech.levelOff.button.toUpperCase());
         if (!airborne(w) || r.heightFt < TAKEOFF.ecamMinFt) {
           say("PM", `Not below ${TAKEOFF.ecamMinFt} ft`);
@@ -383,7 +400,7 @@ export function efatoTick(w0: EfatoWorld, h: Hands, taps: readonly Tap[], dt: nu
         if (w.flapsLever !== (one ? 2 : 1) || w.hands.some((x) => x.do === tap)) return;
         const min = one ? r.fKt : r.sKt;
         say("PF", one ? "FLAPS ONE" : "FLAPS ZERO");
-        if (!m.fail || !airborne(w) || r.casKt < min - 1) {
+        if (!airborne(w) || r.casKt < min - 1) {
           m.flapsEarly += 1;
           say("PM", `Below ${one ? "F" : "S"} speed`);
           return;
@@ -396,7 +413,7 @@ export function efatoTick(w0: EfatoWorld, h: Hands, taps: readonly Tap[], dt: nu
         return;
       }
       case "OP_CLB":
-        if (w.climbing || !m.fail) return;
+        if (w.climbing) return;
         say("PF", "OP CLIMB");
         if (!w.levelled || w.flapsLever !== 0 || r.casKt < r.greenDotKt - 10) {
           say("PM", w.flapsLever !== 0 ? "Flaps first" : "Below green dot");
@@ -457,6 +474,7 @@ export function efatoTick(w0: EfatoWorld, h: Hands, taps: readonly Tap[], dt: nu
       } else if (right) {
         say("PM", e.step === "MASTER" ? "OFF" : "PUSHED");
         if (e.step === "FIRE_PB") e.fireT = w.f.t;
+        else e.masterT = w.f.t;
         finish(e.step);
       } else {
         // The good engine shut down: there is no more thrust to fly on.
@@ -520,7 +538,7 @@ export function efatoTick(w0: EfatoWorld, h: Hands, taps: readonly Tap[], dt: nu
   function finish(step: EcamStep) {
     e.done = [...e.done, step];
     const secure = () => {
-      e.secured = e.secured ?? { t: w.f.t, ft: w.r.heightFt };
+      e.secured = e.secured ?? { t: w.f.t, ft: w.r.heightFt, kt: w.r.casKt };
       e.step = null;
       e.asked = false;
       e.since = w.f.t;
