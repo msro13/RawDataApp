@@ -43,8 +43,11 @@ function readWav(path: string): Wav {
   throw new Error(`${path}: no data chunk`);
 }
 
-// The longest each phrase may last, in seconds: scripts/sound/voices.py's
-// LIMITS (the game's timing, explained there), by file name.
+// The longest each phrase may last, in seconds, by file name: the game's
+// timing, explained over scripts/sound/voices.py's LIMITS. Since 23 Dec 2026
+// most phrases are the user's recording as it is (scripts/sound/aurals.py):
+// PULL UP is WHOOP WHOOP PULL UP, repeated every 1.45 s (sim/aircraft/aural.ts),
+// and SPEED SPEED SPEED, every 5 s, may last 2.1 s.
 const HEIGHT_S = 0.85;
 const LIMITS: Record<string, number> = {
   "2500": 1.6,
@@ -55,10 +58,10 @@ const LIMITS: Record<string, number> = {
   retard: 0.9,
   hundred_above: 1.1,
   minimum: HEIGHT_S,
-  pull_up: 0.9,
+  pull_up: 1.45,
   sink_rate: 1.8,
   too_low_gear: 1.8,
-  speed: 2.0,
+  speed: 2.1,
   windshear: 2.4,
   go_around_windshear_ahead: 2.0,
   monitor_radar_display: 2.0,
@@ -89,7 +92,7 @@ describe("callouts", () => {
       assert.equal(wav.bits, 16);
       assert.equal(wav.rate, 22050);
       const seconds = wav.samples.length / wav.rate;
-      assert.ok(seconds > 0.3, `${seconds.toFixed(2)} s is too short to be speech`);
+      assert.ok(seconds > 0.25, `${seconds.toFixed(2)} s is too short to be speech`);
       assert.ok(seconds <= (LIMITS[name] ?? HEIGHT_S), `${seconds.toFixed(2)} s`);
       // Level-matched by the loudspeaker shaping: peaks under -1 dBFS, not silent.
       let peak = 0;
@@ -98,6 +101,36 @@ describe("callouts", () => {
       assert.ok(peak > 32767 * 0.3, `peak ${peak}`);
     });
   }
+});
+
+// The warning computer's sounds from the user's recording (23 Dec 2026,
+// scripts/sound/aurals.py).
+describe("chimes", () => {
+  for (const name of ["crc", "cavalry", "single_chime", "triple_click", "c_chord"]) {
+    it(`${name} is mono 16-bit 22,050 Hz, heard but not clipped`, () => {
+      const { samples, channels, rate, bits } = readWav(join(SOUND, `${name}.wav`));
+      assert.deepEqual([channels, rate, bits], [1, 22050, 16]);
+      const peak = samples.reduce((m, s) => Math.max(m, Math.abs(s)), 0) / 32768;
+      assert.ok(peak > 0.15 && peak < 0.95, `peak ${peak.toFixed(2)}`);
+    });
+  }
+
+  it("the repetitive chime loops on the beat: four strikes, a quarter of a second apart", () => {
+    // Each strike dies away over its quarter, and the file ends where the
+    // next would begin, so the player can loop it.
+    const { samples, rate } = readWav(join(SOUND, "crc.wav"));
+    assert.ok(Math.abs(samples.length / rate - 1) < 0.01, `${samples.length / rate} s`);
+    const strike = samples.length / 4;
+    const level = (at: number) => {
+      const part = samples.slice(Math.round(at), Math.round(at + 0.05 * rate));
+      return 10 * Math.log10(part.reduce((a, s) => a + (s / 32768) ** 2, 0) / part.length);
+    };
+    for (let i = 0; i < 4; i++) {
+      const [start, end] = [level(i * strike), level((i + 1) * strike - 0.05 * rate)];
+      assert.ok(start - end > 3, `strike ${i + 1}: ${start.toFixed(1)} then ${end.toFixed(1)} dBFS`);
+      assert.ok(Math.abs(start - level(0)) < 0.5, `strike ${i + 1}: ${start.toFixed(1)} dBFS`);
+    }
+  });
 });
 
 describe("rainy approach", () => {

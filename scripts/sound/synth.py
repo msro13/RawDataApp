@@ -6,6 +6,9 @@
 #
 # Usage: python3 -I scripts/sound/synth.py <dir with numpy, or ""> assets/sound [name,name...]
 # With names, only those sounds are written (the others keep their files).
+# The repetitive chime, the cavalry charge, the single chime and the triple
+# click come from the user's recording since 23 Dec 2026 (aurals.py): they are
+# only synthesised when named.
 import sys
 import wave
 
@@ -256,6 +259,7 @@ def wiper(L=0.68):
 def main():
     out = sys.argv[2]
     only = set(sys.argv[3].split(",")) if len(sys.argv) > 3 else None
+    recorded = {"crc", "cavalry", "single_chime", "triple_click"}  # aurals.py's
     # The synthesised engine is no longer played, but it is still made first
     # so the random stream, and every sound after it, stays as committed.
     engine_whine()
@@ -280,7 +284,7 @@ def main():
         "wiper": wiper(),
     }
     for name, x in sounds.items():
-        if only is not None and name not in only:
+        if name in recorded if only is None else name not in only:
             continue
         write(f"{out}/{name}.wav", x)
         print(f"{name}.wav {len(x) / SR:.2f} s")

@@ -15,6 +15,8 @@
 #     curl -LO https://github.com/rhasspy/piper/releases/download/v0.0.2/voice-en-us-libritts-high.tar.gz
 #     python3 -I scripts/sound/voices.py <pylib> <en-us-libritts-high.onnx> assets/sound [speaker] [name,name...]
 # With names, only those phrases are made (the others keep their files).
+# Since 23 Dec 2026 most phrases come from the user's recording (aurals.py);
+# without names, only the ones it does not have (REMAINING) are made here.
 import io
 import subprocess
 import sys
@@ -64,6 +66,18 @@ PHRASES = {
     # The stall warning in alternate law (sim/failures/stall.ts, the STALL
     # RECOVERY drill): the cricket, then the voice.
     "stall": ("Stall, stall.", 0.85),
+}
+
+# The phrases the user's recording does not have.
+REMAINING = {
+    "monitor_radar_display",
+    "traffic_traffic",
+    "climb_climb",
+    "descend_descend",
+    "clear_of_conflict",
+    "terrain_ahead",
+    "terrain_ahead_pull_up",
+    "glide_slope",
 }
 
 # The longest each phrase may last, in seconds, from the game's timing
@@ -240,18 +254,18 @@ def recorded(path, name):
 def main():
     if sys.argv[1] == FROM:
         src, out = sys.argv[2], sys.argv[3]
-        only = set(sys.argv[4].split(",")) if len(sys.argv) > 4 else None
+        only = set(sys.argv[4].split(",")) if len(sys.argv) > 4 else REMAINING
         make = lambda name, text, ls: recorded(f"{src}/{name}.mp3", name)  # noqa: E731
     else:
         from piper import PiperVoice
 
         model, out = sys.argv[2], sys.argv[3]
         speaker = int(sys.argv[4]) if len(sys.argv) > 4 else SPEAKER
-        only = set(sys.argv[5].split(",")) if len(sys.argv) > 5 else None
+        only = set(sys.argv[5].split(",")) if len(sys.argv) > 5 else REMAINING
         voice = PiperVoice.load(model)
         make = lambda name, text, ls: synth(voice, text, ls, speaker)  # noqa: E731
     for name, (text, ls) in PHRASES.items():
-        if only is not None and name not in only:
+        if name not in only:
             continue
         x = shape(make(name, text, ls))
         if name in PREFIX:
