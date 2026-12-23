@@ -114,7 +114,7 @@ export function Tile({ icon, title, detail, onPress }: { icon: Icon; title: stri
       accessibilityLabel={`${title}. ${detail}`}
       style={styles.tilePlace}
     >
-      <Animated.View style={[styles.tile, pressed && styles.pressed, { transform: [{ scale: pressed && !still ? 0.97 : 1 }] }]}>
+      <Animated.View style={[styles.tile, GIVE, pressed && styles.pressed, { transform: [{ scale: pressed && !still ? 0.97 : 1 }] }]}>
         <View style={styles.tileTop}>
           <IconWell icon={icon} tint={HOME.sky} />
           <MaterialIcons name="chevron-right" size={24} color={HOME.text3} />
@@ -129,6 +129,10 @@ export function Tile({ icon, title, detail, onPress }: { icon: Icon; title: stri
 export function Tiles({ children }: { children: React.ReactNode }) {
   return <View style={styles.tiles}>{children}</View>;
 }
+
+// A tile giving under the finger: Reanimated's, so not in the StyleSheet,
+// whose types take no transition.
+const GIVE = { transitionProperty: "transform", transitionDuration: 120, transitionTimingFunction: "ease-out" } as const;
 
 const styles = StyleSheet.create({
   card: {
@@ -234,9 +238,6 @@ const styles = StyleSheet.create({
     backgroundColor: HOME_SHEET.card,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: HOME_SHEET.cardEdge,
-    transitionProperty: "transform",
-    transitionDuration: 120,
-    transitionTimingFunction: "ease-out",
   },
   tileTop: {
     flexDirection: "row",
