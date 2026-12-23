@@ -21,6 +21,7 @@ const landing: SharedLanding = {
   track,
   weather: { visibilityM: 10000 },
   aircraft: "A350",
+  livery: "iberia",
   facts: { touchdown: record.touchdown!, peakG: record.peakG, spoilersOut: record.spoilersOut },
 };
 const id = "0123456789abcdef0123456789abcdef";
@@ -31,7 +32,16 @@ describe("a shared landing", () => {
     assert.deepEqual(reportOf(back.facts!), report);
     assert.deepEqual(back.track, track);
     assert.equal(back.aircraft, "A350");
+    assert.equal(back.livery, "iberia");
     assert.deepEqual(back.weather, landing.weather);
+  });
+  it("opens without its livery from an older version, or with one it does not know", () => {
+    const sent = JSON.parse(packLanding(landing)) as Record<string, unknown>;
+    for (const livery of [undefined, "another", { evil: true }]) {
+      const back = unpackLanding({ ...sent, livery }, flight)!;
+      assert.equal(back.aircraft, "A350");
+      assert.ok(!("livery" in back));
+    }
   });
   it("is light enough for a phone's connection", () => {
     const packed = JSON.stringify(packTrack(track)).length;

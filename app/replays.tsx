@@ -78,7 +78,7 @@ function ReplayLibrary({ link }: { link?: string }) {
 
   const target = decodeInvite(playing?.flight);
   const shared = useMemo(() => playing?.mine && playing.flight
-    ? { flight: playing.flight, track: playing.track, weather: playing.weather, aircraft: playing.aircraft } : undefined, [playing]);
+    ? { flight: playing.flight, track: playing.track, weather: playing.weather, aircraft: playing.aircraft, livery: playing.livery } : undefined, [playing]);
   const close = () => router.canGoBack() ? router.back() : router.replace("/");
   function entry(item: Entry, kind: "device" | "mine" | "friend") {
     const { id, audience, created, score } = item;

@@ -17,7 +17,7 @@ const track = JSON.parse(JSON.stringify(film)) as typeof film; // as it travels:
 const target = resultOf(landingReport(record)!.score, rankingCheck(record).g!, record.touchdown!);
 const flight = encodeInvite(invitation({ seed: 7 }, target, now));
 const landing: SharedLanding = {
-  flight, track, weather: { visibilityM: 10000, wind: { fromDeg: 330, speedKt: 10 } }, aircraft: "A320",
+  flight, track, weather: { visibilityM: 10000, wind: { fromDeg: 330, speedKt: 10 } }, aircraft: "A320", livery: "vueling",
   facts: { touchdown: record.touchdown!, peakG: record.peakG, spoilersOut: record.spoilersOut },
 };
 const body = JSON.parse(packLanding(landing)) as Record<string, unknown>;
@@ -47,6 +47,7 @@ describe("shared landings", () => {
     const back = unpackLanding(JSON.parse(text), flight)!;
     assert.deepEqual(back.track, track);
     assert.deepEqual(back.facts, landing.facts);
+    assert.deepEqual([back.aircraft, back.livery], ["A320", "vueling"]);
     assert.deepEqual(back.weather.wind, landing.weather.wind);
     assert.deepEqual(Object.keys((await db.first("SELECT * FROM shared_landings"))!), ["id", "created", "expires", "landing"]);
   });

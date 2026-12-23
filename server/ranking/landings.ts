@@ -5,7 +5,7 @@
 //   GET  /api/landings?id=    the landing, to anyone with the link
 //
 // No account, as the challenge itself needs none, and nothing about who
-// sent it is kept: the film, the weather, the aircraft and the touchdown's
+// sent it is kept: the film, the weather, the aircraft and its livery, and the touchdown's
 // figures (components/community/sharedLanding.ts), which must be those of
 // the challenge in the link. Kept until the link expires, 30 days at most.
 // Anyone can send one, so the day's and the whole number stop at a ceiling;

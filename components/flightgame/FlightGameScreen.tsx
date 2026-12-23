@@ -77,7 +77,7 @@ import GameNavDisplay, {
   type NdMode,
 } from "@/components/flightgame/nd/GameNavDisplay";
 import { ndRoute, toWaypoint, type NdRoute } from "@/components/flightgame/nd/route";
-import { useGameAircraft } from "@/components/aircraft/store";
+import { useGameAircraft, useGameLivery } from "@/components/aircraft/store";
 import { flightFrame } from "./cockpit/a350Layout";
 import CockpitLoading from "./cockpit/CockpitLoading";
 import CockpitView from "./cockpit/CockpitView";
@@ -959,6 +959,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   // opens on it; the A320, whose deck is the user's own model (23 Dec
   // 2026), on its 2D panel, the 3D button beside it.
   const aircraft = useGameAircraft();
+  const livery = useGameLivery();
   const a350 = aircraft === "A350";
   const [looking, setLooking] = useState(a350);
   // Until the deck is drawn its loading screen covers it, and the flight
@@ -1630,8 +1631,8 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   const result = debrief && debrief.outcome !== "landed" ? undefined : shared?.invite;
   // What its link shows: the report and the replay (community/sharedLanding.ts).
   const sharedLanding = useMemo((): SharedLanding | undefined => result && shared && replay
-    ? { flight: encodeInvite(result), track: replay, weather: windshieldWeather, aircraft, facts: shared.facts } : undefined,
-    [result, shared, replay, windshieldWeather, aircraft]);
+    ? { flight: encodeInvite(result), track: replay, weather: windshieldWeather, aircraft, livery, facts: shared.facts } : undefined,
+    [result, shared, replay, windshieldWeather, aircraft, livery]);
   // A colleague's link flown to its end, whatever the end (a crew's
   // challenge and a device handed over are not links).
   const flown = round?.invite && !round.board && !round.passed && (report || debrief) ? round.invite : null;

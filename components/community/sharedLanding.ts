@@ -5,7 +5,7 @@
 // again from the figures where it opens, so no words travel. Pure, and
 // shared by the app (landings.ts) and the server; tested in
 // components/__tests__/sharedLanding.test.ts.
-import { GAME_AIRCRAFT, type GameAircraft } from "@/components/aircraft/choice";
+import { GAME_AIRCRAFT, isGameLivery, type GameAircraft, type GameLivery } from "@/components/aircraft/choice";
 import type { OutsideWeather } from "@/components/flightgame/outside/scene";
 import { landingReport, RECORD_INIT, type LandingReport, type Touchdown } from "@/sim/game/landing";
 import type { ReplayFrame, ReplayTrack } from "@/sim/game/replay";
@@ -18,6 +18,7 @@ export type SharedLanding = {
   track: ReplayTrack;
   weather: OutsideWeather;
   aircraft?: GameAircraft;
+  livery?: GameLivery; // its colours; absent from an older version, which shows the aircraft's first
   facts?: LandingFacts; // absent: a replay from the library, which keeps none
 };
 
@@ -93,5 +94,5 @@ export function unpackLanding(o: unknown, flight: string): SharedLanding | null 
   if (!l || l.flight !== flight || !track || !weather || !num(weather.visibilityM)) return null;
   const facts = parseFacts(l.facts);
   const aircraft = GAME_AIRCRAFT.find((a) => a === l.aircraft);
-  return { flight, track, weather, ...(aircraft ? { aircraft } : {}), ...(facts ? { facts } : {}) };
+  return { flight, track, weather, ...(aircraft ? { aircraft } : {}), ...(isGameLivery(l.livery) ? { livery: l.livery } : {}), ...(facts ? { facts } : {}) };
 }

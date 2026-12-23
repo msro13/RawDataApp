@@ -98,12 +98,12 @@ function Landing({ invite, landing, from, watch, onFly, onClose, onSeen }: {
   invite: Invite; landing: SharedLanding; from: string | null; watch: boolean; onFly: () => void; onClose: () => void; onSeen: () => void;
 }) {
   const insets = useSafeAreaInsets();
-  const { facts, track, weather, aircraft } = landing;
+  const { facts, track, weather, aircraft, livery } = landing;
   const [watching, setWatching] = useState(watch);
   const { target } = invite;
   const watched = () => facts ? setWatching(false) : onSeen();
   if (!facts || watching) return <Modal visible supportedOrientations={["portrait", "landscape"]} onRequestClose={watched}>
-    <ReplayOverlay archived track={track} weather={weather} aircraft={aircraft} score={target.score}
+    <ReplayOverlay archived track={track} weather={weather} aircraft={aircraft} livery={livery} score={target.score}
       insets={{ ...insets, bottom: insets.bottom + 56 }} onClose={watched} />
     <View style={[s.fly, { bottom: insets.bottom + 5 }]}>
       <PillButton small title={"Fly this challenge · Beat " + target.score + "/100"} onPress={() => { watched(); onFly(); }} />
