@@ -1,112 +1,67 @@
-# Makes Runway 35's app icons from the user's picture (decided 8 Dec 2026,
-# the user: "change the icon to the one I will attach", then "the picture
-# itself" over Liquid Glass layers redrawn from it; replaced the same day by
-# a new picture, "Replace the current icon with this one": its face only,
-# with the speck in its sky removed). The picture is the attitude sphere the
-# icon has shown since 28 Nov 2026, rendered as glass: a light blue sky over
-# a terracotta ground with the pitch scale's 10° and 20° marks, the white
-# horizon bar, the aircraft symbol (two black wings and the centre square,
-# rimmed in gold) on it, the clear glass track index above it and the green
-# bird under it (FPA -3°, drift to the right).
+# Makes Runway 35's app icons from the user's picture (23 Dec 2026, the
+# user: "Change the app icon to this one"): an airliner head on over a
+# runway, its landing light on and the edge lights green, inside a slab of
+# glass. The pictures before it (the attitude sphere) are in git history.
 #
-# Until then this script drew the icon in vectors and wrote an Icon Composer
-# file for iOS 26 (assets/icon/AppIcon.icon, with Xcode's previews in
-# scripts/icon/previews/); both are in git history, with the first picture.
+# The user's picture, scripts/icon/original.jpg, is 348 x 348. The build
+# reads scripts/icon/source.jpg, the same picture enlarged four times
+# (Real-ESRGAN x4plus), so that the 1024 icon is not soft. If the user sends
+# a larger original, put it there and measure SCALE, SQUARE and GLASS again.
 #
-# The picture, scripts/icon/source.jpg (2048 x 2012, sRGB; the user's PNG,
-# its transparent background left black), is the icon as a glass slab: the
-# slab's front face, 1895 x 1907 pixels at (76, 47), is the icon. Its middle
-# square is cut 20 pixels inside the face's edge, so the slab's rim and the
-# bright line round the face are left out and iOS's own rounded mask frames
-# it. Its corners, where the face's own rounded corners and the rim beyond
-# them would show, are painted over in the colours next to them: iOS's mask
-# hides them anyway, but the favicon, the web's icons and some Android
-# launchers show the whole square. A dark speck in the sky (SPECK) is
-# painted over from the sky round it.
+# The slab stands on white with rounder corners than iOS's. The icon is the
+# square round it (SQUARE), the slab's rim kept, and what lies outside the
+# slab (GLASS) is painted over in the colours next to it: iOS's own mask
+# hides most of it, but the favicon, the web's icons and some Android
+# launchers show the whole square.
 #
 # Writes:
-# - assets/images/icon.png (1024, opaque): the icon for iOS, where iOS
-#   rounds the corners and makes the dark and tinted versions itself, and
-#   for everything else that takes `icon` in app.json.
-# - assets/images/splash-icon.png (1024): the icon's rounded square, with
-#   iOS's corner (22.4%), on the splash's dark background.
+# - assets/images/icon.png (1024, opaque): the icon for iOS (app.json's
+#   ios.icon since 23 Dec 2026), where iOS rounds the corners and makes the
+#   dark and tinted versions itself, and for all that takes `icon`.
 # - assets/images/adaptive-icon.png and adaptive-icon-background.png
 #   (Android, 1024 on the 108 dp canvas): the picture fills the 72 dp in
-#   view; behind it the sky and the ground, for the launcher's parallax.
+#   view; behind it its sky and its foot, for the launcher's parallax.
 # - assets/images/favicon.png (48) and the web's public/apple-touch-icon.png
 #   (180), icon-192.png and icon-512.png, all opaque squares.
+# Not the splash's splash-icon.png: scripts/icon/splash.mjs draws that from
+# assets/icon/AppIconHorizon.icon, the icon before this one.
 #
 # Usage: python3 -I scripts/icon/build.py <dir with pillow and numpy, or "">
-import io
 import os
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SOURCE = os.path.join(ROOT, "scripts/icon/source.jpg")
 
-# The slab's front face in the picture (left, top, right, bottom), measured
-# from the bright line it has on every side, and how far inside it to cut
-# its middle square (1855 pixels).
-FACE = (76, 47, 1971, 1954)
-INSET = 20
-# The speck in the sky (left, top, right, bottom, with a margin round it).
-SPECK = (912, 183, 954, 230)
-# The corners painted over: outside a rounded square of this radius (in the
-# cut square's pixels; the face's own corner is about 380, iOS's mask about
-# 415), with the colours within about BLUR pixels.
-FILL_RADIUS = 380
-BLUR = 48
+# Measured on the picture at 1000 pixels a side; SCALE takes them to the
+# source's own size.
+SCALE = 1.392
+# The icon's square: left, top, side.
+SQUARE = (57, 38, 886)
+# The slab, a superellipse: its centre, half width, half height, exponent.
+GLASS = (500, 481, 457, 434, 3.6)
+# How far (in the source's pixels) the colours beside the slab reach.
+BLUR = 40
 SIZE = 1024
-# iOS's corner, for the splash's rounded square.
-CORNER = 0.224
 # Android: the 72 dp in view on the 108 dp canvas.
 VIEW = round(SIZE * 72 / 108)
 
 
 def picture():
-    """The icon's square, in sRGB, at its own size (1855 pixels)."""
-    from PIL import Image, ImageCms
-
-    img = Image.open(SOURCE)
-    icc = img.info.get("icc_profile")
-    if icc:
-        img = ImageCms.profileToProfile(
-            img,
-            ImageCms.ImageCmsProfile(io.BytesIO(icc)),
-            ImageCms.createProfile("sRGB"),
-            renderingIntent=ImageCms.Intent.PERCEPTUAL,
-            outputMode="RGB",
-        )
-    else:
-        img = img.convert("RGB")
-    img = speck_removed(img)
-    left, top, right, bottom = FACE
-    side = min(right - left, bottom - top) - 2 * INSET
-    x0, y0 = round((left + right - side) / 2), round((top + bottom - side) / 2)
-    return corners_filled(img.crop((x0, y0, x0 + side, y0 + side)))
-
-
-def speck_removed(img):
-    """The picture with SPECK painted over: a smooth patch through the sky
-    along the box's four sides (a Coons patch, which carries the sky's
-    gradient on through it), with the picture's own grain."""
+    """The icon's square, in sRGB, at the source's own size."""
     import numpy as np
     from PIL import Image
 
-    x0, y0, x1, y1 = SPECK
-    a = np.asarray(img, dtype=np.float64).copy()
-    m = 3  # each side: the mean of the m pixels just outside the box
-    top = a[y0 - m : y0, x0:x1].mean(axis=0)
-    bottom = a[y1 : y1 + m, x0:x1].mean(axis=0)
-    left = a[y0:y1, x0 - m : x0].mean(axis=1)
-    right = a[y0:y1, x1 : x1 + m].mean(axis=1)
-    u = np.linspace(0, 1, x1 - x0)[None, :, None]
-    v = np.linspace(0, 1, y1 - y0)[:, None, None]
-    corners = (1 - u) * (1 - v) * top[0] + u * (1 - v) * top[-1] + (1 - u) * v * bottom[0] + u * v * bottom[-1]
-    patch = (1 - v) * top[None] + v * bottom[None] + (1 - u) * left[:, None] + u * right[:, None] - corners
-    grain = np.random.default_rng(8122026).normal(0, 1.75, patch.shape[:2])[..., None]
-    a[y0:y1, x0:x1] = patch + grain
-    return Image.fromarray(np.clip(np.rint(a), 0, 255).astype(np.uint8), "RGB")
+    a = np.asarray(Image.open(SOURCE).convert("RGB"), dtype=np.float64)
+    y, x = np.mgrid[0 : a.shape[0], 0 : a.shape[1]] / SCALE
+    cx, cy, half_w, half_h, n = GLASS
+    d = (np.abs((x - cx) / half_w) ** n + np.abs((y - cy) / half_h) ** n) ** (1 / n)
+    # 1 inside the slab, 0 outside, over about six pixels at its edge.
+    keep = np.clip((1 - d) * half_w / 6 + 0.5, 0, 1)[..., None]
+    fill = blur(a * keep, BLUR) / np.maximum(blur(keep, BLUR), 1e-9)
+    out = Image.fromarray(np.clip(np.rint(a * keep + fill * (1 - keep)), 0, 255).astype(np.uint8), "RGB")
+    left, top, side = SQUARE
+    return out.crop(tuple(round(v * SCALE) for v in (left, top, left + side, top + side)))
 
 
 def blur(a, r, passes=3):
@@ -124,39 +79,10 @@ def blur(a, r, passes=3):
     return a
 
 
-def corners_filled(img):
-    """The square with its corners outside FILL_RADIUS painted in the
-    average colours of the picture next to them (each pixel the weighted
-    mean of the kept pixels around it)."""
-    import numpy as np
-    from PIL import Image, ImageDraw
-
-    w, h = img.size
-    big = Image.new("L", (w * 4, h * 4), 0)
-    ImageDraw.Draw(big).rounded_rectangle((0, 0, big.width - 1, big.height - 1), radius=FILL_RADIUS * 4, fill=255)
-    keep = np.asarray(big.resize((w, h), Image.LANCZOS), dtype=np.float64)[..., None] / 255.0
-    a = np.asarray(img, dtype=np.float64)
-    fill = blur(a * keep, BLUR) / np.maximum(blur(keep, BLUR), 1e-300)
-    out = a * keep + fill * (1 - keep)
-    return Image.fromarray(np.clip(np.rint(out), 0, 255).astype(np.uint8), "RGB")
-
-
 def scaled(img, size):
     from PIL import Image
 
     return img.resize((size, size), Image.LANCZOS)
-
-
-def rounded(img, radius):
-    """The square with its corners rounded, smooth (drawn at four times the
-    size, then reduced)."""
-    from PIL import Image, ImageDraw
-
-    big = Image.new("L", (img.width * 4, img.height * 4), 0)
-    ImageDraw.Draw(big).rounded_rectangle((0, 0, big.width - 1, big.height - 1), radius=radius * 4, fill=255)
-    out = img.convert("RGBA")
-    out.putalpha(big.resize(img.size, Image.LANCZOS))
-    return out
 
 
 def mean(img, box):
@@ -172,8 +98,7 @@ def write_pngs():
     pic = picture()
     images = os.path.join(ROOT, "assets/images")
     public = os.path.join(ROOT, "public")
-    icon = scaled(pic, SIZE)
-    icon.save(os.path.join(images, "icon.png"), optimize=True)
+    scaled(pic, SIZE).save(os.path.join(images, "icon.png"), optimize=True)
     for path, size in (
         (os.path.join(images, "favicon.png"), 48),
         (os.path.join(public, "icon-512.png"), 512),
@@ -181,10 +106,9 @@ def write_pngs():
         (os.path.join(public, "apple-touch-icon.png"), 180),
     ):
         scaled(pic, size).save(path, optimize=True)
-    rounded(icon, CORNER * SIZE).save(os.path.join(images, "splash-icon.png"), optimize=True)
 
     # Android: the picture in the 72 dp in view, over a background of the
-    # picture's sky and ground meeting at its horizon (the middle).
+    # picture's top and foot meeting in the middle.
     at = (SIZE - VIEW) // 2
     fore = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
     fore.paste(scaled(pic, VIEW), (at, at))
