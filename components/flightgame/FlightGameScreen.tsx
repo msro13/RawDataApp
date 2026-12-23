@@ -35,6 +35,7 @@ import Sidestick, {
 import SpeedbrakeLever, { speedbrakeLeverHeight } from "@/components/flightgame/controls/SpeedbrakeLever";
 import { landscapeControlStore } from "@/components/flightgame/controls/landscapeControl";
 import { lockLandscape } from "@/components/flightgame/controls/orientationLock";
+import RudderKnob, { KNOB_PANEL_W } from "@/components/flightgame/controls/RudderKnob";
 import RudderSlider from "@/components/flightgame/controls/RudderSlider";
 import BrakePanel, { type BrakeReadings } from "@/components/flightgame/controls/BrakePanel";
 import ToeBrakes from "@/components/flightgame/controls/ToeBrakes";
@@ -78,8 +79,11 @@ import GameNavDisplay, {
 import { ndRoute, toWaypoint, type NdRoute } from "@/components/flightgame/nd/route";
 import { useGameAircraft } from "@/components/aircraft/store";
 import { flightFrame } from "./cockpit/a350Layout";
+import CockpitLoading from "./cockpit/CockpitLoading";
 import CockpitView from "./cockpit/CockpitView";
+import { DECK_WAIT_MS } from "./cockpit/deckReady";
 import { gaugesOf } from "./cockpit/feed";
+import { cockpitFoot, FOOT_GAP, KNOB_COL } from "./cockpit/foot";
 import OutsideView from "@/components/flightgame/outside/OutsideView";
 import { SHOULDER, sillDepth, sillFall, type Sill } from "@/components/flightgame/outside/sill";
 import SwipeHint, { Notice } from "@/components/flightgame/SwipeHint";
@@ -125,7 +129,8 @@ import { useDailyLine } from "@/components/ranking/useDailyLine";
 import { LandingCoach } from "./landing/LandingCoach";
 import { advanceLesson, type Lesson, type LessonEvent } from "./landing/lesson";
 import { Countdown, FlareCueChip, TouchdownStamp } from "@/components/flightgame/landing/LandingOverlay";
-import ChallengeReport from "@/components/flightgame/landing/ChallengeReport";
+import ChallengeReport, { TOP_BUTTON } from "@/components/flightgame/landing/ChallengeReport";
+import { earlierOf } from "@/components/flightgame/landing/runwayTrace";
 import { joltFt } from "@/components/flightgame/feel";
 import { celebrationOf } from "@/components/flightgame/landing/celebration";
 import CalloutChips from "@/components/flightgame/failures/CalloutChips";
@@ -239,6 +244,7 @@ const LEVERS = {
 type Hud = {
   flaps: number;
   speedbrake: number;
+  spoilersArmed: boolean;
   stickX: number;
   stickY: number;
   pfd: PFDData;
@@ -272,6 +278,7 @@ function hudOf(
       pfd,
       flaps: s.flapsLever,
       speedbrake: s.speedbrakeLever,
+      spoilersArmed: s.spoilersArmed,
       stickX: s.stickX,
       stickY: s.stickY,
       af: af.af,
@@ -371,12 +378,8 @@ const PAD_PED_MIN = 0.36;
 const PAD_STRIP_SHARE = 0.065;
 const STICK_KNOB_TABLET = 140; // the stick's knob at most, pt
 const PAD = 4;
-// The live 3D cockpit's controls (styles.lookControls).
-const LOOK_GAP = 12;
-const LOOK_THRUST_W = 84;
-const LOOK_MIN_H = 150;
-const LOOK_MAX_H = 260;
-const LOOK_STICK_MAX_W = 210;
+// The live 3D cockpit's controls (styles.lookControls): cockpit/foot.ts.
+const LOOK_KNOB_GAP = 8; // the rudder knob over the levers, in landscape
 const BEZEL = 5; // margin round the ECAM strip
 // A slim bar over the windshield's sky holds the page dots and the game
 // buttons (sound, reset, close), so the instruments show only the
@@ -442,6 +445,7 @@ const GS_GAP = 8;
 // the web, which has none, a second tap within CONFIRM_MS.
 const CONFIRM_MS = 3500;
 const ASKING = { reset: "Tap again to restart the approach", close: "Tap again to leave the approach" } as const;
+const DECK_FAILED = "3D cockpit unavailable, flying the 2D panel";
 const ALERT = {
   reset: { title: "Restart the approach?", confirm: "Restart approach" },
   close: { title: "Leave the approach?", confirm: "Exit to menu" },
@@ -727,6 +731,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
     celebrate: boolean;
     opened: string | null;
     awards: Awards;
+    earlier: ReturnType<typeof earlierOf>; // the touchdowns before it, on its runway
   } | null>(null);
   // The Challenge's line for the world ranking (the Daily's its own).
   const ranking = useReportRanking(!round && game?.kind === "challenge" ? report : null);
@@ -736,9 +741,6 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   const replayRef = useRef<ReplayRecord>(REPLAY_INIT);
   const [replay, setReplay] = useState<ReplayTrack | null>(null);
   const [ghost, setGhost] = useState<ReplayTrack | null>(null);
-  const [replaying, setReplaying] = useState(false);
-  const onReplay = useCallback(() => setReplaying(true), []);
-  const onReplayDone = useCallback(() => setReplaying(false), []);
   // An approach (not the landing game): its recorder from the start, and
   // the debrief once it has ended (sim/game/approach.ts), kept in the
   // Approach tab's log.
@@ -951,13 +953,19 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   const [muted, setMuted] = useState(false);
   // Hold the aircraft and mute its sound while a native alert asks.
   const [confirming, setConfirming] = useState(false);
-  const paused = confirming;
   // The live 3D cockpit over the panel (cockpit/CockpitView.tsx): the
   // flight goes on, the thrust lever and the stick laid over it. The A350
-  // only: the A320 flies from the 2D panel (21 Dec 2026, the user).
+  // opens on it; the A320, whose deck is the user's own model (23 Dec
+  // 2026), on its 2D panel, the 3D button beside it.
   const a350 = useGameAircraft() === "A350";
-  const [lookOn, setLooking] = useState(a350);
-  const looking = a350 && lookOn;
+  const [looking, setLooking] = useState(a350);
+  // Until the deck is drawn its loading screen covers it, and the flight
+  // waits: the countdown, the simulation and its sounds (23 Dec 2026, the
+  // user). Each time it comes up, as it is made anew.
+  const [replaying, setReplaying] = useState(false);
+  const [deckUp, setDeckUp] = useState(false);
+  const deckLoading = looking && !replaying && !deckUp;
+  const paused = confirming || deckLoading;
   // A new control view starts from the actual lever positions, without
   // generating a tactile event or resetting the aircraft.
   const [leverSync, setLeverSync] = useState(() => ({
@@ -968,8 +976,32 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
     const positions = { thrust: thrustRef.current, flaps: flapsRef.current, speedbrake: speedbrakeRef.current, armed: armedRef.current };
     rudderRef.current = 0;
     setLeverSync(l => ({ ...positions, n: l.n + 1 }));
+    setDeckUp(false);
     setLooking(on);
   }, []);
+  const onReplay = useCallback(() => {
+    setDeckUp(false);
+    setReplaying(true);
+  }, []);
+  const onReplayDone = useCallback(() => setReplaying(false), []);
+  const onDeckUp = useCallback(() => setDeckUp(true), []);
+  // No 3D here, or not in time: the 2D panel, and a word why.
+  const [deckFailed, setDeckFailed] = useState(false);
+  const onDeckFailed = useCallback(() => {
+    onLook(false);
+    setDeckFailed(true);
+    AccessibilityInfo.announceForAccessibility(DECK_FAILED);
+  }, [onLook]);
+  useEffect(() => {
+    if (!deckLoading) return;
+    const t = setTimeout(onDeckFailed, DECK_WAIT_MS);
+    return () => clearTimeout(t);
+  }, [deckLoading, onDeckFailed]);
+  useEffect(() => {
+    if (!deckFailed) return;
+    const t = setTimeout(() => setDeckFailed(false), CONFIRM_MS);
+    return () => clearTimeout(t);
+  }, [deckFailed]);
   const { update: updateSound, say: sayFailure, reset: resetSound, beep, crowd, hushCrowd } = useGameSound(AIRCRAFT, muted || paused, autoflight.ctx.ils, conditions.rain);
   // Once a report or a debrief has stopped the flight: no sound updates
   // from the steps the loop still runs before it stops (they started the
@@ -983,12 +1015,12 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   const attentionRef = useRef<FwcSounds>(NO_ATTENTION);
   const attempt = flow.attempt;
   useEffect(() => {
-    if (count === null) return;
+    if (count === null || deckLoading) return;
     beep(count === 0);
     detent(count === 0);
     const t = setTimeout(() => send({ type: "count" }), count === 0 ? GO_MS : COUNT_MS);
     return () => clearTimeout(t);
-  }, [count, attempt, beep, send]);
+  }, [count, attempt, beep, send, deckLoading]);
 
   const [hud, setHud] = useState<Hud>(
     () => hudOf(first, noseHeading(first) * R2D, 0, { n: first.windN, e: first.windE }, route, { af: autoflight.af }, autoflight.ctx, null, null, 0).hud
@@ -1279,6 +1311,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
               bounced: rec.bounced,
               check: check ?? { g: null, why: null },
               awards,
+              earlier: round ? [] : earlierOf(before),
               ...line,
               newBest: line.celebrate,
               celebrate: line.celebrate || awards.rankUp !== null,
@@ -1596,7 +1629,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   const extra = (report || debrief) && <>
     {round?.invite && <Comparison target={round.invite.target} current={result?.target} why={matchReason} from={round.from} />}
     {round?.board && <EventResult previous={previous} key={attemptNumber} round={round} result={result?.target} stable={debriefShown?.stable === true} why={matchReason} />}
-    {result && <ShareResult invite={result} replyTo={round?.invite} />}
+    {result && (debrief || round?.invite) && <ShareResult invite={result} replyTo={round?.invite} />}
     {round?.invite && !round.passed && <GetApp />}
     {game?.level?.id === "base-1" && report && !report.report.crashed &&
       <TextLink strong tint={INK.sky} title="Fly the unassisted Challenge"
@@ -2000,19 +2033,21 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
     ) : null;
   // The controls at the 3D cockpit's foot: the thrust lever for the left
   // thumb, the stick (or the tilt control's buttons) for the right.
-  const lookH = Math.round(Math.max(LOOK_MIN_H, Math.min(LOOK_MAX_H, (layout.h - insets.top - insets.bottom) * (isLandscape ? 0.5 : 0.28))));
-  // A 152 pt touch zone preserves the stick's full 64 pt travel. Leave
-  // space for the instruments on landscape phones with wide safe insets.
-  const lookStickW = Math.round(Math.min(LOOK_STICK_MAX_W, W * 0.45, isLandscape ? Math.max(STICK_ZONE_MIN, W * 0.24) : W));
+  const foot = cockpitFoot(W, layout.h - insets.top - insets.bottom, isLandscape);
   const framing = useMemo(() => flightFrame(layout.w, layout.h, {
     top: insets.top, bottom: insets.bottom,
-    left: insets.left + LOOK_GAP + LOOK_THRUST_W, right: insets.right + LOOK_GAP + lookStickW,
-    controlsTop: layout.h - lookH - insets.bottom - LOOK_GAP,
-  }), [layout, insets, lookH, lookStickW]);
+    left: insets.left + FOOT_GAP + foot.thrustW, right: insets.right + FOOT_GAP + foot.stickW,
+    controlsTop: layout.h - foot.h - insets.bottom - FOOT_GAP,
+  }), [layout, insets, foot.h, foot.thrustW, foot.stickW]);
   const gauges = gaugesOf(fcuShown, hud.nd, hud.panel, hud.pfd.thrustLever, hud.af.lateral ?? "", hud.af.vertical ?? "",
     {
       flaps: hud.flaps, speedbrake: hud.speedbrake, gearDown,
-      stick: a350 && looking ? { side: pfSide, roll: hud.stickX, pitch: hud.stickY } : undefined,
+      stick: looking ? { side: pfSide, roll: hud.stickX, pitch: hud.stickY } : undefined,
+      a320: a350 || !looking ? undefined : {
+        autobrake: hud.panel.autobrake, decel: hud.panel.decel, slatIdx: hud.panel.slatIdx, flapIdx: hud.panel.flapIdx,
+        confMoving: hud.panel.confMoving, gearNotDown: hud.panel.gearNotDown, overspeed: hud.panel.overspeed, ecam: hud.panel.ecam,
+        armed: hud.spoilersArmed, warn: attn.warn, caut: attn.caut, fd: [hud.af.fd1, hud.af.fd2], ls: lsOn,
+      },
     });
   const glass = {
     pfd: hud.pfd, ls: lsOn, altLaw: stall || hud.altLaw, leverMct: AIRCRAFT.leverMct,
@@ -2021,8 +2056,8 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   const bar = (
     <View style={[styles.bar, { height: barH }]}>
       <View style={styles.barSide}>
-        {a350 && flying && !zoom && (
-          <PillButton small glass text="footnote" title="A350 3D" accessibilityLabel="Look around the 3D cockpit" onPress={() => onLook(true)} style={{ height: btn, paddingHorizontal: 12 }} />
+        {flying && !zoom && (
+          <PillButton small glass text="footnote" title={a350 ? "A350 3D" : "3D"} accessibilityLabel="Look around the 3D cockpit" onPress={() => onLook(true)} style={{ height: btn, paddingHorizontal: 12 }} />
         )}
       </View>
       {dots && <BarCapsule height={btn}>{dots}</BarCapsule>}
@@ -2033,6 +2068,8 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   // the first-time hint.
   const notice = asking ? (
     <Notice key={asking} text={ASKING[asking]} />
+  ) : deckFailed ? (
+    <Notice key="deck" text={DECK_FAILED} />
   ) : hint !== null && hint.to !== display && !pair ? (
     <SwipeHint key={hint.to} to={hint.to} />
   ) : null;
@@ -2612,36 +2649,43 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
         {looking && !replaying && W > 0 && (
           <View style={styles.look} accessibilityViewIsModal>
             <CockpitView
-              a350 live={live} gauges={gauges} glass={glass} weather={windshieldWeather}
-              framing={framing}
-              cameraButton={{ top: insets.top + (barH - btn) / 2, left: insets.left + LOOK_GAP + 58, height: btn }}
+              aircraft={a350 ? "A350" : "A320"} live={live} gauges={gauges} glass={glass} weather={windshieldWeather}
+              framing={framing} onReady={onDeckUp} onFailed={onDeckFailed}
+              cameraButton={{ top: insets.top + (barH - btn) / 2, left: insets.left + FOOT_GAP + 58, height: btn }}
             />
             {fcuZoom}
-            <View pointerEvents="box-none" style={[styles.lookBar, { top: insets.top + (barH - btn) / 2, left: insets.left + LOOK_GAP, right: insets.right + LOOK_GAP }]}>
+            <View pointerEvents="box-none" style={[styles.lookBar, { top: insets.top + (barH - btn) / 2, left: insets.left + FOOT_GAP, right: insets.right + FOOT_GAP }]}>
               <PillButton small glass text="footnote" title="2D" accessibilityLabel="Back to the instrument panel" onPress={() => onLook(false)} style={{ height: btn, paddingHorizontal: 12 }} />
               {buttons}
             </View>
-            <View pointerEvents="box-none" style={[styles.lookControls, { left: insets.left + LOOK_GAP, right: insets.right + LOOK_GAP, bottom: insets.bottom + LOOK_GAP, height: lookH }]}>
+            <View pointerEvents="box-none" style={[styles.lookControls, { left: insets.left + FOOT_GAP, right: insets.right + FOOT_GAP, bottom: insets.bottom + FOOT_GAP, height: foot.h }]}>
               <ThrustLever
                 highlight={lesson === "idle"}
                 key={`thr3d.${leverSync.n}`}
-                width={LOOK_THRUST_W}
-                height={lookH}
+                width={foot.thrustW}
+                height={foot.h}
                 leverCl={AIRCRAFT.leverCl}
                 leverMct={AIRCRAFT.leverMct}
                 onChange={onThrustChange}
                 initial={leverSync.thrust}
                 stretch
               />
+              {/* The rudder knob: beside the levers, for the left thumb
+                  once they are at idle; in landscape over their inner edge. */}
+              <View pointerEvents="box-none" style={foot.knobOver
+                ? { position: "absolute", left: foot.thrustW - KNOB_PANEL_W, bottom: foot.h + LOOK_KNOB_GAP }
+                : styles.lookKnob}>
+                <RudderKnob onChange={onRudderChange} />
+              </View>
               {tiltOn ? (
-                <TiltPanel width={lookStickW} height={lookH} tilt stick={tilt.stick} onMode={onTiltMode} onCentre={centreTilt} onTakeover={onTakeover} />
+                <TiltPanel width={foot.stickW} height={foot.h} tilt stick={tilt.stick} onMode={onTiltMode} onCentre={centreTilt} onTakeover={onTakeover} />
               ) : (
                 <Sidestick
                   highlight={highlightStick}
-                  size={Math.max(80, Math.min(lookStickW, lookH))}
+                  size={Math.max(80, Math.min(foot.stickW, foot.h))}
                   travelScale={travelScale}
-                  zoneWidth={lookStickW}
-                  zoneHeight={lookH}
+                  zoneWidth={foot.stickW}
+                  zoneHeight={foot.h}
                   onChange={onStickChange}
                   onTakeover={onTakeover}
                   panel
@@ -2650,9 +2694,14 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
             </View>
           </View>
         )}
+        {deckLoading && (
+          <CockpitLoading aircraft={a350 ? "A350" : "A320"} width={layout.w} height={layout.h}
+            close={{ top: insets.top + (barH - btn) / 2, right: insets.right + FOOT_GAP, size: btn }}
+            note={asking ? ASKING[asking] : undefined} onClose={onClosePress} />
+        )}
         {/* In portrait over the windshield, between the bar and the
             glareshield, so the instruments stay in view. */}
-        {landing && count !== null && (
+        {landing && count !== null && !deckLoading && (
           <Countdown count={count} centreY={(insets.top + barH + sillY) / 2} />
         )}
         {landing && flow.stamp && <TouchdownStamp stamp={flow.stamp} centreY={(insets.top + barH + sillY) / 2} />}
@@ -2687,7 +2736,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
             ]}
           />
         )}
-        {lesson !== "done" && (flow.phase === "brief" || (flow.phase === "flying" && count === null)) && (
+        {lesson !== "done" && !deckLoading && (flow.phase === "brief" || (flow.phase === "flying" && count === null)) && (
           <LandingCoach step={lesson} tilt={tiltOn} feet={hud.pfd.raFt ?? LANDING_START_RA_FT}
             top={Math.max(insets.top + barH, sillY - 10)} skip={() => teach({ type: "finish" })} />
         )}
@@ -2696,6 +2745,13 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
             kicker={round ? contestTitle : game.kicker}
             contest={!!round}
             extra={extra}
+            // A match's result goes back by its own button, under the scores.
+            share={result && !round?.invite && <ShareResult invite={result} icon={TOP_BUTTON} />}
+            insets={insets}
+            track={replay}
+            ghost={!round && game.kind === "challenge" ? ghost : null}
+            earlier={report.earlier}
+            onRanking={round || game.kind === "career" ? undefined : onRanking}
             sunset={game.kind !== "career"}
             report={report.report}
             touchdown={report.touchdown}
@@ -2713,14 +2769,13 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
             // Exit's former place (13 Dec 2026, the user).
             onClose={onClose}
             actions={[
-              ...(replay ? [{ label: "Replay", onPress: onReplay, primary: replayTip }] : []),
+              ...(replay ? [{ label: "Replay", icon: "play-arrow" as const, onPress: onReplay, primary: replayTip }] : []),
               ...(game.kind === "career"
                 ? [
                     { label: "Fly again", onPress: onReset, primary: !nextLevel && !replayTip },
                     ...(nextLevel ? [{ label: "Next level", onPress: () => onLevel(nextLevel), primary: true }] : []),
                   ]
                 : [
-                    ...(round ? [] : [{ label: "Ranking", onPress: onRanking }]),
                     { label: "Fly again", onPress: onReset, primary: !replayTip },
                   ]),
             ]}
@@ -2736,6 +2791,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
 const styles = StyleSheet.create({
   look: { ...StyleSheet.absoluteFill, backgroundColor: INK.bg },
   lookBar: { position: "absolute", flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  lookKnob: { width: KNOB_COL, alignItems: "center", marginRight: "auto" }, // beside the levers on an iPad too
   lookControls: { position: "absolute", flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between" },
   safe: {
     flex: 1,

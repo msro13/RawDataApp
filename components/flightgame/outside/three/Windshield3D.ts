@@ -189,6 +189,8 @@ export class Windshield3D {
       forceWebGL,
       reversedDepthBuffer: true,
     });
+    // For the A320 deck's sun (cockpit/a320Light.ts); nothing outside casts.
+    this.renderer.shadowMap.enabled = true;
     this.renderer.setClearColor(new Color(C.skyHorizon));
     this.renderer.onDeviceLost = () => {
       this.ok = false;

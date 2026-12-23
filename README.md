@@ -120,7 +120,7 @@ A sheet of black glass over a night approach photo, dragged between three height
 
 `app/flightgame`, `components/flightgame`
 
-Home selects the aircraft for each flight. Use **Panel** or **2D** for the full instrument panel and **3D** to return. The A320 has pilot and wide views. In the A350, tap the camera name to change stations, drag to look around, pinch to zoom and double-tap to look ahead.
+Home selects the aircraft for each flight. Use **Panel** or **2D** for the full instrument panel and **3D** to return. In 3D, tap the camera name to change stations, drag to look around, pinch to zoom and double-tap to look ahead.
 
 - **Windshield.** On short final you pass a village, freight yards, a motorway interchange and a pond. Two airliners taxi toward the runway while an arrival heads to its stand. The airport has a terminal with jet bridges, parked aircraft in fictional liveries, a rescue apron with helipads, approach and runway lights, PAPI, ILS aerials and a windsock showing the actual wind. Beyond the airport are towns, roads, woods, a lake, a river and hills kept clear of every approach. The setup controls cloud base, fog and turbulence. Every touchdown jolts the eye height, harder the firmer the landing. The iOS windshield uses Unity on Metal. Other platforms use Three.js with WebGPU or WebGL 2.
 - **PFD.** Speed, altitude and heading scales, attitude, flight path vector ("bird") and flight path director, vertical speed, localizer and glideslope deviation from simulated receivers, radio altitude, the minimum, and an FMA driven by the autoflight (thrust, vertical and lateral modes, landing capability, AP/FD/A/THR).
@@ -484,6 +484,7 @@ docs/plans/             the plan and its decision log
 
 - [A320 Cockpit 2](https://sketchfab.com/3d-models/a320-cockpit-2-5fb0c671a91042c1a9d8f2cf3e2df021) by [davidmarton1987](https://sketchfab.com/davidmarton1987), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Adapted the cockpit for flight, extracted and rescaled the exterior, compressed geometry and textures, and animated the moving parts for replay.
 - [Delta Airlines Airbus A350-900](https://sketchfab.com/3d-models/delta-airlines-airbus-a350-900-b108d460122f4113960e000fc6f2ad44) by [Dave Love SketchFab](https://sketchfab.com/Tyler_Dave), model by Outpiston, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Converted from USDZ, rescaled, separated the gear and reduced the gear texture for replay.
+- [A320 Part Cockpit](https://sketchfab.com/3d-models/a320-part-cockpit-a31a149df8f344ca9a688dbc07b9f4df) by CloudHub, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Rescaled, repainted and compressed; the stand, wiring and back faces removed, the engine panel set in place, and every opening fitted with its instrument, display or control for the 3D cockpit.
 
 - **[B612 Mono](https://github.com/polarsys/b612)**, an open cockpit display font, under the SIL Open Font License.
 - **Voices** generated with [ElevenLabs](https://elevenlabs.io). Full sound credits in [`assets/sound/CREDITS.md`](assets/sound/CREDITS.md).

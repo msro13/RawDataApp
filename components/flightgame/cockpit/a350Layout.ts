@@ -17,8 +17,10 @@ export const stations = {
 export type Station = keyof typeof stations;
 export const views: Station[] = ["Flight", "Captain", "Deck", "Overhead", "Pedestal", "Right", "Stowage", "Left"];
 
-export function stationLook(view: Station, frame?: FlightFrame): Look {
-  const { yaw, pitch } = stations[view];
+// The A320's stations (a320Layout.ts) have the same names.
+export type Aim = { eye: readonly [number, number, number]; yaw: number; pitch: number };
+export function stationLook(view: Station, frame?: FlightFrame, all: Record<Station, Aim> = stations): Look {
+  const { yaw, pitch } = all[view];
   return { yaw, pitch: view === "Flight" && frame ? frame.pitch : pitch, zoom: 1 };
 }
 
@@ -27,7 +29,7 @@ export function stationLook(view: Station, frame?: FlightFrame): Look {
 export const NAV_SHARE = 0.8;
 const FOCAL_PER_HEIGHT = 1.12;
 
-type FlightInsets = { top: number; bottom: number; left: number; right: number; controlsTop: number };
+export type FlightInsets = { top: number; bottom: number; left: number; right: number; controlsTop: number };
 
 // Insets are in screen points. On narrow screens the PFD sits above the
 // thumb controls. The ND remains just to the left, reachable by panning.

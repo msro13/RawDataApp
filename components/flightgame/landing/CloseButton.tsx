@@ -10,25 +10,22 @@ import { UI } from "@/components/flightgame/theme";
 
 import { CLOSE_SIZE, type CloseButtonProps } from "./CloseButton.types";
 
-export default function CloseButton({ onPress, label = "Exit", style }: CloseButtonProps) {
+export default function CloseButton({ onPress, icon = "close", size = CLOSE_SIZE, label = "Exit", style }: CloseButtonProps) {
   return (
     <Pressable
       onPress={onPress}
       hitSlop={12}
       accessibilityRole="button"
       accessibilityLabel={label}
-      style={({ pressed }) => [styles.button, { backgroundColor: pressed ? UI.glassPressed : UI.glass }, style]}
+      style={({ pressed }) => [styles.button, { width: size, height: size, borderRadius: size / 2 }, { backgroundColor: pressed ? UI.glassPressed : UI.glass }, style]}
     >
-      <MaterialIcons name="close" size={CLOSE_SIZE * 0.58} color={UI.text} />
+      <MaterialIcons name={icon === "share" ? "ios-share" : "close"} size={size * (icon === "share" ? 0.5 : 0.58)} color={UI.text} />
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   button: {
-    width: CLOSE_SIZE,
-    height: CLOSE_SIZE,
-    borderRadius: CLOSE_SIZE / 2,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: UI.glassEdge,
     alignItems: "center",

@@ -1,27 +1,24 @@
 // The A350 deck lives entirely in the DOM renderer. Its geometry and PNG
 // atlases are bundled by Metro, including in an offline native build.
 import {
-  BufferAttribute, BufferGeometry, Color, DirectionalLight, DoubleSide, Group, HemisphereLight,
+  BufferAttribute, BufferGeometry, Color, DoubleSide, Group,
   Mesh, MeshStandardMaterial, PlaneGeometry, Scene, SRGBColorSpace, Texture,
 } from "three";
-import { gunzipSync } from "three/examples/jsm/libs/fflate.module.js";
 
 import type { OutsideWeather } from "../outside/scene";
-import { skyFor } from "../outside/sky";
 import data from "./a350.data.json";
 import { a350Displays } from "./a350Displays";
 import { leverOffsets } from "./a350Layout";
+import { cabinLight } from "./cabinLight";
 import { cockpitSide } from "./sides";
 import { sideGraphics } from "./sideGraphics";
 import type { Readings } from "./instruments";
+import { inflate } from "./unpack";
 
 // Mirrors scripts/aircraft/bake-a350.py. Expand to floats for identical
 // vertex formats on the Metal and WebGL backends.
 export function unpack(p: (typeof data.parts)[number]) {
-  const binary = atob(p.data);
-  const zipped = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) zipped[i] = binary.charCodeAt(i);
-  const bytes = gunzipSync(zipped);
+  const bytes = inflate(p.data);
   const g = new BufferGeometry();
   const buf = bytes.buffer;
   let start = bytes.byteOffset;
@@ -81,13 +78,7 @@ export async function a350Interior(weather: OutsideWeather) {
   const bulkhead = new Mesh(new PlaneGeometry(3.2, 2.36), lining);
   bulkhead.position.set(0, 1.12, 1.92);
   cabin.add(roof, bulkhead);
-  const sky = skyFor(weather);
-  const ambient = Math.min(1.6, sky.ambient);
-  const key = new DirectionalLight(sky.sun, sky.direct * 0.5);
-  key.position.set(-4, 7, -4);
-  const fill = new DirectionalLight(0xfff9f2, 0.36 + ambient * 0.7);
-  fill.position.set(1, -3, 6);
-  cabin.add(new HemisphereLight(0xe4f1ff, 0xc3d2e5, 0.23 + ambient * 1.2), key, fill);
+  cabin.add(...cabinLight(weather));
   const displays = a350Displays(cabin);
   return {
     cabin,

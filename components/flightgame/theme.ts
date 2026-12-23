@@ -295,6 +295,9 @@ export const HOME_SHEET = {
 // `transparent`, which greys the middle.
 export const LIGHT = {
   sunset: "radial-gradient(circle at 12% 0%, rgba(255, 122, 61, 0.2) 0%, rgba(255, 122, 61, 0) 62%)",
+  // The same light at the touchdown of a landing that lost next to nothing,
+  // on the report's runway (landing/RunwayPicture.tsx).
+  touchdown: "#FF7A3D",
 } as const;
 
 // A verdict's or a tone's colour on the post-flight cards, the logbook and

@@ -5,9 +5,10 @@
 // heard by the game's sound (the cabin's reaction, by the load), felt by
 // haptics.ts. Pure; tested in components/__tests__/challengeFeel.test.ts.
 //
-//   butter   a burst of confetti, a warm halo and glints round the
-//            figure, the stars, the success haptic
-//   smooth   a soft halo and glints; confetti falls only for a new best or
+//   butter   a burst of confetti and glints round the figure, the light at
+//            the touchdown breathing (RunwayPicture.tsx; a halo behind the
+//            figure until 23 Dec 2026), the stars, the success haptic
+//   smooth   glints; confetti falls only for a new best or
 //            an award; the success haptic
 //   firm     the figure lands with a little thud; glints for a new best or
 //            an award, never confetti
@@ -36,7 +37,6 @@ export type Celebration = {
   crowd: CrowdSound | null; // the cabin's reaction, by the load
   confetti: "burst" | "rain" | null;
   glints: number; // sparkles rising round the figure
-  halo: "warm" | "soft" | null; // a glow behind the figure
   motion: "pop" | "settle" | "thud" | "hop" | "jolt" | "shake" | null; // the card's way in
   flash: "caution" | "warning" | null; // the screen's edges
   haptic: "success" | "warning" | "error" | null;
@@ -66,7 +66,6 @@ export function celebrationKind(l: Landed): CelebrationKind {
 const NONE: Omit<Celebration, "kind" | "crowd"> = {
   confetti: null,
   glints: 0,
-  halo: null,
   motion: null,
   flash: null,
   haptic: null,
@@ -86,12 +85,11 @@ function look(l: Landed): Omit<Celebration, "crowd"> {
         kind,
         confetti: "burst",
         glints: c.glints.butter,
-        halo: "warm",
         motion: "pop",
         haptic: "success",
       };
     case "smooth":
-      return { ...NONE, kind, confetti: l.celebrate ? "rain" : null, glints: c.glints.smooth, halo: "soft", motion: "settle", haptic: "success" };
+      return { ...NONE, kind, confetti: l.celebrate ? "rain" : null, glints: c.glints.smooth, motion: "settle", haptic: "success" };
     case "firm":
       return { ...NONE, kind, glints: l.celebrate ? c.glints.firm : 0, motion: "thud", haptic: l.celebrate ? "success" : null };
     case "rough":
