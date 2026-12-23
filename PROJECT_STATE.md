@@ -59,19 +59,20 @@ Agents alternate on this repo. Branches are `claude/*` (Claude Code) and `codex/
 | #192 | 23 Dec | `claude/project-thread-cquwsz` | **The engines and the wind are one loop**, the user's cockpit recording (`engine.wav`, `scripts/sound/engine.py`); the synthesised wind is gone. Not yet heard on a device. |
 | #186 | 23 Dec | `claude/project-thread-2pbe4y` | **Home on deep black with small colour blooms** that move with the sheet and the scroll (`components/home/Blooms.tsx`, `bloomField.ts`), and a tidier menu. |
 | #194 | 23 Dec | `claude/project-thread-8m0veg` | **A new app icon, the user's picture**: an airliner head on over a runway in glass (`scripts/icon/build.py`; `ios.icon` is now `assets/images/icon.png`). The splash still animates the icon before it. |
+| #PRNUM | 23 Dec | `claude/project-thread-brc1lz` | **Two more liveries, from the user's pictures**: Vueling on the A320 and Iberia's older colours (EC-MLD) on the A350, chosen on Home beside Lufthansa and Delta. A replay saved to an account keeps its livery only once the API Worker is deployed with this change (`server/ranking/replays.ts`); until then it shows the aircraft's first livery. Not yet seen on an iPhone. |
 
 ### What #169 changed
 
 PR #169 rebuilt the iOS 3.2 (82) client from the 17 Dec TestFlight source and archive artwork. Build 82's own source commit was never recorded. The PR states that exact parity still needs a device comparison.
 
 **Added or restored**
-- **Home aircraft carousel** (`components/home/AircraftSelector.tsx`, `AircraftCanvas.tsx`): a rotating Lufthansa A320 / Delta A350 above the sheet. Swipe or arrows; static `.webp` stills as fallback. It replaced the compact A321/A350 switch on the greeting line.
+- **Home aircraft carousel** (`components/home/AircraftSelector.tsx`, `AircraftCanvas.tsx`): a rotating aircraft above the sheet, the A320 in Lufthansa's or Vueling's colours, the A350 in Delta's or Iberia's (`components/aircraft/choice.ts`: the choice is a livery, the aircraft follows from it; stills by `scripts/aircraft/stills.mjs`). Swipe or arrows; static `.webp` stills as fallback. It replaced the compact A321/A350 switch on the greeting line.
 - **Aircraft choice is now `A320 | A350`** (`components/aircraft/choice.ts`), default `A320`. A stored `"A321"` is read as `"A320"`.
 - **A320 3D deck** (removed again by #176) (`cockpit/A320Deck.tsx`, `A320Canvas.tsx`, `deckLayout.ts`, `a320.data.json`). See section 3.
 - **The game opens in the 3D deck** (the A350 only since #176): `looking` now starts `true` in `FlightGameScreen.tsx`. **Panel** (A320) or **2D** (A350) goes to the flat panel; **3D** comes back. If the A320 deck fails, it falls back to the panel and the button reads **Retry 3D**.
 - **First-landing coach** replaces "How to land": `landing/lesson.ts` (pure state machine, tested in `landingLesson.test.ts`) and `landing/LandingCoach.tsx`. It runs only on the first unranked training landing with a flare cue. It pauses the sim while it waits for the pilot (`waiting`) and highlights the stick and thrust lever (new `highlight` props on `Sidestick` and `ThrustLever`). On the first landing's report, **Replay** is the primary action and **Next level** is hidden.
 - **Onboarding**: "Your first landing / Start landing" over the night photo. This replaces "Can you grease an A320?".
-- **Replay exteriors**: Lufthansa A320 (`outside/three/a320.ts`, `a320.data.ts`, moving fans, flaps, slats, spoilers, reversers, gear) and Delta A350-900 (`a350.ts`, `a350.data.ts`, gear only). Bake scripts: `scripts/aircraft/bake-a320.py`, `bake-a350-exterior.py` (Blender). Shared unpacking is in `replayGeometry.ts`.
+- **Replay exteriors**: Lufthansa A320 (`outside/three/a320.ts`, `a320.data.ts`, moving fans, flaps, slats, spoilers, reversers, gear) and Delta A350-900 (`a350.ts`, `a350.data.ts`, gear only). Bake scripts: `scripts/aircraft/bake-a320.py`, `bake-a350-exterior.py` (Blender). Vueling's and Iberia's textures are in `outside/three/liveries`, painted onto the same models by `scripts/aircraft/liveries.py` (no Blender: it reads the data files back); `liveries.ts` builds each one. Shared unpacking is in `replayGeometry.ts`.
 - **Settings → Replay credits** and README credits for the two CC BY 4.0 Sketchfab models.
 
 **Removed**
@@ -209,8 +210,8 @@ Update these the next time CLAUDE.md is touched, or ask the user first if a feat
 
 | CLAUDE.md says | Actually on `main` |
 |---|---|
-| The replay's aircraft is the user's A321neo (`a321.ts`), in the app's livery | Lufthansa A320 (`a320.ts`) or Delta A350 (`a350.ts`), by the Home choice. The A321neo model is unused. |
-| The aircraft choice is A321 or A350, a compact switch on Home's greeting, A321 by default | A320 or A350, a rotating carousel above Home's sheet, A320 by default. |
+| The replay's aircraft is the user's A321neo (`a321.ts`), in the app's livery | A320 (`a320.ts`: Lufthansa, Vueling) or A350 (`a350.ts`: Delta, Iberia), by the Home choice. The A321neo model is unused. |
+| The aircraft choice is A321 or A350, a compact switch on Home's greeting, A321 by default | A320 or A350, each in two liveries, a rotating carousel above Home's sheet, Lufthansa's A320 by default. |
 | The 3D cockpit draws `interior.ts`'s cabin | The A350's own deck (`a350.ts`), at stations, with live glass. It opens in 3D. The A320's is the user's model (`a320.ts`), behind the 3D button. |
 | Onboarding: "Can you grease an A320?", Fly; "How to land" card before the first countdown | "Your first landing", Start landing; the `LandingCoach` lesson (`lesson.ts`) on the first unranked training landing. |
 | (nothing about) the replay library, crews' replay sharing (#166) | On `main` since #170: Save in the ••• menu, Profile → Replays (section 4). |

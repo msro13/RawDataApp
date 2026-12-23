@@ -1,10 +1,10 @@
 import { readText, persistText } from "@/components/storage/textStore";
-import type { GameAircraft } from "@/components/aircraft/choice";
+import type { GameAircraft, GameLivery } from "@/components/aircraft/choice";
 import type { OutsideWeather } from "@/components/flightgame/outside/scene";
 import type { ReplayTrack } from "@/sim/game/replay";
 
-// `aircraft`: the exterior it was saved with (A320 or A350); older saves have none.
-export type Recording = { flight?: string; track: ReplayTrack; weather: OutsideWeather; score?: number; aircraft?: GameAircraft };
+// `aircraft`, `livery`: the exterior it was saved with; older saves have neither, or the aircraft alone.
+export type Recording = { flight?: string; track: ReplayTrack; weather: OutsideWeather; score?: number; aircraft?: GameAircraft; livery?: GameLivery };
 export type Entry = { id: string; created: string; score?: number | null; audience: "private" | "friends" | "public" };
 type Local = Entry & { recording: Recording };
 const filename = "guest-replays-v1.json";

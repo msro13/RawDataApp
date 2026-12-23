@@ -8,8 +8,8 @@ import type { EdgeInsets } from "react-native-safe-area-context";
 import { shareClip } from "@/components/community/files";
 import { shareInvite } from "@/components/community/share";
 import { useRouter } from "expo-router";
-import { GAME_AIRCRAFT, type GameAircraft } from "@/components/aircraft/choice";
-import { gameAircraftStore } from "@/components/aircraft/store";
+import { LIVERY_INFO, savedLivery, type GameAircraft, type GameLivery } from "@/components/aircraft/choice";
+import { gameLiveryStore } from "@/components/aircraft/store";
 import { useAccount } from "@/components/account/useAccount";
 import { community } from "@/components/community/api";
 import { saveLocal } from "@/components/community/library";
@@ -33,6 +33,7 @@ const signed = (n: number) => n < 0 ? "−" + Math.abs(n) : String(n);
 type Props = {
   archived?: boolean; // opened from Profile → Replays: no Save
   aircraft?: GameAircraft; // a saved recording's; else Home's choice
+  livery?: GameLivery; // and its colours
   track: ReplayTrack;
   ghost?: ReplayTrack | null;
   score?: number;
@@ -43,11 +44,12 @@ type Props = {
   onClose: () => void;
 };
 
-export default function ReplayOverlay({ archived, aircraft: saved, track, ghost, score, invite, replyTo, weather, insets, onClose }: Props) {
+export default function ReplayOverlay({ archived, aircraft: savedAircraft, livery: savedColours, track, ghost, score, invite, replyTo, weather, insets, onClose }: Props) {
   const view = useRef<ReplayHandle>(null);
   // The exterior: a saved recording's own, else the one chosen on Home
-  // (A320 or A350), read once so it stays the same while the replay plays.
-  const [aircraft] = useState(() => saved && GAME_AIRCRAFT.includes(saved) ? saved : gameAircraftStore.get());
+  // (choice.ts), read once so it stays the same while the replay plays.
+  const [livery] = useState(() => savedLivery(savedAircraft, savedColours) ?? gameLiveryStore.get());
+  const { aircraft } = LIVERY_INFO[livery];
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
   const [technical, setTechnical] = useState(true);
   const [compare, setCompare] = useState(false);
@@ -103,7 +105,7 @@ export default function ReplayOverlay({ archived, aircraft: saved, track, ghost,
     setBusy(true);
     setNotice("Saving replay…");
     try {
-      const recording = { track, weather, score, aircraft, flight: invite ? encodeInvite(invite) : undefined };
+      const recording = { track, weather, score, aircraft, livery, flight: invite ? encodeInvite(invite) : undefined };
       if (account.signedIn) await community("saveReplay", await account.getToken(), recording);
       else await saveLocal(recording);
       setKept(true);
@@ -183,7 +185,7 @@ export default function ReplayOverlay({ archived, aircraft: saved, track, ghost,
     <View style={styles.fill} accessibilityViewIsModal>
       {state !== "failed" && (
         <View style={StyleSheet.absoluteFill}>
-          <Picture ref={view} aircraft={aircraft} track={track} ghost={ghost ?? null} result={result} weather={weather}
+          <Picture ref={view} livery={livery} track={track} ghost={ghost ?? null} result={result} weather={weather}
             onProgress={onProgress} onClip={onClip} onReady={onReady} onFailed={onFailed} dom={dom} />
         </View>
       )}
