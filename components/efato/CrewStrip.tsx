@@ -7,6 +7,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
 import Animated, { FadeIn } from "react-native-reanimated";
 
+import { STRIP } from "@/components/efato/layout";
 import { sameProps } from "@/components/flightgame/pfd/prims";
 import { COLORS, GPWS_PB, INK, PFD_FONT_BOLD, RADIUS, SPACING, UI } from "@/components/flightgame/theme";
 import type { Line } from "@/sim/efato/game";
@@ -86,26 +87,26 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: SPACING.sm,
     paddingHorizontal: SPACING.md,
-    paddingVertical: 2,
+    paddingVertical: STRIP.pad,
     borderRadius: RADIUS.md,
     backgroundColor: UI.hint,
-    borderWidth: 1,
+    borderWidth: STRIP.edge,
     borderColor: UI.glassEdge,
     overflow: "hidden",
   },
   words: {
     flex: 1,
     justifyContent: "center",
-    gap: 1,
+    gap: STRIP.gap,
   },
   said: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    minHeight: 17,
+    height: STRIP.said,
   },
   who: {
-    width: 27,
+    width: 20,
     color: UI.label,
     fontFamily: PFD_FONT_BOLD,
     fontSize: 11,
@@ -130,7 +131,7 @@ const styles = StyleSheet.create({
   cueText: {
     color: UI.text,
     fontSize: 16,
-    lineHeight: 19,
+    lineHeight: STRIP.cue,
     fontWeight: "700",
   },
   cueWait: {
@@ -139,7 +140,7 @@ const styles = StyleSheet.create({
   why: {
     color: INK.text2,
     fontSize: 12.5,
-    lineHeight: 14.5,
+    lineHeight: STRIP.why,
   },
   hands: {
     flexDirection: "row",

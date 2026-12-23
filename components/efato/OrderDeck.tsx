@@ -47,7 +47,7 @@ function OrderDeck({ width, height, tall, buttons, answers, target, onTap }: Pro
                     detent();
                     onTap(b.tap);
                   }}
-                  style={[styles.button, { height: h - 4, borderRadius: (h - 4) / 2 }]}
+                  style={[styles.button, tall && styles.narrow, { height: h - 4, borderRadius: (h - 4) / 2 }]}
                 />
               </View>
             );
@@ -75,6 +75,9 @@ const styles = StyleSheet.create({
   },
   button: {
     paddingHorizontal: 6,
+  },
+  narrow: {
+    paddingHorizontal: 1,
   },
 });
 

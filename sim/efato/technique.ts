@@ -81,13 +81,13 @@ export const TECHNIQUE: Record<EfatoAircraft, Technique> = {
       trim: "A350 FCTM PR-AEP-ENG",
       ap: "A350 FCTM PR-AEP-ENG",
       speed: "A350 FCTM PR-AEP-ENG",
-      ecam: "A350 FCTM PR-AEP-ENG",
-      confirm: "EBT, common errors",
+      ecam: "A350 FCTM AOP-30-30",
+      confirm: "A350 FCTM AOP-30-20",
       secure: "A350 FCTM PR-AEP-ENG",
       accelerate: "A350 FCTM PR-AEP-ENG",
       flaps: "A350 FCTM PR-AEP-ENG",
       climb: "A350 FCTM PR-AEP-ENG",
-      status: "A350 FCTM PR-AEP-ENG",
+      status: "A350 FCTM PR-AEP-ENG, AOP-30-30",
     },
   },
 };
@@ -112,8 +112,9 @@ export const TAKEOFF = {
 
 // The ECAM, line by line. LEVER is the pilot flying's (the pilot monitoring
 // never touches the thrust levers); MASTER and FIRE_PB are guarded, done
-// only once the pilot flying has confirmed them (A320 FCTM OP-040); DAMAGE
-// is not a line but the crew's judgement the lines depend on.
+// only once the pilot flying has confirmed them (A320 FCTM OP-040, A350
+// FCTM AOP-30-20, which has the lever confirmed too); DAMAGE is not a line
+// but the crew's judgement the lines depend on.
 export type EcamStep =
   | "IGN"
   | "LEVER"

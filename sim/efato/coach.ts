@@ -118,7 +118,7 @@ export function cueOf(w: EfatoWorld): Cue {
         : { id: "damage", text: "No damage", why: "It only ran down: N1 windmilling, EGT falling, no vibration.", target: "NO_DAMAGE" };
     }
     return q.side === w.plan.side
-      ? { id: `confirm-${e.step}`, text: "Confirm", why: `Engine ${no} is the failed one, and it is the one under the PM's hand.`, target: "CONFIRM" }
+      ? { id: `confirm-${e.step}`, text: "Confirm", why: `Engine ${no} failed, and the PM's hand is on it.`, target: "CONFIRM" }
       : { id: `wrong-${e.step}`, text: "Negative", why: `The hand is on the good engine. Engine ${no} failed.`, target: "NEGATIVE" };
   }
   if (!m.ecam && m.alertT !== null && r.heightFt >= TAKEOFF.ecamMinFt) {

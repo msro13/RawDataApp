@@ -444,14 +444,14 @@ export function efatoTick(w0: EfatoWorld, h: Hands, taps: readonly Tap[], dt: nu
     if (!e.on || !e.asked) return;
     if (e.step === "LEVER" && (a === "LEVER_1" || a === "LEVER_2")) {
       const pulled = a === "LEVER_1" ? 1 : 2;
-      say("PF", `Thrust lever ${pulled}`);
+      say("PF", `Thrust lever ${pulled}, confirm?`);
       if (pulled !== no) {
         m.wrongLever += 1;
         say("PM", `Negative, engine ${no} failed`);
         return;
       }
       e.leverT = w.f.t;
-      say("PM", "Idle");
+      say("PM", "CONFIRM");
       finish("LEVER");
     } else if (e.step === "DAMAGE" && (a === "DAMAGE" || a === "NO_DAMAGE")) {
       e.damage = a === "DAMAGE";
@@ -464,12 +464,13 @@ export function efatoTick(w0: EfatoWorld, h: Hands, taps: readonly Tap[], dt: nu
       if (a === "NEGATIVE") {
         if (right) {
           m.wrongCall += 1;
-          say("PM", `Engine ${no} failed. ${guard(e.step, w.plan.side)}, confirm?`);
+          say("PM", `Engine ${no} failed`);
         } else {
           m.caught += 1;
           e.hand = w.plan.side;
-          say("PM", `Correction. ${guard(e.step, w.plan.side)}, confirm?`);
+          say("PM", "Correction");
         }
+        say("PM", `${guard(e.step, w.plan.side)}, confirm?`);
         e.since = w.f.t;
       } else if (right) {
         say("PM", e.step === "MASTER" ? "OFF" : "PUSHED");

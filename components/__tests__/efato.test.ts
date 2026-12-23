@@ -22,7 +22,7 @@ import { paramsOf, parseSetup, SETUP_DEFAULT, setupOf, SKIES, SKY_LABEL, weather
 import { answersOf, deckOf, ecamPage, ecamText, FAST, paceInit, paceStep, rateOf, SLOW, SLOW_S } from "../efato/display";
 import { EFATO_HISTORY_MAX, efatoLine, entryOf, parseEfatoHistory, recordOf, withEntry, type EfatoEntry } from "../efato/history";
 import { hudOf } from "../efato/hud";
-import { BAR_H, efatoLayout, insetsOf, type EfatoLayout, type Rect } from "../efato/layout";
+import { BAR_H, efatoLayout, insetsOf, STRIP_H, type EfatoLayout, type Rect } from "../efato/layout";
 import { AXIS_H, momentsOf, PLOT_H, profileLabel, profileOf, readingAt } from "../efato/trace";
 import { crosses, overlaps } from "../flightgame/landing/runwayTrace";
 
@@ -53,6 +53,7 @@ function check(l: EfatoLayout, win: { w: number; h: number }, inset: { left: num
   assert.ok(Math.min(l.stick.w, l.stick.h) >= 110, `${name}: and on the stick`);
   assert.ok(l.levers.w >= 88 && l.levers.h >= 100, `${name}: and on the levers, ${l.levers.w} by ${l.levers.h}`);
   assert.ok(l.deck.h >= 78, `${name}: two rows of orders`);
+  assert.ok(l.strip.h >= STRIP_H, `${name}: the strip holds what was said, the cue and two lines of why, ${l.strip.h}`);
 }
 
 describe("the practice's layout", () => {
@@ -168,6 +169,14 @@ describe("the displays, as the flight goes", () => {
       assert.ok(pages.some((p) => p.rows.some((r) => r.countS !== undefined && r.countS >= 0)), "a wait is counted down");
     }
     assert.ok(damage.shots.climb.hud.ewd.page.rows.every((r) => !r.now));
+  });
+
+  it("a wait counts down in its own line, in the place of its seconds", () => {
+    const waiting = Object.values(flights).flatMap(({ pages }) => pages.flatMap((p) => p.rows.filter((r) => r.countS !== undefined)));
+    const said = new Set(waiting.map((r) => ecamText([r], 60, 9).shown[0].text.replace(/\.*DISCH$/, "")));
+    assert.ok(said.has("AGENT 1 AFTER 7 S"));
+    assert.ok(said.has("IF FIRE AFTER 21 S :"));
+    for (const text of said) assert.equal(text.match(/\d+ S\b/g)?.length, 1, text);
   });
 
   it("every page fits its column, however narrow, and says when there is more", () => {

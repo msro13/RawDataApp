@@ -39,7 +39,9 @@ export function efatoSteps(aircraft: EfatoAircraft): EfatoStep[] {
     },
     {
       title: `${feet(TAKEOFF.ecamMinFt)}, ECAM actions`,
-      text: "Below it the PM only cancels the warning. Above it, with the path stable, you order the ECAM. The thrust lever is yours to move; the engine master and the FIRE pushbutton wait for your confirmation.",
+      text: `Below it the PM only cancels the warning. Above it, with the path stable, you order the ECAM.${
+        a350 ? " It may start sooner if the flight path is already safe; the practice waits for the 400." : ""
+      } The thrust lever is yours to move; the engine master and the FIRE pushbutton wait for your confirmation.`,
       ref: ref.ecam,
     },
     {

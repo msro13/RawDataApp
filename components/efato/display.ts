@@ -102,7 +102,8 @@ export type EcamText = { key: string; text: string; tone: RowTone; now: boolean 
 export function ecamText(rows: readonly EcamRow[], chars: number, lines: number): { shown: EcamText[]; more: boolean } {
   const out: EcamText[] = [];
   for (const r of rows) {
-    const label = r.countS === undefined ? r.text : `${r.text} ${r.countS} S`;
+    // A wait counts down in the place of its seconds.
+    const label = r.countS === undefined ? r.text : r.text.replace(/\d+ S\b/, `${r.countS} S`);
     const width = Math.min(chars, 22); // no longer than reads as one line
     const parts =
       r.value === undefined

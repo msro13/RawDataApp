@@ -29,6 +29,11 @@ export const BAR_H = 40;
 const HOME_SHARE = 14;
 const TABLET = 600; // the narrower side of an iPad's window, at least
 const EWD_MIN = 138;
+// The crew's strip, line by line: what was said, the cue, and the two lines
+// its reason takes at most on a phone, with the gap, the padding and the
+// edge. CrewStrip draws them at these heights, so that they always fit.
+export const STRIP = { said: 17, gap: 1, cue: 19, why: 14.5, pad: 2, edge: 1 };
+export const STRIP_H = STRIP.said + STRIP.gap + STRIP.cue + 2 * STRIP.why + 2 * (STRIP.pad + STRIP.edge);
 
 // `inset=top,bottom,left,right` on the web's address previews a phone's
 // safe area, as in the flight game.
@@ -54,7 +59,7 @@ function portrait(win: { w: number; h: number }, insets: Insets, big: boolean): 
   const rudderH = big ? 58 : 40 + 4 * tall;
   const controlsH = big ? 210 : 112 + 24 * tall;
   const deckH = big ? 104 : 78 + 8 * tall;
-  const stripH = big ? 92 : 66 + 10 * tall;
+  const stripH = big ? 92 : STRIP_H + 4 * tall;
   const rest = foot - rudderH - controlsH - deckH - stripH - 5 * GAP;
   const displaysH = Math.min(clamp(rest * (big ? 0.55 : 0.5), 176, rest - 120), w - GAP - EWD_MIN);
   const rudder = { x: x0, y: foot - rudderH, w, h: rudderH };
@@ -91,7 +96,7 @@ function landscape(win: { w: number; h: number }, insets: Insets, big: boolean):
   const midX = left + leftW + GAP;
   const midW = right - rightW - GAP - midX;
   const pfdW = Math.min(clamp(win.h * (big ? 0.5 : 0.52), 160, 460), midW - GAP - EWD_MIN);
-  const stripH = big ? 92 : 62;
+  const stripH = big ? 92 : STRIP_H;
   const rudderH = big ? 58 : 42;
   const trimH = big ? 150 : 88;
   const leversH = Math.min(foot - rudderH - trimH - 2 * GAP - top, big ? 330 : 240);
