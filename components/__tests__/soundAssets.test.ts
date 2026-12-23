@@ -1,7 +1,7 @@
 // The flight game's sound files (assets/sound), read as WAV in Node: every
 // callout the game plays (GameSound.ts's VOICES) is there, in the format the
 // voice channel expects and short enough for the game's timing, and the
-// engine loop (the user's CFM recording since 7 Dec 2026) is long and joins
+// engine loop (the user's cockpit recording since 23 Dec 2026) is long and joins
 // its end to its start without a click, since the player starts it at a
 // random place and loops it.
 //
@@ -176,8 +176,9 @@ describe("engine loop", () => {
 
   it("has overtones a phone's speaker can play", () => {
     // 15 Dec 2026, the user: on the phone's speaker the engine sounded like
-    // wind. The recorded hum is all under 200 Hz, where a phone's speaker
-    // plays almost nothing; engine.py's speaker() adds its overtones. At
+    // wind, the hum of the time being all under 200 Hz, where a phone's
+    // speaker plays almost nothing. The cockpit recording of 23 Dec 2026 has
+    // its own sound above it, the lows eased by engine.py's master(). At
     // least a fifth of the loop's power is above 200 Hz (a second-order
     // high-pass, RBJ's biquad, run over the loop twice to settle).
     const w0 = (2 * Math.PI * 200) / wav.rate;
@@ -197,6 +198,19 @@ describe("engine loop", () => {
     }
     const share = high / x.reduce((a, v) => a + v * v, 0);
     assert.ok(share > 0.2, `${(100 * share).toFixed(1)} % above 200 Hz`);
+  });
+
+  it("stays even all the way round, splices included", () => {
+    // Its level in half-second steps, the last running on into the first,
+    // within 3 dB of the whole loop's: no dip or bump at a splice.
+    const n = Math.round(0.5 * wav.rate);
+    const whole = x.reduce((a, v) => a + v * v, 0) / x.length;
+    for (let at = 0; at < x.length; at += Math.round(n / 4)) {
+      let power = 0;
+      for (let i = 0; i < n; i++) power += x[(at + i) % x.length] ** 2;
+      const db = 10 * Math.log10(power / n / whole);
+      assert.ok(Math.abs(db) < 3, `${db.toFixed(1)} dB at ${(at / wav.rate).toFixed(2)} s`);
+    }
   });
 });
 

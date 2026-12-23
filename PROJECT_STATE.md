@@ -55,7 +55,8 @@ Agents alternate on this repo. Branches are `claude/*` (Claude Code) and `codex/
 | #183 | 22 Dec | `claude/trusting-meitner-qucsys` | The live command interview, voice to voice, with the coaching at the end; the Worker's `/api/interview/coach`. |
 | #173 | 22 Dec | `claude/project-thread-n6q1mx` | The engine heard on a phone's speaker. |
 | #187 | 23 Dec | `claude/project-thread-mmyj54` | **The landing report as a full page on black** (the user): the flare drawn over the runway, what cost points, the ranking as a row (`landing/ChallengeReport.tsx`, `RunwayPicture.tsx`, `runwayTrace.ts`; the plan's "Landing report" row). Not yet seen on an iPhone. |
-| (this PR) | 23 Dec | `claude/project-thread-xysj9w` | **The callouts and chimes from the user's recording of the Airbus aurals** (`scripts/sound/aurals.py`, `assets/sound/CREDITS.md`): 21 of the 29 voices, the repetitive chime, the cavalry charge, the single chime and the triple click; PULL UP is WHOOP WHOOP PULL UP. The eight phrases it lacks stay ElevenLabs'. Not yet heard on a device. |
+| #190 | 23 Dec | `claude/project-thread-xysj9w` | **The callouts and chimes from the user's recording of the Airbus aurals** (`scripts/sound/aurals.py`, `assets/sound/CREDITS.md`): 21 of the 29 voices, the repetitive chime, the cavalry charge, the single chime and the triple click; PULL UP is WHOOP WHOOP PULL UP. The eight phrases it lacks stay ElevenLabs'. Not yet heard on a device. |
+| #192 | 23 Dec | `claude/project-thread-cquwsz` | **The engines and the wind are one loop**, the user's cockpit recording (`engine.wav`, `scripts/sound/engine.py`); the synthesised wind is gone. Not yet heard on a device. |
 
 ### What #169 changed
 
