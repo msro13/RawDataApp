@@ -32,6 +32,8 @@ SELECT event, SUM(n) AS n FROM invite_counts WHERE day >= date('now', '-14 days'
 
 A shared link opens the installed app on an iPhone or iPad: `/duel` (a challenge, with its report and replay), `/replays?id=` (a public replay) and `/community?join=` (a crew). Everyone else gets the same page in the browser, with Open in Runway 35 on an iPhone or iPad. The report and the replay travel through our server (`shared_landings` in D1, `server/ranking/landings.ts`): sent when the pilot shares, no account, gone with the link. If they cannot be sent, the link carries the challenge alone, as before.
 
+Released on 23 December 2026: the server, the site and build 3.2 (93). Two things learnt: ask Apple’s cache for the file only once the site answers, because it keeps a 404 for an hour; and `EXPO_NO_CAPABILITY_SYNC=1` with the capability turned on through the App Store Connect API leaves the App ID’s other capabilities alone.
+
 To release it, in this order:
 
 1. Create `shared_landings` in D1 (the last table of `server/schema.sql`), then deploy the API Worker. Until then links carry the challenge alone.
