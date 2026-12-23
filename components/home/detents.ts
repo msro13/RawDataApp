@@ -16,11 +16,10 @@ export const NAMES: Record<Detent, string> = { full: "Full", middle: "Middle", l
 export const OPENS: Detent = "middle";
 // The middle height's top, of the page's height: where the user left the
 // sheet on the screenshot they chose it from, 285 pt down an iPhone 13's
-// 844. The backdrop covers the page, so the runway shows above it on every
-// phone; kept to the middle half of the way from full to low, so the three
+// 844. The aircraft shows above it on every phone; kept to the middle half of the way from full to low, so the three
 // stay apart on a short page (a phone turned).
 const MIDDLE_AT = 0.338;
-const LOW_SHOWS = 250; // pt of the sheet left showing over the tab bar, low (its title, the greeting and the next approach)
+const LOW_SHOWS = 218; // pt of the sheet left showing over the tab bar, low (the greeting, the rank and the Challenge's line)
 const FLING_S = 0.3; // how far ahead a fling's speed carries the choice of height
 const COMMIT = 0.25; // of the way to the next height, a drag that goes there
 const FLUNG_BACK = 300; // pt/s back towards where it began: a drag that does not
@@ -44,7 +43,7 @@ export function detentTops(
 
 // The height a drag ends at: the nearest to where its speed carries it,
 // but at most one height past where it was let go (a flick down from full
-// stops in the middle, where the runway shows); and a drag a quarter of the
+// stops in the middle, where the aircraft shows); and a drag a quarter of the
 // way to the next height goes there, unless flung back (with heights far
 // apart, half the way is a long drag).
 export function snapIndex(tops: readonly number[], from: number, y: number, velocityY: number): number {
@@ -74,4 +73,14 @@ export function rubberBand(y: number, top: number, bottom: number): number {
   if (y < top) return top - Math.sqrt(top - y) * 4;
   if (y > bottom) return bottom + Math.sqrt(y - bottom) * 4;
   return y;
+}
+
+// The height a turn of the web's wheel goes to: down raises the sheet, up
+// lowers it; at full only a turn begun at the content's top (`fromTop`)
+// does, the rest being the content's scroll.
+export function wheelStep(index: number, count: number, deltaY: number, fromTop: boolean): number {
+  if (Math.abs(deltaY) < 4) return index;
+  if (deltaY > 0) return Math.max(0, index - 1);
+  if (index === 0 && !fromTop) return index;
+  return Math.min(count - 1, index + 1);
 }

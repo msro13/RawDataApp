@@ -1,11 +1,12 @@
 // The pages' building blocks on black (INK): a card, a section's heading,
 // a field's label, a tappable row with an icon, the page's big action card,
 // and a tile.
-import React from "react";
+import React, { useState } from "react";
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import Animated, { useReducedMotion } from "react-native-reanimated";
 import { MaterialIcons } from "@expo/vector-icons";
 
-import { HOME, INK, SPACING } from "@/components/flightgame/theme";
+import { HOME, HOME_SHEET, INK, SPACING } from "@/components/flightgame/theme";
 
 type Icon = keyof typeof MaterialIcons.glyphMap;
 
@@ -99,22 +100,28 @@ export function ActionCard({ icon, title, detail, onPress }: { icon: Icon; title
 }
 
 // Half the page's width: one thing to do, with its icon, name and a line
-// about it, its icon in the app's blue (Home's Quiz, Logbook, Tasksharing and Memory items). Two go in
-// a `Tiles` row; alone in one, it takes its width.
+// about it, its icon in the app's blue (Home's Train and Your record). Two
+// go in a `Tiles` row, four on an iPad. It gives a little under the finger.
 export function Tile({ icon, title, detail, onPress }: { icon: Icon; title: string; detail: string; onPress: () => void }) {
+  const [pressed, setPressed] = useState(false);
+  const still = useReducedMotion();
   return (
     <Pressable
       onPress={onPress}
+      onPressIn={() => setPressed(true)}
+      onPressOut={() => setPressed(false)}
       accessibilityRole="button"
       accessibilityLabel={`${title}. ${detail}`}
-      style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
+      style={styles.tilePlace}
     >
-      <View style={styles.tileTop}>
-        <IconWell icon={icon} tint={HOME.sky} />
-        <MaterialIcons name="chevron-right" size={24} color={HOME.text3} />
-      </View>
-      <Text style={styles.tileTitle}>{title}</Text>
-      <Text style={styles.tileDetail}>{detail}</Text>
+      <Animated.View style={[styles.tile, pressed && styles.pressed, { transform: [{ scale: pressed && !still ? 0.97 : 1 }] }]}>
+        <View style={styles.tileTop}>
+          <IconWell icon={icon} tint={HOME.sky} />
+          <MaterialIcons name="chevron-right" size={24} color={HOME.text3} />
+        </View>
+        <Text style={styles.tileTitle}>{title}</Text>
+        <Text style={styles.tileDetail}>{detail}</Text>
+      </Animated.View>
     </Pressable>
   );
 }
@@ -215,13 +222,21 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: SPACING.md,
   },
-  tile: {
+  tilePlace: {
     flex: 1,
+  },
+  tile: {
+    flexGrow: 1,
     padding: SPACING.lg,
     gap: 3,
     borderRadius: INK.cardRadius,
     borderCurve: "continuous",
-    backgroundColor: HOME.card,
+    backgroundColor: HOME_SHEET.card,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: HOME_SHEET.cardEdge,
+    transitionProperty: "transform",
+    transitionDuration: 120,
+    transitionTimingFunction: "ease-out",
   },
   tileTop: {
     flexDirection: "row",

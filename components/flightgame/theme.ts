@@ -177,8 +177,9 @@ export const AUTOBRK = {
 // link), never a fill
 // under text, never a verdict, and not among the interview's ratings, whose
 // cyan is its neighbour (its one fill: the interview's speak button, a
-// deeper blue, `voice`, the user's choice of 13 Dec 2026); and the sunset of Home's picture, a light on the
-// Challenge and its ranking (LIGHT below). No orange beyond that: a solid
+// deeper blue, `voice`, the user's choice of 13 Dec 2026); and the sunset, a
+// light on the Challenge and its ranking (LIGHT below). Home's background
+// alone has more: its blooms (BLOOM, 23 Dec 2026, the user). No orange beyond that: a solid
 // one sits beside the red verdict and the bronze, and is a caution to a
 // pilot. Its pieces: components/ui/Ink.tsx. The cockpit's displays and
 // panels keep the aircraft's colours (COLORS, EFIS, FCU and the others
@@ -259,19 +260,34 @@ export const HOME = {
   scrim: "rgba(0, 0, 0, 0.6)",
 } as const;
 
-// Home's sheet: black glass over the airport (11 Dec 2026, with the black
-// and white; the lagoon's azure from 9 Dec 2026), the picture showing
-// faintly through at its top. `tint` lies over the glass (Liquid Glass on
-// iOS 26, a dark blur before and on the web); `solid` takes its place with
-// Reduce Transparency on; `edge` is its rim.
-export const HOME_SHEET = {
-  tint: "linear-gradient(180deg, rgba(0, 0, 0, 0.66) 0%, rgba(0, 0, 0, 0.84) 30%, rgba(0, 0, 0, 0.94) 75%, rgba(0, 0, 0, 0.97) 100%)",
-  solid: INK.bg,
-  edge: "rgba(255, 199, 161, 0.36)", // INK.sunlit: the sunset on the glass's edge
+// Home's background (23 Dec 2026, the user: "a black background with color
+// blooms", in the place of the night approach's photo): the evening sky's
+// colours, as the r, g, b of the gradients in components/home/Blooms.tsx.
+// Light only, never a fill, a word or a verdict, and Home's alone.
+export const BLOOM = {
+  azure: "38, 122, 255", // the icon's sky
+  ember: "255, 106, 48", // the icon's ground, the sunset below
+  rose: "226, 48, 122",
+  teal: "0, 178, 168",
+  indigo: "82, 70, 255",
 } as const;
 
-// The sunset of Home's picture falling on a card from its top left, where
-// the sun stands in it: a radial gradient laid on the card's own fill
+// Home's sheet: black glass over the blooms (23 Dec 2026; over the airport
+// from 11 Dec 2026), their colour showing through all the way down, as at
+// full height the sheet is all there is to see. `tint` lies over the glass
+// (Liquid Glass on iOS 26, a dark blur before and on the web); `solid` takes
+// its place with Reduce Transparency on; `edge` is its rim; `card` Home's
+// cards, which let a little of the colour through as it passes under them.
+export const HOME_SHEET = {
+  tint: "linear-gradient(180deg, rgba(0, 0, 0, 0.22) 0%, rgba(0, 0, 0, 0.36) 100%)",
+  solid: INK.bg,
+  edge: "rgba(255, 255, 255, 0.2)",
+  card: "rgba(44, 44, 48, 0.6)",
+  cardEdge: "rgba(255, 255, 255, 0.09)", // their hairline, which keeps them apart from the glass
+} as const;
+
+// The sunset (Home's picture until 14 Dec 2026) falling on a card from its
+// top left: a radial gradient laid on the card's own fill
 // (components/ui/gradient.ts). Only on the Challenge (its card, its line on
 // the low sheet, How to land) and the pilot's place on its ranking. At its
 // peak on a card white keeps 12:1 and text2 5:1: no fainter text in it,

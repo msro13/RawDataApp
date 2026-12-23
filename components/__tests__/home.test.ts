@@ -8,8 +8,8 @@ import { describe, it } from "node:test";
 
 import { homeLayout, WIDE_MAX_WIDTH } from "../home/columns";
 import { drawsTabPill, TAB_BAR_ROOM, tabPillRoom } from "../tabs/pill";
-import { backdropFrame, LIGHTS_FOOT, PICTURE, THRESHOLD } from "../home/backdrop";
-import { DETENTS, detentTops, OPENS, rubberBand, snapIndex } from "../home/detents";
+import { BLOOMS, bloomSize, energyOf, LIGHTS, placeBloom, placeLight, STRETCH, travelOf, wrap } from "../home/bloomField";
+import { DETENTS, detentTops, OPENS, rubberBand, snapIndex, wheelStep } from "../home/detents";
 import { glideslopeFt, INTERCEPT_NM, PAD, profileFt, profileView, RANGE_NM } from "../home/profileView";
 import { FIRST_LANDING, homeCurrency, resetText, todayStatus } from "../home/today";
 import { gameStartPlan } from "../../sim/headless/scenarios";
@@ -109,8 +109,8 @@ describe("Home's sheet", () => {
     assert.equal(DETENTS[DETENTS.indexOf(OPENS)], "middle");
     assert.equal(top, full);
     assert.equal(top, 67); // under the status bar
-    assert.equal(middle, 288); // a third of the way down: the runway shows above it
-    assert.equal(low, 852 - 250 - 34); // its title and greeting over the tab bar
+    assert.equal(middle, 288); // a third of the way down: the aircraft shows above it
+    assert.equal(low, 852 - 218 - 34); // the greeting, the rank and the Challenge over the tab bar
   });
 
   it("puts the middle where the user left it on their iPhone 13 (285 pt of 844)", () => {
@@ -151,6 +151,16 @@ describe("Home's sheet", () => {
     assert.equal(snapIndex(tops, top, low - 10, 0), 2); // dragged all the way: where it is
   });
 
+  it("goes a height at a time with the web's wheel, and down from full only from the content's top", () => {
+    assert.equal(wheelStep(1, 3, 100, true), 0);
+    assert.equal(wheelStep(0, 3, 100, true), 0); // full: the content scrolls
+    assert.equal(wheelStep(0, 3, -100, false), 0); // scrolling back up
+    assert.equal(wheelStep(0, 3, -100, true), 1);
+    assert.equal(wheelStep(1, 3, -100, false), 2);
+    assert.equal(wheelStep(2, 3, -100, true), 2);
+    assert.equal(wheelStep(1, 3, 1, true), 1); // a touch of the pad
+  });
+
   it("follows a drag less and less past either end", () => {
     assert.equal(rubberBand(300, top, low), 300);
     assert.ok(rubberBand(top - 100, top, low) > top - 100 && rubberBand(top - 100, top, low) < top);
@@ -161,39 +171,88 @@ describe("Home's sheet", () => {
 // Home on an iPad (components/home/columns.ts; 8 Dec 2026, the user, on a
 // screenshot of Home on an iPad): the Challenge and the approach side by
 // side, the cards above the tab bar; every phone as it was.
-// The picture behind Home (components/home/backdrop.ts): it covers the page
-// down to the sheet at its lowest, its runway in view above the sheet as
-// Home opens, and upright its approach lights too.
-describe("Home's picture", () => {
-  const pages: [string, number, number, number, number][] = [
-    ["iPhone SE", 375, 667, 20, 0],
-    ["iPhone 13", 390, 844, 47, 34],
-    ["iPhone Pro Max", 440, 956, 62, 34],
-    ["iPhone turned", 844, 390, 0, 21],
-    ["iPad mini", 744, 1133, 24, 20],
-    ["iPad Pro 13", 1032, 1376, 24, 20],
-    ["iPad Pro 13 turned", 1376, 1032, 24, 20],
+// The colour blooms behind Home (components/home/bloomField.ts; 23 Dec 2026, the
+// user): they answer the sheet's and the content's travel.
+describe("Home's blooms", () => {
+  const pages: [string, number, number][] = [
+    ["iPhone SE", 375, 667],
+    ["iPhone 15 Pro", 393, 852],
+    ["iPhone turned", 844, 390],
+    ["iPad Pro 13", 1032, 1376],
   ];
-  for (const [name, w, h, top, bottom] of pages) {
-    it(`covers the page and shows the runway above the sheet: ${name}`, () => {
-      const { tops } = detentTops(h, top, bottom);
-      const middle = tops[DETENTS.indexOf(OPENS)];
-      const low = tops[tops.length - 1];
-      const f = backdropFrame(w, h, middle, low);
-      assert.ok(f.left <= 0.01 && f.top <= 0.01, "top left");
-      assert.ok(f.left + f.width >= w - 0.01, "across");
-      assert.ok(f.top + f.height >= low - 0.01, `down to the sheet at its lowest, ${low}`);
-      assert.ok(Math.abs(f.width / f.height - PICTURE.width / PICTURE.height) < 1e-6, "not stretched");
-      const y = f.top + THRESHOLD.y * f.height;
-      assert.ok(y > top && y < middle - 10, `the threshold at ${y}, the sheet at ${middle}`);
-      const x = f.left + THRESHOLD.x * f.width;
-      assert.ok(x > w * 0.4 && x < w * 0.6, `the runway at ${x} of ${w}`);
-      if (h > w) {
-        const foot = f.top + LIGHTS_FOOT * f.height;
-        assert.ok(foot < middle, `the approach lights' foot at ${foot}, the sheet at ${middle}`);
+
+  it("stand where they are drawn as Home opens", () => {
+    for (const b of BLOOMS.filter((b) => b.y <= 1)) {
+      const p = placeBloom(b, 0, 0, 393, 852);
+      assert.ok(Math.abs(p.x - b.x * 393) < 1e-6 && Math.abs(p.y - b.y * 852) < 1e-6, b.hue);
+      assert.equal(p.opacity, b.alpha);
+      assert.equal(p.scaleY, 1);
+    }
+  });
+
+  it("make one travel of the sheet's rise and the content's scroll", () => {
+    assert.equal(travelOf(-1, 0, 288), 0); // before the page is measured
+    assert.equal(travelOf(288, 0, 288), 0);
+    assert.equal(travelOf(600, 0, 288), -312); // lowered
+    assert.equal(travelOf(67, 0, 288), 221); // full
+    assert.equal(travelOf(67, 500, 288), 721); // and scrolled
+  });
+
+  it("go the content's way, slower than it", () => {
+    for (const b of BLOOMS) {
+      const a = placeBloom(b, 0, 0, 393, 852).y;
+      const c = placeBloom(b, 10, 0, 393, 852).y;
+      assert.ok(c < a && a - c < 10, b.hue);
+    }
+  });
+
+  for (const [name, w, h] of pages) {
+    it(`come round only out of sight, and always light the page: ${name}`, () => {
+      for (const lag of [0, 0.2 * h, h, -h]) {
+        const before = BLOOMS.map((b) => placeBloom(b, -h, lag, w, h));
+        for (let t = -h; t < 3000; t += 4) { // beyond Home's last card
+          let lit = 0;
+          BLOOMS.forEach((b, i) => {
+            const p = placeBloom(b, t, lag, w, h);
+            const half = (bloomSize(b, w, h) / 2) * p.scaleY;
+            if (Math.abs(p.y - before[i].y) > h / 2) {
+              for (const y of [p.y, before[i].y]) assert.ok(y + half <= 3 || y - half >= h - 3, `${b.hue} jumps in sight at ${t}`);
+            }
+            if (p.y > -half / 2 && p.y < h + half / 2) lit++;
+            assert.ok(p.opacity > 0 && p.opacity <= 1);
+            before[i] = p;
+          });
+          assert.ok(lit >= (w > h ? 1 : 2), `${lit} blooms at ${t}`);
+        }
       }
     });
   }
+
+  it("stretch and brighten with a flick, either way, and never past their most", () => {
+    assert.equal(energyOf(0, 852), 0);
+    assert.equal(energyOf(-5000, 852), 1);
+    const b = BLOOMS[0];
+    const rest = placeBloom(b, 0, 0, 393, 852);
+    for (const lag of [200, -200, 9000]) {
+      const p = placeBloom(b, 0, lag, 393, 852);
+      assert.ok(p.scaleY > rest.scaleY && p.scaleY <= 1 + STRETCH && p.opacity > rest.opacity);
+    }
+  });
+
+  it("strew the lights over the page, streaks in a flick, dots at rest", () => {
+    for (const l of LIGHTS) {
+      assert.ok(l.x >= 0 && l.x < 1);
+      assert.equal(placeLight(l, 0, 0, 393, 852).scaleY, 1);
+      assert.ok(placeLight(l, 0, 852, 393, 852).scaleY > 5);
+    }
+    for (const half of [0, 0.5]) assert.ok(LIGHTS.filter((l) => l.x >= half && l.x < half + 0.5).length >= 8);
+  });
+
+  it("bring a place round into the page and its margins", () => {
+    assert.equal(wrap(10, 100, 20), 10);
+    assert.equal(wrap(-30, 100, 20), 110);
+    assert.equal(wrap(120, 100, 20), -20);
+  });
 });
 
 describe("Home on an iPad", () => {

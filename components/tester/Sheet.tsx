@@ -56,7 +56,7 @@ export default function Sheet({ title, right, modal, onClose, fill, scrollRef, c
 export function SheetHeader({ title, right }: { title: string; right?: React.ReactNode }) {
   return (
     <View style={styles.header}>
-      <Text style={styles.title} numberOfLines={1} accessibilityRole="header">
+      <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} accessibilityRole="header">
         {title}
       </Text>
       {right ? <View style={styles.right}>{right}</View> : null}

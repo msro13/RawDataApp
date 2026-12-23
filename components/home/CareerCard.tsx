@@ -11,7 +11,7 @@ import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
 
-import { INK, SPACING } from "@/components/flightgame/theme";
+import { HOME_SHEET, INK, SPACING } from "@/components/flightgame/theme";
 import { chapterOf, levelConditions, starText, type CareerProgress, type LevelState } from "@/components/progress/career";
 import { PillButton, TextLink } from "@/components/ui/Ink";
 
@@ -103,7 +103,9 @@ const styles = StyleSheet.create({
     borderCurve: "continuous",
     padding: SPACING.lg + 4,
     gap: 4,
-    backgroundColor: INK.card,
+    backgroundColor: HOME_SHEET.card,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: HOME_SHEET.cardEdge,
   },
   fill: {
     flex: 1,
