@@ -58,7 +58,7 @@ Agents alternate on this repo. Branches are `claude/*` (Claude Code) and `codex/
 | #190 | 23 Dec | `claude/project-thread-xysj9w` | **The callouts and chimes from the user's recording of the Airbus aurals** (`scripts/sound/aurals.py`, `assets/sound/CREDITS.md`): 21 of the 29 voices, the repetitive chime, the cavalry charge, the single chime and the triple click; PULL UP is WHOOP WHOOP PULL UP. The eight phrases it lacks stay ElevenLabs'. Not yet heard on a device. |
 | #192 | 23 Dec | `claude/project-thread-cquwsz` | **The engines and the wind are one loop**, the user's cockpit recording (`engine.wav`, `scripts/sound/engine.py`); the synthesised wind is gone. Not yet heard on a device. |
 | #186 | 23 Dec | `claude/project-thread-2pbe4y` | **Home on deep black with small colour blooms** that move with the sheet and the scroll (`components/home/Blooms.tsx`, `bloomField.ts`), and a tidier menu. |
-| (this PR) | 23 Dec | `claude/project-thread-8m0veg` | **A new app icon, the user's picture**: an airliner head on over a runway in glass (`scripts/icon/build.py`; `ios.icon` is now `assets/images/icon.png`). The splash still animates the icon before it. |
+| #194 | 23 Dec | `claude/project-thread-8m0veg` | **A new app icon, the user's picture**: an airliner head on over a runway in glass (`scripts/icon/build.py`; `ios.icon` is now `assets/images/icon.png`). The splash still animates the icon before it. |
 
 ### What #169 changed
 
