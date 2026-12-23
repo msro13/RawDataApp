@@ -3,7 +3,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { HOME, INK, LIGHT } from "@/components/flightgame/theme";
+import { faceOf } from "@/components/flashcards/face";
+import { CARD_FACES, HOME, INK, LIGHT } from "@/components/flightgame/theme";
 
 type Rgb = [number, number, number];
 const rgb = (hex: string): Rgb => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as Rgb;
@@ -45,5 +46,30 @@ describe("the app's own colour", () => {
   it("is never a verdict's colour", () => {
     const verdicts: string[] = [INK.strong, INK.good, INK.fair, INK.weak, HOME.bronze];
     for (const own of [INK.sky, INK.skyOnWhite, INK.sunlit]) assert.ok(!verdicts.includes(own));
+  });
+});
+
+describe("the memory items' cards", () => {
+  it("are black and white by turns, the first one black", () => {
+    assert.deepEqual([0, 1, 2, 3].map(faceOf), [CARD_FACES.dark, CARD_FACES.light, CARD_FACES.dark, CARD_FACES.light]);
+    assert.equal(CARD_FACES.light.card, "#FFFFFF");
+    assert.equal(CARD_FACES.light.text, "#000000");
+  });
+
+  it("read on either face", () => {
+    for (const [name, f] of Object.entries(CARD_FACES)) {
+      const card = rgb(f.card);
+      const words = (c: string) => {
+        if (c.startsWith("#")) return rgb(c);
+        const { c: grey, a } = rgba(c);
+        return over(card, grey, a);
+      };
+      for (const c of [f.text, f.text2, f.text3, f.sky]) assert.ok(ratio(words(c), card) >= 4.5, `${c} on the ${name} card`);
+      assert.ok(ratio(rgb(f.text), rgb(f.field)) >= 7, `an inset's words on the ${name} card`);
+      for (const c of [f.caution, ...Object.values(f.verdict)]) {
+        assert.ok(ratio(rgb(c), card) >= 3, `${c} on the ${name} card`);
+        assert.ok(ratio(rgb(c), rgb(f.field)) >= 3, `${c} on the ${name} card's inset`);
+      }
+    }
   });
 });
