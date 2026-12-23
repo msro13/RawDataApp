@@ -12,8 +12,8 @@ import { handleAuth } from "../auth/handlers";
 import type { Db } from "../db";
 import { BANK } from "../interview/bank";
 import { GUEST_USER, handleInterview, type InterviewConfig } from "../interview/handlers";
-import { askInterviewer, INTERVIEW_MODEL } from "../interview/model";
-import { COACH, coachMessages, LIVE, messagesOf, planOf, SYSTEM_PROMPT, turnJson, VERDICT, WRITTEN, type PromptMessage, type Task } from "../interview/prompt";
+import { askInterviewer, INTERVIEW_MODEL, ModelError } from "../interview/model";
+import { COACH, coachMessages, LIVE, LIVE_ACKNOWLEDGED, messagesOf, planOf, SYSTEM_PROMPT, turnJson, VERDICT, WRITTEN, type PromptMessage, type Task } from "../interview/prompt";
 import {
   COACH_PATH,
   FOCUSES,
@@ -28,8 +28,10 @@ import {
   type TurnResponse,
   MAX_SPOKEN,
   NO_ANSWER,
+  SPOKEN_TYPE,
   VOICE_PATH,
 } from "../interview/protocol";
+import { firstPiece, messageSoFar } from "../interview/spoken";
 import { DEFAULT_VOICE, VOICE_MODEL } from "../interview/voice";
 import worker from "../worker/index";
 import { clerkKeys, d1Over, fakeClerk, ISSUER, req, signToken, sqlite, type ClerkKeys } from "./fixtures";
@@ -663,5 +665,165 @@ describe("the fleet manager's voice", () => {
     await ask(db, cfg, "Hello.");
     await handleAuth(req("DELETE", "/api/account", await token()), db, cfg);
     assert.deepEqual(spoken(raw), []);
+  });
+});
+
+// A live turn said as it is written (spoken.ts), against stand-ins for both.
+describe("a live turn with its voice", () => {
+  const MESSAGE = "Let's turn to your work as a first officer. When did you last \"speak up\"?";
+  const FIRST = "Let's turn to your work as a first officer.";
+  const LINE = { message: MESSAGE, questionNumber: 1, finished: false };
+  const JSON_LINE = JSON.stringify(LINE);
+
+  // ElevenLabs saying each text as its own bytes, and Claude writing the
+  // line a character at a time.
+  function services(o: { voice?: (n: number) => Response; output?: unknown; fail?: Error } = {}) {
+    const said: { text: string; url: URL }[] = [];
+    const saidWhen: string[] = [];
+    const tasks: Task[] = [];
+    let written = "";
+    const voiceFetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const { text } = JSON.parse(String(init?.body)) as { text: string };
+      said.push({ text, url: new URL(String(input)) });
+      saidWhen.push(written);
+      return o.voice?.(said.length) ?? new Response(new TextEncoder().encode(`<${text}>`));
+    }) as typeof fetch;
+    const ask: InterviewConfig["ask"] = async (_, { onText, task }) => {
+      tasks.push(task!);
+      for (let i = 1; onText && i <= JSON_LINE.length; i++) {
+        written = JSON_LINE.slice(0, i);
+        onText(written);
+        await new Promise((r) => setImmediate(r));
+      }
+      if (o.fail) throw o.fail;
+      return { output: o.output ?? LINE, usage: { input: 1, output: 1 } };
+    };
+    return { said, saidWhen, tasks, cfg: { ask, voiceFetch, voiceKey: "k" } };
+  }
+  const post = async (db: Db, cfg: InterviewConfig, body: Record<string, unknown> = { setup: SPOKEN, turns: [], spoken: true }) =>
+    (await handleInterview(req("POST", INTERVIEW_PATH, await token(), body), db, cfg))!;
+  const framesOf = async (res: Response) => {
+    const all = new Uint8Array(await res.arrayBuffer());
+    const frames: string[] = [];
+    for (let at = 0; at < all.length; ) {
+      const n = new DataView(all.buffer).getUint32(at);
+      frames.push(new TextDecoder().decode(all.slice(at + 4, at + 4 + n)));
+      at += 4 + n;
+    }
+    return frames;
+  };
+  const characters = (raw: ReturnType<typeof sqlite>["raw"]) =>
+    (raw.prepare("SELECT SUM(characters) AS n FROM interview_voice_usage").get() as { n: number | null }).n ?? 0;
+
+  it("reads the message out of a turn half written", () => {
+    assert.equal(messageSoFar(""), null);
+    assert.equal(messageSoFar('{"mess'), null);
+    assert.equal(messageSoFar('{"questionNumber":1,"message":"Hi'), null, "only where it comes first");
+    assert.deepEqual(messageSoFar('{"message":"'), { text: "", whole: false });
+    assert.deepEqual(messageSoFar('{ "message": "Say \\'), { text: "Say ", whole: false }, "half an escape");
+    assert.deepEqual(messageSoFar('{"message":"caf\\u00e'), { text: "caf", whole: false });
+    assert.deepEqual(messageSoFar('{"message":"a \\"b\\" caf\\u00e9","q'), { text: 'a "b" café', whole: true });
+  });
+
+  it("begins at a sentence that has ended and is long enough", () => {
+    assert.equal(firstPiece(FIRST), 0, "it may go on");
+    assert.equal(firstPiece(`${FIRST} W`), FIRST.length);
+    assert.equal(firstPiece("Thank you. What would"), 0, "too short to say alone");
+    const joined = "Thank you. What would you do first?";
+    assert.equal(firstPiece(`${joined} And`), joined.length);
+    assert.equal(firstPiece("Your fuel at the alternate is 3.5 tonnes"), 0);
+    assert.equal(firstPiece("You are flying today with Capt. Jones"), 0);
+  });
+
+  it("asks for the first sentence while the rest is written, and sends the turn, then its sound", async () => {
+    const { db, raw } = sqlite();
+    const s = services();
+    const res = await post(db, config(s.cfg));
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get("content-type"), SPOKEN_TYPE);
+    const [turn, ...sound] = await framesOf(res);
+    assert.equal((JSON.parse(turn) as TurnResponse).turn.message, MESSAGE);
+    assert.equal(sound.pop(), "", "all of it came");
+    assert.equal(sound.join(""), `<${FIRST}>< When did you last "speak up"?>`);
+    assert.ok(s.saidWhen[0].length < JSON_LINE.length, "before Claude had finished");
+    assert.ok(s.said[0].url.pathname.endsWith(`/${DEFAULT_VOICE}/stream`));
+    assert.equal(s.said[0].url.searchParams.get("output_format"), "pcm_24000");
+    assert.equal(characters(raw), MESSAGE.length);
+    assert.equal(s.tasks[0], LIVE_ACKNOWLEDGED);
+  });
+
+  it("is told that a word has been said, and only then", async () => {
+    assert.notEqual(LIVE_ACKNOWLEDGED.system, LIVE.system);
+    assert.match(LIVE_ACKNOWLEDGED.system, /already been said/);
+    const { db } = sqlite();
+    const s = services();
+    const res = await post(db, config(s.cfg), { setup: SPOKEN, turns: [] });
+    assert.match(res.headers.get("content-type")!, /json/, "an app from before it");
+    assert.equal(s.tasks[0], LIVE);
+    const written = await post(db, config(s.cfg), { setup: SETUP, turns: [], spoken: true });
+    assert.match(written.headers.get("content-type")!, /json/, "not in the written interview");
+    assert.equal(s.tasks[1], WRITTEN);
+    assert.equal(s.said.length, 0);
+    const mute = await post(db, config({ ...s.cfg, voiceKey: undefined }));
+    assert.match(mute.headers.get("content-type")!, /json/, "no voice to give");
+  });
+
+  it("gives the turn though the voice fails, cut short and not charged", async () => {
+    for (const voice of [
+      () => Response.json({ detail: { code: "busy" } }, { status: 429 }),
+      (n: number) => (n === 1 ? new Response("ok") : new Response(null, { status: 500 })),
+      () => new Response(new Uint8Array(0)),
+    ]) {
+      const { db, raw } = sqlite();
+      const frames = await framesOf(await post(db, config(services({ voice }).cfg)));
+      assert.equal((JSON.parse(frames[0]) as TurnResponse).turn.message, MESSAGE);
+      assert.notEqual(frames[frames.length - 1], "", "no end to it");
+      assert.equal(characters(raw), 0);
+    }
+  });
+
+  it("stops at the day's characters", async () => {
+    const { db, raw } = sqlite();
+    const s = services();
+    const frames = await framesOf(await post(db, config({ ...s.cfg, dailyVoiceChars: FIRST.length })));
+    assert.deepEqual(s.said.map((x) => x.text), [FIRST]);
+    assert.notEqual(frames[frames.length - 1], "");
+    assert.equal(characters(raw), 0);
+  });
+
+  it("says nothing of a line that was changed after it was begun", async () => {
+    const { db, raw } = sqlite();
+    const frames = await framesOf(await post(db, config(services({ output: { ...LINE, message: "Shall we go on?" } }).cfg)));
+    assert.equal(frames.length, 1, "the turn alone");
+    assert.equal(characters(raw), 0);
+  });
+
+  it("answers a turn that failed as before, the voice given back", async () => {
+    const { db, raw } = sqlite();
+    const res = await post(db, config(services({ fail: new ModelError("busy", "The interviewer is busy.", 503) }).cfg));
+    assert.equal(res.status, 503);
+    assert.equal(characters(raw), 0);
+  });
+
+  it("streams the request to Claude", async () => {
+    const events = [
+      { type: "message_start", message: { id: "m", type: "message", role: "assistant", model: INTERVIEW_MODEL, content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 5, output_tokens: 0 } } },
+      { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } },
+      { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: JSON_LINE.slice(0, 20) } },
+      { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: JSON_LINE.slice(20) } },
+      { type: "content_block_stop", index: 0 },
+      { type: "message_delta", delta: { stop_reason: "end_turn", stop_sequence: null }, usage: { output_tokens: 9 } },
+      { type: "message_stop" },
+    ];
+    let sent: Record<string, unknown> = {};
+    const modelFetch = (async (_: RequestInfo | URL, init?: RequestInit) => {
+      sent = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      return new Response(events.map((e) => `event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`).join(""), { headers: { "content-type": "text/event-stream" } });
+    }) as typeof fetch;
+    const heard: string[] = [];
+    const reply = await askInterviewer(messagesOf(SPOKEN, []), { apiKey: "k", fetch: modelFetch, task: LIVE, onText: (t) => heard.push(t) });
+    assert.equal(sent.stream, true);
+    assert.deepEqual(heard, [JSON_LINE.slice(0, 20), JSON_LINE]);
+    assert.deepEqual(reply, { output: LINE, usage: { input: 5, output: 9 } });
   });
 });

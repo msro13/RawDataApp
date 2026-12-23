@@ -77,7 +77,7 @@ function Room({ entry, demo }: { entry: InterviewEntry; demo: boolean }) {
         {phase === "failed" && problem?.code === "microphone" ? (
           <TextLink title="Carry on in writing" onPress={write} />
         ) : phase === "failed" || phase === "paused" ? null : (
-          <Text style={styles.note}>{leaving ? "The coach is going through your answers" : "Two seconds of silence also end your answer"}</Text>
+          <Text style={styles.note}>{leaving ? "The coach is going through your answers" : "A short silence also ends your answer"}</Text>
         )}
       </Footer>
     </InkScreen>

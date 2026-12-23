@@ -4,7 +4,8 @@
 //
 //   POST /api/interview/turn  the fleet manager's next turn, for the
 //                             interview's setup and its transcript so far
-//                             (none: the opening)
+//                             (none: the opening); in a live interview with
+//                             its voice, said as it is written (spoken.ts)
 //   POST /api/interview/coach the coach on a live interview (22 Dec 2026):
 //                             one answer's feedback, or the verdict
 //   POST /api/interview/voice one of the fleet manager's messages spoken,
@@ -29,7 +30,7 @@ import { AuthError, clerkUserOf } from "../auth/clerk";
 import { ensureAccount, type AuthConfig } from "../auth/handlers";
 import { BadRequest, failure, json, readJson, text } from "../http";
 import { askInterviewer, ModelError, type ModelOptions, type ModelReply } from "./model";
-import { COACH, coachMessages, LIVE, messagesOf, planOf, VERDICT, WRITTEN } from "./prompt";
+import { COACH, coachMessages, LIVE, LIVE_ACKNOWLEDGED, messagesOf, planOf, VERDICT, WRITTEN } from "./prompt";
 import type { PromptMessage, Task } from "./prompt";
 import {
   COACH_PARTS,
@@ -45,6 +46,7 @@ import {
   maxAnswers,
   MODES,
   RATINGS,
+  SPOKEN_TYPE,
   VERDICTS,
   VOICE_PATH,
   type CoachResponse,
@@ -55,7 +57,8 @@ import {
   type Turn,
   type TurnResponse,
 } from "./protocol";
-import { speak } from "./voice";
+import { SpokenTurn } from "./spoken";
+import { speak, speakAsMade } from "./voice";
 
 export const DAILY_TURNS = 80;
 export const DAILY_VOICE_CHARS = 12_000; // two full interviews or so, about $0.50
@@ -191,7 +194,7 @@ const today = (now: Date) => now.toISOString().slice(0, 10);
 // The model asked once for this pilot: counted before it is asked, so two at
 // once cannot both pass the day's limit; given back if it fails (not if what
 // it wrote does not read: that was spent). A Response is the limit's.
-async function counted<T>(db: Db, cfg: InterviewConfig, accountId: string, task: Task, messages: PromptMessage[], read: (output: unknown) => T): Promise<T | Response> {
+async function counted<T>(db: Db, cfg: InterviewConfig, accountId: string, task: Task, messages: PromptMessage[], read: (output: unknown) => T, onText?: (soFar: string) => void): Promise<T | Response> {
   const day = today(cfg.now?.() ?? new Date());
   const limit = cfg.dailyTurns ?? DAILY_TURNS;
   const taken = await db.run(
@@ -204,7 +207,7 @@ async function counted<T>(db: Db, cfg: InterviewConfig, accountId: string, task:
 
   let reply: ModelReply;
   try {
-    reply = await (cfg.ask ?? askInterviewer)(messages, { apiKey: cfg.apiKey!, fetch: cfg.modelFetch, user: accountId, task });
+    reply = await (cfg.ask ?? askInterviewer)(messages, { apiKey: cfg.apiKey!, fetch: cfg.modelFetch, user: accountId, task, ...(onText ? { onText } : {}) });
   } catch (e) {
     await db.run("UPDATE interview_usage SET turns = turns - 1 WHERE account_id = ? AND day = ? AND turns > 0", [accountId, day]);
     throw e;
@@ -233,7 +236,18 @@ async function turn(request: Request, db: Db, cfg: InterviewConfig): Promise<Res
   const live = setup.mode === "live";
 
   const account = await accountOf();
-  const next = await counted(db, cfg, account.id, live ? LIVE : WRITTEN, messagesOf(setup, turns), (output) => interviewerTurnOf(output, questions));
+  // Played as it comes by the app that asks for it, which has said its own
+  // word at the answer's end.
+  const acknowledged = live && body.spoken === true;
+  const spoken = acknowledged && cfg.voiceKey ? spokenBy(db, cfg, cfg.voiceKey, account.id) : null;
+  const task = acknowledged ? LIVE_ACKNOWLEDGED : live ? LIVE : WRITTEN;
+  let next: InterviewerTurn | Response;
+  try {
+    next = await counted(db, cfg, account.id, task, messagesOf(setup, turns), (output) => interviewerTurnOf(output, questions), spoken ? (json) => spoken.written(json) : undefined);
+  } catch (e) {
+    await spoken?.abandon();
+    throw e;
+  }
   if (next instanceof Response) return next;
   // The opening has nothing to judge, and a live interview is judged apart
   // (coach); past the answers' limit the interview ends here, whatever the
@@ -245,7 +259,38 @@ async function turn(request: Request, db: Db, cfg: InterviewConfig): Promise<Res
   const limit = cfg.dailyTurns ?? DAILY_TURNS;
   const used = (await db.first<{ turns: number }>("SELECT turns FROM interview_usage WHERE account_id = ? AND day = ?", [account.id, day]))?.turns ?? limit;
   const res: TurnResponse = { turn: next, questions, remainingToday: Math.max(0, limit - used) };
-  return json(200, res);
+  if (!spoken) return json(200, res);
+  return new Response(spoken.answer(res), { status: 200, headers: { "content-type": SPOKEN_TYPE, "cache-control": "no-store" } });
+}
+
+// The voice for a turn said as it is written, its characters in the day's.
+const spokenBy = (db: Db, cfg: InterviewConfig, apiKey: string, accountId: string) =>
+  new SpokenTurn({
+    speak: (words) => speakAsMade(words, { apiKey, voiceId: cfg.voiceId, fetch: cfg.voiceFetch }),
+    take: (characters) => takeVoice(db, cfg, accountId, characters),
+    giveBack: (characters) => giveBackVoice(db, cfg, accountId, characters),
+    onTimes: (t) => console.log(`interview: spoken turn, ms to the first sentence ${t.firstPiece}, the turn ${t.turn}, the first sound ${t.firstSound}`),
+  });
+
+// The day's characters, counted before they are spoken (false: over the
+// limit) and given back if that fails, as a turn is.
+async function takeVoice(db: Db, cfg: InterviewConfig, accountId: string, characters: number): Promise<boolean> {
+  const limit = cfg.dailyVoiceChars ?? DAILY_VOICE_CHARS;
+  if (characters > limit) return false;
+  const taken = await db.run(
+    `INSERT INTO interview_voice_usage (account_id, day, characters) VALUES (?, ?, ?)
+     ON CONFLICT (account_id, day) DO UPDATE SET characters = interview_voice_usage.characters + excluded.characters
+     WHERE interview_voice_usage.characters + excluded.characters <= ?`,
+    [accountId, today(cfg.now?.() ?? new Date()), characters, limit]
+  );
+  return taken.changes > 0;
+}
+async function giveBackVoice(db: Db, cfg: InterviewConfig, accountId: string, characters: number): Promise<void> {
+  await db.run("UPDATE interview_voice_usage SET characters = MAX(characters - ?, 0) WHERE account_id = ? AND day = ?", [
+    characters,
+    accountId,
+    today(cfg.now?.() ?? new Date()),
+  ]);
 }
 
 // The coach on a live interview: the last answer's feedback, or the verdict
@@ -275,25 +320,12 @@ async function voice(request: Request, db: Db, cfg: InterviewConfig): Promise<Re
   const accountOf = await pilotOf(request, db, cfg);
   const words = text((await readJson(request)).text, "text", MAX_SPOKEN, true);
   const account = await accountOf();
-  const day = today(cfg.now?.() ?? new Date());
-  const limit = cfg.dailyVoiceChars ?? DAILY_VOICE_CHARS;
-  // Counted before it is spoken and given back if that fails, as a turn is.
-  const counted =
-    words.length <= limit &&
-    (
-      await db.run(
-        `INSERT INTO interview_voice_usage (account_id, day, characters) VALUES (?, ?, ?)
-         ON CONFLICT (account_id, day) DO UPDATE SET characters = interview_voice_usage.characters + excluded.characters
-         WHERE interview_voice_usage.characters + excluded.characters <= ?`,
-        [account.id, day, words.length, limit]
-      )
-    ).changes > 0;
-  if (!counted) return failure(429, "voice_limit", "That's all the voice for today. The interview goes on in writing.");
+  if (!(await takeVoice(db, cfg, account.id, words.length))) return failure(429, "voice_limit", "That's all the voice for today. The interview goes on in writing.");
   try {
     const audio = await speak(words, { apiKey: cfg.voiceKey, voiceId: cfg.voiceId, fetch: cfg.voiceFetch });
     return new Response(audio, { status: 200, headers: { "content-type": "audio/mpeg", "cache-control": "no-store" } });
   } catch (e) {
-    await db.run("UPDATE interview_voice_usage SET characters = characters - ? WHERE account_id = ? AND day = ?", [words.length, account.id, day]);
+    await giveBackVoice(db, cfg, account.id, words.length);
     throw e;
   }
 }
