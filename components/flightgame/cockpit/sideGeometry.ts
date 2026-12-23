@@ -162,3 +162,5 @@ export function hardware() {
   }
   return { append, decal, at, loft, block, disc, spindle, axle, geometry, rounded };
 }
+
+export type Hardware = ReturnType<typeof hardware>;

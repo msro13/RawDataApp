@@ -27,7 +27,7 @@ export function stationLook(view: Station, frame?: FlightFrame): Look {
 export const NAV_SHARE = 0.8;
 const FOCAL_PER_HEIGHT = 1.12;
 
-type FlightInsets = { top: number; bottom: number; left: number; right: number; controlsTop: number };
+export type FlightInsets = { top: number; bottom: number; left: number; right: number; controlsTop: number };
 
 // Insets are in screen points. On narrow screens the PFD sits above the
 // thumb controls. The ND remains just to the left, reachable by panning.

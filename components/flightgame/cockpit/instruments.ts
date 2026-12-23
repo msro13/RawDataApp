@@ -10,9 +10,19 @@ export type Readings = {
   pose: OutsidePose;
   altFt: number;
   vsFpm: number;
+  stbyKt?: number; // the standby probes' speed, for the ISIS
   fcu: FcuView;
   nd: Pick<NdData, "gsKt" | "tasKt" | "dmeNm" | "to">;
   panel: Pick<PanelData, "n1Pct" | "gearPos" | "conf">;
+  // The A320 deck's: its AUTO BRK lights, the flap surfaces and warnings on
+  // the E/WD, the spoilers armed, and the glareshield's attention getters.
+  a320?: Pick<PanelData, "autobrake" | "decel" | "slatIdx" | "flapIdx" | "confMoving" | "gearNotDown" | "overspeed" | "ecam"> & {
+    armed: boolean;
+    warn: boolean;
+    caut: boolean;
+    fd: readonly [boolean, boolean];
+    ls: boolean;
+  };
   thrust: number;
   stick?: { side: 1 | 2; roll: number; pitch: number };
   flaps: number;
@@ -22,10 +32,10 @@ export type Readings = {
   vertical: string;
 };
 
-export type Gauges = Omit<Readings, "pose" | "altFt" | "vsFpm">;
+export type Gauges = Omit<Readings, "pose" | "altFt" | "vsFpm" | "stbyKt">;
 
 type Pen = CanvasRenderingContext2D;
-const white = "#e9f8ff", green = "#47ff9a", cyan = "#45ddff", amber = "#ffb556", yellow = "#ffe652";
+const white = "#e9f8ff", green = "#47ff9a", cyan = "#45ddff", yellow = "#ffe652";
 const rad = Math.PI / 180;
 const heading = (v: number) => ((Math.round(v) % 360 + 360) % 360).toString().padStart(3, "0");
 
@@ -143,68 +153,4 @@ export function engines(c: Pen, { panel }: Readings) {
   c.fillRect(14, 271, 484, 2);
   label(c, "FLAPS   " + panel.conf, 256, 326, 29, green);
   label(c, "L/G   " + (panel.gearPos >= 0.99 ? "DOWN" : panel.gearPos <= 0.01 ? "UP" : "TRANSIT"), 256, 388, 29, green);
-}
-
-export function guidance(c: Pen, { fcu }: Readings) {
-  c.fillStyle = "#52677b";
-  c.fillRect(0, 0, 1024, 192);
-  const fields = [fcu.spd.text, fcu.hdg.text, fcu.alt.text, fcu.vs.text];
-  [fcu.spd.mach ? "MACH" : "SPD", fcu.trkFpa ? "TRK" : "HDG", "ALT", fcu.trkFpa ? "FPA" : "V/S"].forEach((name, i) => {
-    const x = i * 256 + 128;
-    c.fillStyle = "#111921";
-    c.fillRect(x - 99, 8, 198, 84);
-    label(c, name, x, 26, 19, amber);
-    label(c, fields[i], x, 65, 44, amber);
-  });
-}
-
-export function selectors(c: Pen) {
-  c.fillStyle = "#52677b";
-  c.fillRect(0, 0, 1024, 192);
-  ["CSTR", "WPT", "VOR.D", "NDB", "ARPT", "FD", "LS"].forEach((name, i) => {
-    const x = 89 + i * 141;
-    c.fillStyle = "#131a24";
-    c.fillRect(x - 59, 7, 118, 49);
-    label(c, name, x, 32, 29);
-  });
-  for (const [i, name] of ["BARO", "MODE", "RANGE"].entries()) {
-    const x = 512 + (i - 1) * 317;
-    label(c, name, x, 78, 24);
-    for (let a = -70; a <= 70; a += 20) {
-      c.fillRect(x + 95 * Math.sin(a * rad), 167 - 66 * Math.cos(a * rad), 6, 8);
-    }
-  }
-}
-
-export function annunciators(c: Pen) {
-  for (const [i, name] of ["MASTER WARN", "MASTER CAUT"].entries()) {
-    c.fillStyle = "#202833";
-    c.fillRect(25, 16 + i * 250, 462, 230);
-    label(c, name, 256, 130 + i * 250, 60, i ? "#e4ac63" : "#df706c");
-  }
-}
-
-export function keyPanel(c: Pen, d: Readings) {
-  c.fillStyle = "#435568";
-  c.fillRect(0, 0, 512, 512);
-  c.fillStyle = "#050b11";
-  c.fillRect(66, 12, 380, 221);
-  label(c, "PROG", 256, 44, 28);
-  label(c, "TO", 124, 92, 23);
-  label(c, "DIST", 362, 92, 23);
-  label(c, d.nd.to?.id ?? "DME", 142, 128, 30, green);
-  label(c, (d.nd.to?.distNm ?? d.nd.dmeNm).toFixed(1), 359, 128, 30, green);
-  label(c, "HDG  " + heading(d.pose.headingDeg), 256, 191, 30, cyan);
-  for (const x of [14, 454]) for (let i = 0; i < 6; i++) {
-    c.fillStyle = "#19222d";
-    c.fillRect(x, 21 + i * 36, 44, 25);
-  }
-  const keys = "123ABCDE456FGHIJ789KLMNO.0±PQRST←↑↓UVWXY";
-  for (let i = 0; i < keys.length; i++) {
-    const x = 32 + (i % 8) * 61 + (i % 8 >= 3 ? 17 : 0);
-    const y = 269 + 53 * Math.floor(i / 8);
-    c.fillStyle = "#141e29";
-    c.fillRect(x - 23, y - 22, 46, 44);
-    label(c, keys[i], x, y, 25);
-  }
 }

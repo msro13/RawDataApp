@@ -132,7 +132,7 @@ export default function SettingsScreen() {
         />
       </Card>
 
-      <SectionLabel>Replay credits</SectionLabel>
+      <SectionLabel>3D model credits</SectionLabel>
       <Card>
         <Row
           first
@@ -146,6 +146,12 @@ export default function SettingsScreen() {
           title="Delta A350-900"
           detail="Model by Outpiston, textures by Dave Love SketchFab. Adapted for replay."
           onPress={() => void Linking.openURL("https://sketchfab.com/3d-models/delta-airlines-airbus-a350-900-b108d460122f4113960e000fc6f2ad44")}
+        />
+        <Row
+          icon="flight"
+          title="A320 cockpit"
+          detail="A320 Part Cockpit by CloudHub. Its panels fitted with instruments, displays and controls for the 3D cockpit."
+          onPress={() => void Linking.openURL("https://sketchfab.com/3d-models/a320-part-cockpit-a31a149df8f344ca9a688dbc07b9f4df")}
         />
         <Row icon="copyright" title="CC BY 4.0" onPress={() => void Linking.openURL("https://creativecommons.org/licenses/by/4.0/")} />
       </Card>

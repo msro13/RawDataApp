@@ -44,7 +44,7 @@ function Configuration({ gauges }: { gauges: Gauges }) {
   );
 }
 
-const Pair = memo(function Pair({ data: d, live, right, flight, gauges }: {
+export const Pair = memo(function Pair({ data: d, live, right, flight, gauges }: {
   data: GlassData;
   live: ReturnType<typeof useSharedValue<PfdLive>>;
   right: boolean;
