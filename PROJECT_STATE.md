@@ -59,7 +59,7 @@ Agents alternate on this repo. Branches are `claude/*` (Claude Code) and `codex/
 | #192 | 23 Dec | `claude/project-thread-cquwsz` | **The engines and the wind are one loop**, the user's cockpit recording (`engine.wav`, `scripts/sound/engine.py`); the synthesised wind is gone. Not yet heard on a device. |
 | #186 | 23 Dec | `claude/project-thread-2pbe4y` | **Home on deep black with small colour blooms** that move with the sheet and the scroll (`components/home/Blooms.tsx`, `bloomField.ts`), and a tidier menu. |
 | #194 | 23 Dec | `claude/project-thread-8m0veg` | **A new app icon, the user's picture**: an airliner head on over a runway in glass (`scripts/icon/build.py`; `ios.icon` is now `assets/images/icon.png`). The splash still animates the icon before it. |
-| #PRNUM | 23 Dec | `claude/project-thread-brc1lz` | **Two more liveries, from the user's pictures**: Vueling on the A320 and Iberia's older colours (EC-MLD) on the A350, chosen on Home beside Lufthansa and Delta. A replay saved to an account keeps its livery only once the API Worker is deployed with this change (`server/ranking/replays.ts`); until then it shows the aircraft's first livery. Not yet seen on an iPhone. |
+| #198 | 23 Dec | `claude/project-thread-brc1lz` | **Two more liveries, from the user's pictures**: Vueling on the A320 and Iberia's older colours (EC-MLD) on the A350, chosen on Home beside Lufthansa and Delta. A replay saved to an account keeps its livery only once the API Worker is deployed with this change (`server/ranking/replays.ts`); until then it shows the aircraft's first livery. Not yet seen on an iPhone. |
 
 ### What #169 changed
 
