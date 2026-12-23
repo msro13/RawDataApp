@@ -59,7 +59,7 @@ Agents alternate on this repo. Branches are `claude/*` (Claude Code) and `codex/
 | #192 | 23 Dec | `claude/project-thread-cquwsz` | **The engines and the wind are one loop**, the user's cockpit recording (`engine.wav`, `scripts/sound/engine.py`); the synthesised wind is gone. Not yet heard on a device. |
 | #186 | 23 Dec | `claude/project-thread-2pbe4y` | **Home on deep black with small colour blooms** that move with the sheet and the scroll (`components/home/Blooms.tsx`, `bloomField.ts`), and a tidier menu. |
 | #194 | 23 Dec | `claude/project-thread-8m0veg` | **A new app icon, the user's picture**: an airliner head on over a runway in glass (`scripts/icon/build.py`; `ios.icon` is now `assets/images/icon.png`). The splash still animates the icon before it. |
-| (this PR) | 23 Dec | `claude/project-thread-2m5wwv` | **Shared links open the app** (the user): iOS universal links for `/duel`, `/replays` and crew invitations; the link shows the sender's full report and replay (`app/duel.tsx`, `components/community/sharedLanding.ts`, D1's `shared_landings`). Release steps, in order, in `docs/community.md`. **The next iOS build needs the App ID's Associated Domains capability and a new provisioning profile.** |
+| #197 | 23 Dec | `claude/project-thread-2m5wwv` | **Shared links open the app** (the user): iOS universal links for `/duel`, `/replays` and crew invitations; the link shows the sender's full report and replay (`app/duel.tsx`, `components/community/sharedLanding.ts`, D1's `shared_landings`). Release steps, in order, in `docs/community.md`. **The next iOS build needs the App ID's Associated Domains capability and a new provisioning profile.** |
 
 ### What #169 changed
 
