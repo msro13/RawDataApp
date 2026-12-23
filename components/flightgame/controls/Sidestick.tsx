@@ -1,7 +1,7 @@
 import React, { useCallback, useMemo } from "react";
 import { Image, Platform, Pressable, StyleSheet, View, type ViewStyle } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
-import Animated, { useAnimatedStyle, useSharedValue } from "react-native-reanimated";
+import Animated, { useAnimatedStyle, useSharedValue, type SharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 
 import { PULL_TARGET } from "../landing/lesson";
@@ -36,6 +36,9 @@ type Props = {
   // corner, out of the stick's touch area so a tap on it never moves the
   // stick.
   onTakeover?: () => void;
+  // A computer's joystick (useJoystick.ts): the drawn stick follows it while
+  // no thumb is on it.
+  joystick?: SharedValue<SidestickValue>;
 };
 
 // The takeover pushbutton: its size and its inset from the panel's corner.
@@ -66,7 +69,7 @@ function follow(origin: number, at: number, travel: number): number {
   return Math.max(at - travel, Math.min(at + travel, origin));
 }
 
-function Sidestick({ highlight, size, zoneWidth, zoneHeight, onChange, knobMax = 88, panel = false, travelScale = 1, onTakeover, tactile = false }: Props) {
+function Sidestick({ highlight, size, zoneWidth, zoneHeight, onChange, knobMax = 88, panel = false, travelScale = 1, onTakeover, tactile = false, joystick }: Props) {
   // The stick moves on the UI thread, so the knob follows the thumb even
   // while the JS thread runs the simulation and draws the displays; the
   // model gets each new deflection. Released, it springs back to neutral.
@@ -123,9 +126,11 @@ function Sidestick({ highlight, size, zoneWidth, zoneHeight, onChange, knobMax =
     panel ? Math.max(0, (zone ?? size) / 2 - knobSize * half - EDGE) : size * 0.4;
   const offX = reach(zoneWidth, KNOB_HALF_W);
   const offY = reach(zoneHeight, KNOB_HALF_H);
-  const knobStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: x.get() * offX }, { translateY: y.get() * offY }],
-  }));
+  const knobStyle = useAnimatedStyle(() => {
+    const held = x.get() !== 0 || y.get() !== 0;
+    const joy = held ? undefined : joystick?.get();
+    return { transform: [{ translateX: (joy ? joy.x : x.get()) * offX }, { translateY: (joy ? joy.y : y.get()) * offY }] };
+  });
 
   const stick = (
     <GestureDetector gesture={pan}>

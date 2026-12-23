@@ -13,7 +13,7 @@
 import React, { useCallback, useMemo } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
-import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
+import Animated, { useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 
 import { detent, knobTick } from "../haptics";
@@ -26,6 +26,7 @@ type Props = {
   width: number;
   height: number; // the caption and the track
   onChange: (v: number) => void;
+  joystick?: SharedValue<number>; // a computer's joystick: the knob follows it, let go
 };
 
 const KNOB_W = 18;
@@ -40,7 +41,7 @@ function deflection(x: number, w: number): number {
   return Math.max(-1, Math.min(1, (x - w / 2) / half));
 }
 
-export default function RudderSlider({ width, height, onChange, tactile = false }: Props) {
+export default function RudderSlider({ width, height, onChange, tactile = false, joystick }: Props) {
   const trackW = Math.max(60, width - 2 * SIDE);
   const v = useSharedValue(0);
   const emit = useCallback((d: number) => onChange(d), [onChange]);
@@ -73,7 +74,7 @@ export default function RudderSlider({ width, height, onChange, tactile = false 
   );
 
   const reach = (trackW - KNOB_W) / 2;
-  const knob = useAnimatedStyle(() => ({ transform: [{ translateX: v.get() * reach }] }));
+  const knob = useAnimatedStyle(() => ({ transform: [{ translateX: (v.get() || (joystick?.get() ?? 0)) * reach }] }));
   const captionH = Math.max(0, height - TRACK_H - 6);
 
   return (

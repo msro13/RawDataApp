@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Image, StyleSheet, Text, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
-import Animated, { useAnimatedStyle, useSharedValue, type SharedValue } from "react-native-reanimated";
+import Animated, { useAnimatedReaction, useAnimatedStyle, useSharedValue, type SharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 
 import { MOVING } from "@/components/flightgame/pfd/live";
@@ -21,6 +21,8 @@ type Props = {
   initial?: number;
   detentNotice?: boolean;
   reverseAvailable?: SharedValue<boolean>;
+  // A computer's joystick (useJoystick.ts): where it has just put the lever.
+  joystick?: SharedValue<{ t: number }>;
   stretch?: boolean; // fill the height: a longer travel than the poster's
 };
 
@@ -89,6 +91,7 @@ function toModel(pos: number): number {
 }
 
 function fromModel(t: number): number {
+  "worklet";
   if (t >= 0) return Math.min(1, t);
   const m = Math.min(1, -t);
   return m <= MODEL_REV_IDLE
@@ -111,7 +114,7 @@ function posAt(y: number): number {
 // A click into each detent, heavier at the IDLE stop and at TOGA.
 const click = (stop: boolean) => detent(stop);
 
-function ThrustLever({ highlight, width, height, leverCl, leverMct, onChange, initial = 0, stretch = false, detentNotice = false, reverseAvailable }: Props) {
+function ThrustLever({ highlight, width, height, leverCl, leverMct, onChange, initial = 0, stretch = false, detentNotice = false, reverseAvailable, joystick }: Props) {
   // The lever moves on the UI thread, so it follows the finger even while
   // the JS thread draws the displays; the model gets each new position.
   const pos = useSharedValue(fromModel(initial));
@@ -170,6 +173,14 @@ function ThrustLever({ highlight, width, height, leverCl, leverMct, onChange, in
         scheduleOnRN(emit, toModel(next));
       });
   }, [leverCl, leverMct, sy, emit, pos, startPos, side, detentNotice, entered, reverseAvailable]);
+
+  // Not its first reading: the lever starts from `initial`.
+  useAnimatedReaction(
+    () => joystick?.get() ?? null,
+    (now, before) => {
+      if (now && before && now !== before) pos.set(fromModel(now.t));
+    }
+  );
 
   const leverStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: (gripAt(pos.get()) - DRAWN_Y) * sy }],
