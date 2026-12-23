@@ -11,7 +11,7 @@ import {
   type ViewStyle,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
 import Animated, {
   SlideInLeft,
   SlideInRight,
@@ -77,7 +77,7 @@ import GameNavDisplay, {
   type NdMode,
 } from "@/components/flightgame/nd/GameNavDisplay";
 import { ndRoute, toWaypoint, type NdRoute } from "@/components/flightgame/nd/route";
-import { useGameAircraft } from "@/components/aircraft/store";
+import { useGameAircraft, useGameLivery } from "@/components/aircraft/store";
 import { flightFrame } from "./cockpit/a350Layout";
 import CockpitLoading from "./cockpit/CockpitLoading";
 import CockpitView from "./cockpit/CockpitView";
@@ -115,6 +115,7 @@ import { countInvite } from "@/components/community/countInvite";
 import GetApp from "@/components/community/GetApp";
 import { Comparison, ShareResult } from "@/components/community/Match";
 import { decodeInvite, encodeInvite, gameFor, invitation, resultOf, type Invite, type Round } from "@/components/community/invite";
+import type { LandingFacts, SharedLanding } from "@/components/community/sharedLanding";
 import { EventResult } from "@/components/community/EventResult";
 import { weeklyEvent, type Attempt } from "@/sim/game/events";
 import { landingGameOf } from "@/components/flightgame/landing/games";
@@ -552,7 +553,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   // the game opened).
   const scenario = round?.scenario;
   const [game] = useState(() => scenario ? gameFor(scenario) : landingGameOf(mode, level));
-  const [shared, setShared] = useState<Invite | undefined>();
+  const [shared, setShared] = useState<{ invite: Invite; facts: LandingFacts } | undefined>();
   const [previous, setPrevious] = useState<Attempt[]>([]);
   const [attemptNumber, setAttempt] = useState(0);
   const [matchReason, setMatchReason] = useState<string | null>(null);
@@ -957,7 +958,9 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   // flight goes on, the thrust lever and the stick laid over it. The A350
   // opens on it; the A320, whose deck is the user's own model (23 Dec
   // 2026), on its 2D panel, the 3D button beside it.
-  const a350 = useGameAircraft() === "A350";
+  const aircraft = useGameAircraft();
+  const livery = useGameLivery();
+  const a350 = aircraft === "A350";
   const [looking, setLooking] = useState(a350);
   // Until the deck is drawn its loading screen covers it, and the flight
   // waits: the countdown, the simulation and its sounds (23 Dec 2026, the
@@ -965,7 +968,10 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   const [replaying, setReplaying] = useState(false);
   const [deckUp, setDeckUp] = useState(false);
   const deckLoading = looking && !replaying && !deckUp;
-  const paused = confirming || deckLoading;
+  // A shared link opened during a flight (23 Dec 2026): its page over the
+  // game, which waits.
+  const covered = !useIsFocused();
+  const paused = confirming || deckLoading || covered;
   // A new control view starts from the actual lever positions, without
   // generating a tactile event or resetting the aircraft.
   const [leverSync, setLeverSync] = useState(() => ({
@@ -1015,12 +1021,12 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   const attentionRef = useRef<FwcSounds>(NO_ATTENTION);
   const attempt = flow.attempt;
   useEffect(() => {
-    if (count === null || deckLoading) return;
+    if (count === null || deckLoading || covered) return;
     beep(count === 0);
     detent(count === 0);
     const t = setTimeout(() => send({ type: "count" }), count === 0 ? GO_MS : COUNT_MS);
     return () => clearTimeout(t);
-  }, [count, attempt, beep, send, deckLoading]);
+  }, [count, attempt, beep, send, deckLoading, covered]);
 
   const [hud, setHud] = useState<Hud>(
     () => hudOf(first, noseHeading(first) * R2D, 0, { n: first.windN, e: first.windE }, route, { af: autoflight.af }, autoflight.ctx, null, null, 0).hud
@@ -1275,7 +1281,8 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
               const config = scenario ?? (game ? { day: game.day, seed: initialSeed.current } :
                 { approach: start, ceiling: ceilingFt, seed: initialSeed.current, ...customConditions(conditions) });
               const candidate = invitation(config, resultOf(rep.score, check.g, rec.touchdown));
-              setShared(decodeInvite(encodeInvite(candidate)) ?? undefined);
+              const invite = decodeInvite(encodeInvite(candidate));
+              setShared(invite ? { invite, facts: { touchdown: rec.touchdown, peakG: rec.peakG, spoilersOut: rec.spoilersOut } } : undefined);
             }
           }
           const before = landingHistoryStore.get() ?? [];
@@ -1570,7 +1577,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
     weatherRef.current = newWeather(scenario?.seed);
     initialSeed.current = weatherRef.current.rng;
     if (event?.index === 3) {
-      setPrevious(runs => shared ? [...runs.slice(-1), { score: shared.target.score, centre: shared.target.centre, stable: false }] : []);
+      setPrevious(runs => shared ? [...runs.slice(-1), { score: shared.invite.target.score, centre: shared.invite.target.centre, stable: false }] : []);
     }
     setAttempt(n => n + 1);
     setMatchReason(null);
@@ -1621,7 +1628,11 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
     else router.replace(round ? "/" : "/home");
   }, [router, keepLanding, keepApproach, round]);
   const onToggleSound = useCallback(() => setMuted((m) => !m), []);
-  const result = debrief && debrief.outcome !== "landed" ? undefined : shared;
+  const result = debrief && debrief.outcome !== "landed" ? undefined : shared?.invite;
+  // What its link shows: the report and the replay (community/sharedLanding.ts).
+  const sharedLanding = useMemo((): SharedLanding | undefined => result && shared && replay
+    ? { flight: encodeInvite(result), track: replay, weather: windshieldWeather, aircraft, livery, facts: shared.facts } : undefined,
+    [result, shared, replay, windshieldWeather, aircraft, livery]);
   // A colleague's link flown to its end, whatever the end (a crew's
   // challenge and a device handed over are not links).
   const flown = round?.invite && !round.board && !round.passed && (report || debrief) ? round.invite : null;
@@ -1629,7 +1640,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   const extra = (report || debrief) && <>
     {round?.invite && <Comparison target={round.invite.target} current={result?.target} why={matchReason} from={round.from} />}
     {round?.board && <EventResult previous={previous} key={attemptNumber} round={round} result={result?.target} stable={debriefShown?.stable === true} why={matchReason} />}
-    {result && (debrief || round?.invite) && <ShareResult invite={result} replyTo={round?.invite} />}
+    {result && (debrief || round?.invite) && <ShareResult invite={result} replyTo={round?.invite} landing={sharedLanding} />}
     {round?.invite && !round.passed && <GetApp />}
     {game?.level?.id === "base-1" && report && !report.report.crashed &&
       <TextLink strong tint={INK.sky} title="Fly the unassisted Challenge"
@@ -2746,7 +2757,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
             contest={!!round}
             extra={extra}
             // A match's result goes back by its own button, under the scores.
-            share={result && !round?.invite && <ShareResult invite={result} icon={TOP_BUTTON} />}
+            share={result && !round?.invite && <ShareResult invite={result} landing={sharedLanding} icon={TOP_BUTTON} />}
             insets={insets}
             track={replay}
             ghost={!round && game.kind === "challenge" ? ghost : null}
@@ -2782,7 +2793,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
           />
         )}
         {!landing && debriefShown && <DebriefOverlay extra={extra} debrief={debriefShown} onReplay={replay ? onReplay : undefined} onAgain={onReset} onExit={onClose} />}
-        {replaying && replay && <ReplayOverlay ghost={ghost} invite={result} replyTo={round?.invite} score={report?.report.score ?? debriefShown?.landing?.score} track={replay} weather={windshieldWeather} insets={insets} onClose={onReplayDone} />}
+        {replaying && replay && <ReplayOverlay ghost={ghost} invite={result} replyTo={round?.invite} landing={sharedLanding} score={report?.report.score ?? debriefShown?.landing?.score} track={replay} weather={windshieldWeather} insets={insets} onClose={onReplayDone} />}
       </View>
     </View>
   );

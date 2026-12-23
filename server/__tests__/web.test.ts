@@ -33,6 +33,11 @@ describe("a shared link's card", () => {
     assert.equal(r.headers.get("x-kept"), "1");
     assert.equal(r.headers.get("etag"), null); // the file's, not this page's
   });
+  it("says when it opens the report and the replay", async () => {
+    const html = await (await site().get("/duel?flight=" + flight + "&from=Marco&landing=" + "a".repeat(32) + "&view=replay")).text();
+    assert.ok(html.includes("<title>Marco: 98/100 · 1.40 g. Watch the replay.</title>"));
+    assert.ok(html.includes("See the landing’s report and replay"));
+  });
   it("never shows a name the app would not allow", async () => {
     const html = await (await site().get("/duel?flight=" + flight + "&from=" + encodeURIComponent('"><script>alert(1)</script>'))).text();
     assert.ok(!html.includes("<script"));
@@ -54,5 +59,18 @@ describe("a shared link's card", () => {
     const s = site();
     await s.get("/duel?flight=" + flight, { headers: { "if-none-match": '"abc"' } });
     assert.equal(s.asked[0].headers.get("if-none-match"), null);
+  });
+});
+
+describe("what Apple asks the site", () => {
+  it("names the app and the shared links it opens, as JSON", async () => {
+    const s = site();
+    const r = await s.get("/.well-known/apple-app-site-association");
+    assert.equal(r.status, 200);
+    assert.match(r.headers.get("content-type")!, /^application\/json/);
+    const [details] = ((await r.json()) as { applinks: { details: { appIDs: string[]; components: { "/": string }[] }[] } }).applinks.details;
+    assert.deepEqual(details.appIDs, ["P9325MZT5S.com.msro13.flighttrain"]);
+    assert.deepEqual(details.components.map((c) => c["/"]), ["/duel", "/replays", "/community"]);
+    assert.equal(s.asked.length, 0);
   });
 });

@@ -23,6 +23,7 @@ import { handleRanking } from "../ranking/handlers";
 import { handleCommunity } from "../ranking/community";
 import { handleDaily } from "../ranking/daily";
 import { handleInvites } from "../ranking/invites";
+import { handleLandings } from "../ranking/landings";
 
 export type Env = {
   DB: D1Like;
@@ -76,6 +77,7 @@ export default {
     };
     return (
       (await handleInvites(request, db)) ??
+      (await handleLandings(request, db)) ??
       (await handleCommunity(request, db, cfg)) ??
       (await handleRanking(request, db, cfg)) ??
       (await handleDaily(request, db, cfg)) ??

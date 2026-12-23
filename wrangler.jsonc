@@ -2,9 +2,9 @@
 // Workers Builds from this repository (production from `main` with
 // `npx wrangler deploy`, a Preview for every other branch with
 // `npx wrangler preview`, which needs the `previews` block). A static site:
-// Expo's web export in `dist`; only a shared challenge's page passes through
-// the Worker's own code (`server/web`: the link's card in WhatsApp). The API
-// is another Worker, `server/worker`.
+// Expo's web export in `dist`; only a shared challenge's page and what tells
+// Apple which links open the app pass through the Worker's own code
+// (`server/web`). The API is another Worker, `server/worker`.
 {
   "name": "rawdataapp",
   "main": "server/web/index.ts",
@@ -18,7 +18,7 @@
   "assets": {
     "directory": "dist",
     "binding": "ASSETS",
-    "run_worker_first": ["/duel"]
+    "run_worker_first": ["/duel", "/.well-known/apple-app-site-association"]
   },
   "previews": {}
 }
