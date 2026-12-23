@@ -55,6 +55,7 @@ Agents alternate on this repo. Branches are `claude/*` (Claude Code) and `codex/
 | #183 | 22 Dec | `claude/trusting-meitner-qucsys` | The live command interview, voice to voice, with the coaching at the end; the Worker's `/api/interview/coach`. |
 | #173 | 22 Dec | `claude/project-thread-n6q1mx` | The engine heard on a phone's speaker. |
 | #192 | open | `claude/project-thread-cquwsz` | **The engines and the wind are one loop**, the user's cockpit recording (`engine.wav`, `scripts/sound/engine.py`); the synthesised wind is gone. Not yet heard on a device. |
+| (this PR) | 23 Dec | `claude/project-thread-mmyj54` | **The landing report as a full page on black** (the user): the flare drawn over the runway, what cost points, the ranking as a row (`landing/ChallengeReport.tsx`, `RunwayPicture.tsx`, `runwayTrace.ts`; the plan's "Landing report" row). Not yet seen on an iPhone. |
 
 ### What #169 changed
 

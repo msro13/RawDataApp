@@ -1,6 +1,7 @@
 import React, { useRef, useState } from "react";
 import { Modal, Platform, ScrollView, StyleSheet, Text, View, type ModalProps } from "react-native";
 import { useRouter } from "expo-router";
+import GlassButton from "@/components/flightgame/landing/CloseButton";
 import { HOME, LIGHT } from "@/components/flightgame/theme";
 import { PillButton, RoundButton } from "@/components/ui/Ink";
 import Toggle from "@/components/ui/Toggle";
@@ -36,7 +37,9 @@ export function Comparison({ target, current, why, from }: { target: Result; cur
 // On every report and debrief whose landing qualifies (rankingCheck): an
 // invitation to beat it, or with `replyTo` the answer to one (21 Dec 2026,
 // the user: the invite loop; it was on a match's report only since #169).
-export function ShareResult({ invite, replyTo }: { invite: Invite; replyTo?: Invite }) {
+// `icon`: the round glass button at the landing report's top right (23 Dec
+// 2026), in the pill's place.
+export function ShareResult({ invite, replyTo, icon }: { invite: Invite; replyTo?: Invite; icon?: number }) {
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState("");
   const router = useRouter();
@@ -51,7 +54,8 @@ export function ShareResult({ invite, replyTo }: { invite: Invite; replyTo?: Inv
     router.push({ pathname: "/duel", params: { flight: encodeInvite(invite), pass: "1", ...(from ? { from } : {}) } });
   };
   return <>
-    <PillButton small dark title={title} onPress={() => setOpen(true)} style={s.open} />
+    {icon ? <GlassButton icon="share" size={icon} label={title} onPress={() => setOpen(true)} />
+      : <PillButton small dark title={title} onPress={() => setOpen(true)} style={s.open} />}
     <Modal visible={open} onRequestClose={close} {...SHEET}>
       <View style={IOS ? s.page : s.dim}>
         <ScrollView style={IOS ? s.fill : s.sheet} contentContainerStyle={s.content} bounces={false}>

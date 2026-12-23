@@ -1,8 +1,8 @@
 // What the report's celebration draws (15 Dec 2026, the user: a different
-// animation for each landing; celebration.ts says which): the halo and
-// the glints behind and round the figure, the screen's edges flashing for a
+// animation for each landing; celebration.ts says which): the
+// glints round the figure, the screen's edges flashing for a
 // hard landing or a crash, and the card's way in (useCardMotion). With
-// Reduce Motion on, only the halo shows, still; nothing moves.
+// Reduce Motion on, nothing moves.
 import React, { useEffect, useMemo } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, {
@@ -11,7 +11,6 @@ import Animated, {
   useReducedMotion,
   useSharedValue,
   withDelay,
-  withRepeat,
   withSequence,
   withSpring,
   withTiming,
@@ -22,40 +21,6 @@ import { gradient } from "@/components/ui/gradient";
 import { glintPieces, type Glint } from "@/components/ui/confetti";
 
 import type { Celebration } from "./celebration";
-
-// The halo: the sunset's light behind a Butter's figure on the Challenge's
-// card, white on a Career level's plain one (theme.ts: the sunset's light
-// on the Challenge only); a Smooth landing's fainter.
-const HALO = {
-  warm: { sunset: INK.sunlit, plain: INK.text, alpha: 0.42 },
-  soft: { sunset: INK.sky, plain: INK.text, alpha: 0.22 },
-} as const;
-
-export function Halo({ kind, sunset, size }: { kind: NonNullable<Celebration["halo"]>; sunset: boolean; size: number }) {
-  const reduced = useReducedMotion();
-  const h = HALO[kind];
-  const hex = sunset ? h.sunset : h.plain;
-  const grow = useSharedValue(reduced ? 1 : 0);
-  useEffect(() => {
-    if (reduced) return;
-    grow.value = withSequence(
-      withTiming(1, { duration: 520, easing: Easing.out(Easing.cubic) }),
-      withRepeat(withSequence(withTiming(0.86, { duration: 1300, easing: Easing.inOut(Easing.sin) }), withTiming(1, { duration: 1300, easing: Easing.inOut(Easing.sin) })), kind === "warm" ? 3 : 1, false),
-    );
-  }, [grow, reduced, kind]);
-  const style = useAnimatedStyle(() => ({ opacity: grow.value, transform: [{ scale: 0.55 + 0.45 * grow.value }] }));
-  return (
-    <Animated.View
-      pointerEvents="none"
-      style={[
-        styles.halo,
-        { width: size, height: size, marginLeft: -size / 2, marginTop: -size / 2 },
-        gradient(`radial-gradient(circle, ${alpha(hex, h.alpha)} 0%, ${alpha(hex, h.alpha * 0.4)} 38%, ${alpha(hex, 0)} 70%)`),
-        style,
-      ]}
-    />
-  );
-}
 
 function Sparkle({ glint, w, h }: { glint: Glint; w: number; h: number }) {
   const t = useSharedValue(0);
@@ -160,12 +125,6 @@ export function useCardMotion(motion: Celebration["motion"]) {
 }
 
 const styles = StyleSheet.create({
-  halo: {
-    position: "absolute",
-    left: "50%",
-    top: "50%",
-    borderRadius: 9999,
-  },
   glint: {
     position: "absolute",
     left: 0,

@@ -140,7 +140,6 @@ describe("the report's celebration, by the landing", () => {
     assert.equal(c.kind, "butter");
     assert.equal(c.crowd, "cheering_for_the_best");
     assert.equal(c.confetti, "burst");
-    assert.equal(c.halo, "warm");
     assert.ok(c.glints > 0);
     assert.equal(c.flash, null);
   });
@@ -165,7 +164,6 @@ describe("the report's celebration, by the landing", () => {
       const c = celebrationOf(landed({ ...l, celebrate: true }));
       assert.equal(c.confetti, null, c.kind);
       assert.equal(c.glints, 0, c.kind);
-      assert.equal(c.halo, null, c.kind);
       assert.notEqual(c.haptic, "success", c.kind);
     }
   });
