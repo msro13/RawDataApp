@@ -104,7 +104,7 @@ Both share `CockpitView`, `CockpitCanvas`, `Glass.tsx`, `look.ts` and the statio
 | `cockpit/a320Layout.ts` | The A350's stations moved to the A320's narrower deck, the lever travel, where the four display units are and what the glareshield hides of them. |
 | Tests | `components/__tests__/a320Cockpit.test.ts`, `cockpitDisplays.test.ts` (the floating pair, docking, the taps; both aircraft). |
 
-Illustrative only: the radios, the MCDU's page, the overhead, and the engine figures other than N1 (worked out from it). About 330,000 triangles in 33 draw calls (the A350's deck about 296,000). Not yet seen on an iPhone.
+Illustrative only: the radios, the MCDU's page, the overhead, and the engine figures other than N1 (worked out from it). About 335,000 triangles (the A350's deck about 296,000). Not yet seen on an iPhone.
 
 ### A350: `CockpitView` → `CockpitCanvas` (#168, Codex)
 
