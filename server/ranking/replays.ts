@@ -1,4 +1,4 @@
-import { GAME_AIRCRAFT, type GameAircraft } from "../../components/aircraft/choice";
+import { GAME_AIRCRAFT, isGameLivery, type GameAircraft } from "../../components/aircraft/choice";
 import { decodeInvite } from "../../components/community/invite";
 import { conditionsOf } from "../../components/flightgame/setup/conditions";
 import type { OutsideWeather } from "../../components/flightgame/outside/scene";
@@ -30,6 +30,7 @@ function recording(data: Record<string, unknown>, now: Date) {
     flight: decodeInvite(data.flight, now) ? data.flight : undefined,
     // The exterior it is drawn with; a recording without one is shown with the viewer's choice.
     aircraft: GAME_AIRCRAFT.includes(data.aircraft as GameAircraft) ? data.aircraft : undefined,
+    livery: isGameLivery(data.livery) ? data.livery : undefined,
     // The taxiing traffic's clock is not in every recording.
     track: {
       frames, crashed: track.crashed, sinkFpm: track.sinkFpm,

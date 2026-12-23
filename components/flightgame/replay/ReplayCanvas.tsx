@@ -4,7 +4,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useDOMImperativeHandle, type DOMProps } from "expo/dom";
 
-import type { GameAircraft } from "@/components/aircraft/choice";
+import type { GameLivery } from "@/components/aircraft/choice";
 import type { OutsideWeather } from "@/components/flightgame/outside/scene";
 import { Replay3D } from "@/components/flightgame/outside/three/Replay3D";
 import type { ReplayTrack } from "@/sim/game/replay";
@@ -29,7 +29,7 @@ export type ReplayHandle = { [K in keyof Commands]: (...args: unknown[]) => void
 
 type Props = {
   ref: React.Ref<ReplayHandle>;
-  aircraft: GameAircraft; // the exterior drawn (Home's choice); every one flies the A320's recording
+  livery: GameLivery; // the exterior drawn (Home's choice); every one flies the A320's recording
   track: ReplayTrack;
   ghost: ReplayTrack | null;
   weather: OutsideWeather;
@@ -41,7 +41,7 @@ type Props = {
   dom?: DOMProps;
 };
 
-export default function ReplayCanvas({ ref, aircraft, track, ghost, weather, result, onReady, onFailed, onProgress, onClip }: Props) {
+export default function ReplayCanvas({ ref, livery, track, ghost, weather, result, onReady, onFailed, onProgress, onClip }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [gestures] = useState(() => new ReplayGestures());
   const [recording, setRecording] = useState(false);
@@ -141,7 +141,7 @@ export default function ReplayCanvas({ ref, aircraft, track, ghost, weather, res
         }
       }
     };
-    Replay3D.create(c, track, weather, { aircraft, onLost: fail, forceWebGL: /[?&]gl=webgl\b/.test(location.search) }).then((v) => {
+    Replay3D.create(c, track, weather, { livery, onLost: fail, forceWebGL: /[?&]gl=webgl\b/.test(location.search) }).then((v) => {
       if (gone) return v.dispose();
       view = v;
       if (ghost) view.setGhost(ghost);
@@ -187,7 +187,7 @@ export default function ReplayCanvas({ ref, aircraft, track, ghost, weather, res
       window.removeEventListener("resize", size);
       view?.dispose();
     };
-  }, [aircraft, track, weather, ghost, result, onReady, onFailed, onClip, onProgress, gestures]);
+  }, [livery, track, weather, ghost, result, onReady, onFailed, onClip, onProgress, gestures]);
 
   return (
     <div

@@ -29,6 +29,8 @@ import {
 } from "../flightgame/outside/three/a321.data";
 
 import * as delta from "../flightgame/outside/three/a350.data";
+import * as iberia from "../flightgame/outside/three/liveries/iberia.data";
+import * as vueling from "../flightgame/outside/three/liveries/vueling.data";
 
 const { main, nose } = A320CEO_CFM56.landingGear!;
 const near = (a: number, b: number, by: number, what: string) => assert.ok(Math.abs(a - b) <= by, `${what}: ${a}, not ${b}`);
@@ -165,5 +167,21 @@ describe("Delta A350-900 replay exterior", () => {
 
   it("includes the livery and gear textures offline", () => {
     for (const map of [delta.PAINT, delta.TYRES]) assert.match(map, /^data:image\/jpeg;base64,\/9j\//);
+  });
+});
+
+describe("the other liveries", () => {
+  // A WebP's size, from its header (lossy, VP8).
+  const sizeOf = (url: string) => {
+    assert.match(url, /^data:image\/webp;base64,/);
+    const data = Buffer.from(url.split(",")[1], "base64");
+    assert.equal(data.toString("latin1", 8, 16), "WEBPVP8 ");
+    return [data.readUInt16LE(26) & 0x3fff, data.readUInt16LE(28) & 0x3fff];
+  };
+
+  it("are textures of the models' own size, offline", () => {
+    assert.deepEqual(sizeOf(vueling.BODY), [2048, 2048]);
+    assert.deepEqual(sizeOf(vueling.ENGINE), [1024, 1024]);
+    assert.deepEqual(sizeOf(iberia.PAINT), [2048, 2048]);
   });
 });

@@ -5,7 +5,7 @@
 // it can be played again, or from anywhere.
 import { CanvasTexture, Mesh, MeshBasicMaterial, PlaneGeometry, Sprite, SpriteMaterial, Vector3, type BufferGeometry } from "three";
 
-import { DEFAULT_GAME_AIRCRAFT, type GameAircraft } from "@/components/aircraft/choice";
+import { DEFAULT_GAME_LIVERY, LIVERY_INFO, type GameAircraft, type GameLivery } from "@/components/aircraft/choice";
 import { A320CEO_CFM56 } from "@/sim/aircraft/profiles/a320ceo-cfm56";
 import type { ReplayFrame, ReplayTrack } from "@/sim/game/replay";
 import { GAME_ILS } from "@/sim/world/runways";
@@ -13,9 +13,8 @@ import { GAME_ILS } from "@/sim/world/runways";
 import { frameAt, NO_LOOK, orbit, runwayShot, shotAt, startOf, touchdowns, zoomFov, type CameraMode, type Look } from "../../replay/shot";
 import type { OutsideWeather } from "../scene";
 import { fanSpin, planTriangles } from "./replayGeometry";
-import { createA320 } from "./a320";
-import { createA350 } from "./a350";
 import { toFrame } from "./camera";
+import { EXTERIORS, type Exterior } from "./liveries";
 import { LAYER } from "./shapes";
 import { skyFor } from "../sky";
 import { WIPERS } from "../rain";
@@ -24,9 +23,7 @@ import { sunDirection, Windshield3D, type Windshield3DOptions } from "./Windshie
 const D2R = Math.PI / 180;
 // Both visuals follow the same recorded A320 flight. Frame the longer body
 // and wider wings at their own scale, with smoke at the actual bogies.
-type Exterior = Awaited<ReturnType<typeof createA320>>;
 type Model = {
-  create: () => Promise<Exterior>;
   shadow: number;
   scale: number;
   middle: number;
@@ -34,8 +31,8 @@ type Model = {
 };
 const MAIN = A320CEO_CFM56.landingGear!.main;
 const MODELS: Record<GameAircraft, Model> = {
-  A320: { create: createA320, shadow: 46, scale: 0.92, middle: 2.58, halfTrack: MAIN.halfTrackM },
-  A350: { create: createA350, shadow: 76, scale: 1.55, middle: 3.37, halfTrack: 4.65 },
+  A320: { shadow: 46, scale: 0.92, middle: 2.58, halfTrack: MAIN.halfTrackM },
+  A350: { shadow: 76, scale: 1.55, middle: 3.37, halfTrack: 4.65 },
 };
 const PUFFS = 9; // a wheel pair
 const PUFF_STEP_M = 1.3;
@@ -81,9 +78,10 @@ function puffTexture(): CanvasTexture {
 type Puff = { sprite: Sprite; t: number; at: Vector3; spread: Vector3; size: number };
 
 export class Replay3D {
-  static async create(canvas: HTMLCanvasElement, track: ReplayTrack, weather: OutsideWeather, options: Windshield3DOptions & { aircraft?: GameAircraft } = {}): Promise<Replay3D> {
-    const model = MODELS[options.aircraft ?? DEFAULT_GAME_AIRCRAFT];
-    const [view, aircraft] = await Promise.all([Windshield3D.create(canvas, options), model.create()]);
+  static async create(canvas: HTMLCanvasElement, track: ReplayTrack, weather: OutsideWeather, options: Windshield3DOptions & { livery?: GameLivery } = {}): Promise<Replay3D> {
+    const livery = options.livery ?? DEFAULT_GAME_LIVERY;
+    const model = MODELS[LIVERY_INFO[livery].aircraft];
+    const [view, aircraft] = await Promise.all([Windshield3D.create(canvas, options), EXTERIORS[livery]()]);
     view.setWeather(weather);
     return new Replay3D(view, aircraft, model, track, weather);
   }

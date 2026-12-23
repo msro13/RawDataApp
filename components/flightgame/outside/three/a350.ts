@@ -1,14 +1,18 @@
 // The Delta A350-900 USDZ has separate landing gear but a single fixed
-// airframe, including the engines and wing surfaces.
+// airframe, including the engines and wing surfaces. Iberia's colours:
+// liveries/iberia.data.ts, by scripts/aircraft/liveries.py.
 import { DoubleSide, Group, Mesh, MeshLambertMaterial, SRGBColorSpace, TextureLoader } from "three";
 import type { ReplayFrame } from "@/sim/game/replay";
 import { unpack } from "./replayGeometry";
 import { BODY, DOORS, MAIN, NOSE, PAINT, TYRES } from "./a350.data";
+import * as iberia from "./liveries/iberia.data";
 import { standing } from "./shapes";
 
-export async function createA350() {
+const PAINTS = { delta: PAINT, iberia: iberia.PAINT };
+
+export async function createA350(livery: keyof typeof PAINTS = "delta") {
   const loader = new TextureLoader();
-  const [paint, tyres] = await Promise.all([loader.loadAsync(PAINT), loader.loadAsync(TYRES)]);
+  const [paint, tyres] = await Promise.all([loader.loadAsync(PAINTS[livery]), loader.loadAsync(TYRES)]);
   for (const map of [paint, tyres]) {
     map.colorSpace = SRGBColorSpace;
     map.anisotropy = 4;

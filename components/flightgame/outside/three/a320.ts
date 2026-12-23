@@ -1,8 +1,10 @@
 // Lufthansa A320 from a320_new.glb, packed by scripts/aircraft/bake-a320.py.
+// Vueling's colours: liveries/vueling.data.ts, by scripts/aircraft/liveries.py.
 // Points in the baked model are metres right, up and aft of the flight CG.
 import { DoubleSide, Group, Mesh, MeshLambertMaterial, SRGBColorSpace, TextureLoader, Vector3 } from "three";
 import type { ReplayFrame } from "@/sim/game/replay";
 import { maps, parts } from "./a320.data";
+import * as vueling from "./liveries/vueling.data";
 import { unpack, type PackedMesh } from "./replayGeometry";
 import { standing } from "./shapes";
 
@@ -24,7 +26,13 @@ function hinged(part: PackedMesh, material: MeshLambertMaterial, a: Vector3, b: 
   return { hinge, panel };
 }
 
-export async function createA320() {
+const PAINTS = {
+  lufthansa: maps,
+  vueling: { ...maps, body: vueling.BODY, engine: vueling.ENGINE },
+};
+
+export async function createA320(livery: keyof typeof PAINTS = "lufthansa") {
+  const maps = PAINTS[livery];
   const loader = new TextureLoader();
   const paint = async (url: string) => {
     const map = await loader.loadAsync(url);
