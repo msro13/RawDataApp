@@ -273,16 +273,16 @@ export const BLOOM = {
 } as const;
 
 // Home's sheet: black glass over the blooms (23 Dec 2026; over the airport
-// from 11 Dec 2026), their colour showing through all the way down, as at
-// full height the sheet is all there is to see. `tint` lies over the glass
+// from 11 Dec 2026), nearly black, a little of their colour showing through
+// all the way down, as at full height the sheet is all there is to see. `tint` lies over the glass
 // (Liquid Glass on iOS 26, a dark blur before and on the web); `solid` takes
 // its place with Reduce Transparency on; `edge` is its rim; `card` Home's
 // cards, which let a little of the colour through as it passes under them.
 export const HOME_SHEET = {
-  tint: "linear-gradient(180deg, rgba(0, 0, 0, 0.22) 0%, rgba(0, 0, 0, 0.36) 100%)",
+  tint: "linear-gradient(180deg, rgba(0, 0, 0, 0.46) 0%, rgba(0, 0, 0, 0.52) 100%)",
   solid: INK.bg,
   edge: "rgba(255, 255, 255, 0.2)",
-  card: "rgba(44, 44, 48, 0.6)",
+  card: "rgba(36, 36, 40, 0.6)",
   cardEdge: "rgba(255, 255, 255, 0.09)", // their hairline, which keeps them apart from the glass
 } as const;
 

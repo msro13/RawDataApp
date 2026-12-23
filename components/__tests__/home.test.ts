@@ -207,22 +207,23 @@ describe("Home's blooms", () => {
   });
 
   for (const [name, w, h] of pages) {
-    it(`come round only out of sight, and always light the page: ${name}`, () => {
+    it(`come round only out of sight, small on a page mostly black: ${name}`, () => {
       for (const lag of [0, 0.2 * h, h, -h]) {
         const before = BLOOMS.map((b) => placeBloom(b, -h, lag, w, h));
         for (let t = -h; t < 3000; t += 4) { // beyond Home's last card
-          let lit = 0;
+          let lit = 0; // of the page, each bloom's bright half
           BLOOMS.forEach((b, i) => {
             const p = placeBloom(b, t, lag, w, h);
             const half = (bloomSize(b, w, h) / 2) * p.scaleY;
             if (Math.abs(p.y - before[i].y) > h / 2) {
               for (const y of [p.y, before[i].y]) assert.ok(y + half <= 3 || y - half >= h - 3, `${b.hue} jumps in sight at ${t}`);
             }
-            if (p.y > -half / 2 && p.y < h + half / 2) lit++;
+            if (p.y > -half / 2 && p.y < h + half / 2) lit += (Math.PI * (bloomSize(b, w, h) / 4) ** 2 * p.scaleX * p.scaleY) / (w * h);
             assert.ok(p.opacity > 0 && p.opacity <= 1);
             before[i] = p;
           });
-          assert.ok(lit >= (w > h ? 1 : 2), `${lit} blooms at ${t}`);
+assert.ok(lit <= 0.35, `${lit} of the page lit at ${t}`);
+          if (lag === 0) assert.ok(lit <= 0.25, `${lit} of the page lit at rest, at ${t}`);
         }
       }
     });

@@ -26,16 +26,16 @@ export type BloomSpec = {
   alpha: number; // at rest
 };
 
-// As Home opens the blue stands behind the aircraft and the ember low on the
-// right, at the sheet's edge; the rose, the teal and the indigo come up
-// under the cards.
+// Small, with deep black between them (23 Dec 2026, the user: "mostly deep
+// black, small areas of colors"; more than twice as wide at first). As Home
+// opens the blue stands behind the aircraft, the ember and the rose at the
+// page's sides; the teal and the indigo come up under the cards.
 export const BLOOMS: readonly BloomSpec[] = [
-  { hue: "azure", x: 0.2, y: 0.12, size: 1.3, depth: 0.36, alpha: 0.6 },
-  { hue: "ember", x: 0.98, y: 0.36, size: 1.05, depth: 0.44, alpha: 0.5 },
-  { hue: "rose", x: 0.08, y: 0.66, size: 1.1, depth: 0.4, alpha: 0.42 },
-  { hue: "teal", x: 0.95, y: 0.96, size: 1.15, depth: 0.34, alpha: 0.4 },
-  { hue: "indigo", x: 0.25, y: 1.35, size: 1.25, depth: 0.45, alpha: 0.55 },
-  { hue: "azure", x: 0.8, y: 1.75, size: 1.2, depth: 0.4, alpha: 0.5 },
+  { hue: "azure", x: 0.24, y: 0.13, size: 0.54, depth: 0.36, alpha: 0.62 },
+  { hue: "ember", x: 0.99, y: 0.4, size: 0.44, depth: 0.44, alpha: 0.6 },
+  { hue: "rose", x: 0.02, y: 0.72, size: 0.42, depth: 0.4, alpha: 0.5 },
+  { hue: "teal", x: 0.98, y: 0.98, size: 0.44, depth: 0.36, alpha: 0.45 },
+  { hue: "indigo", x: 0.12, y: 1.24, size: 0.52, depth: 0.42, alpha: 0.6 },
 ];
 
 export type LightSpec = { x: number; y: number; size: number; depth: number; alpha: number; warm: boolean };

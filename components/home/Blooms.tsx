@@ -32,7 +32,7 @@ const bell = (rgb: string, shape = "circle") =>
 
 // What follows the finger, and settles about half a second after it.
 const FOLLOW = { duration: 900, dampingRatio: 1 } as const;
-const EDGE_H = 260; // the glow along the sheet's top
+const EDGE_H = 90; // the glow along the sheet's top
 
 type Motion = { travel: SharedValue<number>; lag: SharedValue<number>; w: number; h: number };
 
@@ -95,7 +95,7 @@ export default function Blooms({
   const edgeStyle = useAnimatedStyle(() => {
     const y = Math.max(0, pos.get());
     const up = Math.min(1, y / Math.max(1, opensAt));
-    return { opacity: up * (0.34 + 0.4 * energyOf(lag.get(), height)), transform: [{ translateY: y - EDGE_H / 2 }] };
+    return { opacity: up * (0.22 + 0.4 * energyOf(lag.get(), height)), transform: [{ translateY: y - EDGE_H / 2 }] };
   });
 
   const motion = { travel, lag, w: width, h: height };
@@ -115,5 +115,5 @@ export default function Blooms({
 const styles = StyleSheet.create({
   fill: { ...StyleSheet.absoluteFill, overflow: "hidden" },
   at: { position: "absolute" },
-  edge: { position: "absolute", top: 0, left: "-10%", right: "-10%", height: EDGE_H },
+  edge: { position: "absolute", top: 0, left: "18%", right: "18%", height: EDGE_H },
 });
