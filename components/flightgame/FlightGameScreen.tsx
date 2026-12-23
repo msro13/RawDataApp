@@ -35,6 +35,7 @@ import Sidestick, {
 import SpeedbrakeLever, { speedbrakeLeverHeight } from "@/components/flightgame/controls/SpeedbrakeLever";
 import { landscapeControlStore } from "@/components/flightgame/controls/landscapeControl";
 import { lockLandscape } from "@/components/flightgame/controls/orientationLock";
+import RudderKnob, { KNOB_PANEL_W } from "@/components/flightgame/controls/RudderKnob";
 import RudderSlider from "@/components/flightgame/controls/RudderSlider";
 import BrakePanel, { type BrakeReadings } from "@/components/flightgame/controls/BrakePanel";
 import ToeBrakes from "@/components/flightgame/controls/ToeBrakes";
@@ -82,6 +83,7 @@ import CockpitLoading from "./cockpit/CockpitLoading";
 import CockpitView from "./cockpit/CockpitView";
 import { DECK_WAIT_MS } from "./cockpit/deckReady";
 import { gaugesOf } from "./cockpit/feed";
+import { cockpitFoot, FOOT_GAP, KNOB_COL } from "./cockpit/foot";
 import OutsideView from "@/components/flightgame/outside/OutsideView";
 import { SHOULDER, sillDepth, sillFall, type Sill } from "@/components/flightgame/outside/sill";
 import SwipeHint, { Notice } from "@/components/flightgame/SwipeHint";
@@ -376,12 +378,8 @@ const PAD_PED_MIN = 0.36;
 const PAD_STRIP_SHARE = 0.065;
 const STICK_KNOB_TABLET = 140; // the stick's knob at most, pt
 const PAD = 4;
-// The live 3D cockpit's controls (styles.lookControls).
-const LOOK_GAP = 12;
-const LOOK_THRUST_W = 84;
-const LOOK_MIN_H = 150;
-const LOOK_MAX_H = 260;
-const LOOK_STICK_MAX_W = 210;
+// The live 3D cockpit's controls (styles.lookControls): cockpit/foot.ts.
+const LOOK_KNOB_GAP = 8; // the rudder knob over the levers, in landscape
 const BEZEL = 5; // margin round the ECAM strip
 // A slim bar over the windshield's sky holds the page dots and the game
 // buttons (sound, reset, close), so the instruments show only the
@@ -2035,15 +2033,12 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
     ) : null;
   // The controls at the 3D cockpit's foot: the thrust lever for the left
   // thumb, the stick (or the tilt control's buttons) for the right.
-  const lookH = Math.round(Math.max(LOOK_MIN_H, Math.min(LOOK_MAX_H, (layout.h - insets.top - insets.bottom) * (isLandscape ? 0.5 : 0.28))));
-  // A 152 pt touch zone preserves the stick's full 64 pt travel. Leave
-  // space for the instruments on landscape phones with wide safe insets.
-  const lookStickW = Math.round(Math.min(LOOK_STICK_MAX_W, W * 0.45, isLandscape ? Math.max(STICK_ZONE_MIN, W * 0.24) : W));
+  const foot = cockpitFoot(W, layout.h - insets.top - insets.bottom, isLandscape);
   const framing = useMemo(() => flightFrame(layout.w, layout.h, {
     top: insets.top, bottom: insets.bottom,
-    left: insets.left + LOOK_GAP + LOOK_THRUST_W, right: insets.right + LOOK_GAP + lookStickW,
-    controlsTop: layout.h - lookH - insets.bottom - LOOK_GAP,
-  }), [layout, insets, lookH, lookStickW]);
+    left: insets.left + FOOT_GAP + foot.thrustW, right: insets.right + FOOT_GAP + foot.stickW,
+    controlsTop: layout.h - foot.h - insets.bottom - FOOT_GAP,
+  }), [layout, insets, foot.h, foot.thrustW, foot.stickW]);
   const gauges = gaugesOf(fcuShown, hud.nd, hud.panel, hud.pfd.thrustLever, hud.af.lateral ?? "", hud.af.vertical ?? "",
     {
       flaps: hud.flaps, speedbrake: hud.speedbrake, gearDown,
@@ -2656,34 +2651,41 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
             <CockpitView
               aircraft={a350 ? "A350" : "A320"} live={live} gauges={gauges} glass={glass} weather={windshieldWeather}
               framing={framing} onReady={onDeckUp} onFailed={onDeckFailed}
-              cameraButton={{ top: insets.top + (barH - btn) / 2, left: insets.left + LOOK_GAP + 58, height: btn }}
+              cameraButton={{ top: insets.top + (barH - btn) / 2, left: insets.left + FOOT_GAP + 58, height: btn }}
             />
             {fcuZoom}
-            <View pointerEvents="box-none" style={[styles.lookBar, { top: insets.top + (barH - btn) / 2, left: insets.left + LOOK_GAP, right: insets.right + LOOK_GAP }]}>
+            <View pointerEvents="box-none" style={[styles.lookBar, { top: insets.top + (barH - btn) / 2, left: insets.left + FOOT_GAP, right: insets.right + FOOT_GAP }]}>
               <PillButton small glass text="footnote" title="2D" accessibilityLabel="Back to the instrument panel" onPress={() => onLook(false)} style={{ height: btn, paddingHorizontal: 12 }} />
               {buttons}
             </View>
-            <View pointerEvents="box-none" style={[styles.lookControls, { left: insets.left + LOOK_GAP, right: insets.right + LOOK_GAP, bottom: insets.bottom + LOOK_GAP, height: lookH }]}>
+            <View pointerEvents="box-none" style={[styles.lookControls, { left: insets.left + FOOT_GAP, right: insets.right + FOOT_GAP, bottom: insets.bottom + FOOT_GAP, height: foot.h }]}>
               <ThrustLever
                 highlight={lesson === "idle"}
                 key={`thr3d.${leverSync.n}`}
-                width={LOOK_THRUST_W}
-                height={lookH}
+                width={foot.thrustW}
+                height={foot.h}
                 leverCl={AIRCRAFT.leverCl}
                 leverMct={AIRCRAFT.leverMct}
                 onChange={onThrustChange}
                 initial={leverSync.thrust}
                 stretch
               />
+              {/* The rudder knob: beside the levers, for the left thumb
+                  once they are at idle; in landscape over their inner edge. */}
+              <View pointerEvents="box-none" style={foot.knobOver
+                ? { position: "absolute", left: foot.thrustW - KNOB_PANEL_W, bottom: foot.h + LOOK_KNOB_GAP }
+                : styles.lookKnob}>
+                <RudderKnob onChange={onRudderChange} />
+              </View>
               {tiltOn ? (
-                <TiltPanel width={lookStickW} height={lookH} tilt stick={tilt.stick} onMode={onTiltMode} onCentre={centreTilt} onTakeover={onTakeover} />
+                <TiltPanel width={foot.stickW} height={foot.h} tilt stick={tilt.stick} onMode={onTiltMode} onCentre={centreTilt} onTakeover={onTakeover} />
               ) : (
                 <Sidestick
                   highlight={highlightStick}
-                  size={Math.max(80, Math.min(lookStickW, lookH))}
+                  size={Math.max(80, Math.min(foot.stickW, foot.h))}
                   travelScale={travelScale}
-                  zoneWidth={lookStickW}
-                  zoneHeight={lookH}
+                  zoneWidth={foot.stickW}
+                  zoneHeight={foot.h}
                   onChange={onStickChange}
                   onTakeover={onTakeover}
                   panel
@@ -2694,7 +2696,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
         )}
         {deckLoading && (
           <CockpitLoading aircraft={a350 ? "A350" : "A320"} width={layout.w} height={layout.h}
-            close={{ top: insets.top + (barH - btn) / 2, right: insets.right + LOOK_GAP, size: btn }}
+            close={{ top: insets.top + (barH - btn) / 2, right: insets.right + FOOT_GAP, size: btn }}
             note={asking ? ASKING[asking] : undefined} onClose={onClosePress} />
         )}
         {/* In portrait over the windshield, between the bar and the
@@ -2789,6 +2791,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
 const styles = StyleSheet.create({
   look: { ...StyleSheet.absoluteFill, backgroundColor: INK.bg },
   lookBar: { position: "absolute", flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  lookKnob: { width: KNOB_COL, alignItems: "center", marginRight: "auto" }, // beside the levers on an iPad too
   lookControls: { position: "absolute", flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between" },
   safe: {
     flex: 1,
