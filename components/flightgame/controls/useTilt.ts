@@ -1,7 +1,7 @@
 // The tilt control's sensor (tilt.ts): the accelerometer with gravity,
 // about 60 times a second while it is on, smoothed, turned into the stick.
 // Neutral is taken from the next reading when it comes on and each time
-// `centre` is called (the game calls it at GO and on reset).
+// `centre` is called (the game calls it as a landing starts and on reset).
 //
 // expo-sensors is a native module: a build without it (an update reaching
 // an older binary) has no tilt, and the sidestick stays.

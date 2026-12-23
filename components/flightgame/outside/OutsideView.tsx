@@ -3,7 +3,7 @@
 // (The web draws it on a canvas every frame: OutsideView.web.tsx.) The pose
 // is read on the game's own frames and sent with the time it was read at,
 // so the web view can play it back evenly (poseTrack.ts); a pose that
-// stands still (Setup's preview, the countdown) is sent once more, then
+// stands still (Setup's preview, a report) is sent once more, then
 // not again. With a sill it lies over the top of the displays: the web
 // view is clear where the canvas is (a DOM component's is, unless given a
 // background) and takes no touches. Expo's own web view, as before build 42

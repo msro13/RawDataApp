@@ -26,10 +26,9 @@ describe("the 3D cockpit is ready", () => {
 
 describe("the flight waits for it", () => {
   const screen = readFileSync(join(__dirname, "../flightgame/FlightGameScreen.tsx"), "utf8");
-  it("the simulation and the sounds held, and the countdown with them", () => {
+  it("the simulation and the sounds held", () => {
     assert.match(screen, /const paused = confirming \|\| deckLoading \|\| covered;/);
-    assert.match(screen, /if \(count === null \|\| deckLoading \|\| covered\) return;/);
-    assert.match(screen, /landing && count !== null && !deckLoading/);
+    assert.match(screen, /flying && !paused && !waiting/);
   });
   it("as they are under a shared link opened over the flight", () => {
     assert.match(screen, /const covered = !useIsFocused\(\);/);
