@@ -1,23 +1,19 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { DoubleSide, Mesh, MeshBasicMaterial, PerspectiveCamera, Raycaster, Vector3 } from "three";
+import { DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from "three";
 
 import { unpack } from "../flightgame/cockpit/a320";
 import data from "../flightgame/cockpit/a320.data.json";
+import { CABIN, cabinPart, modelSeen, modelShade, panelShade } from "../flightgame/cockpit/a320Cabin";
 import { places } from "../flightgame/cockpit/a320Displays";
 import { cutouts, type PanelName } from "../flightgame/cockpit/a320Kit";
-import { A320_VIEWS, a320Faces, a320Focal, a320Frame, a320Levers, a320Look, a320Station, eyeAt, hiddenShare } from "../flightgame/cockpit/a320Layout";
-import { FITTINGS } from "../flightgame/cockpit/a320Panels";
+import { a320Levers, a320Stations, hiddenShare } from "../flightgame/cockpit/a320Layout";
+import { EXTRAS, FITTINGS } from "../flightgame/cockpit/a320Panels";
 import { lining } from "../flightgame/cockpit/a320Shell";
-import { projectGlass, SIDE } from "../flightgame/cockpit/glassProjection";
+import { stations, views } from "../flightgame/cockpit/a350Layout";
 import { RUNWAY_FAR_DEG, RUNWAY_NEAR_DEG } from "../flightgame/outside/scene";
 
 const tan = (deg: number) => Math.tan((deg * Math.PI) / 180);
-const SCREENS = [
-  { w: 393, h: 852, top: 59, bottom: 34, left: 96, right: 189, controlsTop: 593 },
-  { w: 852, h: 393, top: 0, bottom: 21, left: 155, right: 247, controlsTop: 174 },
-  { w: 820, h: 1180, top: 24, bottom: 20, left: 96, right: 222, controlsTop: 888 },
-];
 
 describe("the A320's deck", () => {
   it("unpacks every part of the model", () => {
@@ -32,6 +28,37 @@ describe("the A320's deck", () => {
     assert.deepEqual(new Set(data.parts.map((p) => p.motion)), new Set(["", "thrust", "speedbrake"]));
   });
 
+  it("draws what the views can see of it, and has a shade for every corner", () => {
+    const seen = modelSeen();
+    const [fixed] = data.parts;
+    const all = Array.from({ length: fixed.indices / 3 }, (_, i) => seen(i)).filter(Boolean).length;
+    const g = unpack(fixed, modelShade(0), seen);
+    assert.equal(g.index!.count, all * 3);
+    assert.ok(all > fixed.indices / 6 && all < fixed.indices / 3);
+    g.dispose();
+    data.parts.forEach((p, i) => assert.equal(modelShade(i).length, p.count));
+  });
+
+  it("unpacks the cabin round it", () => {
+    for (const p of CABIN) {
+      const g = cabinPart(p);
+      assert.equal(g.attributes.color.count, p.count);
+      assert.ok(g.index!.array.every((v) => v < p.count), p.name);
+      assert.ok(g.attributes.position.array.every((v) => Math.abs(v) < 3), p.name);
+      g.dispose();
+    }
+  });
+
+  it("shades each panel between black and full light", () => {
+    for (const name of Object.keys(data.panels) as PanelName[]) {
+      const [x0, y0, x1, y1] = data.panels[name].box;
+      for (const [x, y] of [[x0, y0], [x1, y1], [(x0 + x1) / 2, (y0 + y1) / 2], [x0 - 50, y1 + 50]]) {
+        const s = panelShade(name, x, y);
+        assert.ok(s > 0.2 && s <= 1, `${name}: ${s}`);
+      }
+    }
+  });
+
   it("fills every opening of every panel", () => {
     assert.deepEqual(Object.keys(FITTINGS).sort(), Object.keys(data.panels).sort());
     for (const name of Object.keys(data.panels) as PanelName[]) {
@@ -40,10 +67,26 @@ describe("the A320's deck", () => {
   });
 
   it("gives each live opening its own display", () => {
-    const ids = Object.values(FITTINGS).flat().flatMap((f) => (f.kind === "display" ? [f.id] : []));
+    const all = [...Object.values(FITTINGS).flat(), ...Object.values(EXTRAS).flatMap((list) => list.map(([f]) => f))];
+    const ids = all.flatMap((f) => (f.kind === "display" ? [f.id] : []));
     assert.equal(new Set(ids).size, ids.length);
     assert.equal(places().size, ids.length);
     for (const id of ["pfd1", "nd1", "ewd", "sd", "nd2", "pfd2", "isis", "clock", "fcu", "gear", "mcduL", "mcduR"]) assert.ok(ids.includes(id), id);
+  });
+
+  it("stands what the model has no opening for clear of what it has", () => {
+    for (const [name, list] of Object.entries(EXTRAS) as [PanelName, (typeof EXTRAS)["main"]][]) {
+      const holes = cutouts(name).fittings.filter((_, i) => !["cover", "slot"].includes(FITTINGS[name][i].kind));
+      const [x0, y0, x1, y1] = data.panels[name].box;
+      for (const [f, x, y, w, h] of list!) {
+        assert.ok(x > x0 && x < x1 && y > y0 && y < y1, `${name} ${f.kind} ${x},${y}`);
+        for (const c of holes) {
+          // The gear panel's stepped opening is as wide as its two plates.
+          if (name === "main" && c.w > 100 && c.w < 125) continue;
+          assert.ok(Math.abs(c.x - x) >= (c.w + w) / 2 - 0.6 || Math.abs(c.y - y) >= (c.h + h) / 2 - 0.6, `${name} ${x},${y} on ${c.x},${c.y}`);
+        }
+      }
+    }
   });
 
   it("moves the levers toward their detents", () => {
@@ -59,57 +102,34 @@ describe("the A320's deck", () => {
 });
 
 describe("the A320's views", () => {
-  const camera = (view: (typeof A320_VIEWS)[number], seat: 1 | 2, s: (typeof SCREENS)[number]) => {
-    const frame = a320Frame(s.w, s.h, s);
-    const look = a320Look(view, seat, frame), focal = a320Focal(view, s.w, s.h, 1, frame);
-    const cam = new PerspectiveCamera((360 / Math.PI) * Math.atan(s.h / (2 * focal)), s.w / s.h, 0.02, 10);
-    cam.position.set(...a320Station(view, seat).eye);
-    cam.rotation.set((look.pitch * Math.PI) / 180, (-look.yaw * Math.PI) / 180, 0, "YXZ");
-    cam.updateMatrixWorld();
-    return cam;
-  };
-
-  it("shows the runway and the pilot's own PFD from either seat", () => {
-    for (const s of SCREENS) for (const seat of [1, 2] as const) {
-      const cam = camera("Cockpit", seat, s);
-      const m = projectGlass(cam, s.w, s.h, a320Faces(SIDE)[seat === 1 ? 0 : 3]);
-      assert.ok(m);
-      const tl = new Vector3(0, 0, 0).applyMatrix4(m), br = new Vector3(SIDE, SIDE, 0).applyMatrix4(m);
-      assert.ok(tl.x > 0 && br.x < s.w, `${s.w}: ${tl.x} to ${br.x}`);
-      assert.ok(br.y < (s.h > s.w ? s.controlsTop : s.h - s.bottom));
-      for (const down of [RUNWAY_NEAR_DEG, RUNWAY_FAR_DEG]) {
-        const p = cam.position.clone().add(new Vector3(0, -tan(down), -1)).project(cam);
-        const y = ((1 - p.y) * s.h) / 2;
-        assert.ok(y > s.top + 30 && y < tl.y, `${s.w}: ${y}`);
-      }
+  it("are the A350's, moved to the narrower cockpit", () => {
+    assert.deepEqual(Object.keys(a320Stations).sort(), [...views].sort());
+    for (const v of views) {
+      const { eye, yaw, pitch } = a320Stations[v];
+      assert.deepEqual([yaw, pitch], [stations[v].yaw, stations[v].pitch], v);
+      const down = stations[v].eye[1] - eye[1], aft = eye[2] - stations[v].eye[2];
+      assert.ok(Math.abs(down - 0.17) < 1e-9 && Math.abs(aft - 0.02) < 1e-9, v);
+      assert.ok(Math.abs(eye[0]) <= Math.abs(stations[v].eye[0]), v);
     }
   });
 
   it("keeps the approach clear of the windows' frames and the glareshield", () => {
     const material = new MeshBasicMaterial({ side: DoubleSide });
-    const deck = [...data.parts.map(unpack), lining()].map((g) => new Mesh(g, material));
-    for (const seat of [1, 2] as const) for (const down of [RUNWAY_NEAR_DEG, RUNWAY_FAR_DEG, 11]) for (const across of [-6, 0, 6]) {
-      const ray = new Raycaster(new Vector3(...eyeAt(seat)), new Vector3(tan(across), -tan(down), -1).normalize());
-      assert.equal(ray.intersectObjects(deck).length, 0, `${seat} ${down} ${across}`);
+    const deck = [...data.parts.map((p) => unpack(p)), ...CABIN.map(cabinPart), lining()].map((g) => new Mesh(g, material));
+    const eye = new Vector3(...a320Stations.Flight.eye);
+    for (const down of [RUNWAY_NEAR_DEG, RUNWAY_FAR_DEG, 11]) for (const across of [-6, 0, 6]) {
+      const ray = new Raycaster(eye, new Vector3(tan(across), -tan(down), -1).normalize());
+      assert.equal(ray.intersectObjects(deck).length, 0, `${down} ${across}`);
     }
     deck.forEach((m) => m.geometry.dispose());
     material.dispose();
   });
 
   it("cuts off only what the glareshield hides of the displays", () => {
-    const [x, y, z] = eyeAt(1);
-    assert.ok(x < 0);
+    const [, y, z] = a320Stations.Captain.eye;
     assert.ok(hiddenShare({ y, z }) < 0.05); // the pilots' eyes see them whole
-    assert.ok(hiddenShare({ y: y + 0.3, z }) > 0.2);
+    assert.ok(hiddenShare({ y: y + 0.3, z }) > 0.1);
     assert.equal(hiddenShare({ y: 0.9, z }), 0);
     assert.equal(hiddenShare({ y: 1.6, z: 0.15 }), 1);
-  });
-
-  it("aims every view with a lens that fits", () => {
-    for (const s of SCREENS) for (const view of A320_VIEWS) {
-      const frame = a320Frame(s.w, s.h, s);
-      assert.ok(a320Focal(view, s.w, s.h, 1, frame) > 0);
-      assert.equal(a320Focal(view, s.w, s.h, 2, frame), 2 * a320Focal(view, s.w, s.h, 1, frame));
-    }
   });
 });

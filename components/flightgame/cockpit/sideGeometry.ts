@@ -3,10 +3,11 @@ import { BufferGeometry, Color, Float32BufferAttribute, Matrix4, Vector3 } from 
 // Millimetres outboard, aft and up, before reflecting the left assembly.
 export type Point = [number, number];
 type Ring = [height: number, outline: Point[]];
-function rounded(w: number, d: number, r: number): Point[] {
+// `sides`: a circle's corners.
+function rounded(w: number, d: number, r: number, sides = 20): Point[] {
   const points: Point[] = [];
   if (w === d && w === r * 2) {
-    for (let i = 0; i < 20; i++) points.push([r * Math.cos((i * Math.PI) / 10), r * Math.sin((i * Math.PI) / 10)]);
+    for (let i = 0; i < sides; i++) points.push([r * Math.cos((i * 2 * Math.PI) / sides), r * Math.sin((i * 2 * Math.PI) / sides)]);
     return points;
   }
   r = Math.min(r, w * 0.499, d * 0.499);
@@ -25,7 +26,8 @@ function rounded(w: number, d: number, r: number): Point[] {
 
 // Loft, bevel and cap convex outlines directly into one indexed buffer.
 // Keep separate vertices on the caps for sharp edges and decal registration.
-export function hardware() {
+// `flat`: what stands on a panel, its undersides never seen, left open.
+export function hardware(flat = false) {
   const positions: number[] = [],
     colors: number[] = [],
     uv: number[] = [],
@@ -65,7 +67,7 @@ export function hardware() {
         indices.push(u, a, v, v, a, b);
       }
       previous = start;
-      if (i === 0 || i === rings.length - 1) {
+      if ((i === 0 && !flat) || i === rings.length - 1) {
         const cap = positions.length / 3;
         for (const [u, v] of path) vertex(x + u, y + v, z, ink);
         for (let j = 1; j < n - 1; j++) {
@@ -96,14 +98,17 @@ export function hardware() {
     if (b) rings.push([z + h, base.map(([u, v]) => [u * (1 - (2 * b) / w), v * (1 - (2 * b) / d)])]);
     loft(x, y, rings, ink);
   }
-  function disc(x: number, y: number, z: number, r: number, h: number, ink: number, b = 0.5) {
-    block(x, y, z, 2 * r, 2 * r, h, r, ink, b);
+  // `sides` 20 unless a small thing can do with fewer.
+  function disc(x: number, y: number, z: number, r: number, h: number, ink: number, b = 0.5, sides = 20) {
+    if (sides === 20) return block(x, y, z, 2 * r, 2 * r, h, r, ink, b);
+    const k = Math.min(b, r * 0.85, h * 0.48);
+    spindle(x, y, z, k ? [[0, r], [h - k, r], [h, r - k]] : [[0, r], [h, r]], ink, sides);
   }
-  function spindle(x: number, y: number, z: number, profile: Point[], ink: number) {
+  function spindle(x: number, y: number, z: number, profile: Point[], ink: number, sides = 20) {
     loft(
       x,
       y,
-      profile.map(([h, r]) => [z + h, rounded(2 * r, 2 * r, r)]),
+      profile.map(([h, r]) => [z + h, rounded(2 * r, 2 * r, r, sides)]),
       ink,
     );
   }

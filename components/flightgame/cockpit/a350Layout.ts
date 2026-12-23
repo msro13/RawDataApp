@@ -17,8 +17,10 @@ export const stations = {
 export type Station = keyof typeof stations;
 export const views: Station[] = ["Flight", "Captain", "Deck", "Overhead", "Pedestal", "Right", "Stowage", "Left"];
 
-export function stationLook(view: Station, frame?: FlightFrame): Look {
-  const { yaw, pitch } = stations[view];
+// The A320's stations (a320Layout.ts) have the same names.
+export type Aim = { eye: readonly [number, number, number]; yaw: number; pitch: number };
+export function stationLook(view: Station, frame?: FlightFrame, all: Record<Station, Aim> = stations): Look {
+  const { yaw, pitch } = all[view];
   return { yaw, pitch: view === "Flight" && frame ? frame.pitch : pitch, zoom: 1 };
 }
 

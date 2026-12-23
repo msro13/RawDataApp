@@ -157,8 +157,12 @@ describe("A350 main displays", () => {
         camera.rotation.set(pitch * Math.PI / 180, -yaw * Math.PI / 180, 0, "YXZ");
         camera.updateMatrixWorld();
         for (const [index, left] of [467, 1270].entries()) {
-          const transform = projectGlass(camera, w, h, a350Faces[index]);
+          const transform = projectGlass(camera, w, h, a350Faces[index * 2]);
           assert.ok(transform);
+          // The second of the pair follows on from the first.
+          const next = projectGlass(camera, w, h, a350Faces[index * 2 + 1]);
+          const edge = new Vector3(SIDE, SIDE, 0).applyMatrix4(transform);
+          assert.ok(next && new Vector3(0, SIDE, 0).applyMatrix4(next).distanceTo(edge) < 1e-6);
           for (const u of [0, 1, 2]) {
             for (const v of [0, 1]) {
               const point = new Vector3(left + 153 * u - 1024, -221 - 154 * v, 5.2)

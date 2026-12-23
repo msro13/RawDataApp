@@ -21,10 +21,18 @@ export function pinch(look: Look, before: number, after: number): Look {
 // A double tap looks ahead again, easing back over this long.
 export const RECENTRE_MS = 350;
 
+// A share of a movement's time to a share of its way, eased in and out.
+export function eased(k: number): number {
+  const t = clamp(k, 0, 1);
+  return t * t * (3 - 2 * t);
+}
+
+// The floating displays' way to the panel, or back to the pilot.
+export const DOCK_MS = 520;
+
 // Part of the way from one look to another, eased in and out: 0 a, 1 b.
 export function blend(a: Look, b: Look, k: number): Look {
-  const t = clamp(k, 0, 1);
-  const s = t * t * (3 - 2 * t);
+  const s = eased(k);
   const on = (x: number, y: number) => x + (y - x) * s;
   return { yaw: on(a.yaw, b.yaw), pitch: on(a.pitch, b.pitch), zoom: on(a.zoom, b.zoom) };
 }

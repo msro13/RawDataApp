@@ -8,7 +8,7 @@ import { BufferAttribute, BufferGeometry, CanvasTexture, DoubleSide, Mesh, MeshB
 
 import { COLORS, FCU } from "../theme";
 import { cutouts, panelFrame, type PanelName } from "./a320Kit";
-import { DU_GLASS, FITTINGS, isCap, isUnit } from "./a320Panels";
+import { DU_GLASS, EXTRAS, FITTINGS, isCap, isUnit } from "./a320Panels";
 import type { Readings } from "./instruments";
 
 type Pen = CanvasRenderingContext2D;
@@ -312,7 +312,6 @@ const gear: Paint = (c, w, h, d) => {
     put(c, "DECEL", x, 59, 4.4, on && a?.decel ? green : OFF, "center", SANS);
     put(c, "ON", x, 67.4, 5, on ? cyan : OFF, "center", SANS);
   });
-  put(c, "BRK FAN", w / 2, 81, 3.8, white, "center", SANS);
 };
 
 // --- The glareshield ------------------------------------------------------------
@@ -460,16 +459,19 @@ export function places(): Map<string, Place> {
   const all = new Map<string, Place>();
   for (const panel of Object.keys(FITTINGS) as PanelName[]) {
     const holes = cutouts(panel).fittings;
-    FITTINGS[panel].forEach((f, i) => {
-      if (f.kind !== "display") return;
-      const { x, y, w, h } = holes[i];
+    const fitted = [
+      ...FITTINGS[panel].map((f, i) => ({ f, ...holes[i] })),
+      ...(EXTRAS[panel] ?? []).map(([f, x, y, w, h]) => ({ f, x, y, w, h })),
+    ];
+    for (const { f, x, y, w, h } of fitted) {
+      if (f.kind !== "display") continue;
       const inset = isCap(f.id) ? 2 : 0;
       all.set(f.id, isUnit(f.id)
         ? { panel, x, y, w: DU_GLASS, h: DU_GLASS, z: 0.2 }
         : f.id === "gear"
           ? { panel, ...GEAR_FACE, z: 0.6 }
           : { panel, x, y, w: w - inset, h: h - inset, z: isCap(f.id) ? 4.7 : FACES[f.id]?.plate ? 0.7 : -1.4 });
-    });
+    }
   }
   return all;
 }
@@ -514,8 +516,10 @@ function sheet(size: [number, number], ids: string[], at: Map<string, Place>) {
   geometry.setAttribute("position", new BufferAttribute(new Float32Array(pos), 3));
   geometry.setAttribute("uv", new BufferAttribute(new Float32Array(uv), 2));
   geometry.setIndex(index);
+  const mesh = new Mesh(geometry, material);
+  mesh.renderOrder = 2; // over the panels' soft shadows
   return {
-    mesh: new Mesh(geometry, material),
+    mesh,
     update(d: Readings) {
       for (const cell of cells) {
         const key = cell.face.key(d);

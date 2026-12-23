@@ -11,6 +11,7 @@ import { hardware, type Point } from "./sideGeometry";
 import { stickParts } from "./stick";
 
 type XYZ = [number, number, number];
+type Point3 = readonly [number, number, number];
 const half = Math.PI / 2;
 const panel = 0x7890a3,
   light = 0x9aafbf,
@@ -23,9 +24,11 @@ const panel = 0x7890a3,
   silver = 0xbfced5,
   white = 0xe6eced;
 
-// Mount both consoles in the GLB frame. Mirror the hardware but keep the
-// legends readable on the captain's side.
-export function cockpitSide(sign: number, map: Texture) {
+// Mount both consoles in the deck's frame, by default the A350's (the
+// A320's stand further in and lower, a320Shell.ts). Mirror the hardware
+// but keep the legends readable on the captain's side.
+export const A350_SIDE: Point3 = [0.765, 1.5, 0.911];
+export function cockpitSide(sign: number, map: Texture, [x0, y0, z0] = A350_SIDE) {
   const tools = hardware();
   const { at, block, disc, axle, spindle, append, decal, geometry } = tools;
   function tag(id: number, x: number, y: number, z: number, w: number, h: number) {
@@ -302,8 +305,8 @@ export function cockpitSide(sign: number, map: Texture) {
     color.setXYZ(i, color.getX(i) * k, color.getY(i) * k, color.getZ(i) * k);
   }
   const mesh = new Mesh(shape, new MeshStandardMaterial({ map, vertexColors: true, roughness: 0.61 }));
-  mesh.name = sign > 0 ? "A350 first officer side" : "A350 captain side";
-  mesh.position.set(sign * 0.765, 1.5, 0.911);
+  mesh.name = sign > 0 ? "First officer's side" : "Captain's side";
+  mesh.position.set(sign * x0, y0, z0);
   mesh.scale.set(sign * 0.001, 0.001, 0.001);
   mesh.rotation.x = -half;
   gripGeometry();

@@ -77,7 +77,6 @@ import GameNavDisplay, {
 } from "@/components/flightgame/nd/GameNavDisplay";
 import { ndRoute, toWaypoint, type NdRoute } from "@/components/flightgame/nd/route";
 import { useGameAircraft } from "@/components/aircraft/store";
-import { a320Frame } from "./cockpit/a320Layout";
 import { flightFrame } from "./cockpit/a350Layout";
 import CockpitView from "./cockpit/CockpitView";
 import { gaugesOf } from "./cockpit/feed";
@@ -2010,11 +2009,11 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   // A 152 pt touch zone preserves the stick's full 64 pt travel. Leave
   // space for the instruments on landscape phones with wide safe insets.
   const lookStickW = Math.round(Math.min(LOOK_STICK_MAX_W, W * 0.45, isLandscape ? Math.max(STICK_ZONE_MIN, W * 0.24) : W));
-  const framing = useMemo(() => (a350 ? flightFrame : a320Frame)(layout.w, layout.h, {
+  const framing = useMemo(() => flightFrame(layout.w, layout.h, {
     top: insets.top, bottom: insets.bottom,
     left: insets.left + LOOK_GAP + LOOK_THRUST_W, right: insets.right + LOOK_GAP + lookStickW,
     controlsTop: layout.h - lookH - insets.bottom - LOOK_GAP,
-  }), [a350, layout, insets, lookH, lookStickW]);
+  }), [layout, insets, lookH, lookStickW]);
   const gauges = gaugesOf(fcuShown, hud.nd, hud.panel, hud.pfd.thrustLever, hud.af.lateral ?? "", hud.af.vertical ?? "",
     {
       flaps: hud.flaps, speedbrake: hud.speedbrake, gearDown,
@@ -2623,7 +2622,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
         {looking && !replaying && W > 0 && (
           <View style={styles.look} accessibilityViewIsModal>
             <CockpitView
-              aircraft={a350 ? "A350" : "A320"} seat={pfSide} live={live} gauges={gauges} glass={glass} weather={windshieldWeather}
+              aircraft={a350 ? "A350" : "A320"} live={live} gauges={gauges} glass={glass} weather={windshieldWeather}
               framing={framing}
               cameraButton={{ top: insets.top + (barH - btn) / 2, left: insets.left + LOOK_GAP + 58, height: btn }}
             />

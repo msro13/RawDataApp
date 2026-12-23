@@ -1,32 +1,34 @@
 // The A320's flight deck: the user's model (Sketchfab's A320 Part Cockpit
 // by CloudHub, CC BY 4.0, baked by scripts/aircraft/bake-a320-cockpit.py),
 // every empty cutout of its panels filled (a320Panels.ts, a320Fittings.ts,
-// a320Displays.ts), and what it lacks built round it (a320Shell.ts). It all
-// lives in the DOM renderer, bundled by Metro for an offline build.
-import { BufferAttribute, BufferGeometry, Color, DoubleSide, Group, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Scene } from "three";
+// a320Displays.ts), and the cabin round it, the A350 deck's own drawn in to
+// fit (a320Cabin.ts, a320Shell.ts, sides.ts). It all lives in the DOM
+// renderer, bundled by Metro for an offline build.
+import { BufferAttribute, BufferGeometry, Color, Group, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Scene } from "three";
 
 import type { OutsideWeather } from "../outside/scene";
 import data from "./a320.data.json";
+import { CABIN, cabinPart, lit, modelSeen, modelShade } from "./a320Cabin";
+import { a320Breakers } from "./a320Breakers";
 import { a320Displays } from "./a320Displays";
-import { a320Fittings, BLACK, FRAME, PANEL } from "./a320Fittings";
-import { kit } from "./a320Kit";
+import { a320Fittings } from "./a320Fittings";
+import { kit, softShadows } from "./a320Kit";
 import { a320Levers } from "./a320Layout";
-import { a320Shell, flapLever, flapLeverAt, gearLever, gearLeverAt, grip, gripAt, lining } from "./a320Shell";
-import { cabinLight } from "./cabinLight";
+import { a320Light } from "./a320Light";
+import { a320Markings } from "./a320Markings";
+import { deckMaterials, FINISH, PAINT, sorted, texturePlanes } from "./a320Materials";
+import { A320_SIDE, a320Shell, flapLever, flapLeverAt, gearLever, gearLeverAt, lining } from "./a320Shell";
 import type { Readings } from "./instruments";
 import type { Hardware } from "./sideGeometry";
+import { sideGraphics } from "./sideGraphics";
+import { cockpitSide } from "./sides";
 import { inflate } from "./unpack";
 
-// The model's paints, by the bake's names.
-const PAINT: Record<string, number> = {
-  panel: PANEL, frame: FRAME, black: BLACK, core: 0x1d2124, steel: 0x9aa4ab, red: 0xb52a21, white: 0xe4e8ea,
-};
-
-export function unpack(p: (typeof data.parts)[number]) {
+export function unpack(p: (typeof data.parts)[number], shade?: Uint8Array, seen?: (triangle: number) => boolean) {
   const bytes = inflate(p.data);
   const g = new BufferGeometry();
   let at = bytes.byteOffset;
-  g.setIndex(new BufferAttribute(new Uint32Array(bytes.buffer, at, p.indices), 1));
+  const index = new Uint32Array(bytes.buffer, at, p.indices);
   at += p.indices * 4;
   const pos = new Int16Array(bytes.buffer, at, p.count * 3);
   g.setAttribute("position", new BufferAttribute(Float32Array.from(pos, (n) => n / 10000), 3));
@@ -37,27 +39,32 @@ export function unpack(p: (typeof data.parts)[number]) {
   const paint = new Uint8Array(bytes.buffer, at, p.count);
   const inks = data.paints.map((name) => new Color(PAINT[name]));
   const col = new Float32Array(p.count * 3);
-  paint.forEach((k, i) => inks[k].toArray(col, i * 3));
+  paint.forEach((k, i) => {
+    const open = shade ? lit(shade[i] / 255) : 1;
+    for (let c = 0; c < 3; c++) col[i * 3 + c] = inks[k].toArray()[c] * open;
+  });
   g.setAttribute("color", new BufferAttribute(col, 3));
+  sorted(g, seen ? index.filter((_, i) => seen((i / 3) | 0)) : index, (v) => FINISH[data.paints[paint[v]]]);
   return g;
 }
 
 function one(build: (h: Hardware) => void) {
   const k = kit();
   k.solids(new Matrix4(), build);
-  const { solid, legends, map } = k.finish();
-  legends.dispose();
-  map.dispose();
+  const { solid, legends, shadows, map } = k.finish();
+  for (const unused of [legends, shadows, map]) unused.dispose();
   return solid;
 }
 
 export async function a320Interior(weather: OutsideWeather) {
   const cabin = new Scene();
-  const paint = new MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0.05, side: DoubleSide });
+  const finish = deckMaterials();
   const geometry: BufferGeometry[] = [];
-  const add = (g: BufferGeometry, parent: Scene | Group) => {
+  const add = (g: BufferGeometry, parent: Scene | Group, material: MeshStandardMaterial | MeshStandardMaterial[] = finish.list) => {
+    texturePlanes(g);
     geometry.push(g);
-    const mesh = new Mesh(g, paint);
+    const mesh = new Mesh(g, material);
+    mesh.castShadow = mesh.receiveShadow = true;
     parent.add(mesh);
     return mesh;
   };
@@ -66,33 +73,53 @@ export async function a320Interior(weather: OutsideWeather) {
   // The thrust levers turn about their shaft in the quadrant.
   const { y, z } = a320Levers.pivot;
   levers.thrust.position.set(0, y, z);
-  for (const p of data.parts) {
-    const g = unpack(p);
+  data.parts.forEach((p, i) => {
+    const g = unpack(p, modelShade(i), i ? undefined : modelSeen());
     if (p.motion === "thrust") g.translate(0, -y, -z);
     add(g, p.motion ? levers[p.motion as keyof typeof levers] : cabin);
-  }
-  add(lining(), cabin);
+  });
+  for (const p of CABIN) add(cabinPart(p), cabin, finish.cabin(p));
+  add(lining(), cabin, finish.lining);
+
   const k = kit();
   a320Fittings(k);
+  a320Markings(k);
+  a320Breakers(k);
   a320Shell(k);
-  const { solid, legends, map } = k.finish();
+  const { solid, legends, shadows, map } = k.finish();
   add(solid, cabin);
-  geometry.push(legends);
-  const print = new MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -1 });
-  cabin.add(new Mesh(legends, print));
+  geometry.push(legends, shadows);
+  // Under the legends, the shadows of what stands on the panels.
+  const soft = softShadows();
+  const dusk = new MeshBasicMaterial({ map: soft, transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -1 });
+  const shade = new Mesh(shadows, dusk);
+  shade.renderOrder = 1;
+  cabin.add(shade);
+  const print = new MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2 });
+  const words = new Mesh(legends, print);
+  words.renderOrder = 2;
+  cabin.add(words);
 
   const hung = (build: (h: Hardware) => void, at: Matrix4) => {
     const mount = new Group();
     mount.applyMatrix4(at);
     cabin.add(mount);
-    const mesh = add(one(build), mount);
-    return mesh;
+    return add(one(build), mount);
   };
   const flaps = hung(flapLever, flapLeverAt);
   const gear = hung(gearLever, gearLeverAt);
-  const grips = [-1, 1].map((sign) => ({ sign, mesh: hung(grip, gripAt(sign)) }));
-  cabin.add(...cabinLight(weather));
+  const art = sideGraphics();
+  const sides = [cockpitSide(1, art, A320_SIDE), cockpitSide(-1, art, A320_SIDE)];
+  for (const { mesh } of sides) {
+    mesh.traverse((o) => { o.castShadow = o.receiveShadow = true; });
+    cabin.add(mesh);
+  }
+  const light = a320Light(weather);
+  cabin.add(...light.lights);
+  cabin.environment = light.around;
+  cabin.environmentIntensity = light.shine;
   const displays = a320Displays(cabin);
+  let moved = "";
   return {
     cabin,
     show(d: Readings) {
@@ -101,16 +128,22 @@ export async function a320Interior(weather: OutsideWeather) {
       levers.speedbrake.position.z = o.speedbrake;
       flaps.position.y = -o.flapsMm;
       gear.position.y = -o.gearMm;
-      for (const { sign, mesh } of grips) {
-        const flying = d.stick?.side === (sign > 0 ? 2 : 1) ? d.stick : undefined;
-        mesh.rotation.set(flying ? flying.pitch * 0.28 : 0, flying ? sign * flying.roll * 0.32 : 0, 0);
-      }
+      for (const side of sides) side.update(d.stick);
       displays.update(d);
+      // The sun's shadows are drawn again only when a lever has moved.
+      const now = [o.thrust.toFixed(2), o.speedbrake.toFixed(3), o.flapsMm, o.gearMm].join();
+      if (now !== moved) light.redraw();
+      moved = now;
     },
     dispose() {
       displays.dispose();
+      soft.dispose();
+      dusk.dispose();
+      for (const side of sides) side.dispose();
+      art.dispose();
+      light.dispose();
       geometry.forEach((g) => g.dispose());
-      paint.dispose();
+      finish.dispose();
       print.dispose();
       map.dispose();
       cabin.clear();

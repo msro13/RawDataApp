@@ -1,35 +1,29 @@
-// What the user's A320 model leaves out, built round it in its own
-// proportions: the windows' frames, the lining and the floor, the side
-// consoles with their sidesticks and nosewheel tillers, the seats, the
-// pedals, the flap lever and the landing gear panel's lever. Metres in the
-// cockpit's frame (x right, y up from the floor, z aft).
-import { BufferGeometry, Color, Float32BufferAttribute, Matrix4, Vector3 } from "three";
+// What stands round the A320's panels besides the cabin (a320Cabin.ts):
+// where the side consoles go, the plates that close the gaps between the
+// user's model and the A350's lining, the landing gear's panel and lever,
+// the flap lever and the thrust quadrant's marks. Metres in the cockpit's
+// frame (x right, y up from the pedestal's foot, z aft).
+import { BufferGeometry, Color, Float32BufferAttribute, Matrix4 } from "three";
 
 import { GEAR_FACE } from "./a320Displays";
-import { BLACK, FRAME, PANEL } from "./a320Fittings";
 import { cutouts, type Kit, panelFrame } from "./a320Kit";
 import { a320Levers } from "./a320Layout";
+import { BLACK, GUARD, PANEL, SILVER as STEEL } from "./a320Materials";
 import type { Hardware } from "./sideGeometry";
-import { stickParts } from "./stick";
 
 type P = readonly [number, number, number];
-const LINING = 0xa9b2b8, TRIM = 0x7b8892, POST = 0x5b6770, FLOOR = 0x2b3036, SEAT = 0x39495c, LEATHER = 0x4a5c70, SHELL = 0x9aa4ab, DARK = 0x1b1f23, STEEL = 0xb4bdc3;
+const NAVY = 0x35475b, SLATE = 0x46586c, DARK = 0x14181d, RIM = 0x0b0d0f, WELL = 0x222c45, RIB = 0x7487a0;
 
-// The right-hand windows' corners, lower and upper: the centre post, the
-// windshield's aft post, the sliding window's, the aft window's.
-export const WINDOWS: readonly (readonly [P, P])[] = [
-  [[0, 0.97, -0.62], [0, 1.44, -0.12]],
-  [[0.86, 0.94, -0.3], [0.68, 1.45, 0.06]],
-  [[1.19, 0.92, 0.3], [0.95, 1.44, 0.42]],
-  [[1.23, 0.95, 0.86], [0.99, 1.4, 0.86]],
-];
-const AFT = 1.55; // the cockpit door's bulkhead
+// The A350's side consoles (sides.ts), as far in and down as the cabin's
+// walls are (scripts/aircraft/bake-a320-cabin.py).
+export const A320_SIDE: P = [0.595, 1.33, 0.931];
+const FLOOR = -0.17;
+
 const mirror = (p: P, s: number): P => [p[0] * s, p[1], p[2]];
-
 function facets() {
   const pos: number[] = [], col: number[] = [];
   const ink = new Color();
-  // Corners in order round the face; the inside is drawn (two-sided).
+  // Corners in order round the face, drawn on both its sides.
   function face(color: number, ...c: P[]) {
     ink.setHex(color);
     for (let i = 1; i < c.length - 1; i++) for (const p of [c[0], c[i], c[i + 1]]) {
@@ -37,26 +31,11 @@ function facets() {
       col.push(ink.r, ink.g, ink.b);
     }
   }
-  const both = (color: number, ...c: P[]) => {
-    for (const s of [1, -1]) face(color, ...c.map((p) => mirror(p, s)));
-  };
-  // A post between two points, w across and d deep, its broad face toward
-  // the crew's heads.
-  function post(a: P, b: P, w: number, d: number, color: number) {
-    const from = new Vector3(...a), to = new Vector3(...b);
-    const along = to.clone().sub(from).normalize();
-    const inward = new Vector3(0, 1.2, 0.65).sub(from.clone().add(to).multiplyScalar(0.5));
-    inward.addScaledVector(along, -inward.dot(along)).normalize();
-    const side = new Vector3().crossVectors(along, inward);
-    const ring = (o: Vector3) => ([[-1, 0], [1, 0], [0.62, 1], [-0.62, 1]] as const).map(([s, i]): P => {
-      const p = o.clone().addScaledVector(side, (s * w) / 2).addScaledVector(inward, i * d);
-      return [p.x, p.y, p.z];
-    });
-    const p = ring(from), q = ring(to);
-    for (let i = 0; i < 4; i++) face(color, p[i], p[(i + 1) % 4], q[(i + 1) % 4], q[i]);
-  }
   return {
-    face, both, post,
+    face,
+    both(color: number, ...c: P[]) {
+      for (const s of [1, -1]) face(color, ...c.map((p) => mirror(p, s)));
+    },
     geometry() {
       const g = new BufferGeometry();
       g.setAttribute("position", new Float32BufferAttribute(pos, 3));
@@ -69,145 +48,160 @@ function facets() {
 
 export function lining() {
   const f = facets();
-  const [c, a, b, aft] = WINDOWS;
-  // The frames: posts, then the rails under and over the glass.
-  f.post(c[0], c[1], 0.055, 0.035, POST);
-  for (const s of [1, -1]) {
-    for (const [lo, up] of [a, b, aft]) f.post(mirror(lo, s), mirror(up, s), 0.075, 0.035, POST);
-    for (let i = 0; i < 3; i++) for (const end of [0, 1]) f.post(mirror(WINDOWS[i][end], s), mirror(WINDOWS[i + 1][end], s), 0.05, 0.03, POST);
-  }
-  // Below the glass: to the glareshield's front edge, then down the side.
-  f.both(TRIM, c[0], a[0], [1.02, 0.78, -0.42], [0, 0.85, -0.42]);
-  f.both(TRIM, a[0], b[0], [1.26, 0.9, 0.06], [1.24, 0.77, -0.42], [1.02, 0.78, -0.42]);
-  f.both(LINING, b[0], aft[0], [1.24, 0.47, 0.87], [1.24, 0.47, 0.06], [1.26, 0.9, 0.06]);
-  f.both(TRIM, [1.24, 0.47, 0.06], [1.26, 0.9, 0.06], [1.24, 0.77, -0.42], [1.24, 0, -0.42], [1.24, 0, 0.06]);
-  // Under the glareshield, back to the display units.
-  f.both(DARK, [0, 0.85, -0.42], [1.24, 0.77, -0.42], [1.265, 0.86, 0.06], [0.8, 0.87, -0.02], [0, 0.87, -0.14]);
-  // Aft of the windows, to the bulkhead.
-  f.both(LINING, aft[0], aft[1], [0.99, 1.42, AFT], [1.24, 0.95, AFT]);
-  f.both(LINING, aft[0], [1.24, 0.95, AFT], [1.24, 0.47, AFT], [1.24, 0.47, 0.86]);
-  // The ceiling, round the overhead panel's edge.
-  const o: P[] = [[0.33, 1.335, 0.27], [0.33, 1.57, 0.89]];
-  f.face(LINING, mirror(o[0], -1), o[0], [0.3, 1.46, -0.02], [-0.3, 1.46, -0.02]);
-  f.face(LINING, c[1], [0.3, 1.46, -0.02], [-0.3, 1.46, -0.02]);
-  f.both(LINING, c[1], a[1], [0.3, 1.46, -0.02]);
-  // Over the overhead panel's cut corners.
-  f.face(TRIM, mirror(o[0], -1), o[0], [0.33, 1.6, 0.89], [-0.33, 1.6, 0.89]);
-  f.both(TRIM, o[0], o[1], [0.33, 1.6, 0.89]);
-  f.face(TRIM, mirror(o[1], -1), o[1], [0.33, 1.6, 0.89], [-0.33, 1.6, 0.89]);
-  f.both(LINING, a[1], b[1], o[0], [0.3, 1.46, -0.02]);
-  f.both(LINING, b[1], aft[1], o[1], o[0]);
-  f.both(LINING, aft[1], [0.99, 1.42, AFT], [0.33, 1.6, AFT], o[1]);
-  f.face(LINING, mirror(o[1], -1), o[1], [0.33, 1.6, AFT], [-0.33, 1.6, AFT]);
-  // The floor, the footwells' front and the bulkhead with its door.
-  f.face(FLOOR, [-1.27, 0, -0.42], [1.27, 0, -0.42], [1.27, 0, AFT], [-1.27, 0, AFT]);
-  f.face(DARK, [-1.24, 0, -0.42], [1.24, 0, -0.42], [1.24, 0.8, -0.42], [-1.24, 0.8, -0.42]);
-  f.face(LINING, [-1.24, 0, AFT], [1.24, 0, AFT], [1.24, 0.95, AFT], [0.99, 1.42, AFT], [0.33, 1.6, AFT], [-0.33, 1.6, AFT], [-0.99, 1.42, AFT], [-1.24, 0.95, AFT]);
-  f.face(TRIM, [-0.3, 0, AFT - 0.01], [0.3, 0, AFT - 0.01], [0.3, 1.5, AFT - 0.01], [-0.3, 1.5, AFT - 0.01]);
+  // The pedestal's plinth, down to the floor.
+  f.both(NAVY, [0.262, 0.06, -0.02], [0.262, 0.06, 0.84], [0.262, FLOOR, 0.84], [0.262, FLOOR, -0.02]);
+  f.face(NAVY, [-0.262, 0.36, 0.84], [0.262, 0.36, 0.84], [0.262, FLOOR, 0.84], [-0.262, FLOOR, 0.84]);
+  // The floor out to the walls, and the walls down to it.
+  f.face(DARK, [-1.4, FLOOR - 0.002, -0.6], [1.4, FLOOR - 0.002, -0.6], [1.4, FLOOR - 0.002, 1.7], [-1.4, FLOOR - 0.002, 1.7]);
+  f.both(NAVY, [0.9, FLOOR, -0.33], [1.27, FLOOR, 0.45], [1.27, 0.8, 0.45], [0.9, 0.86, -0.33]);
+  f.both(NAVY, [1.27, FLOOR, 0.45], [1.31, FLOOR, 1.6], [1.31, 0.72, 1.6], [1.27, 0.8, 0.45]);
+  // Behind the panels: the main panel's back and what the hood stands on.
+  f.face(DARK, [-0.95, 0.9, -0.22], [0.95, 0.9, -0.22], [0.98, 0.3, -0.14], [-0.98, 0.3, -0.14]);
+  f.face(DARK, [-0.9, 0.9, -0.42], [0.9, 0.9, -0.42], [0.98, 0.9, -0.1], [-0.98, 0.9, -0.1]);
+  // The main panel's outboard ends, to the walls.
+  f.both(SLATE, [1.0, 0.86, -0.13], [1.02, 0.86, -0.13], [1.14, 0.3, 0.1], [1.0, 0.36, 0.02]);
+  // The cockpit door behind the crew.
+  f.face(SLATE, [-1.35, FLOOR, 1.95], [1.35, FLOOR, 1.95], [1.35, 2.1, 1.95], [-1.35, 2.1, 1.95]);
   return f.geometry();
-}
-
-// The side hardware's frame (sideGeometry.ts: outboard, aft, up, mm) at a
-// point, mirrored on the captain's side.
-const deck = (sign: number, x: number, y: number, z: number) =>
-  new Matrix4().set(sign * 0.001, 0, 0, sign * x, 0, 0, 0.001, y, 0, -0.001, 0, z, 0, 0, 0, 1);
-
-const CONSOLE_Y = 0.482; // the model's side consoles' tops
-export const STICK = [1.0, CONSOLE_Y, 0.44] as const;
-export const SEAT_X = 0.53;
-
-function sideConsole(k: Kit, sign: number) {
-  const at = deck(sign, 0, CONSOLE_Y, 0);
-  k.solids(at, (h) => {
-    const { block } = h;
-    // On from the model's console (its aft edge at z 435) to the bulkhead.
-    block(1012, 985, -482, 456, 1096, 476, 6, FRAME, 2);
-    block(1012, 985, -6, 452, 1090, 7, 8, PANEL, 1.5);
-    // The model's own console is bare: its top plate, the stick's and the
-    // tiller's surrounds.
-    block(1012, 207, -2, 452, 462, 3, 8, PANEL, 1);
-    // The document stowage's lid and the oxygen mask's box.
-    block(1090, 1150, 1, 250, 330, 5, 10, FRAME, 1.5);
-    block(1090, 900, 1, 200, 120, 7, 8, DARK, 1.5);
-    block(1090, 900, 8, 60, 18, 3, 4, 0xb52a21, 1);
-    // The armrest behind the stick, on its post.
-    block(850, 760, 1, 70, 90, 120, 14, DARK, 3);
-    block(850, 700, 121, 92, 290, 34, 24, LEATHER, 9);
-  });
-  k.solids(deck(sign, STICK[0], CONSOLE_Y + 0.001, STICK[2]), (h) => stickParts(h, () => {}).sidestick());
-  k.solids(deck(sign, 1.03, CONSOLE_Y + 0.004, 0.17), (h) => stickParts(h, () => {}).tiller());
-}
-
-function seat(h: Hardware) {
-  const { block, at } = h;
-  block(0, 40, 0, 380, 420, 45, 20, DARK, 6);
-  block(0, 40, 45, 170, 220, 250, 20, TRIM, 6);
-  block(0, 10, 290, 470, 470, 45, 40, DARK, 10);
-  block(0, 0, 330, 460, 460, 95, 60, SEAT, 26);
-  for (const s of [-1, 1]) block(s * 190, 0, 372, 90, 440, 70, 36, LEATHER, 20);
-  // The back, leaning aft, and the headrest.
-  at(0, 235, 372, "X", 0.2, () => {
-    block(0, 60, 0, 470, 60, 640, 28, SHELL, 18);
-    block(0, 10, 10, 440, 95, 610, 44, SEAT, 26);
-    for (const s of [-1, 1]) block(s * 180, -14, 30, 84, 110, 520, 38, LEATHER, 22);
-    block(0, 30, 640, 260, 74, 170, 34, LEATHER, 22);
-    for (const s of [-1, 1]) block(s * 70, -40, 70, 44, 8, 590, 4, 0x20262c, 1);
-  });
-  block(0, 90, 428, 60, 60, 26, 10, STEEL, 4);
-  block(-262, 110, 560, 62, 330, 34, 22, LEATHER, 9);
-}
-
-function pedals(h: Hardware) {
-  for (const s of [-1, 1]) {
-    h.at(s * 105, 0, 190, "X", 0.5, () => {
-      h.block(0, 0, 0, 104, 14, 210, 10, STEEL, 3);
-      for (let i = 0; i < 7; i++) h.block(0, 9, 22 + i * 27, 88, 6, 9, 3, DARK, 1);
-    });
-    h.block(s * 105, -70, 0, 34, 60, 260, 8, DARK, 3);
-  }
-  h.block(0, -60, 0, 46, 90, 330, 12, TRIM, 4);
 }
 
 // The openings of the pedestal and the main panel the built levers move in.
 const flapSlot = cutouts("aft").fittings[1];
 export const FLAP_TRAVEL_MM = 64;
-const GEAR_LEVER = { x: 218, y: 779 };
+const GEAR_LEVER = { x: 138, y: 578 };
 export const GEAR_TRAVEL_MM = 38;
 
 export function a320Shell(k: Kit) {
-  quadrantMarks(k);
-  for (const sign of [1, -1]) {
-    sideConsole(k, sign);
-    k.solids(deck(sign, SEAT_X, 0, 0.92), seat);
-    k.solids(deck(sign, SEAT_X, 0, -0.16), pedals);
-  }
-  // The landing gear panel fills the main panel's stepped opening.
-  const main = panelFrame("main");
-  k.solids(main, (h) => {
-    h.block(GEAR_FACE.x, -GEAR_FACE.y, -5, GEAR_FACE.w + 2, GEAR_FACE.h + 6, 5.4, 2, PANEL, 0.6);
-    h.block(GEAR_LEVER.x + 2, -747, -5, 46, 143, 5.4, 3, PANEL, 0.6);
-    h.block(GEAR_LEVER.x, -(GEAR_LEVER.y + 2), 0.2, 13, GEAR_TRAVEL_MM + 24, 0.6, 5, 0x0b0d0f, 0);
-    h.disc(GEAR_LEVER.x, -694, 0.2, 5, 1.6, STEEL);
-    h.at(GEAR_LEVER.x, -694, 2, "X", 0.4, () => h.spindle(0, 0, 0, [[0, 1.6], [8, 1.6], [14, 2.8], [18, 1.8]], STEEL));
-  });
-  k.on(main);
-  k.text("UP", GEAR_LEVER.x - 11, GEAR_LEVER.y + 22, 0.5, 3.6);
-  k.text("DOWN", GEAR_LEVER.x - 14, GEAR_LEVER.y - 22, 0.5, 3.6);
-  k.text("A/SKID & N/W STRG", GEAR_LEVER.x + 1, 710, 0.5, 2.8, undefined, "center", 38);
-  k.text("ON", GEAR_LEVER.x + 11, 699, 0.5, 2.6);
-  k.text("OFF", GEAR_LEVER.x + 11, 689, 0.5, 2.6);
+  // The overhead's own box: nothing of the sky between its plates.
+  k.solids(panelFrame("fuelHyd", -34), (h) => h.block(-9, -1445, -4, 392, 1128, 4, 4, DARK, 0));
+  quadrant(k);
+  mainPanel(k);
+  aftPedestal(k);
 }
 
-// The thrust levers' detents, written on the quadrant beside them.
-const DETENTS: readonly [string, number][] = [["TO GA", 1], ["FLX MCT", 35 / 45], ["CL", 25 / 45], ["0", 0], ["FULL REV", -1]];
-function quadrantMarks(k: Kit) {
+function mainPanel(k: Kit) {
+  const main = panelFrame("main");
+  k.solids(main, (h) => {
+    // The landing gear panel fills the main panel's stepped opening.
+    h.block(GEAR_FACE.x, -GEAR_FACE.y, -5, GEAR_FACE.w + 2, GEAR_FACE.h + 6, 5.4, 2, PANEL, 0.6);
+    h.block(220, -747, -5, 46, 143, 5.4, 3, PANEL, 0.6);
+    // The gear lever's slot, in a raised frame.
+    h.block(GEAR_LEVER.x + 2, -GEAR_LEVER.y, 0.2, 26, GEAR_TRAVEL_MM + 44, 1.6, 8, PANEL, 0.8);
+    h.block(GEAR_LEVER.x, -GEAR_LEVER.y, 1.6, 11, GEAR_TRAVEL_MM + 30, 0.4, 5, RIM, 0);
+  }, "main");
+  k.on(main);
+  const x = GEAR_LEVER.x + 27, y = GEAR_LEVER.y, white = "#eef4f8", red = "#e0301e";
+  k.text("UP", x, y + 37, 0.5, 3.4);
+  k.text("DOWN", x, y - 37, 0.5, 3.4);
+  k.arrow(x, y + 24, 9, 0, 1, white);
+  k.patch(x, y + 14, 5.4, 20, white);
+  k.arrow(x, y - 24, 9, 0, -1, red);
+  k.patch(x, y - 14, 5.4, 20, red);
+  // The speed limits' placard, by the brakes' pressures.
+  const [px, py] = [222, 474];
+  k.box(px, py, 58, 66, 0.6, white);
+  k.text("LIMIT SPD (IAS)", px, py + 27, 0.5, 3.4);
+  k.rule(px - 26, py + 22.5, px + 26, py + 22.5, 0.5, white);
+  ([
+    ["VLE", "280 KT / M.67"], ["VLO", "EXT 250 KT"], ["", "RET 220 KT"], ["VFE 1", "230 KT"], ["1+F", "215 KT"], ["2", "200 KT"], ["3", "185 KT"], ["FULL", "177 KT"],
+  ] as const).forEach(([name, limit], i) => {
+    k.text(name, px - 25, py + 17.5 - i * 6.2, 0.5, 3.2, white, "left");
+    k.text(limit, px + 25, py + 17.5 - i * 6.2, 0.5, 3.2, white, "right");
+  });
+  // The engines' mode selector, the model's own, has its pointer's line.
+  k.solids(panelFrame("engine"), (h) => h.block(-3, 423, 32.6, 1.4, 11, 0.8, 0.4, RIM, 0));
+  // Under the pilots' displays: a ribbed footrest at each side, and the
+  // table folded away between them.
+  k.solids(main, (h) => {
+    for (const s of [-1, 1]) {
+      for (const at of [340, 724]) {
+        h.block(s * at, -500, -40, 132, 88, 26, 6, WELL, 2);
+        h.block(s * at, -520, -14, 126, 34, 10, 3, WELL, 1.6);
+        for (let i = 0; i < 6; i++) h.block(s * at, -533 + i * 5.4, -4, 120, 3, 1.6, 0.8, RIB, 0.5);
+      }
+      h.block(s * 534, -505, -40, 168, 98, 34, 6, WELL, 2);
+      h.block(s * 534, -478, -6, 152, 2, 0.8, 0.4, RIB, 0);
+    }
+  });
+  // The small air outlet over each big one.
+  for (const s of [1, -1]) {
+    k.solids(panelFrame(s > 0 ? "ventR" : "ventL"), (h) => {
+      const at = s * 846;
+      h.disc(at, -626, -8, 38, 7, SLATE, 1, 32);
+      h.disc(at, -626, -1, 26, 4, BLACK, 2, 24);
+      h.disc(at, -626, 3, 11, 5, DARK, 2);
+    });
+  }
+}
+
+// The gravity gear extension's red crank, over the model's own hub.
+function aftPedestal(k: Kit) {
+  const aft = panelFrame("aft"), [x, y] = [-3, -770];
+  k.solids(aft, (h) => {
+    h.block(x, -y + 6, 14, 24, 62, 11, 5, GUARD, 2.4);
+    h.disc(x, -y, 0, 10, 15, RIM, 1);
+  });
+  k.on(aft);
+  ["GRAVITY", "GEAR", "EXTN"].forEach((t, i) => k.text(t, x, y + 14 - i * 6, 25.2, i ? 5 : 3.4, "#fff3ee", "center", 21));
+  k.text("PULL &", x, y - 18, 25.2, 3, "#fff3ee");
+  k.text("TURN", x, y - 22.4, 25.2, 3, "#fff3ee");
+}
+
+// The thrust levers' detents and the trim wheels' scale, written round the
+// quadrant, whose middle is a little left of the pedestal's.
+const MID = -2.5;
+const DETENTS: readonly [string, number][] = [["TO", 1], ["FLX", 35 / 45], ["CL", 25 / 45], ["0", 0]];
+function quadrant(k: Kit) {
   const { pivot, radius, at } = a320Levers;
-  for (const [text, thrust] of DETENTS) {
-    const a = at({ thrust, flaps: 0, speedbrake: 0, gearDown: true }).thrust;
+  const angle = (thrust: number) => at({ thrust, flaps: 0, speedbrake: 0, gearDown: true }).thrust;
+  // At an angle round the shaft, aft of its top: across the deck, forward
+  // along the arc, out of it.
+  const on = (a: number, r = radius) => {
     const sin = Math.sin(a), cos = Math.cos(a);
-    // Across the deck, forward along the arc, out of it.
-    k.on(new Matrix4().set(0.001, 0, 0, 0, 0, 0.001 * sin, 0.001 * cos, pivot.y + radius * cos, 0, -0.001 * cos, 0.001 * sin, pivot.z + radius * sin, 0, 0, 0, 1));
-    for (const x of [-62, 62]) k.text(text, x, 0, 0.6, 3.4, undefined, "center", 13);
+    k.on(new Matrix4().set(0.001, 0, 0, MID / 1000, 0, 0.001 * sin, 0.001 * cos, pivot.y + r * cos, 0, -0.001 * cos, 0.001 * sin, pivot.z + r * sin, 0, 0, 0, 1));
+  };
+  const round = (x: number, from: number, to: number, wide: number, ink: string) => {
+    const n = Math.max(1, Math.round(Math.abs(to - from) / 0.07)), step = (to - from) / n;
+    for (let i = 0; i < n; i++) {
+      on(from + (i + 0.5) * step);
+      const half = (radius * 1000 * Math.abs(step)) / 2;
+      k.rule(x, -half, x, half, wide, ink, 0.6);
+    }
+  };
+  const white = "#eef4f8", yellow = "#e6d32e", green = "#7bc62d";
+  for (const s of [-1, 1]) {
+    for (const [name, thrust] of DETENTS) {
+      on(angle(thrust));
+      k.text(name, s * 60, 0, 0.6, 3.6, white, "center", 12);
+      k.arrow(s * 52, 0, 2.6, -s, 0, white, 0.6);
+    }
+    on(angle(1) + 0.05);
+    k.text("GA", s * 60, 0, 0.6, 3.6);
+    on(angle(35 / 45) + 0.05);
+    k.text("MCT", s * 60, 0, 0.6, 3.6);
+    // Autothrust's range, and the reversers' hatching.
+    [..."A/THR"].forEach((t, i) => {
+      on(angle(25 / 45) + 0.12 + i * 0.055);
+      k.text(t, s * 60, 0, 0.6, 4.4);
+    });
+    round(s * 67, angle(25 / 45), angle(0), 0.6, white);
+    const [from, to] = [angle(0) + 0.05, angle(-1)];
+    round(s * 55, from, to, 0.7, yellow);
+    for (let i = 0; i < 6; i++) {
+      on(from + ((to - from) * (i + 0.5)) / 6);
+      k.rule(s * 55, -1.6, s * 65, 1.6, 0.7, yellow, 0.6);
+    }
+    on(to + 0.05);
+    k.text("FULL", s * 60, 0, 0.6, 3.6, yellow);
+    // The stabiliser's trim: three units up, forward, to three down.
+    const trim = (unit: number) => -0.12 - unit * 0.17;
+    round(s * 78, trim(3), trim(-3), 0.6, white);
+    round(s * 76.6, trim(1), trim(-3), 1.2, green);
+    for (let u = -3; u <= 3; u++) {
+      on(trim(u));
+      k.rule(s * 74, 0, s * 78, 0, 0.6, white, 0.6);
+      k.text(String(Math.abs(u)), s * 71.4, 0, 0.6, 3.8);
+    }
   }
 }
 
@@ -223,12 +217,8 @@ export function gearLever(h: Hardware) {
 export const gearLeverAt = panelFrame("main").multiply(new Matrix4().makeTranslation(GEAR_LEVER.x, GEAR_LEVER.y + GEAR_TRAVEL_MM / 2, 0));
 
 export function flapLever(h: Hardware) {
-  h.block(0, 0, -20, 7, 12, 62, 2, STEEL, 1);
-  h.block(0, 0, 40, 46, 15, 19, 6, SHELL, 3);
-  h.block(0, 0, 36, 20, 13, 6, 3, BLACK, 1);
+  h.block(0, 0, -20, 7, 12, 58, 2, STEEL, 1);
+  h.block(0, 2, 34, 34, 24, 10, 6, BLACK, 3);
+  h.block(0, -1, 42, 30, 17, 13, 6, BLACK, 4);
 }
 export const flapLeverAt = panelFrame("aft").multiply(new Matrix4().makeTranslation(flapSlot.x, flapSlot.y + FLAP_TRAVEL_MM / 2, 0));
-
-// The sidestick's grip about its joint, and where that is.
-export const grip = (h: Hardware) => stickParts(h, () => {}).gripGeometry();
-export const gripAt = (sign: number) => deck(sign, STICK[0], CONSOLE_Y + 0.068, STICK[2]);

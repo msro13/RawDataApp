@@ -11,22 +11,21 @@ import type { PfdLiveValue } from "../pfd/live";
 import { poseOf } from "../outside/livePose";
 import { SEND_MS } from "../outside/poseTrack";
 import type { OutsideWeather } from "../outside/scene";
-import type { GlassData } from "./A350Glass";
+import type { FlightFrame } from "./a350Layout";
 import CockpitCanvas from "./CockpitCanvas";
-import type { Seat } from "./a320Layout";
-import type { Aircraft3D, Framing } from "./decks";
+import type { Aircraft3D } from "./decks";
 import { gaugesKey } from "./feed";
+import type { GlassData } from "./Glass";
 import type { Gauges } from "./instruments";
 
 type Props = {
   aircraft: Aircraft3D;
-  seat: Seat;
   glass?: GlassData;
   cameraButton: { top: number; left: number; height: number };
   live: PfdLiveValue;
   gauges: Gauges;
   weather: OutsideWeather;
-  framing: Framing;
+  framing: FlightFrame;
 };
 
 const read = (live: PfdLiveValue) => {
@@ -34,7 +33,7 @@ const read = (live: PfdLiveValue) => {
   return { sample: v, pose: poseOf(v), altFt: Math.round(v.altFt), vsFpm: Math.round(v.vsFpm / 10) * 10, t: performance.now() };
 };
 
-export default function CockpitView({ aircraft, seat, glass, cameraButton, live, gauges, weather, framing }: Props) {
+export default function CockpitView({ aircraft, glass, cameraButton, live, gauges, weather, framing }: Props) {
   const [sent, setSent] = useState(() => read(live));
   useEffect(() => {
     let raf = 0;
@@ -55,7 +54,6 @@ export default function CockpitView({ aircraft, seat, glass, cameraButton, live,
   return (
     <CockpitCanvas
       aircraft={aircraft}
-      seat={seat}
       glass={glass}
       sample={sent.sample}
       cameraButton={cameraButton}

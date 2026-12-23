@@ -24,6 +24,9 @@ from scipy import ndimage
 
 SCALE = 0.52 / 100
 CENTRE = -52.25  # the kit's middle, across
+# The kit hangs its overhead panel low, 0.3 m over the glareshield: set it
+# where the A350's deck has it, over the pilots' heads and the eyes' level.
+OVERHEAD = np.array([0, .25, .07])
 
 # The trolley under the kit, its electronics, wiring and wooden cores:
 # nothing a pilot sees.
@@ -87,6 +90,46 @@ PANELS = {
 }
 
 
+# The trim wheels' two white bands, as angles forward of the top round the
+# rim's own centre (y, z).
+WHEELS, RIM = ('Group320/', 'Group396/'), (.3732, .3267)
+BANDS = ((.62, .9), (-.78, -.5))
+
+
+def banded(pos, nor, tri):
+    """A trim wheel cut across at its bands' edges, and which of its
+    triangles lie in them."""
+    pos, nor, tri = list(map(tuple, pos)), list(map(tuple, nor)), [tuple(t) for t in tri]
+    for edge in (k for band in BANDS for k in band):
+        n = np.array([0, np.sin(edge), np.cos(edge)])  # across the rim there
+        side = [float(np.array(p) @ n - np.array([0, *RIM]) @ n) for p in pos]
+        new, out = {}, []
+
+        def cut(a, b):
+            key = min(a, b), max(a, b)
+            if key not in new:
+                k = side[a] / (side[a] - side[b])
+                new[key] = len(pos)
+                pos.append(tuple(np.array(pos[a]) * (1 - k) + np.array(pos[b]) * k))
+                m = np.array(nor[a]) * (1 - k) + np.array(nor[b]) * k
+                nor.append(tuple(m / max(np.linalg.norm(m), 1e-9)))
+            return new[key]
+        for t in tri:
+            above = [side[i] > 0 for i in t]
+            if all(above) or not any(above):
+                out.append(t)
+                continue
+            lone = above.index(sum(above) == 1)
+            a, b, c = t[lone], t[(lone + 1) % 3], t[(lone + 2) % 3]
+            p, q = cut(a, b), cut(a, c)
+            out += [(a, p, q), (p, b, c), (p, c, q)]
+        tri = out
+    pos, nor, tri = np.array(pos), np.array(nor), np.array(tri)
+    mid = pos[tri].mean(1) - [0, *RIM]
+    a = np.arctan2(-mid[:, 2], mid[:, 1])
+    return pos, nor, tri, np.any([(a > lo) & (a < hi) for lo, hi in BANDS], axis=0)
+
+
 def encode(data):
     return base64.b64encode(gzip.compress(data, mtime=0)).decode('ascii')
 
@@ -121,8 +164,15 @@ def read(path):
             up, aft = np.array([0, .986, .166]), np.array([0, -.166, .986])
             pos = (pos - [-.020, .762, .482]) @ r.T + [-.0025, 0, 0] + .4445 * up + .410 * aft
             nor = nor @ r.T
+        elif name.startswith('Group85/'):
+            pos = pos + OVERHEAD
         meshes.append((name, mat, pos, nor, tri))
     return meshes
+
+
+def bare(pos):
+    """The kit's two boxes for side consoles: a320Shell.ts has the real ones."""
+    return len(pos) and np.abs(pos[:, 0]).min() > .77 and pos[:, 1].max() < .49
 
 
 def motion(name, pos):
@@ -206,8 +256,15 @@ def bake(path):
         for prefixes, n in backs:
             if name.startswith(prefixes) and not motion(name, pos):
                 keep &= c @ n > -.9 * np.linalg.norm(c, axis=1)
-        if keep.any():
-            groups[motion(name, pos)].append((pos, nor, tri[keep], paint(mat)))
+        if keep.any() and not bare(pos):
+            tri, ink = tri[keep], paint(mat)
+            if name.startswith('Group131/Mesh238/'):
+                ink = PAINTS.index('white')  # the engines' mode selector
+            if name.startswith(WHEELS):
+                pos, nor, tri, band = banded(pos, nor, tri)
+                groups[motion(name, pos)].append((pos, nor, tri[band], PAINTS.index('white')))
+                tri = tri[~band]
+            groups[motion(name, pos)].append((pos, nor, tri, ink))
     parts = []
     for part, items in sorted(groups.items()):
         pos, nor, idx, ink, at = [], [], [], [], 0
