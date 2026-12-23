@@ -23,12 +23,14 @@ const mirror = (p: P, s: number): P => [p[0] * s, p[1], p[2]];
 function facets() {
   const pos: number[] = [], col: number[] = [];
   const ink = new Color();
-  // Corners in order round the face, drawn on both its sides.
+  // Corners in order round the face, drawn on both its sides, darker
+  // where it meets the floor.
   function face(color: number, ...c: P[]) {
     ink.setHex(color);
     for (let i = 1; i < c.length - 1; i++) for (const p of [c[0], c[i], c[i + 1]]) {
       pos.push(...p);
-      col.push(ink.r, ink.g, ink.b);
+      const k = p[1] === FLOOR ? 0.5 : 1;
+      col.push(ink.r * k, ink.g * k, ink.b * k);
     }
   }
   return {
@@ -48,9 +50,12 @@ function facets() {
 
 export function lining() {
   const f = facets();
-  // The pedestal's plinth, down to the floor.
-  f.both(NAVY, [0.262, 0.06, -0.02], [0.262, 0.06, 0.84], [0.262, FLOOR, 0.84], [0.262, FLOOR, -0.02]);
-  f.face(NAVY, [-0.262, 0.36, 0.84], [0.262, 0.36, 0.84], [0.262, FLOOR, 0.84], [-0.262, FLOOR, 0.84]);
+  // The pedestal's plinth, down to the floor: narrower aft, as it is, and
+  // clear of the handset and its cord behind it.
+  f.both(NAVY, [0.262, 0.06, -0.02], [0.262, 0.06, 0.52], [0.262, FLOOR, 0.52], [0.262, FLOOR, -0.02]);
+  f.both(NAVY, [0.262, 0.3, 0.52], [0.2, 0.3, 0.52], [0.2, FLOOR, 0.52], [0.262, FLOOR, 0.52]);
+  f.both(NAVY, [0.2, 0.3, 0.52], [0.2, 0.3, 0.735], [0.2, FLOOR, 0.735], [0.2, FLOOR, 0.52]);
+  f.face(NAVY, [-0.2, 0.36, 0.735], [0.2, 0.36, 0.735], [0.2, FLOOR, 0.735], [-0.2, FLOOR, 0.735]);
   // The floor out to the walls, and the walls down to it.
   f.face(DARK, [-1.4, FLOOR - 0.002, -0.6], [1.4, FLOOR - 0.002, -0.6], [1.4, FLOOR - 0.002, 1.7], [-1.4, FLOOR - 0.002, 1.7]);
   f.both(NAVY, [0.9, FLOOR, -0.33], [1.27, FLOOR, 0.45], [1.27, 0.8, 0.45], [0.9, 0.86, -0.33]);
