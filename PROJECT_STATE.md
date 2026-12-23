@@ -185,7 +185,7 @@ PR #168's own caveats: some panel pages and switches are illustrative only. Perf
 | Web preview (Chromium, 393×852): a landing's replay | play, pause, jump to touchdown, runway camera, zoom, reset, orbit, save on the device, watch again from Replays |
 
 **Not verified anywhere yet:**
-- The live interview on an iPhone: the voice and the microphone taking turns in one audio session, on the speaker and over Bluetooth; whether 5 s and 2 s feel right; how long the fleet manager takes to answer.
+- The live interview on an iPhone: the voice and the microphone taking turns in one audio session, on the speaker and over Bluetooth; whether 5 s and 2 s (1.4 s after a finished sentence) feel right; how long the fleet manager takes to answer, before and after the spoken turns of 23 Dec 2026 (the Worker logs their times: `interview: spoken turn`), which need the API Worker deployed and an app update; the word at the answer's end ("Right.") coming as the microphone closes.
 - The native replay controls and #181's native controls on an iPhone.
 - On an iPhone: startup, Home carousel, flying and replay on **both** aircraft against build 82. Controls, frame rate, cockpit alignment.
 - A350 deck performance and memory on device.

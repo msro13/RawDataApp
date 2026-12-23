@@ -13,6 +13,15 @@ export const VOICE_PATH = "/api/interview/voice";
 // A development build's key, in place of a sign-in (11 Dec 2026, the user:
 // to try the interview and its voice in the iOS simulator, signed out).
 export const GUEST_HEADER = "x-interview-guest";
+// A live turn and its voice in one answer (23 Dec 2026, the user: "expedite
+// the agent response"), for a request with `spoken`: frames, each its length
+// (four bytes, the highest first) and its bytes. The first is the
+// TurnResponse as JSON, the rest the message's sound as it is made (16-bit
+// mono PCM at SPEECH_RATE), and an empty one says that all of it came: an
+// answer without it was cut short, and the app asks for the voice apart
+// (VOICE_PATH). Without a voice to give, the answer is the plain JSON.
+export const SPOKEN_TYPE = "application/vnd.runway35.spoken-turn";
+export const SPEECH_RATE = 24_000;
 
 export const FOCUSES = ["mixed", "leadership", "technical", "scenarios"] as const;
 export type Focus = (typeof FOCUSES)[number];
@@ -77,7 +86,9 @@ export type InterviewerTurn = {
 export type CandidateTurn = { role: "candidate"; text: string };
 export type Turn = InterviewerTurn | CandidateTurn;
 
-export type TurnRequest = { setup: InterviewSetup; turns: Turn[] };
+// `spoken`: a live interview whose app plays the turn as it comes
+// (SPOKEN_TYPE), and has already said a word ("Right.") at the answer's end.
+export type TurnRequest = { setup: InterviewSetup; turns: Turn[]; spoken?: boolean };
 export type TurnResponse = {
   turn: InterviewerTurn;
   questions: number; // the plan's length

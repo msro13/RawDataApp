@@ -3,7 +3,8 @@
 // end): the fleet manager asks aloud, the microphone opens as they stop, and
 // the pilot has START_MS to begin; one prompt, as long again, and it counts
 // as no answer. END_MS without a word ends the answer, which goes as it was
-// said. The coach is asked about each answer in the background, its word
+// said, and a word from them ("Right.") covers the wait for their next line
+// (23 Dec 2026, the user: "more natural"). The coach is asked about each answer in the background, its word
 // kept with the interview but not shown; the verdict comes once every answer
 // is judged. No React and no phone in here: the hook (useLive.ts) gives it
 // the voice, the microphone and the clock; tested in
@@ -27,9 +28,11 @@ import {
 
 // Silence before the first word: to the prompt, and again to no answer.
 export const START_MS = 5000;
-// Silence after the last word that ends the answer, and where that word
-// plainly leads on ("and", "because", "the").
+// Silence after the last word that ends the answer; less where the words
+// end a sentence (23 Dec 2026: the recogniser writes the full stops), more
+// where the last plainly leads on ("and", "because", "the").
 export const END_MS = 2000;
+export const ENDED_MS = 1400;
 export const TRAILING_MS = 3500;
 // How long a voice (or a noise) without words may hold either back: the
 // recogniser's words come a little after the voice, and a noisy room never
@@ -48,6 +51,14 @@ const QUICK_STOPS = 4;
 
 export const PROMPT_LINE = "I'll need an answer from you, please.";
 
+// What the fleet manager says as an answer ends, one after another: neutral,
+// as the brief has them (server/interview/prompt.ts), and few, their
+// recordings being kept on the device.
+export const ACKNOWLEDGEMENTS = ["Right.", "I see.", "Okay, thank you.", "All right."] as const;
+
+const ENDED = /[.?!]["'”’)]*\s*$/;
+// The words without what the recogniser adds or changes as it thinks again.
+const bare = (words: string) => words.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 const LEADS_ON = /(?:^|[\s,])(?:and|or|but|so|because|then|if|when|that|the|an?|to|of|with|for|on|in|at|as|my|our|is|would|uh|um|erm?)[\s,.…]*$/i;
 
 export type Listening = {
@@ -69,7 +80,8 @@ export function silence(l: Listening, now: number): "wait" | "prompt" | "none" |
   }
   if (l.words.length >= MAX_ANSWER) return "done";
   const last = Math.max(l.heardAt, Math.min(l.loudAt ?? 0, l.heardAt + NOISE_MS));
-  return now - last < (LEADS_ON.test(l.words) ? TRAILING_MS : END_MS) ? "wait" : "done";
+  const end = LEADS_ON.test(l.words) ? TRAILING_MS : ENDED.test(l.words) ? ENDED_MS : END_MS;
+  return now - last < end ? "wait" : "done";
 }
 
 type Coach = {
@@ -129,6 +141,8 @@ export type LiveDeps = Coach & {
   say: (text: string, onStart: () => void) => Promise<void>;
   // Gets a line's voice ready, to be said without a wait.
   prepare: (text: string) => void;
+  // Says it if it is ready, else nothing; over once it is said, or hushed.
+  acknowledge: (text: string) => Promise<void>;
   // Opens the microphone, the words going after `before`; `listening`,
   // `heard`, `level` and `stopped` tell the interview the rest.
   listen: (before: string) => void;
@@ -159,6 +173,8 @@ export class LiveInterview {
   private grace = 0;
   private openedAt = 0;
   private quickStops = 0;
+  // The word at the answer's end, while it is said: the next line waits.
+  private acknowledging: Promise<void> = Promise.resolve();
   // The coach at work, by answer; and its words that came before the turn
   // they go on.
   private readonly coaching = new Map<number, Promise<void>>();
@@ -173,7 +189,7 @@ export class LiveInterview {
 
   // Begins, or carries on from wherever the interview was left.
   start(): void {
-    this.deps.prepare(PROMPT_LINE);
+    [PROMPT_LINE, ...ACKNOWLEDGEMENTS].forEach((l) => this.deps.prepare(l));
     (this.state.entry.due ?? []).forEach((i) => this.coach(i));
     this.go();
   }
@@ -229,8 +245,9 @@ export class LiveInterview {
   heard(words: string): void {
     const l = this.listeningTo;
     if (!l || words === l.words || !words.trim()) return;
+    // A full stop come late is no new word.
+    if (l.heardAt === null || bare(words) !== bare(l.words)) l.heardAt = this.deps.now();
     l.words = words;
-    l.heardAt = this.deps.now();
     if (!this.state.heard) this.set({ heard: true });
   }
 
@@ -314,7 +331,9 @@ export class LiveInterview {
       if (word !== undefined) next = withFeedback(next, answer, word);
       this.early.delete(answer);
       this.keep(next);
-      if (waiting()) this.sayLast();
+      const mine = this.run;
+      await this.acknowledging;
+      if (this.run === mine && waiting()) this.sayLast();
     } catch (err) {
       this.asking = false;
       if (waiting()) this.fail(problemOf(err));
@@ -371,6 +390,7 @@ export class LiveInterview {
     const i = entry.turns.length;
     this.keep(withDue({ ...entry, turns: [...entry.turns, { role: "candidate", text: text.trim().slice(0, MAX_ANSWER) }] }, [...(entry.due ?? []), i]));
     this.set({ phase: "thinking", shown: null, heard: false });
+    if (text !== NO_ANSWER) this.acknowledging = this.deps.acknowledge(ACKNOWLEDGEMENTS[((i - 1) / 2) % ACKNOWLEDGEMENTS.length]).catch(() => {});
     this.coach(i);
     void this.ask();
   }

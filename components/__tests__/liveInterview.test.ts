@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { newEntry, newSetup, NO_ANSWER, overallOf, ratingsOf, coachOwes, type Feedback, type InterviewEntry, type InterviewerTurn, type Overall, type TurnReply } from "../interview/interview";
-import { askOwed, END_MS, LiveInterview, NOISE_MS, PROMPT_LINE, silence, START_MS, TRAILING_MS, type LiveDeps, type LiveState } from "../interview/live";
+import { ACKNOWLEDGEMENTS, askOwed, END_MS, ENDED_MS, LiveInterview, NOISE_MS, PROMPT_LINE, silence, START_MS, TRAILING_MS, type LiveDeps, type LiveState } from "../interview/live";
 
 const line = (n: number, extra: Partial<InterviewerTurn> = {}): InterviewerTurn => ({
   role: "interviewer",
@@ -44,6 +44,7 @@ function phone(entry: InterviewEntry) {
   const says: (Pending<void> & { text: string; onStart: () => void })[] = [];
   const listens: string[] = [];
   const saved: InterviewEntry[] = [];
+  const words: { text: string; over: () => void }[] = [];
   let hushed = 0;
   let last = "";
   const wait = <T,>(list: Pending<T>[], ...args: unknown[]) => new Promise<T>((resolve, reject) => list.push({ args, resolve, reject }));
@@ -54,6 +55,7 @@ function phone(entry: InterviewEntry) {
     verdict: (e) => wait(verdicts, e),
     say: (text, onStart) => new Promise<void>((resolve, reject) => says.push({ args: [], text, onStart, resolve, reject })),
     prepare: () => {},
+    acknowledge: (text) => (p.slow ? new Promise<void>((over) => words.push({ text, over })) : Promise.resolve(void words.push({ text, over: () => {} }))),
     listen: (before) => void listens.push(before),
     finish: async () => last,
     hush: () => void (hushed += 1),
@@ -66,6 +68,8 @@ function phone(entry: InterviewEntry) {
   const live = new LiveInterview(entry, deps);
   state = live.state;
   const p = {
+    slow: false, // the acknowledgement lasts until the test ends it
+    words,
     live,
     asks,
     feedbacks,
@@ -129,9 +133,16 @@ describe("the silence", () => {
   });
   it("ends an answer after two seconds without a word", () => {
     assert.equal(END_MS, 2000);
-    const said = { ...l, words: "I would divert.", heardAt: 9000 };
+    const said = { ...l, words: "I would divert", heardAt: 9000 };
     assert.equal(silence(said, 9000 + END_MS - 1), "wait");
     assert.equal(silence(said, 9000 + END_MS), "done");
+  });
+  it("ends it sooner where the words end a sentence", () => {
+    for (const words of ["I would divert.", "Could you repeat that?", 'He said "go around."']) {
+      const said = { ...l, words, heardAt: 9000 };
+      assert.equal(silence(said, 9000 + ENDED_MS - 1), "wait", words);
+      assert.equal(silence(said, 9000 + ENDED_MS), "done", words);
+    }
   });
   it("waits longer at a word that leads on", () => {
     for (const words of ["I would divert, and", "because", "First I'd call the, uh", "It depends on the"]) {
@@ -171,8 +182,8 @@ describe("a live interview", () => {
     assert.equal(p.state.heard, true);
     await p.pass(1500);
     p.hear("Because I am ready for command.");
-    await p.pass(1900);
-    assert.equal(p.state.phase, "listening", "the words reset the two seconds");
+    await p.pass(ENDED_MS - 100);
+    assert.equal(p.state.phase, "listening", "the words reset the silence");
     await p.pass(100);
     assert.equal(p.state.phase, "thinking");
     assert.deepEqual(p.state.entry.turns[1], { role: "candidate", text: "Because I am ready for command." });
@@ -341,6 +352,57 @@ describe("a live interview", () => {
     assert.equal(p.state.phase, "over", "the transcript is there to read");
     assert.deepEqual(p.state.entry.due, [1]);
     assert.equal(coachOwes(p.state.entry), true);
+  });
+});
+
+describe("the word at an answer's end", () => {
+  it("is said at once, another each time, and the next line waits for it", async () => {
+    const p = await asked();
+    p.slow = true;
+    p.hear("Yes.");
+    await p.pass(ENDED_MS);
+    assert.deepEqual(p.words.map((w) => w.text), [ACKNOWLEDGEMENTS[0]]);
+    assert.equal(p.asks.length, 2, "the next line asked for meanwhile");
+    await p.reply(line(2));
+    assert.equal(p.says.length, 1, "not over the word");
+    p.words[0].over();
+    await settle();
+    assert.equal(p.says[1].text, "Question 2?");
+    await p.speak();
+    p.hear("No.");
+    await p.pass(ENDED_MS);
+    assert.equal(p.words[1].text, ACKNOWLEDGEMENTS[1]);
+  });
+
+  it("is not said to silence", async () => {
+    const p = await asked();
+    await p.pass(START_MS);
+    await p.speak();
+    await p.pass(START_MS);
+    assert.equal(p.state.entry.turns.length, 2);
+    assert.deepEqual(p.words, []);
+  });
+
+  it("says the next line once, paused and carried on meanwhile", async () => {
+    const p = await asked();
+    p.slow = true;
+    p.hear("Yes.");
+    await p.pass(ENDED_MS);
+    await p.reply(line(2));
+    p.live.pause();
+    p.live.resume();
+    p.words[0].over(); // hushed
+    await settle();
+    assert.deepEqual(p.says.map((s) => s.text), ["Question 1?", "Question 2?"]);
+  });
+
+  it("does not take a late full stop for a word", async () => {
+    const p = await asked();
+    p.hear("I would divert");
+    await p.pass(1000);
+    p.hear("I would divert.");
+    await p.pass(ENDED_MS - 1000);
+    assert.equal(p.state.phase, "thinking");
   });
 });
 
