@@ -12,7 +12,7 @@ import { scoreOf } from "./handlers";
 const numeric = ["t", "n", "e", "h", "hdg", "pitch", "bank", "strut", "gear", "conf", "spoilers", "rev", "n1", "raFt", "kt", "fpm"] as const;
 const finite = (n: unknown) => typeof n === "number" && Number.isFinite(n) && Math.abs(n) < 1e7;
 
-function recording(data: Record<string, unknown>, now: Date) {
+export function recordingOf(data: Record<string, unknown>, now: Date) {
   const track = data.track as ReplayTrack;
   const w = data.weather as OutsideWeather;
   if (!Array.isArray(track?.frames) || track.frames.length < 2 || track.frames.length > 750 ||
@@ -26,20 +26,20 @@ function recording(data: Record<string, unknown>, now: Date) {
         Math.abs(f.t) > 30 || (i && f.t <= track.frames[i - 1].t)) throw new BadRequest("Invalid frame");
     return { wheels: f.wheels, ...Object.fromEntries(numeric.map(k => [k, f[k]])) };
   });
-  return JSON.stringify({
-    flight: decodeInvite(data.flight, now) ? data.flight : undefined,
+  return {
+    flight: decodeInvite(data.flight, now) ? (data.flight as string) : undefined,
     // The exterior it is drawn with; a recording without one is shown with the viewer's choice.
-    aircraft: GAME_AIRCRAFT.includes(data.aircraft as GameAircraft) ? data.aircraft : undefined,
+    aircraft: GAME_AIRCRAFT.includes(data.aircraft as GameAircraft) ? (data.aircraft as GameAircraft) : undefined,
     // The taxiing traffic's clock is not in every recording.
     track: {
-      frames, crashed: track.crashed, sinkFpm: track.sinkFpm,
+      frames: frames as ReplayFrame[], crashed: track.crashed, sinkFpm: track.sinkFpm,
       taxiSecondsAtTouchdown: finite(track.taxiSecondsAtTouchdown) ? track.taxiSecondsAtTouchdown : undefined,
     },
     weather: {
       ...conditionsOf(w), visibilityM: w.visibilityM, cloudBaseFt: w.cloudBaseFt,
       wind: w.wind ? { fromDeg: w.wind.fromDeg, speedKt: w.wind.speedKt } : undefined,
     },
-  });
+  };
 }
 
 // Recheck shared membership when opening a link, including after a crew departure.
@@ -69,7 +69,7 @@ export async function replayAction(db: Db, user: string | null, action: string, 
     const id = crypto.randomUUID().replace(/-/g, "");
     const result = await db.run(`INSERT INTO replays(id, owner, created, audience, score, recording)
       SELECT ?, ?, ?, 'private', ?, ? WHERE (SELECT COUNT(*) FROM replays WHERE owner = ?) < 100`,
-      [id, user, now.toISOString(), scoreOf(data.score), recording(data, now), user]);
+      [id, user, now.toISOString(), scoreOf(data.score), JSON.stringify(recordingOf(data, now)), user]);
     return result.changes ? json(200, { id }) : failure(409, "full", "Delete a replay to make space.");
   }
   const id = text(data.id, "id", 32, true);

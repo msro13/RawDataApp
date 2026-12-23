@@ -81,6 +81,8 @@ export default function ChallengeReport({
   ghost = null,
   earlier = [],
   onRanking,
+  words: wordsGiven,
+  detailed = false,
   insets,
 }: {
   report: LandingReport;
@@ -114,9 +116,13 @@ export default function ChallengeReport({
   track?: ReplayTrack | null; // the landing's film: the flare's path
   ghost?: ReplayTrack | null; // the best score's before it
   earlier?: readonly { distM: number; centreM: number }[]; // touchdowns before it
+  // In the coach's place: a colleague's landing is not the reader's to
+  // work on (app/duel.tsx).
+  words?: { headline: string; tip: string };
+  detailed?: boolean; // every figure shown from the start
   insets: EdgeInsets;
 }) {
-  const [all, setAll] = useState(false);
+  const [all, setAll] = useState(detailed);
   const { width, height } = useWindowDimensions();
   const [figure, setFigure] = useState({ x: 0, y: 0, w: 0, h: 0 }); // on the screen
   const figureRef = useRef<React.ComponentRef<typeof View>>(null);
@@ -125,8 +131,9 @@ export default function ChallengeReport({
   const g = Math.round(peakG * 100) / 100;
   const word = touchdownWord({ g, bounced, crashed });
   const stars = starsGiven ?? starsOf(report.score, crashed);
-  const words = coach(report, touchdown);
-  if (contest && words.about === null) words.tip = "Compare the scores or try another landing in the same conditions.";
+  const coaching = coach(report, touchdown);
+  const words = wordsGiven ?? coaching;
+  if (contest && coaching.about === null) coaching.tip = "Compare the scores or try another landing in the same conditions.";
   const show = celebrationOf({ grade: report.grade, score: report.score, g, bounced, crashed, celebrate });
   const motion = useCardMotion(show.motion);
   useEffect(() => {

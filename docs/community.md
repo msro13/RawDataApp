@@ -28,6 +28,20 @@ SELECT event, SUM(n) AS n FROM invite_counts WHERE day >= date('now', '-14 days'
 
 `flown / opened` is the share of recipients who finished a flight (target 50%), `replied / flown` those who answered (25%), and `get / opened` those who went for the app. `sender` counts each device once, on its first invitation; divide it by the devices EAS reports (`eas channel:insights --channel production --runtime-version 3.2 --days 14`) for the share of pilots who send one (30%). These are totals, not people: a second browser or cleared site data counts again, and anyone can add to them. Development, branch previews and Pass the controls are not counted.
 
+## Links that open the app (23 December 2026)
+
+A shared link opens the installed app on an iPhone or iPad: `/duel` (a challenge, with its report and replay), `/replays?id=` (a public replay) and `/community?join=` (a crew). Everyone else gets the same page in the browser, with Open in Runway 35 on an iPhone or iPad. The report and the replay travel through our server (`shared_landings` in D1, `server/ranking/landings.ts`): sent when the pilot shares, no account, gone with the link. If they cannot be sent, the link carries the challenge alone, as before.
+
+To release it, in this order:
+
+1. Create `shared_landings` in D1 (the last table of `server/schema.sql`), then deploy the API Worker. Until then links carry the challenge alone.
+2. Merge to `main`, which deploys the site. Check `https://runway35.com/.well-known/apple-app-site-association` answers JSON. It must be live before step 4: iOS reads it when the app is installed or updated, through Apple’s cache (`https://app-site-association.cdn-apple.com/a/v1/runway35.com`).
+3. Publish the iOS update if older builds should show the report too. In them a link still opens the browser, where Open in Runway 35 works.
+4. Make a new iOS build: `ios.associatedDomains` in `app.json` is a native entitlement. The App ID needs Apple’s **Associated Domains** capability and a provisioning profile made after it. EAS turns it on and renews the profile when it is signed in to Apple: set `EXPO_ASC_API_KEY_PATH`, `EXPO_ASC_KEY_ID` and `EXPO_ASC_ISSUER_ID` for the build. Otherwise turn it on for `com.msro13.flighttrain` in the Apple Developer site and make the profile again. Without it the build stops with “doesn’t support the Associated Domains capability”.
+5. On an iPhone with that build, send yourself a link in WhatsApp and tap it. A link typed into Safari’s address bar stays in Safari; that is iOS’s rule.
+
+At most 500 landings are kept a day and 5,000 at once (about 26 kB each). Past that, links carry the challenge alone: raise `DAY_CEILING` and `CEILING` in `landings.ts` if it happens.
+
 ## Competition rules
 
 - The weekly event starts Monday at 00:00 UTC. The rotation uses the week beginning 14 December 2026 as its first crosswind event. Leaderboards keep each account’s best, with earlier submissions winning ties. Scores are client-reported and intended for informal competition.

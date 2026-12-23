@@ -16,6 +16,7 @@
       "bundleIdentifier": "com.msro13.flighttrain",
       "icon": "./assets/images/icon.png",
       "usesAppleSignIn": true,
+      "associatedDomains": ["applinks:runway35.com"],
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "UIViewControllerBasedStatusBarAppearance": true
