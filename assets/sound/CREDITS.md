@@ -1,6 +1,21 @@
 # Flight game sounds
 
-- **Voices** (`v_*.wav`: height callouts, RETARD, the alerts, the TCAS, the EGPWS and the stall warning, its cricket synthesised by `voices.py`).
+- **The aircraft's callouts and warnings** (23 Dec 2026): the app owner's
+  recording of the Airbus aurals, sent to the project that day as
+  `aurals.wav.mp4` and kept as `scripts/sound/recordings/airbus_aurals.mp4`,
+  cut into one file per sound by `scripts/sound/aurals.py`. It gives the
+  heights, HUNDRED ABOVE, MINIMUM, RETARD (TWENTY, RETARD joined from its two
+  words), SINK RATE, WHOOP WHOOP PULL UP, TOO LOW GEAR, SPEED SPEED SPEED,
+  WINDSHEAR, GO AROUND WINDSHEAR AHEAD, the cricket and STALL STALL, and the
+  repetitive chime, the cavalry charge, the single chime and the triple click.
+  They are only cut, faded and level-matched. Which piece is which was worked
+  out by comparing spectra with spoken references, not by ear: STALL STALL and
+  the single chime are the least certain. Where the recording comes from, and
+  its licence, are the owner's to confirm before the App Store.
+- **The other voices** (`v_monitor_radar_display`, `v_traffic_traffic`,
+  `v_climb_climb`, `v_descend_descend`, `v_clear_of_conflict`,
+  `v_terrain_ahead`, `v_terrain_ahead_pull_up`, `v_glide_slope`: the phrases
+  that recording does not have; every voice until 23 Dec 2026).
   Generated with [ElevenLabs](https://elevenlabs.io), the library voice The
   Curator, model `eleven_v4`, on 13 Dec 2026, on the account's paid Starter
   plan, whose commercial licence covers audio made while the plan is active
@@ -21,9 +36,8 @@
   kept: the hum, the cabin rumble (`a320_engine_cabin.m4a`, 20 Nov 2026) and
   the first (`a320_engine.m4a`, fan whine and hiss). Its origin is the owner's
   to confirm before the App Store.
-- **Everything else** (buffet, runway, reverse and hydraulic loops;
-  touchdown, gear lock; the repetitive chime; the autopilot's cavalry
-  charge, `cavalry.wav`) is synthesised by `scripts/sound/synth.py`.
+- **Everything else** (buffet, runway, reverse and hydraulic
+  loops; touchdown, gear lock; the altitude alert's C-chord) is synthesised by `scripts/sound/synth.py`.
 - **The cabin's reaction** (`crowd_cheering_for_the_best.wav`,
   `crowd_cheers.wav`, `crowd_boo.wav`, `crowd_hard.wav`, `crowd_scream.wav`:
   the landing heard by its load): since 15 Dec 2026 the user's own
