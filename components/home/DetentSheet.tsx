@@ -1,20 +1,21 @@
-// Home's page as a sheet over a picture, dragged between its heights as
-// Flighty's and Apple Maps' are (decided 18 Nov 2026, the user, from
-// Flighty's screenshots; DETENTS). Partly open it floats inset with its
-// corners rounded, as iOS 26 draws a sheet at a partial height; full, it
-// meets the screen's edges. The picture behind is the user's own, a night
-// approach from the cockpit (assets/images/home-night.jpg, 14 Dec 2026; the
-// cockpit at sunset from 11 Dec 2026, the game's airport before), placed so
-// that its runway shows above the sheet (backdrop.ts).
+// Home's page as a sheet over a black page lit by colour blooms, dragged
+// between its heights as Flighty's and Apple Maps' are (decided 18 Nov 2026,
+// the user, from Flighty's screenshots; DETENTS). Partly open it floats
+// inset with its corners rounded, as iOS 26 draws a sheet at a partial
+// height; full, it meets the screen's edges. The blooms (Blooms.tsx, 23 Dec
+// 2026, the user, in the place of the pictures of runways since 18 Nov)
+// move with the sheet and its content, and show through its glass.
 //
 // Partly open, a drag anywhere on the sheet moves it and its content does
 // not scroll; at its highest, the content scrolls, and a pull down from its
 // top moves the sheet. A tap on the grabber steps through the heights (and
-// is VoiceOver's way to move it). The gesture runs on the UI thread: every
+// is VoiceOver's way to move it); on the web a mouse's wheel does too. A
+// height reached by a drag is felt as a tick. Leaving full, the content goes
+// back to its top, as it cannot be scrolled lower down. The gesture runs on the UI thread: every
 // function its callbacks call is a worklet.
 //
-// It opens in the middle, the runway showing above it (OPENS; 7 Dec 2026,
-// the user). Low, the body's place holds `low` instead (Home's Challenge in
+// It opens in the middle, the aircraft showing above it (OPENS; 7 Dec
+// 2026, the user). Low, the body's place holds `low` instead (Home's Challenge in
 // one line, with its Fly button; 28 Nov 2026, the user), faded in as the
 // body fades out on the way down from the middle.
 //
@@ -28,10 +29,11 @@
 // (columns.ts; 8 Dec 2026, the user). Where the app draws the tab bar (the
 // web, an iPad: components/tabs) the sheet stops low above it.
 //
-// The sheet is glass with a colour gradient over it (SheetGlass; 9 Dec
-// 2026, the user), its rim a fine light edge.
+// The sheet is dark glass (SheetGlass; 9 Dec 2026, the user), its rim a fine
+// light edge; its content, scrolled, fades out under the grabber.
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Image, Platform, Pressable, StyleSheet, View, type LayoutChangeEvent, type ViewStyle } from "react-native";
+import { Platform, Pressable, StyleSheet, View, type LayoutChangeEvent } from "react-native";
+import * as Haptics from "expo-haptics";
 import { GestureDetector, useNativeGesture, usePanGesture } from "react-native-gesture-handler";
 import Animated, {
   Extrapolation,
@@ -49,14 +51,13 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { HOME, HOME_SHEET } from "@/components/flightgame/theme";
 import { drawsTabPill, tabPillRoom } from "@/components/tabs/pill";
 import { SHEET_CONTENT, SheetHeader } from "@/components/tester/Sheet";
+import { gradient } from "@/components/ui/gradient";
 import { useHydrated } from "@/components/ui/useHydrated";
 
 import AircraftSelector from "./AircraftSelector";
-import { backdropFrame } from "./backdrop";
-import { DETENTS, detentTops, NAMES, OPENS, rubberBand, snapIndex } from "./detents";
+import Blooms from "./Blooms";
+import { DETENTS, detentTops, NAMES, OPENS, rubberBand, snapIndex, wheelStep } from "./detents";
 import SheetGlass from "./SheetGlass";
-
-const BACKDROP = require("@/assets/images/home-night.jpg");
 
 const INSET = 10; // the floating sheet's margin, partly open
 const PILL = drawsTabPill(Platform.OS, Platform.OS === "ios" && Platform.isPad);
@@ -101,10 +102,21 @@ export default function DetentSheet({
   const scrollRef = useAnimatedRef<Animated.ScrollView>();
   const scrollY = useScrollOffset(scrollRef);
 
+  const indexRef = useRef(index);
   const settle = useCallback((i: number) => {
     remembered = i;
+    indexRef.current = i;
     setIndex(i);
   }, []);
+  // A drag's height: the tick as the sheet is let go into it, not when it
+  // comes to rest.
+  const caught = useCallback(
+    (i: number) => {
+      if (i !== indexRef.current && Platform.OS !== "web") Haptics.selectionAsync().catch(() => {});
+      settle(i);
+    },
+    [settle]
+  );
   // While the sheet follows a drag it takes the touch, so a button the drag
   // began on lets it go without being pressed (the phone's gesture handler
   // cancels it too). The web presses on the DOM's click, which follows the
@@ -150,10 +162,36 @@ export default function DetentSheet({
   const goTo = useCallback(
     (i: number) => {
       pos.set(withSpring(tops.get()[i], SPRING));
+      if (i > 0) scrollRef.current?.scrollTo({ y: 0, animated: true });
       settle(i);
     },
-    [tops, pos, settle]
+    [tops, pos, settle, scrollRef]
   );
+
+  const pageRef = useRef<React.ComponentRef<typeof View>>(null);
+  // The web's wheel, which scrolls the content only at full: lower down it
+  // raises or lowers the sheet, a height at a time, and at full, from the
+  // content's top, it lowers it. Over the aircraft too.
+  useEffect(() => {
+    const el = pageRef.current as unknown as HTMLElement | null;
+    if (Platform.OS !== "web" || !el?.addEventListener) return;
+    let quietAt = 0; // until then the wheel is the last step's, running on
+    let lastAt = -Infinity;
+    let fromTop = false;
+    const wheel = (e: WheelEvent) => {
+      const now = e.timeStamp;
+      if (now - lastAt > 180) fromTop = scrollY.get() <= 0.5; // a new turn of it
+      lastAt = now;
+      if (now < quietAt) return e.preventDefault();
+      const i = wheelStep(indexRef.current, DETENTS.length, e.deltaY, fromTop);
+      if (i === indexRef.current) return;
+      e.preventDefault();
+      quietAt = now + SPRING.duration;
+      goTo(i);
+    };
+    el.addEventListener("wheel", wheel, { passive: false });
+    return () => el.removeEventListener("wheel", wheel);
+  }, [goTo, scrollY]);
 
   const native = useNativeGesture({});
   const pan = usePanGesture({
@@ -192,7 +230,7 @@ export default function DetentSheet({
       const t = tops.get();
       const i = snapIndex(t, start.get(), pos.get(), e.velocityY);
       pos.set(withSpring(t[i], { ...SPRING, velocity: e.velocityY }));
-      scheduleOnRN(settle, i);
+      scheduleOnRN(caught, i);
     },
   });
 
@@ -255,11 +293,7 @@ export default function DetentSheet({
   // by that much: the content's foot is padded so it can still be scrolled
   // into view.
   const below = Math.max(0, restTops[0] - fullTop);
-  const middleTop = restTops[DETENTS.indexOf(OPENS)]; // where the picture's runway shows above it
-  const lightStyle = useAnimatedStyle(() => {
-    const extra = Math.max(0, pos.get() - middleTop);
-    return { transform: [{ translateY: extra / 2 }, { scaleY: 1 + extra / Math.max(1, middleTop) }] };
-  });
+  const middleTop = restTops[DETENTS.indexOf(OPENS)]; // where the aircraft shows above it
   const stageStyle = useAnimatedStyle(() => {
     const y = pos.get();
     return {
@@ -267,24 +301,16 @@ export default function DetentSheet({
       transform: [{ translateY: (y - middleTop) / 2 }],
     };
   });
+  // Scrolled, the content fades out under the grabber.
+  const headStyle = useAnimatedStyle(() => ({ opacity: interpolate(scrollY.get(), [0, 28], [0, 1], Extrapolation.CLAMP) }));
   const onPageLayout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
     setPage({ w: Math.round(width), h: Math.round(height) });
   };
 
   return (
-    <View style={styles.page} onLayout={onPageLayout}>
-      {pageH > 0 ? (
-        <Image
-          source={BACKDROP}
-          style={[styles.backdrop, backdropFrame(pageW, pageH, middleTop, restTops[last])]}
-          blurRadius={1.5}
-          resizeMode="cover"
-          accessibilityIgnoresInvertColors
-        />
-      ) : null}
-      <Animated.View pointerEvents="none" style={[styles.light, { height: middleTop }, lightStyle]} />
-      <View pointerEvents="none" style={[styles.scrim, { height: insets.top + 60 }]} />
+    <View ref={pageRef} style={styles.page} onLayout={onPageLayout}>
+      {pageH > 0 ? <Blooms pos={pos} scrollY={scrollY} opensAt={middleTop} width={pageW} height={pageH} /> : null}
       <Animated.View pointerEvents={index === 0 ? "none" : "box-none"}
         style={[{ position: "absolute", left: insets.left, right: insets.right, top: insets.top, height: middleTop - insets.top }, stageStyle]}>
         <AircraftSelector height={middleTop - insets.top} covered={!pageH || index === 0} />
@@ -332,6 +358,7 @@ export default function DetentSheet({
                 </View>
               </Animated.ScrollView>
             </GestureDetector>
+            <Animated.View pointerEvents="none" style={[styles.head, headStyle]} />
           </Animated.View>
           <Pressable
             onPress={() => goTo(index === last ? 0 : index + 1)}
@@ -351,32 +378,19 @@ export default function DetentSheet({
   );
 }
 
-// A dark wash under the status bar, so its white text reads on the sky.
-const SCRIM = {
-  [Platform.OS === "web" ? "backgroundImage" : "experimental_backgroundImage"]:
-    "linear-gradient(180deg, rgba(0, 0, 0, 0.45) 0%, rgba(0, 0, 0, 0) 100%)",
-} as ViewStyle;
-
 const styles = StyleSheet.create({
   page: {
     flex: 1,
     backgroundColor: HOME.backdrop,
     overflow: "hidden",
   },
-  backdrop: {
-    position: "absolute",
-  },
-  light: {
-    position: "absolute", top: 0, left: 0, right: 0,
-    [Platform.OS === "web" ? "backgroundImage" : "experimental_backgroundImage"]:
-      "linear-gradient(180deg, rgba(33,50,73,0.12) 0%, rgba(84,108,140,0.31) 50%, rgba(3,7,13,0.62) 92%, rgba(3,7,13,0.45) 100%)",
-  } as ViewStyle,
-  scrim: {
+  head: {
     position: "absolute",
     top: 0,
     left: 0,
     right: 0,
-    ...SCRIM,
+    height: 52,
+    ...gradient("linear-gradient(180deg, rgba(0, 0, 0, 0.92) 0%, rgba(0, 0, 0, 0.7) 45%, rgba(0, 0, 0, 0) 100%)"),
   },
   sheet: {
     position: "absolute",

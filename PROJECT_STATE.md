@@ -20,7 +20,7 @@ This file is the shared hand-off between Claude Code and Codex. Read it before s
 | Windshield | iOS: Unity (`unity/Windshield`, via `@dolami-inc/react-native-expo-unity`). Elsewhere: Three.js WebGPU/WebGL 2 in a DOM component (`components/flightgame/outside/three`) | Unity framework fetched with `npm run unity:fetch` before an iOS build. |
 | Replay | `components/flightgame/replay`, `outside/three/Replay3D.ts`, `sim/game/replay.ts` | See [section 4](#4-the-landing-replay-as-it-is-now). |
 | 3D cockpit | `components/flightgame/cockpit` | See [section 3](#3-the-3d-cockpit). |
-| Home, tabs (Home, Train, Ranking, Profile), onboarding | `app/(tabs)`, `components/home`, `components/tester` | Home now has a rotating aircraft carousel (#169). |
+| Home, tabs (Home, Train, Ranking, Profile), onboarding | `app/(tabs)`, `components/home`, `components/tester` | Home now has a rotating aircraft carousel (#169). Since 23 Dec 2026 its sheet is over a deep black page with small colour blooms that answer the scroll (`Blooms.tsx`), its tiles grouped as Train and Your record; not yet seen on an iPhone. |
 | Ranking, Daily board, community and crews, accounts | `server/` (Cloudflare Worker `raw-data-api`, D1), `components/ranking`, `components/community`, `components/account` | Clerk sign-in, iOS only. |
 | Command upgrade interview | `server/interview`, `components/interview`, `app/interview` | Claude Sonnet via the Worker; ElevenLabs voice; consent required. Written, or live since 22 Dec 2026: spoken both ways against the clock, the coaching at the end (`live.ts`, `app/interview/live.tsx`; the Worker's `/api/interview/coach`, deployed 22 Dec 2026). |
 | Task Sharing / Procedures, A320 Systems Quiz, memory-item flashcards | `data/`, `components/tasksharing`, `components/systemsquiz`, `components/flashcards` | |
@@ -57,6 +57,8 @@ Agents alternate on this repo. Branches are `claude/*` (Claude Code) and `codex/
 | #187 | 23 Dec | `claude/project-thread-mmyj54` | **The landing report as a full page on black** (the user): the flare drawn over the runway, what cost points, the ranking as a row (`landing/ChallengeReport.tsx`, `RunwayPicture.tsx`, `runwayTrace.ts`; the plan's "Landing report" row). Not yet seen on an iPhone. |
 | #190 | 23 Dec | `claude/project-thread-xysj9w` | **The callouts and chimes from the user's recording of the Airbus aurals** (`scripts/sound/aurals.py`, `assets/sound/CREDITS.md`): 21 of the 29 voices, the repetitive chime, the cavalry charge, the single chime and the triple click; PULL UP is WHOOP WHOOP PULL UP. The eight phrases it lacks stay ElevenLabs'. Not yet heard on a device. |
 | #192 | 23 Dec | `claude/project-thread-cquwsz` | **The engines and the wind are one loop**, the user's cockpit recording (`engine.wav`, `scripts/sound/engine.py`); the synthesised wind is gone. Not yet heard on a device. |
+| #186 | 23 Dec | `claude/project-thread-2pbe4y` | **Home on deep black with small colour blooms** that move with the sheet and the scroll (`components/home/Blooms.tsx`, `bloomField.ts`), and a tidier menu. |
+| #194 | 23 Dec | `claude/project-thread-8m0veg` | **A new app icon, the user's picture**: an airliner head on over a runway in glass (`scripts/icon/build.py`; `ios.icon` is now `assets/images/icon.png`). The splash still animates the icon before it. |
 
 ### What #169 changed
 
