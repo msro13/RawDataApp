@@ -125,7 +125,8 @@ import { useDailyLine } from "@/components/ranking/useDailyLine";
 import { LandingCoach } from "./landing/LandingCoach";
 import { advanceLesson, type Lesson, type LessonEvent } from "./landing/lesson";
 import { Countdown, FlareCueChip, TouchdownStamp } from "@/components/flightgame/landing/LandingOverlay";
-import ChallengeReport from "@/components/flightgame/landing/ChallengeReport";
+import ChallengeReport, { TOP_BUTTON } from "@/components/flightgame/landing/ChallengeReport";
+import { earlierOf } from "@/components/flightgame/landing/runwayTrace";
 import { joltFt } from "@/components/flightgame/feel";
 import { celebrationOf } from "@/components/flightgame/landing/celebration";
 import CalloutChips from "@/components/flightgame/failures/CalloutChips";
@@ -727,6 +728,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
     celebrate: boolean;
     opened: string | null;
     awards: Awards;
+    earlier: ReturnType<typeof earlierOf>; // the touchdowns before it, on its runway
   } | null>(null);
   // The Challenge's line for the world ranking (the Daily's its own).
   const ranking = useReportRanking(!round && game?.kind === "challenge" ? report : null);
@@ -1279,6 +1281,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
               bounced: rec.bounced,
               check: check ?? { g: null, why: null },
               awards,
+              earlier: round ? [] : earlierOf(before),
               ...line,
               newBest: line.celebrate,
               celebrate: line.celebrate || awards.rankUp !== null,
@@ -1596,7 +1599,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   const extra = (report || debrief) && <>
     {round?.invite && <Comparison target={round.invite.target} current={result?.target} why={matchReason} from={round.from} />}
     {round?.board && <EventResult previous={previous} key={attemptNumber} round={round} result={result?.target} stable={debriefShown?.stable === true} why={matchReason} />}
-    {result && <ShareResult invite={result} replyTo={round?.invite} />}
+    {result && (debrief || round?.invite) && <ShareResult invite={result} replyTo={round?.invite} />}
     {round?.invite && !round.passed && <GetApp />}
     {game?.level?.id === "base-1" && report && !report.report.crashed &&
       <TextLink strong tint={INK.sky} title="Fly the unassisted Challenge"
@@ -2696,6 +2699,13 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
             kicker={round ? contestTitle : game.kicker}
             contest={!!round}
             extra={extra}
+            // A match's result goes back by its own button, under the scores.
+            share={result && !round?.invite && <ShareResult invite={result} icon={TOP_BUTTON} />}
+            insets={insets}
+            track={replay}
+            ghost={!round && game.kind === "challenge" ? ghost : null}
+            earlier={report.earlier}
+            onRanking={round || game.kind === "career" ? undefined : onRanking}
             sunset={game.kind !== "career"}
             report={report.report}
             touchdown={report.touchdown}
@@ -2713,14 +2723,13 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
             // Exit's former place (13 Dec 2026, the user).
             onClose={onClose}
             actions={[
-              ...(replay ? [{ label: "Replay", onPress: onReplay, primary: replayTip }] : []),
+              ...(replay ? [{ label: "Replay", icon: "play-arrow" as const, onPress: onReplay, primary: replayTip }] : []),
               ...(game.kind === "career"
                 ? [
                     { label: "Fly again", onPress: onReset, primary: !nextLevel && !replayTip },
                     ...(nextLevel ? [{ label: "Next level", onPress: () => onLevel(nextLevel), primary: true }] : []),
                   ]
                 : [
-                    ...(round ? [] : [{ label: "Ranking", onPress: onRanking }]),
                     { label: "Fly again", onPress: onReset, primary: !replayTip },
                   ]),
             ]}

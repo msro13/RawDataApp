@@ -1,41 +1,61 @@
-// The Challenge's report, built around one number (13 Dec 2026, the plan's
-// "Fun and progression" row): the touchdown's load factor, the ranking's
-// figure, comes in first and large, with the touchdown's word; then the
-// grade with its stars, the best, and one headline and one tip from the
-// coach (coach.ts) rather than the whole table, which waits under
-// Details. Its celebration goes by the landing (15 Dec 2026, the user;
-// celebration.ts, Flourish.tsx): a Butter's burst of confetti, halo and
-// glints, a Smooth landing's glints (confetti only for a new best or an
-// award), a Firm one's thud, a bounce's hop, a hard landing's jolt and
-// amber flash, a crash's shake; never confetti on a poor landing. Fly
-// again is the first choice. Its way out is the round glass cross at the top-left
-// (CloseButton; 13 Dec 2026, the user), Replay at the foot in Exit's
-// former place. The approaches' and the drills' reports keep ReportCard.
-import React, { useEffect, useState } from "react";
-import { ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
+// The landing game's report (the Challenge's, the Daily's, a Career
+// level's, a match's), a full page on black since 23 Dec 2026 (the user
+// chose the design; a card over the cockpit before): the touchdown's word
+// and its load factor, the ranking's figure, with the stars and the best;
+// the flare as flown over the runway with where the wheels touched
+// (RunwayPicture.tsx, the page's one light); the coach's headline and tip
+// (coach.ts); then the score and what cost points, the costliest first,
+// every figure a tap away, and the ranking's line with the way to the
+// board. The report's second verdict (Butter, Smooth, Firm, Hard, by the
+// score) is not shown since: it could contradict the touchdown's word. In
+// landscape and on a wide window, two columns: the landing, then what to
+// make of it.
+// Its celebration goes by the landing (15 Dec 2026, the user;
+// celebration.ts, Flourish.tsx): a Butter's burst of confetti and glints, a
+// Smooth landing's glints (confetti only for a new best or an award), a
+// Firm one's thud, a bounce's hop, a hard landing's jolt and amber flash,
+// a crash's shake; never confetti on a poor landing. Fly again is the first
+// choice. Its way out is the round glass cross at the top-left
+// (CloseButton; 13 Dec 2026, the user), Challenge a colleague the one
+// opposite, Replay at the foot in Exit's former place. The approaches' and
+// the drills' reports keep ReportCard.
+import React, { useEffect, useRef, useState } from "react";
+import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Animated, { FadeIn, FadeInDown, ZoomIn } from "react-native-reanimated";
 import { MaterialIcons } from "@expo/vector-icons";
+import type { EdgeInsets } from "react-native-safe-area-context";
 
 import { starsOf, touchdownWord } from "@/components/flightgame/feel";
 import { reportFeel } from "@/components/flightgame/haptics";
-import { HOME, INK, LIGHT, SPACING } from "@/components/flightgame/theme";
+import { HOME, INK, SPACING, VERDICT_TINT } from "@/components/flightgame/theme";
 import Confetti from "@/components/ui/Celebration";
-import { TextLink } from "@/components/ui/Ink";
-import { gradient } from "@/components/ui/gradient";
+import { Dot, PillButton, TextLink } from "@/components/ui/Ink";
 import { FEEL } from "@/data/feel";
 import type { LandingReport, Touchdown } from "@/sim/game/landing";
+import type { ReplayTrack } from "@/sim/game/replay";
 
 import CloseButton from "./CloseButton";
-import { CLOSE_SIZE } from "./CloseButton.types";
 import { celebrationOf } from "./celebration";
-import { EdgeFlash, Glints, Halo, useCardMotion } from "./Flourish";
+import { EdgeFlash, Glints, useCardMotion } from "./Flourish";
 import { coach } from "./coach";
-import { Buttons, ReportItems, type ReportAction } from "./LandingOverlay";
+import { ReportItems, type ReportAction } from "./LandingOverlay";
+import RunwayPicture from "./RunwayPicture";
+import { costsOf, glowOf, PICTURE_H, type Cost } from "./runwayTrace";
 
+export const TOP_BUTTON = 44; // the cross's and the share button's diameter
 const STAR_DELAY_MS = 260;
-const BODY_PAD = 20;
-const CLOSE_INSET = SPACING.md; // the cross from the card's corner
 const STAR_STEP_MS = 150;
+const COLUMN_MAX = 560; // one column, on an iPad
+const COLUMNS_MAX = 1000; // two
+const COLUMNS_MIN_W = 600; // a window this wide, and wider than high, has two
+const LEFT_SHARE = 0.54; // of the two, the picture's
+const HERO_MAX = 100;
+const HERO_EM = 2.4; // "1.17 g"'s width by its size
+const STARS_W = 108; // the stars' and the best's room beside it
+const WORD_H = 30;
+const SHORT_BEST = 18; // characters: a longer line goes under the figure
+const COSTS_SHOWN = 4;
+const REPLAY_W = 128;
 
 export default function ChallengeReport({
   report,
@@ -57,6 +77,11 @@ export default function ChallengeReport({
   extra,
   contest = false,
   sunset = true,
+  track = null,
+  ghost = null,
+  earlier = [],
+  onRanking,
+  insets,
 }: {
   report: LandingReport;
   touchdown: Touchdown;
@@ -69,28 +94,33 @@ export default function ChallengeReport({
   // celebration on a good landing (celebration.ts), none on a poor one.
   celebrate?: boolean;
   footnote?: string; // the ranking's line
-  onFootnote?: () => void;
+  onFootnote?: () => void; // the line tapped: sign in, or send again
+  onRanking?: () => void; // the board
   onClose: () => void; // the cross at the top-left: out of the game
   actions: ReportAction[];
   replayTip?: boolean;
   // The Career's and the Daily Challenge's (13 Dec 2026): the line over
   // the word, the stars by the level's own thresholds, and what the
-  // landing earned (progress/Awards.tsx) under the grade.
+  // landing earned (progress/Awards.tsx) under the tip.
   kicker?: string;
   stars?: number;
   awards?: React.ReactNode;
-  share?: React.ReactNode;
+  share?: React.ReactNode; // the button at the top right, TOP_BUTTON across
   extra?: React.ReactNode;
-  contest?: boolean;
+  contest?: boolean; // a match: the score is the figure, its comparison first
   // The sunset's light: the Challenge's and the Daily's only (theme.ts's
-  // rule over INK); a Career level's report is on a plain card.
+  // rule over INK); a Career level's is white.
   sunset?: boolean;
+  track?: ReplayTrack | null; // the landing's film: the flare's path
+  ghost?: ReplayTrack | null; // the best score's before it
+  earlier?: readonly { distM: number; centreM: number }[]; // touchdowns before it
+  insets: EdgeInsets;
 }) {
-  const [details, setDetails] = useState(false);
-  const [size, setSize] = useState({ w: 0, h: 0 });
-  const [hero, setHero] = useState({ x: 0, y: 0, w: 0, h: 0 });
-  const onHero = (e: LayoutChangeEvent) => { const l = e.nativeEvent.layout; setHero({ x: l.x, y: l.y, w: l.width, h: l.height }); };
-  const onLayout = (e: LayoutChangeEvent) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height });
+  const [all, setAll] = useState(false);
+  const { width, height } = useWindowDimensions();
+  const [figure, setFigure] = useState({ x: 0, y: 0, w: 0, h: 0 }); // on the screen
+  const figureRef = useRef<React.ComponentRef<typeof View>>(null);
+  const onFigure = () => figureRef.current?.measureInWindow((x, y, w, h) => setFigure({ x, y, w, h }));
   const crashed = report.crashed;
   const g = Math.round(peakG * 100) / 100;
   const word = touchdownWord({ g, bounced, crashed });
@@ -102,225 +132,421 @@ export default function ChallengeReport({
   useEffect(() => {
     if (show.haptic) reportFeel(show.haptic);
   }, [show.haptic]);
-  return (
-    <View style={[styles.fill, styles.dim]}>
-      {show.flash && <EdgeFlash kind={show.flash} />}
-      <Animated.View style={[styles.card, sunset ? gradient(LIGHT.sunset) : styles.plain, motion]} accessibilityViewIsModal onLayout={onLayout}>
-        <ScrollView style={styles.scroll} contentContainerStyle={styles.body} bounces={false}>
-          <Text style={[styles.kicker, !sunset && styles.plainKicker]} numberOfLines={1} adjustsFontSizeToFit>
-            {kicker}
-          </Text>
-          <Animated.View entering={FadeIn.duration(200)}>
-            <Text style={styles.word} accessibilityRole="header">
-              {contest && !crashed && !bounced ? `${word} · ${g.toFixed(2)} g` : word}
-            </Text>
-          </Animated.View>
-          {!crashed && (
-            <View onLayout={onHero}>
-              {show.halo && <Halo kind={show.halo} sunset={sunset} size={Math.max(hero.w, hero.h) * 1.9} />}
-              <Animated.Text entering={ZoomIn.springify().damping(12)} style={styles.hero} accessibilityLabel={contest ? `${report.score} out of 100` : `${g.toFixed(2)} g`}>
-                {contest ? report.score : g.toFixed(2)}
-                <Text style={styles.heroUnit}>{contest ? "/100" : " g"}</Text>
-              </Animated.Text>
-            </View>
-          )}
-          <View style={styles.starRow} accessibilityLabel={`${stars} of 3 stars`}>
+
+  const wide = width >= COLUMNS_MIN_W && width > height;
+  const pad = {
+    paddingTop: insets.top + (wide ? SPACING.md : SPACING.xs),
+    paddingBottom: Math.max(insets.bottom, SPACING.lg),
+    paddingLeft: Math.max(insets.left, wide ? INK.margin : 0),
+    paddingRight: Math.max(insets.right, wide ? INK.margin : 0),
+  };
+  const across = Math.min(width - pad.paddingLeft - pad.paddingRight, wide ? COLUMNS_MAX : COLUMN_MAX);
+  const leftW = wide ? Math.round((across - SPACING.xl) * LEFT_SHARE) : across;
+  const heroW = wide ? leftW - TOP_BUTTON - SPACING.md : across - 2 * INK.margin;
+  // In two columns the figure also leaves the picture its height.
+  const heroH = wide ? height - pad.paddingTop - pad.paddingBottom - WORD_H - PICTURE_H : HERO_MAX * 2;
+  const heroSize = Math.round(Math.min(HERO_MAX, (heroW - STARS_W) / HERO_EM, Math.max(56, heroH / 1.1)));
+  const roomy = !wide && width >= COLUMNS_MIN_W; // an iPad upright
+  const bestInRow = subtitle.length <= SHORT_BEST;
+
+  const best = subtitle ? (
+    <Text style={[styles.best, bestInRow && styles.bestInRow, newBest && { color: sunset ? INK.sunlit : INK.text, fontWeight: "600" }]}>{subtitle}</Text>
+  ) : null;
+  const hero = (
+    <View style={!wide && styles.margins}>
+      <Animated.View entering={FadeIn.duration(200)}>
+        <Text style={[styles.word, crashed && { fontSize: heroSize * 0.6, lineHeight: heroSize * 0.7 }]} accessibilityRole="header">
+          {contest && !crashed && !bounced ? `${word} · ${g.toFixed(2)} g` : word}
+        </Text>
+      </Animated.View>
+      <View style={styles.heroRow}>
+        {crashed ? <View /> : (
+          <View ref={figureRef} collapsable={false} onLayout={onFigure} style={styles.figure}>
+            <Animated.Text
+              entering={ZoomIn.springify().damping(12)}
+              style={[styles.hero, { fontSize: heroSize, lineHeight: heroSize * 1.06, letterSpacing: -0.04 * heroSize }]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              maxFontSizeMultiplier={1}
+              accessibilityLabel={contest ? `${report.score} out of 100` : `${g.toFixed(2)} g`}
+            >
+              {contest ? report.score : g.toFixed(2)}
+              <Text style={[styles.heroUnit, { fontSize: heroSize * 0.32, lineHeight: heroSize * 0.36 }]}>{contest ? " /100" : " g"}</Text>
+            </Animated.Text>
+          </View>
+        )}
+        <View style={[styles.starCol, !(bestInRow && best) && styles.starsAlone]}>
+          <View style={styles.starRow} accessible accessibilityLabel={`${stars} of 3 stars`}>
             {[0, 1, 2].map((k) => (
               <Animated.View key={k} entering={ZoomIn.delay(STAR_DELAY_MS + k * STAR_STEP_MS).springify()}>
-                <MaterialIcons name={k < stars ? "star" : "star-border"} size={34} color={k < stars ? (sunset ? INK.sunlit : INK.text) : INK.text3} />
+                <MaterialIcons name={k < stars ? "star" : "star-border"} size={28} color={k < stars ? (sunset ? INK.sunlit : INK.text) : INK.text3} />
               </Animated.View>
             ))}
           </View>
-          {!contest && <Text style={styles.grade}>
-            {report.grade} · {report.score}
-            <Text style={styles.outOf}> / 100</Text>
-          </Text>}
-          {extra}
-          {subtitle ? <Text style={[styles.best, newBest && (sunset ? styles.sunlit : styles.plainBest)]}>{subtitle}</Text> : null}
-          {awards}
-
-          <Animated.View entering={FadeInDown.delay(STAR_DELAY_MS + 3 * STAR_STEP_MS).duration(260)} style={styles.coach}>
-            <Text style={styles.headline}>{words.headline}</Text>
-            <Text style={styles.tip}>{words.tip}</Text>
-          </Animated.View>
-
-          {footnote ? (
-            onFootnote ? (
-              <TextLink strong tint={HOME.accent} text="subheadline" title={footnote} onPress={onFootnote} style={styles.footnoteLink} />
-            ) : (
-              <Text style={styles.footnote}>{footnote}</Text>
-            )
-          ) : null}
-
-          <TextLink
-            strong
-            text="subheadline"
-            title="Details"
-            accessibilityLabel={details ? "Hide the details" : "Show the details"}
-            icon={details ? "expand-less" : "expand-more"}
-            onPress={() => setDetails((d) => !d)}
-            style={styles.detailsRow}
-          />
-          {details && <ReportItems items={report.items} />}
-        </ScrollView>
-        {replayTip && (
-          <Text style={styles.replayTip}>Tap <Text style={{ fontWeight: "700" }}>Replay</Text> to watch your landing from outside the aircraft.</Text>
-        )}
-        <Buttons actions={actions} />
-        {share ? <View style={{ position: "absolute", top: CLOSE_INSET, right: CLOSE_INSET }}>{share}</View> : null}
-        <CloseButton onPress={onClose} style={styles.close} />
-        {show.glints > 0 && hero.w > 0 && <Glints count={show.glints} x={hero.x + hero.w / 2} y={hero.y + hero.h / 2} w={hero.w} h={hero.h} />}
-        {show.confetti === "burst" && hero.w > 0 && (
-          <Confetti width={size.w} height={size.h} count={FEEL.celebration.burst} burst={{ x: hero.x + hero.w / 2, y: hero.y + hero.h / 2 }} />
-        )}
-        {show.confetti === "rain" && <Confetti width={size.w} height={size.h} count={FEEL.celebration.rain} />}
+          {bestInRow && best}
+        </View>
+      </View>
+      {!bestInRow && best}
+    </View>
+  );
+  const picture = (
+    <RunwayPicture
+      width={roomy ? leftW - INK.margin : leftW}
+      touchdown={touchdown}
+      track={track}
+      ghost={ghost}
+      earlier={earlier}
+      glow={glowOf(show.kind)}
+      sunset={sunset}
+      breathe={show.kind === "butter"}
+    />
+  );
+  const place = footnote?.replace(/^Ranking: /, ""); // the row names it
+  const costs = costsOf(report, touchdown);
+  const reading = (
+    <View style={!wide && styles.margins}>
+      {contest && extra}
+      <Animated.View entering={FadeInDown.delay(STAR_DELAY_MS + 3 * STAR_STEP_MS).duration(260)} style={styles.coach}>
+        <Text style={styles.headline}>{words.headline}</Text>
+        <Text style={styles.tip}>{words.tip}</Text>
       </Animated.View>
+      {awards}
+      {!contest && extra}
+      <View style={styles.points}>
+        <Text style={styles.score}>
+          {report.score}
+          <Text style={styles.outOf}> of 100 points</Text>
+        </Text>
+        <TextLink
+          strong
+          text="subheadline"
+          tint={INK.sky}
+          title={all ? "Fewer figures" : "All figures"}
+          onPress={() => setAll((d) => !d)}
+        />
+      </View>
+      {all ? <ReportItems items={report.items} /> : costs.slice(0, COSTS_SHOWN).map((c, k) => <CostRow key={c.label} cost={c} first={k === 0} />)}
+      {onRanking ? (
+        <View style={styles.ranking}>
+          {onFootnote && place ? (
+            <TextLink strong text="subheadline" tint={INK.text} title={place} onPress={onFootnote} style={styles.rankingLine} />
+          ) : (
+            <Text style={[styles.rankingLine, styles.rankingText]}>{place}</Text>
+          )}
+          <TextLink text="subheadline" title="Ranking" icon="chevron-right" onPress={onRanking} />
+        </View>
+      ) : null}
+    </View>
+  );
+  const few = actions.length <= 2;
+  const foot = (
+    <View style={!wide && styles.margins}>
+      {replayTip && (
+        <Text style={styles.replayTip}>
+          Tap <Text style={styles.strong}>Replay</Text> to watch your landing from outside the aircraft.
+        </Text>
+      )}
+      <View style={styles.buttons}>
+        {actions.map((a) => (
+          <PillButton
+            key={a.label}
+            small
+            dark={!a.primary}
+            icon={a.icon}
+            title={a.label}
+            onPress={a.onPress}
+            style={[styles.button, few && !a.primary ? { width: REPLAY_W } : styles.wideButton]}
+          />
+        ))}
+      </View>
+    </View>
+  );
+  const close = <CloseButton size={TOP_BUTTON} onPress={onClose} />;
+  return (
+    <Animated.View entering={FadeIn.duration(180)} style={styles.page} accessibilityViewIsModal>
+      {show.flash && <EdgeFlash kind={show.flash} />}
+      <Animated.View style={[styles.fill, pad, motion]}>
+        {wide ? (
+          <View style={[styles.columns, { width: across }]}>
+            <ScrollView style={[styles.scroll, styles.whole, { width: leftW }]} bounces={false} showsVerticalScrollIndicator={false}>
+              <View style={styles.leftTop}>
+                <View style={styles.sideButtons}>
+                  {close}
+                  {share}
+                </View>
+                <View style={{ width: heroW }}>{hero}</View>
+              </View>
+              {picture}
+            </ScrollView>
+            <View style={styles.right}>
+              <ScrollView style={styles.scroll} contentContainerStyle={styles.rightBody} bounces={false} showsVerticalScrollIndicator={false}>
+                <Text style={[styles.kicker, styles.kickerWide, !sunset && styles.plainKicker]}>{kicker}</Text>
+                {reading}
+              </ScrollView>
+              {foot}
+            </View>
+          </View>
+        ) : (
+          <>
+            <View style={[styles.bar, styles.margins]}>
+              {close}
+              <Text style={[styles.kicker, !sunset && styles.plainKicker]} numberOfLines={1} adjustsFontSizeToFit>
+                {kicker}
+              </Text>
+              <View style={styles.shareRoom}>{share}</View>
+            </View>
+            <View style={[styles.column, { width: across }]}>
+              <ScrollView style={roomy ? styles.scroll : styles.filling} contentContainerStyle={styles.body} bounces={false} showsVerticalScrollIndicator={false}>
+                {hero}
+                <View style={styles.pictureUp}>{picture}</View>
+                {reading}
+              </ScrollView>
+              {foot}
+            </View>
+          </>
+        )}
+      </Animated.View>
+      {show.glints > 0 && figure.w > 0 && <Glints count={show.glints} x={figure.x + figure.w / 2} y={figure.y + figure.h / 2} w={figure.w} h={figure.h} />}
+      {show.confetti === "burst" && figure.w > 0 && (
+        <Confetti width={width} height={height} count={FEEL.celebration.burst} burst={{ x: figure.x + figure.w / 2, y: figure.y + figure.h / 2 }} />
+      )}
+      {show.confetti === "rain" && <Confetti width={width} height={height} count={FEEL.celebration.rain} />}
+    </Animated.View>
+  );
+}
+
+// What a figure cost, in whole points: the costliest in white.
+function CostRow({ cost, first }: { cost: Cost; first: boolean }) {
+  return (
+    <View style={styles.cost} accessible accessibilityLabel={`${cost.label}, ${cost.value}: ${cost.lost} ${cost.lost === 1 ? "point" : "points"} lost`}>
+      <Dot color={VERDICT_TINT[cost.verdict]} />
+      <Text style={[styles.costText, first && styles.costFirst]}>{cost.label}</Text>
+      <Text style={[styles.costText, styles.costValue]} numberOfLines={1}>
+        {cost.value}
+      </Text>
+      <Text style={[styles.costText, styles.costLost, first && styles.costFirst]}>−{cost.lost}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  footnoteLink: {
-    marginTop: SPACING.xs,
-  },
-  detailsRow: {
-    marginTop: SPACING.xs,
+  page: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: HOME.backdrop,
   },
   fill: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    top: 0,
-    bottom: 0,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  dim: {
-    backgroundColor: HOME.scrim,
-    padding: SPACING.md,
-  },
-  card: {
-    width: "100%",
-    maxWidth: 420,
-    maxHeight: "92%",
-    backgroundColor: HOME.sheet,
-    borderRadius: HOME.cardRadius,
-    borderCurve: "continuous",
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: HOME.edge,
-    overflow: "hidden",
-  },
-  scroll: {
-    flexGrow: 0,
-    flexShrink: 1,
-  },
-  body: {
-    padding: BODY_PAD,
-    paddingBottom: SPACING.sm,
+    flex: 1,
     alignItems: "center",
   },
-  // Clear of the cross at the top left, either side so it stays centred.
-  kicker: {
+  margins: {
+    paddingHorizontal: INK.margin,
+  },
+  bar: {
     alignSelf: "stretch",
-    paddingHorizontal: CLOSE_INSET + CLOSE_SIZE - BODY_PAD + SPACING.sm,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: SPACING.md,
+  },
+  shareRoom: {
+    width: TOP_BUTTON,
+    height: TOP_BUTTON,
+  },
+  kicker: {
+    flex: 1,
     textAlign: "center",
     color: HOME.sunlit,
     fontSize: 15,
     fontWeight: "600",
   },
-  sunlit: {
-    color: HOME.sunlit,
-  },
-  close: {
-    position: "absolute",
-    top: CLOSE_INSET,
-    left: CLOSE_INSET,
-  },
-  plain: {
-    backgroundColor: INK.card,
+  kickerWide: {
+    flex: 0,
+    textAlign: "left",
+    marginBottom: SPACING.sm,
   },
   plainKicker: {
     color: HOME.text2,
   },
-  plainBest: {
-    color: HOME.text,
-    fontWeight: "600",
+  column: {
+    flex: 1,
+    justifyContent: "center",
+  },
+  // Takes its content's height, no more than there is, the buttons after
+  // it; on a phone upright it fills the page, the buttons at its foot.
+  scroll: {
+    flexGrow: 0,
+    flexShrink: 1,
+  },
+  filling: {
+    flex: 1,
+  },
+  whole: {
+    maxHeight: "100%",
+  },
+  body: {
+    paddingTop: SPACING.sm,
+    paddingBottom: SPACING.md,
+  },
+  // Its top is empty but for the path's first metres, at the left.
+  pictureUp: {
+    marginTop: -SPACING.sm,
+  },
+  columns: {
+    flex: 1,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  leftTop: {
+    flexDirection: "row",
+    gap: SPACING.md,
+  },
+  sideButtons: {
+    gap: SPACING.sm,
+  },
+  right: {
+    flex: 1,
+    marginLeft: SPACING.xl,
+    maxHeight: "100%",
+  },
+  rightBody: {
+    paddingBottom: SPACING.md,
   },
   word: {
     color: HOME.text,
-    fontSize: 30,
+    fontSize: 26,
+    lineHeight: WORD_H,
     fontWeight: "700",
     letterSpacing: -0.4,
-    marginTop: 6,
-    textAlign: "center",
+  },
+  heroRow: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    justifyContent: "space-between",
+  },
+  figure: {
+    flexShrink: 1,
   },
   hero: {
     color: HOME.text,
-    fontSize: 72,
-    fontWeight: "800",
-    letterSpacing: -2,
+    fontWeight: "700",
     fontVariant: ["tabular-nums"],
-    lineHeight: 80,
   },
   heroUnit: {
     color: HOME.text2,
-    fontSize: 30,
     fontWeight: "700",
     letterSpacing: 0,
   },
+  starCol: {
+    alignItems: "flex-end",
+    paddingBottom: SPACING.sm,
+  },
+  // Level with the figure's foot.
+  starsAlone: {
+    paddingBottom: SPACING.lg,
+  },
   starRow: {
     flexDirection: "row",
-    gap: 4,
-    marginTop: 2,
-  },
-  grade: {
-    color: HOME.text,
-    fontSize: 17,
-    fontWeight: "600",
-    marginTop: 4,
-    fontVariant: ["tabular-nums"],
-  },
-  outOf: {
-    color: HOME.text2,
-    fontWeight: "500",
+    marginRight: -2,
   },
   best: {
     color: HOME.text2,
-    fontSize: 15,
-    marginTop: 2,
-    textAlign: "center",
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  bestInRow: {
+    textAlign: "right",
   },
   coach: {
-    alignSelf: "stretch",
-    backgroundColor: INK.litInset,
-    borderRadius: INK.insetRadius,
-    borderCurve: "continuous",
-    padding: SPACING.lg,
-    marginTop: SPACING.lg,
-    gap: 6,
+    marginTop: SPACING.xs,
+    gap: SPACING.xs,
   },
   headline: {
     color: HOME.text,
-    fontSize: 17,
-    fontWeight: "600",
+    fontSize: 18,
+    lineHeight: 23,
+    fontWeight: "700",
   },
   tip: {
     color: HOME.text2,
     fontSize: 15,
     lineHeight: 21,
   },
+  points: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: SPACING.sm,
+  },
+  score: {
+    color: HOME.text,
+    fontSize: 17,
+    fontWeight: "700",
+    fontVariant: ["tabular-nums"],
+  },
+  outOf: {
+    color: HOME.text2,
+    fontWeight: "500",
+  },
+  cost: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: SPACING.sm + 2,
+    minHeight: 30,
+  },
+  costText: {
+    color: HOME.text2,
+    fontSize: 16,
+    fontVariant: ["tabular-nums"],
+  },
+  costFirst: {
+    color: HOME.text,
+  },
+  costValue: {
+    flex: 1,
+  },
+  costLost: {
+    fontWeight: "600",
+  },
+  ranking: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: SPACING.md,
+    minHeight: 56,
+    marginTop: SPACING.md,
+    paddingHorizontal: SPACING.lg,
+    borderRadius: INK.insetRadius,
+    borderCurve: "continuous",
+    backgroundColor: HOME.card,
+  },
+  rankingLine: {
+    flexShrink: 1,
+    paddingVertical: SPACING.sm,
+  },
+  rankingText: {
+    color: HOME.text,
+    fontSize: 15,
+    lineHeight: 20,
+  },
   replayTip: {
     color: INK.text,
     fontSize: 15,
     lineHeight: 20,
-    paddingHorizontal: BODY_PAD,
     paddingTop: SPACING.sm,
     textAlign: "center",
   },
-  footnote: {
-    color: HOME.text2,
-    fontSize: 15,
-    marginTop: SPACING.md,
-    textAlign: "center",
+  strong: {
+    fontWeight: "700",
+  },
+  buttons: {
+    flexDirection: "row",
+    gap: SPACING.sm + 2,
+    paddingTop: SPACING.md,
+  },
+  button: {
+    paddingHorizontal: SPACING.sm,
+  },
+  wideButton: {
+    flex: 1,
   },
 });

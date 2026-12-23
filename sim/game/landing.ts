@@ -188,6 +188,10 @@ export type LandingReport = {
   items: ReportItem[];
 };
 
+// Where a touchdown costs nothing, m past the threshold (drawn on the
+// report's runway: components/flightgame/landing/RunwayPicture.tsx).
+export const TOUCHDOWN_ZONE_M: [number, number] = [250, 600];
+
 // The bands (estimates, for a game): a firm, safe touchdown in the
 // touchdown zone, on the centreline, at about VAPP − 5 kt after the
 // retard, in a flare attitude, wings level, levers at idle.
@@ -207,8 +211,8 @@ export function landingReport(r: LandingRecord): LandingReport | null {
     {
       label: "Touchdown",
       value: td.distM < 0 ? `${Math.round(-td.distM)} m short` : `${Math.round(td.distM)} m past threshold`,
-      verdict: verdict(td.distM, [250, 600], [150, 900]),
-      lost: td.distM < 0 ? 35 : beyond(td.distM, 250, 600, 0.08, 30),
+      verdict: verdict(td.distM, TOUCHDOWN_ZONE_M, [150, 900]),
+      lost: td.distM < 0 ? 35 : beyond(td.distM, ...TOUCHDOWN_ZONE_M, 0.08, 30),
     },
     {
       label: "Centreline",

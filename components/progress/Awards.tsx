@@ -44,7 +44,6 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: "row",
     flexWrap: "wrap",
-    justifyContent: "center",
     gap: SPACING.sm,
     marginTop: SPACING.md,
   },
