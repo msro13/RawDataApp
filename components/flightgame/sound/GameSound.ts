@@ -26,7 +26,6 @@ const WIPER = require("@/assets/sound/wiper.wav");
 
 const LOOPS: Record<LoopName, number> = {
   engine: require("@/assets/sound/engine.wav"),
-  wind: require("@/assets/sound/wind.wav"),
   buffet: require("@/assets/sound/buffet.wav"),
   runway: require("@/assets/sound/runway.wav"),
   reverse: require("@/assets/sound/reverse.wav"),

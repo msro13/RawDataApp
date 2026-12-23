@@ -54,6 +54,7 @@ Agents alternate on this repo. Branches are `claude/*` (Claude Code) and `codex/
 | #177 | 22 Dec | `claude/vigilant-bell-vnekgo` | The TestFlight script names the Testers group. |
 | #183 | 22 Dec | `claude/trusting-meitner-qucsys` | The live command interview, voice to voice, with the coaching at the end; the Worker's `/api/interview/coach`. |
 | #173 | 22 Dec | `claude/project-thread-n6q1mx` | The engine heard on a phone's speaker. |
+| (open) | 23 Dec | `claude/project-thread-cquwsz` | **The engines and the wind are one loop**, the user's cockpit recording (`engine.wav`, `scripts/sound/engine.py`); the synthesised wind is gone. Not yet heard on a device. |
 
 ### What #169 changed
 

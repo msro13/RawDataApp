@@ -1,6 +1,6 @@
 # Synthesises the flight game's generated sounds: the loops the game mixes
-# from the flight state (airflow, buffet, runway, reverse, hydraulics; the
-# engine is the user's recording, scripts/sound/engine.py), the touchdown and gear-lock one-shots, the
+# from the flight state (buffet, runway, reverse, hydraulics; the engines and
+# the airflow are the user's recording, scripts/sound/engine.py), the touchdown and gear-lock one-shots, the
 # continuous repetitive chime and the autopilot disconnection's cavalry charge. Loops are seamless: their noise is periodic
 # (random-phase spectra) and their tones make whole cycles.
 #
@@ -256,12 +256,13 @@ def wiper(L=0.68):
 def main():
     out = sys.argv[2]
     only = set(sys.argv[3].split(",")) if len(sys.argv) > 3 else None
-    # The synthesised engine is no longer played, but it is still made first
-    # so the random stream, and every sound after it, stays as committed.
+    # The synthesised engine and wind are no longer played, but they are still
+    # made first so the random stream, and every sound after them, stays as
+    # committed.
     engine_whine()
     engine_roar()
+    wind()
     sounds = {
-        "wind": wind(),
         "buffet": buffet(),
         "runway": runway(),
         "reverse": reverse(),

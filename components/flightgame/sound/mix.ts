@@ -1,15 +1,15 @@
 // The flight game's continuous sound: how loud and how fast each loop plays
 // for the flight state, and the moments that sound once (touchdown, gear
-// locks). A loop's rate scales its pitch. The engine is the user's A320
-// recording (since 7 Dec 2026 the CFM's low hum, before it the cabin's
-// rumble; scripts/sound/engine.py), taken as approach thrust (N1 about 53 %): its pitch moves only a
-// few per cent with N1 and its level a few dB, as heard in the cabin. It
-// follows the simulated N1, which spools a few seconds behind the levers
-// (sim/aircraft/engines.ts), so the engines wind up and down with that lag.
-// Since 15 Dec 2026 (the user: on the phone's speaker it sounded like wind)
-// the engine carries overtones a phone's speaker can play, and it is louder
-// and the airflow quieter: on final, on a phone's speaker, the engine is
-// heard over the wind, which still grows with the speed.
+// locks). A loop's rate scales its pitch. The engines and the airflow are one
+// loop since 23 Dec 2026, the user's recording of the two together in an
+// A320's cockpit (scripts/sound/engine.py), in the place of the CFM's hum and
+// a synthesised wind. It is taken as approach thrust (N1 about 53 %): its
+// pitch moves only a few per cent with N1. It follows the simulated N1, which
+// spools a few seconds behind the levers (sim/aircraft/engines.ts), so the
+// engines wind up and down with that lag, and it grows with the speed as the
+// wind did: its gain adds the two former loops' levels as powers, so it is as
+// loud as they were together (BS.1770 loudness, 1 dB up for the phone's
+// speaker, which had the wind's hiss) and the callouts stand over it as before.
 import { groundSpeed, verticalSpeed } from "@/sim/aircraft/kinematics";
 import type { AircraftProfile } from "@/sim/aircraft/profile";
 import type { AircraftState } from "@/sim/aircraft/state";
@@ -17,7 +17,7 @@ import { stallBuffet } from "@/sim/failures/stall";
 import { MS_TO_FPM, MS_TO_KT } from "@/sim/units";
 import { tasToCas } from "@/sim/world/atmosphere";
 
-export const LOOP_NAMES = ["engine", "wind", "buffet", "runway", "reverse", "hydraulic"] as const;
+export const LOOP_NAMES = ["engine", "buffet", "runway", "reverse", "hydraulic"] as const;
 export type LoopName = (typeof LOOP_NAMES)[number];
 export type Mix = Record<LoopName, { gain: number; rate: number }>;
 
@@ -40,8 +40,10 @@ export function mixFor(p: AircraftProfile, s: AircraftState): Mix {
   // The airframe's buffet past the stall warning's α (alternate law).
   const stall = stallBuffet(p, s);
   return {
-    engine: { gain: 0.3 + 0.4 * power, rate: 1 + ENGINE_PITCH * (s.n1 - ENGINE_REF_N1) },
-    wind: { gain: 0.45 * Math.min(q2, 1.2), rate: 0.8 + 0.3 * q },
+    engine: {
+      gain: Math.hypot(0.28 + 0.37 * power, 1.05 * Math.min(q2, 1.2)), // the engines' share and the airflow's, added as powers
+      rate: 1 + ENGINE_PITCH * (s.n1 - ENGINE_REF_N1),
+    },
     buffet: { gain: Math.max(clamp(1.8 * drag * q2, 0, 1), stall), rate: stall > 0 ? 0.6 + 0.3 * stall : 0.8 + 0.4 * q },
     runway: { gain: 0.7 * clamp(roll / 30, 0, 1), rate: clamp(roll / RUNWAY_REF_MS, 0.2, 1.5) },
     reverse: { gain: 1.4 * s.reverser * (0.2 + 0.8 * power), rate: 0.8 + 0.4 * power },

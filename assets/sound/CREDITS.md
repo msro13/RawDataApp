@@ -13,15 +13,16 @@
   trims, filters and level-matches them like a cockpit loudspeaker. Until
   7 Dec 2026 the voices came from [Piper](https://github.com/OHF-Voice/piper1-gpl)
   and a LibriTTS voice (CC BY 4.0); the script still makes them that way.
-- **Engine** (`engine.wav`): the app owner's own A320 recording, the CFM's low
-  hum (`scripts/sound/recordings/a320_cfm_hum.wav`, 7 Dec 2026), its end
-  crossfaded into its start by `scripts/sound/engine.py`, which since
-  15 Dec 2026 also adds its overtones, so a phone's speaker plays it. The owner's earlier
-  recordings are kept: the cabin rumble (`a320_engine_cabin.m4a`, 20 Nov 2026,
-  the loop until 7 Dec) and the first (`a320_engine.m4a`, fan whine and hiss),
-  which the same script weaves into a loop with `weave`.
-- **Everything else** (airflow, buffet, runway, reverse and hydraulic
-  loops; touchdown, gear lock; the repetitive chime; the autopilot's cavalry
+- **Engines and airflow** (`engine.wav`): the app owner's own recording, sent on
+  23 Dec 2026 as `engine.m4a` (`scripts/sound/recordings/a320_cockpit.m4a`),
+  cut, spliced into a loop and mastered by `scripts/sound/engine.py`. It
+  replaces the CFM's low hum (`a320_cfm_hum.wav`, the engine from 7 Dec 2026)
+  and the synthesised airflow (`wind.wav`). The owner's earlier recordings are
+  kept: the hum, the cabin rumble (`a320_engine_cabin.m4a`, 20 Nov 2026) and
+  the first (`a320_engine.m4a`, fan whine and hiss). Its origin is the owner's
+  to confirm before the App Store.
+- **Everything else** (buffet, runway, reverse and hydraulic loops;
+  touchdown, gear lock; the repetitive chime; the autopilot's cavalry
   charge, `cavalry.wav`) is synthesised by `scripts/sound/synth.py`.
 - **The cabin's reaction** (`crowd_cheering_for_the_best.wav`,
   `crowd_cheers.wav`, `crowd_boo.wav`, `crowd_hard.wav`, `crowd_scream.wav`:
