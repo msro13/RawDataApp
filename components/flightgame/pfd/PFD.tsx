@@ -15,6 +15,7 @@ import { Box, Txt } from "./prims";
 import SpeedTape from "./SpeedTape";
 import { COLORS, CX, CY } from "./theme";
 import { COCKPIT } from "@/components/flightgame/theme";
+import { gradient } from "@/components/ui/gradient";
 import VSI from "./VSI";
 import { A350_900 } from "@/sim/aircraft/profiles/a350-900";
 import type { Fma } from "@/sim/autoflight/fma";
@@ -443,7 +444,10 @@ export default function PFD({
 
 // The bezel: a black ring round the face (left, right, top, bottom: its
 // edges), a lit rim outside it. Over the display, so it rounds the
-// face's corners off.
+// face's corners off. Since 21 Dec 2026 (the user, from a picture of a
+// three-dimensional cockpit) it stands off the panel: its rim lit along the
+// top and dark along the foot, a shadow round it on the panel, the ring
+// bevelled, the glass sunk in it under a faint sheen.
 function PfdBezel({ left, right, top, bottom }: { left: number; right: number; top: number; bottom: number }) {
   const { width: b, radius: r } = PFD_BEZEL;
   return (
@@ -458,9 +462,36 @@ function PfdBezel({ left, right, top, bottom }: { left: number; right: number; t
         borderRadius: r + 1,
         borderWidth: 1,
         borderColor: COCKPIT.bezelEdge,
+        borderBottomColor: COCKPIT.bezel,
+        boxShadow: `0px 3px 4px ${COCKPIT.shadow}, 0px 10px 18px rgba(0, 0, 0, 0.45)`,
       }}
     >
-      <View style={{ flex: 1, borderRadius: r, borderWidth: b, borderColor: COCKPIT.bezel }} />
+      <View
+        style={{
+          flex: 1,
+          borderRadius: r,
+          borderWidth: b,
+          borderColor: COCKPIT.bezel,
+          borderTopColor: COCKPIT.bezelFrame,
+          overflow: "hidden",
+        }}
+      >
+        <View
+          style={[
+            {
+              flex: 1,
+              borderRadius: Math.max(0, r - b),
+              boxShadow: "inset 0px 3px 6px rgba(0, 0, 0, 0.85), inset 0px -1px 0px rgba(255, 255, 255, 0.06)",
+            },
+            GLASS_SHEEN,
+          ]}
+        />
+      </View>
     </View>
   );
 }
+
+// A faint reflection across the PFD's glass, from the top left.
+const GLASS_SHEEN = gradient(
+  "linear-gradient(155deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.025) 28%, rgba(255, 255, 255, 0) 45%)"
+);

@@ -39,7 +39,7 @@ export const DRAWN_Y = 394.8;
 const REV_Y = 100; // reverse travel, IDLE to MAX REV
 const LABEL_X = [103, 445]; // centres of the "0" marks, left and right
 const LABEL_SIZE = 17;
-export const plate = require("@/assets/pedestal/thrust_plate.png");
+export const plate = require("@/assets/pedestal/slate/thrust_plate.png");
 export const levers = require("@/assets/pedestal/thrust_levers.png");
 
 const REV_IDLE = REV_IDLE_TRAVEL; // fraction of the reverse travel

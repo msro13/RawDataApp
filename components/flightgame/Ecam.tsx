@@ -6,7 +6,7 @@
 import React from "react";
 import { Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from "react-native";
 
-import { GearLights } from "@/components/flightgame/controls/GearLever";
+import { GearLights, gearLightsHeight } from "@/components/flightgame/controls/GearLever";
 import { detent } from "@/components/flightgame/haptics";
 import { FillTri, Poly, sameProps, Seg, tightenDots } from "@/components/flightgame/pfd/prims";
 import { alpha, AUTOBRK, COLORS as C, PFD_FONT as FONT, PFD_FONT_BOLD as FONT_BOLD } from "@/components/flightgame/theme";
@@ -295,6 +295,23 @@ function dotted(label: string, value: string, font: number, width: number): stri
   return textWidth(one.length, font) <= width ? one : `${label}\n${value.padStart(n - 1, ".")}`;
 }
 
+// A line broken between its words into lines of `cols` characters at most
+// (a word longer than that keeps its own line).
+export function wrapWords(text: string, cols: number): string {
+  const out: string[] = [];
+  let cur = "";
+  for (const w of text.split(" ")) {
+    if (!cur) cur = w;
+    else if (cur.length + 1 + w.length <= cols) cur += ` ${w}`;
+    else {
+      out.push(cur);
+      cur = w;
+    }
+  }
+  if (cur) out.push(cur);
+  return out.join("\n");
+}
+
 // The E/WD's colours for a failure's lines: titles and their notes amber,
 // conditions white, actions cyan.
 const ECAM_COLOR: Record<EcamLine["kind"], string> = { title: C.amber, note: C.amber, condition: C.white, action: C.cyan };
@@ -302,20 +319,38 @@ const ECAM_COLOR: Record<EcamLine["kind"], string> = { title: C.amber, note: C.a
 // The red warnings over the AUTO BRK pushbuttons while they last, then a
 // failure's E/WD lines, as many as the column holds: when there are more,
 // the E/WD's green arrow under the last.
-export function Warnings({ data, font, width, height }: { data: PanelData; font: number; width: number; height: number }) {
+export function Warnings({
+  data,
+  font,
+  width,
+  height,
+  narrow = false,
+}: {
+  data: PanelData;
+  font: number;
+  width: number;
+  height: number;
+  // A column beside the PFD (a phone's portrait): a line too long for it
+  // breaks between its words, a value goes under its label.
+  narrow?: boolean;
+}) {
   const lineH = font * 1.32;
   const line = { fontSize: font, lineHeight: lineH };
+  const cols = Math.max(4, Math.floor(width / (0.65 * font + 0.5)));
+  const fit1 = (t: string) => (narrow ? t.split("\n").map((l) => wrapWords(l, cols)).join("\n") : t);
+  const valued = (label: string, value: string) =>
+    narrow && textWidth(label.length + value.length + 1, font) > width ? fit1(`${label}\n${value}`) : dotted(label, value, font, width);
   // The warning on one line if it fits, otherwise split evenly in two.
   const warning = textWidth(17, font) <= width ? "L/G GEAR NOT DOWN" : "L/G GEAR\nNOT DOWN";
   const os = data.overspeed;
   const rows: { text: string; color: string }[] = [];
   if (os) {
-    rows.push({ text: "OVER SPEED", color: C.red });
-    rows.push({ text: dotted(`-${os.limit}`, os.value, font, width), color: C.cyan });
+    rows.push({ text: fit1("OVER SPEED"), color: C.red });
+    rows.push({ text: valued(`-${os.limit}`, os.value), color: C.cyan });
   }
-  if (data.gearNotDown) rows.push({ text: warning, color: C.red });
+  if (data.gearNotDown) rows.push({ text: fit1(warning), color: C.red });
   for (const l of data.ecam ?? []) {
-    rows.push({ text: l.value ? dotted(l.text, l.value, font, width) : l.text, color: ECAM_COLOR[l.kind] });
+    rows.push({ text: l.value ? valued(l.text, l.value) : fit1(l.text), color: ECAM_COLOR[l.kind] });
   }
   // In lines (a row may break in two), the arrow taking the last.
   const fit = Math.max(2, Math.floor(height / lineH));
@@ -360,6 +395,64 @@ const PB_MODES: PbMode[] = ["LO", "MED", "MAX"];
 // The pushbuttons' column at its narrowest.
 const AUTOBRK_MIN_W = 88;
 
+// One AUTO BRK pushbutton: DECEL over a boxed ON, lit as the mode is.
+function PbButton({
+  mode,
+  data,
+  unitW,
+  unitH,
+  font,
+  onPress,
+  hitSlop,
+}: {
+  mode: PbMode;
+  data: PanelData;
+  unitW: number;
+  unitH: number;
+  font: number;
+  onPress?: (mode: PbMode) => void;
+  hitSlop: { top: number; bottom: number; left: number; right: number };
+}) {
+  const on = data.autobrake === mode;
+  const decel = on && data.decel;
+  return (
+    <Pressable
+      onPress={() => {
+        detent();
+        onPress?.(mode);
+      }}
+      disabled={!onPress}
+      hitSlop={hitSlop}
+      accessibilityRole="switch"
+      accessibilityLabel={`Auto brake ${mode}`}
+      accessibilityState={{ checked: on }}
+      style={({ pressed }) => [
+        styles.pb,
+        { width: unitW, height: unitH, borderRadius: Math.max(1.5, unitW * 0.06), transform: [{ scale: pressed ? 0.94 : 1 }] },
+      ]}
+    >
+      <Text style={[styles.pbText, { fontSize: font, lineHeight: font * 1.15, color: decel ? AUTOBRK.decel : alpha(AUTOBRK.decel, AUTOBRK.unlit) }]}>
+        DECEL
+      </Text>
+      <View
+        style={[
+          styles.pbOn,
+          {
+            width: unitW * 0.66,
+            height: font * 1.45,
+            marginTop: unitH * 0.1,
+            borderColor: on ? AUTOBRK.on : alpha(AUTOBRK.on, AUTOBRK.unlit),
+          },
+        ]}
+      >
+        <Text style={[styles.pbText, { fontSize: font, lineHeight: font * 1.25, color: on ? AUTOBRK.on : alpha(AUTOBRK.on, AUTOBRK.unlit) }]}>
+          ON
+        </Text>
+      </View>
+    </Pressable>
+  );
+}
+
 // The AUTO BRK pushbuttons (decided 18 Nov 2026, the user, from a picture
 // of the A320's panel): LO and MED in one frame, MAX in its own, their
 // legends above; each a black face with DECEL over a boxed ON. ON lights
@@ -395,47 +488,18 @@ export function AutobrakePanel({
   const font = Math.min(unitW * 0.26, unitH * 0.27);
   const slopTop = captionH + labelH + border + pad + 4;
   const slopBottom = Math.max(4, height - captionH - labelH - 2 * border - 2 * pad - unitH) + 6;
-  const unit = (mode: PbMode, i: number) => {
-    const on = data.autobrake === mode;
-    const decel = on && data.decel;
-    return (
-      <Pressable
-        key={mode}
-        onPress={() => {
-          detent();
-          onPress?.(mode);
-        }}
-        disabled={!onPress}
-        hitSlop={{ top: slopTop, bottom: slopBottom, left: i === 1 ? gap / 2 : frameGap / 2, right: i === 0 ? gap / 2 : frameGap / 2 }}
-        accessibilityRole="switch"
-        accessibilityLabel={`Auto brake ${mode}`}
-        accessibilityState={{ checked: on }}
-        style={({ pressed }) => [
-          styles.pb,
-          { width: unitW, height: unitH, borderRadius: Math.max(1.5, unitW * 0.06), transform: [{ scale: pressed ? 0.94 : 1 }] },
-        ]}
-      >
-        <Text style={[styles.pbText, { fontSize: font, lineHeight: font * 1.15, color: decel ? AUTOBRK.decel : alpha(AUTOBRK.decel, AUTOBRK.unlit) }]}>
-          DECEL
-        </Text>
-        <View
-          style={[
-            styles.pbOn,
-            {
-              width: unitW * 0.66,
-              height: font * 1.45,
-              marginTop: unitH * 0.1,
-              borderColor: on ? AUTOBRK.on : alpha(AUTOBRK.on, AUTOBRK.unlit),
-            },
-          ]}
-        >
-          <Text style={[styles.pbText, { fontSize: font, lineHeight: font * 1.25, color: on ? AUTOBRK.on : alpha(AUTOBRK.on, AUTOBRK.unlit) }]}>
-            ON
-          </Text>
-        </View>
-      </Pressable>
-    );
-  };
+  const unit = (mode: PbMode, i: number) => (
+    <PbButton
+      key={mode}
+      mode={mode}
+      data={data}
+      unitW={unitW}
+      unitH={unitH}
+      font={font}
+      onPress={onPress}
+      hitSlop={{ top: slopTop, bottom: slopBottom, left: i === 1 ? gap / 2 : frameGap / 2, right: i === 0 ? gap / 2 : frameGap / 2 }}
+    />
+  );
   // Each legend on one line over its button, smaller where the button is
   // narrow (7 Dec 2026, the user: on a phone in landscape MED and MAX broke
   // into ME/D and MA/X); B612 Mono's advance is 0.65 of its size.
@@ -592,14 +656,118 @@ function Strip({
 // Redrawn only when what it shows changes.
 export const EcamStrip = React.memo(Strip, sameProps);
 
+// --- Beside the PFD -----------------------------------------------------------
+
+// A phone's portrait (21 Dec 2026, the user, on a screenshot: the strip's
+// instruments "on the sides of the PFD"): the strip in two display columns
+// either side of the PFD, each as wide as the room the PFD leaves. On the
+// left the flaps over the LDG GEAR lights, then the red warnings and a
+// failure's E/WD lines while they last; on the right the AUTO BRK
+// pushbuttons one over the other (LO and MED in one frame, MAX in its
+// own), then the N1 dials one over the other.
+function Column({
+  side,
+  width,
+  height,
+  data,
+  onAutobrake,
+}: {
+  side: "left" | "right";
+  width: number;
+  height: number;
+  data: PanelData;
+  onAutobrake?: (mode: PbMode) => void;
+}) {
+  const pad = 4;
+  const inner = width - 2 * pad;
+  const innerH = height - 2 * pad;
+  if (side === "left") {
+    const flapsH = clamp(inner * 1.35, 48, 84);
+    const lightsH = gearLightsHeight(inner);
+    const warned = data.gearNotDown || data.overspeed !== null || (data.ecam?.length ?? 0) > 0;
+    const font = 7;
+    const memoH = innerH - flapsH - lightsH - 2 * COLUMN_GAP;
+    return (
+      <View style={[styles.column, DISPLAY, { width, height, padding: pad }]}>
+        <FlapsDisplay w={inner} h={flapsH} data={data} />
+        <View style={[styles.rule, { width: inner }]} />
+        <GearLights width={inner} gearPos={data.gearPos} />
+        <View style={{ width: inner, height: Math.max(0, memoH), marginTop: COLUMN_GAP, overflow: "hidden" }}>
+          {warned && memoH > 2 * font && <Warnings data={data} font={font} width={inner - 1} height={memoH} narrow />}
+        </View>
+      </View>
+    );
+  }
+  return (
+    <View style={[styles.column, DISPLAY, { width, height, padding: pad }]}>
+      <AutobrakeStack width={inner} data={data} onPress={onAutobrake} />
+      <View style={[styles.rule, { width: inner }]} />
+      <View style={styles.n1Stack}>
+        <Dial w={inner} n1={data.n1Pct} tla={data.tlaN1Pct} reverser={data.reverser} />
+        <View style={styles.n1Row}>
+          <Text style={[styles.dispText, { position: "relative", fontSize: 9, color: C.white }]}>N1 </Text>
+          <Text style={[styles.dispText, { position: "relative", fontSize: 9, color: C.cyan }]}>%</Text>
+        </View>
+        <Dial w={inner} n1={data.n1Pct} tla={data.tlaN1Pct} reverser={data.reverser} />
+      </View>
+    </View>
+  );
+}
+
+const COLUMN_GAP = 4;
+
+// The AUTO BRK pushbuttons one over the other: the caption, LO and MED in
+// one frame, MAX in its own, each legend over its button.
+function AutobrakeStack({ width, data, onPress }: { width: number; data: PanelData; onPress?: (mode: PbMode) => void }) {
+  const border = 1;
+  const pad = 2;
+  const gap = 3;
+  const unitW = Math.max(16, width - 2 * border - 2 * pad);
+  const unitH = Math.round(clamp(unitW * 0.62, 18, 30));
+  const font = Math.min(unitW * 0.2, unitH * 0.27);
+  const label = clamp(unitW * 0.2, 6.5, 9);
+  const labelH = Math.ceil(label * 1.15);
+  const frame = { borderWidth: border, padding: pad, borderRadius: Math.max(2, unitW * 0.12) };
+  const item = (mode: PbMode) => (
+    <View key={mode} style={{ alignItems: "center" }}>
+      <Text style={[styles.pbLegend, { width: unitW, fontSize: label, lineHeight: labelH }]} numberOfLines={1}>
+        {mode}
+      </Text>
+      <PbButton
+        mode={mode}
+        data={data}
+        unitW={unitW}
+        unitH={unitH}
+        font={font}
+        onPress={onPress}
+        hitSlop={{ top: labelH, bottom: 2, left: pad + border + 2, right: pad + border + 2 }}
+      />
+    </View>
+  );
+  return (
+    <View style={{ width, alignItems: "center", gap: 4 }}>
+      <Text style={[styles.pbLegend, { width, fontSize: label, lineHeight: labelH }]} numberOfLines={1}>
+        AUTO BRK
+      </Text>
+      <View style={[styles.pbFrame, frame, { gap }]}>{(["LO", "MED"] as PbMode[]).map(item)}</View>
+      <View style={[styles.pbFrame, frame]}>{item("MAX")}</View>
+    </View>
+  );
+}
+
+// Redrawn only when what it shows changes.
+export const EcamColumn = React.memo(Column, sameProps);
+
 const styles = StyleSheet.create({
   strip: {
     flexDirection: "row",
     alignItems: "center",
-    borderRadius: 8,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: "#0b0f14",
-    boxShadow: "0px 1px 0px rgba(255, 255, 255, 0.16), 0px 2px 5px rgba(0, 0, 0, 0.35)",
+    borderTopColor: "#2a323d", // its rim lit along the top (21 Dec 2026, the three-dimensional cockpit)
+    boxShadow:
+      "0px 1px 0px rgba(255, 255, 255, 0.16), 0px 4px 10px rgba(0, 0, 0, 0.55), inset 0px 2px 6px rgba(0, 0, 0, 0.6)",
     overflow: "hidden",
   },
   divider: {
@@ -612,6 +780,31 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+  },
+  column: {
+    alignItems: "center",
+    justifyContent: "flex-start",
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "#0b0f14",
+    borderTopColor: "#2a323d",
+    boxShadow:
+      "0px 1px 0px rgba(255, 255, 255, 0.16), 0px 4px 10px rgba(0, 0, 0, 0.55), inset 0px 2px 6px rgba(0, 0, 0, 0.6)",
+    overflow: "hidden",
+  },
+  rule: {
+    height: 1,
+    marginVertical: COLUMN_GAP,
+    backgroundColor: C.line,
+  },
+  n1Stack: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "space-evenly",
+  },
+  n1Row: {
+    flexDirection: "row",
+    alignItems: "center",
   },
   n1Label: {
     alignItems: "center",

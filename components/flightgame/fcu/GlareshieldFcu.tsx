@@ -13,6 +13,7 @@ import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 
 import { sameProps } from "@/components/flightgame/pfd/prims";
 import { COLORS, FCU, GLARESHIELD } from "@/components/flightgame/theme";
+import { gradient } from "@/components/ui/gradient";
 
 import { detent } from "../haptics";
 import type { FcuButton, FcuKnob, FcuView } from "./display";
@@ -369,7 +370,7 @@ function GlareshieldFcu({ part, s, view, ends, altStep, onAltStep, onTurn, onPus
   });
 
   return (
-    <View style={[styles.panel, { width: partWidth(part) * s, height: GS_H * s, borderRadius: 6 * s }]}>
+    <View style={[styles.panel, PANEL_FACE, { width: partWidth(part) * s, height: GS_H * s, borderRadius: 6 * s }]}>
       {/* Under everything: the empty space's touches. */}
       {onBackground && <PanelBackground onTouch={onBackground} />}
       {/* The panel's lit top edge. */}
@@ -718,6 +719,9 @@ function Triangle({ s, c, size, color, at }: { s: number; c: number; size: numbe
     />
   );
 }
+
+// The panel lit from above (21 Dec 2026, the three-dimensional cockpit).
+const PANEL_FACE = gradient(`linear-gradient(180deg, ${FCU.panelTop} 0%, ${FCU.panel} 55%, ${FCU.panelEdge} 100%)`);
 
 const styles = StyleSheet.create({
   panel: {

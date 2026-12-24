@@ -44,7 +44,7 @@ import { useTilt } from "@/components/flightgame/controls/useTilt";
 import type { JoyNow, JoyOrders } from "@/components/flightgame/controls/joystick";
 import { useJoystick } from "@/components/flightgame/controls/useJoystick";
 import ThrustLever from "@/components/flightgame/controls/ThrustLever";
-import { EcamStrip, panelData, type PanelData } from "@/components/flightgame/Ecam";
+import { EcamColumn, EcamStrip, panelData, type PanelData } from "@/components/flightgame/Ecam";
 import {
   fcuPress,
   fcuPull,
@@ -104,7 +104,7 @@ import { lerpLive, unwrapDeg, type PfdLive } from "@/components/flightgame/pfd/l
 import Isis from "@/components/flightgame/pfd/Isis";
 import { phoneLandscape } from "@/components/flightgame/phoneLandscape";
 import { padLandscape } from "@/components/flightgame/padLandscape";
-import PFD, { PFD_SILL, pfdFrame, type PFDData } from "@/components/flightgame/pfd/PFD";
+import PFD, { PFD_BEZEL, PFD_FACE, PFD_SILL, pfdFrame, type PFDData } from "@/components/flightgame/pfd/PFD";
 import { useGameLoop } from "@/components/flightgame/useGameLoop";
 import { BUFFET_TAP_MS, buffetFeel, detent, gearFeel } from "@/components/flightgame/haptics";
 import { ghostFor } from "@/components/flightgame/replay/ghost";
@@ -171,6 +171,7 @@ import { parseStartParams } from "@/components/flightgame/setup/choices";
 import { savedChoices } from "@/components/flightgame/setup/saved";
 import { useGameSound } from "@/components/flightgame/sound/useGameSound";
 import { COCKPIT, COLORS, GLARESHIELD, INK } from "@/components/flightgame/theme";
+import { gradient } from "@/components/ui/gradient";
 import Module from "@/components/flightgame/controls/Module";
 import { flightPathAngle, groundSpeed, noseHeading, verticalSpeed } from "@/sim/aircraft/kinematics";
 import type { AutobrakeMode } from "@/sim/aircraft/profile";
@@ -351,6 +352,9 @@ const LEVER_GAP = 4; // between the flaps and the gear
 // levers' side (phoneLandscape.ts, padLandscape.ts); its height, pt.
 const RUDDER_H = 38;
 const RUDDER_MAX_W = 420;
+// A phone's portrait (21 Dec 2026, the user, on a picture of it): the rudder
+// in the left half of its row, its knob bigger, so the row a little taller.
+const PORTRAIT_RUDDER_H = 50;
 // With a LOSS OF BRAKING's panel the BRAKES pad takes this share of the
 // rudder's row, on its left.
 const TOE_SHARE = 0.4;
@@ -385,6 +389,20 @@ const PAD = 4;
 // The live 3D cockpit's controls (styles.lookControls): cockpit/foot.ts.
 const LOOK_KNOB_GAP = 8; // the rudder knob over the levers, in landscape
 const BEZEL = 5; // margin round the ECAM strip
+// A phone's portrait: the ECAM strip's columns either side of the PFD
+// (EcamColumn): their width at least, the room they take from the PFD's
+// side margin besides it (the bezel's), their gap from the screen's edge
+// and the PFD's, and from the row's foot.
+const PANEL_SIDE_W = 62;
+const PANEL_SIDE_INSET = 2;
+const PANEL_SIDE_PAD = 6;
+const PANEL_SIDE_FOOT = 2;
+// A phone's portrait (21 Dec 2026, the user, from a picture of a
+// three-dimensional A320 cockpit): the window's frame round the windshield,
+// pt: the header over it (under the status bar where it is deeper), a thin
+// post on the left and the pillar on the right, the opening's corners
+// rounded.
+const WINDOW_FRAME = { top: 14, left: 6, right: 16, radius: 26 };
 // A slim bar over the windshield's sky holds the page dots and the game
 // buttons (sound, reset, close), so the instruments show only the
 // aircraft; each sits on a dark capsule (BarCapsule).
@@ -464,15 +482,14 @@ const BAR_SHADE = {
 const NO_BROWSER_GESTURES = (Platform.OS === "web" ? { touchAction: "none", userSelect: "none" } : {}) as ViewStyle;
 
 // The coaming round the FCU, lit from above (COCKPIT).
-const COAMING_SHADE = {
-  [Platform.OS === "web" ? "backgroundImage" : "experimental_backgroundImage"]: `linear-gradient(180deg, ${COCKPIT.coamingTop} 0%, ${COCKPIT.coamingBottom} 100%)`,
-} as ViewStyle;
+const COAMING_SHADE = gradient(`linear-gradient(180deg, ${COCKPIT.coamingTop} 0%, ${COCKPIT.coamingBottom} 100%)`);
+// The instrument panel and the pedestal, lit from above (21 Dec 2026, the
+// three-dimensional cockpit).
+const PANEL_SHADE = gradient(`linear-gradient(180deg, ${COCKPIT.panelTop} 0%, ${COCKPIT.panelBottom} 100%)`);
+const PEDESTAL_SHADE = gradient(`linear-gradient(180deg, ${COCKPIT.pedestalTop} 0%, ${COCKPIT.pedestal} 100%)`);
 
 // The pedestal's top edge, in the shadow of the instrument panel.
-const SHADE = {
-  [Platform.OS === "web" ? "backgroundImage" : "experimental_backgroundImage"]:
-    "linear-gradient(180deg, rgba(0, 0, 0, 0.32) 0%, rgba(0, 0, 0, 0) 100%)",
-} as ViewStyle;
+const SHADE = gradient("linear-gradient(180deg, rgba(0, 0, 0, 0.5) 0%, rgba(0, 0, 0, 0) 100%)");
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -815,7 +832,9 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   // raw data).
   const commandsRef = useRef<Command[]>([]);
   const [lsOn, setLsOn] = useState(true);
-  // The sidestick's takeover pushbutton: the autopilot off.
+  // The takeover pushbutton: the autopilot off. On the tilt control's
+  // panel only since 21 Dec 2026 (the user: the stick's panel without it);
+  // flying the stick, the FCU's AP pushbuttons take the autopilot off.
   const onTakeover = useCallback(() => {
     commandsRef.current.push({ press: AF_CONTROLS.AP_DISC });
   }, []);
@@ -1809,7 +1828,10 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   // the safe area's less the bar.
   const H = safeH - barH;
   const pair = tablet || isLandscape; // the PFD and the ND side by side
-  const reserve = Math.min(bottom, HOME_RESERVE);
+  // (A phone's portrait ends on the rudder since the ECAM strip went
+  // beside the PFD, 21 Dec 2026: it keeps out of the home indicator's
+  // inset, whose sideways swipe changes apps.)
+  const reserve = !isLandscape && !tablet ? bottom : Math.min(bottom, HOME_RESERVE);
 
   // Phone portrait: the windshield's extra height, and the height left for
   // the cockpit, which the shares below are of; the PFD's share before the
@@ -1835,7 +1857,8 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   const pGsH = stripHeight(pGsS);
   const pD = Math.max(0, Math.floor(Math.min(W / 2, H - pWin - pStripH - pGsH - H * PAD_PED_MIN)));
   const panelGap = phone ? PANEL_GAP : 0; // under the coaming, over the displays
-  const pedH = (phone ? cockpitH - baseH - bandH - pGsH - panelGap : H - pWin - pD - pStripH - pGsH) - RUDDER_H;
+  const rudderH = phone ? PORTRAIT_RUDDER_H : RUDDER_H;
+  const pedH = (phone ? cockpitH - baseH - bandH - pGsH - panelGap : H - pWin - pD - pStripH - pGsH) - rudderH;
   // The view above the displays' row, which sits lower by the home
   // indicator's inset less its reserve.
   const viewH = top + barH + winH + bottom - reserve;
@@ -1879,10 +1902,17 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
 
   // The displays, each pfdW × pfdH (a phone's PFD laid out taller, pfdLayoutH),
   // in a row rowW wide.
-  const pfdW = isLandscape ? lS : phone ? W : pD;
-  const pfdH = isLandscape ? lPfdH : phone ? baseH - winPart : pD;
+  // A phone's portrait (21 Dec 2026, the user): the ECAM strip's
+  // instruments in a column either side of the PFD (EcamColumn), the PFD
+  // down to the pedestal in the strip's place; each column as wide as the
+  // room the PFD leaves, PANEL_SIDE_W at least (the PFD a little narrower
+  // where it leaves less).
+  const phoneBoxH = baseH - winPart + bandH;
+  const sideW = phone ? Math.max(PANEL_SIDE_W, Math.floor((W - phoneBoxH) / 2) + PANEL_SIDE_INSET) : 0;
+  const pfdW = isLandscape ? lS : phone ? W - 2 * sideW : pD;
+  const pfdH = isLandscape ? lPfdH : phone ? phoneBoxH : pD;
   const rowW = (pair ? 2 : 1) * pfdW;
-  const pfdLayoutH = phone ? pfdH + bandH : wideL ? lS : undefined;
+  const pfdLayoutH = phone ? pfdH : wideL ? lS : undefined;
   const frame = pfdFrame(pfdW, pfdH, pfdLayoutH);
   // The row's top and left on the screen (portrait: in the safe area's width,
   // under the FCU's strip).
@@ -2121,15 +2151,15 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   // The rudder row: the rudder slider; with a LOSS OF BRAKING's panel, the
   // BRAKES pad on its left (the toe brakes, ToeBrakes.tsx).
   const brakesShown = brakeReadings !== null;
-  const pedals = (w: number) =>
+  const pedals = (w: number, h: number = RUDDER_H, half = !a350) =>
     brakesShown ? (
       <View style={[styles.row, { width: w, gap: PEDALS_GAP }]}>
-        <ToeBrakes width={Math.round((w - PEDALS_GAP) * TOE_SHARE)} height={RUDDER_H} onChange={onPedals} />
-        <RudderSlider width={w - PEDALS_GAP - Math.round((w - PEDALS_GAP) * TOE_SHARE)} height={RUDDER_H} onChange={onRudderChange} joystick={joystick.rudder} />
+        <ToeBrakes width={Math.round((w - PEDALS_GAP) * TOE_SHARE)} height={h} onChange={onPedals} />
+        <RudderSlider width={w - PEDALS_GAP - Math.round((w - PEDALS_GAP) * TOE_SHARE)} height={h} onChange={onRudderChange} joystick={joystick.rudder} />
       </View>
     ) : (
       <View style={{ width: w }}>
-        <RudderSlider width={a350 ? w : Math.floor(w / 2)} height={RUDDER_H} onChange={onRudderChange} joystick={joystick.rudder} tactile={!a350} />
+        <RudderSlider width={half ? Math.floor(w / 2) : w} height={h} onChange={onRudderChange} joystick={joystick.rudder} tactile={!a350} />
       </View>
     );
 
@@ -2166,7 +2196,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   const isis = (size: number) => <Isis size={size} live={live} kt={isisData.kt} altFt={isisData.altFt} />;
   const pedestal = (
     <>
-      <View style={[styles.row, styles.plateRow, styles.divider, { height: pedH }]}>
+      <View style={[styles.row, styles.plateRow, PEDESTAL_SHADE, styles.divider, { height: pedH }]}>
         <Module width={thrW - 2 * MODULE_GAP} height={moduleH} padding={MODULE_PAD} style={styles.moduleAt}>
           <ThrustLever
             highlight={lesson === "idle"}
@@ -2232,17 +2262,24 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
             tactile={!a350}
             onChange={onStickChange}
             joystick={joystick.stick}
-            onTakeover={onTakeover}
             knobMax={tablet ? STICK_KNOB_TABLET : undefined}
             panel
           />
         </Module>
         <View pointerEvents="none" style={[styles.shade, SHADE]} />
       </View>
-      <View style={[styles.plateRow, styles.rudderRow, { height: RUDDER_H }]}>{pedals(Math.min(W - 2 * GS_SIDE, RUDDER_MAX_W))}</View>
-      <View style={[styles.band, styles.foot, see && styles.plateRow]}>
-        <EcamStrip width={W - 2 * BEZEL} height={bandH - 2 * BEZEL} data={hud.panel} gearLights onAutobrake={onAutobrake} />
+      {/* The rudder in the row's left half on a phone (with a LOSS OF
+          BRAKING's BRAKES pad, the whole row). */}
+      <View style={[styles.plateRow, styles.rudderRow, phone && !brakesShown && styles.rudderLeft, { height: rudderH }]}>
+        {pedals(phone && !brakesShown ? Math.round(W / 2) - GS_SIDE : Math.min(W - 2 * GS_SIDE, RUDDER_MAX_W), rudderH, !phone && !a350)}
       </View>
+      {phone ? (
+        <View style={[styles.foot, styles.plateRow]} />
+      ) : (
+        <View style={[styles.band, styles.foot, see && styles.plateRow]}>
+          <EcamStrip width={W - 2 * BEZEL} height={bandH - 2 * BEZEL} data={hud.panel} gearLights onAutobrake={onAutobrake} />
+        </View>
+      )}
     </>
   );
   const pfdView = (
@@ -2312,6 +2349,20 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
       {efisH > 0 && efisPanel(pfdW, efisH, false)}
     </View>
   );
+  // A phone's portrait: the ECAM strip's columns either side of the
+  // displays, from the PFD's bezel's top to the row's foot.
+  const sideTop = Math.max(0, Math.round(PFD_FACE.top * frame.k) - PFD_BEZEL.width - 1);
+  const ecamSide = (side: "left" | "right") => (
+    <View style={[styles.ecamSide, { width: sideW, paddingTop: sideTop }, side === "left" ? styles.ecamLeft : styles.ecamRight]}>
+      <EcamColumn
+        side={side}
+        width={sideW - PANEL_SIDE_PAD}
+        height={pfdH - sideTop - PANEL_SIDE_FOOT}
+        data={hud.panel}
+        onAutobrake={onAutobrake}
+      />
+    </View>
+  );
   // A pair side by side; one at a time, a swipe apart.
   const displays = pair ? (
     <View style={styles.row}>
@@ -2359,6 +2410,21 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
           game
         />
       )}
+      {/* A phone's portrait: the window's frame round the view, its
+          opening's lower corners under the coaming. */}
+      {see && (
+        <View
+          style={[
+            styles.windowOpening,
+            {
+              left: WINDOW_FRAME.left,
+              right: WINDOW_FRAME.right,
+              top: Math.max(insets.top, WINDOW_FRAME.top),
+              height: windshieldH + WINDOW_FRAME.radius,
+            },
+          ]}
+        />
+      )}
     </View>
   );
   const barOver = (
@@ -2380,8 +2446,10 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
     <View style={styles.column}>
       {see && view}
       <View style={{ height: viewH + pGsH + panelGap }} />
-      <View style={[styles.rowCentre, see && styles.instrumentPanel, { height: pfdH }]}>
+      <View style={[styles.rowCentre, see && styles.instrumentPanel, see && PANEL_SHADE, { height: pfdH }]}>
+        {sideW > 0 && ecamSide("left")}
         {displays}
+        {sideW > 0 && ecamSide("right")}
       </View>
       {pedestal}
       {gsPortrait}
@@ -2507,7 +2575,6 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
               tactile={!a350}
               onChange={onStickChange}
               joystick={joystick.stick}
-              onTakeover={onTakeover}
               panel
             />
           )}
@@ -2663,7 +2730,6 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
             tactile={!a350}
             onChange={onStickChange}
             joystick={joystick.stick}
-            onTakeover={onTakeover}
             knobMax={STICK_KNOB_TABLET}
             panel
           />
@@ -2739,7 +2805,6 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
                   zoneHeight={foot.h}
                   onChange={onStickChange}
                   joystick={joystick.stick}
-                  onTakeover={onTakeover}
                   panel
                 />
               )}
@@ -2902,6 +2967,8 @@ const styles = StyleSheet.create({
     borderTopWidth: 1.5,
     borderColor: COCKPIT.coamingEdge,
     backgroundColor: COCKPIT.coamingBottom,
+    // Over the instrument panel, its shadow on it.
+    boxShadow: `0px 6px 12px ${COCKPIT.shadow}`,
   },
   coamingShade: {
     position: "absolute",
@@ -2912,6 +2979,8 @@ const styles = StyleSheet.create({
     position: "absolute",
     borderRadius: 10,
     backgroundColor: COCKPIT.recess,
+    // Sunk in the coaming: dark along its top inside, lit along its foot.
+    boxShadow: `inset 0px 3px 5px rgba(0, 0, 0, 0.9), 0px 1px 0px ${COCKPIT.lit}`,
   },
   column: {
     flex: 1,
@@ -2951,6 +3020,16 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     top: 0,
+    overflow: "hidden",
+  },
+  // The window's opening: the frame is its shadow, spread over the rest of
+  // the view; its edge lit, the glass shaded just inside it.
+  windowOpening: {
+    position: "absolute",
+    borderRadius: WINDOW_FRAME.radius,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.14)",
+    boxShadow: `0px 0px 0px 3px ${COCKPIT.frameTop}, 0px 0px 0px 400px ${COCKPIT.frameBottom}, inset 0px 2px 10px rgba(0, 0, 0, 0.45)`,
   },
   barOver: {
     position: "absolute",
@@ -2979,8 +3058,21 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  rudderLeft: {
+    alignItems: "flex-start",
+    paddingLeft: GS_SIDE,
+  },
   foot: {
     flex: 1, // the ECAM strip, then black down the home indicator's reserve
+  },
+  ecamSide: {
+    height: "100%",
+  },
+  ecamLeft: {
+    alignItems: "flex-end",
+  },
+  ecamRight: {
+    alignItems: "flex-start",
   },
   divider: {
     borderTopWidth: 1,
