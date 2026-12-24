@@ -4,7 +4,7 @@
 // notice the first time, so the swipe is learned). The hint shows on the
 // first approaches until the page has been turned once, three times at
 // most; never in the Challenge, which is flown on the PFD alone. And the
-// Challenge's "How to land" card before its first countdown (28 Nov 2026,
+// Challenge's "How to land" card before its first flight (28 Nov 2026,
 // the user: the Challenge first), until its Start is pressed once.
 import { readText, writeText } from "@/components/storage/textStore";
 

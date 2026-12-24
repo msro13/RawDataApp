@@ -131,7 +131,7 @@ import { useReportRanking } from "@/components/ranking/useReportRanking";
 import { useDailyLine } from "@/components/ranking/useDailyLine";
 import { LandingCoach } from "./landing/LandingCoach";
 import { advanceLesson, type Lesson, type LessonEvent } from "./landing/lesson";
-import { Countdown, FlareCueChip, TouchdownStamp } from "@/components/flightgame/landing/LandingOverlay";
+import { FlareCueChip, TouchdownStamp } from "@/components/flightgame/landing/LandingOverlay";
 import ChallengeReport, { TOP_BUTTON } from "@/components/flightgame/landing/ChallengeReport";
 import { earlierOf } from "@/components/flightgame/landing/runwayTrace";
 import { joltFt } from "@/components/flightgame/feel";
@@ -155,7 +155,7 @@ import {
   type LandingReport,
   type Touchdown,
 } from "@/sim/game/landing";
-import { COUNT_MS, flowFlying, flowInit, flowStep, GO_MS, type ChallengeFlow, type FlowEvent } from "@/sim/game/challengeFlow";
+import { flowFlying, flowInit, flowStep, type ChallengeFlow, type FlowEvent } from "@/sim/game/challengeFlow";
 import {
   approachFacts,
   approachFactsSoFar,
@@ -550,7 +550,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   // spoilers armed and autobrake LO either way.
   const { dist, angle, side, wind, turb, vis, ceil, rain, timeOfDay, sens, inset, ipad, mode, level, failure, fail } =
     useLocalSearchParams<StartParams>();
-  // The landing game: 340 ft, the A/THR on VAPP, a countdown to start and a
+  // The landing game: 340 ft, the A/THR on VAPP, flying at once, and a
   // report after the touchdown; the Challenge calm and clear, a Career
   // level or the Daily Challenge in its own wind and cloud (the day's as
   // the game opened).
@@ -606,7 +606,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   // and the A/THR on, the levers in CL.
   const coupled = drillId !== null && DRILLS[drillId].coupled === true;
   // A drill that starts as the Challenge does (LOSS OF BRAKING): 340 ft,
-  // stable, the A/THR active; without its countdown or its report.
+  // stable, the A/THR active; without its report.
   const challengeStart = landing || (drillId !== null && DRILLS[drillId].challengeStart === true);
   // A drill that starts on radar vectors (EGPWS): in cloud, AP1 in HDG and
   // V/S toward a wrong altitude, the speedbrakes out, a hill ahead.
@@ -713,7 +713,6 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   }, [guided, flow.phase, lesson, send]);
   const waiting = lesson === "flare" || lesson === "idle" || lesson === "hold";
   const highlightStick = lesson === "practice" || lesson === "centre" || lesson === "flare" || lesson === "hold";
-  const count = landing ? flow.count : null;
   const recordRef = useRef<LandingRecord>(RECORD_INIT);
   const reportedRef = useRef(false); // steps can run on until the screen stops them
   const [report, setReport] = useState<{
@@ -964,7 +963,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   const a350 = aircraft === "A350";
   const [looking, setLooking] = useState(a350);
   // Until the deck is drawn its loading screen covers it, and the flight
-  // waits: the countdown, the simulation and its sounds (23 Dec 2026, the
+  // waits: the simulation and its sounds (23 Dec 2026, the
   // user). Each time it comes up, as it is made anew.
   const [replaying, setReplaying] = useState(false);
   const [deckUp, setDeckUp] = useState(false);
@@ -1009,7 +1008,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
     const t = setTimeout(() => setDeckFailed(false), CONFIRM_MS);
     return () => clearTimeout(t);
   }, [deckFailed]);
-  const { update: updateSound, say: sayFailure, reset: resetSound, beep, crowd, hushCrowd } = useGameSound(AIRCRAFT, muted || paused, autoflight.ctx.ils, conditions.rain);
+  const { update: updateSound, say: sayFailure, reset: resetSound, crowd, hushCrowd } = useGameSound(AIRCRAFT, muted || paused, autoflight.ctx.ils, conditions.rain);
   // Once a report or a debrief has stopped the flight: no sound updates
   // from the steps the loop still runs before it stops (they started the
   // engines again under the report), until the next flight.
@@ -1020,14 +1019,6 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   const fwcRef = useRef<FwcState | undefined>(undefined);
   const fwcOutRef = useRef<FwcOut | null>(null);
   const attentionRef = useRef<FwcSounds>(NO_ATTENTION);
-  const attempt = flow.attempt;
-  useEffect(() => {
-    if (count === null || deckLoading || covered) return;
-    beep(count === 0);
-    detent(count === 0);
-    const t = setTimeout(() => send({ type: "count" }), count === 0 ? GO_MS : COUNT_MS);
-    return () => clearTimeout(t);
-  }, [count, attempt, beep, send, deckLoading, covered]);
 
   const [hud, setHud] = useState<Hud>(
     () => hudOf(first, noseHeading(first) * R2D, 0, { n: first.windN, e: first.windE }, route, { af: autoflight.af }, autoflight.ctx, null, null, 0).hud
@@ -1151,10 +1142,15 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
     lockLandscape(tiltOn);
   }, [tiltOn]);
   useEffect(() => () => lockLandscape(false), []);
-  // Neutral at GO.
+  // Neutral as each landing starts, once nothing holds it (the 3D
+  // cockpit's loading screen): how the phone is held then.
+  const attempt = landing ? flow.attempt : 0;
+  const centredRef = useRef(0);
   useEffect(() => {
-    if (count === 0) centreTilt();
-  }, [count, centreTilt]);
+    if (paused || centredRef.current === attempt) return;
+    centredRef.current = attempt;
+    centreTilt();
+  }, [attempt, paused, centreTilt]);
 
   useGameLoop(
     useCallback((dt: number) => {
@@ -1516,7 +1512,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
     flying && !paused && !waiting
   );
   // And whenever the flight is not running (a report, a debrief, the
-  // countdown), its loops stay stopped.
+  // first landing's lesson), its loops stay stopped.
   useEffect(() => {
     if (!flying) resetSound();
   }, [flying, resetSound]);
@@ -1596,7 +1592,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
     headingRef.current = noseHeading(s) * R2D;
     const l = pfdLive(s, headingRef.current, { af: autoflight.af }, AIRCRAFT);
     liveRef.current = { prev: l, cur: l };
-    live.set(l); // the loop may be stopped (the landing game's countdown)
+    live.set(l); // the loop may be stopped (a report, a debrief)
     afRef.current = { af: autoflight.af };
     fwcRef.current = undefined;
     fwcOutRef.current = null;
@@ -2757,9 +2753,6 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
         )}
         {/* In portrait over the windshield, between the bar and the
             glareshield, so the instruments stay in view. */}
-        {landing && count !== null && !deckLoading && (
-          <Countdown count={count} centreY={(insets.top + barH + sillY) / 2} />
-        )}
         {landing && flow.stamp && <TouchdownStamp stamp={flow.stamp} centreY={(insets.top + barH + sillY) / 2} />}
         {landing && lesson === "done" && cue && !flow.stamp && <FlareCueChip cue={cue} centreY={(insets.top + barH + sillY) / 2} />}
         {/* The GPWS caution drills' GPWS/G/S pushbutton, at the left under the bar. */}
@@ -2792,7 +2785,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
             ]}
           />
         )}
-        {lesson !== "done" && !deckLoading && (flow.phase === "brief" || (flow.phase === "flying" && count === null)) && (
+        {lesson !== "done" && !deckLoading && (flow.phase === "brief" || flow.phase === "flying") && (
           <LandingCoach step={lesson} tilt={tiltOn} feet={hud.pfd.raFt ?? LANDING_START_RA_FT}
             top={Math.max(insets.top + barH, sillY - 10)} skip={() => teach({ type: "finish" })} />
         )}

@@ -65,9 +65,6 @@ const VOICES: Record<Phrase, number> = {
 };
 const TOUCHDOWN = require("@/assets/sound/touchdown.wav");
 const GEAR_LOCK = require("@/assets/sound/gear_lock.wav");
-// The landing game's countdown: 3, 2, 1, then GO.
-const COUNT = require("@/assets/sound/count.wav");
-const COUNT_GO = require("@/assets/sound/count_go.wav");
 // The cabin's reaction to the landing, by its load (data/feel.ts's crowd;
 // the user's recordings, shaped by scripts/sound/crowd.py).
 const CROWD: Record<CrowdSound, number> = {
@@ -181,8 +178,6 @@ export class GameSound {
       SINGLE_CHIME,
       TRIPLE_CLICK,
       C_CHORD,
-      COUNT,
-      COUNT_GO,
       ...Object.values(CROWD),
       ...(this.rain === "off" ? [] : [RAIN, WIPER]),
     ];
@@ -280,12 +275,6 @@ export class GameSound {
       if (!this.queue.some((q) => q.phrase === s.phrase)) this.queue.push({ ...s, at: now });
     }
     this.speak(now);
-  }
-
-  // A countdown knock, lower and longer for GO (dry, low thumps since 14 Dec 2026); the loops need not run.
-  beep(go: boolean): void {
-    if (this.closed) return;
-    this.play(go ? COUNT_GO : COUNT, this.gearBus, this.ctx.currentTime);
   }
 
   // The cabin's reaction to the landing, once, over whatever plays. It

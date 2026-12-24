@@ -84,7 +84,7 @@ Product guardrails that follow from this:
 
 1. **Splash.** The app icon (a glass attitude sphere: the aircraft symbol and the green flight path "bird") comes alive: the wings slide in, the bird comes down banked and rolls wings level, with haptics. A tap skips it; Reduce Motion only fades.
 2. **Onboarding.** "Can you grease an A320?" over a cockpit at sunset, a line of thanks, and one button: **Fly**. No forms, no questions. Skip goes straight to Home.
-3. **First landing.** Home slides up with the Career's first level over it. A one-time *How to land* card explains the stick, the flare and the retard; a countdown, then you are at 340 ft.
+3. **First landing.** Home slides up with the Career's first level over it. A one-time *How to land* card explains the stick, the flare and the retard, then you are at 340 ft.
 4. **The report.** Your touchdown in *g*, a word for it, stars, one headline and one tip.
 5. **Join the ranking (optional).** On iPhone and iPad, a sheet offers Sign in with Apple or Google to put that landing on the board. *Not now* is always fine.
 
@@ -137,7 +137,7 @@ Home selects the aircraft for each flight. Use **Panel** or **2D** for the full 
 `sim/game/landing.ts`, `sim/game/challengeFlow.ts`, `components/flightgame/landing`
 
 - **The setup.** 340 ft above the runway on the ILS, calm and clear, flaps FULL, gear down, autothrust holding the approach speed. You fly the stick, pull the levers to idle at RETARD and land.
-- **The flow.** One state machine: *How to land* the first time, a countdown (1, then GO on Fly again), the flight, the touchdown, the report.
+- **The flow.** One state machine: *How to land* the first time, the flight (it starts at once, no countdown), the touchdown, the report.
 - **The touchdown moment.** The word and the *g* are stamped over the windshield as the wheels settle: **Greaser** (to 1.10 g), **Soft** (1.30), **Positive** (1.60), **Firm** (2.0), **Hard landing**, or Bounced / Crash.
 - **The report** (8 s after touchdown, once the rollout has begun). Led by the *g* figure, with up to three stars, one headline and *one* tip for the figure that cost the most points (`landing/coach.ts`). Under **Details**: sink rate, load factor, touchdown point, distance from centreline, speed against VAPP, pitch, bank, flare time and more, each with its verdict. Confetti for a new best; the cabin reacts to the load: cheering for a Greaser, cheers for a Soft touchdown, boos for a Firm one or a bounce, a groan for a hard landing, screams for a crash.
 - **What counts for the ranking** (`rankingCheck`). Only a clean, hand-flown landing on the runway: no crash, no autoland, no bounce, no tail strike, not short or off the side, and not abandoned before its report.

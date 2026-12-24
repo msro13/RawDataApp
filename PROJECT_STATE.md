@@ -127,7 +127,7 @@ Illustrative only: the radios, the MCDU's page, the overhead, and the engine fig
 | `cockpit/a350Displays.ts` | Canvas-textured screens painted in the panel's poster coordinates (engines/E-WD, FCU windows, standby); `instruments.ts` paints them. |
 | `cockpit/Glass.tsx` + `glassProjection.ts` (both aircraft's) | The **game's real 2D `PFD` and `GameNavDisplay`** rendered by RN Web inside the web view, then placed onto both pilots' panels with CSS `matrix3d` from the 3D camera (`projectGlass`). |
 | `cockpit/look.ts` | Drag/pinch/blend math, tap and double-tap detection. A double tap returns to the `Flight` station first. |
-| `cockpit/CockpitLoading.tsx`, `deckReady.ts` (both aircraft's) | The loading screen over the deck each time it comes up (23 Dec 2026, the user): Home's still of the aircraft on black, approach lights running under it. The countdown, the simulation and the sounds wait (`deckLoading` in `FlightGameScreen.tsx`) until the canvas has drawn a few even frames with the displays on them (`onReady`). No 3D, or not within 20 s: the 2D panel, with a notice. |
+| `cockpit/CockpitLoading.tsx`, `deckReady.ts` (both aircraft's) | The loading screen over the deck each time it comes up (23 Dec 2026, the user): Home's still of the aircraft on black, approach lights running under it. The simulation and the sounds wait (`deckLoading` in `FlightGameScreen.tsx`) until the canvas has drawn a few even frames with the displays on them (`onReady`). No 3D, or not within 20 s: the 2D panel, with a notice. |
 | Tests | `components/__tests__/a350Cockpit.test.ts` (geometry, lever motion, camera limits, instrument updates), `cockpitLook.test.ts`. |
 
 PR #168's own caveats: some panel pages and switches are illustrative only. Performance and memory on an iPhone were **not yet checked**. Bar button label: **A350 3D** / **2D**.
@@ -224,7 +224,7 @@ Update these the next time CLAUDE.md is touched, or ask the user first if a feat
 | The replay's aircraft is the user's A321neo (`a321.ts`), in the app's livery | A320 (`a320.ts`: Lufthansa, Vueling) or A350 (`a350.ts`: Delta, Iberia), by the Home choice. The A321neo model is unused. |
 | The aircraft choice is A321 or A350, a compact switch on Home's greeting, A321 by default | A320 or A350, each in two liveries, a rotating carousel above Home's sheet, Lufthansa's A320 by default. |
 | The 3D cockpit draws `interior.ts`'s cabin | The A350's own deck (`a350.ts`), at stations, with live glass. It opens in 3D. The A320's is the user's model (`a320.ts`), behind the 3D button. |
-| Onboarding: "Can you grease an A320?", Fly; "How to land" card before the first countdown | "Your first landing", Start landing; the `LandingCoach` lesson (`lesson.ts`) on the first unranked training landing. |
+| Onboarding: "Can you grease an A320?", Fly; "How to land" card before the first flight | "Your first landing", Start landing; the `LandingCoach` lesson (`lesson.ts`) on the first unranked training landing. |
 | (nothing about) the replay library, crews' replay sharing (#166) | On `main` since #170: Save in the ••• menu, Profile → Replays (section 4). |
 
 ---
