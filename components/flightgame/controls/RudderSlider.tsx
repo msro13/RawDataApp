@@ -32,17 +32,24 @@ type Props = {
 
 // The knob: wide and tall enough to grab at a glance (21 Dec 2026, the
 // user: "make the knob bigger"), its height what the row leaves under the
-// caption, between KNOB_H's bounds.
-const KNOB_W = 44;
+// caption, between KNOB_H's bounds; narrower on a short track (the A320's
+// half-width rudder on a phone in landscape), so it keeps its travel.
+const KNOB_W = { min: 18, max: 44 };
+const KNOB_SHARE = 0.3; // of the track, at most
 const KNOB_H = { min: 22, max: 30 };
 const TRACK_H = 14;
 const SIDE = 18; // the L and R either side
 const CENTRE_MS = 120;
 
+function knobWidth(w: number): number {
+  "worklet";
+  return Math.max(KNOB_W.min, Math.min(KNOB_W.max, Math.round(w * KNOB_SHARE)));
+}
+
 // The deflection for the thumb at `x` along a track `w` wide, −1..1.
 function deflection(x: number, w: number): number {
   "worklet";
-  const half = Math.max(1, (w - KNOB_W) / 2);
+  const half = Math.max(1, (w - knobWidth(w)) / 2);
   return Math.max(-1, Math.min(1, (x - w / 2) / half));
 }
 
@@ -78,7 +85,9 @@ export default function RudderSlider({ width, height, onChange, tactile = false,
     [trackW, emit, v, tactile]
   );
 
-  const reach = (trackW - KNOB_W) / 2;
+  const knobW = knobWidth(trackW);
+  const reach = (trackW - knobW) / 2;
+  const grips = knobW >= 30 ? 4 : 2;
   const knob = useAnimatedStyle(() => ({ transform: [{ translateX: (v.get() || (joystick?.get() ?? 0)) * reach }] }));
   const knobH = Math.max(KNOB_H.min, Math.min(KNOB_H.max, height - 20));
   const touchH = knobH + 4;
@@ -97,11 +106,10 @@ export default function RudderSlider({ width, height, onChange, tactile = false,
             <View style={[styles.track, { width: trackW }]}>
               <View style={styles.centre} />
             </View>
-            <Animated.View style={[MOVING, styles.knob, KNOB_FACE, { height: knobH }, knob]}>
-              <View style={[styles.grip, { height: knobH - 10 }]} />
-              <View style={[styles.grip, { height: knobH - 10 }]} />
-              <View style={[styles.grip, { height: knobH - 10 }]} />
-              <View style={[styles.grip, { height: knobH - 10 }]} />
+            <Animated.View style={[MOVING, styles.knob, KNOB_FACE, { width: knobW, height: knobH }, knob]}>
+              {Array.from({ length: grips }, (_, i) => (
+                <View key={i} style={[styles.grip, { height: knobH - 10 }]} />
+              ))}
             </Animated.View>
           </View>
         </GestureDetector>
@@ -112,7 +120,7 @@ export default function RudderSlider({ width, height, onChange, tactile = false,
 }
 
 // Since 21 Dec 2026 (the three-dimensional cockpit): the track sunk in the pedestal,
-// the knob a block of brushed metal with three grip ridges, standing on it.
+// the knob a block of brushed metal with grip ridges, standing on it.
 const KNOB_FACE = gradient(`linear-gradient(180deg, ${COCKPIT.knobTop} 0%, ${COCKPIT.knobBottom} 100%)`);
 
 const styles = StyleSheet.create({
@@ -157,7 +165,6 @@ const styles = StyleSheet.create({
   },
   knob: {
     position: "absolute",
-    width: KNOB_W,
     borderRadius: 7,
     backgroundColor: COCKPIT.knobTop,
     borderWidth: 1,
