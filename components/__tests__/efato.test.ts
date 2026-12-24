@@ -23,6 +23,7 @@ import { answersOf, deckOf, ecamPage, ecamText, FAST, paceInit, paceStep, rateOf
 import { EFATO_HISTORY_MAX, efatoLine, entryOf, parseEfatoHistory, recordOf, withEntry, type EfatoEntry } from "../efato/history";
 import { hudOf } from "../efato/hud";
 import { BAR_H, efatoLayout, insetsOf, STRIP_H, type EfatoLayout, type Rect } from "../efato/layout";
+import { atIdle, goesBack } from "../efato/levers";
 import { AXIS_H, momentsOf, PLOT_H, profileLabel, profileOf, readingAt } from "../efato/trace";
 import { crosses, overlaps } from "../flightgame/landing/runwayTrace";
 
@@ -239,6 +240,46 @@ describe("the displays, as the flight goes", () => {
     assert.ok(!kinds(damage).has("WARN"));
     assert.ok(!kinds(fire).has("CAUT"));
     assert.equal(damage.shots.secured.hud.master, null);
+  });
+});
+
+// ---- The thrust levers ----
+
+describe("the thrust levers, apart while the ECAM asks for one", () => {
+  it("one at IDLE is reported; both there, pulled back a moment early, is the failed engine's", () => {
+    assert.equal(atIdle("APART", "R", "R", 0), "R");
+    assert.equal(atIdle("APART", "L", "R", 0), "L"); // the good one: the PM says no
+    assert.equal(atIdle("APART", "BOTH", "R", 0), "R");
+    assert.equal(atIdle("APART", "R", "R", 0.2), null);
+    for (const mode of ["TOGETHER", "LIVE"] as const) assert.equal(atIdle(mode, "BOTH", "R", 0), null);
+  });
+
+  it("let go of, the good engine's goes back from a pull and stays where it was pushed up to", () => {
+    assert.equal(goesBack("APART", "R", "R", 0.7, 0), false); // the failed engine's, at IDLE
+    assert.equal(goesBack("APART", "R", "R", 0.7, 0.3), true);
+    assert.equal(goesBack("APART", "L", "R", 0.7, 0), true);
+    assert.equal(goesBack("APART", "L", "R", 0, 0.7), false);
+    assert.equal(goesBack("APART", "BOTH", "R", 0.7, 0.3), false);
+    for (const mode of ["TOGETHER", "LIVE"] as const) assert.equal(goesBack(mode, "L", "R", 0.7, 0.3), false);
+  });
+
+  it("pulled back too far, the coach points at both while they go together, then at the good one", () => {
+    const ring: Record<string, Set<string | null>> = {};
+    let p = paceInit(efatoInit({ ...PLAN, side: "R", coached: true }));
+    fly(
+      { side: "R", coached: true },
+      {
+        maxS: 90,
+        hands: (w, h) => (w.marks.ecam && w.f.t - w.marks.ecam.t < 5 ? { ...h, lever: 0 } : h),
+        each: (w) => {
+          p = paceStep(p, w, true, 1 / 60);
+          if (p.cue?.id !== "thrust") return;
+          const { hud } = hudOf(w, p, 0, 0, null);
+          (ring[hud.levers] ??= new Set()).add(hud.lever);
+        },
+      }
+    );
+    assert.deepEqual(Object.fromEntries(Object.entries(ring).map(([k, v]) => [k, [...v]])), { TOGETHER: ["BOTH"], APART: ["L"], LIVE: ["L"] });
   });
 });
 

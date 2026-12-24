@@ -441,6 +441,22 @@ describe("the coach", () => {
     for (const id of ids) assert.ok(["lift", "beta", "fd", "level"].includes(id), id);
   });
 
+  it("the levers brought back before green dot: up again, before anything the ECAM asks", () => {
+    for (const side of ["L", "R"] as Side[]) {
+      const said = new Set<string>();
+      const back = (x: EfatoWorld) => x.marks.ecam !== null && x.f.t - x.marks.ecam.t < 5;
+      const w = fly({ side }, { hands: (x, h) => (back(x) ? { ...h, lever: 0 } : h), each: (x) => {
+        const c = cueOf(x);
+        if (c.id !== "thrust") return;
+        said.add(c.text);
+        assert.ok(x.f.s.thrustCmd < P.leverMct && c.target === "LEVER" && !canHurry(x));
+      } });
+      // Both, until the ECAM parts them; then the good engine's.
+      assert.deepEqual([...said], ["Thrust levers up to FLX/MCT", `Thrust lever ${side === "L" ? 2 : 1} up to FLX/MCT`]);
+      assert.equal(w.ended?.how, "DONE");
+    }
+  });
+
   it("says which rudder: toward the live engine", () => {
     for (const side of ["L", "R"] as Side[]) {
       let said = "";

@@ -2,6 +2,8 @@
 // where on the screen, and why, in the order the manuals set (fly, then
 // the path, then the ECAM). The same rules tell the screen when the flight
 // may be hurried along: nothing to do but wait. Pure.
+import { DETENT } from "../aircraft/engines";
+import { P } from "./flight";
 import { airborne, apOn, BETA_CENTRED_DEG, countdownS, failedNo, questionOf, trimOff, yawing, type EfatoWorld, type Tap } from "./game";
 import { TAKEOFF, TECHNIQUE, type Side } from "./technique";
 
@@ -62,6 +64,18 @@ export function cueOf(w: EfatoWorld): Cue {
   }
 
   // --- Fly ---
+  const q = questionOf(w);
+  if (!w.climbing && f.s.thrustCmd < P.leverMct - DETENT) {
+    // Both, until the ECAM parts them: then the good engine's.
+    const which = q?.ask === "LEVER" || e.leverT !== null ? `Thrust lever ${3 - no}` : "Thrust levers";
+    return {
+      id: "thrust",
+      text: `${which} up to FLX/MCT`,
+      why: "Take-off thrust stays set until green dot.",
+      target: "LEVER",
+      urgent: true,
+    };
+  }
   const ap = apOn(w);
   const fd = f.af.fd;
   const up = f.t - (m.liftoff?.t ?? f.t);
@@ -102,7 +116,6 @@ export function cueOf(w: EfatoWorld): Cue {
       side: sideOf(trimOff(w)),
     };
   }
-  const q = questionOf(w);
   if (!ap && r.raFt >= TAKEOFF.apMinFt && up > 5.2 && !m.apLost && !(q || r.heightFt > TAKEOFF.ecamMinFt + 150)) {
     return { id: "ap", text: "AP 1", why: "Trimmed and stable: the autopilot is strongly recommended.", target: "AP" };
   }

@@ -4,7 +4,7 @@
 // until the ECAM asks for the failed engine's: then each follows its own
 // thumb, and the one brought to IDLE is reported. The failed engine's stays
 // there; the other springs back where it was, as the pilot monitoring stops
-// it. From then on the live lever is the only one that moves.
+// it (levers.ts). From then on the live lever is the only one that moves.
 //
 // The levers move on the UI thread (worklets); the game gets the live
 // lever's position through scheduleOnRN.
@@ -22,9 +22,8 @@ import { MOVING } from "@/components/flightgame/pfd/live";
 import { COLORS, PFD_FONT_BOLD, RADIUS, UI } from "@/components/flightgame/theme";
 import type { Side } from "@/sim/efato/technique";
 
-// TOGETHER; APART while the ECAM asks for one; LIVE: the failed engine's at
-// idle, the other the pilot's.
-export type LeverMode = "TOGETHER" | "APART" | "LIVE";
+import { atIdle, goesBack, type Held, type LeverMode } from "./levers";
+
 type Props = {
   width: number;
   height: number;
@@ -49,7 +48,7 @@ function TwinLevers({ width, height, leverCl, leverMct, mode, failed, highlight,
   const left = useSharedValue(leverMct);
   const right = useSharedValue(leverMct);
   const from = useSharedValue(0);
-  const held = useSharedValue<Side | "BOTH">("BOTH");
+  const held = useSharedValue<Held>("BOTH");
   const reported = useSharedValue(false);
   const fit = artFit(ART_TALL, width, height, true);
   const sy = Math.max(fit.sy, 1e-3);
@@ -68,10 +67,13 @@ function TwinLevers({ width, height, leverCl, leverMct, mode, failed, highlight,
   const idle = useCallback((side: Side) => onIdle(side), [onIdle]);
 
   // The failed engine's lever is at idle once the ECAM has it there,
-  // whichever way the exercise got to it.
+  // whichever way the exercise got to it. There already as the ECAM asks for
+  // it (both pulled back a moment early), it is reported.
   useEffect(() => {
-    if (mode === "LIVE") (failed === "L" ? left : right).set(withTiming(0, { duration: BACK_MS }));
-  }, [mode, failed, left, right]);
+    const dead = failed === "L" ? left : right;
+    if (mode === "LIVE") dead.set(withTiming(0, { duration: BACK_MS }));
+    else if (atIdle(mode, failed, failed, dead.get())) onIdle(failed);
+  }, [mode, failed, left, right, onIdle]);
 
   const pan = useMemo(() => {
     const detents = [0, leverCl, leverMct, 1];
@@ -86,7 +88,8 @@ function TwinLevers({ width, height, leverCl, leverMct, mode, failed, highlight,
       })
       .onUpdate((e) => {
         "worklet";
-        const side = held.get();
+        // Both still held as the failed engine's is done: the live one goes on.
+        const side = mode === "LIVE" && held.get() === "BOTH" ? live : held.get();
         const lever = side === "R" ? right : left;
         if (reported.get()) return; // at IDLE and said so: nothing more until it is let go
         const raw = Math.max(0, posAt(gripAt(from.get()) + e.translationY / sy));
@@ -100,19 +103,19 @@ function TwinLevers({ width, height, leverCl, leverMct, mode, failed, highlight,
         lever.set(next);
         if (side === "BOTH") right.set(next);
         if (side !== failed) scheduleOnRN(emit, next);
-        if (mode === "APART" && next === 0 && side !== "BOTH") {
+        const said = atIdle(mode, side, failed, next);
+        if (said) {
           reported.set(true);
-          scheduleOnRN(idle, side);
+          scheduleOnRN(idle, said);
         }
       })
       .onFinalize(() => {
         "worklet";
         const side = held.get();
-        if (mode !== "APART" || side === "BOTH") return;
-        // Only the failed engine's stays at IDLE.
-        if (side === failed && reported.get()) return;
+        const lever = side === "R" ? right : left;
         const back = from.get();
-        (side === "R" ? right : left).set(withTiming(back, { duration: BACK_MS }));
+        if (!goesBack(mode, side, failed, back, lever.get())) return;
+        lever.set(withTiming(back, { duration: BACK_MS }));
         if (side !== failed) scheduleOnRN(emit, back);
       });
   }, [mode, failed, leverCl, leverMct, width, sy, left, right, from, held, reported, emit, idle, entered]);

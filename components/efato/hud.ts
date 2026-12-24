@@ -10,7 +10,7 @@ import type { Side } from "@/sim/efato/technique";
 import type { Guarded } from "./CrewStrip";
 import { answersOf, deckOf, ecamPage, efatoPfd, type DeckButton, type Pace } from "./display";
 import type { EwdData } from "./EngineDisplay";
-import type { LeverMode } from "./TwinLevers";
+import type { LeverMode } from "./levers";
 
 // The rudder trim's window: its full travel, 20° either way.
 const TRIM_FULL_DEG = 20;
@@ -59,6 +59,7 @@ export function hudOf(
   const q = questionOf(w);
   const cue = plan.coached && !w.doomed ? pace.cue : null;
   const target = cue?.target ?? null;
+  const levers: LeverMode = q?.ask === "LEVER" ? "APART" : e.leverT === null ? "TOGETHER" : "LIVE";
   const flash = Math.floor(f.t * 2) % 2 === 0;
   return {
     memory: pfd.memory,
@@ -85,8 +86,8 @@ export function hudOf(
       stick: target === "STICK",
       rudder: target === "RUDDER" ? (cue?.side ?? null) : null,
       trim: target === "TRIM" ? (cue?.side ?? null) : null,
-      lever: target === "LEVER" ? (e.leverT === null ? "BOTH" : plan.side === "L" ? "R" : "L") : target === "LEVER_1" ? "L" : target === "LEVER_2" ? "R" : null,
-      levers: q?.ask === "LEVER" ? "APART" : e.leverT === null ? "TOGETHER" : "LIVE",
+      lever: target === "LEVER" ? (levers === "TOGETHER" ? "BOTH" : plan.side === "L" ? "R" : "L") : target === "LEVER_1" ? "L" : target === "LEVER_2" ? "R" : null,
+      levers,
       trimDeg: Math.round(f.trim * TRIM_FULL_DEG * 10) / 10,
       ap: apOn(w),
       master: w.master,
