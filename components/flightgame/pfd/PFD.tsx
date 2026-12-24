@@ -88,6 +88,12 @@ export type PFDData = {
   mdaFt?: number;
   // The FCU's selected altitude, cyan on the altitude scale.
   selAltFt?: number;
+  // Engine out with the flaps extended: the sideslip index is the blue
+  // β target (components/efato).
+  betaTarget?: boolean;
+  // The take-off's V1 and VR, cyan on the speed scale.
+  v1Kt?: number;
+  vrKt?: number;
   tailStrikeDeg?: number;
   // The windshear warnings (sim/failures/windshear.ts): the FAC's red
   // WINDSHEAR, and the predictive system's W/S AHEAD, red or amber.
@@ -303,6 +309,7 @@ export default function PFD({
             risingGround={data.raFt !== undefined}
             tailStrikeDeg={data.tailStrikeDeg}
             altLaw={altLaw}
+            betaTarget={data.betaTarget}
           />
           {data.raFt !== undefined && !data.crashed && (
             <RadioAltitude k={k} raFt={data.raFt} dhFt={data.dhFt} dhShow={data.dhShow ?? false} locY={locY} />
@@ -338,6 +345,8 @@ export default function PFD({
           speedTrendKt={data.speedTrendKt}
           targetKt={data.speedTargetKt}
           targetManaged={data.speedTargetManaged}
+          v1Kt={data.v1Kt}
+          vrKt={data.vrKt}
           cy={cy}
           y0={253}
           y1={765 + 2 * dy - bezelLift}

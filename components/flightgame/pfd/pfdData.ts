@@ -125,6 +125,7 @@ export function pfdLive(
     fpdFpaDeg: fpd?.fpaDeg ?? 0,
     fpdBankDeg: fpd?.bankDeg ?? 0,
     fdYaw: out?.rollout?.steer ?? 0,
+    slipDeg: 0,
     northM: s.x,
     eastM: s.y,
     raFt: raFt ?? NO_RA,

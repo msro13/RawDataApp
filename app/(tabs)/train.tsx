@@ -1,6 +1,8 @@
 import React from "react";
 import { useRouter } from "expo-router";
 
+import { efatoLine, recordOf } from "@/components/efato/history";
+import { efatoHistoryStore } from "@/components/efato/store";
 import { failureHistoryStore } from "@/components/flightgame/failures/historyStore";
 import { HOME } from "@/components/flightgame/theme";
 import { interviewStore } from "@/components/interview/historyStore";
@@ -22,8 +24,9 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
 // quiz"): every way to study, each opening over the tabs. Procedures (the
 // flight phases, called Tasksharing as on Home, with how many changes the
 // tester's airline has made to the default; the memory items, their
-// flashcards and drills), Test yourself (the quiz, the command upgrade
-// interview, the A320 Systems Quiz), then the record of the practice and the quizzes.
+// flashcards and drills; the engine failure after take-off, flown), Test
+// yourself (the quiz, the command upgrade interview, the A320 Systems
+// Quiz), then the record of the practice and the quizzes.
 export default function TrainTab() {
   const router = useRouter();
   const { phases, overrides } = useProcedures();
@@ -33,6 +36,7 @@ export default function TrainTab() {
   const practices = runs.length - quizzes.length;
   const bestQuiz = quizzes.length ? Math.max(...quizzes.map(pct)) : null;
   const drills = failureHistoryStore.use() ?? [];
+  const engineFailures = efatoHistoryStore.use() ?? [];
   const interviews = interviewStore.use() ?? [];
   const systems = summarizeResults(useSystemsResults());
   return (
@@ -60,6 +64,13 @@ export default function TrainTab() {
               : "Flashcards, then fly the drills: windshear, TCAS, EGPWS and more"
           }
           onPress={() => router.push("/memoryitems")}
+        />
+        <Row
+          icon="flight-takeoff"
+          tint={HOME.sky}
+          title="Engine failure after take-off"
+          detail={efatoLine(recordOf(engineFailures))}
+          onPress={() => router.push("/efato")}
         />
       </Card>
 
