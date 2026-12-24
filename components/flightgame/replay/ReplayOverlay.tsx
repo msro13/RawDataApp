@@ -8,11 +8,13 @@ import type { EdgeInsets } from "react-native-safe-area-context";
 import { shareClip } from "@/components/community/files";
 import { shareInvite } from "@/components/community/share";
 import { useRouter } from "expo-router";
-import { GAME_AIRCRAFT, type GameAircraft } from "@/components/aircraft/choice";
-import { gameAircraftStore } from "@/components/aircraft/store";
+import { LIVERY_INFO, savedLivery, type GameAircraft, type GameLivery } from "@/components/aircraft/choice";
+import { gameLiveryStore } from "@/components/aircraft/store";
 import { useAccount } from "@/components/account/useAccount";
 import { community } from "@/components/community/api";
 import { saveLocal } from "@/components/community/library";
+import { sendLanding } from "@/components/community/landings";
+import type { SharedLanding } from "@/components/community/sharedLanding";
 import { encodeInvite, type Invite } from "@/components/community/invite";
 import { gradient } from "@/components/ui/gradient";
 import type { ReplayTrack } from "@/sim/game/replay";
@@ -33,21 +35,24 @@ const signed = (n: number) => n < 0 ? "−" + Math.abs(n) : String(n);
 type Props = {
   archived?: boolean; // opened from Profile → Replays: no Save
   aircraft?: GameAircraft; // a saved recording's; else Home's choice
+  livery?: GameLivery; // and its colours
   track: ReplayTrack;
   ghost?: ReplayTrack | null;
   score?: number;
   invite?: Invite;
   replyTo?: Invite; // a friendly match's: the invitation it answers
+  landing?: SharedLanding; // the pilot's own: Share replay sends it with the link
   weather: OutsideWeather;
   insets: EdgeInsets;
   onClose: () => void;
 };
 
-export default function ReplayOverlay({ archived, aircraft: saved, track, ghost, score, invite, replyTo, weather, insets, onClose }: Props) {
+export default function ReplayOverlay({ archived, aircraft: savedAircraft, livery: savedColours, track, ghost, score, invite, replyTo, landing, weather, insets, onClose }: Props) {
   const view = useRef<ReplayHandle>(null);
   // The exterior: a saved recording's own, else the one chosen on Home
-  // (A320 or A350), read once so it stays the same while the replay plays.
-  const [aircraft] = useState(() => saved && GAME_AIRCRAFT.includes(saved) ? saved : gameAircraftStore.get());
+  // (choice.ts), read once so it stays the same while the replay plays.
+  const [livery] = useState(() => savedLivery(savedAircraft, savedColours) ?? gameLiveryStore.get());
+  const { aircraft } = LIVERY_INFO[livery];
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
   const [technical, setTechnical] = useState(true);
   const [compare, setCompare] = useState(false);
@@ -103,13 +108,19 @@ export default function ReplayOverlay({ archived, aircraft: saved, track, ghost,
     setBusy(true);
     setNotice("Saving replay…");
     try {
-      const recording = { track, weather, score, aircraft, flight: invite ? encodeInvite(invite) : undefined };
+      const recording = { track, weather, score, aircraft, livery, flight: invite ? encodeInvite(invite) : undefined };
       if (account.signedIn) await community("saveReplay", await account.getToken(), recording);
       else await saveLocal(recording);
       setKept(true);
       setNotice(account.signedIn ? "Saved privately · Profile → Replays" : "Saved on device · Profile → Replays");
     } catch (e) { setNotice((e as Error).message); }
     finally { setBusy(false); }
+  };
+  // The link opens this replay in the other pilot's app (23 Dec 2026, the user).
+  const shareReplay = async () => {
+    if (!invite || !landing) return;
+    setNotice("Preparing the link…");
+    setNotice(await shareInvite(invite, { replyTo, landing: await sendLanding(landing), watch: true }));
   };
   const actions: Options["actions"] = [
     ...(!archived && account.loaded ? [{
@@ -137,9 +148,9 @@ export default function ReplayOverlay({ archived, aircraft: saved, track, ghost,
       run: makeOrShareClip,
     }] as const : []),
     ...(invite ? [{
-      label: "Invite a pilot",
-      icon: "person.badge.plus",
-      run: () => { void shareInvite(invite, replyTo).then(setNotice); },
+      label: landing ? "Share replay" : "Invite a pilot",
+      icon: landing ? "square.and.arrow.up" : "person.badge.plus",
+      run: () => { void (landing ? shareReplay() : shareInvite(invite, { replyTo }).then(setNotice)); },
     }] as const : []),
   ];
 
@@ -183,7 +194,7 @@ export default function ReplayOverlay({ archived, aircraft: saved, track, ghost,
     <View style={styles.fill} accessibilityViewIsModal>
       {state !== "failed" && (
         <View style={StyleSheet.absoluteFill}>
-          <Picture ref={view} aircraft={aircraft} track={track} ghost={ghost ?? null} result={result} weather={weather}
+          <Picture ref={view} livery={livery} track={track} ghost={ghost ?? null} result={result} weather={weather}
             onProgress={onProgress} onClip={onClip} onReady={onReady} onFailed={onFailed} dom={dom} />
         </View>
       )}
@@ -193,7 +204,7 @@ export default function ReplayOverlay({ archived, aircraft: saved, track, ghost,
         </View>
       )}
       <View pointerEvents="box-none" style={[styles.header, sides, { paddingTop: insets.top + 8 }]}>
-        <CloseButton onPress={onClose} label={archived ? "Back to replays" : "Back to the debrief"} />
+        <CloseButton onPress={onClose} label={archived ? "Close the replay" : "Back to the debrief"} />
         {state === "ready" && !busy && (
           <>
             <ReplayMode technical={technical} change={next => {

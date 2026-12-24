@@ -32,26 +32,36 @@ export type ModelOptions = {
   fetch?: typeof fetch; // the tests'
   task?: Task; // default: the written interview's turn
   user?: string; // our account's ID (random), for Anthropic's abuse checks
+  // The answer's JSON as it is written, from its start each time: asked for,
+  // the request streams.
+  onText?: (soFar: string) => void;
 };
 
 export async function askInterviewer(messages: PromptMessage[], o: ModelOptions): Promise<ModelReply> {
   const client = new Anthropic({ apiKey: o.apiKey, fetch: o.fetch, maxRetries: 1, timeout: 90_000 });
   const task = o.task ?? WRITTEN;
+  const { onText } = o;
+  const request = {
+    model: INTERVIEW_MODEL,
+    max_tokens: MAX_TOKENS,
+    // A decline the fallback can rescue goes to the previous Sonnet.
+    betas: ["server-side-fallback-2026-07-01"],
+    fallbacks: "default",
+    thinking: { type: "adaptive" },
+    output_config: { effort: "low", format: { type: "json_schema", schema: task.schema } },
+    system: [{ type: "text", text: task.system, cache_control: { type: "ephemeral" } }],
+    cache_control: { type: "ephemeral" }, // the conversation so far, for the next turn
+    messages,
+    ...(o.user ? { metadata: { user_id: o.user } } : {}),
+  } satisfies Anthropic.Beta.MessageCreateParamsNonStreaming;
   let response: Anthropic.Beta.BetaMessage;
   try {
-    response = await client.beta.messages.create({
-      model: INTERVIEW_MODEL,
-      max_tokens: MAX_TOKENS,
-      // A decline the fallback can rescue goes to the previous Sonnet.
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
-      thinking: { type: "adaptive" },
-      output_config: { effort: "low", format: { type: "json_schema", schema: task.schema } },
-      system: [{ type: "text", text: task.system, cache_control: { type: "ephemeral" } }],
-      cache_control: { type: "ephemeral" }, // the conversation so far, for the next turn
-      messages,
-      ...(o.user ? { metadata: { user_id: o.user } } : {}),
-    });
+    response = onText
+      ? await client.beta.messages
+          .stream(request)
+          .on("text", (_, soFar) => onText(soFar))
+          .finalMessage()
+      : await client.beta.messages.create(request);
   } catch (e) {
     if (e instanceof Anthropic.RateLimitError || e instanceof Anthropic.InternalServerError) {
       throw new ModelError("busy", "The interviewer is busy. Try again in a moment.", 503);

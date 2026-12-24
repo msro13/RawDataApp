@@ -3,12 +3,11 @@
 import type { DOMProps } from "expo/dom";
 import React, { useEffect, useRef } from "react";
 import { DirectionalLight, Group, HemisphereLight, Mesh, OrthographicCamera, Scene, WebGPURenderer } from "three/webgpu";
-import type { GameAircraft } from "../aircraft/choice";
-import { createA320 } from "../flightgame/outside/three/a320";
-import { createA350 } from "../flightgame/outside/three/a350";
+import type { GameLivery } from "../aircraft/choice";
+import { EXTERIORS } from "../flightgame/outside/three/liveries";
 
-async function model(type: GameAircraft) {
-  const { object, body } = await (type === "A320" ? createA320() : createA350());
+async function model(livery: GameLivery) {
+  const { object, body } = await EXTERIORS[livery]();
   body.computeBoundingBox();
   const { min, max } = body.boundingBox!;
   object.position.z = -(min.z + max.z) / 2;
@@ -28,13 +27,13 @@ function dispose(group: Group) {
   });
 }
 
-export default function AircraftCanvas({ aircraft, onFrame }: {
-  aircraft: GameAircraft;
-  onFrame: (aircraft: GameAircraft | null) => Promise<void>;
+export default function AircraftCanvas({ livery, onFrame }: {
+  livery: GameLivery;
+  onFrame: (livery: GameLivery | null) => Promise<void>;
   dom?: DOMProps;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const select = useRef<(type: GameAircraft) => void>(() => {});
+  const select = useRef<(livery: GameLivery) => void>(() => {});
   const ready = useRef(onFrame);
   useEffect(() => { ready.current = onFrame; }, [onFrame]);
 
@@ -49,9 +48,9 @@ export default function AircraftCanvas({ aircraft, onFrame }: {
     key.position.set(-3, 5, 3);
     rim.position.set(2, 3, -4);
     scene.add(key, rim, new HemisphereLight(14937599, 8557492, 1.48));
-    const cache = new Map<GameAircraft, Promise<Group>>();
+    const cache = new Map<GameLivery, Promise<Group>>();
     let active: Group | undefined;
-    let selected: GameAircraft;
+    let selected: GameLivery;
     let frame = 0, last = 0, gone = false;
     const fail = () => {
       cancelAnimationFrame(frame);
@@ -98,6 +97,13 @@ export default function AircraftCanvas({ aircraft, onFrame }: {
         last = 0;
         animate(performance.now());
         void ready.current(type);
+        // Keep this one and the one before it: the textures are large.
+        cache.delete(type);
+        cache.set(type, Promise.resolve(group));
+        for (const [other, item] of [...cache].slice(0, -2)) {
+          cache.delete(other);
+          void item.then(dispose, () => {});
+        }
       }).catch(() => { if (selected === type) fail(); });
     };
     return () => {
@@ -108,6 +114,6 @@ export default function AircraftCanvas({ aircraft, onFrame }: {
       if (renderer.hasInitialized()) renderer.dispose();
     };
   }, []);
-  useEffect(() => { select.current(aircraft); }, [aircraft]);
+  useEffect(() => { select.current(livery); }, [livery]);
   return <canvas ref={canvas} aria-hidden style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", filter: "drop-shadow(2px 14px 6px rgba(0,0,0,0.9))" }} />;
 }

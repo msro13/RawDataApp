@@ -9,7 +9,9 @@ import { gradient } from "@/components/ui/gradient";
 import { useTesterProfile } from "@/components/tester/store";
 import { describe, encodeInvite, inviteUrl, outcome, senderName, type Invite, type Result } from "./invite";
 import { nameShownStore } from "./nameShown";
+import { sendLanding } from "./landings";
 import { shareInvite } from "./share";
+import type { SharedLanding } from "./sharedLanding";
 import { shareCard } from "./files";
 
 // On iOS the system's own sheet, swiped down to close; elsewhere a card over
@@ -37,11 +39,14 @@ export function Comparison({ target, current, why, from }: { target: Result; cur
 // On every report and debrief whose landing qualifies (rankingCheck): an
 // invitation to beat it, or with `replyTo` the answer to one (21 Dec 2026,
 // the user: the invite loop; it was on a match's report only since #169).
+// `landing`: its report and replay, which the link shows (23 Dec 2026).
 // `icon`: the round glass button at the landing report's top right (23 Dec
 // 2026), in the pill's place.
-export function ShareResult({ invite, replyTo, icon }: { invite: Invite; replyTo?: Invite; icon?: number }) {
+export function ShareResult({ invite, replyTo, landing, icon }: { invite: Invite; replyTo?: Invite; landing?: SharedLanding; icon?: number }) {
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [id, setId] = useState<string | null>(null); // the landing's, once sent
   const router = useRouter();
   const ref = useRef<React.ComponentRef<typeof View>>(null);
   const title = replyTo ? "Send result back" : "Challenge a colleague";
@@ -49,6 +54,15 @@ export function ShareResult({ invite, replyTo, icon }: { invite: Invite; replyTo
   const shown = nameShownStore.use() !== false;
   const from = shown ? name : null;
   const close = () => { setOpen(false); setMessage(""); };
+  const send = async () => {
+    setBusy(true);
+    setMessage("");
+    try {
+      const kept = landing && (await sendLanding(landing));
+      setId(kept ?? null);
+      setMessage(await shareInvite(invite, { replyTo, landing: kept }));
+    } finally { setBusy(false); }
+  };
   const launch = () => {
     close();
     router.push({ pathname: "/duel", params: { flight: encodeInvite(invite), pass: "1", ...(from ? { from } : {}) } });
@@ -67,19 +81,21 @@ export function ShareResult({ invite, replyTo, icon }: { invite: Invite; replyTo
             <Text style={s.hint}>{describe(invite)}</Text>
             <Text style={s.brand}>{from ? "Beat " + from : "Your controls"} · runway35.com</Text>
           </View>
-          <Text style={s.hint}>The link shares these conditions{from ? ", four landing figures and your name" : " and four landing figures"}. Anyone with it can fly until {invite.expires} UTC.</Text>
+          <Text style={s.hint}>{landing
+            ? "The link opens your landing’s report and replay in Runway 35, or in a browser without the app. It carries these conditions" + (from ? " and your name" : "") + "."
+            : "The link shares these conditions" + (from ? ", four landing figures and your name." : " and four landing figures.")} Anyone with it can {landing ? "watch and " : ""}fly until {invite.expires} UTC.</Text>
           {name ? <View style={s.row}>
             <Text style={[s.label, s.name]}>Send it as {name}</Text>
             <Toggle value={shown} onChange={nameShownStore.set} label={"Send it as " + name} />
           </View> : null}
-          <PillButton title={title} onPress={async () => setMessage(await shareInvite(invite, replyTo))} />
+          <PillButton title={busy ? "Preparing the link…" : title} busy={busy} disabled={busy} onPress={() => void send()} />
           <PillButton small dark title="Share scorecard image" onPress={async () => {
             if (!ref.current) return;
             try { await shareCard(ref.current, invite, from); } catch { setMessage("Image unavailable. Share the link instead."); }
           }} />
           <PillButton small dark title="Pass the controls" onPress={launch} />
           {message ? <Text accessibilityLiveRegion="polite" style={s.hint}>{message}</Text> : null}
-          <Text selectable style={s.url}>{inviteUrl(invite, from)}</Text>
+          <Text selectable style={s.url}>{inviteUrl(invite, from, { landing: id })}</Text>
         </ScrollView>
       </View>
     </Modal>

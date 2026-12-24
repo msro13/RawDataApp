@@ -24,7 +24,8 @@ export function invitation(scenario: Scenario, target: Result, now = new Date())
   return { ...scenario, target, expires: utcDay(new Date(now.getTime() + 30 * 86400000)) };
 }
 
-// Only simulator settings and four rounded results travel in a link. No account, replay or device data.
+// Only simulator settings and four rounded results travel in a link. No account or device data; the landing's
+// report and replay are on our server, under the link's `landing` (sharedLanding.ts).
 export function encodeInvite(i: Invite) {
   const { score, g, centre, distance } = i.target;
   const a = i.approach;
@@ -48,13 +49,25 @@ export function senderName(raw: unknown): string | null {
   return name === DEFAULT_USERNAME ? null : name;
 }
 
-const landingToBeat = (i: Invite, from?: string | null) => (from ? from + ": " : "") + i.target.score + "/100 · " + i.target.g.toFixed(2) + " g. Your controls";
-export const inviteUrl = (i: Invite, from?: string | null) => webOrigin + "/duel?flight=" + encodeInvite(i) + (from ? "&from=" + encodeURIComponent(from) : "");
-export const shareText = (i: Invite, from?: string | null) => "Runway 35 · " + describe(i) + "\n" + landingToBeat(i, from) + "!\n" + inviteUrl(i, from);
+// The landing itself, when it was sent with the link (23 Dec 2026, the user:
+// the recipient sees its report and its replay): `landing`, where it is
+// kept, beside the flight as the name is, so older versions still open the
+// challenge; `watch`, shared from the replay, which opens on it.
+export type Shown = { landing?: string | null; watch?: boolean };
+export const landingId = (raw: unknown): string | null => (typeof raw === "string" && /^[a-f0-9]{32}$/.test(raw) ? raw : null);
+export const WATCH = "replay"; // the link's `view`
+
+const landingToBeat = (i: Invite, from?: string | null, watch = false) =>
+  (from ? from + ": " : "") + i.target.score + "/100 · " + i.target.g.toFixed(2) + " g. " + (watch ? "Watch the replay" : "Your controls");
+export const inviteUrl = (i: Invite, from?: string | null, { landing, watch }: Shown = {}) =>
+  webOrigin + "/duel?flight=" + encodeInvite(i) + (from ? "&from=" + encodeURIComponent(from) : "") +
+  (landing ? "&landing=" + landing + (watch ? "&view=" + WATCH : "") : "");
+export const shareText = (i: Invite, from?: string | null, shown: Shown = {}) =>
+  "Runway 35 · " + describe(i) + "\n" + landingToBeat(i, from, !!shown.landing && shown.watch) + "!\n" + inviteUrl(i, from, shown);
 // The card WhatsApp and the like show for the link (server/web).
-export const previewOf = (i: Invite, from: string | null) => ({
-  title: landingToBeat(i, from) + ".",
-  description: describe(i) + ". Fly the same A320 landing in your browser, no app needed.",
+export const previewOf = (i: Invite, from: string | null, shown: Shown = {}) => ({
+  title: landingToBeat(i, from, !!shown.landing && shown.watch) + ".",
+  description: describe(i) + (shown.landing ? ". See the landing’s report and replay, then fly it yourself." : ". Fly the same A320 landing in your browser, no app needed."),
 });
 
 export function weeklyScenario(week: string): Scenario {

@@ -306,6 +306,50 @@ export const LIGHT = {
 // 2026 (the debrief and the report had one each).
 export const VERDICT_TINT = { good: HOME.green, fair: HOME.orange, poor: HOME.red, info: "#A3A3A8" } as const;
 
+// The memory items' flashcards, black and white by turns (23 Dec 2026, the
+// user: "alternate between the current background color and text color and
+// the opposite, so white background and black text"): the app's dark card,
+// and the same card on white, its greys and its verdicts deep enough to read
+// there (the small print 4.5:1 or better, a verdict's dot 3:1).
+export type CardFace = {
+  card: string;
+  edge: string; // the rim, a hairline
+  field: string; // what is inset in the card
+  track: string; // the score's bar, unfilled
+  text: string;
+  text2: string;
+  text3: string;
+  sky: string;
+  caution: string;
+  verdict: Record<keyof typeof VERDICT_TINT, string>;
+};
+export const CARD_FACES: { dark: CardFace; light: CardFace } = {
+  dark: {
+    card: INK.card,
+    edge: INK.edge,
+    field: INK.raised,
+    track: HOME.fieldEdge,
+    text: HOME.text,
+    text2: HOME.text2,
+    text3: HOME.text3,
+    sky: HOME.sky,
+    caution: HOME.orange,
+    verdict: VERDICT_TINT,
+  },
+  light: {
+    card: INK.button,
+    edge: "rgba(0, 0, 0, 0.14)",
+    field: "#EFEFF4",
+    track: "#D9D9DE",
+    text: INK.onButton,
+    text2: INK.onButton2,
+    text3: "rgba(0, 0, 0, 0.56)",
+    sky: INK.skyOnWhite,
+    caution: "#B27100",
+    verdict: { good: "#248A3D", fair: "#B27100", poor: "#D70015", info: "#77777C" },
+  },
+};
+
 // Who does it, on Tasksharing's pages: the left seat's or the pilot
 // flying's in white, the right seat's or the pilot monitoring's in grey
 // (black text on it 8:1), both in white. The column, or the word on the

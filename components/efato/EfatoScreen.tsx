@@ -16,7 +16,7 @@ import { useSharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import PageHead from "@/components/PageHead";
-import { parseGameAircraft } from "@/components/aircraft/choice";
+import { GAME_AIRCRAFT } from "@/components/aircraft/choice";
 import BarCapsule from "@/components/flightgame/BarCapsule";
 import { parseSensitivity, TRAVEL_SCALE } from "@/components/flightgame/controls/sensitivity";
 import Sidestick, { type SidestickValue } from "@/components/flightgame/controls/Sidestick";
@@ -91,7 +91,7 @@ export default function EfatoScreen() {
   const params = useLocalSearchParams<Params>();
   const { when, what, sky, coached: coachedParam, seed, inset } = params;
   const setup = useMemo(() => setupOf({ when, what, sky, coached: coachedParam }), [when, what, sky, coachedParam]);
-  const aircraft: EfatoAircraft = parseGameAircraft(JSON.stringify({ v: 1, aircraft: params.aircraft })) ?? "A320";
+  const aircraft: EfatoAircraft = GAME_AIRCRAFT.find((a) => a === params.aircraft) ?? "A320";
   const weather = useMemo(() => weatherOf(setup.sky), [setup.sky]);
   const [random] = useState(() => (seed ? rng(Number(seed) || 1) : Math.random));
 

@@ -68,6 +68,7 @@ module.exports = ({ config, projectRoot = process.cwd() }) => ({
     ios: {
       ...config.ios,
       bundleIdentifier: `${config.ios.bundleIdentifier}.dev`,
+      associatedDomains: undefined, // the site's links open the app itself (components/community/appLinks.ts)
     },
     android: { ...config.android, package: `${config.android.package}.dev` },
   }),

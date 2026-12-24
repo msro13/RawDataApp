@@ -5,31 +5,28 @@ import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 
-import { DEFAULT_GAME_AIRCRAFT, GAME_AIRCRAFT, type GameAircraft } from "../aircraft/choice";
-import { setGameAircraft, useGameAircraft } from "../aircraft/store";
+import { DEFAULT_GAME_LIVERY, GAME_LIVERIES, LIVERY_INFO, type GameLivery } from "../aircraft/choice";
+import { LIVERY_STILLS } from "../aircraft/stills";
+import { setGameLivery, useGameLivery } from "../aircraft/store";
 import { RoundButton } from "../ui/Ink";
 import AircraftCanvas from "./AircraftCanvas";
 
-const stills = {
-  A320: require("@/assets/images/home-a320.webp"),
-  A350: require("@/assets/images/home-a350.webp"),
-};
-
-function Preview({ aircraft }: { aircraft: GameAircraft }) {
-  const [shown, setShown] = useState<GameAircraft | null>(null);
-  const onFrame = useCallback(async (value: GameAircraft | null) => setShown(value), []);
+function Preview({ livery }: { livery: GameLivery }) {
+  const [shown, setShown] = useState<GameLivery | null>(null);
+  const onFrame = useCallback(async (value: GameLivery | null) => setShown(value), []);
   return (
     <>
-      {shown !== aircraft && <Image source={stills[aircraft]} resizeMode="contain" style={styles.image} />}
-      <View style={[StyleSheet.absoluteFill, { opacity: shown === aircraft ? 1 : 0 }]}>
-        <AircraftCanvas aircraft={aircraft} onFrame={onFrame} dom={{ scrollEnabled: false, style: styles.clear }} />
+      {shown !== livery && <Image source={LIVERY_STILLS[livery]} resizeMode="contain" style={styles.image} />}
+      <View style={[StyleSheet.absoluteFill, { opacity: shown === livery ? 1 : 0 }]}>
+        <AircraftCanvas livery={livery} onFrame={onFrame} dom={{ scrollEnabled: false, style: styles.clear }} />
       </View>
     </>
   );
 }
 
 export default function AircraftSelector({ height, covered }: { height: number; covered: boolean }) {
-  const aircraft = useGameAircraft() ?? DEFAULT_GAME_AIRCRAFT;
+  const livery = useGameLivery() ?? DEFAULT_GAME_LIVERY;
+  const { aircraft, name } = LIVERY_INFO[livery];
   const [focused, setFocused] = useState(false);
   useFocusEffect(useCallback(() => {
     setFocused(true);
@@ -38,9 +35,9 @@ export default function AircraftSelector({ height, covered }: { height: number; 
   const still = useReducedMotion();
   const offset = useSharedValue(0);
   const change = useCallback((step: number) => {
-    const n = GAME_AIRCRAFT.length;
-    setGameAircraft(GAME_AIRCRAFT[(GAME_AIRCRAFT.indexOf(aircraft) + step + n) % n]);
-  }, [aircraft]);
+    const n = GAME_LIVERIES.length;
+    setGameLivery(GAME_LIVERIES[(GAME_LIVERIES.indexOf(livery) + step + n) % n]);
+  }, [livery]);
   const pan = usePanGesture({
     activeOffsetX: [-10, 10],
     failOffsetY: [-18, 18],
@@ -64,13 +61,13 @@ export default function AircraftSelector({ height, covered }: { height: number; 
     <GestureDetector gesture={pan}>
       <View style={[styles.selector, { height }]}>
         <Animated.View pointerEvents="none" style={[styles.model, height < 150 && { maxWidth: 250 }, drag]}>
-          {focused && !still ? <Preview aircraft={aircraft} /> : <Image source={stills[aircraft]} resizeMode="contain" style={styles.image} />}
+          {focused && !still ? <Preview livery={livery} /> : <Image source={LIVERY_STILLS[livery]} resizeMode="contain" style={styles.image} />}
         </Animated.View>
         <View style={styles.controls}>
           <RoundButton bare icon="chevron-left" label="Previous aircraft" size={44} iconSize={20} onPress={() => change(-1)} style={styles.arrow} />
           <View style={styles.label}>
-            <Text accessibilityLiveRegion="polite" style={styles.name}>Airbus {aircraft}</Text>
-            <View style={styles.pages}>{GAME_AIRCRAFT.map(a => <View key={a} style={[styles.dot, a === aircraft && styles.active]} />)}</View>
+            <Text accessibilityLiveRegion="polite" numberOfLines={1} style={styles.name}>Airbus {aircraft}<Text style={styles.airline}>{`  ${name}`}</Text></Text>
+            <View style={styles.pages}>{GAME_LIVERIES.map(l => <View key={l} style={[styles.dot, l === livery && styles.active]} />)}</View>
           </View>
           <RoundButton bare icon="chevron-right" label="Next aircraft" size={44} iconSize={20} onPress={() => change(1)} style={styles.arrow} />
         </View>
@@ -86,8 +83,9 @@ const styles = StyleSheet.create({
   image: { position: "absolute", width: "100%", height: "100%" },
   controls: { flexDirection: "row", alignItems: "center", height: 44, marginBottom: 6 },
   arrow: { marginHorizontal: 3 },
-  label: { alignItems: "center", gap: 7, minWidth: 116 },
+  label: { alignItems: "center", gap: 7, width: 204 },
   name: { color: "white", fontSize: 19, fontWeight: "600" },
+  airline: { color: "#ffffffa6", fontWeight: "400" },
   pages: { flexDirection: "row", gap: 5 },
   dot: { height: 5, width: 5, borderRadius: 3, backgroundColor: "#ffffff66" },
   active: { width: 15, backgroundColor: "white" },

@@ -51,11 +51,14 @@ export default function RootLayout() {
         {/* Modal sheets over the tabs: Setup (three steps, then the approach), the Challenge's ranking (from Home and the report; the Ranking tab shows the same boards), and a logged approach's debrief. From Profile (14 Dec 2026, the user: Profile a tab, Feedback off the tab bar): the logbook, Settings and Feedback. */}
         <Stack.Screen name="community" options={{ presentation: "modal", statusBarStyle: "light" }} />
         <Stack.Screen name="replays" options={{ presentation: "modal", statusBarStyle: "light" }} />
-        <Stack.Screen name="duel" options={{ statusBarStyle: "light" }} />
+        {/* A shared landing, from its link: over whatever is open, a flight too (23 Dec 2026). */}
+        <Stack.Screen name="duel" options={{ presentation: "fullScreenModal", statusBarStyle: "light" }} />
         <Stack.Screen name="setup" options={{ presentation: "modal", statusBarStyle: "light" }} />
         <Stack.Screen name="ranking" options={{ presentation: "modal", statusBarStyle: "light" }} />
         <Stack.Screen name="logbook" options={{ presentation: "modal", statusBarStyle: "light" }} />
         <Stack.Screen name="settings" options={{ presentation: "modal", statusBarStyle: "light" }} />
+        {/* A computer's joystick, from Settings and the game's bar (23 Dec 2026): the web only. */}
+        <Stack.Screen name="joystick" options={{ presentation: "modal", statusBarStyle: "light" }} />
         <Stack.Screen name="feedback" options={{ presentation: "modal", statusBarStyle: "light" }} />
         {/* The Career's ladder of levels, from Home's Career card (13 Dec 2026). */}
         <Stack.Screen name="career" options={{ presentation: "modal", statusBarStyle: "light" }} />

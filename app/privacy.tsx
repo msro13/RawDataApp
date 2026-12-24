@@ -24,7 +24,8 @@
 //   CASCADE);
 // - shared challenges (community/invite.ts, countInvite.ts, 21 Dec 2026): the
 //   username in the link unless turned off; invite_counts, a day's total per
-//   step, nothing about who;
+//   step, nothing about who; shared_landings (sharedLanding.ts, 23 Dec 2026):
+//   the report and the replay behind the link, no account, until it expires;
 // - no ads, analytics or tracking SDK; feedback by the tester's own mail app;
 //   expo-updates' installation ID; TestFlight.
 // The App Store Connect privacy answers that match it are in
@@ -91,7 +92,7 @@ const SECTIONS: Section[] = [
   {
     heading: "Challenges, crews and replays",
     paragraphs: [
-      ["When you choose to share a challenge, anyone with the link can read its settings, weather seed, expiry, landing score, g figure, centreline offset and touchdown distance. It also carries your username, if you have chosen one, unless you turn off Send it as on the sharing sheet. The link carries no account or device identifier. It works through its expiry date. Deleting an account cannot recall links, images or clips others have received."],
+      ["When you choose to share a challenge, anyone with the link can read its settings, weather seed, expiry, landing score, g figure, centreline offset and touchdown distance. It also carries your username, if you have chosen one, unless you turn off Send it as on the sharing sheet. The link carries no account or device identifier. It works through its expiry date, at most 30 days. So that the link can show your landing’s report and replay, sharing also sends our server the touchdown’s figures, the flight path, the aircraft’s movements, the aircraft shown and the weather. Anyone with the link can watch them. They are kept without your name, account or device, so we cannot tell whose they are, and are not available after the expiry date. Deleting an account cannot recall links, images or clips others have received."],
       ["To see whether challenges are used, our server keeps a daily total of how many were sent, opened, flown and answered, how many pilots sent their first, and how many people tapped Get Runway 35. Each adds one to that day’s total. The totals hold nothing about you, your device or your landing, and cannot be traced back to you. Your device remembers which links it has counted, so that none is counted twice."],
       ["Your automatic personal best and guest saves stay on this device. Anyone using this device profile can watch guest saves. When you export an image or video, you choose where it goes. The optional Daily reminder is scheduled locally."],
       ["When you save a replay while signed in, we store its flight path, aircraft movements, the aircraft shown, weather, score, time and any playable challenge with your account. Saved replays start private. Friends lets everyone who currently shares a crew with you watch, including new members. Public lets anyone with the link watch. Viewers can export clips and share challenge links. You can change access or delete recordings in Profile → Replays. Deleting your account removes your saved recordings. These changes cannot recall copies already shared."],
@@ -254,7 +255,7 @@ export default function PrivacyScreen() {
     <InfoPage
       title="Privacy policy"
       description="What Runway 35 keeps on your device, what an optional account keeps, and which services the interview uses: no ads, analytics or tracking."
-      updated="Last updated 22 December 2026"
+      updated="Last updated 23 December 2026"
       sections={SECTIONS}
     />
   );

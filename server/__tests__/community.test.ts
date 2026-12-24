@@ -173,6 +173,18 @@ describe("saved replays", () => {
     assert.equal(await saved(undefined), undefined);
   });
 
+  it("keeps the livery a replay was saved with, and only a known one", async () => {
+    const { call } = setup();
+    const saved = async (livery: unknown) => {
+      const { id } = await call("saveReplay", "user_a", { ...recording, aircraft: "A350", livery });
+      return (await call("replay?id=" + id, "user_a")).livery;
+    };
+    assert.equal(await saved("iberia"), "iberia");
+    assert.equal(await saved("another"), undefined);
+    assert.equal(await saved({ evil: true }), undefined);
+    assert.equal(await saved(undefined), undefined);
+  });
+
   it("keeps the taxiing traffic's clock, and only a number", async () => {
     const { call } = setup();
     const saved = async (taxiSecondsAtTouchdown: unknown) => {

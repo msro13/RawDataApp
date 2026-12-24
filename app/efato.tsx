@@ -2,8 +2,8 @@ import React, { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 
-import { GAME_AIRCRAFT, gameAircraftLabel } from "@/components/aircraft/choice";
-import { setGameAircraft, useGameAircraft } from "@/components/aircraft/store";
+import { DEFAULT_GAME_LIVERY, GAME_AIRCRAFT, savedLivery, type GameAircraft } from "@/components/aircraft/choice";
+import { gameLiveryStore, setGameLivery, useGameAircraft } from "@/components/aircraft/store";
 import { paramsOf, SETUP_DEFAULT, SKIES, SKY_LABEL, WHAT_LABEL, WHAT_NOTE, WHATS, WHEN_LABEL, WHEN_NOTE, type EfatoSetup } from "@/components/efato/choices";
 import { recordOf } from "@/components/efato/history";
 import { efatoHistoryStore, efatoSetupStore } from "@/components/efato/store";
@@ -24,7 +24,10 @@ const COACH = ["COACHED", "CHECK"] as const;
 // comes from (data/efato.ts), for the aircraft chosen, and the controls.
 export default function EfatoPage() {
   const router = useRouter();
+  // Home's aircraft: changed here and back, it keeps the livery it came with.
   const aircraft = useGameAircraft() ?? "A320";
+  const [livery] = useState(() => gameLiveryStore.get());
+  const fly = (a: GameAircraft) => setGameLivery(savedLivery(a, livery) ?? DEFAULT_GAME_LIVERY);
   const kept = efatoSetupStore.use();
   const [changed, setChanged] = useState<EfatoSetup | null>(null);
   const setup = changed ?? kept ?? SETUP_DEFAULT;
@@ -53,7 +56,7 @@ export default function EfatoPage() {
         )}
 
         <FieldLabel>Aircraft</FieldLabel>
-        <Segmented value={aircraft} options={GAME_AIRCRAFT} labelOf={gameAircraftLabel} label="Aircraft" onChange={setGameAircraft} />
+        <Segmented value={aircraft} options={GAME_AIRCRAFT} labelOf={(a) => a} label="Aircraft" onChange={fly} />
         <FieldLabel>The engine fails</FieldLabel>
         <Segmented value={setup.when} options={WHEN} labelOf={(w) => WHEN_LABEL[w]} label="When the engine fails" onChange={(when) => choose({ when })} />
         <Text style={styles.note}>{WHEN_NOTE[setup.when]}</Text>

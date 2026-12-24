@@ -11,7 +11,7 @@ The written interview lets a pilot compose an answer. A real panel does not. The
 - The start screen offers **Written** (as it is today) and **Live**. Live shows only as a choice where the phone can listen on the device: iPhone and iPad, in a build with the speech module.
 - Live shows the fleet manager, a sign (speaking, listening, one moment) and the question number. The question is not written out and there is no field.
 - Listening starts as soon as the question ends. About **5 seconds** to begin; then the fleet manager prompts once; about 5 seconds more and it counts as no answer and moves on.
-- About **2 seconds** of silence ends the answer (a little longer when the last word plainly leads on: "and", "because"). **Done** ends it sooner. No editing, no second try.
+- About **2 seconds** of silence ends the answer (a little longer when the last word plainly leads on: "and", "because"; since 23 Dec 2026 1.4 seconds where the words end a sentence). **Done** ends it sooner. No editing, no second try.
 - "Could you repeat the question?" works, as at a real panel.
 - No coaching during the interview. At the end: the verdict, then the transcript with the coach's word on every answer, kept with the other interviews.
 - The pilot's voice never leaves the phone; only the text goes, as now.
@@ -42,3 +42,13 @@ Talking over the fleet manager, a video avatar, Android and the web (the web has
 ## Left to the builder
 
 Written stays the default on the start screen: the voice plan covers only so many interviews a month, shared by all testers.
+
+## A quicker reply (23 Dec 2026)
+
+The user: "expedite the agent response to make it feel more natural". On the live interviews of 22 and 23 Dec the Worker's logs put about 4.6 s (the median) between the answer sent and the whole of the voice ready, after 2 s of silence: Claude's line (3.0 s), then ElevenLabs' whole recording (2.2 s), one after the other.
+
+- **The turn and its voice in one answer.** The app sends `spoken: true` with a live turn; the Worker streams Claude's line, asks ElevenLabs for the first sentence as soon as it is written and for the rest once the line is, and answers with frames: the turn's JSON, then the sound as it is made (`server/interview/spoken.ts`, the shape at `SPOKEN_TYPE` in `protocol.ts`). The app plays it as it comes (`spokenTurn.ts`, `VoicePlayer.playLive`) and keeps the whole as a recording. Where the sound fails, the voice is asked for apart, as before. An older app gets JSON from a new Worker, and a new app works with an older Worker, so either can go first.
+- **A word at the answer's end** ("Right.", "I see."), from recordings got ready as the interview begins, while the next line is on its way; with `spoken` the fleet manager's brief leaves its own out.
+- **A shorter silence after a finished sentence**, `ENDED_MS`. A full stop the recogniser adds late no longer starts the silence again.
+- The Worker logs each spoken turn's times (to the first sentence, the turn, the first sound; numbers only), to compare with the figures above.
+- Not done: Claude's thinking turned off for the live line (it would shorten its 3 s, at a cost in the questions' quality that has not been judged), and sending the answer before the silence is over (more turns and characters of the day's).

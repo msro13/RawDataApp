@@ -241,3 +241,15 @@ CREATE TABLE IF NOT EXISTS invite_counts (
   n INTEGER NOT NULL,
   PRIMARY KEY (day, event)
 );
+
+-- The landings shared with a link (23 Dec 2026, the user: the link opens
+-- its report and its replay; server/ranking/landings.ts). No account: the
+-- film, the weather and the touchdown's figures, until the link expires.
+CREATE TABLE IF NOT EXISTS shared_landings (
+  id TEXT PRIMARY KEY,                -- random, in the link
+  created TEXT NOT NULL,              -- YYYY-MM-DD, UTC
+  expires TEXT NOT NULL,              -- the link's last day, UTC
+  landing TEXT NOT NULL               -- packed (components/community/sharedLanding.ts)
+);
+CREATE INDEX IF NOT EXISTS shared_landings_day ON shared_landings(created);
+CREATE INDEX IF NOT EXISTS shared_landings_end ON shared_landings(expires);

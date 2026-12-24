@@ -5,7 +5,7 @@
 // card on top as a number, fractional while it moves), so a drag, a fling
 // and a button's step all move the same stack. Taps reach the card: the
 // pan starts only past a short horizontal move, and a vertical one is left
-// to the card's own scroll.
+// to the card's own scroll. The cards are black and white by turns (face.ts).
 import React, { useCallback, useEffect } from "react";
 import { StyleSheet, View } from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
@@ -23,6 +23,7 @@ import { scheduleOnRN } from "react-native-worklets";
 
 import { INK } from "@/components/flightgame/theme";
 
+import { FaceContext, faceOf } from "./face";
 import { CARD } from "./look";
 
 const SPRING = { damping: 22, stiffness: 190, mass: 0.9 };
@@ -102,7 +103,7 @@ export default function Deck({
       <View style={[styles.deck, { width, height }]} accessibilityRole="adjustable">
         {shown.map((i) => (
           <DeckCard key={i} i={i} pos={pos} width={width} height={height} top={i === index}>
-            {renderCard(i, i === index)}
+            <FaceContext.Provider value={faceOf(i)}>{renderCard(i, i === index)}</FaceContext.Provider>
           </DeckCard>
         ))}
       </View>

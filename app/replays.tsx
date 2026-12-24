@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Modal, StyleSheet, Text, View } from "react-native";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -7,6 +7,7 @@ import { useAccount } from "@/components/account/useAccount";
 import { community } from "@/components/community/api";
 import { decodeInvite, webOrigin } from "@/components/community/invite";
 import { localLibrary, updateLocal, type Entry, type Recording } from "@/components/community/library";
+import OpenInApp from "@/components/community/OpenInApp";
 import { shareMessage } from "@/components/community/share";
 import ReplayOverlay from "@/components/flightgame/replay/ReplayOverlay";
 import { HOME } from "@/components/flightgame/theme";
@@ -28,7 +29,7 @@ function ReplayLibrary({ link }: { link?: string }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { signedIn, available, getToken } = useAccount();
-  const [playing, play] = useState<Recording>();
+  const [playing, play] = useState<Recording & { mine?: boolean }>(); // `mine`: theirs to share, with its replay
   const [library, setLibrary] = useState<Library>({ items: [], friends: [] });
   const [device, setDevice] = useState<ReturnType<typeof localLibrary>>([]);
   const [message, show] = useState("");
@@ -76,6 +77,8 @@ function ReplayLibrary({ link }: { link?: string }) {
   }, [link, signedIn, watch]));
 
   const target = decodeInvite(playing?.flight);
+  const shared = useMemo(() => playing?.mine && playing.flight
+    ? { flight: playing.flight, track: playing.track, weather: playing.weather, aircraft: playing.aircraft, livery: playing.livery } : undefined, [playing]);
   const close = () => router.canGoBack() ? router.back() : router.replace("/");
   function entry(item: Entry, kind: "device" | "mine" | "friend") {
     const { id, audience, created, score } = item;
@@ -104,7 +107,7 @@ function ReplayLibrary({ link }: { link?: string }) {
     return <Card key={id}>
       <Row first icon="play-circle" title={score == null ? "Landing" : score + "/100"}
         detail={new Date(created).toLocaleString()} value={local ? "Device only" : labels[audience]}
-        onPress={() => !busy && void run(async () => play(recording ?? await watch(id)))} />
+        onPress={() => !busy && void run(async () => play({ ...(recording ?? await watch(id)), mine: kind !== "friend" }))} />
       {kind !== "friend" && <Row icon="more-horiz" title={active === id ? "Done" : "Manage replay"}
         onPress={() => { select(active === id ? "" : id); ask(""); }} />}
       {active === id && <View style={styles.manage}>
@@ -128,6 +131,7 @@ function ReplayLibrary({ link }: { link?: string }) {
   }
 
   return <Sheet modal title="Replays" onClose={close}>
+    <OpenInApp />
     {!!message && <Text accessibilityLiveRegion="polite" style={styles.note}>{message}</Text>}
     {busy && <Text style={styles.note}>Loading…</Text>}
     {!busy && !library.items.length && !device.length && <Card>
@@ -142,7 +146,7 @@ function ReplayLibrary({ link }: { link?: string }) {
       onPress={() => router.push("/community")} /></Card>
     {library.friends.map(item => entry(item, "friend"))}
     {playing && <Modal visible onRequestClose={() => play(undefined)}>
-      <ReplayOverlay archived {...playing} invite={target ?? undefined}
+      <ReplayOverlay archived {...playing} invite={target ?? undefined} landing={shared}
         insets={{ ...insets, bottom: insets.bottom + (target ? 56 : 0) }} onClose={() => play(undefined)} />
       {target && <View style={[styles.fly, { bottom: insets.bottom + 5 }]}>
         <PillButton small title={"Fly this landing · Beat " + target.target.score + "/100"} onPress={() => {
