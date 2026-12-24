@@ -159,6 +159,10 @@ PR #168's own caveats: some panel pages and switches are illustrative only. Perf
 
 ## 5. Build, release and environments
 
+- **Latest release, 23 Dec 2026 (evening), newer than the API Worker and iOS update entries below**: `main` at `1a7361a`, the live interview's quicker reply (#201).
+  - API Worker version `20dcddd1-acde-4da5-aed5-1a48f41cee0b` (to roll back: `368aca21-63e8-472b-843d-c8ec1ffe3eb2`, #197's). No table changed.
+  - iOS update on `production` (runtime 3.2), group `00770dbb-8cfd-415a-8dea-caa08e1cfa2a`. It reaches every 3.2 build, the external testers' included, with all of `main` since `abf34e1`. Shared links open the app only in builds from 93 on, and the new icon shows only in builds from 92 on: both are native.
+  - The quicker reply has not been tried on an iPhone or with the real voices. The Worker's log gives its times, `interview: spoken turn`; before it, a reply took about 6.5 s from the pilot's last word.
 - **EAS project** `@final-approach/runway35`, ID `b26da935-fb2a-43d8-b69b-68031a70eece`. `app.json` `owner` must be `final-approach`. **Never start an EAS build, update or workflow unless the user asks.**
 - **iOS builds** need the Unity framework: `npm run unity:fetch` (release `unity-<tree hash of unity/>`), then `EAS_NO_VCS=1`. #166 added `scripts/unity/check.mjs` and `framework.mjs`, which validate the binary and both bridge headers. `app.config.js` sets the ExpoUnity device framework search path during prebuild.
 - **GitHub workflows**: `checks.yml` (types, lint, sim, app and server tests, `expo install --check` on every PR), `expo-versions.yml` (weekly), `unity-windshield.yml` (Unity framework), `testflight.yml` (manual, main only; needs `EXPO_TOKEN` from a final-approach robot and `ASC_API_KEY_P8`).
