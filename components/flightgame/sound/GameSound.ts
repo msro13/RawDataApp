@@ -61,6 +61,7 @@ const VOICES: Record<Phrase, number> = {
   "TERRAIN AHEAD PULL UP": require("@/assets/sound/v_terrain_ahead_pull_up.wav"),
   "GLIDE SLOPE": require("@/assets/sound/v_glide_slope.wav"),
   STALL: require("@/assets/sound/v_stall.wav"),
+  V1: require("@/assets/sound/v_v1.wav"),
 };
 const TOUCHDOWN = require("@/assets/sound/touchdown.wav");
 const GEAR_LOCK = require("@/assets/sound/gear_lock.wav");
@@ -97,6 +98,7 @@ const PRIORITY: Record<Phrase, number> = {
   "GLIDE SLOPE": 2.5,
   "TOO LOW GEAR": 2,
   "SPEED SPEED SPEED": 3,
+  V1: 3,
   "CLIMB CLIMB": 3.5,
   "DESCEND DESCEND": 3.5,
   "MONITOR RADAR DISPLAY": 4,

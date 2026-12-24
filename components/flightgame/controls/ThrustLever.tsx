@@ -32,20 +32,20 @@ type Props = {
 // range runs below 0 to MAX REV.
 const ART: Art = { w: 510, h: 816, frame: [30, 40, 480, 800] };
 // Stretched, the plate's own edges fill the box (the phone's tall column).
-const ART_TALL: Art = { ...ART, frame: [38, 120, 474, 786] };
+export const ART_TALL: Art = { ...ART, frame: [38, 120, 474, 786] };
 const TOGA_Y = 314.4;
 const IDLE_Y = 659.1;
-const DRAWN_Y = 394.8;
+export const DRAWN_Y = 394.8;
 const REV_Y = 100; // reverse travel, IDLE to MAX REV
 const LABEL_X = [103, 445]; // centres of the "0" marks, left and right
 const LABEL_SIZE = 17;
-const plate = require("@/assets/pedestal/thrust_plate.png");
-const levers = require("@/assets/pedestal/thrust_levers.png");
+export const plate = require("@/assets/pedestal/thrust_plate.png");
+export const levers = require("@/assets/pedestal/thrust_levers.png");
 
 const REV_IDLE = REV_IDLE_TRAVEL; // fraction of the reverse travel
 // The model's lever value at REV IDLE: reverse selected, idle reverse thrust.
 const MODEL_REV_IDLE = 0.02;
-const DETENT_CAPTURE = 0.03;
+export const DETENT_CAPTURE = 0.03;
 const REV_IDLE_CAPTURE = 0.06;
 // A gesture that starts at IDLE goes forward or into reverse once it has
 // moved this far.
@@ -73,7 +73,7 @@ function posOfTravel(t: number): number {
 
 // The poster's height for a lever position on the TLA scale, and where the
 // warp draws it.
-const WARP: Warp = [
+export const WARP: Warp = [
   [TOGA_Y, TOGA_Y],
   [IDLE_Y - FINE * (IDLE_Y - TOGA_Y), IDLE_Y - FINE_TRAVEL * (IDLE_Y - TOGA_Y)],
   [IDLE_Y, IDLE_Y],
@@ -100,11 +100,11 @@ function fromModel(t: number): number {
 }
 
 // Grip height on the canvas for a position, and back.
-function gripAt(pos: number): number {
+export function gripAt(pos: number): number {
   "worklet";
   return pos >= 0 ? IDLE_Y - travelOf(pos) * (IDLE_Y - TOGA_Y) : IDLE_Y - pos * REV_Y;
 }
-function posAt(y: number): number {
+export function posAt(y: number): number {
   "worklet";
   return y <= IDLE_Y
     ? Math.min(1, posOfTravel((IDLE_Y - y) / (IDLE_Y - TOGA_Y)))

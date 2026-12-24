@@ -168,7 +168,7 @@ function Lit({ tint, x, y, width, line, breathe }: { tint: string; x: number; y:
 // A straight stroke with round ends: a thin view turned about its middle,
 // put there by its transform, which no pixel grid rounds (by left and top,
 // the path came out jagged).
-function Stroke({ a, b, w, color }: { a: Point; b: Point; w: number; color: string }) {
+export function Stroke({ a, b, w, color }: { a: Point; b: Point; w: number; color: string }) {
   const length = Math.hypot(b.x - a.x, b.y - a.y) + (w > 2 ? w : 0);
   return (
     <View

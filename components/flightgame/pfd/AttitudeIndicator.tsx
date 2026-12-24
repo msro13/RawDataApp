@@ -37,6 +37,7 @@ type Props = {
   risingGround?: boolean; // the radio height raises the ground (A320)
   tailStrikeDeg?: number; // the tail strike pitch limit, when it shows
   altLaw?: boolean; // alternate law: amber X's in place of the protections' green marks
+  betaTarget?: boolean; // the sideslip index as the engine-out β target: blue
 };
 
 const R = SPHERE_R;
@@ -60,6 +61,10 @@ const FD_ROLL_PX_PER_DEG = 3.5;
 const FPD_HALF = 58;
 const FPD_GAP = 20;
 const FPD_MAX_ROLL_DEG = 30;
+// The sideslip index's slide under the roll index (estimates): this many
+// units a degree of sideslip, two of its own widths at most.
+const SLIP_PX_PER_DEG = 9;
+const SLIP_MAX = 110;
 // The pitch limits (normal law: +30°, −15°; FCOM DSC-27, general A320
 // knowledge): green "=" either side of the pitch scale's middle.
 const PITCH_LIMITS_DEG = [30, -15];
@@ -182,6 +187,7 @@ const Sphere = React.memo(function Sphere({
   risingGround,
   tailStrikeDeg,
   altLaw = false,
+  betaTarget = false,
 }: Omit<Props, "pitchDeg" | "headingDeg"> & { pitchWin: number; headingWin: number }) {
   // Not turned with the bank: the ground's top edge across the sphere.
   const groundStyle = useAnimatedStyle(() => {
@@ -200,6 +206,9 @@ const Sphere = React.memo(function Sphere({
     transform: [{ translateX: -unwrapDeg(live.get().headingDeg, headingWin) * HDG_PX_PER_DEG * k }],
   }));
   const bankStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${-live.get().bankDeg}deg` }] }));
+  const slipStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: Math.max(-SLIP_MAX, Math.min(SLIP_MAX, live.get().slipDeg * SLIP_PX_PER_DEG)) * k }],
+  }));
   const fdPitchStyle = useAnimatedStyle(() => {
     const v = live.get();
     const pitch = Math.max(-90, Math.min(90, v.pitchDeg));
@@ -434,7 +443,9 @@ const Sphere = React.memo(function Sphere({
         ]}
       >
         <Poly k={k} pts={local(rollIndex)} color={COLORS.yellow} />
-        <Poly k={k} pts={local(slip)} color={COLORS.yellow} />
+        <Animated.View pointerEvents="none" style={[MOVING, styles.layer, { width: 2 * RI * k, height: 2 * RI * k }, slipStyle]}>
+          <Poly k={k} pts={local(slip)} color={betaTarget ? COLORS.cyan : COLORS.yellow} />
+        </Animated.View>
       </Animated.View>
 
       {/* Flight director bars, in the aircraft's frame: the pitch bar above

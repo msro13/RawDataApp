@@ -33,6 +33,7 @@ export function liveOf(d: PFDData): PfdLive {
     fpdFpaDeg: d.fpdFpaDeg ?? 0,
     fpdBankDeg: d.fpdBankDeg ?? 0,
     fdYaw: d.fdYaw ?? 0,
+    slipDeg: 0,
     northM: 0,
     eastM: 0,
     raFt: d.raFt ?? NO_RA,
