@@ -155,6 +155,7 @@ export class Windshield3D {
   private lowLight?: LightPoints;
   private wetSurface: Mesh;
   private papi: LightPoints;
+  private moveTraffic?: (seconds: number) => void;
   private radar: Object3D | null = null;
   private windsock: Windsock | null = null;
   private terrain: Terrain3D | null = null;
@@ -188,6 +189,8 @@ export class Windshield3D {
       forceWebGL,
       reversedDepthBuffer: true,
     });
+    // For the A320 deck's sun (cockpit/a320Light.ts); nothing outside casts.
+    this.renderer.shadowMap.enabled = true;
     this.renderer.setClearColor(new Color(C.skyHorizon));
     this.renderer.onDeviceLost = () => {
       this.ok = false;
@@ -308,6 +311,7 @@ export class Windshield3D {
     water.depthTest = true;
     this.wetSurface.position.y = 0.04;
     airport.group.add(this.wetSurface);
+    this.moveTraffic = airport.moveTraffic;
     this.radar = airport.radar ?? null;
     this.windsock = airport.windsock ?? null;
 
@@ -438,7 +442,7 @@ export class Windshield3D {
 
   // Draws the view from a camera anywhere, looking at a point (the
   // replay's, beside the aircraft).
-  renderFrom(eye: Vector3, at: Vector3, vFovDeg: number) {
+  renderFrom(eye: Vector3, at: Vector3, vFovDeg: number, taxiSeconds = 0) {
     if (!this.ok) return;
     const cam = this.camera;
     cam.fov = vFovDeg;
@@ -451,7 +455,7 @@ export class Windshield3D {
     const ft = eye.y / FT;
     const northM = this.ils.thresholdX_m - eye.z;
     const eastM = this.ils.thresholdY_m + eye.x;
-    this.draw({ northM, eastM, heightFt: ft, eyeFt: ft, headingDeg: 0, pitchDeg: 0, bankDeg: 0 }, this.h / 2 / Math.tan((vFovDeg / 2) * D2R));
+    this.draw({ northM, eastM, taxiSeconds, heightFt: ft, eyeFt: ft, headingDeg: 0, pitchDeg: 0, bankDeg: 0 }, this.h / 2 / Math.tan((vFovDeg / 2) * D2R));
   }
 
   // The frame, the camera placed: `pose` where its eye is, `focal` its
@@ -473,6 +477,7 @@ export class Windshield3D {
     this.lightU.focal.value = focal;
     this.lightU.dpr.value = this.dpr;
     this.papi.setColours(papiLights(pose, this.ils).map(([, , colour]) => colour));
+    this.moveTraffic?.(pose.taxiSeconds ?? pose.simSeconds ?? 0);
     if (this.radar) this.radar.rotation.y = ((performance.now() % RADAR_TURN_MS) / RADAR_TURN_MS) * Math.PI * 2;
     // A frame that throws leaves the canvas blank: a few in a row, and the
     // view gives way to the 2D scene (onLost), rather than stay black.

@@ -12,7 +12,7 @@ import type { GameButtonsProps } from "./GameButtons.types";
 
 type Icon = React.ComponentProps<typeof MaterialIcons>["name"];
 
-export default function GameButtons({ size, muted, onReset, onClose, onToggleSound, asking, onSky }: GameButtonsProps) {
+export default function GameButtons({ size, muted, onReset, onClose, onToggleSound, onJoystick, asking, onSky }: GameButtonsProps) {
   const button = (icon: Icon, label: string, onPress: () => void, hot = false) => (
     <Pressable
       onPress={onPress}
@@ -34,6 +34,7 @@ export default function GameButtons({ size, muted, onReset, onClose, onToggleSou
   );
   return (
     <View style={styles.buttons}>
+      {onJoystick && button("sports-esports", "Joystick setup", onJoystick)}
       {button(muted ? "volume-off" : "volume-up", muted ? "Sound on" : "Sound off", onToggleSound)}
       {button("replay", "Reset", onReset, asking === "reset")}
       {button("close", "Close", onClose, asking === "close")}

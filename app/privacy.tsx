@@ -16,11 +16,16 @@
 // - the interview (server/interview): the setup (with the username) and the
 //   transcript to Anthropic, with our random account ID as metadata.user_id;
 //   no transcript kept, only interview_usage; the fleet manager's words to
-//   ElevenLabs, interview_voice_usage; a spoken answer turned into text by
+//   ElevenLabs (at Listen, and each in a live interview, 22 Dec 2026),
+//   interview_voice_usage; a spoken answer turned into text by
 //   Apple's speech recognition on the device only (interview/speech.ts,
 //   requiresOnDeviceRecognition), no audio kept or sent;
 // - Delete account (Profile): Clerk's user, then every row above (ON DELETE
 //   CASCADE);
+// - shared challenges (community/invite.ts, countInvite.ts, 21 Dec 2026): the
+//   username in the link unless turned off; invite_counts, a day's total per
+//   step, nothing about who; shared_landings (sharedLanding.ts, 23 Dec 2026):
+//   the report and the replay behind the link, no account, until it expires;
 // - no ads, analytics or tracking SDK; feedback by the tester's own mail app;
 //   expo-updates' installation ID; TestFlight.
 // The App Store Connect privacy answers that match it are in
@@ -44,7 +49,7 @@ const SECTIONS: Section[] = [
         "Runway 35 has no ads, no analytics tools and no tracking, and we do not sell or share your personal data for advertising.",
       ],
       [
-        "Most of what you do stays on your device. Signing in is optional: if you sign in with Apple or Google, we keep a small account so your best landings can go on the ranking and your name and photo follow you to your other devices. The command upgrade interview, which needs an account, sends your answers to Anthropic's AI to write each reply; its Listen button has the fleet manager's words read aloud by ElevenLabs.",
+        "Most of what you do stays on your device. Signing in is optional: if you sign in with Apple or Google, we keep a small account so your best landings can go on the ranking and your name and photo follow you to your other devices. The command upgrade interview, which needs an account, sends your answers to Anthropic's AI to write each reply; with your permission, ElevenLabs reads the fleet manager's words aloud.",
       ],
     ],
   },
@@ -63,7 +68,7 @@ const SECTIONS: Section[] = [
     heading: "Signing in",
     paragraphs: [
       [
-        "On iPhone and iPad you can sign in with Apple or with Google. You never have to: everything but the ranking and the interview works without an account. Android and the web version have no sign-in.",
+        "On iPhone and iPad you can sign in with Apple or with Google. You can fly challenges and save replays on your device without an account. Posting scores, joining crews, sharing saved replays through your profile and using the interview require sign-in. Android and the web version have no sign-in.",
       ],
       [
         "Sign-in is handled by Clerk, our account provider. Clerk receives from Apple or Google your email address (with Apple, this can be a private relay address that hides your real one), your name if they share it, and an identifier for your Apple or Google account. Clerk also keeps the username you use in the app and, if you added one, your profile photo, so that they appear on your other iPhone or iPad, and it records your sign-ins (such as the time, IP address and device type) to keep your account secure.",
@@ -87,8 +92,10 @@ const SECTIONS: Section[] = [
   {
     heading: "Challenges, crews and replays",
     paragraphs: [
-      ["When you choose to share a challenge, anyone with the link can read its settings, weather seed, expiry, landing score, g figure, centreline offset and touchdown distance. The link carries no account or device identifier. It works through its expiry date. Deleting an account cannot recall links, images or clips others have received."],
-      ["The personal best replay stays on this device. When you export an image or video, you choose where it goes. The optional Daily reminder is scheduled locally."],
+      ["When you choose to share a challenge, anyone with the link can read its settings, weather seed, expiry, landing score, g figure, centreline offset and touchdown distance. It also carries your username, if you have chosen one, unless you turn off Send it as on the sharing sheet. The link carries no account or device identifier. It works through its expiry date, at most 30 days. So that the link can show your landing’s report and replay, sharing also sends our server the touchdown’s figures, the flight path, the aircraft’s movements, the aircraft shown and the weather. Anyone with the link can watch them. They are kept without your name, account or device, so we cannot tell whose they are, and are not available after the expiry date. Deleting an account cannot recall links, images or clips others have received."],
+      ["To see whether challenges are used, our server keeps a daily total of how many were sent, opened, flown and answered, how many pilots sent their first, and how many people tapped Get Runway 35. Each adds one to that day’s total. The totals hold nothing about you, your device or your landing, and cannot be traced back to you. Your device remembers which links it has counted, so that none is counted twice."],
+      ["Your automatic personal best and guest saves stay on this device. Anyone using this device profile can watch guest saves. When you export an image or video, you choose where it goes. The optional Daily reminder is scheduled locally."],
+      ["When you save a replay while signed in, we store its flight path, aircraft movements, the aircraft shown, weather, score, time and any playable challenge with your account. Saved replays start private. Friends lets everyone who currently shares a crew with you watch, including new members. Public lets anyone with the link watch. Viewers can export clips and share challenge links. You can change access or delete recordings in Profile → Replays. Deleting your account removes your saved recordings. These changes cannot recall copies already shared."],
       ["Posting a weekly result sends your username, score, centreline offset and stability flag for the entry to our server. We keep the best points, name, time and associated account for each event, and award winner badges. Public event results are visible to everyone. A featured guest’s name and result can also appear as the target."],
       ["For private crews we store the crew name, invitation code, member accounts and any challenge set for that week. Crew boards and challenges are visible to members. Anyone with a valid code can join. Leaving removes your crew results and any challenge you set, including its board. Deleting a crew or its owner’s account removes the whole crew. Deleting your account removes your memberships, results and badges."],
     ],
@@ -97,19 +104,19 @@ const SECTIONS: Section[] = [
     heading: "The command upgrade interview",
     paragraphs: [
       [
-        "In the interview an AI fleet manager, Claude by Anthropic, asks you questions and a coach comments on your answers. Each time you answer, the app sends the interview so far, through our server, to Anthropic so that it can write the next reply: the interview's settings (aircraft, focus and length), your username for the greeting, the questions and your answers. With it goes the random account number from our server, so that Anthropic can detect misuse; not your name or email address.",
+        "In the interview an AI fleet manager, Claude by Anthropic, asks you questions and a coach comments on your answers. Each time you answer, the app sends the interview so far, through our server, to Anthropic so that it can write the next reply: the interview's settings (aircraft, focus and length), your username for the greeting, the questions and your answers. In a live interview it is sent once more after each answer, and at the end, for the coach. With it goes the random account number from our server, so that Anthropic can detect misuse; not your name or email address.",
       ],
       [
-        "Our server does not keep the interview. It keeps only how many turns you used each day and the size of the requests, to apply the daily limit and pay for the service. Anthropic uses the interview only to provide its service to us: under its commercial terms it does not train its models on it, and it deletes it within 30 days, unless it is flagged for breaking Anthropic's usage policy, which can be kept longer. Please do not type information about other people or anything confidential to your airline.",
+        "Our server does not keep the interview. It keeps only how many turns you used each day and the size of the requests, to apply the daily limit and pay for the service. Anthropic uses the interview only to provide its service to us: under its commercial terms it does not train its models on it, and it deletes it within 30 days, unless it is flagged for breaking Anthropic's usage policy, which can be kept longer. Please do not type or say information about other people or anything confidential to your airline.",
       ],
       [
-        "Listen sends the text of that fleet manager's message, through our server, to ElevenLabs, which turns it into speech. Your own answers are not sent to ElevenLabs. Our server keeps only how many characters were spoken for you each day, for the daily limit. The interviews and their recordings are kept on your device.",
+        "Listen sends the text of that fleet manager's message, through our server, to ElevenLabs, which turns it into speech; in a live interview, which is spoken, every message of theirs goes there. Your own answers and your voice are not sent to ElevenLabs. Our server keeps only how many characters were spoken for you each day, for the daily limit. The interviews and their recordings are kept on your device.",
       ],
       [
-        "On iPhone and iPad you can also speak an answer instead of typing it. Your iPhone's own speech recognition turns your voice into text on the device: the sound of your voice is not recorded, kept or sent anywhere, to us, Apple or anyone else. The words appear in the answer field, and they are sent to Anthropic only when you send the answer, as typed words are.",
+        "On iPhone and iPad you can also speak an answer instead of typing it. Your iPhone's own speech recognition turns your voice into text on the device: the sound of your voice is not recorded, kept or sent anywhere, to us, Apple or anyone else. In a written interview the words appear in the answer field and are sent to Anthropic only when you send the answer, as typed words are. In a live interview the microphone opens by itself after each question and closes when your answer ends, and the words are then sent to Anthropic straight away. It never listens while the app is in the background.",
       ],
       [
-        "The app asks your permission before anything is sent: before your first interview for Anthropic, and the first time you tap Listen for ElevenLabs. You can withdraw either at any time in Profile's Settings, under Command interview; nothing more is sent after that, and the interviews already on your device stay there until you delete them.",
+        "The app asks your permission before anything is sent: before your first interview for Anthropic, and the first time you tap Listen or start a live interview for ElevenLabs. Without ElevenLabs, a live interview shows the questions in writing. You can withdraw either at any time in Profile's Settings, under Command interview; nothing more is sent after that, and the interviews already on your device stay there until you delete them.",
       ],
     ],
   },
@@ -197,7 +204,7 @@ const SECTIONS: Section[] = [
         "Motion: if you fly by tilting the phone, the app reads its motion sensors on the device. Nothing from them is sent anywhere.",
       ],
       [
-        "Microphone and speech recognition: only while you speak an answer in the command interview, after you tap the microphone. Your voice is turned into text on your device and is not recorded or sent anywhere.",
+        "Microphone and speech recognition: only while you speak an answer in the command interview: after you tap the microphone, or after each question of a live interview you started. Your voice is turned into text on your device and is not recorded or sent anywhere.",
       ],
       [
         "Runway 35 does not use your location or contacts.",
@@ -248,7 +255,7 @@ export default function PrivacyScreen() {
     <InfoPage
       title="Privacy policy"
       description="What Runway 35 keeps on your device, what an optional account keeps, and which services the interview uses: no ads, analytics or tracking."
-      updated="Last updated 13 December 2026"
+      updated="Last updated 23 December 2026"
       sections={SECTIONS}
     />
   );

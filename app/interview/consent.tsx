@@ -1,15 +1,16 @@
 import React, { useState } from "react";
-import { Linking, Platform, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
+import { Linking, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { MaterialIcons } from "@expo/vector-icons";
 
-import { HOME, INK, SPACING } from "@/components/flightgame/theme";
+import { INK, SPACING } from "@/components/flightgame/theme";
 import { AI_PROVIDERS, CONSENT_COPY, voiceAllowed } from "@/components/interview/consent";
 import { consentStore, setInterviewConsent, setVoiceConsent } from "@/components/interview/consentStore";
+import { interviewById } from "@/components/interview/historyStore";
+import { isLive } from "@/components/interview/interview";
 import { Footer, InkScreen, PillButton, RoundButton, TextLink } from "@/components/ui/Ink";
+import Toggle from "@/components/ui/Toggle";
 import { useHydrated } from "@/components/ui/useHydrated";
-
-const WEB_THUMB = Platform.OS === "web" ? { activeThumbColor: INK.text, thumbColor: INK.text } : null;
 
 // The pilot's permission before the interview sends anything to an outside
 // AI (13 Dec 2026, App Store guideline 5.1.2(i); consent.ts): who gets what,
@@ -20,12 +21,16 @@ export default function InterviewConsent() {
   const router = useRouter();
   const hydrated = useHydrated(); // the list has icons: see useHydrated
   const { id, demo } = useLocalSearchParams<{ id?: string; demo?: string }>();
+  const [live] = useState(() => {
+    const entry = interviewById(id);
+    return entry !== null && isLive(entry);
+  });
   const [voice, setVoice] = useState(() => voiceAllowed(consentStore.get()));
 
   const agree = () => {
     setInterviewConsent(true);
     setVoiceConsent(voice);
-    if (id) router.replace({ pathname: "/interview/chat", params: { id, ...(demo ? { demo } : {}) } });
+    if (id) router.replace({ pathname: live ? "/interview/live" : "/interview/chat", params: { id, ...(demo ? { demo } : {}) } });
     else router.back();
   };
 
@@ -57,15 +62,10 @@ export default function InterviewConsent() {
         <View style={styles.card}>
           <View style={styles.switchRow}>
             <Text style={[styles.fieldLabel, styles.flex]}>{CONSENT_COPY.voiceTitle}</Text>
-            <Switch
-              value={voice}
-              onValueChange={setVoice}
-              trackColor={{ true: HOME.green }}
-              accessibilityLabel={`${CONSENT_COPY.voiceTitle}, with ${AI_PROVIDERS.voice.name}`}
-              {...WEB_THUMB}
-            />
+            <Toggle value={voice} onChange={setVoice} label={`${CONSENT_COPY.voiceTitle}, with ${AI_PROVIDERS.voice.name}`} />
           </View>
           <Text style={styles.detail}>{CONSENT_COPY.voiceDetail}</Text>
+          {live ? <Text style={styles.detail}>{CONSENT_COPY.voiceLive}</Text> : null}
           <TextLink title={`${AI_PROVIDERS.voice.name}'s privacy policy`} tint={INK.text} onPress={() => void Linking.openURL(AI_PROVIDERS.voice.policy)} />
         </View>
 

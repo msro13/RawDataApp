@@ -5,11 +5,12 @@
 // beside the iPad's phase sidebar, on its backdrop, where a deleted phase
 // hands back to the list (onDeleted) instead of going back.
 import React, { useMemo, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
-import { SymbolView } from "expo-symbols";
+import type { SFSymbol } from "expo-symbols";
 
-import { InkButton, InkPanel, backdrop, usePalette, type Palette } from "@/components/ios/Glass";
+import { InkPanel, backdrop, usePalette, type Palette } from "@/components/ios/Glass";
+import { NativeButton } from "@/components/ios/NativeButton";
 import type { CrewRole, TaskItem } from "@/data/tasksharing";
 
 import { confirmAction } from "./confirm";
@@ -82,11 +83,18 @@ export default function BrowseScreen({ phaseId, embedded = false, onDeleted }: P
     confirmAction(`Reset "${phase.name}"?`, "Its roles, deleted actions and added actions go back to the default.", "Reset", () =>
       update(withPhaseReset(overrides, basePhase))
     );
-  const toolButton = (symbol: React.ComponentProps<typeof SymbolView>["name"], label: string, onPress: () => void, tint?: string) => (
-    <InkButton onPress={onPress} radius={20} tint={tint} style={styles.tool} accessibilityLabel={label}>
-      <SymbolView name={symbol} size={15} tintColor={tint ? HOME.onAccent : p.text} weight="semibold" />
-      <Text style={[styles.toolText, { color: tint ? HOME.onAccent : p.text }]}>{label}</Text>
-    </InkButton>
+  const toolButton = (symbol: SFSymbol, label: string, onPress: () => void, main = false) => (
+    <NativeButton
+      title={label}
+      symbol={symbol}
+      symbolSize={15}
+      look={main ? "prominent" : "bordered"}
+      color={main ? HOME.onAccent : p.text}
+      text="callout"
+      haptic
+      onPress={onPress}
+      style={styles.tool}
+    />
   );
 
   return (
@@ -103,7 +111,7 @@ export default function BrowseScreen({ phaseId, embedded = false, onDeleted }: P
         {toolButton(editing ? "checkmark" : "pencil", editing ? "Done" : "Edit", () => {
           setEditing((e) => !e);
           setAdding(null);
-        }, editing ? p.blue : undefined)}
+        }, editing)}
       </View>
 
       {phase.sections.map((section) => {
@@ -156,13 +164,9 @@ export default function BrowseScreen({ phaseId, embedded = false, onDeleted }: P
                       <View style={styles.roleColumn}>
                         {editing ? (
                           item.deleted ? (
-                            <Pressable onPress={() => update(withItemRestored(overrides, item.id))} hitSlop={8} accessibilityRole="button" accessibilityLabel="Restore">
-                              <SymbolView name="arrow.uturn.backward.circle" size={24} tintColor={p.text} />
-                            </Pressable>
+                            <NativeButton look="borderless" round symbol="arrow.uturn.backward.circle" symbolSize={24} weight="regular" color={p.text} label={`Restore ${item.action}`} onPress={() => update(withItemRestored(overrides, item.id))} style={styles.rowButton} />
                           ) : (
-                            <Pressable onPress={() => update(withItemDeleted(overrides, item))} hitSlop={8} accessibilityRole="button" accessibilityLabel="Delete">
-                              <SymbolView name="minus.circle" size={24} tintColor={p.red} />
-                            </Pressable>
+                            <NativeButton look="borderless" round symbol="minus.circle" symbolSize={24} weight="regular" color={p.red} label={`Delete ${item.action}`} onPress={() => update(withItemDeleted(overrides, item))} style={styles.rowButton} />
                           )
                         ) : (
                           dot(p, right || both, both, p.right)
@@ -186,10 +190,7 @@ export default function BrowseScreen({ phaseId, embedded = false, onDeleted }: P
                     }}
                   />
                 ) : (
-                  <Pressable style={styles.addRow} onPress={() => setAdding(section.id)} accessibilityRole="button">
-                    <SymbolView name="plus.circle.fill" size={20} tintColor={p.text} />
-                    <Text style={[styles.addText, { color: p.text }]}>Add action</Text>
-                  </Pressable>
+                  <NativeButton title="Add action" look="borderless" symbol="plus.circle.fill" symbolSize={20} color={p.text} onPress={() => setAdding(section.id)} style={styles.addRow} />
                 ))}
             </InkPanel>
           </View>
@@ -199,21 +200,12 @@ export default function BrowseScreen({ phaseId, embedded = false, onDeleted }: P
       {editing && (
         <View style={styles.phaseActions}>
           {changes > 0 && (
-            <InkButton onPress={resetPhase} radius={INK.pillHeight / 2} tint={HOME.card} style={styles.phaseAction} accessibilityLabel="Reset this phase">
-              <SymbolView name="arrow.counterclockwise" size={16} tintColor={p.text} weight="semibold" />
-              <Text style={[styles.phaseActionText, { color: p.text }]}>Reset this phase to the default</Text>
-            </InkButton>
+            <NativeButton title="Reset this phase to the default" symbol="arrow.counterclockwise" symbolSize={16} haptic onPress={resetPhase} style={styles.phaseAction} />
           )}
           {isDeleted ? (
-            <InkButton onPress={() => update(withPhaseRestored(overrides, phase.id))} radius={INK.pillHeight / 2} tint={HOME.card} style={styles.phaseAction} accessibilityLabel="Restore this phase">
-              <SymbolView name="arrow.uturn.backward" size={16} tintColor={p.text} weight="semibold" />
-              <Text style={[styles.phaseActionText, { color: p.text }]}>Restore this deleted phase</Text>
-            </InkButton>
+            <NativeButton title="Restore this deleted phase" symbol="arrow.uturn.backward" symbolSize={16} haptic onPress={() => update(withPhaseRestored(overrides, phase.id))} style={styles.phaseAction} />
           ) : (
-            <InkButton onPress={deletePhase} radius={INK.pillHeight / 2} tint={HOME.card} style={styles.phaseAction} accessibilityLabel="Delete this phase">
-              <SymbolView name="trash" size={16} tintColor={p.red} weight="semibold" />
-              <Text style={[styles.phaseActionText, { color: p.red }]}>Delete this phase</Text>
-            </InkButton>
+            <NativeButton title="Delete this phase" symbol="trash" symbolSize={16} color={p.red} haptic onPress={deletePhase} style={styles.phaseAction} />
           )}
         </View>
       )}
@@ -222,6 +214,20 @@ export default function BrowseScreen({ phaseId, embedded = false, onDeleted }: P
 }
 
 const styles = StyleSheet.create({
+  tool: {
+    height: 40,
+    paddingHorizontal: 16,
+  },
+  rowButton: {
+    width: 40,
+    height: 40,
+  },
+  addRow: {
+    minHeight: 56,
+  },
+  phaseAction: {
+    height: INK.pillHeight,
+  },
   fill: {
     flex: 1,
   },
@@ -237,17 +243,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 8,
     paddingTop: 12,
-  },
-  tool: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 16,
-    height: 40,
-  },
-  toolText: {
-    fontSize: 16,
-    fontWeight: "500",
   },
   changes: {
     fontSize: 15,
@@ -348,30 +343,8 @@ const styles = StyleSheet.create({
     bottom: 0,
     height: StyleSheet.hairlineWidth,
   },
-  addRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    minHeight: 56,
-    paddingHorizontal: 20,
-  },
-  addText: {
-    fontSize: 17,
-    fontWeight: "500",
-  },
   phaseActions: {
     marginTop: 28,
     gap: 12,
-  },
-  phaseAction: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    height: INK.pillHeight,
-  },
-  phaseActionText: {
-    fontSize: 17,
-    fontWeight: "600",
   },
 });

@@ -4,6 +4,7 @@ import { useRouter } from "expo-router";
 
 import Reminder, { stopReminder } from "@/components/community/Reminder";
 import { useAccount } from "@/components/account/useAccount";
+import { gamepadsHere } from "@/components/flightgame/controls/gamepads";
 import { STICK_SENSITIVITIES, type StickSensitivity } from "@/components/flightgame/controls/sensitivity";
 import { DEFAULT_CHOICES } from "@/components/flightgame/setup/choices";
 import { savedChoices, saveChoices } from "@/components/flightgame/setup/saved";
@@ -68,6 +69,14 @@ export default function SettingsScreen() {
         labelOf={(v) => STICK_SENSITIVITIES.find((s) => s.value === v)?.label ?? v}
       />
 
+      {/* A computer's (23 Dec 2026, the user): the browser reads it, so the
+          web version only. */}
+      {gamepadsHere && (
+        <Card>
+          <Row first icon="sports-esports" title="Joystick" detail="Fly with a joystick, throttle or pedals plugged into this computer." onPress={() => router.push("/joystick")} />
+        </Card>
+      )}
+
       <Reminder />
       {account.available && <SectionLabel>Account</SectionLabel>}
       {account.available && account.signedIn ? (
@@ -110,7 +119,7 @@ export default function SettingsScreen() {
           first
           icon="smart-toy"
           title={`Share answers with ${AI_PROVIDERS.interview.name}`}
-          detail={`${AI_PROVIDERS.interview.product} writes the fleet manager and the coach from what you type.`}
+          detail={`${AI_PROVIDERS.interview.product} writes the fleet manager and the coach from your answers.`}
           value={interviewAllowed(consent) ? "On" : "Off"}
           onPress={() =>
             interviewAllowed(consent)
@@ -126,13 +135,13 @@ export default function SettingsScreen() {
         <Row
           icon="record-voice-over"
           title={`Fleet manager's voice by ${AI_PROVIDERS.voice.name}`}
-          detail="Their messages, never your answers, when you tap Listen."
+          detail="Their messages, never your answers, when you tap Listen and in a live interview."
           value={voiceAllowed(consent) ? "On" : "Off"}
           onPress={() => (voiceAllowed(consent) ? setVoiceConsent(false) : askVoiceConsent(() => {}))}
         />
       </Card>
 
-      <SectionLabel>Replay credits</SectionLabel>
+      <SectionLabel>3D model credits</SectionLabel>
       <Card>
         <Row
           first
@@ -146,6 +155,12 @@ export default function SettingsScreen() {
           title="Delta A350-900"
           detail="Model by Outpiston, textures by Dave Love SketchFab. Adapted for replay."
           onPress={() => void Linking.openURL("https://sketchfab.com/3d-models/delta-airlines-airbus-a350-900-b108d460122f4113960e000fc6f2ad44")}
+        />
+        <Row
+          icon="flight"
+          title="A320 cockpit"
+          detail="A320 Part Cockpit by CloudHub. Its panels fitted with instruments, displays and controls for the 3D cockpit."
+          onPress={() => void Linking.openURL("https://sketchfab.com/3d-models/a320-part-cockpit-a31a149df8f344ca9a688dbc07b9f4df")}
         />
         <Row icon="copyright" title="CC BY 4.0" onPress={() => void Linking.openURL("https://creativecommons.org/licenses/by/4.0/")} />
       </Card>

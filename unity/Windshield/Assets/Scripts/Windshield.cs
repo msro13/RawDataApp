@@ -18,7 +18,7 @@
 // The app (components/flightgame/outside/unity) sends, to the GameObject
 // "Windshield":
 //   OnView    "w,h,nose,bottom"   the view and visible pane in points
-//   OnPose    "x,y,z,hdg,pitch,bank,seconds,iasKt"  the pilots' eyes, m, attitude, simulation time and airspeed
+//   OnPose    "x,y,z,hdg,pitch,bank,seconds,iasKt[,x,z,yaw per taxiing jet]"
 //   OnWeather "visM,cloudBaseFt[,lighting and rain]"  outside/unity/conditions.ts
 // and gets JSON: {"event":"ready"} once started.
 using System.Globalization;
@@ -50,6 +50,7 @@ public class Windshield : MonoBehaviour
 
     Camera cam;
     Transform runway;
+    Transform[] traffic;
     readonly Renderer[] papi = new Renderer[4];
     readonly Vector3[] papiAt = new Vector3[4];
     Material papiRed, papiWhite;
@@ -132,7 +133,7 @@ public class Windshield : MonoBehaviour
         BuildGround();
         BuildRunway();
         BuildLights();
-        Airport.Build(runway, HalfWidth, Mat, MeshObject);
+        traffic = Airport.Build(runway, HalfWidth, Mat, MeshObject);
         BuildClouds();
         // A screen-space pass on the camera. Only rainy flights request
         // URP's colour copy for refraction or draw the pane.
@@ -157,12 +158,24 @@ public class Windshield : MonoBehaviour
 
     public void OnPose(string csv)
     {
-        var v = Floats(csv, 6, 8);
+        // Older app versions and the editor send just the camera.
+        var v = Floats(csv, 6, 8, 17);
         if (v == null) return;
         eye = new Vector3(v[0], v[1], v[2]);
         heading = v[3];
         simSeconds = v.Length > 6 ? v[6] : 0;
         speedKt = v.Length > 7 ? v[7] : 140;
+        if (traffic != null)
+        {
+            for (int i = 0; i < traffic.Length; i++)
+            {
+                int k = 8 + 3 * i;
+                var jet = traffic[i];
+                bool shown = v.Length >= k + 3;
+                if (shown) jet.SetLocalPositionAndRotation(new Vector3(v[k], 0f, v[k + 1]), Quaternion.Euler(0f, v[k + 2], 0f));
+                if (jet.gameObject.activeSelf != shown) jet.gameObject.SetActive(shown);
+            }
+        }
         // Heading, pitch and bank in turn (Unity's Euler: yaw about y, then
         // pitch about x, then bank about z), then the look down. Unity's
         // axes are left-handed: pitch up and bank right are negative.
@@ -500,12 +513,13 @@ public class Windshield : MonoBehaviour
         cloudTop.SetActive(false);
     }
 
-    static float[] Floats(string csv, int n, int extended)
+    static float[] Floats(string csv, int n, int extended, int full = int.MaxValue)
     {
         if (string.IsNullOrEmpty(csv)) return null;
         var parts = csv.Split(',');
         if (parts.Length < n) return null;
-        if (parts.Length >= extended) n = extended;
+        if (parts.Length >= full) n = full;
+        else if (parts.Length >= extended) n = extended;
         var v = new float[n];
         for (int i = 0; i < n; i++)
             if (!float.TryParse(parts[i], NumberStyles.Float, Inv, out v[i])) return null;

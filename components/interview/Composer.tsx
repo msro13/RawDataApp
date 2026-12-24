@@ -9,11 +9,12 @@
 // device (the web, Android, a build before it), the bar has no microphone
 // and the right button is the arrow alone.
 import React, { useState } from "react";
-import { ActivityIndicator, Animated, Keyboard, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Animated, Keyboard, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { INK, SPACING } from "@/components/flightgame/theme";
-import { IconSymbol } from "@/components/ui/IconSymbol";
+import { RoundButton } from "@/components/ui/Ink";
 
+import MoreMenu from "./MoreMenu";
 import type { Dictation } from "./useDictation";
 
 // The web's text area starts two rows high and keeps its height; the app's
@@ -56,29 +57,6 @@ export default function Composer({ draft, onChangeDraft, waiting, waitingLabel, 
 
   return (
     <View style={styles.composer}>
-      {menu ? (
-        <View style={styles.menu} accessibilityRole="menu">
-          {onHear ? (
-            <MenuItem
-              icon="speaker.wave.2"
-              label="Hear the question again"
-              onPress={() => {
-                setMenu(false);
-                onHear();
-              }}
-            />
-          ) : null}
-          <MenuItem
-            icon="trash"
-            label="Clear my answer"
-            disabled={empty || listening}
-            onPress={() => {
-              setMenu(false);
-              onChangeDraft("");
-            }}
-          />
-        </View>
-      ) : null}
       {dictation.problem ? (
         <Pressable onPress={dictation.dismissProblem} accessibilityRole="button" accessibilityHint="Hides this message" style={styles.problem}>
           <Text style={styles.problemText} accessibilityLiveRegion="polite">
@@ -88,15 +66,15 @@ export default function Composer({ draft, onChangeDraft, waiting, waitingLabel, 
       ) : null}
 
       <View style={styles.bar}>
-        <Pressable
-          onPress={() => setMenu((m) => !m)}
-          accessibilityRole="button"
-          accessibilityLabel={menu ? "Close the menu" : "More"}
-          accessibilityState={{ expanded: menu }}
-          hitSlop={6}
-          style={({ pressed }) => [styles.icon, pressed && styles.iconPressed]}>
-          <IconSymbol name={menu ? "xmark" : "plus"} size={24} color={INK.text} weight="regular" />
-        </Pressable>
+        <MoreMenu
+          size={BUTTON}
+          open={menu}
+          onOpen={setMenu}
+          items={[
+            ...(onHear ? [{ icon: "speaker.wave.2" as const, label: "Hear the question again", onPress: onHear }] : []),
+            { icon: "trash", label: "Clear my answer", disabled: empty || listening, onPress: () => onChangeDraft("") },
+          ]}
+        />
 
         <TextInput
           value={draft}
@@ -121,68 +99,24 @@ export default function Composer({ draft, onChangeDraft, waiting, waitingLabel, 
         />
 
         {dictation.available ? (
-          <Pressable
-            onPress={toggleMic}
-            accessibilityRole="button"
-            accessibilityLabel={listening ? "Stop listening" : "Speak your answer"}
-            accessibilityHint={listening ? undefined : "Your words go into the answer as you speak, on this iPhone"}
-            hitSlop={6}
-            style={({ pressed }) => [styles.icon, pressed && !listening && styles.iconPressed]}>
+          <View style={styles.icon}>
+            {listening ? <Animated.View style={[styles.ring, { transform: [{ scale: ring }] }]} /> : null}
             {listening ? (
-              <>
-                <Animated.View style={[styles.ring, { transform: [{ scale: ring }] }]} />
-                <View style={styles.stop}>
-                  {dictation.phase === "starting" ? (
-                    <ActivityIndicator size="small" color={INK.onButton} />
-                  ) : (
-                    <IconSymbol name="stop.fill" size={14} color={INK.onButton} weight="bold" />
-                  )}
-                </View>
-              </>
+              <RoundButton icon="stop" label="Stop listening" onPress={toggleMic} size={BUTTON - 6} iconSize={14} fill={INK.button} tint={INK.onButton} busy={dictation.phase === "starting"} />
             ) : (
-              <IconSymbol name="mic" size={24} color={INK.text} weight="regular" />
+              <RoundButton icon="mic-none" label="Speak your answer" onPress={toggleMic} size={BUTTON} iconSize={22} bare />
             )}
-          </Pressable>
+          </View>
         ) : null}
 
         {speakFirst ? (
-          <Pressable
-            onPress={toggleMic}
-            accessibilityRole="button"
-            accessibilityLabel="Speak your answer"
-            hitSlop={6}
-            style={({ pressed }) => [styles.round, styles.voice, pressed && styles.voicePressed]}>
-            <IconSymbol name="waveform" size={22} color={INK.text} weight="semibold" />
-          </Pressable>
+          <RoundButton icon="graphic-eq" label="Speak your answer" onPress={toggleMic} size={BUTTON} iconSize={20} fill={INK.voice} style={styles.round} />
         ) : (
-          <Pressable
-            onPress={onSend}
-            disabled={!canSend}
-            accessibilityRole="button"
-            accessibilityLabel="Send the answer"
-            accessibilityState={{ disabled: !canSend }}
-            hitSlop={6}
-            style={({ pressed }) => [styles.round, styles.send, !canSend && styles.sendOff, pressed && { backgroundColor: INK.buttonPressed }]}>
-            {busy ? <ActivityIndicator color={INK.onButton} /> : <IconSymbol name="arrow.up" size={20} color={INK.onButton} weight="bold" />}
-          </Pressable>
+          <RoundButton icon="arrow-upward" label="Send the answer" onPress={onSend} disabled={!canSend} size={BUTTON} iconSize={20} fill={INK.button} tint={INK.onButton} busy={busy} style={styles.round} />
         )}
       </View>
       {hint}
     </View>
-  );
-}
-
-function MenuItem({ icon, label, onPress, disabled }: { icon: "speaker.wave.2" | "trash"; label: string; onPress: () => void; disabled?: boolean }) {
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      accessibilityRole="menuitem"
-      accessibilityState={{ disabled: !!disabled }}
-      style={({ pressed }) => [styles.item, pressed && { backgroundColor: INK.raised }, disabled && styles.itemOff]}>
-      <IconSymbol name={icon} size={20} color={INK.text} />
-      <Text style={styles.itemText}>{label}</Text>
-    </Pressable>
   );
 }
 
@@ -216,9 +150,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  iconPressed: {
-    backgroundColor: INK.raised,
-  },
   field: {
     flex: 1,
     minHeight: BUTTON,
@@ -230,64 +161,15 @@ const styles = StyleSheet.create({
     fontSize: 17,
     lineHeight: 22,
   },
+  round: {
+    marginLeft: SPACING.xs,
+  },
   ring: {
     position: "absolute",
     width: BUTTON - 6,
     height: BUTTON - 6,
     borderRadius: (BUTTON - 6) / 2,
     backgroundColor: "rgba(255, 255, 255, 0.22)",
-  },
-  stop: {
-    width: BUTTON - 6,
-    height: BUTTON - 6,
-    borderRadius: (BUTTON - 6) / 2,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: INK.button,
-  },
-  round: {
-    width: BUTTON,
-    height: BUTTON,
-    borderRadius: BUTTON / 2,
-    marginLeft: SPACING.xs,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  voice: {
-    backgroundColor: INK.voice,
-  },
-  voicePressed: {
-    backgroundColor: INK.voicePressed,
-  },
-  send: {
-    backgroundColor: INK.button,
-  },
-  sendOff: {
-    opacity: 0.3,
-  },
-  menu: {
-    alignSelf: "flex-start",
-    minWidth: 240,
-    paddingVertical: SPACING.xs,
-    borderRadius: 20,
-    borderCurve: "continuous",
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: INK.glassEdge,
-    backgroundColor: INK.card,
-  },
-  item: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: SPACING.md,
-    minHeight: 44,
-    paddingHorizontal: SPACING.lg,
-  },
-  itemOff: {
-    opacity: 0.35,
-  },
-  itemText: {
-    color: INK.text,
-    fontSize: 17,
   },
   problem: {
     paddingHorizontal: SPACING.lg,

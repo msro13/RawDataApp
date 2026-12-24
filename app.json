@@ -14,8 +14,9 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.msro13.flighttrain",
-      "icon": "./assets/icon/AppIconHorizon.icon",
+      "icon": "./assets/images/icon.png",
       "usesAppleSignIn": true,
+      "associatedDomains": ["applinks:runway35.com"],
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "UIViewControllerBasedStatusBarAppearance": true
@@ -71,15 +72,15 @@
       [
         "expo-speech-recognition",
         {
-          "microphonePermission": "Runway 35 listens only when you tap the microphone in the command interview, to turn your spoken answer into text on this device. What you say is not recorded or sent anywhere.",
-          "speechRecognitionPermission": "Runway 35 turns your spoken interview answers into text with speech recognition on this device. Your voice is not recorded or sent anywhere; only the text you choose to send is shared, as a typed answer is."
+          "microphonePermission": "Runway 35 listens only while you answer in the command interview, when you tap the microphone or in a live interview, to turn your spoken answer into text on this device. What you say is not recorded or sent anywhere.",
+          "speechRecognitionPermission": "Runway 35 turns your spoken interview answers into text with speech recognition on this device. Your voice is not recorded or sent anywhere; only the text of your answer is shared, as a typed answer is."
         }
       ],
       [
         "react-native-audio-api",
         {
           "iosBackgroundMode": false,
-          "iosMicrophonePermission": "Runway 35 listens only when you tap the microphone in the command interview, to turn your spoken answer into text on this device. What you say is not recorded or sent anywhere.",
+          "iosMicrophonePermission": "Runway 35 listens only while you answer in the command interview, when you tap the microphone or in a live interview, to turn your spoken answer into text on this device. What you say is not recorded or sent anywhere.",
           "androidForegroundService": false,
           "androidPermissions": [],
           "disableFFmpeg": true

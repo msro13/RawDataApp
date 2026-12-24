@@ -47,7 +47,7 @@ export type ReplayFrame = {
 };
 
 // What the screen plays: the frames, from the touchdown's time.
-export type ReplayTrack = { frames: ReplayFrame[]; sinkFpm: number; crashed: boolean };
+export type ReplayTrack = { taxiSecondsAtTouchdown?: number; frames: ReplayFrame[]; sinkFpm: number; crashed: boolean };
 
 export type ReplayRecord = {
   t: number;
@@ -113,8 +113,9 @@ export function replayStep(
 }
 
 // The replay, once the wheels have touched; null before.
-export function replayTrack(r: ReplayRecord): ReplayTrack | null {
+export function replayTrack(r: ReplayRecord, taxiStartT: number | null = null): ReplayTrack | null {
   if (!r.td || r.frames.length < 2) return null;
   const { t, sinkFpm, crashed } = r.td;
-  return { frames: r.frames.map((f) => ({ ...f, t: round(f.t - t, 1000) })), sinkFpm, crashed };
+  const taxiSecondsAtTouchdown = taxiStartT === null ? undefined : t - taxiStartT;
+  return { taxiSecondsAtTouchdown, frames: r.frames.map((f) => ({ ...f, t: round(f.t - t, 1000) })), sinkFpm, crashed };
 }

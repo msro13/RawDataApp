@@ -48,8 +48,11 @@ export type EgpwsPhrase = "TERRAIN AHEAD" | "TERRAIN AHEAD PULL UP" | "GLIDE SLO
 // The stall warning (the cricket, then "STALL"; FCTM AO-020 p.246; the
 // STALL RECOVERY drill, sim/failures/stall.ts).
 export type StallPhrase = "STALL";
+// The automatic V1 callout, where the aircraft has it (the engine failure
+// after take-off, sim/efato).
+export type TakeoffPhrase = "V1";
 export type FailurePhrase = WindshearPhrase | TcasPhrase | EgpwsPhrase | StallPhrase;
-export type Phrase = Callout | Alert | FailurePhrase;
+export type Phrase = Callout | Alert | FailurePhrase | TakeoffPhrase;
 export type Say = { phrase: Phrase };
 
 export type AuralState = {
@@ -268,7 +271,9 @@ export function auralStep(
       next[phrase] = Math.min(left, everyS);
     }
   };
-  repeat("PULL UP", egpws === "PULL UP", 1);
+  // WHOOP WHOOP PULL UP lasts 1.4 s (the user's recording, 23 Dec 2026): said
+  // over and over, without a gap.
+  repeat("PULL UP", egpws === "PULL UP", 1.45);
   repeat("SINK RATE", egpws === "SINK RATE", 2);
   repeat("TOO LOW GEAR", egpws === "TOO LOW GEAR", 2);
   repeat("SPEED SPEED SPEED", lowEnergy && !gpwsActive, 5);

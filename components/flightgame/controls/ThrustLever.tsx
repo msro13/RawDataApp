@@ -1,13 +1,14 @@
-import React, { useCallback, useMemo } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Image, StyleSheet, Text, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
-import Animated, { useAnimatedStyle, useSharedValue } from "react-native-reanimated";
+import Animated, { useAnimatedReaction, useAnimatedStyle, useSharedValue, type SharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 
 import { MOVING } from "@/components/flightgame/pfd/live";
 
 import PosterPart, { artFit, type Art, type Warp } from "./PosterPart";
 import { detent } from "../haptics";
+import { DETENT_NOTICE_MS, REV_IDLE_TRAVEL, thrustDetent } from "./a320ControlFeel";
 
 type Props = {
   highlight?: boolean;
@@ -18,6 +19,10 @@ type Props = {
   // The model's lever value: 0 IDLE … 1 TOGA; negative = reverse, −1 MAX REV.
   onChange: (t: number) => void;
   initial?: number;
+  detentNotice?: boolean;
+  reverseAvailable?: SharedValue<boolean>;
+  // A computer's joystick (useJoystick.ts): where it has just put the lever.
+  joystick?: SharedValue<{ t: number }>;
   stretch?: boolean; // fill the height: a longer travel than the poster's
 };
 
@@ -27,20 +32,20 @@ type Props = {
 // range runs below 0 to MAX REV.
 const ART: Art = { w: 510, h: 816, frame: [30, 40, 480, 800] };
 // Stretched, the plate's own edges fill the box (the phone's tall column).
-const ART_TALL: Art = { ...ART, frame: [38, 120, 474, 786] };
+export const ART_TALL: Art = { ...ART, frame: [38, 120, 474, 786] };
 const TOGA_Y = 314.4;
 const IDLE_Y = 659.1;
-const DRAWN_Y = 394.8;
+export const DRAWN_Y = 394.8;
 const REV_Y = 100; // reverse travel, IDLE to MAX REV
 const LABEL_X = [103, 445]; // centres of the "0" marks, left and right
 const LABEL_SIZE = 17;
-const plate = require("@/assets/pedestal/slate/thrust_plate.png");
-const levers = require("@/assets/pedestal/thrust_levers.png");
+export const plate = require("@/assets/pedestal/slate/thrust_plate.png");
+export const levers = require("@/assets/pedestal/thrust_levers.png");
 
-const REV_IDLE = 0.3; // fraction of the reverse travel
+const REV_IDLE = REV_IDLE_TRAVEL; // fraction of the reverse travel
 // The model's lever value at REV IDLE: reverse selected, idle reverse thrust.
 const MODEL_REV_IDLE = 0.02;
-const DETENT_CAPTURE = 0.03;
+export const DETENT_CAPTURE = 0.03;
 const REV_IDLE_CAPTURE = 0.06;
 // A gesture that starts at IDLE goes forward or into reverse once it has
 // moved this far.
@@ -68,7 +73,7 @@ function posOfTravel(t: number): number {
 
 // The poster's height for a lever position on the TLA scale, and where the
 // warp draws it.
-const WARP: Warp = [
+export const WARP: Warp = [
   [TOGA_Y, TOGA_Y],
   [IDLE_Y - FINE * (IDLE_Y - TOGA_Y), IDLE_Y - FINE_TRAVEL * (IDLE_Y - TOGA_Y)],
   [IDLE_Y, IDLE_Y],
@@ -86,6 +91,7 @@ function toModel(pos: number): number {
 }
 
 function fromModel(t: number): number {
+  "worklet";
   if (t >= 0) return Math.min(1, t);
   const m = Math.min(1, -t);
   return m <= MODEL_REV_IDLE
@@ -94,11 +100,11 @@ function fromModel(t: number): number {
 }
 
 // Grip height on the canvas for a position, and back.
-function gripAt(pos: number): number {
+export function gripAt(pos: number): number {
   "worklet";
   return pos >= 0 ? IDLE_Y - travelOf(pos) * (IDLE_Y - TOGA_Y) : IDLE_Y - pos * REV_Y;
 }
-function posAt(y: number): number {
+export function posAt(y: number): number {
   "worklet";
   return y <= IDLE_Y
     ? Math.min(1, posOfTravel((IDLE_Y - y) / (IDLE_Y - TOGA_Y)))
@@ -108,7 +114,7 @@ function posAt(y: number): number {
 // A click into each detent, heavier at the IDLE stop and at TOGA.
 const click = (stop: boolean) => detent(stop);
 
-function ThrustLever({ highlight, width, height, leverCl, leverMct, onChange, initial = 0, stretch = false }: Props) {
+function ThrustLever({ highlight, width, height, leverCl, leverMct, onChange, initial = 0, stretch = false, detentNotice = false, reverseAvailable, joystick }: Props) {
   // The lever moves on the UI thread, so it follows the finger even while
   // the JS thread draws the displays; the model gets each new position.
   const pos = useSharedValue(fromModel(initial));
@@ -117,12 +123,22 @@ function ThrustLever({ highlight, width, height, leverCl, leverMct, onChange, in
   const art = stretch ? ART_TALL : ART;
   const fit = artFit(art, width, height, stretch);
   const sy = fit.sy;
+  const [notice, setNotice] = useState<{ label: string } | null>(null);
+  useEffect(() => {
+    if (!notice) return;
+    const timeout = setTimeout(() => setNotice(null), DETENT_NOTICE_MS);
+    return () => clearTimeout(timeout);
+  }, [notice]);
+  const entered = useCallback((label: string, stop: boolean) => {
+    click(stop);
+    if (detentNotice) setNotice({ label });
+  }, [detentNotice]);
   const emit = useCallback((t: number) => onChange(t), [onChange]);
 
   // Gesture handler (not PanResponder) so the levers and sidestick can be
   // held at the same time: PanResponder allows only one responder app-wide.
   const pan = useMemo(() => {
-    const detents = [0, leverCl, leverMct, 1, -REV_IDLE];
+    const detents = detentNotice ? [0, leverCl, leverMct, 1, -REV_IDLE, -1] : [0, leverCl, leverMct, 1, -REV_IDLE];
     const scale = Math.max(sy, 1e-3);
     return Gesture.Pan()
       .minDistance(0)
@@ -134,6 +150,7 @@ function ThrustLever({ highlight, width, height, leverCl, leverMct, onChange, in
       .onUpdate((e) => {
         "worklet";
         let raw = posAt(gripAt(startPos.get()) + e.translationY / scale);
+        if (reverseAvailable?.get() === false) raw = Math.max(0, raw);
         // IDLE is a stop: forward thrust and reverse need separate pulls, as
         // the reverse latches only lift with the levers at IDLE.
         if (side.get() === 0 && Math.abs(raw) > SIDE_PICK) side.set(Math.sign(raw));
@@ -148,11 +165,22 @@ function ThrustLever({ highlight, width, height, leverCl, leverMct, onChange, in
           }
         }
         if (next === pos.get()) return;
-        if (detents.includes(next)) scheduleOnRN(click, next === 0 || next === 1);
+        if (detents.includes(next)) {
+          const label = thrustDetent(next, leverCl, leverMct);
+          if (label) scheduleOnRN(entered, label, next === 0 || next === 1 || next === -1);
+        }
         pos.set(next);
         scheduleOnRN(emit, toModel(next));
       });
-  }, [leverCl, leverMct, sy, emit, pos, startPos, side]);
+  }, [leverCl, leverMct, sy, emit, pos, startPos, side, detentNotice, entered, reverseAvailable]);
+
+  // Not its first reading: the lever starts from `initial`.
+  useAnimatedReaction(
+    () => joystick?.get() ?? null,
+    (now, before) => {
+      if (now && before && now !== before) pos.set(fromModel(now.t));
+    }
+  );
 
   const leverStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: (gripAt(pos.get()) - DRAWN_Y) * sy }],
@@ -191,6 +219,9 @@ function ThrustLever({ highlight, width, height, leverCl, leverMct, onChange, in
                 </Text>
               ))
             )}
+            {notice && <View pointerEvents="none" style={styles.notice}>
+              <Text accessibilityLiveRegion="polite" numberOfLines={1} adjustsFontSizeToFit style={styles.noticeText}>{notice.label}</Text>
+            </View>}
             {highlight && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderWidth: 3, borderColor: "#78E5FF", borderRadius: 10 }]} />}
           </>
         )}
@@ -200,6 +231,9 @@ function ThrustLever({ highlight, width, height, leverCl, leverMct, onChange, in
 }
 
 const styles = StyleSheet.create({
+  notice: { position: "absolute", top: 4, left: 3, right: 3, alignItems: "center",
+    borderRadius: 5, paddingVertical: 3, paddingHorizontal: 2, backgroundColor: "rgba(8,18,28,0.82)" },
+  noticeText: { color: "#e5f5ff", fontSize: 11, fontWeight: "700" },
   mark: {
     position: "absolute",
     color: "#ffffff",

@@ -1,7 +1,7 @@
 // A scripted interview for development builds (`demo=1` on the interview's
 // address, where __DEV__): the screens without the server or a sign-in,
 // for the web preview. The same fleet manager's turns whatever is typed.
-import type { InterviewEntry, InterviewerTurn, TurnReply } from "./interview";
+import type { Feedback, InterviewEntry, InterviewerTurn, Overall, TurnReply } from "./interview";
 
 const SCRIPT: Omit<InterviewerTurn, "role">[] = [
   {
@@ -62,5 +62,17 @@ export async function demoTurn(entry: InterviewEntry): Promise<TurnReply> {
   await new Promise((r) => setTimeout(r, 900));
   const asked = entry.turns.filter((t) => t.role === "interviewer").length;
   const turn = SCRIPT[Math.min(asked, SCRIPT.length - 1)];
-  return { turn: { role: "interviewer", ...turn }, questions: 3, remainingToday: 77 };
+  // Live, the coach comes apart.
+  const coach = entry.setup.mode === "live" ? { feedback: null, overall: null } : {};
+  return { turn: { role: "interviewer", ...turn, ...coach }, questions: 3, remainingToday: 77 };
+}
+
+export async function demoFeedback(entry: InterviewEntry, answer: number): Promise<Feedback | null> {
+  await new Promise((r) => setTimeout(r, 2500));
+  const asked = entry.turns.slice(0, answer).filter((t) => t.role === "interviewer").length;
+  return SCRIPT[Math.min(asked, SCRIPT.length - 1)].feedback;
+}
+export async function demoVerdict(): Promise<Overall> {
+  await new Promise((r) => setTimeout(r, 2500));
+  return SCRIPT[SCRIPT.length - 1].overall!;
 }

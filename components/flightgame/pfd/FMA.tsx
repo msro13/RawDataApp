@@ -108,15 +108,20 @@ function ThrustColumn({
     // Manual thrust with the A/THR armed: MAN TOGA / MCT / FLX, white,
     // boxed; LVR CLB flashes under it at the thrust reduction altitude.
     const w = Math.max(116 * s, Math.max(...thrust.map((t) => t.length)) * charW + 22 * s);
+    const pad = (message ? 20 : 24) * s; // closer, clear of the message under it
     return (
       <>
-        <Box k={k} x={x - w / 2} y={l.row[0] - 24 * s} w={w} h={l.row[1] - l.row[0] + 48 * s} stroke={COLORS.white} sw={4} />
+        <Box k={k} x={x - w / 2} y={l.row[0] - pad} w={w} h={l.row[1] - l.row[0] + 2 * pad} stroke={COLORS.white} sw={4} />
         {thrust.map((t, i) => (
           <Txt key={t} k={k} x={x} y={l.row[i]} size={l.size} color={COLORS.white} align="center">
             {t}
           </Txt>
         ))}
-        {message && <Mode k={k} l={l} x={x} row={2} text={message} color={COLORS.white} />}
+        {message && (
+          <Txt k={k} x={x} y={l.row[2] + 4 * s} size={l.size} color={COLORS.white} align="center">
+            {message}
+          </Txt>
+        )}
       </>
     );
   }

@@ -11,14 +11,19 @@ import { CONSENT_COPY, CONSENT_VERSION, interviewAllowed, NO_CONSENT, parseConse
 
 import {
   answerProblem,
+  asWritten,
   canSpeak,
+  coachOwes,
   currentQuestion,
   interviewAircraftOf,
   isFinished,
+  isLive,
+  isNoAnswer,
   MAX_ANSWER,
   MAX_KEPT,
   newEntry,
   newSetup,
+  NO_ANSWER,
   nextStep,
   overallOf,
   parseEntries,
@@ -28,12 +33,15 @@ import {
   ratingsOf,
   voiceFileName,
   tileLine,
+  verdictDue,
   withEntry,
+  withFeedback,
+  withOverall,
   type InterviewEntry,
   type InterviewerTurn,
   type Turn,
 } from "../interview/interview";
-import { demoTurn } from "../interview/demo";
+import { demoFeedback, demoTurn, demoVerdict } from "../interview/demo";
 
 const asked = (n: number, extra: Partial<InterviewerTurn> = {}): InterviewerTurn => ({
   role: "interviewer",
@@ -47,16 +55,16 @@ const asked = (n: number, extra: Partial<InterviewerTurn> = {}): InterviewerTurn
 const answer = (text = "My answer."): Turn => ({ role: "candidate", text });
 const fb = (rating: "strong" | "good" | "fair" | "weak") => ({ rating, assessment: "Why.", betterAnswer: "Better.", english: null });
 
-const setup = newSetup({ focus: "mixed", length: "short", aircraft: "A320" }, "Miguel", () => 0.5);
+const setup = newSetup({ focus: "mixed", length: "short", aircraft: "A320", mode: "written" }, "Miguel", () => 0.5);
 const entryOf = (turns: Turn[]): InterviewEntry => ({ ...newEntry(setup, new Date("2026-12-10T10:00:00Z"), () => 0.25), turns });
 
 describe("interview setup", () => {
   it("names the pilot by a usable username only", () => {
     assert.equal(setup.name, "Miguel");
     assert.equal(setup.seed, Math.floor(0.5 * 0xffffffff));
-    assert.equal(newSetup({ focus: "mixed", length: "short", aircraft: "A320" }, "Pilot").name, null);
-    assert.equal(newSetup({ focus: "mixed", length: "short", aircraft: "A320" }, null).name, null);
-    assert.equal(newSetup({ focus: "mixed", length: "short", aircraft: "A320" }, "Bad name!").name, null);
+    assert.equal(newSetup({ focus: "mixed", length: "short", aircraft: "A320", mode: "written" }, "Pilot").name, null);
+    assert.equal(newSetup({ focus: "mixed", length: "short", aircraft: "A320", mode: "written" }, null).name, null);
+    assert.equal(newSetup({ focus: "mixed", length: "short", aircraft: "A320", mode: "written" }, "Bad name!").name, null);
   });
 
   it("takes the pilot's type, else the A320", () => {
@@ -133,6 +141,73 @@ describe("what comes back", () => {
     assert.equal(parseEntries("not json"), null);
     assert.equal(parseEntries(null), null);
     assert.deepEqual(parseEntries(JSON.stringify([{ v: 2 }, { ...e, setup: { ...e.setup, focus: "golf" } }])), []);
+  });
+});
+
+// Spoken both ways, the coach's word coming apart and after (22 Dec 2026).
+describe("a live interview kept", () => {
+  const live = newSetup({ focus: "mixed", length: "short", aircraft: "A320", mode: "live" }, null, () => 0.5);
+  const over = { verdict: "borderline" as const, summary: "Nearly.", strengths: [], workOn: [] };
+  const liveOf = (turns: Turn[], due?: number[]): InterviewEntry => ({ ...entryOf(turns), setup: live, ...(due ? { due } : {}) });
+
+  it("is read back with its mode and what the coach still owes; one kept before is written", () => {
+    const e = liveOf([asked(1), answer(), asked(2)], [1]);
+    assert.deepEqual(parseEntries(JSON.stringify([e])), [e]);
+    const { mode: _, ...old } = setup;
+    const read = parseEntries(JSON.stringify([{ ...entryOf([asked(1)]), setup: old }]));
+    assert.equal(read?.[0].setup.mode, "written");
+    assert.equal(read?.[0].due, undefined);
+    assert.deepEqual(parseEntries(JSON.stringify([{ ...e, due: ["x", 1, 2.5, -1, 9] }]))?.[0].due, [1], "only the answers there are");
+  });
+
+  it("puts the coach's word on the turn after its answer, and owes it no more", () => {
+    const e = liveOf([asked(1), answer(), asked(2), answer(), asked(3)], [1, 3]);
+    const one = withFeedback(e, 3, fb("good"));
+    assert.deepEqual(ratingsOf(one), ["good"]);
+    assert.deepEqual(one.due, [1]);
+    const both = withFeedback(one, 1, null);
+    assert.deepEqual(ratingsOf(both), ["good"], "not an answer: no rating");
+    assert.equal(both.due, undefined);
+    assert.equal(coachOwes(both), false);
+  });
+
+  it("keeps waiting for a turn that has not come", () => {
+    const e = liveOf([asked(1), answer()], [1]);
+    assert.deepEqual(withFeedback(e, 1, fb("good")), e);
+  });
+
+  it("owes the verdict once it is over, until it comes", () => {
+    const e = liveOf([asked(1), answer(), asked(1, { finished: true })]);
+    assert.equal(verdictDue(liveOf([asked(1)])), false);
+    assert.equal(verdictDue(e), true);
+    assert.equal(coachOwes(e), true);
+    const done = withOverall(e, over);
+    assert.equal(overallOf(done)?.verdict, "borderline");
+    assert.equal(coachOwes(done), false);
+    assert.equal(verdictDue(entryOf(e.turns)), false, "a written one's comes with its closing");
+  });
+
+  it("can be carried on in writing, what is owed still owed", () => {
+    const e = asWritten(liveOf([asked(1), answer(), asked(2)], [1]));
+    assert.equal(isLive(e), false);
+    assert.equal(nextStep(e), "answer");
+    assert.equal(coachOwes(e), true);
+  });
+
+  it("knows a silence from an answer", () => {
+    assert.equal(isNoAnswer(NO_ANSWER), true);
+    assert.equal(isNoAnswer("Nothing."), false);
+  });
+
+  it("has a demo coach", async (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const e = liveOf([asked(1), answer()]);
+    const f = demoFeedback(e, 1);
+    t.mock.timers.tick(5000);
+    assert.equal((await f)?.rating, "fair");
+    const v = demoVerdict();
+    t.mock.timers.tick(5000);
+    assert.equal((await v).verdict, "borderline");
   });
 });
 

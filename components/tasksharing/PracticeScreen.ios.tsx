@@ -10,7 +10,8 @@ import { GlassContainer } from "expo-glass-effect";
 import * as Haptics from "expo-haptics";
 import { SymbolView } from "expo-symbols";
 
-import { Glass, GlassButton, HoverPressable, InkButton, InkPanel, backdrop, usePalette } from "@/components/ios/Glass";
+import { Glass, HoverPressable, InkPanel, backdrop, usePalette } from "@/components/ios/Glass";
+import { NativeButton } from "@/components/ios/NativeButton";
 
 import { recordPractice, useProcedures } from "./stores";
 import { alpha, HOME, INK } from "@/components/flightgame/theme";
@@ -90,10 +91,7 @@ export default function PracticeScreen({ initialPhaseId }: { initialPhaseId?: st
                   {saved && " · saved"}
                 </Text>
               </View>
-              <InkButton onPress={handleReset} radius={20} style={styles.reset} accessibilityLabel="Reset">
-                <SymbolView name="arrow.counterclockwise" size={15} tintColor={p.text} weight="semibold" />
-                <Text style={[styles.resetText, { color: p.text }]}>Reset</Text>
-              </InkButton>
+              <NativeButton title="Reset" symbol="arrow.counterclockwise" symbolSize={15} text="callout" haptic onPress={handleReset} style={styles.reset} />
             </View>
             <View style={styles.dots}>
               {allItems.map((item) => {
@@ -174,35 +172,27 @@ export default function PracticeScreen({ initialPhaseId }: { initialPhaseId?: st
       </ScrollView>
 
       <GlassContainer spacing={8} style={[styles.toolbar, { bottom: insets.bottom + 8 }]}>
-        <GlassButton
-          onPress={() => goToPhase(currentPhaseIdx - 1)}
-          disabled={first}
-          radius={24}
-          style={styles.navButton}
-          accessibilityLabel="Previous phase"
-        >
-          <SymbolView name="chevron.left" size={18} tintColor={p.text} weight="semibold" />
-        </GlassButton>
+        <NativeButton look="glass" round symbol="chevron.left" symbolSize={18} label="Previous phase" disabled={first} haptic onPress={() => goToPhase(currentPhaseIdx - 1)} style={styles.navButton} />
         <Glass radius={24} style={styles.counter}>
           <Text style={[styles.counterText, { color: p.text }]}>
             {currentPhaseIdx + 1} / {phases.length}
           </Text>
         </Glass>
-        <GlassButton
-          onPress={() => goToPhase(currentPhaseIdx + 1)}
-          disabled={last}
-          radius={24}
-          style={styles.navButton}
-          accessibilityLabel="Next phase"
-        >
-          <SymbolView name="chevron.right" size={18} tintColor={p.text} weight="semibold" />
-        </GlassButton>
+        <NativeButton look="glass" round symbol="chevron.right" symbolSize={18} label="Next phase" disabled={last} haptic onPress={() => goToPhase(currentPhaseIdx + 1)} style={styles.navButton} />
       </GlassContainer>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  reset: {
+    height: 40,
+    paddingHorizontal: 16,
+  },
+  navButton: {
+    width: 48,
+    height: 48,
+  },
   fill: {
     flex: 1,
   },
@@ -233,17 +223,6 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     marginTop: 2,
     fontVariant: ["tabular-nums"],
-  },
-  reset: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 16,
-    height: 40,
-  },
-  resetText: {
-    fontSize: 16,
-    fontWeight: "500",
   },
   dots: {
     flexDirection: "row",
@@ -336,12 +315,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-  },
-  navButton: {
-    width: 48,
-    height: 48,
-    alignItems: "center",
-    justifyContent: "center",
   },
   counter: {
     height: 48,

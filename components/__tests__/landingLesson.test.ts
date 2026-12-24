@@ -7,7 +7,7 @@ const stick = (y: number, x = 0): LessonEvent => ({ type: "stick", x, y });
 const height = (feet: number, pull = 0, idle = false): LessonEvent => ({ type: "height", feet, pull, idle });
 
 describe("first landing", () => {
-  it("waits for a pull and a return to neutral before the countdown", () => {
+  it("waits for a pull and a return to neutral before the flight", () => {
     assert.equal(advanceLesson("practice", stick(-0.2)), "practice");
     assert.equal(advanceLesson("practice", stick(0.02)), "practice");
     assert.equal(advanceLesson("practice", stick(0.3)), "centre");

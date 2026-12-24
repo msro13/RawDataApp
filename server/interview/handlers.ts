@@ -4,14 +4,17 @@
 //
 //   POST /api/interview/turn  the fleet manager's next turn, for the
 //                             interview's setup and its transcript so far
-//                             (none: the opening)
+//                             (none: the opening); in a live interview with
+//                             its voice, said as it is written (spoken.ts)
+//   POST /api/interview/coach the coach on a live interview (22 Dec 2026):
+//                             one answer's feedback, or the verdict
 //   POST /api/interview/voice one of the fleet manager's messages spoken,
 //                             as an MP3 (ElevenLabs, voice.ts)
 //
 // Signed-in pilots only (Clerk's session token), so the API key on the
 // Worker is spent on the app's own testers, and a daily number of turns
 // each (INTERVIEW_DAILY_TURNS, DAILY_TURNS by default): a full interview
-// is about a dozen. The server keeps no transcript: only the day's count
+// is about a dozen (a live one two dozen, the coach's asked apart). The server keeps no transcript: only the day's count
 // of turns and tokens per account (interview_usage, gone with the account),
 // and of the characters spoken (interview_voice_usage, limited the same
 // way: INTERVIEW_DAILY_VOICE_CHARS, DAILY_VOICE_CHARS by default). The app
@@ -27,9 +30,11 @@ import { AuthError, clerkUserOf } from "../auth/clerk";
 import { ensureAccount, type AuthConfig } from "../auth/handlers";
 import { BadRequest, failure, json, readJson, text } from "../http";
 import { askInterviewer, ModelError, type ModelOptions, type ModelReply } from "./model";
-import { messagesOf, planOf } from "./prompt";
-import type { PromptMessage } from "./prompt";
+import { COACH, coachMessages, LIVE, LIVE_ACKNOWLEDGED, messagesOf, planOf, VERDICT, WRITTEN } from "./prompt";
+import type { PromptMessage, Task } from "./prompt";
 import {
+  COACH_PARTS,
+  COACH_PATH,
   FOCUSES,
   GUEST_HEADER,
   INTERVIEW_AIRCRAFT,
@@ -39,9 +44,12 @@ import {
   MAX_SPOKEN,
   MAX_TURN_TEXT,
   maxAnswers,
+  MODES,
   RATINGS,
+  SPOKEN_TYPE,
   VERDICTS,
   VOICE_PATH,
+  type CoachResponse,
   type Feedback,
   type InterviewerTurn,
   type InterviewSetup,
@@ -49,7 +57,8 @@ import {
   type Turn,
   type TurnResponse,
 } from "./protocol";
-import { speak } from "./voice";
+import { SpokenTurn } from "./spoken";
+import { speak, speakAsMade } from "./voice";
 
 export const DAILY_TURNS = 80;
 export const DAILY_VOICE_CHARS = 12_000; // two full interviews or so, about $0.50
@@ -99,6 +108,7 @@ function setupOf(v: unknown): InterviewSetup {
     length: oneOf(o.length, Object.keys(LENGTHS) as (keyof typeof LENGTHS)[], "length"),
     seed,
     name: name && NAME.test(name) ? name : null,
+    mode: o.mode === undefined ? "written" : oneOf(o.mode, MODES, "mode"),
   };
 }
 
@@ -155,8 +165,9 @@ export function interviewerTurnOf(v: unknown, questions: number): InterviewerTur
 }
 
 // The transcript: the fleet manager first, then answer and turn in turn,
-// ending on an answer; none finished.
-function turnsOf(v: unknown, setup: InterviewSetup, questions: number): Turn[] {
+// ending on an answer, none finished; or, `closed`, on the fleet manager's
+// closing.
+function turnsOf(v: unknown, setup: InterviewSetup, questions: number, closed = false): Turn[] {
   if (!Array.isArray(v)) throw new BadRequest("turns must be a list");
   const turns = v.map((t, i): Turn => {
     const o = (typeof t === "object" && t !== null ? t : {}) as Record<string, unknown>;
@@ -167,15 +178,53 @@ function turnsOf(v: unknown, setup: InterviewSetup, questions: number): Turn[] {
       return { role: "candidate", text: answer };
     }
     const turn = interviewerTurnOf(o, questions);
-    if (turn.finished) throw new BadRequest("The interview is over");
+    if (turn.finished && !(closed && i === v.length - 1)) throw new BadRequest("The interview is over");
     return turn;
   });
-  if (turns.length % 2 === 1) throw new BadRequest("The last turn must be the candidate's answer");
-  if (turns.length / 2 > maxAnswers(setup.length)) throw new BadRequest("The interview is over: start a new one");
+  if (closed) {
+    const last = turns[turns.length - 1];
+    if (turns.length < 3 || last.role !== "interviewer" || !last.finished) throw new BadRequest("The interview is not over");
+  } else if (turns.length % 2 === 1) throw new BadRequest("The last turn must be the candidate's answer");
+  if (Math.floor(turns.length / 2) > maxAnswers(setup.length)) throw new BadRequest("The interview is over: start a new one");
   return turns;
 }
 
 const today = (now: Date) => now.toISOString().slice(0, 10);
+
+// The model asked once for this pilot: counted before it is asked, so two at
+// once cannot both pass the day's limit; given back if it fails (not if what
+// it wrote does not read: that was spent). A Response is the limit's.
+async function counted<T>(db: Db, cfg: InterviewConfig, accountId: string, task: Task, messages: PromptMessage[], read: (output: unknown) => T, onText?: (soFar: string) => void): Promise<T | Response> {
+  const day = today(cfg.now?.() ?? new Date());
+  const limit = cfg.dailyTurns ?? DAILY_TURNS;
+  const taken = await db.run(
+    `INSERT INTO interview_usage (account_id, day, turns, input_tokens, output_tokens) VALUES (?, ?, 1, 0, 0)
+     ON CONFLICT (account_id, day) DO UPDATE SET turns = interview_usage.turns + 1
+     WHERE interview_usage.turns < ?`,
+    [accountId, day, limit]
+  );
+  if (taken.changes === 0) return failure(429, "daily_limit", "That's all the interviews for today. The fleet manager is back tomorrow.");
+
+  let reply: ModelReply;
+  try {
+    reply = await (cfg.ask ?? askInterviewer)(messages, { apiKey: cfg.apiKey!, fetch: cfg.modelFetch, user: accountId, task, ...(onText ? { onText } : {}) });
+  } catch (e) {
+    await db.run("UPDATE interview_usage SET turns = turns - 1 WHERE account_id = ? AND day = ? AND turns > 0", [accountId, day]);
+    throw e;
+  }
+  await db.run("UPDATE interview_usage SET input_tokens = input_tokens + ?, output_tokens = output_tokens + ? WHERE account_id = ? AND day = ?", [
+    reply.usage.input,
+    reply.usage.output,
+    accountId,
+    day,
+  ]);
+  try {
+    return read(reply.output);
+  } catch (e) {
+    if (e instanceof BadRequest) throw new ModelError("model_failed", "The interviewer's answer did not read. Try again.");
+    throw e;
+  }
+}
 
 async function turn(request: Request, db: Db, cfg: InterviewConfig): Promise<Response> {
   if (!cfg.apiKey) return failure(503, "not_configured", "The interviewer is not open yet");
@@ -184,47 +233,86 @@ async function turn(request: Request, db: Db, cfg: InterviewConfig): Promise<Res
   const setup = setupOf(body.setup);
   const questions = planOf(setup).length;
   const turns = turnsOf(body.turns, setup, questions);
+  const live = setup.mode === "live";
 
   const account = await accountOf();
+  // Played as it comes by the app that asks for it, which has said its own
+  // word at the answer's end.
+  const acknowledged = live && body.spoken === true;
+  const spoken = acknowledged && cfg.voiceKey ? spokenBy(db, cfg, cfg.voiceKey, account.id) : null;
+  const task = acknowledged ? LIVE_ACKNOWLEDGED : live ? LIVE : WRITTEN;
+  let next: InterviewerTurn | Response;
+  try {
+    next = await counted(db, cfg, account.id, task, messagesOf(setup, turns), (output) => interviewerTurnOf(output, questions), spoken ? (json) => spoken.written(json) : undefined);
+  } catch (e) {
+    await spoken?.abandon();
+    throw e;
+  }
+  if (next instanceof Response) return next;
+  // The opening has nothing to judge, and a live interview is judged apart
+  // (coach); past the answers' limit the interview ends here, whatever the
+  // model says.
+  if (live || turns.length === 0) next.feedback = null;
+  if (live) next.overall = null;
+  if (!next.finished && turns.length / 2 >= maxAnswers(setup.length)) next.finished = true;
   const day = today(cfg.now?.() ?? new Date());
   const limit = cfg.dailyTurns ?? DAILY_TURNS;
-  // The turn is counted before the model is asked, so two at once cannot
-  // both pass the limit; given back if the model fails.
-  const counted = await db.run(
-    `INSERT INTO interview_usage (account_id, day, turns, input_tokens, output_tokens) VALUES (?, ?, 1, 0, 0)
-     ON CONFLICT (account_id, day) DO UPDATE SET turns = interview_usage.turns + 1
-     WHERE interview_usage.turns < ?`,
-    [account.id, day, limit]
-  );
-  if (counted.changes === 0) return failure(429, "daily_limit", "That's all the interviews for today. The fleet manager is back tomorrow.");
-
-  let reply: ModelReply;
-  try {
-    reply = await (cfg.ask ?? askInterviewer)(messagesOf(setup, turns), { apiKey: cfg.apiKey, fetch: cfg.modelFetch, user: account.id });
-  } catch (e) {
-    await db.run("UPDATE interview_usage SET turns = turns - 1 WHERE account_id = ? AND day = ? AND turns > 0", [account.id, day]);
-    throw e;
-  }
-  await db.run("UPDATE interview_usage SET input_tokens = input_tokens + ?, output_tokens = output_tokens + ? WHERE account_id = ? AND day = ?", [
-    reply.usage.input,
-    reply.usage.output,
-    account.id,
-    day,
-  ]);
-  let next: InterviewerTurn;
-  try {
-    next = interviewerTurnOf(reply.output, questions);
-  } catch (e) {
-    if (e instanceof BadRequest) throw new ModelError("model_failed", "The interviewer's answer did not read. Try again.");
-    throw e;
-  }
-  // The opening has nothing to judge; past the answers' limit the
-  // interview ends here, whatever the model says.
-  if (turns.length === 0) next.feedback = null;
-  if (!next.finished && turns.length / 2 >= maxAnswers(setup.length)) next.finished = true;
   const used = (await db.first<{ turns: number }>("SELECT turns FROM interview_usage WHERE account_id = ? AND day = ?", [account.id, day]))?.turns ?? limit;
   const res: TurnResponse = { turn: next, questions, remainingToday: Math.max(0, limit - used) };
-  return json(200, res);
+  if (!spoken) return json(200, res);
+  return new Response(spoken.answer(res), { status: 200, headers: { "content-type": SPOKEN_TYPE, "cache-control": "no-store" } });
+}
+
+// The voice for a turn said as it is written, its characters in the day's.
+const spokenBy = (db: Db, cfg: InterviewConfig, apiKey: string, accountId: string) =>
+  new SpokenTurn({
+    speak: (words) => speakAsMade(words, { apiKey, voiceId: cfg.voiceId, fetch: cfg.voiceFetch }),
+    take: (characters) => takeVoice(db, cfg, accountId, characters),
+    giveBack: (characters) => giveBackVoice(db, cfg, accountId, characters),
+    onTimes: (t) => console.log(`interview: spoken turn, ms to the first sentence ${t.firstPiece}, the turn ${t.turn}, the first sound ${t.firstSound}`),
+  });
+
+// The day's characters, counted before they are spoken (false: over the
+// limit) and given back if that fails, as a turn is.
+async function takeVoice(db: Db, cfg: InterviewConfig, accountId: string, characters: number): Promise<boolean> {
+  const limit = cfg.dailyVoiceChars ?? DAILY_VOICE_CHARS;
+  if (characters > limit) return false;
+  const taken = await db.run(
+    `INSERT INTO interview_voice_usage (account_id, day, characters) VALUES (?, ?, ?)
+     ON CONFLICT (account_id, day) DO UPDATE SET characters = interview_voice_usage.characters + excluded.characters
+     WHERE interview_voice_usage.characters + excluded.characters <= ?`,
+    [accountId, today(cfg.now?.() ?? new Date()), characters, limit]
+  );
+  return taken.changes > 0;
+}
+async function giveBackVoice(db: Db, cfg: InterviewConfig, accountId: string, characters: number): Promise<void> {
+  await db.run("UPDATE interview_voice_usage SET characters = MAX(characters - ?, 0) WHERE account_id = ? AND day = ?", [
+    characters,
+    accountId,
+    today(cfg.now?.() ?? new Date()),
+  ]);
+}
+
+// The coach on a live interview: the last answer's feedback, or the verdict
+// once it is over. Each counts as one of the day's turns.
+async function coach(request: Request, db: Db, cfg: InterviewConfig): Promise<Response> {
+  if (!cfg.apiKey) return failure(503, "not_configured", "The interviewer is not open yet");
+  const accountOf = await pilotOf(request, db, cfg);
+  const body = await readJson(request, MAX_BODY);
+  const part = oneOf(body.part, COACH_PARTS, "part");
+  const setup = setupOf(body.setup);
+  const turns = turnsOf(body.turns, setup, planOf(setup).length, part === "verdict");
+  if (turns.length === 0) throw new BadRequest("There is no answer to judge yet");
+
+  const account = await accountOf();
+  const reply = await counted(db, cfg, account.id, part === "verdict" ? VERDICT : COACH, coachMessages(setup, turns, part), (output): CoachResponse => {
+    const o = (typeof output === "object" && output !== null ? output : {}) as Record<string, unknown>;
+    if (part === "feedback") return { feedback: feedbackOf(o.feedback) };
+    const overall = overallOf(o.overall);
+    if (!overall) throw new BadRequest("overall is required");
+    return { overall };
+  });
+  return reply instanceof Response ? reply : json(200, reply);
 }
 
 async function voice(request: Request, db: Db, cfg: InterviewConfig): Promise<Response> {
@@ -232,36 +320,26 @@ async function voice(request: Request, db: Db, cfg: InterviewConfig): Promise<Re
   const accountOf = await pilotOf(request, db, cfg);
   const words = text((await readJson(request)).text, "text", MAX_SPOKEN, true);
   const account = await accountOf();
-  const day = today(cfg.now?.() ?? new Date());
-  const limit = cfg.dailyVoiceChars ?? DAILY_VOICE_CHARS;
-  // Counted before it is spoken and given back if that fails, as a turn is.
-  const counted =
-    words.length <= limit &&
-    (
-      await db.run(
-        `INSERT INTO interview_voice_usage (account_id, day, characters) VALUES (?, ?, ?)
-         ON CONFLICT (account_id, day) DO UPDATE SET characters = interview_voice_usage.characters + excluded.characters
-         WHERE interview_voice_usage.characters + excluded.characters <= ?`,
-        [account.id, day, words.length, limit]
-      )
-    ).changes > 0;
-  if (!counted) return failure(429, "voice_limit", "That's all the voice for today. The interview goes on in writing.");
+  if (!(await takeVoice(db, cfg, account.id, words.length))) return failure(429, "voice_limit", "That's all the voice for today. The interview goes on in writing.");
   try {
     const audio = await speak(words, { apiKey: cfg.voiceKey, voiceId: cfg.voiceId, fetch: cfg.voiceFetch });
     return new Response(audio, { status: 200, headers: { "content-type": "audio/mpeg", "cache-control": "no-store" } });
   } catch (e) {
-    await db.run("UPDATE interview_voice_usage SET characters = characters - ? WHERE account_id = ? AND day = ?", [words.length, account.id, day]);
+    await giveBackVoice(db, cfg, account.id, words.length);
     throw e;
   }
 }
 
+const ROUTES: Record<string, typeof turn> = { [INTERVIEW_PATH]: turn, [COACH_PATH]: coach, [VOICE_PATH]: voice };
+
 // The interview's response, or null for any other path.
 export async function handleInterview(request: Request, db: Db, cfg: InterviewConfig): Promise<Response | null> {
   const path = new URL(request.url).pathname;
-  if (path !== INTERVIEW_PATH && path !== VOICE_PATH) return null;
+  const route = Object.hasOwn(ROUTES, path) ? ROUTES[path] : null;
+  if (!route) return null;
   if (request.method !== "POST") return failure(405, "method_not_allowed", "Use POST");
   try {
-    return await (path === VOICE_PATH ? voice : turn)(request, db, cfg);
+    return await route(request, db, cfg);
   } catch (e) {
     if (e instanceof BadRequest) return failure(400, "bad_request", e.message);
     if (e instanceof AuthError) return failure(e.status, e.code, e.message);

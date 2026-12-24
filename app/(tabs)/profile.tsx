@@ -86,7 +86,16 @@ export default function ProfileTab() {
   const logSrc: LogSources = { approaches, landings, failures };
   const counts = logCounts(logSrc);
   const settings = <CircleButton icon="settings" label="Settings" onPress={() => router.push("/settings")} />;
-  if (!profile) return <Sheet title="Profile" right={settings}>{null}</Sheet>;
+  // The saved replay library (#166, restored 21 Dec 2026 at the user's
+  // request) and the crews its Friends setting shares with.
+  const together = <>
+      <SectionLabel>Fly together</SectionLabel>
+      <Card>
+        <Row first icon="movie" title="Replays" detail={account.signedIn ? "Watch saved landings and choose who can see them" : "Watch landings saved on this device"} onPress={() => router.push("/replays")} />
+        <Row icon="groups" title="Friends" detail={account.available ? "Start a crew for replays and weekly challenges" : "Challenge a group of colleagues"} onPress={() => router.push("/community")} />
+      </Card>
+  </>;
+  if (!profile) return <Sheet title="Profile" right={settings}>{together}</Sheet>;
 
   const since = new Date(profile.createdAt).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
   const line = pilotLine(profile);
@@ -132,6 +141,7 @@ export default function ProfileTab() {
         </Card>
       ) : null}
 
+      {together}
       <SectionLabel>Statistics</SectionLabel>
       {hasStats(statSrc) ? (
         <Card style={styles.stats}>

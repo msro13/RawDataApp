@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Platform, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Platform, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 
 import { debriefOfEntry, sameSetup, shortResult } from "@/components/flightgame/debrief/log";
 import { useApproachLog } from "@/components/flightgame/debrief/logStore";
-import { HOME, SPACING } from "@/components/flightgame/theme";
+import { SPACING } from "@/components/flightgame/theme";
 import { useAccount } from "@/components/account/useAccount";
 import { historySummary } from "@/components/flightgame/landing/history";
 import { landingHistoryStore } from "@/components/flightgame/landing/historyStore";
@@ -30,7 +30,7 @@ import { refreshStanding, standingStore } from "@/components/ranking/standing";
 import { QUIZ_LENGTH } from "@/components/tasksharing/deck";
 import { pct } from "@/components/tasksharing/history";
 import { useHistory } from "@/components/tasksharing/stores";
-import { Card, Row, SectionLabel, Tile, Tiles } from "@/components/tester/Cards";
+import { SectionLabel, Tile, Tiles } from "@/components/tester/Cards";
 import CircleButton from "@/components/tester/CircleButton";
 import { initialsOf } from "@/components/tester/CircleButton.types";
 import { setSignInOffer, signInLead, signInOfferDue } from "@/components/tester/firstFlight";
@@ -63,6 +63,12 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
 // the Challenge card with the Daily Challenge's Today row, then the Career
 // (CareerCard), the approach after them; on an iPad the Challenge and the
 // Career side by side, the approach under them.
+// Since 23 Dec 2026 (the user: a better design and experience of the main
+// menu, over colour blooms): the greeting is the page's title, where "Home"
+// stood over it (the tab says that), so the Challenge's buttons come up
+// under it as Home opens, on an iPhone SE too; and what was a run of tiles
+// and a row is two groups, Train (the quiz, the memory items, Tasksharing,
+// the command interview) and Your record (the Logbook, Progress).
 export default function HomeTab() {
   const router = useRouter();
   const profile = useTesterProfile();
@@ -167,9 +173,44 @@ export default function HomeTab() {
     }, [signedIn, landed, router])
   );
 
+  const train = [
+    <Tile
+      key="quiz"
+      icon="quiz"
+      title="Quiz"
+      detail={bestQuiz === null ? `${QUIZ_LENGTH} questions on who does what` : `${QUIZ_LENGTH} questions · Best ${bestQuiz}%`}
+      onPress={() => router.push("/tasksharing/quiz")}
+    />,
+    <Tile
+      key="memory"
+      icon="warning"
+      title="Memory items"
+      detail={
+        debriefs.length
+          ? `${count(debriefs.length, "drill", "drills")} flown · Last ${debriefs[debriefs.length - 1].report.score}`
+          : "Flashcards, then fly the drills"
+      }
+      onPress={() => router.push("/memoryitems")}
+    />,
+    <Tile
+      key="tasksharing"
+      icon="groups"
+      title="Tasksharing"
+      detail="Who does what, as CM1 and CM2"
+      onPress={() => router.push("/tasksharing")}
+    />,
+    <Tile
+      key="interview"
+      icon="record-voice-over"
+      title="Command interview"
+      detail={interviews.length ? tileLine(interviews) : "Practise your upgrade panel"}
+      onPress={() => router.push("/interview")}
+    />,
+  ];
+
   return (
     <DetentSheet
-      title="Home"
+      title={profile ? `Hi, ${profile.username}` : "Home"}
       right={
         profile ? (
           <CircleButton initials={initialsOf(profile.username)} photo={photo} label="Profile" onPress={() => router.navigate("/profile")} />
@@ -177,12 +218,7 @@ export default function HomeTab() {
       }
       peek={
         profile ? (
-          <View style={styles.hello}>
-            <View style={styles.nameRow}>
-              <Text style={styles.name} numberOfLines={1}>
-                Hi, {profile.username}
-              </Text>
-            </View>
+          <View style={styles.rank}>
             <ProgressLine rank={progress.rank} run={homeCurrency(progress.currency)} onPress={() => router.navigate("/profile")} />
           </View>
         ) : null
@@ -206,15 +242,13 @@ export default function HomeTab() {
         </>
       )}
 
+      <SectionLabel>Train</SectionLabel>
+      {two ? <Tiles>{train}</Tiles> : <><Tiles>{train.slice(0, 2)}</Tiles><Tiles>{train.slice(2)}</Tiles></>}
+
+      <SectionLabel>Your record</SectionLabel>
       <Tiles>
         <Tile
-          icon="quiz"
-          title="Quiz"
-          detail={bestQuiz === null ? `${QUIZ_LENGTH} questions on who does what` : `${QUIZ_LENGTH} questions · Best ${bestQuiz}%`}
-          onPress={() => router.push("/tasksharing/quiz")}
-        />
-        <Tile
-          icon="bar-chart"
+          icon="menu-book"
           title="Logbook"
           detail={
             landings.best === null
@@ -223,50 +257,17 @@ export default function HomeTab() {
           }
           onPress={() => router.push("/logbook")}
         />
-      </Tiles>
-      <Tiles>
         <Tile
-          icon="groups"
-          title="Tasksharing"
-          detail="Who does what, as CM1 and CM2"
-          onPress={() => router.push("/tasksharing")}
-        />
-        <Tile
-          icon="warning"
-          title="Memory items"
-          detail={
-            debriefs.length
-              ? `${count(debriefs.length, "drill", "drills")} flown · Last ${debriefs[debriefs.length - 1].report.score}`
-              : "Windshear on the approach: act from memory"
-          }
-          onPress={() => router.push("/memoryitems")}
-        />
-      </Tiles>
-      <Tiles>
-        <Tile
-          icon="record-voice-over"
-          title="Command interview"
-          detail={tileLine(interviews)}
-          onPress={() => router.push("/interview")}
-        />
-      </Tiles>
-
-      <SectionLabel>Procedures</SectionLabel>
-      <Card>
-        <Row
-          first
           icon="insights"
-          tint={HOME.sky}
           title="Progress"
           detail={
             runs.length
               ? `${count(practices, "practice run", "practice runs")} · ${count(quizzes.length, "quiz", "quizzes")}`
-              : "Practise a phase to start your record"
+              : "Your practice and quiz results"
           }
           onPress={() => router.push("/tasksharing/progress")}
         />
-      </Card>
-
+      </Tiles>
     </DetentSheet>
   );
 }
@@ -277,21 +278,8 @@ const styles = StyleSheet.create({
     alignItems: "stretch",
     gap: SPACING.md,
   },
-  hello: {
-    gap: 4,
+  rank: {
     marginTop: -SPACING.sm,
     marginBottom: SPACING.sm,
-  },
-  nameRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: SPACING.sm,
-  },
-  name: {
-    flex: 1,
-    color: HOME.text,
-    fontSize: 22,
-    fontWeight: "700",
-    letterSpacing: -0.3,
   },
 });

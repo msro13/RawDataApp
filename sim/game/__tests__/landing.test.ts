@@ -6,6 +6,7 @@ import { describe, it } from "node:test";
 import { radioHeightOr } from "../../aircraft/gear";
 import { step } from "../../aircraft/integrator";
 import { autobrakeDecelLit } from "../../aircraft/systems";
+import { AURAL_INIT, auralStep } from "../../aircraft/aural";
 import { A320CEO_CFM56 as P } from "../../aircraft/profiles/a320ceo-cfm56";
 import type { AircraftState } from "../../aircraft/state";
 import { autoflightStep } from "../../autoflight/autoflight";
@@ -67,9 +68,10 @@ function fly(o: { flare: number; retard?: boolean; seconds?: number }) {
 }
 
 describe("landing game", () => {
-  it("starts at 400 ft RA on the glideslope in CONF FULL, gear down, calm, the A/THR holding VAPP", () => {
+  it("starts at 340 ft RA on the glideslope in CONF FULL, gear down, calm, the A/THR holding VAPP", () => {
     const s = landingGameStart();
-    // 400 ft over the threshold, on the glideslope; the radio altimeter
+    assert.equal(LANDING_START_RA_FT, 340);
+    // 340 ft over the threshold, on the glideslope; the radio altimeter
     // reads the sea under it, 5 ft lower.
     const ra = radioHeightOr(P, s, groundOf(s));
     const under = (GAME_ILS.thresholdElevation_m - groundOf(s)) / 0.3048;
@@ -82,6 +84,25 @@ describe("landing game", () => {
     const { af } = landingGameAutoflight();
     assert.equal(af.athr, "ACTIVE");
     assert.equal(s.thrustCmd, P.leverCl);
+  });
+
+  it("starts just before HUNDRED ABOVE: the first callout, 2 to 5 s in, then MINIMUM", () => {
+    let s = landingGameStart();
+    let { af } = landingGameAutoflight();
+    const { ctx } = landingGameAutoflight();
+    let aural = AURAL_INIT;
+    const said: { phrase: string; t: number }[] = [];
+    for (let t = 0; t < 20; t += DT) {
+      const out = autoflightStep(P, af, s, { lever: P.leverCl, stickX: 0, stickY: 0 }, ctx, DT);
+      af = out.af;
+      s = step(P, s, { stickX: 0, stickY: 0, thrust: P.leverCl, ap: out.ap, athr: out.athr }, DT, { groundElevM: groundOf(s) });
+      const a = auralStep(P, s, aural, DT);
+      aural = a.state;
+      for (const c of a.say) said.push({ phrase: c.phrase, t });
+    }
+    assert.equal(said[0]?.phrase, "HUNDRED ABOVE", JSON.stringify(said));
+    assert.ok(said[0].t >= 2 && said[0].t <= 5, `${said[0].t.toFixed(1)} s after the start`);
+    assert.ok(said.some((c) => c.phrase === "MINIMUM"));
   });
 
   it("a flared landing: the A/THR holds VAPP down the final, the report comes 8 s after the touchdown, a good score", () => {

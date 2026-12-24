@@ -1,6 +1,6 @@
 // The Career: a type rating's ladder of landings (13 Dec 2026, the plan's
 // "Fun and progression" row, Phase 2). Each level is the Challenge's
-// 400 ft start in its own wind and cloud, or a memory-item drill; its
+// 340 ft start in its own wind and cloud, or a memory-item drill; its
 // stars are thresholds on the report's score. Levels open in order, a
 // star on the one before; a chapter also needs its gate, stars won in the
 // chapter before. A career landing never ranks; the flare cue (Base
@@ -122,7 +122,7 @@ export const LEVELS: readonly CareerLevel[] = [
     id: "lv-500",
     chapter: "lowvis",
     title: "Ragged cloud",
-    brief: "A 500 ft cloud base: you start just under it. Lights first, then the runway.",
+    brief: "A 500 ft cloud base: you start under it. Lights first, then the runway.",
     ceilingFt: 500,
     stars: NORMAL,
   },

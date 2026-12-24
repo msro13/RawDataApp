@@ -18,7 +18,7 @@ async function save(blob: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 30000);
 }
 
-export async function shareCard(_view: React.ComponentRef<typeof View>, invite: Invite) {
+export async function shareCard(_view: React.ComponentRef<typeof View>, invite: Invite, from: string | null) {
   const canvas = document.createElement("canvas");
   canvas.width = 1080;
   canvas.height = 1350;
@@ -39,7 +39,7 @@ export async function shareCard(_view: React.ComponentRef<typeof View>, invite: 
   line(invite.target.score + "/100", 528, 210);
   line(invite.target.g.toFixed(2) + " g", 672, 76);
   line(describe(invite), 820, 40, "#ccc");
-  line("Your controls", 1110, 74);
+  line(from ? "Beat " + from : "Your controls", 1110, 74);
   line("runway35.com", 1210, 42, "#ffbb94");
   const png = await new Promise<Blob>((resolve, reject) => canvas.toBlob(b => b ? resolve(b) : reject(Error("No image"))));
   await save(png, "runway35.png");

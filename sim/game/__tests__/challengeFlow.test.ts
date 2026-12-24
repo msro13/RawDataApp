@@ -1,41 +1,34 @@
-// The Challenge's flow (sim/game/challengeFlow.ts): How to land the first
-// time, the countdown, GO, the touchdown's stamp, the report and a retry.
+// The Challenge's flow (sim/game/challengeFlow.ts): the first landing's
+// lesson, the flight, the touchdown's stamp, the report and a retry.
 // Run with: npm run test:sim
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { COUNT_AGAIN, COUNT_FIRST, flowFlying, flowInit, flowStep, STAMP_S, type ChallengeFlow, type FlowEvent } from "../challengeFlow";
+import { flowFlying, flowInit, flowStep, STAMP_S, type ChallengeFlow, type FlowEvent } from "../challengeFlow";
 import { PEAK_G_S } from "../landing";
 
 const run = (f: ChallengeFlow, ...events: FlowEvent[]) => events.reduce(flowStep, f);
-const counts = (n: number): FlowEvent[] => Array.from({ length: n }, () => ({ type: "count" }));
 const tick = (t: number, peakG = 1.12): FlowEvent => ({ type: "tick", t, peakG, bounced: false, crashed: false });
 
 describe("challengeFlow", () => {
-  it("opens on How to land the first time, else on the countdown", () => {
-    assert.equal(flowInit(true).phase, "brief");
+  it("flies at once, with nothing to wait for", () => {
     const f = flowInit(false);
-    assert.equal(f.phase, "countdown");
-    assert.equal(f.count, COUNT_FIRST);
-    assert.equal(flowFlying(f), false);
+    assert.equal(f.phase, "flying");
+    assert.equal(flowFlying(f), true);
   });
 
-  it("counts 3, 2, 1, then flies with GO showing, then GO goes", () => {
-    let f = run(flowInit(true), { type: "start" });
-    assert.deepEqual([f.phase, f.count], ["countdown", 3]);
-    f = run(f, ...counts(2));
-    assert.deepEqual([f.phase, f.count], ["countdown", 1]);
-    f = run(f, { type: "count" });
-    assert.deepEqual([f.phase, f.count, f.runs], ["flying", 0, 1]);
-    assert.equal(flowFlying(f), true);
-    f = run(f, { type: "count" });
-    assert.deepEqual([f.phase, f.count], ["flying", null]);
-    // Nothing further to count.
-    assert.equal(run(f, { type: "count" }), f);
+  it("opens on the lesson the first time, and flies at its start", () => {
+    const brief = flowInit(true);
+    assert.equal(brief.phase, "brief");
+    assert.equal(flowFlying(brief), false);
+    const f = run(brief, { type: "start" });
+    assert.equal(f.phase, "flying");
+    assert.ok(f.attempt > brief.attempt);
+    assert.equal(run(f, { type: "start" }), f); // already flying
   });
 
   it("stamps the touchdown's figure once its load factor is in, for a while", () => {
-    let f = run(flowInit(false), ...counts(COUNT_FIRST + 1), { type: "touchdown", t: 30 });
+    let f = run(flowInit(false), { type: "touchdown", t: 30 });
     assert.equal(f.phase, "landed");
     assert.equal(flowFlying(f), true);
     f = run(f, tick(30 + PEAK_G_S - 0.1));
@@ -50,38 +43,33 @@ describe("challengeFlow", () => {
   });
 
   it("returns the same state for a tick that changes nothing", () => {
-    const f = run(flowInit(false), ...counts(COUNT_FIRST + 1));
+    const f = flowInit(false);
     assert.equal(run(f, tick(5)), f); // not landed yet
     const landed = run(f, { type: "touchdown", t: 10 });
     assert.equal(run(landed, tick(10.5)), landed);
   });
 
-  it("stops at the report, and a retry counts down again, shorter", () => {
-    let f = run(flowInit(false), ...counts(COUNT_FIRST + 1), { type: "touchdown", t: 30 }, tick(32.5), { type: "report" });
-    assert.equal(f.phase, "report");
-    assert.equal(f.stamp, null);
-    assert.equal(flowFlying(f), false);
-    const before = f.attempt;
-    f = run(f, { type: "retry" });
-    assert.deepEqual([f.phase, f.count, f.tdT], ["countdown", COUNT_AGAIN, null]);
-    assert.ok(f.attempt > before);
-    f = run(f, ...counts(COUNT_AGAIN));
-    assert.deepEqual([f.phase, f.runs], ["flying", 2]);
+  it("stops at the report, and a retry flies again at once", () => {
+    const report = run(flowInit(false), { type: "touchdown", t: 30 }, tick(32.5), { type: "report" });
+    assert.equal(report.phase, "report");
+    assert.equal(report.stamp, null);
+    assert.equal(flowFlying(report), false);
+    const f = run(report, { type: "retry" });
+    assert.deepEqual([f.phase, f.tdT, f.stamp], ["flying", null, null]);
+    assert.ok(f.attempt > report.attempt);
   });
 
-  it("restarts from anywhere, How to land included", () => {
-    const f = run(flowInit(true), { type: "retry" });
-    assert.deepEqual([f.phase, f.count], ["countdown", COUNT_FIRST]);
-    const mid = run(flowInit(false), { type: "count" });
+  it("restarts from anywhere, the lesson and mid-flight included", () => {
+    assert.equal(run(flowInit(true), { type: "retry" }).phase, "flying");
+    const mid = flowInit(false);
     const again = run(mid, { type: "retry" });
-    assert.equal(again.count, COUNT_FIRST); // nothing flown yet
+    assert.equal(again.phase, "flying");
     assert.ok(again.attempt > mid.attempt);
   });
 
   it("ignores a touchdown or a report out of turn", () => {
-    const f = flowInit(false);
+    const f = flowInit(true);
     assert.equal(run(f, { type: "touchdown", t: 1 }), f);
     assert.equal(run(f, { type: "report" }), f);
-    assert.equal(run(flowInit(true), { type: "start" }, { type: "start" }).count, COUNT_FIRST);
   });
 });

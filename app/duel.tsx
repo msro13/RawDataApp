@@ -1,38 +1,138 @@
-import React from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+// A shared landing, from its link (/duel): the report as its pilot saw it,
+// with the replay and Fly this challenge (23 Dec 2026, the user: a colleague
+// presses the link, "the app will open in his phone and he will see a
+// detailed report of the landing"), the replay first when it was shared from
+// there. In the app through iOS's universal links (community/appLinks.ts),
+// else in the browser. A link without its landing (an older one, or one
+// that could not be uploaded), and Pass the controls, show the score to
+// beat on a card, as every link did before.
+import React, { useEffect, useState } from "react";
+import { ActivityIndicator, Modal, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { decodeInvite, describe } from "@/components/community/invite";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { countInvite } from "@/components/community/countInvite";
+import { decodeInvite, describe, landingId, senderName, WATCH, type Invite } from "@/components/community/invite";
+import { fetchLanding, type Fetched } from "@/components/community/landings";
+import OpenInApp from "@/components/community/OpenInApp";
+import { reportOf, type SharedLanding } from "@/components/community/sharedLanding";
+import ChallengeReport from "@/components/flightgame/landing/ChallengeReport";
+import ReplayOverlay from "@/components/flightgame/replay/ReplayOverlay";
 import { HOME, LIGHT } from "@/components/flightgame/theme";
 import { gradient } from "@/components/ui/gradient";
 import { PillButton } from "@/components/ui/Ink";
 import PageHead from "@/components/PageHead";
 import { useHydrated } from "@/components/ui/useHydrated";
 
+type Params = { flight: string; pass?: string; from?: string; landing?: string; view?: string };
+
 export default function Duel() {
-  const router = useRouter();
-  const { flight, pass } = useLocalSearchParams<{ flight: string; pass?: string }>();
-  const i = decodeInvite(flight);
+  const params = useLocalSearchParams<Params>();
   const ready = useHydrated();
-  return <SafeAreaView style={s.fill}>
+  return <View style={s.fill}>
     <PageHead title="Your controls · Runway 35" description="Can you beat this A320 landing? Open the challenge and fly in your browser." />
+    {/* Another link opened over this one starts anew. */}
+    {ready && <Shared key={JSON.stringify([params.flight, params.landing, params.view])} {...params} />}
+  </View>;
+}
+
+function Shared({ flight, pass, from: sender, landing: kept, view }: Params) {
+  const router = useRouter();
+  const invite = decodeInvite(flight);
+  const from = senderName(sender);
+  const id = invite && !pass ? landingId(kept) : null;
+  const [landing, setLanding] = useState<Fetched | "loading" | null>(id ? "loading" : null);
+  const [attempt, setAttempt] = useState(0);
+  const [seen, setSeen] = useState(false); // a replay without its figures, watched: the card after it
+  // Opened from a link, not handed over on the sender's own device.
+  const opened = invite && !pass ? flight : null;
+  useEffect(() => { if (opened) countInvite("opened", opened); }, [opened]);
+  useEffect(() => {
+    if (!id) return;
+    let alive = true;
+    void fetchLanding(id, flight).then((l) => { if (alive) setLanding(l); });
+    return () => { alive = false; };
+  }, [id, flight, attempt]);
+
+  const close = () => router.canGoBack() ? router.back() : router.replace("/");
+  const fly = () => {
+    const to = { pathname: "/flightgame/play", params: { mode: "match", flight, ...(from ? { from } : {}), ...(pass ? { pass } : {}) } } as const;
+    // A link opened over a flight takes its place, not a second game over
+    // it; the pilot who passed the controls comes back to their report.
+    if (pass) router.replace(to);
+    else router.dismissTo(to);
+  };
+  if (invite && landing && typeof landing === "object" && !seen)
+    return <Landing invite={invite} landing={landing} from={from} watch={view === WATCH} onFly={fly} onClose={close} onSeen={() => setSeen(true)} />;
+  return <SafeAreaView style={s.fill}>
     <ScrollView contentContainerStyle={s.wrap}>
-      {ready && <View style={[s.card, gradient(LIGHT.sunset)]}>
+      <View style={[s.card, gradient(LIGHT.sunset)]}>
         <Text style={s.brand}>RUNWAY 35   /   A320</Text>
-        <Text style={s.title}>{i ? "Your controls" : "Challenge unavailable"}</Text>
-        {i ? <>
-          <Text style={s.detail}>{describe(i)}</Text>
-          <Text style={s.score}>{i.target.score}/100</Text>
-          <Text style={s.detail}>Score to beat · {i.target.g.toFixed(2)} g</Text>
+        <Text style={s.title}>{invite ? "Your controls" : "Challenge unavailable"}</Text>
+        {invite ? <>
+          <Text style={s.detail}>{describe(invite)}</Text>
+          <Text style={s.score}>{invite.target.score}/100</Text>
+          <Text style={s.detail}>{from ? from + "’s landing" : "Score"} to beat · {invite.target.g.toFixed(2)} g</Text>
+          {landing === "loading" && <View style={s.loading}>
+            <ActivityIndicator color={HOME.text2} />
+            <Text accessibilityLiveRegion="polite" style={s.small}>Loading the report and the replay…</Text>
+          </View>}
+          {landing === "gone" && <Text style={s.small}>The report and the replay are no longer available.</Text>}
+          {landing === "offline" && <>
+            <Text accessibilityLiveRegion="polite" style={s.small}>The report and the replay could not be loaded.</Text>
+            <PillButton small dark title="Try again" onPress={() => { setLanding("loading"); setAttempt(n => n + 1); }} />
+          </>}
           <Text style={s.detail}>Highest landing score wins. Hand-flown touchdowns only. Unlimited retries.</Text>
-          <PillButton title="Fly this challenge" onPress={() => router.replace({ pathname: "/flightgame/play", params: { mode: "match", flight } })} />
+          <PillButton title="Fly this challenge" onPress={fly} />
           <Text style={s.small}>{pass ? "Hand over the device. This flight won’t change your profile." : "Friendly match · No sign-in or public ranking"}</Text>
+          {!pass && <OpenInApp />}
         </> : <Text style={s.detail}>This link is incomplete or has expired. Ask for a new one or fly the Challenge.</Text>}
-        <PillButton dark small title={router.canGoBack() ? "Back" : "Explore Runway 35"} onPress={() => router.canGoBack() ? router.back() : router.replace("/")} />
-      </View>}
+        <PillButton dark small title={router.canGoBack() ? "Back" : "Explore Runway 35"} onPress={close} />
+      </View>
     </ScrollView>
   </SafeAreaView>;
 }
+
+// The report and the replay, one opening the other. A replay shared from
+// the library has no figures for a report: the card follows it.
+function Landing({ invite, landing, from, watch, onFly, onClose, onSeen }: {
+  invite: Invite; landing: SharedLanding; from: string | null; watch: boolean; onFly: () => void; onClose: () => void; onSeen: () => void;
+}) {
+  const insets = useSafeAreaInsets();
+  const { facts, track, weather, aircraft, livery } = landing;
+  const [watching, setWatching] = useState(watch);
+  const { target } = invite;
+  const watched = () => facts ? setWatching(false) : onSeen();
+  if (!facts || watching) return <Modal visible supportedOrientations={["portrait", "landscape"]} onRequestClose={watched}>
+    <ReplayOverlay archived track={track} weather={weather} aircraft={aircraft} livery={livery} score={target.score}
+      insets={{ ...insets, bottom: insets.bottom + 56 }} onClose={watched} />
+    <View style={[s.fly, { bottom: insets.bottom + 5 }]}>
+      <PillButton small title={"Fly this challenge · Beat " + target.score + "/100"} onPress={() => { watched(); onFly(); }} />
+    </View>
+  </Modal>;
+  return <ChallengeReport
+    kicker={from ? from + "’s landing" : "A shared landing"}
+    report={reportOf(facts)}
+    touchdown={facts.touchdown}
+    peakG={facts.peakG}
+    bounced={false}
+    subtitle={describe(invite)}
+    newBest={false}
+    track={track}
+    words={{
+      headline: from ? "Can you beat " + from + "?" : "Can you beat it?",
+      tip: "Fly it in the same conditions, by hand, as often as you like. The highest landing score wins.",
+    }}
+    detailed
+    extra={<OpenInApp />}
+    insets={insets}
+    onClose={onClose}
+    actions={[
+      { label: "Replay", icon: "play-arrow", onPress: () => setWatching(true) },
+      { label: "Fly this challenge", onPress: onFly, primary: true },
+    ]}
+  />;
+}
+
 const s = StyleSheet.create({
   fill: { flex: 1, backgroundColor: HOME.backdrop },
   wrap: { flexGrow: 1, justifyContent: "center", padding: 18 },
@@ -42,4 +142,6 @@ const s = StyleSheet.create({
   score: { color: HOME.text, fontSize: 60, fontWeight: "800", letterSpacing: -2, textAlign: "center" },
   detail: { color: HOME.text2, fontSize: 17, lineHeight: 23, textAlign: "center" },
   small: { color: HOME.text2, textAlign: "center" },
+  loading: { gap: 8 },
+  fly: { position: "absolute", alignSelf: "center", zIndex: 11 },
 });

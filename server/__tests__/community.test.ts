@@ -6,6 +6,7 @@ import { handleDaily } from "../ranking/daily";
 import worker from "../worker";
 import { clerkKeys, d1Over, req, sqlite, ISSUER, signToken, type ClerkKeys } from "./fixtures";
 import { weekOf, weeklyEvent } from "../../sim/game/events";
+import type { ReplayTrack } from "../../sim/game/replay";
 import { encodeInvite, invitation } from "../../components/community/invite";
 
 let clerk: ClerkKeys;
@@ -157,6 +158,43 @@ describe("saved replays", () => {
     await call(url, undefined, undefined, 404);
     await call("deleteReplay", "user_a", { id });
     await call(url, "user_a", undefined, 404);
+  });
+
+  it("keeps the aircraft a replay was saved with, and only a known one", async () => {
+    const { call } = setup();
+    const saved = async (aircraft: unknown) => {
+      const { id } = await call("saveReplay", "user_a", { ...recording, aircraft });
+      return (await call("replay?id=" + id, "user_a")).aircraft;
+    };
+    assert.equal(await saved("A350"), "A350");
+    assert.equal(await saved("A320"), "A320");
+    assert.equal(await saved("B747"), undefined);
+    assert.equal(await saved({ evil: true }), undefined);
+    assert.equal(await saved(undefined), undefined);
+  });
+
+  it("keeps the livery a replay was saved with, and only a known one", async () => {
+    const { call } = setup();
+    const saved = async (livery: unknown) => {
+      const { id } = await call("saveReplay", "user_a", { ...recording, aircraft: "A350", livery });
+      return (await call("replay?id=" + id, "user_a")).livery;
+    };
+    assert.equal(await saved("iberia"), "iberia");
+    assert.equal(await saved("another"), undefined);
+    assert.equal(await saved({ evil: true }), undefined);
+    assert.equal(await saved(undefined), undefined);
+  });
+
+  it("keeps the taxiing traffic's clock, and only a number", async () => {
+    const { call } = setup();
+    const saved = async (taxiSecondsAtTouchdown: unknown) => {
+      const { id } = await call("saveReplay", "user_a", { ...recording, track: { ...recording.track, taxiSecondsAtTouchdown } });
+      const { track } = await call("replay?id=" + id, "user_a");
+      return (track as ReplayTrack).taxiSecondsAtTouchdown;
+    };
+    assert.equal(await saved(12.5), 12.5);
+    assert.equal(await saved(undefined), undefined); // recorded before the traffic moved
+    assert.equal(await saved("12"), undefined);
   });
 
   it("checks the frame order, strips unrelated fields and removes recordings with the account", async () => {

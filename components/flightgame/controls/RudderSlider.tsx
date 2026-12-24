@@ -13,17 +13,21 @@
 import React, { useCallback, useMemo } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
-import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
+import Animated, { useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 
+import { detent, knobTick } from "../haptics";
+import { stickLandmark } from "./a320ControlFeel";
 import { MOVING } from "@/components/flightgame/pfd/live";
 import { COCKPIT, PFD_FONT, PFD_FONT_BOLD, UI } from "@/components/flightgame/theme";
 import { gradient } from "@/components/ui/gradient";
 
 type Props = {
+  tactile?: boolean;
   width: number;
   height: number; // the caption and the track
   onChange: (v: number) => void;
+  joystick?: SharedValue<number>; // a computer's joystick: the knob follows it, let go
 };
 
 // The knob: wide and tall enough to grab at a glance (21 Dec 2026, the
@@ -42,7 +46,7 @@ function deflection(x: number, w: number): number {
   return Math.max(-1, Math.min(1, (x - w / 2) / half));
 }
 
-export default function RudderSlider({ width, height, onChange }: Props) {
+export default function RudderSlider({ width, height, onChange, tactile = false, joystick }: Props) {
   const trackW = Math.max(60, width - 2 * SIDE);
   const v = useSharedValue(0);
   const emit = useCallback((d: number) => onChange(d), [onChange]);
@@ -54,6 +58,7 @@ export default function RudderSlider({ width, height, onChange }: Props) {
         .onBegin((e) => {
           "worklet";
           const d = deflection(e.x, trackW);
+          if (tactile) scheduleOnRN(knobTick);
           v.set(d);
           scheduleOnRN(emit, d);
         })
@@ -61,6 +66,7 @@ export default function RudderSlider({ width, height, onChange }: Props) {
           "worklet";
           const d = deflection(e.x, trackW);
           if (d === v.get()) return;
+          if (tactile && stickLandmark(v.get(), d)) scheduleOnRN(detent, Math.abs(d) === 1);
           v.set(d);
           scheduleOnRN(emit, d);
         })
@@ -69,11 +75,11 @@ export default function RudderSlider({ width, height, onChange }: Props) {
           v.set(withTiming(0, { duration: CENTRE_MS }));
           scheduleOnRN(emit, 0);
         }),
-    [trackW, emit, v]
+    [trackW, emit, v, tactile]
   );
 
   const reach = (trackW - KNOB_W) / 2;
-  const knob = useAnimatedStyle(() => ({ transform: [{ translateX: v.get() * reach }] }));
+  const knob = useAnimatedStyle(() => ({ transform: [{ translateX: (v.get() || (joystick?.get() ?? 0)) * reach }] }));
   const knobH = Math.max(KNOB_H.min, Math.min(KNOB_H.max, height - 20));
   const touchH = knobH + 4;
   const captionH = Math.max(0, height - touchH + 6);

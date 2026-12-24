@@ -1,7 +1,6 @@
-// Home's sheet as black glass, the airport showing faintly through at its
-// top (HOME_SHEET; 11 Dec 2026, with the app's black and white; a colour
-// gradient since 9 Dec 2026, the user: "a color gradient and liquid
-// glassy"): Liquid Glass where iOS has it (26 and later), a dark material
+// Home's sheet as dark glass, the background's blooms showing through it
+// (HOME_SHEET; 23 Dec 2026, the user; black over a picture from 11 Dec):
+// Liquid Glass where iOS has it (26 and later), a dark material
 // blur before (an iPad on iPadOS 16) and on the web, solid black with
 // Reduce Transparency on. It fills the sheet's background shape
 // (DetentSheet), which clips it to its corners and draws the rim.

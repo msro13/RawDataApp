@@ -231,3 +231,25 @@ CREATE TABLE IF NOT EXISTS replays (
   recording TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS replay_library ON replays(owner, created DESC);
+
+-- What the invitations come to (21 Dec 2026, the user: the invite loop,
+-- server/ranking/invites.ts): a day's total for each step of a shared
+-- challenge. No account, device, address or landing.
+CREATE TABLE IF NOT EXISTS invite_counts (
+  day TEXT NOT NULL,                  -- YYYY-MM-DD, UTC
+  event TEXT NOT NULL,                -- sender, sent, opened, flown, replied, get (components/community/counts.ts)
+  n INTEGER NOT NULL,
+  PRIMARY KEY (day, event)
+);
+
+-- The landings shared with a link (23 Dec 2026, the user: the link opens
+-- its report and its replay; server/ranking/landings.ts). No account: the
+-- film, the weather and the touchdown's figures, until the link expires.
+CREATE TABLE IF NOT EXISTS shared_landings (
+  id TEXT PRIMARY KEY,                -- random, in the link
+  created TEXT NOT NULL,              -- YYYY-MM-DD, UTC
+  expires TEXT NOT NULL,              -- the link's last day, UTC
+  landing TEXT NOT NULL               -- packed (components/community/sharedLanding.ts)
+);
+CREATE INDEX IF NOT EXISTS shared_landings_day ON shared_landings(created);
+CREATE INDEX IF NOT EXISTS shared_landings_end ON shared_landings(expires);

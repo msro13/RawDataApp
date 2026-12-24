@@ -48,6 +48,7 @@ export const UI = {
   knob: "#1b2026", // the EFIS knobs under the ND
   knobEdge: "#56616c",
   hint: "rgba(0, 0, 0, 0.88)", // a first-time hint's pill over a display
+  coach: "#78E5FF", // the control or button the coach points at (as the first landing's)
 };
 
 // The EFIS control panel's knobs, as the A320's (decided 15 Nov 2026, the
@@ -205,8 +206,9 @@ export const AUTOBRK = {
 // link), never a fill
 // under text, never a verdict, and not among the interview's ratings, whose
 // cyan is its neighbour (its one fill: the interview's speak button, a
-// deeper blue, `voice`, the user's choice of 13 Dec 2026); and the sunset of Home's picture, a light on the
-// Challenge and its ranking (LIGHT below). No orange beyond that: a solid
+// deeper blue, `voice`, the user's choice of 13 Dec 2026); and the sunset, a
+// light on the Challenge and its ranking (LIGHT below). Home's background
+// alone has more: its blooms (BLOOM, 23 Dec 2026, the user). No orange beyond that: a solid
 // one sits beside the red verdict and the bronze, and is a caution to a
 // pilot. Its pieces: components/ui/Ink.tsx. The cockpit's displays and
 // panels keep the aircraft's colours (COLORS, EFIS, FCU and the others
@@ -287,19 +289,34 @@ export const HOME = {
   scrim: "rgba(0, 0, 0, 0.6)",
 } as const;
 
-// Home's sheet: black glass over the airport (11 Dec 2026, with the black
-// and white; the lagoon's azure from 9 Dec 2026), the picture showing
-// faintly through at its top. `tint` lies over the glass (Liquid Glass on
-// iOS 26, a dark blur before and on the web); `solid` takes its place with
-// Reduce Transparency on; `edge` is its rim.
-export const HOME_SHEET = {
-  tint: "linear-gradient(180deg, rgba(0, 0, 0, 0.66) 0%, rgba(0, 0, 0, 0.84) 30%, rgba(0, 0, 0, 0.94) 75%, rgba(0, 0, 0, 0.97) 100%)",
-  solid: INK.bg,
-  edge: "rgba(255, 199, 161, 0.36)", // INK.sunlit: the sunset on the glass's edge
+// Home's background (23 Dec 2026, the user: "a black background with color
+// blooms", in the place of the night approach's photo): the evening sky's
+// colours, as the r, g, b of the gradients in components/home/Blooms.tsx.
+// Light only, never a fill, a word or a verdict, and Home's alone.
+export const BLOOM = {
+  azure: "38, 122, 255", // the icon's sky
+  ember: "255, 106, 48", // the icon's ground, the sunset below
+  rose: "226, 48, 122",
+  teal: "0, 178, 168",
+  indigo: "82, 70, 255",
 } as const;
 
-// The sunset of Home's picture falling on a card from its top left, where
-// the sun stands in it: a radial gradient laid on the card's own fill
+// Home's sheet: black glass over the blooms (23 Dec 2026; over the airport
+// from 11 Dec 2026), nearly black, a little of their colour showing through
+// all the way down, as at full height the sheet is all there is to see. `tint` lies over the glass
+// (Liquid Glass on iOS 26, a dark blur before and on the web); `solid` takes
+// its place with Reduce Transparency on; `edge` is its rim; `card` Home's
+// cards, which let a little of the colour through as it passes under them.
+export const HOME_SHEET = {
+  tint: "linear-gradient(180deg, rgba(0, 0, 0, 0.46) 0%, rgba(0, 0, 0, 0.52) 100%)",
+  solid: INK.bg,
+  edge: "rgba(255, 255, 255, 0.2)",
+  card: "rgba(36, 36, 40, 0.6)",
+  cardEdge: "rgba(255, 255, 255, 0.09)", // their hairline, which keeps them apart from the glass
+} as const;
+
+// The sunset (Home's picture until 14 Dec 2026) falling on a card from its
+// top left: a radial gradient laid on the card's own fill
 // (components/ui/gradient.ts). Only on the Challenge (its card, its line on
 // the low sheet, How to land) and the pilot's place on its ranking. At its
 // peak on a card white keeps 12:1 and text2 5:1: no fainter text in it,
@@ -307,12 +324,59 @@ export const HOME_SHEET = {
 // `transparent`, which greys the middle.
 export const LIGHT = {
   sunset: "radial-gradient(circle at 12% 0%, rgba(255, 122, 61, 0.2) 0%, rgba(255, 122, 61, 0) 62%)",
+  // The same light at the touchdown of a landing that lost next to nothing,
+  // on the report's runway (landing/RunwayPicture.tsx).
+  touchdown: "#FF7A3D",
 } as const;
 
 // A verdict's or a tone's colour on the post-flight cards, the logbook and
 // Home (good, fair, poor; info is said, not judged): one map since 1 Dec
 // 2026 (the debrief and the report had one each).
 export const VERDICT_TINT = { good: HOME.green, fair: HOME.orange, poor: HOME.red, info: "#A3A3A8" } as const;
+
+// The memory items' flashcards, black and white by turns (23 Dec 2026, the
+// user: "alternate between the current background color and text color and
+// the opposite, so white background and black text"): the app's dark card,
+// and the same card on white, its greys and its verdicts deep enough to read
+// there (the small print 4.5:1 or better, a verdict's dot 3:1).
+export type CardFace = {
+  card: string;
+  edge: string; // the rim, a hairline
+  field: string; // what is inset in the card
+  track: string; // the score's bar, unfilled
+  text: string;
+  text2: string;
+  text3: string;
+  sky: string;
+  caution: string;
+  verdict: Record<keyof typeof VERDICT_TINT, string>;
+};
+export const CARD_FACES: { dark: CardFace; light: CardFace } = {
+  dark: {
+    card: INK.card,
+    edge: INK.edge,
+    field: INK.raised,
+    track: HOME.fieldEdge,
+    text: HOME.text,
+    text2: HOME.text2,
+    text3: HOME.text3,
+    sky: HOME.sky,
+    caution: HOME.orange,
+    verdict: VERDICT_TINT,
+  },
+  light: {
+    card: INK.button,
+    edge: "rgba(0, 0, 0, 0.14)",
+    field: "#EFEFF4",
+    track: "#D9D9DE",
+    text: INK.onButton,
+    text2: INK.onButton2,
+    text3: "rgba(0, 0, 0, 0.56)",
+    sky: INK.skyOnWhite,
+    caution: "#B27100",
+    verdict: { good: "#248A3D", fair: "#B27100", poor: "#D70015", info: "#77777C" },
+  },
+};
 
 // Who does it, on Tasksharing's pages: the left seat's or the pilot
 // flying's in white, the right seat's or the pilot monitoring's in grey

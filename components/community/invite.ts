@@ -1,16 +1,20 @@
 import { isDay, utcDay } from "@/sim/game/daily";
 import { weeklyEvent, weekOf } from "@/sim/game/events";
+import { LANDING_START_RA_FT } from "@/sim/game/landing";
 import type { GameStart } from "@/sim/headless/scenarios";
 import { CALM, windText } from "@/sim/world/wind";
 import { parseChoices, parseStartParams, startParams } from "../flightgame/setup/choices";
 import { conditionsOf, conditionsSuffix, customConditions, type Conditions } from "../flightgame/setup/conditions";
 import { CHALLENGE_GAME, dailyGame } from "../flightgame/landing/games";
 import { conditionsText } from "../progress/career";
+import { DEFAULT_USERNAME, usernameProblem } from "../tester/profile";
 
 export type Result = { score: number; g: number; centre: number; distance: number };
 export type Scenario = Partial<Conditions> & { seed: number; day?: string; week?: string; approach?: GameStart; ceiling?: number | null };
 export type Invite = Scenario & { target: Result; expires: string };
-export type Round = { scenario: Scenario; invite?: Invite; board?: string; week?: string; challenge?: string };
+// `from`: who sent the invitation, when they gave a name; `passed`: opened
+// with Pass the controls on the sender's own device, not from a link.
+export type Round = { scenario: Scenario; invite?: Invite; from?: string | null; passed?: boolean; board?: string; week?: string; challenge?: string };
 
 export function resultOf(score: number, g: number, td: { centreM: number; distM: number }): Result {
   return { score, g, centre: Math.round(td.centreM * 100), distance: Math.round(td.distM) };
@@ -20,7 +24,8 @@ export function invitation(scenario: Scenario, target: Result, now = new Date())
   return { ...scenario, target, expires: utcDay(new Date(now.getTime() + 30 * 86400000)) };
 }
 
-// Only simulator settings and four rounded results travel in a link. No account, replay or device data.
+// Only simulator settings and four rounded results travel in a link. No account or device data; the landing's
+// report and replay are on our server, under the link's `landing` (sharedLanding.ts).
 export function encodeInvite(i: Invite) {
   const { score, g, centre, distance } = i.target;
   const a = i.approach;
@@ -33,9 +38,37 @@ export function encodeInvite(i: Invite) {
 }
 
 export const webOrigin = (process.env.EXPO_PUBLIC_WEB_ORIGIN || "https://runway35.com").replace(/\/$/, "");
-export const inviteUrl = (i: Invite) => webOrigin + "/duel?flight=" + encodeInvite(i);
-export const shareText = (i: Invite) =>
-  "Runway 35 · " + describe(i) + "\n" + i.target.score + "/100 · " + i.target.g.toFixed(2) + " g. Your controls!\n" + inviteUrl(i);
+
+// The sender's name (21 Dec 2026, the user: the invite loop), beside the
+// flight in the link rather than in it, so a link opens in every version.
+// Anyone can edit an address: only what the app takes as a username is
+// shown, and the default one says nothing.
+export function senderName(raw: unknown): string | null {
+  if (typeof raw !== "string" || usernameProblem(raw) !== null) return null;
+  const name = raw.trim();
+  return name === DEFAULT_USERNAME ? null : name;
+}
+
+// The landing itself, when it was sent with the link (23 Dec 2026, the user:
+// the recipient sees its report and its replay): `landing`, where it is
+// kept, beside the flight as the name is, so older versions still open the
+// challenge; `watch`, shared from the replay, which opens on it.
+export type Shown = { landing?: string | null; watch?: boolean };
+export const landingId = (raw: unknown): string | null => (typeof raw === "string" && /^[a-f0-9]{32}$/.test(raw) ? raw : null);
+export const WATCH = "replay"; // the link's `view`
+
+const landingToBeat = (i: Invite, from?: string | null, watch = false) =>
+  (from ? from + ": " : "") + i.target.score + "/100 · " + i.target.g.toFixed(2) + " g. " + (watch ? "Watch the replay" : "Your controls");
+export const inviteUrl = (i: Invite, from?: string | null, { landing, watch }: Shown = {}) =>
+  webOrigin + "/duel?flight=" + encodeInvite(i) + (from ? "&from=" + encodeURIComponent(from) : "") +
+  (landing ? "&landing=" + landing + (watch ? "&view=" + WATCH : "") : "");
+export const shareText = (i: Invite, from?: string | null, shown: Shown = {}) =>
+  "Runway 35 · " + describe(i) + "\n" + landingToBeat(i, from, !!shown.landing && shown.watch) + "!\n" + inviteUrl(i, from, shown);
+// The card WhatsApp and the like show for the link (server/web).
+export const previewOf = (i: Invite, from: string | null, shown: Shown = {}) => ({
+  title: landingToBeat(i, from, !!shown.landing && shown.watch) + ".",
+  description: describe(i) + (shown.landing ? ". See the landing’s report and replay, then fly it yourself." : ". Fly the same A320 landing in your browser, no app needed."),
+});
 
 export function weeklyScenario(week: string): Scenario {
   const { index, wind, seed } = weeklyEvent(week);
@@ -54,7 +87,7 @@ export function gameFor(s: Scenario) {
 export function describe(s: Scenario) {
   const a = s.approach;
   if (a) return a.distNm + " NM · " + (a.angleDeg ? a.angleDeg + "° " + a.side + " · " : "") + conditionsText(a.wind, s.ceiling ?? null) + conditionsSuffix(s);
-  return "400 ft · " + (s.week || s.day ? gameFor(s)!.detail : "Calm and clear");
+  return LANDING_START_RA_FT + " ft · " + (s.week || s.day ? gameFor(s)!.detail : "Calm and clear");
 }
 
 export function decodeInvite(raw: unknown, now = new Date()): Invite | null {

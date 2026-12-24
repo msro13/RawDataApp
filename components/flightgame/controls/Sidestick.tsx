@@ -1,10 +1,12 @@
 import React, { useCallback, useMemo } from "react";
 import { Image, Platform, Pressable, StyleSheet, View, type ViewStyle } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
-import Animated, { useAnimatedStyle, useSharedValue } from "react-native-reanimated";
+import Animated, { useAnimatedStyle, useSharedValue, type SharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 
 import { PULL_TARGET } from "../landing/lesson";
+import { detent, knobTick } from "../haptics";
+import { stickLandmark } from "./a320ControlFeel";
 import { MOVING } from "@/components/flightgame/pfd/live";
 import { COCKPIT, UI } from "@/components/flightgame/theme";
 import { gradient } from "@/components/ui/gradient";
@@ -15,6 +17,7 @@ export type SidestickValue = {
 };
 
 type Props = {
+  tactile?: boolean;
   highlight?: boolean;
   size: number; // the drawn stick
   // Touch area, centred on the stick; defaults to the stick's size. A
@@ -34,6 +37,9 @@ type Props = {
   // corner, out of the stick's touch area so a tap on it never moves the
   // stick.
   onTakeover?: () => void;
+  // A computer's joystick (useJoystick.ts): the drawn stick follows it while
+  // no thumb is on it.
+  joystick?: SharedValue<SidestickValue>;
 };
 
 // The takeover pushbutton: its size and its inset from the panel's corner.
@@ -64,7 +70,7 @@ function follow(origin: number, at: number, travel: number): number {
   return Math.max(at - travel, Math.min(at + travel, origin));
 }
 
-function Sidestick({ highlight, size, zoneWidth, zoneHeight, onChange, knobMax = 88, panel = false, travelScale = 1, onTakeover }: Props) {
+function Sidestick({ highlight, size, zoneWidth, zoneHeight, onChange, knobMax = 88, panel = false, travelScale = 1, onTakeover, tactile = false, joystick }: Props) {
   // The stick moves on the UI thread, so the knob follows the thumb even
   // while the JS thread runs the simulation and draws the displays; the
   // model gets each new deflection. Released, it springs back to neutral.
@@ -86,6 +92,7 @@ function Sidestick({ highlight, size, zoneWidth, zoneHeight, onChange, knobMax =
         .minDistance(0)
         .onBegin(() => {
           "worklet";
+          if (tactile) scheduleOnRN(knobTick);
           ox.set(0);
           oy.set(0);
         })
@@ -96,6 +103,9 @@ function Sidestick({ highlight, size, zoneWidth, zoneHeight, onChange, knobMax =
           const nx = (e.translationX - ox.get()) / tx;
           const ny = (e.translationY - oy.get()) / ty;
           if (nx === x.get() && ny === y.get()) return;
+          if (tactile && (stickLandmark(x.get(), nx) || stickLandmark(y.get(), ny))) {
+            scheduleOnRN(detent, Math.abs(nx) === 1 || Math.abs(ny) === 1);
+          }
           x.set(nx);
           y.set(ny);
           scheduleOnRN(emit, nx, ny);
@@ -106,7 +116,7 @@ function Sidestick({ highlight, size, zoneWidth, zoneHeight, onChange, knobMax =
           y.set(0);
           scheduleOnRN(emit, 0, 0);
         }),
-    [tx, ty, emit, x, y, ox, oy]
+    [tx, ty, emit, x, y, ox, oy, tactile]
   );
 
   const knobSize = Math.max(56, Math.min(knobMax, size * 0.46));
@@ -117,9 +127,11 @@ function Sidestick({ highlight, size, zoneWidth, zoneHeight, onChange, knobMax =
     panel ? Math.max(0, (zone ?? size) / 2 - knobSize * half - EDGE) : size * 0.4;
   const offX = reach(zoneWidth, KNOB_HALF_W);
   const offY = reach(zoneHeight, KNOB_HALF_H);
-  const knobStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: x.get() * offX }, { translateY: y.get() * offY }],
-  }));
+  const knobStyle = useAnimatedStyle(() => {
+    const held = x.get() !== 0 || y.get() !== 0;
+    const joy = held ? undefined : joystick?.get();
+    return { transform: [{ translateX: (joy ? joy.x : x.get()) * offX }, { translateY: (joy ? joy.y : y.get()) * offY }] };
+  });
 
   const stick = (
     <GestureDetector gesture={pan}>

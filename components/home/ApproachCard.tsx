@@ -9,7 +9,7 @@ import React, { useState } from "react";
 import { StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
 
-import { alpha, COLORS, INK, PFD_FONT, PFD_FONT_BOLD, SPACING } from "@/components/flightgame/theme";
+import { alpha, COLORS, HOME_SHEET, INK, PFD_FONT, PFD_FONT_BOLD, SPACING } from "@/components/flightgame/theme";
 import { DEFAULT_CHOICES, type SetupChoices } from "@/components/flightgame/setup/choices";
 import { labelOf } from "@/components/flightgame/setup/conditions";
 import { RUNWAY_ID } from "@/components/flightgame/setup/describe";
@@ -158,7 +158,9 @@ const styles = StyleSheet.create({
     borderCurve: "continuous",
     padding: SPACING.lg + 4,
     gap: 4,
-    backgroundColor: INK.card,
+    backgroundColor: HOME_SHEET.card,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: HOME_SHEET.cardEdge,
   },
   instrument: {
     backgroundColor: COLORS.black,

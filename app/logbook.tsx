@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import type { MaterialIcons } from "@expo/vector-icons";
 
@@ -26,6 +26,7 @@ import { confirmAction } from "@/components/tasksharing/confirm";
 import { ActionCard, Card, Row, SectionLabel } from "@/components/tester/Cards";
 import CircleButton from "@/components/tester/CircleButton";
 import Sheet from "@/components/tester/Sheet";
+import { Chips } from "@/components/ui/Ink";
 import type { Outcome, Tone } from "@/sim/game/approach";
 
 const OUTCOME_ICON: Record<Outcome, keyof typeof MaterialIcons.glyphMap> = {
@@ -72,22 +73,13 @@ export default function LogbookScreen() {
   return (
     <View style={styles.fill}>
       <Sheet title="Logbook" modal onClose={() => router.back()} right={<CircleButton icon="plus" label="New approach" onPress={setup} />}>
-        <View style={styles.chips} accessibilityRole="tablist">
-          {LOG_FILTERS.map((f) => (
-            <Pressable
-              key={f.id}
-              onPress={() => pick(f.id)}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: filter === f.id }}
-              style={[styles.chip, filter === f.id && styles.chipOn]}
-            >
-              <Text style={[styles.chipText, filter === f.id && styles.chipTextOn]}>
-                {f.label}
-                {counts[f.id] > 0 ? ` ${counts[f.id]}` : ""}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
+        <Chips
+          value={filter}
+          options={LOG_FILTERS.map((f) => f.id)}
+          label="Logbook"
+          labelOf={(id) => LOG_FILTERS.find((f) => f.id === id)!.label + (counts[id] > 0 ? ` ${counts[id]}` : "")}
+          onChange={pick}
+        />
         {filter !== "approaches" ? (
           <OtherLog filter={filter} src={src} shown={shown} onMore={() => setShown((n) => n + PAGE)} onOpen={setOpen} />
         ) : log.length === 0 ? (
@@ -280,30 +272,6 @@ function Figure({ value, label }: { value: string; label: string }) {
 const styles = StyleSheet.create({
   fill: {
     flex: 1,
-  },
-  chips: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: SPACING.sm,
-  },
-  chip: {
-    minHeight: 40,
-    paddingHorizontal: SPACING.lg,
-    borderRadius: 20,
-    justifyContent: "center",
-    backgroundColor: HOME.field,
-  },
-  chipOn: {
-    backgroundColor: HOME.accent,
-  },
-  chipText: {
-    color: HOME.text,
-    fontSize: 16,
-    fontWeight: "500",
-  },
-  chipTextOn: {
-    color: HOME.onAccent,
-    fontWeight: "600",
   },
   stats: {
     padding: 20,

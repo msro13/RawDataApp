@@ -4,26 +4,30 @@
 // windshield's are (outside/OutsideView.tsx); the gauges only when what
 // they show changes (feed.ts). It takes the touches: one finger looks
 // around, two zoom.
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { StyleSheet } from "react-native";
 
 import type { PfdLiveValue } from "../pfd/live";
 import { poseOf } from "../outside/livePose";
 import { SEND_MS } from "../outside/poseTrack";
 import type { OutsideWeather } from "../outside/scene";
-import type { GlassData } from "./A350Glass";
+import type { FlightFrame } from "./a350Layout";
 import CockpitCanvas from "./CockpitCanvas";
+import type { Aircraft3D } from "./decks";
 import { gaugesKey } from "./feed";
+import type { GlassData } from "./Glass";
 import type { Gauges } from "./instruments";
 
 type Props = {
-  a350: boolean;
+  aircraft: Aircraft3D;
   glass?: GlassData;
   cameraButton: { top: number; left: number; height: number };
   live: PfdLiveValue;
   gauges: Gauges;
   weather: OutsideWeather;
-  bottom: number; // room kept at the foot for the controls
+  framing: FlightFrame;
+  onReady: () => void; // drawn: the loading screen over it can go
+  onFailed: () => void;
 };
 
 const read = (live: PfdLiveValue) => {
@@ -31,7 +35,7 @@ const read = (live: PfdLiveValue) => {
   return { sample: v, pose: poseOf(v), altFt: Math.round(v.altFt), vsFpm: Math.round(v.vsFpm / 10) * 10, t: performance.now() };
 };
 
-export default function CockpitView({ a350, glass, cameraButton, live, gauges, weather, bottom }: Props) {
+export default function CockpitView({ aircraft, glass, cameraButton, live, gauges, weather, framing, onReady, onFailed }: Props) {
   const [sent, setSent] = useState(() => read(live));
   useEffect(() => {
     let raf = 0;
@@ -46,14 +50,17 @@ export default function CockpitView({ a350, glass, cameraButton, live, gauges, w
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
   }, [live]);
+  // Across the web view a function answers with a promise.
+  const ready = useCallback(async () => onReady(), [onReady]);
+  const failed = useCallback(async () => onFailed(), [onFailed]);
   // The same object while the screens would show the same: nothing crosses.
   const [held, setHeld] = useState(gauges);
   if (gaugesKey(held) !== gaugesKey(gauges)) setHeld(gauges);
   return (
     <CockpitCanvas
-      a350={a350}
+      aircraft={aircraft}
       glass={glass}
-      sample={a350 ? sent.sample : undefined}
+      sample={sent.sample}
       cameraButton={cameraButton}
       pose={sent.pose}
       poseT={sent.t}
@@ -61,7 +68,9 @@ export default function CockpitView({ a350, glass, cameraButton, live, gauges, w
       vsFpm={sent.vsFpm}
       gauges={held}
       weather={weather}
-      bottom={bottom}
+      framing={framing}
+      onReady={ready}
+      onFailed={failed}
       dom={{ scrollEnabled: false, style: StyleSheet.absoluteFill }}
     />
   );

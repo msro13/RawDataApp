@@ -5,8 +5,8 @@
 // one tap and the Ranking beside it. The figures come from
 // ranking.ts, challengeFigures. `fill`: as tall as the approach card beside
 // it on an iPad (columns.ts). Both flights come before the optional statistics.
-// Black and white since 11 Dec 2026 (INK), in the light of the sunset behind
-// the sheet (LIGHT): Fly Now! the page's one white
+// Black and white since 11 Dec 2026 (INK), in the light of the sunset
+// (LIGHT): Fly Now! the page's one white
 // pill. Its name, Perfect Touchdowns, on The Challenge's line where the card is
 // wide enough (an iPad's), else under it.
 // Since 13 Dec 2026 (the plan's "Fun and progression" row): a new pilot's
@@ -17,9 +17,10 @@ import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
 
-import { INK, LIGHT, SPACING } from "@/components/flightgame/theme";
+import { HOME_SHEET, INK, LIGHT, SPACING } from "@/components/flightgame/theme";
 import type { Figure } from "@/components/ranking/ranking";
 import { gradient } from "@/components/ui/gradient";
+import { LANDING_START_RA_FT } from "@/sim/game/landing";
 import { PillButton } from "@/components/ui/Ink";
 
 import { FIRST_LANDING } from "./today";
@@ -54,7 +55,7 @@ export default function ChallengeCard({
         <Text style={styles.kicker}>The Challenge</Text>
         <Text style={styles.title}>Perfect Touchdowns</Text>
       </View>
-      <Text style={styles.detail}>Short final · 400 ft · Calm and clear</Text>
+      <Text style={styles.detail}>Short final · {LANDING_START_RA_FT} ft · Calm and clear</Text>
       {fresh ? <Text style={styles.first}>{FIRST_LANDING}</Text> : null}
       <View style={[styles.buttons, fill && styles.foot]}>
         <PillButton style={{ flex: 1.25 }} title="Fly Now!" onPress={onFly} />
@@ -119,7 +120,9 @@ const styles = StyleSheet.create({
     borderCurve: "continuous",
     padding: SPACING.lg + 4,
     gap: 4,
-    backgroundColor: INK.card,
+    backgroundColor: HOME_SHEET.card,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: HOME_SHEET.cardEdge,
   },
   // The two words on one line where they fit, sharing a baseline.
   heading: {

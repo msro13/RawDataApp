@@ -1,6 +1,5 @@
-// The landing game over the cockpit.
-// the 3, 2, 1, GO countdown while the aircraft holds still on the
-// glideslope, and 8 s after the touchdown the report: the grade and score,
+// The landing game over the cockpit: the touchdown's stamp and the flare
+// cue, and 8 s after the touchdown the report: the grade and score,
 // the best so far, each touchdown figure with how it went, the Challenge's
 // line for the ranking, and Fly it again, Ranking or Exit, held at the card's
 // foot while the rest scrolls (in landscape they were below the fold).
@@ -8,44 +7,23 @@
 // and setup, and Close. A failure's memory-item debrief uses the same
 // card, with each item's reference.
 import React from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import Animated, { BounceIn, FadeOut, Keyframe, ZoomIn } from "react-native-reanimated";
 
 import ReplayBubble from "@/components/flightgame/replay/ReplayBubble";
 import { HOME, INK, SPACING, UI, VERDICT_TINT } from "@/components/flightgame/theme";
-import { Dot, PillButton } from "@/components/ui/Ink";
+import type { ButtonIcon } from "@/components/ui/Buttons.types";
+import { Dot, PillButton, TextLink } from "@/components/ui/Ink";
 import { touchdownWord } from "@/components/flightgame/feel";
 import type { Stamp } from "@/sim/game/challengeFlow";
 
 import type { FlareCue } from "./cue";
 import type { ReportItem, Verdict } from "@/sim/game/score";
 
-const BADGE = 150;
 const STAMP_H = 112;
 const CUE_H = 64;
 // "info": shown, not judged (a memory item that does not apply).
 const VERDICT_COLOUR: Record<Verdict, string> = VERDICT_TINT;
-
-// centreY: where its middle goes, from the top (default: the middle).
-export function Countdown({ count, centreY }: { count: number; centreY?: number }) {
-  const size = centreY === undefined ? BADGE : Math.min(BADGE, Math.max(80, centreY * 1.2));
-  return (
-    <View pointerEvents="none" style={[styles.fill, centreY !== undefined && { justifyContent: "flex-start" }]}>
-      <View
-        style={[
-          styles.countBadge,
-          { width: size, height: size, borderRadius: size / 2 },
-          centreY !== undefined && { marginTop: Math.max(0, centreY - size / 2) },
-        ]}
-        accessibilityLiveRegion="assertive"
-      >
-        <Text style={[styles.countText, { fontSize: size * 0.53 }, count === 0 && { color: HOME.green, fontSize: size * 0.42 }]}>
-          {count === 0 ? "GO" : String(count)}
-        </Text>
-      </View>
-    </View>
-  );
-}
 
 // How the stamp comes, by the touchdown (15 Dec 2026, the user: a
 // different animation for each landing): a soft one springs in, a firm one
@@ -79,7 +57,8 @@ function stampEntering(word: string) {
 // The touchdown's figure, stamped over the windshield as the aircraft rolls
 // out (13 Dec 2026, the plan's "Fun and progression" row): its word and
 // its load factor, the ranking's figure, once the peak is in
-// (sim/game/challengeFlow.ts). Where the countdown stands.
+// (sim/game/challengeFlow.ts). centreY: where its middle goes, from the
+// top (default: the middle).
 export function TouchdownStamp({ stamp, centreY }: { stamp: Stamp; centreY?: number }) {
   const word = touchdownWord(stamp);
   return (
@@ -115,7 +94,7 @@ export function FlareCueChip({ cue, centreY }: { cue: Exclude<FlareCue, null>; c
   );
 }
 
-export type ReportAction = { label: string; onPress: () => void; primary?: boolean };
+export type ReportAction = { label: string; onPress: () => void; primary?: boolean; icon?: ButtonIcon };
 
 // A scored report: the landing's, or a failure's memory items
 // (sim/failures/assess.ts), whose rows give their FCOM or QRH page.
@@ -162,9 +141,7 @@ export function ReportCard({
           <ReportItems items={report.items} />
           {footnote ? (
             onFootnote ? (
-              <Pressable onPress={onFootnote} hitSlop={8} accessibilityRole="button">
-                {({ pressed }) => <Text style={[styles.footnote, styles.footnoteLink, pressed && styles.footnotePressed]}>{footnote}</Text>}
-              </Pressable>
+              <TextLink strong tint={HOME.accent} text="subheadline" title={footnote} onPress={onFootnote} style={styles.footnoteLink} />
             ) : (
               <Text style={styles.footnote}>{footnote}</Text>
             )
@@ -228,16 +205,6 @@ const styles = StyleSheet.create({
     backgroundColor: HOME.scrim,
     padding: SPACING.md,
   },
-  countBadge: {
-    width: 150,
-    height: 150,
-    borderRadius: 75,
-    backgroundColor: UI.barGlass, // over the windshield's sky
-    borderWidth: 2,
-    borderColor: HOME.glassEdge,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   stamp: {
     height: STAMP_H,
     minWidth: 200,
@@ -275,12 +242,6 @@ const styles = StyleSheet.create({
     fontSize: 46,
     fontWeight: "800",
     letterSpacing: -1,
-    fontVariant: ["tabular-nums"],
-  },
-  countText: {
-    color: HOME.text,
-    fontSize: 80,
-    fontWeight: "700",
     fontVariant: ["tabular-nums"],
   },
   card: {
@@ -392,18 +353,14 @@ const styles = StyleSheet.create({
     color: HOME.text3,
     fontSize: 13,
   },
+  footnoteLink: {
+    marginTop: SPACING.xs,
+  },
   footnote: {
     color: HOME.text2,
     fontSize: 15,
     marginTop: SPACING.md,
     textAlign: "center",
-  },
-  footnoteLink: {
-    color: HOME.accent,
-    fontWeight: "600",
-  },
-  footnotePressed: {
-    opacity: 0.6,
   },
   // Held at the card's foot, under the scrolling body.
   buttons: {

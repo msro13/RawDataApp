@@ -77,3 +77,6 @@ unity/Windshield/[Uu]ser[Ss]ettings/
 unity/builds/xcode/
 unity/builds/*.zip
 unity/builds/*.tgz
+
+# Python
+__pycache__/

@@ -1,11 +1,14 @@
 # Synthesises the flight game's generated sounds: the loops the game mixes
-# from the flight state (airflow, buffet, runway, reverse, hydraulics; the
-# engine is the user's recording, scripts/sound/engine.py), the touchdown and gear-lock one-shots, the
+# from the flight state (buffet, runway, reverse, hydraulics; the engines and
+# the airflow are the user's recording, scripts/sound/engine.py), the touchdown and gear-lock one-shots, the
 # continuous repetitive chime and the autopilot disconnection's cavalry charge. Loops are seamless: their noise is periodic
 # (random-phase spectra) and their tones make whole cycles.
 #
 # Usage: python3 -I scripts/sound/synth.py <dir with numpy, or ""> assets/sound [name,name...]
 # With names, only those sounds are written (the others keep their files).
+# The repetitive chime, the cavalry charge, the single chime and the triple
+# click come from the user's recording since 23 Dec 2026 (aurals.py): they are
+# only synthesised when named.
 import sys
 import wave
 
@@ -196,28 +199,6 @@ def c_chord(L=1.5):
     return x / np.abs(x).max() * 10 ** (-5 / 20)
 
 
-def knock(freq, L, tau, seed):
-    # The landing game's countdown (14 Dec 2026, the user: dry, low sounds in
-    # place of the high beeps): a short, dry thump, a low tone whose pitch
-    # falls a little as it starts, its harmonics dying first, with a dulled
-    # tick of noise for the strike and no tail. The fundamental sits where a
-    # phone's speaker still plays it, its harmonics making it heard lower.
-    # Its own random stream: the committed sounds stay as they are.
-    r = np.random.default_rng(seed)
-    n = n_of(L)
-    t = np.arange(n) / SR
-    pitch = freq * (1 + 0.35 * np.exp(-t / 0.018))
-    phase = 2 * np.pi * np.cumsum(pitch) / SR
-    body = np.sin(phase) * np.exp(-t / tau)
-    body += 0.45 * np.sin(2 * phase) * np.exp(-t / (tau * 0.55))
-    body += 0.2 * np.sin(3 * phase) * np.exp(-t / (tau * 0.35))
-    tick = np.fft.irfft(np.fft.rfft(r.standard_normal(n)) * band(np.fft.rfftfreq(n, 1 / SR), 300, 1400, 0), n)
-    tick *= np.exp(-t / 0.004)
-    x = body + 0.35 * tick / np.abs(tick).max()
-    x *= np.minimum(1, t / 0.0015) * np.minimum(1, (L - t) / 0.02)
-    return x / np.abs(x).max() * 10 ** (-2 / 20)
-
-
 def rainfall(L=9.0):
     # Airborne spray behind the glass and a stream of differently sized
     # impacts. Each impact excites a short, damped panel resonance and a
@@ -256,12 +237,14 @@ def wiper(L=0.68):
 def main():
     out = sys.argv[2]
     only = set(sys.argv[3].split(",")) if len(sys.argv) > 3 else None
-    # The synthesised engine is no longer played, but it is still made first
-    # so the random stream, and every sound after it, stays as committed.
+    recorded = {"crc", "cavalry", "single_chime", "triple_click"}  # aurals.py's
+    # The synthesised engine and wind are no longer played, but they are still
+    # made first so the random stream, and every sound after them, stays as
+    # committed.
     engine_whine()
     engine_roar()
+    wind()
     sounds = {
-        "wind": wind(),
         "buffet": buffet(),
         "runway": runway(),
         "reverse": reverse(),
@@ -269,9 +252,6 @@ def main():
         "touchdown": touchdown(),
         "gear_lock": gear_lock(),
         "crc": crc(),
-        # Last: they draw nothing from the random stream.
-        "count": knock(170, 0.18, 0.045, 3),
-        "count_go": knock(115, 0.42, 0.11, 1),
         "cavalry": cavalry(),
         "single_chime": single_chime(),
         "triple_click": triple_click(),
@@ -280,7 +260,7 @@ def main():
         "wiper": wiper(),
     }
     for name, x in sounds.items():
-        if only is not None and name not in only:
+        if name in recorded if only is None else name not in only:
             continue
         write(f"{out}/{name}.wav", x)
         print(f"{name}.wav {len(x) / SR:.2f} s")

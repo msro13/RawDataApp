@@ -26,7 +26,6 @@ const WIPER = require("@/assets/sound/wiper.wav");
 
 const LOOPS: Record<LoopName, number> = {
   engine: require("@/assets/sound/engine.wav"),
-  wind: require("@/assets/sound/wind.wav"),
   buffet: require("@/assets/sound/buffet.wav"),
   runway: require("@/assets/sound/runway.wav"),
   reverse: require("@/assets/sound/reverse.wav"),
@@ -62,12 +61,10 @@ const VOICES: Record<Phrase, number> = {
   "TERRAIN AHEAD PULL UP": require("@/assets/sound/v_terrain_ahead_pull_up.wav"),
   "GLIDE SLOPE": require("@/assets/sound/v_glide_slope.wav"),
   STALL: require("@/assets/sound/v_stall.wav"),
+  V1: require("@/assets/sound/v_v1.wav"),
 };
 const TOUCHDOWN = require("@/assets/sound/touchdown.wav");
 const GEAR_LOCK = require("@/assets/sound/gear_lock.wav");
-// The landing game's countdown: 3, 2, 1, then GO.
-const COUNT = require("@/assets/sound/count.wav");
-const COUNT_GO = require("@/assets/sound/count_go.wav");
 // The cabin's reaction to the landing, by its load (data/feel.ts's crowd;
 // the user's recordings, shaped by scripts/sound/crowd.py).
 const CROWD: Record<CrowdSound, number> = {
@@ -101,6 +98,7 @@ const PRIORITY: Record<Phrase, number> = {
   "GLIDE SLOPE": 2.5,
   "TOO LOW GEAR": 2,
   "SPEED SPEED SPEED": 3,
+  V1: 3,
   "CLIMB CLIMB": 3.5,
   "DESCEND DESCEND": 3.5,
   "MONITOR RADAR DISPLAY": 4,
@@ -180,8 +178,6 @@ export class GameSound {
       SINGLE_CHIME,
       TRIPLE_CLICK,
       C_CHORD,
-      COUNT,
-      COUNT_GO,
       ...Object.values(CROWD),
       ...(this.rain === "off" ? [] : [RAIN, WIPER]),
     ];
@@ -279,12 +275,6 @@ export class GameSound {
       if (!this.queue.some((q) => q.phrase === s.phrase)) this.queue.push({ ...s, at: now });
     }
     this.speak(now);
-  }
-
-  // A countdown knock, lower and longer for GO (dry, low thumps since 14 Dec 2026); the loops need not run.
-  beep(go: boolean): void {
-    if (this.closed) return;
-    this.play(go ? COUNT_GO : COUNT, this.gearBus, this.ctx.currentTime);
   }
 
   // The cabin's reaction to the landing, once, over whatever plays. It

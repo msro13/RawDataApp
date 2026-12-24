@@ -4,11 +4,13 @@ import { describe, it } from "node:test";
 import type { FcuView } from "../flightgame/fcu/display";
 import { gaugesKey, gaugesOf } from "../flightgame/cockpit/feed";
 import type { Gauges } from "../flightgame/cockpit/instruments";
-import { blend, drag, focal, FORWARD, isDoubleTap, pinch } from "../flightgame/cockpit/look";
+import { blend, drag, isDoubleTap, type Look, pinch } from "../flightgame/cockpit/look";
 
-describe("captain's 3D camera", () => {
+const FORWARD: Look = { yaw: 9, pitch: -16, zoom: 1 };
+
+describe("the 3D cockpit's camera", () => {
   it("looks toward the right seat and pedestal when the scene is dragged left and up", () => {
-    const f = focal(430, 932, 1);
+    const f = 300;
     const look = drag(FORWARD, -125, -80, f);
     assert.ok(look.yaw > FORWARD.yaw && look.pitch < FORWARD.pitch);
     assert.equal(look.zoom, 1);
@@ -18,12 +20,10 @@ describe("captain's 3D camera", () => {
   });
 
   it("pinching changes the lens and drag sensitivity without changing aim", () => {
-    for (const [h, w] of [[430, 932], [932, 430], [768, 1024]]) {
+    for (const f of [300, 520]) {
       const zoomed = pinch(FORWARD, 80, 160);
       assert.deepEqual(zoomed, { ...FORWARD, zoom: 2 });
-      const f = focal(h, w, 1);
-      const z = focal(h, w, zoomed.zoom);
-      assert.equal(z, f * 2);
+      const z = f * zoomed.zoom;
       assert.equal(drag(zoomed, 36, 0, z).yaw, drag(FORWARD, 18, 0, f).yaw);
       assert.deepEqual(pinch(zoomed, 160, 80), FORWARD);
     }
@@ -34,8 +34,8 @@ describe("captain's 3D camera", () => {
     assert.equal(pinch(FORWARD, 90, 0), FORWARD);
     assert.equal(pinch(FORWARD, 100, 5).zoom, 0.8);
     assert.equal(pinch(FORWARD, 10, 500).zoom, 4);
-    assert.deepEqual(drag(FORWARD, -5000, 5000, 200), { yaw: 85, pitch: 53, zoom: 1 });
-    assert.deepEqual(drag(FORWARD, 5000, -5000, 200), { yaw: -83, pitch: -72, zoom: 1 });
+    assert.deepEqual(drag(FORWARD, -5000, 5000, 200), { yaw: 155, pitch: 89, zoom: 1 });
+    assert.deepEqual(drag(FORWARD, 5000, -5000, 200), { yaw: -155, pitch: -89, zoom: 1 });
   });
 });
 

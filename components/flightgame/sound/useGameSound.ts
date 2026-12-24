@@ -83,13 +83,6 @@ export function useGameSound(p: AircraftProfile, muted: boolean, ils?: RunwayILS
     soundRef.current?.reset();
   }, []);
 
-  const beep = useCallback((go: boolean) => {
-    const sound = soundRef.current;
-    if (!sound) return;
-    sound.resume();
-    sound.beep(go);
-  }, []);
-
   // The cabin's reaction to the landing (landing/celebration.ts), and its
   // end at Fly again.
   const crowd = useCallback((s: CrowdSound) => {
@@ -101,5 +94,5 @@ export function useGameSound(p: AircraftProfile, muted: boolean, ils?: RunwayILS
 
   const hushCrowd = useCallback(() => soundRef.current?.hushCrowd(), []);
 
-  return { update, say, reset, beep, crowd, hushCrowd };
+  return { update, say, reset, crowd, hushCrowd };
 }
