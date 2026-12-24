@@ -11,7 +11,7 @@
 import React, { useCallback, useMemo } from "react";
 import { Image, StyleSheet, Text, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
-import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
+import Animated, { useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 
 import { MOVING } from "@/components/flightgame/pfd/live";
@@ -30,7 +30,8 @@ const KNOB = 52;
 const CENTRE_MS = 120;
 const SLOP = { left: 2, right: 2, top: 12, bottom: 12 };
 
-function RudderKnob({ onChange }: { onChange: (v: number) => void }) {
+// `joystick`: a computer's, the knob following it when let go.
+function RudderKnob({ onChange, joystick }: { onChange: (v: number) => void; joystick?: SharedValue<number> }) {
   const v = useSharedValue(0);
   const origin = useSharedValue(0);
   const emit = useCallback((d: number) => onChange(d), [onChange]);
@@ -63,7 +64,7 @@ function RudderKnob({ onChange }: { onChange: (v: number) => void }) {
     [emit, origin, v]
   );
 
-  const turn = useAnimatedStyle(() => ({ transform: [{ rotate: `${v.get() * KNOB_TURN_DEG}deg` }] }));
+  const turn = useAnimatedStyle(() => ({ transform: [{ rotate: `${(v.get() || (joystick?.get() ?? 0)) * KNOB_TURN_DEG}deg` }] }));
 
   return (
     <GestureDetector gesture={pan}>

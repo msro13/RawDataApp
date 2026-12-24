@@ -73,6 +73,7 @@ const LIMITS: Record<string, number> = {
   terrain_ahead_pull_up: 2.4,
   glide_slope: 1.4,
   stall: 1.95,
+  v1: 1.0,
 };
 
 // The voice files the game requires, from its source.
@@ -81,7 +82,7 @@ const voiceNames = [...gameSound.matchAll(/require\("@\/assets\/sound\/v_([a-z0-
 
 describe("callouts", () => {
   it("the game requires every phrase's file", () => {
-    assert.equal(voiceNames.length, 29);
+    assert.equal(voiceNames.length, 30);
     assert.equal(new Set(voiceNames).size, voiceNames.length);
   });
 

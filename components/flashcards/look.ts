@@ -2,7 +2,8 @@
 // 2026, the user; the lagoon's colours in glass before): each procedure's
 // icon, the cards' shapes and their shadow. Colour only for a verdict and a
 // caution, and the app's blue on the procedure's icon and the deck's place
-// (INK.sky).
+// (INK.sky). The cards are black and white by turns (face.ts; 23 Dec 2026,
+// the user).
 import type { MaterialIcons } from "@expo/vector-icons";
 
 import type { CardActor, CardTone } from "@/data/memoryitems";

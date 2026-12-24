@@ -9,18 +9,22 @@ import { AppState, Platform, type Animated } from "react-native";
 import { requireOptionalNativeModule } from "expo";
 import * as Haptics from "expo-haptics";
 
-import { askFeedback, askTurn, askVerdict } from "./api";
+import { askFeedback, askSpokenTurn, askTurn, askVerdict } from "./api";
 import { saveInterview } from "./historyStore";
 import { asWritten, type InterviewEntry } from "./interview";
 import { LiveInterview, type LiveState } from "./live";
+import type { SpokenAudio } from "./spokenTurn";
 import { useDictation, type LiveEvents } from "./useDictation";
 import { recordingOf } from "./useVoice";
-import { forgetVoice } from "./voiceFiles";
+import { forgetVoice, keepVoice } from "./voiceFiles";
 import { VoicePlayer } from "./voicePlayer";
 
 const TICK_MS = 100;
 // The longest wait for a line's voice before it is shown instead.
 const VOICE_WAIT_MS = 10_000;
+// The longest wait for the first of a voice that comes as it is made, before
+// it is asked for apart.
+const FIRST_SOUND_MS = 4000;
 // The recogniser lets the microphone go a moment after it is told to.
 const RELEASE_MS = 500;
 
@@ -74,14 +78,67 @@ export function useLive(entry: InterviewEntry, { getToken, ready, demo }: { getT
       fresh.catch(() => recordings.delete(text)); // asked for again the next time
       return fresh;
     };
+    // The turns' voices still being made, each played so once: after that it
+    // is a recording as any other.
+    const incoming = new Map<string, SpokenAudio>();
+    const ask = async (e: InterviewEntry) => {
+      if (demo) return askTurn(e, tokenNow, demo);
+      const { reply, audio } = await askSpokenTurn(e, tokenNow);
+      if (audio) {
+        const text = reply.turn.message;
+        incoming.set(text, audio);
+        recordings.set(text, audio.whole);
+        audio.whole.then(
+          (all) => keepVoice(text, all.slice(0)),
+          () => recordings.get(text) === audio.whole && recordings.delete(text)
+        );
+      }
+      return reply;
+    };
+    // The lines got ready ahead, one at a time, not to hold up the interview's own.
+    const inHand = new Set<string>();
+    let preparing = Promise.resolve();
     let saying = 0;
     const interview = new LiveInterview(first.current, {
-      ask: (e) => askTurn(e, tokenNow, demo),
+      ask,
       feedback: (e, answer) => askFeedback(e, answer, tokenNow, demo),
       verdict: (e) => askVerdict(e, tokenNow, demo),
-      prepare: (text) => void recording(text).catch(() => {}),
+      prepare: (text) => {
+        preparing = preparing
+          .then(() => (live.current === interview ? recording(text) : null))
+          .then((audio) => void (audio && inHand.add(text)))
+          .catch(() => {});
+      },
+      acknowledge: async (text) => {
+        // The preview's one recording is no acknowledgement.
+        if (demo || !inHand.has(text)) return;
+        const mine = ++saying;
+        await player.play((await recording(text)).slice(0), () => saying === mine, () => {});
+      },
       say: async (text, onStart) => {
         const mine = ++saying;
+        const coming = incoming.get(text);
+        incoming.delete(text);
+        if (coming) {
+          let begun = false;
+          try {
+            await within(coming.listen().next(), FIRST_SOUND_MS);
+            if (saying !== mine) return;
+            await player.playLive(
+              coming,
+              () => saying === mine,
+              () => {
+                begun = true;
+                onStart();
+              }
+            );
+            return;
+          } catch (e) {
+            if (saying !== mine) return;
+            if (begun) throw e; // half heard: shown in writing
+            recordings.delete(text); // the voice asked for apart, below
+          }
+        }
         const audio = await within(recording(text), VOICE_WAIT_MS);
         if (saying !== mine) return;
         try {

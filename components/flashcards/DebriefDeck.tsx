@@ -19,6 +19,7 @@ import { Dot, PillButton, RoundButton } from "@/components/ui/Ink";
 
 import CardSurface from "./CardSurface";
 import Deck from "./Deck";
+import { faceStyles, useFace } from "./face";
 import { debriefCards, scoreTone, type DebriefCard, type DebriefItemCard, type DebriefReport, type DebriefSummaryCard } from "./debriefCards";
 import { CARD, VERDICT_ICON, VERDICT_TINT } from "./look";
 import { MemoryCardBack } from "./MemoryCardFaces";
@@ -163,7 +164,9 @@ function SummaryFace({
   compact: boolean;
   onNext: () => void;
 }) {
-  const tint = VERDICT_TINT[scoreTone(c.score, c.crashed)];
+  const face = useFace();
+  const styles = stylesOf(face);
+  const tint = face.verdict[scoreTone(c.score, c.crashed)];
   return (
     <CardSurface style={styles.fill}>
       <View style={[styles.summary, compact && styles.summaryCompact]}>
@@ -186,9 +189,9 @@ function SummaryFace({
           {subtitle ?? (newBest ? "New best!" : best !== null ? `Best ${best}` : "First time flown")}
         </Text>
         <View style={[styles.tally, compact && styles.tallyCompact]}>
-          <Tally n={c.tally.good} label="good" tint={VERDICT_TINT.good} />
-          <Tally n={c.tally.fair} label="late or fair" tint={VERDICT_TINT.fair} />
-          <Tally n={c.tally.poor} label="missed" tint={VERDICT_TINT.poor} />
+          <Tally n={c.tally.good} label="good" tint={face.verdict.good} />
+          <Tally n={c.tally.fair} label="late or fair" tint={face.verdict.fair} />
+          <Tally n={c.tally.poor} label="missed" tint={face.verdict.poor} />
         </View>
         {!compact && (
           <>
@@ -202,6 +205,7 @@ function SummaryFace({
 }
 
 function Tally({ n, label, tint }: { n: number; label: string; tint: string }) {
+  const styles = stylesOf(useFace());
   return (
     <View style={styles.tallyChip}>
       <Dot color={tint} size={8} />
@@ -212,7 +216,9 @@ function Tally({ n, label, tint }: { n: number; label: string; tint: string }) {
 }
 
 function ItemFace({ c, of }: { c: DebriefItemCard; of: number }) {
-  const tint = VERDICT_TINT[c.verdict];
+  const face = useFace();
+  const styles = stylesOf(face);
+  const tint = face.verdict[c.verdict];
   return (
     <CardSurface style={styles.fill}>
       <View style={styles.itemCard}>
@@ -245,7 +251,7 @@ function ItemFace({ c, of }: { c: DebriefItemCard; of: number }) {
 
         {c.ref ? (
           <View style={styles.refRow}>
-            <MaterialIcons name="menu-book" size={14} color={HOME.text3} />
+            <MaterialIcons name="menu-book" size={14} color={face.text3} />
             <Text style={styles.ref}>{c.ref}</Text>
           </View>
         ) : null}
@@ -267,9 +273,6 @@ const styles = StyleSheet.create({
     width: "100%",
     maxWidth: 520,
     paddingVertical: SPACING.lg,
-  },
-  fill: {
-    flex: 1,
   },
   head: {
     alignItems: "center",
@@ -318,8 +321,12 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingHorizontal: SPACING.sm,
   },
-  pressed: {
-    backgroundColor: INK.raisedPressed,
+});
+
+// The cards' own, by their face.
+const stylesOf = faceStyles((face) => StyleSheet.create({
+  fill: {
+    flex: 1,
   },
   summary: {
     flex: 1,
@@ -328,12 +335,12 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   cardKicker: {
-    color: HOME.text2,
+    color: face.text2,
     fontSize: 15,
     fontWeight: "600",
   },
   grade: {
-    color: HOME.text,
+    color: face.text,
     fontSize: 34,
     fontWeight: "700",
     letterSpacing: -0.6,
@@ -350,14 +357,14 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   score: {
-    color: HOME.text,
+    color: face.text,
     fontSize: 72,
     fontWeight: "700",
     fontVariant: ["tabular-nums"],
     letterSpacing: -2,
   },
   outOf: {
-    color: HOME.text2,
+    color: face.text2,
     fontSize: 20,
     fontWeight: "600",
   },
@@ -366,7 +373,7 @@ const styles = StyleSheet.create({
     height: 6,
     borderRadius: 3,
     overflow: "hidden",
-    backgroundColor: HOME.fieldEdge,
+    backgroundColor: face.track,
     marginTop: SPACING.md,
   },
   fillBar: {
@@ -374,7 +381,7 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
   best: {
-    color: HOME.text2,
+    color: face.text2,
     fontSize: 15,
     marginTop: SPACING.md,
     textAlign: "center",
@@ -393,16 +400,16 @@ const styles = StyleSheet.create({
     height: 36,
     borderRadius: 18,
     paddingHorizontal: 12,
-    backgroundColor: INK.raised,
+    backgroundColor: face.field,
   },
   tallyN: {
-    color: HOME.text,
+    color: face.text,
     fontSize: 16,
     fontWeight: "700",
     fontVariant: ["tabular-nums"],
   },
   tallyLabel: {
-    color: HOME.text2,
+    color: face.text2,
     fontSize: 14,
   },
   next: {
@@ -410,7 +417,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.xl,
   },
   swipe: {
-    color: HOME.text3,
+    color: face.text3,
     fontSize: 13,
     marginTop: SPACING.sm,
   },
@@ -431,20 +438,20 @@ const styles = StyleSheet.create({
     height: 36,
     borderRadius: 18,
     paddingHorizontal: 12,
-    backgroundColor: INK.raised,
+    backgroundColor: face.field,
   },
   pillText: {
-    color: HOME.text,
+    color: face.text,
     fontSize: 15,
     fontWeight: "600",
   },
   section: {
-    color: HOME.text2,
+    color: face.text2,
     fontSize: 15,
     fontWeight: "600",
   },
   itemName: {
-    color: HOME.text,
+    color: face.text,
     fontSize: 30,
     lineHeight: 35,
     fontWeight: "700",
@@ -452,14 +459,14 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   itemAction: {
-    color: HOME.text,
+    color: face.text,
     fontSize: 20,
     fontWeight: "600",
     marginTop: 6,
   },
   divider: {
     height: StyleSheet.hairlineWidth,
-    backgroundColor: HOME.edge,
+    backgroundColor: face.edge,
     marginVertical: SPACING.xl,
   },
   youRow: {
@@ -470,13 +477,13 @@ const styles = StyleSheet.create({
   },
   youValue: {
     flex: 1,
-    color: HOME.text,
+    color: face.text,
     fontSize: 24,
     fontWeight: "700",
     fontVariant: ["tabular-nums"],
   },
   lost: {
-    color: HOME.text2,
+    color: face.text2,
     fontSize: 15,
     marginTop: 6,
     marginLeft: 22,
@@ -488,7 +495,7 @@ const styles = StyleSheet.create({
     marginTop: "auto",
   },
   ref: {
-    color: HOME.text3,
+    color: face.text3,
     fontSize: 13,
     flexShrink: 1,
   },
@@ -513,4 +520,4 @@ const styles = StyleSheet.create({
   headline: {
     alignItems: "center",
   },
-});
+}));

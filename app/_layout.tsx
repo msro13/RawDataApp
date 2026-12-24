@@ -57,6 +57,8 @@ export default function RootLayout() {
         <Stack.Screen name="ranking" options={{ presentation: "modal", statusBarStyle: "light" }} />
         <Stack.Screen name="logbook" options={{ presentation: "modal", statusBarStyle: "light" }} />
         <Stack.Screen name="settings" options={{ presentation: "modal", statusBarStyle: "light" }} />
+        {/* A computer's joystick, from Settings and the game's bar (23 Dec 2026): the web only. */}
+        <Stack.Screen name="joystick" options={{ presentation: "modal", statusBarStyle: "light" }} />
         <Stack.Screen name="feedback" options={{ presentation: "modal", statusBarStyle: "light" }} />
         {/* The Career's ladder of levels, from Home's Career card (13 Dec 2026). */}
         <Stack.Screen name="career" options={{ presentation: "modal", statusBarStyle: "light" }} />
@@ -68,6 +70,9 @@ export default function RootLayout() {
         <Stack.Screen name="interview" options={{ presentation: "modal", statusBarStyle: "light" }} />
         {/* The A320 Systems Quiz, from Train (15 Dec 2026): ten random questions from the FCOM bank. */}
         <Stack.Screen name="systemsquiz" options={{ presentation: "modal", statusBarStyle: "light" }} />
+        {/* The engine failure after take-off, from Train (23 Dec 2026): its page, and the flight over it. */}
+        <Stack.Screen name="efato" options={{ presentation: "modal", statusBarStyle: "light" }} />
+        <Stack.Screen name="efatoflight" options={{ presentation: "fullScreenModal", gestureEnabled: false }} />
         {/* Signing in from Profile, a modal (the onboarding shows the same sheet itself). */}
         <Stack.Screen name="account" options={{ presentation: "modal", statusBarStyle: "light" }} />
         <Stack.Screen name="tasksharing" />

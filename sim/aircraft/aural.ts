@@ -48,8 +48,11 @@ export type EgpwsPhrase = "TERRAIN AHEAD" | "TERRAIN AHEAD PULL UP" | "GLIDE SLO
 // The stall warning (the cricket, then "STALL"; FCTM AO-020 p.246; the
 // STALL RECOVERY drill, sim/failures/stall.ts).
 export type StallPhrase = "STALL";
+// The automatic V1 callout, where the aircraft has it (the engine failure
+// after take-off, sim/efato).
+export type TakeoffPhrase = "V1";
 export type FailurePhrase = WindshearPhrase | TcasPhrase | EgpwsPhrase | StallPhrase;
-export type Phrase = Callout | Alert | FailurePhrase;
+export type Phrase = Callout | Alert | FailurePhrase | TakeoffPhrase;
 export type Say = { phrase: Phrase };
 
 export type AuralState = {
