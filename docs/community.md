@@ -11,7 +11,7 @@ For rollback, restore the previous clients before the Worker. Leave the additive
 
 ## The invite loop (21 December 2026)
 
-A qualifying landing offers Challenge a colleague on its report or debrief. The link carries the pilot’s username (`from`, off with Send it as) beside the flight, so older versions still open it. The site’s Worker (`server/web`) writes the landing and the name into the page’s head for WhatsApp’s card; its picture is `public/share-card.jpg` (`scripts/share/card.mjs`). After the match the recipient can send the result back and, in a browser off Android, tap Get Runway 35.
+A qualifying landing offers Challenge a colleague on its report or debrief. The link carries the pilot’s username (`from`, off with Send it as) beside the flight, so older versions still open it. The site’s Worker (`server/web`) writes the landing and the name into the page’s head for WhatsApp’s card; its picture is `public/share-card.jpg` (`scripts/share/card.mjs`). The message opens with the touchdown’s g as a dare (`shareCardOf`, `shareText` in `invite.ts`), or on a result sent back with the two touchdowns, then the height over the threshold, the landing distance and the score. The height comes from the replay’s film (`thresholdFt`), so WhatsApp’s card, made from the link alone, has the distance without it. On an iPhone or iPad the share sheet shows a shorter first line, as iOS cuts it at about 30 letters, beside the app’s icon: a small native module of our own, `modules/share-card` (25 December 2026). Builds made before it take the new message by update, but keep iOS’s text symbol at the top of the sheet. After the match the recipient can send the result back and, in a browser off Android, tap Get Runway 35.
 
 To release it:
 

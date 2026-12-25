@@ -1,5 +1,5 @@
 import type { View } from "react-native";
-import { describe, type Invite } from "./invite";
+import { describe, runwayText, type Invite } from "./invite";
 
 async function save(blob: Blob, name: string) {
   const file = new File([blob], name, { type: blob.type });
@@ -18,7 +18,7 @@ async function save(blob: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 30000);
 }
 
-export async function shareCard(_view: React.ComponentRef<typeof View>, invite: Invite, from: string | null) {
+export async function shareCard(_view: React.ComponentRef<typeof View>, invite: Invite, from: string | null, thresholdFt: number | null) {
   const canvas = document.createElement("canvas");
   canvas.width = 1080;
   canvas.height = 1350;
@@ -36,9 +36,10 @@ export async function shareCard(_view: React.ComponentRef<typeof View>, invite: 
     ctx.fillText(msg, 540, y, 960);
   };
   line("RUNWAY 35    /    A320", 165, 42, "#ffbb94");
-  line(invite.target.score + "/100", 528, 210);
-  line(invite.target.g.toFixed(2) + " g", 672, 76);
-  line(describe(invite), 820, 40, "#ccc");
+  line(invite.target.g.toFixed(2) + " g", 528, 210);
+  line(invite.target.score + "/100", 672, 76);
+  line(runwayText(invite.target, thresholdFt), 780, 44);
+  line(describe(invite), 860, 40, "#ccc");
   line(from ? "Beat " + from : "Your controls", 1110, 74);
   line("runway35.com", 1210, 42, "#ffbb94");
   const png = await new Promise<Blob>((resolve, reject) => canvas.toBlob(b => b ? resolve(b) : reject(Error("No image"))));

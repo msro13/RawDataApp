@@ -6,7 +6,7 @@ import { describe, it } from "node:test";
 
 import { countKey, countsHere, parseSeen, seenText, SEEN_MAX, firstTime } from "../community/counts";
 import { installOffered, isInstallUrl, INSTALL_URL } from "../community/install";
-import { decodeInvite, invitation, inviteUrl, previewOf, senderName, shareText } from "../community/invite";
+import { decodeInvite, invitation, inviteUrl, previewOf, senderName, shareCardOf, shareText } from "../community/invite";
 
 const now = new Date("2026-12-21T12:00:00Z");
 const invite = invitation({ seed: 7 }, { score: 98, g: 1.4, centre: 0, distance: 420 }, now);
@@ -28,17 +28,42 @@ describe("who sent it", () => {
       assert.equal(senderName(bad), null, String(bad));
     }
   });
-  it("opens the message", () => {
-    assert.match(shareText(invite, "Marco"), /\nMarco: 98\/100 · 1\.40 g\. Your controls!\nhttps:/);
-    assert.match(shareText(invite), /\n98\/100 · 1\.40 g\. Your controls!\nhttps:/);
+});
+
+describe("the message", () => {
+  const flown = (g: number) => ({ ...invite, target: { ...invite.target, g } });
+  it("opens with the touchdown, then the runway's figures, the score and the link", () => {
+    assert.equal(shareText(flown(1.12), "Marco", { thresholdFt: 52 }),
+      "1.12 g touchdown, good luck beating that\n52 ft over the threshold, touchdown 420 m past it. Score 98/100.\n" +
+      "Your controls, from 340 ft · Calm and clear:\n" + inviteUrl(flown(1.12), "Marco"));
+  });
+  it("without the height gives the landing distance alone", () => {
+    assert.match(shareText(invite), /\nTouchdown 420 m past the threshold\. Score 98\/100\.\n/);
+    assert.equal(shareCardOf(invite).subtitle, "Touchdown at 420 m");
+  });
+  it("does not boast of a firm one", () => {
+    assert.equal(shareCardOf(flown(1.6)).title, "1.60 g. Good luck beating that");
+    assert.equal(shareCardOf(flown(1.61)).title, "1.61 g. Can you go softer?");
+  });
+  it("sent back, sets one touchdown against the other", () => {
+    assert.equal(shareCardOf(flown(1.12), { replyTo: flown(1.24) }).title, "1.12 g to your 1.24. Your turn");
+    assert.equal(shareCardOf(flown(1.24), { replyTo: flown(1.12) }).title, "1.24 g to your 1.12. Rematch?");
+    assert.equal(shareCardOf(flown(1.12), { replyTo: flown(1.12) }).title, "1.12 g each. Go again?");
+  });
+  it("fits the share sheet's first line, and its second has no slash, which iOS would cut at", () => {
+    const watch = { landing: "a", watch: true };
+    for (const card of [shareCardOf(invite), shareCardOf(invite, watch), shareCardOf(flown(1.9)), ...[1.2, 1.4, 1.5].map((g) => shareCardOf(invite, { replyTo: flown(g) }))]) {
+      assert.ok(card.title.length <= 30, card.title);
+    }
+    assert.equal(shareCardOf(invite, { thresholdFt: 52 }).subtitle, "Threshold 52 ft · touchdown 420 m");
   });
 });
 
 describe("the link's card", () => {
   it("leads with the landing to beat, and who flew it", () => {
-    assert.equal(previewOf(invite, "Marco").title, "Marco: 98/100 · 1.40 g. Your controls.");
-    assert.equal(previewOf(invite, null).title, "98/100 · 1.40 g. Your controls.");
-    assert.match(previewOf(invite, null).description, /^340 ft · Calm and clear\. /);
+    assert.equal(previewOf(invite, "Marco").title, "Marco: 1.40 g · 98/100. Your controls.");
+    assert.equal(previewOf(invite, null).title, "1.40 g · 98/100. Your controls.");
+    assert.match(previewOf(invite, null).description, /^Touchdown at 420 m\. 340 ft · Calm and clear\. /);
   });
 });
 

@@ -1,3 +1,4 @@
+import { FEEL } from "@/data/feel";
 import { isDay, utcDay } from "@/sim/game/daily";
 import { weeklyEvent, weekOf } from "@/sim/game/events";
 import { LANDING_START_RA_FT } from "@/sim/game/landing";
@@ -57,17 +58,48 @@ export type Shown = { landing?: string | null; watch?: boolean };
 export const landingId = (raw: unknown): string | null => (typeof raw === "string" && /^[a-f0-9]{32}$/.test(raw) ? raw : null);
 export const WATCH = "replay"; // the link's `view`
 
+const gText = (r: Result) => r.g.toFixed(2) + " g";
 const landingToBeat = (i: Invite, from?: string | null, watch = false) =>
-  (from ? from + ": " : "") + i.target.score + "/100 · " + i.target.g.toFixed(2) + " g. " + (watch ? "Watch the replay" : "Your controls");
+  (from ? from + ": " : "") + gText(i.target) + " · " + i.target.score + "/100. " + (watch ? "Watch the replay" : "Your controls");
 export const inviteUrl = (i: Invite, from?: string | null, { landing, watch }: Shown = {}) =>
   webOrigin + "/duel?flight=" + encodeInvite(i) + (from ? "&from=" + encodeURIComponent(from) : "") +
   (landing ? "&landing=" + landing + (watch ? "&view=" + WATCH : "") : "");
-export const shareText = (i: Invite, from?: string | null, shown: Shown = {}) =>
-  "Runway 35 · " + describe(i) + "\n" + landingToBeat(i, from, !!shown.landing && shown.watch) + "!\n" + inviteUrl(i, from, shown);
+// What the pilot sends, in their own words (25 Dec 2026, the user: "good luck
+// beating that", the g before the score, then the height over the threshold
+// and where it touched down). `title` and `subtitle` are the share sheet's
+// top on an iPhone, which cuts a line at about 30 letters; `opening` is the
+// message's first line. With `replyTo` it answers a colleague's landing. A
+// firm touchdown does not boast.
+const FIRM_G = FEEL.words.find((w) => w.word === "Positive")!.maxG;
+export type ShareCard = { title: string; subtitle: string };
+export type Sent = Shown & { replyTo?: Invite; thresholdFt?: number | null };
+function opening({ target }: Invite, { landing, watch, replyTo }: Sent): { title: string; opening: string } {
+  const g = gText(target);
+  const same = (line: string) => ({ title: line, opening: line });
+  if (landing && watch) return same("Watch my " + g + " touchdown");
+  if (replyTo) {
+    const theirs = replyTo.target.g;
+    if (target.g === theirs) return same(g + " each. Go again?");
+    return same(g + " to your " + theirs.toFixed(2) + (target.g < theirs ? ". Your turn" : ". Rematch?"));
+  }
+  if (target.g > FIRM_G) return same(g + ". Can you go softer?");
+  return { title: g + ". Good luck beating that", opening: g + " touchdown, good luck beating that" };
+}
+// The height over the threshold and the landing distance, to the touchdown.
+export const runwayText = (r: Result, thresholdFt?: number | null) =>
+  thresholdFt == null ? "Touchdown at " + r.distance + " m" : "Threshold " + thresholdFt + " ft · touchdown " + r.distance + " m";
+export const shareCardOf = (i: Invite, sent: Sent = {}): ShareCard => ({
+  title: opening(i, sent).title,
+  subtitle: runwayText(i.target, sent.thresholdFt),
+});
+export const shareText = (i: Invite, from?: string | null, sent: Sent = {}) =>
+  opening(i, sent).opening + "\n" +
+  (sent.thresholdFt == null ? "Touchdown " + i.target.distance + " m past the threshold" : sent.thresholdFt + " ft over the threshold, touchdown " + i.target.distance + " m past it") + ". Score " + i.target.score + "/100.\n" +
+  (sent.landing && sent.watch ? "Watch it, then fly it" : "Your controls") + ", from " + describe(i) + ":\n" + inviteUrl(i, from, sent);
 // The card WhatsApp and the like show for the link (server/web).
 export const previewOf = (i: Invite, from: string | null, shown: Shown = {}) => ({
   title: landingToBeat(i, from, !!shown.landing && shown.watch) + ".",
-  description: describe(i) + (shown.landing ? ". See the landing’s report and replay, then fly it yourself." : ". Fly the same A320 landing in your browser, no app needed."),
+  description: "Touchdown at " + i.target.distance + " m. " + describe(i) + (shown.landing ? ". See the landing’s report and replay, then fly it yourself." : ". Fly the same A320 landing in your browser, no app needed."),
 });
 
 export function weeklyScenario(week: string): Scenario {

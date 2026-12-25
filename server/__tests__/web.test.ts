@@ -25,9 +25,9 @@ describe("a shared link's card", () => {
   it("shows the landing and who flew it, the page otherwise the same", async () => {
     const r = await site().get("/duel?flight=" + flight + "&from=Marco");
     const html = await r.text();
-    assert.ok(html.includes('<meta property="og:title" content="Marco: 98/100 · 1.40 g. Your controls."/>'));
-    assert.ok(html.includes("<title>Marco: 98/100 · 1.40 g. Your controls.</title>"));
-    assert.equal(html.match(/content="340 ft · Calm and clear\. [^"]*"/g)?.length, 2); // description and og:description
+    assert.ok(html.includes('<meta property="og:title" content="Marco: 1.40 g · 98/100. Your controls."/>'));
+    assert.ok(html.includes("<title>Marco: 1.40 g · 98/100. Your controls.</title>"));
+    assert.equal(html.match(/content="Touchdown at 420 m\. 340 ft · Calm and clear\. [^"]*"/g)?.length, 2); // description and og:description
     assert.ok(html.includes("share-card.jpg"));
     assert.ok(html.endsWith("<body>Runway 35</body>"));
     assert.equal(r.headers.get("x-kept"), "1");
@@ -35,13 +35,13 @@ describe("a shared link's card", () => {
   });
   it("says when it opens the report and the replay", async () => {
     const html = await (await site().get("/duel?flight=" + flight + "&from=Marco&landing=" + "a".repeat(32) + "&view=replay")).text();
-    assert.ok(html.includes("<title>Marco: 98/100 · 1.40 g. Watch the replay.</title>"));
+    assert.ok(html.includes("<title>Marco: 1.40 g · 98/100. Watch the replay.</title>"));
     assert.ok(html.includes("See the landing’s report and replay"));
   });
   it("never shows a name the app would not allow", async () => {
     const html = await (await site().get("/duel?flight=" + flight + "&from=" + encodeURIComponent('"><script>alert(1)</script>'))).text();
     assert.ok(!html.includes("<script"));
-    assert.ok(html.includes('content="98/100 · 1.40 g. Your controls."'));
+    assert.ok(html.includes('content="1.40 g · 98/100. Your controls."'));
   });
   it("escapes what it writes", () => {
     const html = withPreview(PAGE, { title: 'a"<b>&$1', description: "$&" });
