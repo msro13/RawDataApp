@@ -31,11 +31,15 @@ export type CareerLevel = {
   stars: readonly [number, number, number]; // the scores for one, two, three stars
 };
 
-// The Challenge's thresholds (data/feel.ts) a little gentler while the
-// conditions are hard.
-const EASY = [40, 70, 88] as const;
-const NORMAL = [40, 75, 90] as const;
-const HARD = [35, 65, 85] as const;
+// Under the Challenge's thresholds (data/feel.ts), more so while the
+// conditions are hard. Lowered on 25 Dec 2026 with the landing's stricter
+// score (sim/game/landing.ts), so that a first star is about as easy as it
+// was and a third a little harder.
+const EASY = [25, 55, 75] as const;
+const NORMAL = [30, 60, 80] as const;
+const HARD = [20, 50, 70] as const;
+// The memory-item drills' own score, which did not change.
+const DRILL = [40, 75, 90] as const;
 
 export const CHAPTERS: readonly Chapter[] = [
   { id: "base", title: "Base training", blurb: "Calm air, the flare cued for you.", gate: 0 },
@@ -149,7 +153,7 @@ export const LEVELS: readonly CareerLevel[] = [
     title: "Loss of braking",
     brief: "A normal landing, until the brakes go. Memory items, in order.",
     drill: "LOSS_OF_BRAKING",
-    stars: NORMAL,
+    stars: DRILL,
   },
   {
     id: "nn-sink",
@@ -157,7 +161,7 @@ export const LEVELS: readonly CareerLevel[] = [
     title: "Sink rate",
     brief: "SINK RATE on final: correct the flight path, or go around.",
     drill: "GPWS_SINK_RATE",
-    stars: NORMAL,
+    stars: DRILL,
   },
   {
     id: "nn-windshear",
@@ -165,7 +169,7 @@ export const LEVELS: readonly CareerLevel[] = [
     title: "Windshear",
     brief: "WINDSHEAR, WINDSHEAR, WINDSHEAR. TOGA and fly the escape.",
     drill: "WINDSHEAR",
-    stars: NORMAL,
+    stars: DRILL,
   },
   {
     id: "lc-1",

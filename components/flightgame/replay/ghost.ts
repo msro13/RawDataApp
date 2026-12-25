@@ -1,9 +1,11 @@
 import { readText, writeText } from "@/components/storage/textStore";
+import { SCORING } from "@/sim/game/landing";
 import type { ReplayTrack } from "@/sim/game/replay";
 
 // One local calm-air recording. Capture the previous best before replacing
-// it so the new record can be compared against the one it just beat.
-const KEY = "challenge-ghost-v1.json";
+// it so the new record can be compared against the one it just beat. A new
+// scoring starts a new one: an old score could not be beaten.
+const KEY = `challenge-ghost-v${SCORING}.json`;
 type Best = { score: number; track: ReplayTrack };
 
 export function ghostFor(track: ReplayTrack | null, score: number | null): ReplayTrack | null {

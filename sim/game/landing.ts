@@ -24,7 +24,7 @@ import { tasToCas } from "../world/atmosphere";
 import { groundElevAt, runwayFrame, type RunwayILS } from "../world/ils";
 import { GAME_ILS } from "../world/runways";
 import { CALM, type WindSetting } from "../world/wind";
-import { beyond, gradeOf, scoreOf, signed, sinkItem, verdict, type ReportItem } from "./score";
+import { along, beyond, gradeOf, scoreOf, signed, sinkItem, verdict, type ReportItem } from "./score";
 
 // 0.953 NM out the radio altimeter reads 340 ft (the CG is 11 ft higher).
 // HUNDRED ABOVE, at 320 ft on the altimeter, is the first callout, about 3 s
@@ -186,63 +186,96 @@ export type LandingReport = {
   grade: string;
   crashed: boolean;
   items: ReportItem[];
+  scoring?: number; // SCORING when it was scored (absent: before 25 Dec 2026)
 };
 
-// Where a touchdown costs nothing, m past the threshold (drawn on the
-// report's runway: components/flightgame/landing/RunwayPicture.tsx).
-export const TOUCHDOWN_ZONE_M: [number, number] = [250, 600];
+// What a landing loses (25 Dec 2026, the user: "at the moment its quite easy
+// to get 100/100 … make it way harder to reach the +95s"). Until then each
+// figure had a wide band that cost nothing (240 fpm, 250 to 600 m, 3 m off
+// the centreline), so a 1.37 g touchdown was a 100. Now each loses from a
+// narrow best, and the touchdown's load factor, the figure the report leads
+// with and the ranking goes by, costs the most. The best pull against each
+// other: the softest touchdowns are held off longer, so they land longer and
+// slower. Flown by simulated pilots on the Challenge's flight model, a steady
+// hand's 95 or more went from about 4 landings in 10 to 1 in 50, and a 100
+// from 1 in 4 to almost never. Estimates, for a game.
+//
+// Raise SCORING whenever these change what a landing scores: the device keeps
+// old scores as they were given, and a best is only among those of one
+// scoring (components/flightgame/landing/history.ts, comparable).
+export const SCORING = 2;
 
-// The bands (estimates, for a game): a firm, safe touchdown in the
-// touchdown zone, on the centreline, at about VAPP − 5 kt after the
-// retard, in a flare attitude, wings level, levers at idle.
+// Where a touchdown costs nothing, m past the threshold: about 1,000 to
+// 1,500 ft (drawn on the report's runway:
+// components/flightgame/landing/RunwayPicture.tsx).
+export const TOUCHDOWN_ZONE_M: [number, number] = [300, 450];
+
+// Points lost by load factor, g: steep where the best landings are told
+// apart, then easier, a hard landing's as much as it always was.
+const LOAD_LOST = [
+  [1.07, 0],
+  [1.1, 2.5],
+  [1.2, 8],
+  [1.4, 16],
+  [1.6, 22],
+  [2.0, 31],
+  [2.6, 40],
+] as const;
+
+// The least a touchdown at this sink rate loads the gear, a little under the
+// flight model's own: a landing left before its peak was in (PEAK_G_S) is
+// not scored as a greaser.
+const leastG = (sinkFpm: number) => 1 + Math.max(0, sinkFpm - 60) * 0.0017;
+
+// The verdicts are on the landing as a pilot would judge it, and wider than
+// what costs nothing: a figure can be good and still lose a point or two.
 export function landingReport(r: LandingRecord): LandingReport | null {
   const td = r.touchdown;
   if (!td) return null;
-  const sink = td.sinkFpm;
   const dv = td.casKt - td.vappKt;
   const items: ReportItem[] = [
-    sinkItem(sink),
+    { ...sinkItem(td.sinkFpm), lost: 0 }, // the load factor, which follows it, is scored
     {
       label: "Load factor",
       value: `${r.peakG.toFixed(2)} g`,
-      verdict: verdict(r.peakG, [0, 1.5], [0, 2]),
-      lost: 0, // it follows the sink rate, already counted
+      verdict: verdict(r.peakG, [0, 1.3], [0, 2]),
+      lost: along(Math.max(r.peakG, leastG(td.sinkFpm)), LOAD_LOST),
     },
     {
       label: "Touchdown",
       value: td.distM < 0 ? `${Math.round(-td.distM)} m short` : `${Math.round(td.distM)} m past threshold`,
-      verdict: verdict(td.distM, TOUCHDOWN_ZONE_M, [150, 900]),
-      lost: td.distM < 0 ? 35 : beyond(td.distM, ...TOUCHDOWN_ZONE_M, 0.08, 30),
+      verdict: verdict(td.distM, [250, 600], [150, 900]),
+      lost: td.distM < 0 ? 35 : beyond(td.distM, ...TOUCHDOWN_ZONE_M, 0.06, 30),
     },
     {
       label: "Centreline",
       value: Math.abs(td.centreM) < 0.5 ? "on it" : `${Math.abs(td.centreM).toFixed(1)} m ${td.centreM > 0 ? "right" : "left"}`,
       verdict: verdict(Math.abs(td.centreM), [0, 3], [0, 8]),
-      lost: beyond(Math.abs(td.centreM), 0, 3, 2, 15),
+      lost: beyond(Math.abs(td.centreM), 0, 0.5, 2, 15),
     },
     {
       label: "Speed",
       value: `${Math.round(td.casKt)} kt (${signed(dv, "kt")} VAPP)`,
       verdict: verdict(dv, [-8, 3], [-12, 8]),
-      lost: beyond(dv, -8, 3, 1.5, 10),
+      lost: beyond(dv, -7, 0, 1, 10),
     },
     {
       label: "Pitch",
       value: `${td.pitchDeg.toFixed(1)}°`,
       verdict: verdict(td.pitchDeg, [3, 8], [1.5, 10]),
-      lost: beyond(td.pitchDeg, 3, 8, 4, 12),
+      lost: beyond(td.pitchDeg, 4, 7, 3, 12),
     },
     {
       label: "Bank",
       value: `${Math.abs(td.bankDeg).toFixed(1)}°`,
       verdict: verdict(Math.abs(td.bankDeg), [0, 2], [0, 5]),
-      lost: beyond(Math.abs(td.bankDeg), 0, 2, 3, 10),
+      lost: beyond(Math.abs(td.bankDeg), 0, 0.5, 2.5, 12),
     },
     {
       label: "Flare (50 ft to touchdown)",
       value: td.floatS === null ? "–" : `${td.floatS.toFixed(1)} s`,
       verdict: td.floatS === null ? "fair" : verdict(td.floatS, [0, 9], [0, 12]),
-      lost: td.floatS === null ? 0 : beyond(td.floatS, 0, 9, 2, 10),
+      lost: td.floatS === null ? 0 : beyond(td.floatS, 0, 7.5, 2, 10),
     },
     {
       label: "Thrust levers",
@@ -269,14 +302,14 @@ export function landingReport(r: LandingRecord): LandingReport | null {
       label: "Crab",
       value: crab < 0.5 ? "aligned" : `${crab.toFixed(1)}°, nose ${td.crabDeg > 0 ? "left" : "right"} of the track`,
       verdict: verdict(crab, [0, 2], [0, 5]),
-      lost: beyond(crab, 0, 2, 2, 15),
+      lost: beyond(crab, 0, 1, 2, 15),
     });
   }
   if (r.bounced) items.push({ label: "Bounce", value: "bounced", verdict: "poor", lost: 15 });
   if (r.tailStrike) items.push({ label: "Tail strike", value: "tail strike", verdict: "poor", lost: 25 });
   const crashed = td.crashed || r.crashed;
   const score = scoreOf(items, crashed);
-  return { score, grade: crashed ? "Crash" : gradeOf(score), crashed, items };
+  return { score, grade: crashed ? "Crash" : gradeOf(score), crashed, items, scoring: SCORING };
 }
 
 export { gradeOf };

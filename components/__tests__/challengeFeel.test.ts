@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { FEEL } from "@/data/feel";
-import { HEADLINES, PRAISE } from "@/data/coachTips";
+import { HEADLINES, PRAISE, TIPS } from "@/data/coachTips";
 import { crowdOf, joltFt, starsOf, touchdownWord } from "@/components/flightgame/feel";
 import { coach } from "@/components/flightgame/landing/coach";
 import { celebrationOf, type Landed } from "@/components/flightgame/landing/celebration";
@@ -14,7 +14,7 @@ import { burstAt, burstPieces, GRAVITY, glintPieces } from "@/components/ui/conf
 import { landingReport, RECORD_INIT, type LandingRecord, type Touchdown } from "@/sim/game/landing";
 
 const TD: Touchdown = {
-  sinkFpm: 110,
+  sinkFpm: 80,
   distM: 400,
   centreM: 0.2,
   casKt: 130,
@@ -96,6 +96,16 @@ describe("the touchdown's word and the stars", () => {
 });
 
 describe("the coach", () => {
+  it("has a tip for every figure that can cost points", () => {
+    const worst = record(
+      { sinkFpm: 700, distM: 900, centreM: 9, casKt: 150, pitchDeg: 1, bankDeg: 6, floatS: 14, leversIdle: false, crabDeg: 8 },
+      { bounced: true, tailStrike: true, spoilersOut: false, peakG: 2.5 },
+    );
+    const costly = reportOf(worst).items.filter((i) => i.lost > 0);
+    assert.ok(costly.length >= 11);
+    for (const i of costly) assert.ok(TIPS[i.label]?.(worst.touchdown!), i.label);
+  });
+
   it("praises a landing that lost nothing", () => {
     const rep = reportOf(record());
     assert.equal(rep.score, 100);
@@ -108,7 +118,7 @@ describe("the coach", () => {
   it("speaks of the figure that cost the most, with its number", () => {
     const rec = record({ sinkFpm: 690, distM: 238 });
     const c = coach(reportOf(rec), rec.touchdown!);
-    assert.equal(c.about, "Sink rate");
+    assert.equal(c.about, "Load factor");
     assert.match(c.tip, /690 fpm/);
   });
 

@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import {
+  comparable,
   HISTORY_MAX,
   historySummary,
   newLanding,
@@ -15,7 +16,7 @@ import {
   withLanding,
   type LandingEntry,
 } from "../flightgame/landing/history";
-import { gradeOf, type LandingReport } from "../../sim/game/landing";
+import { gradeOf, SCORING, type LandingReport } from "../../sim/game/landing";
 
 const report = (score: number): LandingReport => ({
   score,
@@ -53,5 +54,16 @@ describe("the landings' history", () => {
   it("sums up for Home: how many, and the best", () => {
     assert.deepEqual(historySummary([]), { count: 0, best: null });
     assert.deepEqual(historySummary([landing(61), landing(88), landing(74)]), { count: 3, best: 88 });
+  });
+
+  it("does not hold an older, easier scoring's 100 as the best once one is flown under today's", () => {
+    const now = (score: number) => {
+      const l = landing(score);
+      return { ...l, report: { ...l.report, scoring: SCORING } };
+    };
+    const h = [landing(100), now(71), now(83)];
+    assert.deepEqual(parseHistory(serializeHistory(h)), h);
+    assert.deepEqual(historySummary(h), { count: 3, best: 83 });
+    assert.equal(comparable([landing(100)]).length, 1);
   });
 });

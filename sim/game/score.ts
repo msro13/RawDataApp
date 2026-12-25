@@ -19,12 +19,25 @@ export const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.mi
 export const beyond = (v: number, lo: number, hi: number, per: number, cap: number) =>
   Math.min(cap, (v < lo ? lo - v : v > hi ? v - hi : 0) * per);
 
+// A value read off a line of points [v, lost], straight between them, level
+// past its ends.
+export function along(v: number, line: readonly (readonly [number, number])[]): number {
+  if (v <= line[0][0]) return line[0][1];
+  for (let k = 1; k < line.length; k++) {
+    const [v0, y0] = line[k - 1];
+    const [v1, y1] = line[k];
+    if (v <= v1) return y0 + ((y1 - y0) * (v - v0)) / (v1 - v0);
+  }
+  return line[line.length - 1][1];
+}
+
 // Good inside `good`, fair inside `fair`, poor outside both.
 export const verdict = (v: number, good: [number, number], fair: [number, number]): Verdict =>
   v >= good[0] && v <= good[1] ? "good" : v >= fair[0] && v <= fair[1] ? "fair" : "poor";
 
-// The touchdown's sink rate, as every report judges it (the landing game's
-// and the memory items'): good to 240 fpm, fair to 400, 40 points lost per
+// The touchdown's sink rate: good to 240 fpm, fair to 400, on every report
+// (the landing game's scores the load factor in its place since 25 Dec 2026:
+// landing.ts). On the memory items' debriefs, 40 points lost per
 // 360 fpm beyond 240, at most 40 (one cap for both since 1 Dec 2026: the
 // W/S AHEAD caution's was 30).
 export const sinkItem = (sinkFpm: number, label = "Sink rate"): ReportItem => ({

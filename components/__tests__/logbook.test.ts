@@ -75,7 +75,7 @@ describe("the logbook", () => {
   });
 
   it("one best each: the approaches' best landing, the Challenge's softest ranked touchdown, the best debrief", () => {
-    assert.equal(logBest(SRC, "approaches")!.value, "100");
+    assert.equal(logBest(SRC, "approaches")!.value, "92");
     assert.deepEqual(logBest(SRC, "challenge"), { value: "1.08 g", label: "softest touchdown" });
     assert.deepEqual(logBest(SRC, "memory"), { value: "88", label: "best, WINDSHEAR" });
     // Challenges with no ranking figure: the best score.

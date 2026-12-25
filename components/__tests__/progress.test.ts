@@ -109,6 +109,17 @@ describe("the Career's levels", () => {
     assert.equal(p.next?.level.id, "base-2");
   });
 
+  it("keeps the stars won under an older scoring, and shows the best of the latest", () => {
+    const old = won(["base-1"], 100);
+    assert.equal(careerProgress(old).chapters[0].levels[0].best, 100);
+    const now = { level: "base-1", score: 64, crashed: false, scoring: 2 };
+    for (const flown of [[...old, now], [now, ...old]]) {
+      const l = careerProgress(flown).chapters[0].levels[0];
+      assert.equal(l.best, 64);
+      assert.equal(l.stars, 3);
+    }
+  });
+
   it("says what a landing did: a level opened, a better best, the gate", () => {
     const l1 = levelById("base-1")!;
     const before = careerProgress([]);
@@ -119,7 +130,7 @@ describe("the Career's levels", () => {
     assert.equal(o.celebrate, true);
     const none = careerOutcome(l1, 20, false, before, careerProgress([{ level: "base-1", score: 20, crashed: false }]));
     assert.equal(none.stars, 0);
-    assert.match(none.subtitle, /Score 40 for a star/);
+    assert.match(none.subtitle, /Score 25 for a star/);
     const base = LEVELS.filter((l) => l.chapter === "base").map((l) => l.id);
     const gated = careerProgress(won(base, 45));
     const g = careerOutcome(levelById("base-4")!, 45, false, gated, gated);
