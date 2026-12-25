@@ -11,10 +11,10 @@ import { ActivityIndicator, Modal, ScrollView, StyleSheet, Text, View } from "re
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { countInvite } from "@/components/community/countInvite";
-import { decodeInvite, describe, landingId, senderName, WATCH, type Invite } from "@/components/community/invite";
+import { decodeInvite, describe, encodeInvite, landingId, senderName, WATCH, type Invite } from "@/components/community/invite";
 import { fetchLanding, type Fetched } from "@/components/community/landings";
 import OpenInApp from "@/components/community/OpenInApp";
-import { reportOf, type SharedLanding } from "@/components/community/sharedLanding";
+import { reportOf, scoredToday, type SharedLanding } from "@/components/community/sharedLanding";
 import ChallengeReport from "@/components/flightgame/landing/ChallengeReport";
 import ReplayOverlay from "@/components/flightgame/replay/ReplayOverlay";
 import { HOME, LIGHT } from "@/components/flightgame/theme";
@@ -54,15 +54,17 @@ function Shared({ flight, pass, from: sender, landing: kept, view }: Params) {
   }, [id, flight, attempt]);
 
   const close = () => router.canGoBack() ? router.back() : router.replace("/");
+  const facts = landing && typeof landing === "object" ? landing.facts : undefined;
+  const beat = invite && facts ? scoredToday(invite, facts) : invite; // the landing to beat
   const fly = () => {
-    const to = { pathname: "/flightgame/play", params: { mode: "match", flight, ...(from ? { from } : {}), ...(pass ? { pass } : {}) } } as const;
+    const to = { pathname: "/flightgame/play", params: { mode: "match", flight: beat ? encodeInvite(beat) : flight, ...(from ? { from } : {}), ...(pass ? { pass } : {}) } } as const;
     // A link opened over a flight takes its place, not a second game over
     // it; the pilot who passed the controls comes back to their report.
     if (pass) router.replace(to);
     else router.dismissTo(to);
   };
-  if (invite && landing && typeof landing === "object" && !seen)
-    return <Landing invite={invite} landing={landing} from={from} watch={view === WATCH} onFly={fly} onClose={close} onSeen={() => setSeen(true)} />;
+  if (beat && landing && typeof landing === "object" && !seen)
+    return <Landing invite={beat} landing={landing} from={from} watch={view === WATCH} onFly={fly} onClose={close} onSeen={() => setSeen(true)} />;
   return <SafeAreaView style={s.fill}>
     <ScrollView contentContainerStyle={s.wrap}>
       <View style={[s.card, gradient(LIGHT.sunset)]}>

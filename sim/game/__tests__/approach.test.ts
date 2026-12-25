@@ -363,7 +363,7 @@ describe("approach debrief: in words", () => {
     ...f,
   });
 
-  it("a perfect approach and landing", () => {
+  it("a stable approach and a good landing", () => {
     const d = debriefOf(facts({}));
     assert.deepEqual(
       d.sections[0].rows.map((r) => r.value),
@@ -372,7 +372,7 @@ describe("approach debrief: in words", () => {
     assert.equal(debriefOf(facts({ gate: { ...facts({}).gate!, speedErrKt: 0.3 } })).sections[0].rows[1].value, "on target");
     assert.equal(debriefOf(facts({ gate: { ...facts({}).gate!, speedErrKt: -6.4 } })).sections[0].rows[1].value, "6 kt slow");
     assert.equal(d.headline, "Stable approach");
-    assert.equal(d.line, "Butter landing · 100");
+    assert.equal(d.line, "Butter landing · 92");
     assert.equal(d.calloutCount, 0);
     assert.deepEqual(d.sections[1].rows, [{ label: "None", value: "all within limits", tone: "good" }]);
   });

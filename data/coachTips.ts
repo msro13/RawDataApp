@@ -5,7 +5,7 @@
 // components/flightgame/landing/coach.ts. The advice follows the FCTM's
 // landing technique (NO-170: the flare at about 30 ft, RETARD, the decrab
 // with the rudder) in a training captain's words.
-import type { Touchdown } from "@/sim/game/landing";
+import { TOUCHDOWN_ZONE_M, type Touchdown } from "@/sim/game/landing";
 
 export const HEADLINES: Record<string, string> = {
   Butter: "Line-check standard. The cabin is clapping.",
@@ -20,12 +20,12 @@ const fmt = (n: number) => Math.round(n).toLocaleString("en-GB");
 
 // Each tip from the touchdown's facts; null when it has nothing to say.
 export const TIPS: Record<string, (td: Touchdown) => string | null> = {
-  "Sink rate": (td) =>
+  "Load factor": (td) =>
     `You met the runway at ${fmt(td.sinkFpm)} fpm. Start the flare at 30 ft and keep easing the stick back until the wheels touch.`,
   Touchdown: (td) =>
-    td.distM < 250
+    td.distM < TOUCHDOWN_ZONE_M[0]
       ? `You touched down ${td.distM < 0 ? `${fmt(-td.distM)} m short of the runway` : `only ${fmt(td.distM)} m in`}. Stay on the glideslope down to the flare: the aiming point is about 300 m in.`
-      : `You floated ${fmt(td.distM)} m down the runway. Flare less and let it settle: the touchdown zone ends at 600 m.`,
+      : `You floated ${fmt(td.distM)} m down the runway. Flare less and let it settle: aim to be down by ${TOUCHDOWN_ZONE_M[1]} m.`,
   Centreline: (td) =>
     `${Math.abs(td.centreM).toFixed(1)} m ${td.centreM > 0 ? "right" : "left"} of the centreline. Small, early corrections on final; below 30 ft, keep the wings level and steer with the rudder.`,
   Speed: (td) => {
@@ -35,12 +35,12 @@ export const TIPS: Record<string, (td: Touchdown) => string | null> = {
       : `${fmt(-dv)} kt slow at the touchdown: the flare went on too long. Flare a little later and less.`;
   },
   Pitch: (td) =>
-    td.pitchDeg < 3
-      ? `The nose was only ${td.pitchDeg.toFixed(1)}° up: almost flat. Raise it a few degrees in the flare so the main wheels touch first.`
+    td.pitchDeg < 4
+      ? `The nose was only ${td.pitchDeg.toFixed(1)}° up. Raise it a few degrees in the flare so the main wheels touch first.`
       : `The nose was ${td.pitchDeg.toFixed(1)}° up, close to the tail. Flare less, and touch down sooner.`,
   Bank: (td) => `${Math.abs(td.bankDeg).toFixed(1)}° of bank at the touchdown. Level the wings before the wheels touch.`,
   "Flare (50 ft to touchdown)": (td) =>
-    td.floatS === null ? null : `${td.floatS.toFixed(1)} s from 50 ft to the runway: a long float. Begin the flare at 30 ft, not higher, and keep it short.`,
+    td.floatS === null ? null : `${td.floatS.toFixed(1)} s from 50 ft to the runway: a float. Begin the flare at 30 ft, not higher, and keep it short.`,
   "Thrust levers": () => `The levers were not at IDLE. At "RETARD", pull both thrust levers fully back.`,
   "Ground spoilers": () =>
     `NO SPOILER: the ground spoilers deploy only with the levers at IDLE (or in reverse), and the autobrake needs them.`,

@@ -10,7 +10,7 @@ import type { OutsideWeather } from "@/components/flightgame/outside/scene";
 import { landingReport, RECORD_INIT, type LandingReport, type Touchdown } from "@/sim/game/landing";
 import type { ReplayFrame, ReplayTrack } from "@/sim/game/replay";
 
-import { decodeInvite, resultOf } from "./invite";
+import { decodeInvite, resultOf, type Invite } from "./invite";
 
 export type LandingFacts = { touchdown: Touchdown; peakG: number; spoilersOut: boolean };
 export type SharedLanding = {
@@ -27,13 +27,19 @@ export type SharedLanding = {
 export const reportOf = (f: LandingFacts): LandingReport =>
   landingReport({ ...RECORD_INIT, touchdown: f.touchdown, peakG: f.peakG, spoilersOut: f.spoilersOut })!;
 
-// Whether the figures are those of the challenge's own landing.
+// Whether the figures are those of the challenge's own landing. Not by the
+// score, which another version of the app may have worked out otherwise
+// (SCORING in sim/game/landing.ts).
 export function factsMatch(f: LandingFacts, flight: string, now = new Date()): boolean {
   const target = decodeInvite(flight, now)?.target;
   if (!target) return false;
   const r = resultOf(reportOf(f).score, Math.round(f.peakG * 100) / 100, f.touchdown);
-  return r.score === target.score && r.g === target.g && r.centre === target.centre && r.distance === target.distance;
+  return r.g === target.g && r.centre === target.centre && r.distance === target.distance;
 }
+
+// The challenge as its landing scores today: a link sent before the scoring
+// changed would ask for a score nobody can reach any more.
+export const scoredToday = (i: Invite, f: LandingFacts): Invite => ({ ...i, target: { ...i.target, score: reportOf(f).score } });
 
 const num = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && Math.abs(v) < 1e7;
 const flag = (v: unknown): v is boolean => typeof v === "boolean";

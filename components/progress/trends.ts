@@ -1,9 +1,9 @@
-import type { LandingEntry } from "../flightgame/landing/history";
+import { comparable, type LandingEntry } from "../flightgame/landing/history";
 
 // Use only calm, unassisted Challenge runs. A failed attempt is part of
 // the trend even though it cannot be shared or win a place on the board.
 export function trends(history: readonly LandingEntry[]) {
-  const flights = history.filter(e => e.kind === "challenge").slice(-10);
+  const flights = comparable(history.filter(e => e.kind === "challenge")).slice(-10);
   if (!flights.length) return null;
   const scores = flights.map(e => e.report.score);
   const mean = (a: number[]) => a.reduce((sum, x) => sum + x, 0) / a.length;

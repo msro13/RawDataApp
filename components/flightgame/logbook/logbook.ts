@@ -14,7 +14,7 @@
 // logbook.test.ts.
 import { logSummary, type LoggedApproach } from "@/components/flightgame/debrief/log";
 import type { FailureEntry } from "@/components/flightgame/failures/history";
-import { isGameLanding, type LandingEntry } from "@/components/flightgame/landing/history";
+import { comparable, isGameLanding, type LandingEntry } from "@/components/flightgame/landing/history";
 
 export type LogFilter = "approaches" | "challenge" | "memory";
 export const LOG_FILTERS: { id: LogFilter; label: string }[] = [
@@ -63,7 +63,7 @@ export function logBest(src: LogSources, filter: LogFilter): { value: string; la
     const ranked = ch.filter((e) => e.kind === "challenge").map((e) => e.rankingG).filter((g): g is number => typeof g === "number");
     if (ranked.length > 0) return { value: `${Math.min(...ranked).toFixed(2)} g`, label: "softest touchdown" };
     if (ch.length === 0) return null;
-    const best = ch.reduce((a, e) => (e.report.score > a.report.score ? e : a));
+    const best = comparable(ch).reduce((a, e) => (e.report.score > a.report.score ? e : a));
     return { value: String(best.report.score), label: `best landing, ${best.report.grade}` };
   }
   if (src.failures.length === 0) return null;

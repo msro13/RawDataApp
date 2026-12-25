@@ -7,7 +7,7 @@
 import { CHAPTERS, LEVELS, type CareerLevel, type Chapter } from "@/data/career";
 import type { WindSetting } from "@/sim/world/wind";
 
-export type CareerResult = { level: string; score: number; crashed: boolean };
+export type CareerResult = { level: string; score: number; crashed: boolean; scoring?: number };
 
 export const levelById = (id: string | null | undefined): CareerLevel | null => LEVELS.find((l) => l.id === id) ?? null;
 export const chapterOf = (l: CareerLevel): Chapter => CHAPTERS.find((c) => c.id === l.chapter)!;
@@ -30,12 +30,12 @@ export type CareerProgress = {
 
 // The results from the histories: every landing or drill flown as a level.
 export function careerResults(
-  landings: readonly { level?: string; report: { score: number; crashed: boolean } }[],
-  drills: readonly { level?: string; report: { score: number; crashed: boolean } }[]
+  landings: readonly { level?: string; report: { score: number; crashed: boolean; scoring?: number } }[],
+  drills: readonly { level?: string; report: { score: number; crashed: boolean; scoring?: number } }[]
 ): CareerResult[] {
   const out: CareerResult[] = [];
   for (const e of [...landings, ...drills]) {
-    if (e.level) out.push({ level: e.level, score: e.report.score, crashed: e.report.crashed });
+    if (e.level) out.push({ level: e.level, score: e.report.score, crashed: e.report.crashed, scoring: e.report.scoring });
   }
   return out;
 }
@@ -44,15 +44,21 @@ export function careerResults(
 // has a star; a chapter's first level also needs the chapter's gate, the
 // stars won in the chapter before.
 export function careerProgress(results: readonly CareerResult[]): CareerProgress {
-  const best = new Map<string, { stars: number; score: number }>();
+  // The stars stay won whatever the scoring was; the best score is the best
+  // under the latest it was flown with (sim/game/landing.ts, SCORING).
+  const best = new Map<string, { stars: number; score: number; scoring: number }>();
   for (const r of results) {
     const level = levelById(r.level);
     if (!level) continue;
     const stars = starsAt(r.score, r.crashed, level.stars);
     const was = best.get(level.id);
+    const scoring = r.scoring ?? 0;
+    const score = r.crashed ? 0 : r.score;
+    const same = was?.scoring === scoring;
     best.set(level.id, {
       stars: Math.max(was?.stars ?? 0, stars),
-      score: Math.max(was?.score ?? 0, r.crashed ? 0 : r.score),
+      score: was && !same ? (scoring > was.scoring ? score : was.score) : Math.max(was?.score ?? 0, score),
+      scoring: Math.max(was?.scoring ?? 0, scoring),
     });
   }
   const chapters: ChapterState[] = [];

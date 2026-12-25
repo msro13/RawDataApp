@@ -7,7 +7,7 @@ import { flownLanding } from "@/sim/game/flownLanding";
 import { landingReport, rankingCheck } from "@/sim/game/landing";
 
 import { decodeInvite, encodeInvite, invitation, inviteUrl, landingId, previewOf, resultOf, shareText } from "../community/invite";
-import { factsMatch, packLanding, packTrack, parseFacts, reportOf, unpackLanding, unpackTrack, type SharedLanding } from "../community/sharedLanding";
+import { factsMatch, packLanding, packTrack, parseFacts, reportOf, scoredToday, unpackLanding, unpackTrack, type SharedLanding } from "../community/sharedLanding";
 
 const now = new Date("2026-12-23T12:00:00Z");
 const { record, track: film } = flownLanding();
@@ -58,8 +58,15 @@ describe("a shared landing", () => {
     const facts = landing.facts!;
     assert.ok(factsMatch(facts, flight, now));
     assert.equal(factsMatch({ ...facts, peakG: facts.peakG + 0.1 }, flight, now), false);
-    assert.equal(factsMatch({ ...facts, touchdown: { ...facts.touchdown, bankDeg: 9 } }, flight, now), false);
+    assert.equal(factsMatch({ ...facts, touchdown: { ...facts.touchdown, centreM: facts.touchdown.centreM + 1 } }, flight, now), false);
     assert.equal(factsMatch(facts, flight, new Date("2027-03-01")), false); // expired
+  });
+  it("is taken with another version's score, and asks for today's", () => {
+    const old = { ...invite, target: { ...invite.target, score: 100 } };
+    assert.ok(report.score < 100);
+    assert.ok(factsMatch(landing.facts!, encodeInvite(old), now));
+    assert.deepEqual(scoredToday(old, landing.facts!), invite);
+    assert.ok(decodeInvite(encodeInvite(scoredToday(old, landing.facts!)), now));
   });
   it("carries the touchdown's figures and nothing else", () => {
     const facts = parseFacts({ ...landing.facts, name: "Ada", touchdown: { ...landing.facts!.touchdown, email: "x" } })!;

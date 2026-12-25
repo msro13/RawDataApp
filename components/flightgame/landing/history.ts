@@ -3,7 +3,7 @@
 // them, and each opens as the Challenge's report card does at the end).
 // Oldest first; Statistics shows the newest first. Pure: historyStore.ts
 // keeps them on the device.
-import type { LandingReport, ReportItem, Verdict } from "@/sim/game/landing";
+import { SCORING, type LandingReport, type ReportItem, type Verdict } from "@/sim/game/landing";
 
 // The landing game's three since 13 Dec 2026 (the plan's "Fun and
 // progression" row): the Challenge, a Career level and the Daily Challenge.
@@ -67,7 +67,7 @@ function parseReport(o: unknown): LandingReport | null {
   const r = o as Record<string, unknown>;
   if (!isNumber(r.score) || !isText(r.grade) || !Array.isArray(r.items)) return null;
   const items = r.items.map(parseItem).filter((i): i is ReportItem => i !== null);
-  return { score: r.score, grade: r.grade, crashed: r.crashed === true, items };
+  return { score: r.score, grade: r.grade, crashed: r.crashed === true, items, ...(isNumber(r.scoring) ? { scoring: r.scoring } : {}) };
 }
 
 function parseEntry(o: unknown): LandingEntry | null {
@@ -108,7 +108,15 @@ export function newLanding(e: Omit<LandingEntry, "id" | "at">, now = new Date())
 // The history with a landing added, the oldest dropped past HISTORY_MAX.
 export const withLanding = (h: LandingEntry[], e: LandingEntry) => [...h, e].slice(-HISTORY_MAX);
 
+// The landings whose scores compare: today's scoring once one was flown
+// under it, else every one. A 100 from before 25 Dec 2026, when it was easy,
+// is not the best for ever.
+export function comparable<E extends { report: Pick<LandingReport, "scoring"> }>(h: readonly E[]): readonly E[] {
+  const now = h.filter((e) => e.report.scoring === SCORING);
+  return now.length ? now : h;
+}
+
 // Home's line about them: how many, and the best score.
 export function historySummary(h: LandingEntry[]): { count: number; best: number | null } {
-  return { count: h.length, best: h.length ? Math.max(...h.map((e) => e.report.score)) : null };
+  return { count: h.length, best: h.length ? Math.max(...comparable(h).map((e) => e.report.score)) : null };
 }

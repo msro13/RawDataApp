@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { landingHistoryStore } from "@/components/flightgame/landing/historyStore";
 import { HOME, INK } from "@/components/flightgame/theme";
+import { TOUCHDOWN_ZONE_M } from "@/sim/game/landing";
 import { Card, Row, SectionLabel } from "@/components/tester/Cards";
 import { levelRoute } from "./career";
 import { trends } from "./trends";
@@ -32,7 +33,7 @@ export function Performance({ practiceOnly = false }: { practiceOnly?: boolean }
         {marks.length > 0 && <>
           <View style={s.runway} accessible accessibilityLabel={marks.map(m => m.y + " m down, " + m.x + " m right of centre").join(". ")}>
             <View style={s.axis} />
-            <View style={[s.zone, { left: `${25000 / length}%`, width: `${35000 / length}%` }]} />
+            <View style={[s.zone, { left: `${(100 * TOUCHDOWN_ZONE_M[0]) / length}%`, width: `${(100 * (TOUCHDOWN_ZONE_M[1] - TOUCHDOWN_ZONE_M[0])) / length}%` }]} />
             {marks.map((m, i) => <View key={i} style={[s.mark, {
               left: `${Math.max(0, Math.min(100, m.y * 100 / length))}%`,
               top: `${Math.max(0, Math.min(100, 50 + m.x * 100 / 90))}%`,

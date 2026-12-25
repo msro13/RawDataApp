@@ -140,9 +140,9 @@ describe("landing game score", () => {
     ...RECORD_INIT,
     t: 10,
     tdT: 4,
-    peakG: 1.2,
+    peakG: 1.07,
     touchdown: {
-      sinkFpm: 150,
+      sinkFpm: 80,
       distM: 400,
       centreM: 0,
       casKt: 132,
@@ -166,8 +166,8 @@ describe("landing game score", () => {
 
   it("each fault costs points, the hard landing most", () => {
     const score = (td: Parameters<typeof record>[0], extra?: Partial<LandingRecord>) => landingReport(record(td, extra))!.score;
-    assert.equal(score({ sinkFpm: 600 }), 60);
-    assert.ok(score({ distM: 1200 }) < 100 && score({ distM: 1200 }) >= 70);
+    assert.equal(score({ sinkFpm: 640 }, { peakG: 2.6 }), 60);
+    assert.ok(score({ distM: 1200 }) < 95 && score({ distM: 1200 }) >= 70);
     assert.equal(score({ distM: -20 }), 65);
     assert.ok(score({ centreM: 6 }) < 100);
     assert.ok(score({ bankDeg: 6 }) < 100);
@@ -185,7 +185,41 @@ describe("landing game score", () => {
     assert.equal(crab(-4)!.verdict, "fair");
     assert.equal(crab(-4)!.value, "4.0°, nose right of the track");
     assert.equal(crab(9)!.verdict, "poor");
-    assert.equal(landingReport(record({ crabDeg: 9 }))!.score, 86);
+    assert.equal(landingReport(record({ crabDeg: 9 }))!.score, 85);
+  });
+
+  it("keeps 95 and more for a greaser that is right in everything else (25 Dec 2026, the user)", () => {
+    const score = (td: Parameters<typeof record>[0], extra?: Partial<LandingRecord>) => landingReport(record(td, extra))!.score;
+    // Each of these was a 100 until then.
+    const once = { sinkFpm: 230, distM: 580, centreM: 2.8, casKt: 129, pitchDeg: 3.2, bankDeg: 1.8, floatS: 8.8 };
+    assert.ok(score(once, { peakG: 1.37 }) < 70, `${score(once, { peakG: 1.37 })}`);
+    assert.ok(score({ sinkFpm: 230 }, { peakG: 1.37 }) < 90);
+    assert.ok(score({ sinkFpm: 150 }, { peakG: 1.2 }) < 95);
+    // A greaser is not enough: long, or a little off in a few things.
+    assert.ok(score({ distM: 550, floatS: 9, casKt: 126 }) < 90);
+    assert.ok(score({ centreM: 2, bankDeg: 1.2, distM: 480 }) < 95);
+    // Softer always scores at least as much.
+    let last = 101;
+    for (let g = 1; g < 3; g += 0.01) {
+      const now = score({}, { peakG: g });
+      assert.ok(now <= last, `${g.toFixed(2)} g`);
+      last = now;
+    }
+    // Within reach: what the best simulated touchdowns gave.
+    assert.ok(score({ sinkFpm: 88, distM: 409, casKt: 129.8, pitchDeg: 6.2, floatS: 6.9, centreM: 0.6 }, { peakG: 1.086 }) >= 95);
+  });
+
+  it("does not take a hard landing left before its peak was in for a greaser", () => {
+    const early = landingReport(record({ sinkFpm: 640 }, { peakG: 1, t: 4.05 }))!;
+    assert.ok(early.score < 75, `${early.score}`);
+  });
+
+  it("asks no more g of a touchdown than it had", () => {
+    for (const flare of [0.2, 0.3, 0.4]) {
+      const { r, report } = fly({ flare });
+      const whole = landingReport({ ...r, touchdown: { ...r.touchdown!, sinkFpm: 0 } })!;
+      assert.equal(report!.score, whole.score, `flare ${flare}: ${r.peakG.toFixed(2)} g at ${r.touchdown!.sinkFpm.toFixed(0)} fpm`);
+    }
   });
 
   it("a crash scores 0", () => {

@@ -116,7 +116,7 @@ describe("approach log", () => {
       landed: 2,
       goArounds: 1,
       crashes: 1,
-      bestLanding: { score: 100, grade: "Butter" },
+      bestLanding: { score: 92, grade: "Butter" },
     });
     assert.deepEqual(logSummary([]).bestLanding, null);
   });
@@ -125,7 +125,7 @@ describe("approach log", () => {
     assert.equal(setupLine(SETUP), "10 NM, 30° from the left · 130/15G25 · Cloud 500 ft");
     assert.equal(setupLine({ ...SETUP, angle: 0, wind: { fromDeg: 0, speedKt: 0 }, ceilingFt: null }), "10 NM, straight in · Calm · No ceiling");
     assert.match(setupText(SETUP), /^10 NM, 30° from the left · 130\/15G25 · Light turbulence · Cloud 500 ft, /);
-    assert.equal(shortResult(entry(LANDED)), "1 callout on final · Butter 100");
+    assert.equal(shortResult(entry(LANDED)), "1 callout on final · Butter 92");
     assert.equal(shortResult(entry(GO_AROUND)), "Go-around at the minimum");
     assert.equal(shortResult(entry(CRASH)), "Crash");
     const now = new Date(2026, 10, 18, 16, 0);

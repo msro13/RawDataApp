@@ -26,7 +26,7 @@ import type { ReplayFrame, ReplayTrack } from "@/sim/game/replay";
 import { GAME_ILS } from "@/sim/world/runways";
 
 const TD: Touchdown = {
-  sinkFpm: 110,
+  sinkFpm: 80,
   distM: 400,
   centreM: 0.2,
   casKt: 130,
@@ -135,7 +135,7 @@ describe("its labels", () => {
   it("says it all for VoiceOver", () => {
     assert.equal(
       pictureLabel({ ...TD, sinkFpm: 250, distM: 684, centreM: -5.1 }),
-      "Touchdown at 250 feet per minute, 684 metres down the runway, 5.1 metres left of the centreline. Aim for 250 to 600 metres."
+      "Touchdown at 250 feet per minute, 684 metres down the runway, 5.1 metres left of the centreline. Aim for 300 to 450 metres."
     );
     assert.match(pictureLabel({ ...TD, distM: -40 }), /40 metres short of the runway, on the centreline/);
   });

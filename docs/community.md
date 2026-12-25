@@ -42,6 +42,8 @@ To release it, in this order:
 4. Make a new iOS build: `ios.associatedDomains` in `app.json` is a native entitlement. The App ID needs Apple’s **Associated Domains** capability and a provisioning profile made after it. EAS turns it on and renews the profile when it is signed in to Apple: set `EXPO_ASC_API_KEY_PATH`, `EXPO_ASC_KEY_ID` and `EXPO_ASC_ISSUER_ID` for the build. Otherwise turn it on for `com.msro13.flighttrain` in the Apple Developer site and make the profile again. Without it the build stops with “doesn’t support the Associated Domains capability”.
 5. On an iPhone with that build, send yourself a link in WhatsApp and tap it. A link typed into Safari’s address bar stays in Safari; that is iOS’s rule.
 
+When the landing’s score changes (`SCORING` in `sim/game/landing.ts`, 25 December 2026), deploy the API Worker before merging: the one of 23 December refuses a landing whose score it works out otherwise, and the link then carries the challenge alone. From 25 December the server checks the g, the centreline and the distance, not the score, so versions can differ.
+
 At most 500 landings are kept a day and 5,000 at once (about 26 kB each). Past that, links carry the challenge alone: raise `DAY_CEILING` and `CEILING` in `landings.ts` if it happens.
 
 ## Competition rules
