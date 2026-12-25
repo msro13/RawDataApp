@@ -77,6 +77,7 @@ describe("the account's replays on the device", () => {
     assert.equal(kept.recording("other", "a"), null);
     assert.equal(kept.recording(null, "a"), null);
     kept.clear();
+    kept.signedIn("other");
     await kept.setList("other", []);
     assert.deepEqual([...files.keys()], [INDEX]);
     assert.equal(relaunched().owner(), "other");
@@ -87,6 +88,23 @@ describe("the account's replays on the device", () => {
     await kept.sync("me", [entry("a"), entry("b")], async () => { kept.clear(); return recording(1); });
     assert.equal(kept.owner(), null);
     assert.ok(!files.has(fileOf("a")) && !files.has(fileOf("b")));
+  });
+
+  it("does not keep a save, or a list, answered after its pilot signed out", async () => {
+    const { kept, files, relaunched } = device();
+    kept.signedIn("me");
+    await kept.add("me", entry("a"), recording(1));
+    kept.clear();
+    await kept.add("me", entry("b"), recording(1));
+    await kept.sync("me", [entry("a")], async () => recording(1));
+    assert.equal(relaunched().owner(), null);
+    kept.signedIn("other");
+    await kept.add("me", entry("b"), recording(1));
+    assert.equal(kept.owner(), null);
+    assert.ok(!files.has(fileOf("a")) && !files.has(fileOf("b")));
+    kept.signedIn("me");
+    await kept.add("me", entry("b"), recording(1));
+    assert.deepEqual(ids(kept.items("me")), ["b"]);
   });
 
   it("fetches a damaged one again, and starts over from a damaged list", async () => {

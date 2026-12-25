@@ -61,17 +61,12 @@ function ReplayLibrary({ owner, link }: { owner: string | null; link?: string })
       ?? community<Recording>("replay?id=" + encodeURIComponent(id), await freshToken(token.current));
   }, [owner]);
 
-  useEffect(() => {
-    if (loaded) return;
-    const late = setTimeout(() => { setOffline(true); setLoading(false); }, LOAD_MS);
-    return () => clearTimeout(late);
-  }, [loaded]);
-
   // Refresh after joining a crew or flying a rematch. Don't reopen a deep link on return.
   useFocusEffect(useCallback(() => {
     let alive = true;
     setLoading(true);
     show("");
+    const late = loaded ? undefined : setTimeout(() => { setOffline(true); setLoading(false); }, LOAD_MS);
     const load = async () => {
       if (link && !opened.current) {
         try {
@@ -97,7 +92,7 @@ function ReplayLibrary({ owner, link }: { owner: string | null; link?: string })
       if (e instanceof Offline) setOffline(true);
       else show(e.message);
     }).finally(() => { if (alive && loaded) setLoading(false); });
-    return () => { alive = false; };
+    return () => { alive = false; clearTimeout(late); };
   }, [link, loaded, owner, signedIn, watch]));
 
   const target = decodeInvite(playing?.flight);

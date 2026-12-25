@@ -33,6 +33,7 @@ function parseIndex(text: string | null): Index | null {
 
 export function createKept(files: Files) {
   let index: Index | null | undefined; // undefined: not read yet
+  let account: string | null | undefined; // who is signed in; undefined until known
   let writing: Promise<void> = Promise.resolve();
   let fetching: string | null = null; // whose recordings are being fetched
   const current = () => (index === undefined ? (index = parseIndex(files.read(INDEX))) : index);
@@ -40,6 +41,8 @@ export function createKept(files: Files) {
     const i = current();
     return i && i.owner === owner ? i : null;
   };
+  // An answer that comes after its pilot signed out is not kept.
+  const gone = (owner: string) => account !== undefined && account !== owner;
   // In turn, so that an older list never lands on a newer one.
   const persist = () => {
     const text = JSON.stringify(index);
@@ -47,7 +50,13 @@ export function createKept(files: Files) {
     return writing;
   };
 
+  // Nobody is signed in: nothing stays.
   function clear() {
+    account = null;
+    drop();
+  }
+
+  function drop() {
     const i = current();
     if (!i) return;
     i.have.forEach((id) => files.remove(fileOf(id)));
@@ -56,14 +65,15 @@ export function createKept(files: Files) {
   }
 
   // The account's list as it is now: what left it leaves the device.
-  function setList(owner: string, items: Entry[]) {
-    if (current() && !of(owner)) clear();
+  async function setList(owner: string, items: Entry[]) {
+    if (gone(owner)) return;
+    if (current() && !of(owner)) drop();
     const listed = items.filter((i) => ID.test(i.id));
     const had = of(owner)?.have ?? [];
     const have = had.filter((id) => listed.some((i) => i.id === id));
     had.filter((id) => !have.includes(id)).forEach((id) => files.remove(fileOf(id)));
     index = { owner, items: listed, have };
-    return persist();
+    await persist();
   }
 
   // Keeps one, unless it left the list, or its pilot signed out, meanwhile.
@@ -77,6 +87,10 @@ export function createKept(files: Files) {
 
   return {
     clear,
+    signedIn(owner: string) {
+      account = owner;
+      if (current() && !of(owner)) drop();
+    },
     setList,
     // Whose they are, before the account has answered (never, offline).
     owner: () => current()?.owner ?? null,
@@ -98,7 +112,7 @@ export function createKept(files: Files) {
     },
     // One just saved to the account.
     async add(owner: string, entry: Entry, recording: Recording) {
-      if (!ID.test(entry.id)) return;
+      if (!ID.test(entry.id) || gone(owner)) return;
       await setList(owner, [entry, ...(of(owner)?.items ?? []).filter((i) => i.id !== entry.id)]);
       await put(owner, entry.id, recording);
     },

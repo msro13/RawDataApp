@@ -19,6 +19,7 @@ export default function ReplaySync() {
   useEffect(() => {
     if (!loaded) return; // no connection, perhaps: they stay
     if (!userId) return keptReplays.clear();
+    keptReplays.signedIn(userId);
     let alive = true;
     const run = async () => {
       const { items } = await community<{ items: Entry[] }>("library", await freshToken(token.current));
