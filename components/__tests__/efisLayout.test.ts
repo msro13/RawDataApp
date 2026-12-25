@@ -10,7 +10,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { ADVANCE, captionFit, MIN_PT } from "../flightgame/controls/captionFit";
+import { ADVANCE, captionFit, captionFits, MIN_PT } from "../flightgame/controls/captionFit";
+import { flapsArt } from "../flightgame/controls/flapsArt";
 import { D_MIN, efisLayout, efisSize, knobExtent, MIN_GAP, modeAngles, PAD_X, rangeAngles } from "../flightgame/nd/efisLayout";
 
 // The game's knobs (GameNavDisplay.tsx and EfisPanel.tsx).
@@ -65,7 +66,7 @@ describe("the ND's EFIS panel", () => {
 describe("the levers' captions", () => {
   const drawn = (text: string, width: number) => {
     const f = captionFit(text, width);
-    return text.length * (ADVANCE * f.fontSize + f.spacing) + 2 * f.pad;
+    return text.length * (ADVANCE * f.fontSize + f.spacing) + 2 * f.pad + 2;
   };
 
   it("keep their 11 pt where the lever is wide enough", () => {
@@ -83,5 +84,38 @@ describe("the levers' captions", () => {
     // A phone's landscape lever (61 pt on a 932 × 430 iPhone).
     assert.ok(captionFit("FLAPS FULL", 61).fontSize >= 8);
     assert.equal(captionFit("GEAR UP", 61).fontSize, 11, "GEAR UP keeps 11 pt, its padding tighter");
+  });
+
+  it("say when they would be cut (FULL then stands for FLAPS FULL)", () => {
+    assert.ok(captionFits("FLAPS 0", 50) && captionFits("GEAR DN", 48));
+    assert.ok(!captionFits("FLAPS FULL", 50) && captionFits("FULL", 46));
+    assert.ok(captionFits("FLAPS FULL", 120));
+  });
+});
+
+describe("the flaps lever's gate", () => {
+  it("is the poster's unless tall", () => {
+    const f = flapsArt(50, 110);
+    assert.deepEqual(f.art.frame, [20, 8, 230, 340]);
+    assert.equal(f.warp, undefined);
+    assert.equal(f.gateY(0), 63);
+    assert.equal(f.gateY(4), 302);
+  });
+
+  it("tall, fills a box of the speedbrake's shape, its marks on the plate's", () => {
+    const f = flapsArt(50, 110, true);
+    const [x0, y0, x1, y1] = f.art.frame;
+    assert.ok(Math.abs((y1 - y0) / (x1 - x0) - 110 / 50) < 1e-9);
+    assert.equal(f.gateY(0), f.at(63));
+    assert.ok(Math.abs(f.gateY(4) - f.at(302)) < 1e-9);
+    for (let n = 1; n <= 4; n++) assert.ok(Math.abs(f.gateY(n) - f.gateY(n - 1) - (f.gateY(4) - f.gateY(0)) / 4) < 1e-9);
+  });
+
+  it("keeps its plate's bands in order at any height", () => {
+    for (const h of [20, 80, 110, 200, 1000]) {
+      const f = flapsArt(50, h, true);
+      const knots = [[0, 0], ...(f.warp ?? []), [f.art.h, f.art.h]];
+      for (let i = 1; i < knots.length; i++) assert.ok(knots[i][0] > knots[i - 1][0] && knots[i][1] > knots[i - 1][1], `${h}`);
+    }
   });
 });

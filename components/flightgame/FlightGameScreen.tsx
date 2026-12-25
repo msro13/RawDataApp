@@ -44,7 +44,7 @@ import { useTilt } from "@/components/flightgame/controls/useTilt";
 import type { JoyNow, JoyOrders } from "@/components/flightgame/controls/joystick";
 import { useJoystick } from "@/components/flightgame/controls/useJoystick";
 import ThrustLever from "@/components/flightgame/controls/ThrustLever";
-import { EcamColumn, EcamStrip, panelData, type PanelData } from "@/components/flightgame/Ecam";
+import { autobrakeColumnHeight, EcamColumn, EcamStrip, panelData, type PanelData } from "@/components/flightgame/Ecam";
 import {
   fcuPress,
   fcuPull,
@@ -316,8 +316,9 @@ const PFD_SHARE = 0.59;
 // (decided 13 Dec 2026, the user, from a sketch on a screenshot; the stick
 // was over the three levers in a row from 16 Nov 2026): the thrust
 // quadrant full height on the left; in the middle the levers, the
-// speedbrake full height on the left, the flaps over the gear on the
-// right; the stick's panel full height on the right (PHONE_STICK_W, the
+// speedbrake and the flaps side by side at one size (25 Dec 2026, the
+// user; the flaps over the gear on the right until then, the gear lever now
+// beside the PFD under AUTO BRK); the stick's panel full height on the right (PHONE_STICK_W, the
 // stick's full travel at least). The ECAM strip lies at the foot of the screen,
 // under the controls, and the cockpit is shorter by PHONE_VIEW_GAIN of the
 // height, which the windshield takes (decided 18 Nov 2026, the user, from
@@ -338,7 +339,7 @@ const COAMING_RADIUS = 34;
 const PANEL_GAP = 10;
 const MODULE_PAD = 4;
 const MODULE_GAP = 3; // round each module, so 6 between two
-// The speedbrake's share of the levers' column: its words are short, the
+// The speedbrake's share of the levers' column on an iPad: its words are short, the
 // flaps' longest ("FLAPS FULL").
 const SPEEDBRAKE_SHARE = 0.38;
 const LEVER_GAP = 4; // between the flaps and the gear
@@ -397,6 +398,8 @@ const PANEL_SIDE_W = 62;
 const PANEL_SIDE_INSET = 2;
 const PANEL_SIDE_PAD = 6;
 const PANEL_SIDE_FOOT = 2;
+const PANEL_SIDE_GAP = 6; // AUTO BRK to the landing gear lever's module
+const GEAR_MODULE_PAD = 2;
 // A phone's portrait (21 Dec 2026, the user, from a picture of a
 // three-dimensional A320 cockpit): the window's frame round the windshield,
 // pt: the header over it (under the status bar where it is deeper), a thin
@@ -2170,20 +2173,22 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   const thrW = Math.round(W * PHONE_THRUST_W);
   // The stick's column on the right, the levers' in the middle (between
   // the thrust quadrant and the stick): the speedbrake full height on its
-  // left, the flaps over the gear on its right, each at its own shape,
-  // smaller together where the pedestal is short.
+  // left; on its right, on an iPad, the flaps over the gear, each at its own
+  // shape, smaller together where the pedestal is short.
   const stickColW = Math.min(W - thrW, Math.max(STICK_ZONE_MIN + 2 * PAD, Math.round(W * PHONE_STICK_W)));
   const leverColW = W - thrW - stickColW;
   // Inside a module: its gap round it and its padding.
   const inner = 2 * MODULE_GAP + 2 * MODULE_PAD;
-  const sbW = Math.floor((leverColW - inner - PAD) * SPEEDBRAKE_SHARE);
+  // On a phone (25 Dec 2026, the user, on a picture of it) the gear lever is
+  // beside the PFD, under AUTO BRK, and the flaps the speedbrake's size.
+  const sbW = Math.floor((leverColW - inner - PAD) * (phone ? 0.5 : SPEEDBRAKE_SHARE));
   const leverW = leverColW - inner - PAD - sbW; // the flaps' and the gear's
   const leverH = pedH - inner;
   const sbH = Math.min(leverH, Math.round(speedbrakeLeverHeight(sbW) + CAPTION_H));
   const flapsNat = flapsLeverHeight(leverW) + CAPTION_H;
   const gearNat = gearPlacardHeight(leverW) + CAPTION_H;
   const pairK = Math.min(1, (leverH - LEVER_GAP) / (flapsNat + gearNat));
-  const flapsH = Math.floor(flapsNat * pairK);
+  const flapsH = phone ? sbH : Math.floor(flapsNat * pairK);
   const gearH = Math.floor(gearNat * pairK);
   const panelW = stickColW - inner;
   // The UNRELIABLE SPEED drill's standby instrument at the head of the
@@ -2246,8 +2251,11 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
                 onChange={onFlapsChange}
                 initial={leverSync.flaps}
                 caption
+                tall={phone}
               />
-              <GearLever width={leverW} height={gearH} down={gearDown} warning={hud.panel.gearNotDown} onChange={onGearChange} caption />
+              {!phone && (
+                <GearLever width={leverW} height={gearH} down={gearDown} warning={hud.panel.gearNotDown} onChange={onGearChange} caption />
+              )}
             </View>
           </View>
         </Module>
@@ -2350,17 +2358,23 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
     </View>
   );
   // A phone's portrait: the ECAM strip's columns either side of the
-  // displays, from the PFD's bezel's top to the row's foot.
+  // displays, from the PFD's bezel's top to the row's foot; on the right the
+  // landing gear lever in its own module under the AUTO BRK pushbuttons.
   const sideTop = Math.max(0, Math.round(PFD_FACE.top * frame.k) - PFD_BEZEL.width - 1);
+  const colW = sideW - PANEL_SIDE_PAD;
+  const colH = pfdH - sideTop - PANEL_SIDE_FOOT;
+  const brkH = Math.ceil(autobrakeColumnHeight(colW));
+  const gearModH = colH - brkH - PANEL_SIDE_GAP;
+  const gearW = colW - 2 * GEAR_MODULE_PAD - 2;
+  const gearLeverH = Math.floor(Math.min(gearModH - 2 * GEAR_MODULE_PAD - 2, gearPlacardHeight(gearW) + CAPTION_H));
   const ecamSide = (side: "left" | "right") => (
     <View style={[styles.ecamSide, { width: sideW, paddingTop: sideTop }, side === "left" ? styles.ecamLeft : styles.ecamRight]}>
-      <EcamColumn
-        side={side}
-        width={sideW - PANEL_SIDE_PAD}
-        height={pfdH - sideTop - PANEL_SIDE_FOOT}
-        data={hud.panel}
-        onAutobrake={onAutobrake}
-      />
+      <EcamColumn side={side} width={colW} height={side === "left" ? colH : brkH} data={hud.panel} onAutobrake={onAutobrake} />
+      {side === "right" && (
+        <Module width={colW} height={gearModH} padding={GEAR_MODULE_PAD} style={styles.gearModule}>
+          <GearLever width={gearW} height={gearLeverH} down={gearDown} warning={hud.panel.gearNotDown} onChange={onGearChange} caption />
+        </Module>
+      )}
     </View>
   );
   // A pair side by side; one at a time, a swipe apart.
@@ -3067,6 +3081,11 @@ const styles = StyleSheet.create({
   },
   ecamSide: {
     height: "100%",
+  },
+  gearModule: {
+    marginTop: PANEL_SIDE_GAP,
+    alignItems: "center",
+    justifyContent: "center",
   },
   ecamLeft: {
     alignItems: "flex-end",

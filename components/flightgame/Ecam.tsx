@@ -189,10 +189,19 @@ export function FlapsDisplay({ w, h, data }: { w: number; h: number; data: Panel
 const angleFor = (n1: number) => -135 + (Math.max(20, Math.min(110, n1)) - 20) * 2.25;
 const deg2rad = (d: number) => (d * Math.PI) / 180;
 
-export function Dial({ w, n1, tla, reverser }: { w: number; n1: number; tla?: number; reverser: number }) {
+// The dial's sizes for a width: its radius, its centre's height, its font.
+function dialLayout(w: number) {
   const r = w * 0.38;
-  const cx = w * 0.42;
   const cy = r + 4;
+  const font = Math.max(8, Math.min(11, r * 0.5));
+  const boxH = font * 1.32;
+  return { r, cy, font, boxH, height: cy + r * 0.12 + boxH + 2 };
+}
+const dialHeight = (w: number) => dialLayout(w).height;
+
+export function Dial({ w, n1, tla, reverser }: { w: number; n1: number; tla?: number; reverser: number }) {
+  const { r, cy, font, boxH, height } = dialLayout(w);
+  const cx = w * 0.42;
   const line = 1.5;
   const at = (n: number, rad: number): [number, number] => [
     cx + rad * Math.sin(deg2rad(angleFor(n))),
@@ -201,12 +210,10 @@ export function Dial({ w, n1, tla, reverser }: { w: number; n1: number; tla?: nu
   const seg = (key: string, a: [number, number], b: [number, number], width: number, color: string) => (
     <Seg key={key} k={1} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} w={width} color={color} />
   );
-  const font = Math.max(8, Math.min(11, r * 0.5));
   const text = n1.toFixed(1);
-  const boxH = font * 1.32;
   const rev = reverser > 0;
   return (
-    <View style={{ width: w, height: cy + r * 0.12 + boxH + 2 }}>
+    <View style={{ width: w, height }}>
       {/* 20 to 100%: the left and top quarters of a circle's border, which
           run from −135° to 45°, so the scale is drawn smooth. */}
       <View
@@ -662,9 +669,11 @@ export const EcamStrip = React.memo(Strip, sameProps);
 // instruments "on the sides of the PFD"): the strip in two display columns
 // either side of the PFD, each as wide as the room the PFD leaves. On the
 // left the flaps over the LDG GEAR lights, then the red warnings and a
-// failure's E/WD lines while they last; on the right the AUTO BRK
-// pushbuttons one over the other (LO and MED in one frame, MAX in its
-// own), then the N1 dials one over the other.
+// failure's E/WD lines while they last, and at the foot the N1 dials one
+// over the other (on the right until 25 Dec 2026, the user); on the right
+// the AUTO BRK pushbuttons one over the other (LO and MED in one frame, MAX
+// in its own), as tall as they need (autobrakeColumnHeight): the landing
+// gear lever stands under them.
 function Column({
   side,
   width,
@@ -678,31 +687,26 @@ function Column({
   data: PanelData;
   onAutobrake?: (mode: PbMode) => void;
 }) {
-  const pad = 4;
-  const inner = width - 2 * pad;
-  const innerH = height - 2 * pad;
+  const inner = width - 2 * COLUMN_PAD;
   if (side === "left") {
-    const flapsH = clamp(inner * 1.35, 48, 84);
-    const lightsH = gearLightsHeight(inner);
-    const warned = data.gearNotDown || data.overspeed !== null || (data.ecam?.length ?? 0) > 0;
+    // As on the strip, the LDG GEAR lights give way to a failure's E/WD
+    // lines (the gear lever shows the gear too), and the flaps shorten.
+    const ecam = (data.ecam?.length ?? 0) > 0;
+    const flapsH = ecam ? 48 : clamp(inner * 1.35, 48, 84);
+    const lightsH = ecam ? 0 : gearLightsHeight(inner);
+    const warned = data.gearNotDown || data.overspeed !== null || ecam;
     const font = 7;
-    const memoH = innerH - flapsH - lightsH - 2 * COLUMN_GAP;
+    const n1H = 2 * dialHeight(inner) + N1_LABEL_H;
+    const memoH = height - 2 * COLUMN_PAD - 2 - flapsH - lightsH - n1H - 2 * RULE_H;
     return (
-      <View style={[styles.column, DISPLAY, { width, height, padding: pad }]}>
+      <View style={[styles.column, DISPLAY, { width, height, padding: COLUMN_PAD }]}>
         <FlapsDisplay w={inner} h={flapsH} data={data} />
         <View style={[styles.rule, { width: inner }]} />
-        <GearLights width={inner} gearPos={data.gearPos} />
-        <View style={{ width: inner, height: Math.max(0, memoH), marginTop: COLUMN_GAP, overflow: "hidden" }}>
+        {!ecam && <GearLights width={inner} gearPos={data.gearPos} />}
+        <View style={[styles.columnMemos, { width: inner }]}>
           {warned && memoH > 2 * font && <Warnings data={data} font={font} width={inner - 1} height={memoH} narrow />}
         </View>
-      </View>
-    );
-  }
-  return (
-    <View style={[styles.column, DISPLAY, { width, height, padding: pad }]}>
-      <AutobrakeStack width={inner} data={data} onPress={onAutobrake} />
-      <View style={[styles.rule, { width: inner }]} />
-      <View style={styles.n1Stack}>
+        <View style={[styles.rule, { width: inner }]} />
         <Dial w={inner} n1={data.n1Pct} tla={data.tlaN1Pct} reverser={data.reverser} />
         <View style={styles.n1Row}>
           <Text style={[styles.dispText, { position: "relative", fontSize: 9, color: C.white }]}>N1 </Text>
@@ -710,23 +714,41 @@ function Column({
         </View>
         <Dial w={inner} n1={data.n1Pct} tla={data.tlaN1Pct} reverser={data.reverser} />
       </View>
+    );
+  }
+  return (
+    <View style={[styles.column, DISPLAY, { width, height, padding: COLUMN_PAD }]}>
+      <AutobrakeStack width={inner} data={data} onPress={onAutobrake} />
     </View>
   );
 }
 
+const COLUMN_PAD = 4;
 const COLUMN_GAP = 4;
+const RULE_H = 2 * COLUMN_GAP + 1;
+const N1_LABEL_H = 14;
 
-// The AUTO BRK pushbuttons one over the other: the caption, LO and MED in
-// one frame, MAX in its own, each legend over its button.
-function AutobrakeStack({ width, data, onPress }: { width: number; data: PanelData; onPress?: (mode: PbMode) => void }) {
+function stackLayout(width: number) {
   const border = 1;
   const pad = 2;
   const gap = 3;
   const unitW = Math.max(16, width - 2 * border - 2 * pad);
   const unitH = Math.round(clamp(unitW * 0.62, 18, 30));
-  const font = Math.min(unitW * 0.2, unitH * 0.27);
   const label = clamp(unitW * 0.2, 6.5, 9);
   const labelH = Math.ceil(label * 1.15);
+  const height = labelH + 2 * COLUMN_GAP + 3 * (labelH + unitH) + gap + 4 * (border + pad);
+  return { border, pad, gap, unitW, unitH, label, labelH, height };
+}
+
+// The right column's height for its width: the AUTO BRK pushbuttons and the
+// display's edge round them.
+export const autobrakeColumnHeight = (width: number) => stackLayout(width - 2 * COLUMN_PAD - 2).height + 2 * COLUMN_PAD + 4;
+
+// The AUTO BRK pushbuttons one over the other: the caption, LO and MED in
+// one frame, MAX in its own, each legend over its button.
+function AutobrakeStack({ width, data, onPress }: { width: number; data: PanelData; onPress?: (mode: PbMode) => void }) {
+  const { border, pad, gap, unitW, unitH, label, labelH } = stackLayout(width);
+  const font = Math.min(unitW * 0.2, unitH * 0.27);
   const frame = { borderWidth: border, padding: pad, borderRadius: Math.max(2, unitW * 0.12) };
   const item = (mode: PbMode) => (
     <View key={mode} style={{ alignItems: "center" }}>
@@ -745,7 +767,7 @@ function AutobrakeStack({ width, data, onPress }: { width: number; data: PanelDa
     </View>
   );
   return (
-    <View style={{ width, alignItems: "center", gap: 4 }}>
+    <View style={{ width, alignItems: "center", gap: COLUMN_GAP }}>
       <Text style={[styles.pbLegend, { width, fontSize: label, lineHeight: labelH }]} numberOfLines={1}>
         AUTO BRK
       </Text>
@@ -797,14 +819,15 @@ const styles = StyleSheet.create({
     marginVertical: COLUMN_GAP,
     backgroundColor: C.line,
   },
-  n1Stack: {
+  columnMemos: {
     flex: 1,
-    alignItems: "center",
-    justifyContent: "space-evenly",
+    justifyContent: "center",
+    overflow: "hidden",
   },
   n1Row: {
     flexDirection: "row",
     alignItems: "center",
+    height: N1_LABEL_H,
   },
   n1Label: {
     alignItems: "center",
