@@ -2217,7 +2217,8 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
             stretch
           />
         </Module>
-        <Module width={leverColW - 2 * MODULE_GAP} height={moduleH} padding={MODULE_PAD} style={styles.moduleAt} screws>
+        {/* (On a phone the captions reach its corners: no screws there.) */}
+        <Module width={leverColW - 2 * MODULE_GAP} height={moduleH} padding={MODULE_PAD} style={styles.moduleAt} screws={!phone}>
           {/* After a LOSS OF BRAKING's touchdown the brake panel takes the
               levers' place (they stay mounted, hidden: their positions
               hold). */}

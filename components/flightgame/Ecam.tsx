@@ -346,7 +346,11 @@ export function Warnings({
   const cols = Math.max(4, Math.floor(width / (0.65 * font + 0.5)));
   const fit1 = (t: string) => (narrow ? t.split("\n").map((l) => wrapWords(l, cols)).join("\n") : t);
   const valued = (label: string, value: string) =>
-    narrow && textWidth(label.length + value.length + 1, font) > width ? fit1(`${label}\n${value}`) : dotted(label, value, font, width);
+    !narrow
+      ? dotted(label, value, font, width)
+      : label.length + value.length + 1 > cols
+        ? fit1(`${label}\n${value}`)
+        : label + ".".repeat(cols - label.length - value.length) + value;
   // The warning on one line if it fits, otherwise split evenly in two.
   const warning = textWidth(17, font) <= width ? "L/G GEAR NOT DOWN" : "L/G GEAR\nNOT DOWN";
   const os = data.overspeed;
