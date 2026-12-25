@@ -24,6 +24,6 @@ xcrun simctl install "$id" "$app"
 n=0
 while IFS='|' read -r title subtitle; do
   n=$((n+1))
-  SIMCTL_CHILD_CARD_TITLE="$title" SIMCTL_CHILD_CARD_SUBTITLE="$subtitle" xcrun simctl launch --terminate-running-process "$id" com.example.check < /dev/null
+  SIMCTL_CHILD_CARD_TITLE="$title" SIMCTL_CHILD_CARD_SUBTITLE="$subtitle" xcrun simctl launch --stdout="$out/$NAME-$n.txt" --terminate-running-process "$id" com.example.check < /dev/null
   sleep 20; xcrun simctl io "$id" screenshot "$out/$NAME-$n.png" < /dev/null
 done <<< "$CARDS"

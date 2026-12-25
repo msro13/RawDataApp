@@ -9,12 +9,12 @@ permissions:
 jobs:
   sheet:
     runs-on: macos-26
-    timeout-minutes: 14
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { name: iphone, device: 'iPhone 17e \(', cards: "Can you match my perfect 100?|1.19 g touchdown · Runway 35\nCan you beat my 87/100?|1.24 g touchdown · Runway 35" }
+          - { name: iphone, device: 'iPhone 17e \(', cards: "Can you match my perfect 100?|1.19 g touchdown · Runway 35\nicon|variant\nboth|variant" }
           - { name: ipad, device: 'iPad Air 11', cards: "Can you beat my 87/100?|1.24 g touchdown · Runway 35" }
     steps:
       - uses: actions/checkout@v4

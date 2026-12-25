@@ -28,9 +28,7 @@ final class ShareCard: NSObject, UIActivityItemSource {
     // The second line is the address's: a file's is shown as it is written,
     // where a site's would be its domain alone. It must hold no "/".
     metadata.originalURL = URL(fileURLWithPath: subtitle)
-    // The image, which fills the tile; an `iconProvider`'s is a small mark in
-    // the middle of a white one.
-    if let icon = Self.appIcon { metadata.imageProvider = NSItemProvider(object: icon) }
+    if let icon = Self.appIcon { metadata.imageProvider = NSItemProvider(object: Self.enlarged(icon)) }
     return metadata
   }
 
@@ -40,6 +38,15 @@ final class ShareCard: NSObject, UIActivityItemSource {
     let icons = (info?["CFBundleIcons"] ?? info?["CFBundleIcons~ipad"]) as? [String: Any]
     let files = (icons?["CFBundlePrimaryIcon"] as? [String: Any])?["CFBundleIconFiles"] as? [String]
     return files?.last.flatMap { UIImage(named: $0) }
+  }
+
+  // A picture as small as an icon's is drawn small, in the middle of a white
+  // tile; a large one fills the tile.
+  static func enlarged(_ image: UIImage) -> UIImage {
+    let format = UIGraphicsImageRendererFormat()
+    format.scale = 1
+    let size = CGSize(width: 512, height: 512)
+    return UIGraphicsImageRenderer(size: size, format: format).image { _ in image.draw(in: CGRect(origin: .zero, size: size)) }
   }
 
   // `done`: whether it was sent, or the sheet closed without.
