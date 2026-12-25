@@ -7,7 +7,9 @@ import { PillButton, RoundButton } from "@/components/ui/Ink";
 import Toggle from "@/components/ui/Toggle";
 import { gradient } from "@/components/ui/gradient";
 import { useTesterProfile } from "@/components/tester/store";
-import { describe, encodeInvite, inviteUrl, outcome, senderName, type Invite, type Result } from "./invite";
+import { thresholdFt } from "@/sim/game/replay";
+import { GAME_ILS } from "@/sim/world/runways";
+import { describe, encodeInvite, inviteUrl, outcome, runwayText, senderName, type Invite, type Result } from "./invite";
 import { nameShownStore } from "./nameShown";
 import { sendLanding } from "./landings";
 import { shareInvite } from "./share";
@@ -53,6 +55,7 @@ export function ShareResult({ invite, replyTo, landing, icon }: { invite: Invite
   const name = senderName(useTesterProfile()?.username);
   const shown = nameShownStore.use() !== false;
   const from = shown ? name : null;
+  const height = landing ? thresholdFt(landing.track, GAME_ILS) : null;
   const close = () => { setOpen(false); setMessage(""); };
   const send = async () => {
     setBusy(true);
@@ -60,7 +63,7 @@ export function ShareResult({ invite, replyTo, landing, icon }: { invite: Invite
     try {
       const kept = landing && (await sendLanding(landing));
       setId(kept ?? null);
-      setMessage(await shareInvite(invite, { replyTo, landing: kept }));
+      setMessage(await shareInvite(invite, { replyTo, landing: kept, thresholdFt: height }));
     } finally { setBusy(false); }
   };
   const launch = () => {
@@ -76,8 +79,9 @@ export function ShareResult({ invite, replyTo, landing, icon }: { invite: Invite
           <RoundButton icon="close" label="Close sharing" size={36} onPress={close} />
           <View ref={ref} collapsable={false} style={[s.card, gradient(LIGHT.sunset)]}>
             <Text style={s.brand}>RUNWAY 35   /   A320</Text>
-            <Text style={s.score}>{invite.target.score}/100</Text>
-            <Text style={s.title}>{invite.target.g.toFixed(2)} g</Text>
+            <Text style={s.score}>{invite.target.g.toFixed(2)} g</Text>
+            <Text style={s.title}>{invite.target.score}/100</Text>
+            <Text style={s.runway}>{runwayText(invite.target, height)}</Text>
             <Text style={s.hint}>{describe(invite)}</Text>
             <Text style={s.brand}>{from ? "Beat " + from : "Your controls"} · runway35.com</Text>
           </View>
@@ -91,7 +95,7 @@ export function ShareResult({ invite, replyTo, landing, icon }: { invite: Invite
           <PillButton title={busy ? "Preparing the link…" : title} busy={busy} disabled={busy} onPress={() => void send()} />
           <PillButton small dark title="Share scorecard image" onPress={async () => {
             if (!ref.current) return;
-            try { await shareCard(ref.current, invite, from); } catch { setMessage("Image unavailable. Share the link instead."); }
+            try { await shareCard(ref.current, invite, from, height); } catch { setMessage("Image unavailable. Share the link instead."); }
           }} />
           <PillButton small dark title="Pass the controls" onPress={launch} />
           {message ? <Text accessibilityLiveRegion="polite" style={s.hint}>{message}</Text> : null}
@@ -118,6 +122,7 @@ const s = StyleSheet.create({
   card: { paddingVertical: 30, paddingHorizontal: 16, borderRadius: 22, backgroundColor: "#161315", alignItems: "center", gap: 10 },
   brand: { color: HOME.sunlit, fontWeight: "700", letterSpacing: 1, textAlign: "center" },
   score: { fontSize: 52, fontWeight: "800", color: HOME.text, letterSpacing: -2 },
+  runway: { color: HOME.text, fontSize: 15, textAlign: "center" },
   hint: { color: HOME.text2, fontSize: 15, lineHeight: 21, textAlign: "center" },
   url: { color: HOME.text2, fontSize: 12, textAlign: "center" },
 });

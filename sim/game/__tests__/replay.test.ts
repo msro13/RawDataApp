@@ -20,6 +20,7 @@ import {
   replayStartT,
   replayStep,
   replayTrack,
+  thresholdFt,
   type ReplayRecord,
   type ReplayTrack,
 } from "../replay";
@@ -83,6 +84,14 @@ describe("the landing's replay", () => {
     const replay = replayTrack(record, 5);
     assert.equal(replay?.taxiSecondsAtTouchdown, record.td.t - 5);
     assert.equal(track.taxiSecondsAtTouchdown, undefined);
+  });
+
+  it("gives the radio height over the threshold, and none when the film starts elsewhere", () => {
+    const over = thresholdFt(track, GAME_ILS);
+    assert.ok(over !== null && over > 20 && over < 80, `${over} ft over the threshold`);
+    assert.equal(over, track.frames[0].raFt);
+    assert.equal(thresholdFt({ ...track, frames: track.frames.slice(30) }, GAME_ILS), null, "well past it");
+    assert.equal(thresholdFt({ ...track, frames: [{ ...track.frames[0], wheels: true }] }, GAME_ILS), null, "on the wheels");
   });
 
   it("starts over the threshold, or just before a touchdown short of it, and keeps a float within bounds", () => {

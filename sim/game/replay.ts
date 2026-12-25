@@ -112,6 +112,13 @@ export function replayStep(
   return { t, sampledT: t, frames: frames.filter((f) => f.t >= from - 1e-9), thrT, td };
 }
 
+// The radio height over the threshold, ft: the film starts there, on the
+// crossing's own step. Null when it does not (a touchdown short of it, or a
+// float longer than the film keeps).
+export function thresholdFt({ frames: [first] }: ReplayTrack, ils: RunwayILS): number | null {
+  return !first.wheels && Math.abs(runwayFrame({ x: first.n, y: first.e }, ils).along_m) < 5 ? first.raFt : null;
+}
+
 // The replay, once the wheels have touched; null before.
 export function replayTrack(r: ReplayRecord, taxiStartT: number | null = null): ReplayTrack | null {
   if (!r.td || r.frames.length < 2) return null;

@@ -83,8 +83,8 @@ describe("its link", () => {
     for (const bad of [undefined, "", id.toUpperCase(), id + "0", "../x", [id]]) assert.equal(landingId(bad), null);
   });
   it("says what it opens", () => {
-    assert.match(shareText(invite, "Marco", { landing: id, watch: true }), /^Watch my \d+\/100 landing\n.*\nWatch it, then fly it: https:/);
-    assert.match(shareText(invite, "Marco", { landing: id }), /\nYour controls: https:/);
+    assert.match(shareText(invite, "Marco", { landing: id, watch: true }), /^Watch my \d\.\d\d g touchdown\n.*\nWatch it, then fly it, from .*:\nhttps:/);
+    assert.match(shareText(invite, "Marco", { landing: id }), /\nYour controls, from .*:\nhttps:/);
     assert.match(previewOf(invite, null, { landing: id }).description, /report and replay/);
     assert.match(previewOf(invite, null, { watch: true }).title, /Your controls\.$/); // no landing: nothing to watch
   });

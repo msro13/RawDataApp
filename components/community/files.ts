@@ -9,7 +9,7 @@ async function send(uri: string, mimeType: string) {
   await Sharing.shareAsync(uri, { mimeType });
 }
 
-export async function shareCard(view: React.ComponentRef<typeof View>, _invite: Invite, _from: string | null) {
+export async function shareCard(view: React.ComponentRef<typeof View>, _invite: Invite, _from: string | null, _thresholdFt: number | null) {
   const uri = await captureRef(view, { format: "png", width: 1080 });
   try { await send(uri, "image/png"); } finally { releaseCapture(uri); }
 }
