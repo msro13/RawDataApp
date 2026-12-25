@@ -1,8 +1,9 @@
 // Flying with a joystick on a computer (23 Dec 2026, the user: "control it
-// with my joystick in my computer"): the browser's Gamepad API
-// (gamepads.ts), so the web version only. The stick, a thrust lever and the
-// pedals (or a stick's twist) are axes, the rest buttons, each on any
-// connected device: a sidestick, a throttle quadrant and pedals are three.
+// with my joystick in my computer"), and with a game controller paired with
+// an iPhone or iPad (25 Dec 2026, the user: a PS4 controller), both read by
+// gamepads.ts. The stick, a thrust lever and the pedals (or a stick's twist)
+// are axes, the rest buttons, each on any connected device: a sidestick, a
+// throttle quadrant and pedals are three.
 //
 // A binding is the pilot's own (app/joystick.tsx, kept by joystickStore.ts)
 // or, until they set one, a guess for the device (defaultSetup). The
@@ -18,7 +19,8 @@ export const ACTIONS = [
 ] as const;
 export type JoyAction = (typeof ACTIONS)[number];
 
-// A device as read now.
+// A device as read now. `standard`: a game controller, its sticks and
+// buttons in the order every one of them has (w3.org/TR/gamepad).
 export type Pad = { id: string; standard: boolean; axes: readonly number[]; buttons: readonly boolean[] };
 
 // `flip`: the axis reads the other way. Unflipped: right, pull, forward +.
@@ -30,6 +32,12 @@ export type JoySetup = {
   buttons: Partial<Record<JoyAction, ButtonBind | null>>;
 };
 export const NO_SETUP: JoySetup = { axes: {}, buttons: {} };
+
+// A paired controller counts once used: a button, or a stick clear of its
+// centre. `was`: the ones already awake; one that goes away sleeps again.
+const WAKES = 0.3;
+export const awakePads = (was: readonly string[], pads: readonly Pad[]): Pad[] =>
+  pads.filter((p) => was.includes(p.id) || p.buttons.some(Boolean) || p.axes.some((v) => Math.abs(v) > WAKES));
 
 // Not a stick: its first two axes are levers or pedals.
 const NOT_A_STICK = /throttle|quadrant|q-eng|pedal|rudder/i;
@@ -152,6 +160,7 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
 // proportion to the stop: the flight model shapes the stick itself
 // (stickExpo), and the sensitivity setting is for a thumb's travel.
 export const STICK_DEAD = 0.05;
+export const THUMB_DEAD = 0.1; // a controller's small sticks rest further off
 export const RUDDER_DEAD = 0.1;
 export function centred(v: number, dead: number): number {
   const d = Math.abs(v);
@@ -171,7 +180,8 @@ export function leverThrust(v: number, d: Detents): number {
 }
 
 // The bindings read now: null where nothing is bound or its device is gone.
-export type JoyFrame = { axes: Record<JoyAxis, number | null>; buttons: Record<JoyAction, boolean> };
+// `thumb`: a controller's small stick flies.
+export type JoyFrame = { axes: Record<JoyAxis, number | null>; buttons: Record<JoyAction, boolean>; thumb: boolean };
 export function readFrame(setup: JoySetup, pads: readonly Pad[]): JoyFrame {
   const padOf = (b: ButtonBind) => pads.find((p) => p.id === b.pad);
   const axis = (a: JoyAxis): number | null => {
@@ -183,7 +193,9 @@ export function readFrame(setup: JoySetup, pads: readonly Pad[]): JoyFrame {
     const b = setup.buttons[a];
     return b ? padOf(b)?.buttons[b.index] === true : false;
   };
+  const flies = setup.axes.roll ?? setup.axes.pitch;
   return {
+    thumb: flies ? padOf(flies)?.standard === true : false,
     axes: Object.fromEntries(AXES.map((a) => [a, axis(a)])) as JoyFrame["axes"],
     buttons: Object.fromEntries(ACTIONS.map((a) => [a, button(a)])) as JoyFrame["buttons"],
   };
@@ -233,8 +245,9 @@ export function joystickStep(m: JoyMemory, f: JoyFrame, now: JoyNow, d: Detents,
   const pressed = (a: JoyAction) => active && f.buttons[a] && m.buttons !== null && !m.buttons[a];
   const released = (a: JoyAction) => !f.buttons[a] && m.buttons?.[a] === true;
 
-  const x = active ? centred(f.axes.roll ?? 0, STICK_DEAD) : 0;
-  const y = active ? centred(f.axes.pitch ?? 0, STICK_DEAD) : 0;
+  const dead = f.thumb ? THUMB_DEAD : STICK_DEAD;
+  const x = active ? centred(f.axes.roll ?? 0, dead) : 0;
+  const y = active ? centred(f.axes.pitch ?? 0, dead) : 0;
   if (x !== m.stick.x || y !== m.stick.y) orders.stick = next.stick = { x, y };
   const r = active ? centred(f.axes.rudder ?? 0, RUDDER_DEAD) : 0;
   if (r !== m.rudder) orders.rudder = next.rudder = r;
@@ -283,8 +296,30 @@ export function joystickStep(m: JoyMemory, f: JoyFrame, now: JoyNow, d: Detents,
   return { memory: next, orders };
 }
 
-// The device's name without the numbers a browser puts round it: Chrome's
-// "T.16000M (Vendor: 044f Product: b10a)", Firefox's "044f-b10a-T.16000M".
+// The two makes whose buttons carry names of their own.
+type Make = "playstation" | "xbox";
+const makeOf = (id: string): Make | null =>
+  /dualshock|dualsense|playstation|\b054c\b/i.test(id) ? "playstation" : /xbox|xinput|\b045e\b/i.test(id) ? "xbox" : null;
+
+// The device's name: a PlayStation's as pilots say it, any other without the
+// numbers a browser puts round it: Chrome's "T.16000M (Vendor: 044f Product:
+// b10a)", Firefox's "044f-b10a-T.16000M".
 export function padName(id: string): string {
+  if (/dualshock 4|054c\W.*\b(05c4|09cc|0ba0)\b/i.test(id)) return "PS4 controller";
+  if (/dualsense/i.test(id)) return "PS5 controller";
   return id.replace(/\s*\((?=[^)]*(Vendor|STANDARD)).*$/i, "").replace(/^[0-9a-f]{1,4}-[0-9a-f]{1,4}-/i, "").trim() || "Joystick";
+}
+
+// What a button or an axis is called on the device itself.
+const D_PAD = ["D-pad up", "D-pad down", "D-pad left", "D-pad right"];
+const BUTTON_NAMES: Record<Make, readonly string[]> = {
+  playstation: ["Cross", "Circle", "Square", "Triangle", "L1", "R1", "L2", "R2", "Share", "Options", "L3", "R3", ...D_PAD, "PS button", "Touchpad"],
+  xbox: ["A", "B", "X", "Y", "LB", "RB", "LT", "RT", "View", "Menu", "Left stick press", "Right stick press", ...D_PAD, "Xbox button"],
+};
+export function buttonName({ pad, index }: ButtonBind, pads: readonly Pad[]): string {
+  const make = pads.find((p) => p.id === pad)?.standard ? makeOf(pad) : null;
+  return (make && BUTTON_NAMES[make][index]) ?? `Button ${index + 1}`;
+}
+export function axisName({ pad, index }: AxisBind, pads: readonly Pad[]): string | null {
+  return pads.find((p) => p.id === pad)?.standard ? (index < 2 ? "Left stick" : "Right stick") : null;
 }

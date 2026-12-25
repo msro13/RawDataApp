@@ -4,7 +4,7 @@ import { useRouter } from "expo-router";
 
 import Reminder, { stopReminder } from "@/components/community/Reminder";
 import { useAccount } from "@/components/account/useAccount";
-import { gamepadsHere } from "@/components/flightgame/controls/gamepads";
+import { gamepadsHere, pairedHere } from "@/components/flightgame/controls/gamepads";
 import { STICK_SENSITIVITIES, type StickSensitivity } from "@/components/flightgame/controls/sensitivity";
 import { DEFAULT_CHOICES } from "@/components/flightgame/setup/choices";
 import { savedChoices, saveChoices } from "@/components/flightgame/setup/saved";
@@ -69,11 +69,13 @@ export default function SettingsScreen() {
         labelOf={(v) => STICK_SENSITIVITIES.find((s) => s.value === v)?.label ?? v}
       />
 
-      {/* A computer's (23 Dec 2026, the user): the browser reads it, so the
-          web version only. */}
+      {/* A computer's joystick (23 Dec 2026, the user), or a controller paired
+          with the iPhone or iPad (25 Dec 2026, the user). */}
       {gamepadsHere && (
         <Card>
-          <Row first icon="sports-esports" title="Joystick" detail="Fly with a joystick, throttle or pedals plugged into this computer." onPress={() => router.push("/joystick")} />
+          <Row first icon="sports-esports" title={pairedHere ? "Game controller" : "Joystick"}
+            detail={pairedHere ? "Fly with a PS4, PS5, Xbox or other controller paired by Bluetooth." : "Fly with a joystick, throttle or pedals plugged into this computer."}
+            onPress={() => router.push("/joystick")} />
         </Card>
       )}
 

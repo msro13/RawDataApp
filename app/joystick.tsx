@@ -1,15 +1,15 @@
 // The joystick's setup (23 Dec 2026, the user: "control it with my joystick
-// in my computer"), a modal sheet from Settings and from the game's bar,
+// in my computer") and a paired game controller's on an iPhone or iPad (25
+// Dec 2026, the user), a modal sheet from Settings and from the game's bar,
 // the game waiting under it: what each axis and button does, with its
-// reading live, each set by moving or pressing it. The web version only:
-// the browser reads the joystick (controls/gamepads.ts).
+// reading live, each set by moving or pressing it (controls/gamepads.ts).
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 
-import { gamepadsHere, readPads } from "@/components/flightgame/controls/gamepads";
+import { gamepadsHere, pairedHere, readPads, startPads } from "@/components/flightgame/controls/gamepads";
 import {
-  ACTIONS, assignAxis, assignButton, AXES, learnAxis, learnButton, NO_SETUP, padName, readFrame, resolveSetup,
+  ACTIONS, assignAxis, assignButton, AXES, axisName, buttonName, learnAxis, learnButton, NO_SETUP, padName, readFrame, resolveSetup,
   type JoyAction, type JoyAxis, type Pad,
 } from "@/components/flightgame/controls/joystick";
 import { joystickStore } from "@/components/flightgame/controls/joystickStore";
@@ -23,6 +23,14 @@ const AXIS_WORDS: Record<JoyAxis, { title: string; ask: string; ends: [string, s
   pitch: { title: "Pitch", ask: "Pull the stick fully back.", ends: ["Push", "Pull"] },
   thrust: { title: "Thrust levers", ask: "From idle, push the lever fully forward.", ends: ["Idle", "TOGA"] },
   rudder: { title: "Rudder", ask: "Twist fully right, or push the right pedal.", ends: ["Left", "Right"] },
+};
+// A controller's small sticks; its thrust is on buttons, a stick that springs
+// back being no lever.
+const THUMB_ASK: Record<JoyAxis, string> = {
+  roll: "Push the stick to use fully right.",
+  pitch: "Pull the stick to use fully down.",
+  thrust: "Push the stick to use fully up.",
+  rudder: "Push the stick to use fully right.",
 };
 const ACTION_WORDS: Record<JoyAction, string> = {
   disconnect: "Autopilot disconnect",
@@ -53,6 +61,7 @@ export default function JoystickScreen() {
     setAsking(a);
   };
 
+  useEffect(() => startPads(), []);
   useEffect(() => {
     if (!gamepadsHere) return;
     let frame = 0;
@@ -80,33 +89,39 @@ export default function JoystickScreen() {
 
   const setup = useMemo(() => resolveSetup(own, pads), [own, pads]);
   const reading = readFrame(setup, pads);
+  const controller = pads.length > 0 && pads.every((p) => p.standard);
   const close = () => (router.canGoBack() ? router.back() : router.replace("/home"));
 
   return (
-    <Sheet title="Joystick" modal onClose={close}>
+    <Sheet title={pairedHere ? "Game controller" : "Joystick"} modal onClose={close}>
       <Text style={styles.lead} accessibilityLiveRegion="polite">
         {!gamepadsHere
           ? "This works in a browser on a computer, at runway35.com."
           : pads.length === 0
-            ? "Plug it in, then press any button on it. The browser shows it only after a press."
+            ? pairedHere
+              ? "Pair it in the Bluetooth settings, then press any button on it. On a PS4 controller, hold Share and the PS button until its light flashes to pair it."
+              : "Plug it in, then press any button on it. The browser shows it only after a press."
             : `Connected: ${pads.map((p) => padName(p.id)).join(", ")}`}
       </Text>
       {pads.length > 0 && (
         <>
           <Text style={styles.note}>
-            Move each control and watch its bar. If one is wrong, choose Set and move it as asked. In flight, the thrust lever takes over once you move it.
+            {controller
+              ? "It is ready to fly as below. To change a control, choose Set and move or press the one you want. In flight, hold the thrust buttons to move the levers: they click into the detents as you let go."
+              : "Move each control and watch its bar. If one is wrong, choose Set and move it as asked. In flight, the thrust lever takes over once you move it."}
           </Text>
           <SectionLabel>Controls</SectionLabel>
           <Card>
-            {AXES.map((a, i) => {
+            {AXES.filter((a) => a !== "thrust" || !controller || setup.axes.thrust).map((a, i) => {
               const words = AXIS_WORDS[a];
               const bind = setup.axes[a];
+              const input = bind && axisName(bind, pads);
               const on = asking?.kind === "axis" && asking.of === a;
               return (
                 <View key={a} style={[styles.row, i > 0 && styles.separator]}>
                   <View style={styles.text}>
-                    <Text style={styles.title}>{words.title}</Text>
-                    {on ? <Text style={styles.ask} accessibilityLiveRegion="assertive">{words.ask}</Text>
+                    <Text style={styles.title}>{words.title}{input && <Text style={styles.detail}>{`  ${input}`}</Text>}</Text>
+                    {on ? <Text style={styles.ask} accessibilityLiveRegion="assertive">{controller ? THUMB_ASK[a] : words.ask}</Text>
                       : bind ? <Bar value={reading.axes[a]} fromLeft={a === "thrust"} ends={words.ends} />
                       : <Text style={styles.detail}>Not set</Text>}
                   </View>
@@ -130,7 +145,7 @@ export default function JoystickScreen() {
                   <View style={styles.text}>
                     <Text style={styles.title}>{ACTION_WORDS[a]}</Text>
                     <Text style={on ? styles.ask : [styles.detail, pressed && styles.pressed]} accessibilityLiveRegion={on ? "assertive" : "none"}>
-                      {on ? "Press the button to use." : bind ? `Button ${bind.index + 1}${pressed ? ", pressed" : ""}` : "Not set"}
+                      {on ? "Press the button to use." : bind ? `${buttonName(bind, pads)}${pressed ? ", pressed" : ""}` : "Not set"}
                     </Text>
                   </View>
                   {!on && bind && (

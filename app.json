@@ -19,6 +19,8 @@
       "associatedDomains": ["applinks:runway35.com"],
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
+        "GCSupportsControllerUserInteraction": true,
+        "GCSupportedGameControllers": [{ "ProfileName": "ExtendedGamepad" }],
         "UIViewControllerBasedStatusBarAppearance": true
       }
     },

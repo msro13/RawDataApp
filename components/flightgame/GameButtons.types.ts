@@ -6,7 +6,7 @@ export type GameButtonsProps = {
   onReset: () => void;
   onClose: () => void;
   onToggleSound: () => void;
-  onJoystick?: () => void; // a joystick is connected (the web): to its setup
+  onJoystick?: () => void; // a joystick or a controller is in use: to its setup
   // The button asking for its second tap (reset and close end the approach:
   // in flight the game screen asks twice), shown in red.
   asking?: "reset" | "close" | null;
