@@ -22,6 +22,15 @@ export async function persistText(name: string, text: string): Promise<void> {
   await file.write(text);
 }
 
+export function removeText(name: string): void {
+  try {
+    const file = new File(Paths.document, name);
+    if (file.exists) file.delete();
+  } catch {
+    // it stays
+  }
+}
+
 export function writeText(name: string, text: string): void {
   void persistText(name, text).catch(() => {});
 }
