@@ -1,0 +1,24 @@
+# Temporary: removed before the pull request is ready.
+name: Sheet check
+on:
+  push:
+    branches: [claude/project-thread-0hv1kn]
+    paths: [.github/sheet-check/**]
+permissions:
+  contents: read
+jobs:
+  sheet:
+    runs-on: macos-26
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: iphone, device: 'iPhone 17e \(', cards: "1.12 g. Good luck beating that|Threshold 52 ft · touchdown 420 m\n1.24 g to your 1.12. Rematch?|Threshold 38 ft · touchdown 1322 m" }
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash .github/sheet-check/run.sh
+        env: { NAME: '${{ matrix.name }}', DEVICE: '${{ matrix.device }}', CARDS: '${{ matrix.cards }}' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: '${{ matrix.name }}', path: shots }
