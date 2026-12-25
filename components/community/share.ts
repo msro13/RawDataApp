@@ -1,13 +1,22 @@
+import { requireOptionalNativeModule } from "expo";
 import { Platform, Share } from "react-native";
 import { profileStore } from "@/components/tester/store";
 import { countInvite } from "./countInvite";
-import { encodeInvite, senderName, shareText, type Invite, type Shown } from "./invite";
+import { encodeInvite, senderName, shareCardOf, shareText, type Invite, type Sent, type ShareCard } from "./invite";
 import { nameShownStore } from "./nameShown";
+
+// modules/share-card: iOS's share sheet with the app's icon and the card's two
+// lines at its top. Null in a build made before it (25 Dec 2026), whose sheet
+// shows the message's first line beside a text symbol.
+const sheet = Platform.OS === "ios"
+  ? requireOptionalNativeModule<{ share(message: string, title: string, subtitle: string): Promise<boolean> }>("ShareCard")
+  : null;
 
 // `sent`: handed to an app or copied, not cancelled; `note`: what to tell
 // the pilot, if anything.
-async function share(message: string): Promise<{ sent: boolean; note: string }> {
+async function share(message: string, card: ShareCard): Promise<{ sent: boolean; note: string }> {
   try {
+    if (sheet) return { sent: await sheet.share(message, card.title, card.subtitle), note: "" };
     if (Platform.OS !== "web") {
       const { action } = await Share.share({ message });
       return { sent: action !== Share.dismissedAction, note: "" };
@@ -26,7 +35,7 @@ async function share(message: string): Promise<{ sent: boolean; note: string }> 
   }
 }
 
-export const shareMessage = async (message: string) => (await share(message)).note;
+export const shareMessage = async (message: string, card: ShareCard) => (await share(message, card)).note;
 
 // The pilot's name as their invitations carry it, or null without one or
 // when they left it out (Match.tsx's switch).
@@ -36,9 +45,10 @@ export const invitingAs = () => (nameShownStore.get() ? senderName(profileStore.
 // where its report and replay are kept (landings.ts's sendLanding), null
 // when they could not be sent: the challenge then goes alone. From the
 // replay (`watch`) the link opens on it, so it is not sent without.
-export async function shareInvite(invite: Invite, { replyTo, landing, watch }: { replyTo?: Invite } & Shown = {}) {
+export async function shareInvite(invite: Invite, what: Sent = {}) {
+  const { replyTo, landing, watch } = what;
   if (watch && !landing) return "Could not send the replay. Check your connection and try again.";
-  const { sent, note } = await share(shareText(invite, invitingAs(), { landing, watch }));
+  const { sent, note } = await share(shareText(invite, invitingAs(), what), shareCardOf(invite, what));
   if (sent && replyTo) countInvite("replied", encodeInvite(replyTo));
   else if (sent) {
     countInvite("sent");

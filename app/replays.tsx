@@ -115,7 +115,8 @@ function ReplayLibrary({ link }: { link?: string }) {
           <Text style={styles.note}>Friends includes everyone in your crews. Anyone with a public link can watch.</Text>
           <Chips label="Who can watch" value={audience} options={audiences} labelOf={value => labels[value]} onChange={changeAudience} />
           {audience === "public" && <PillButton small disabled={busy} title="Share replay link" onPress={async () =>
-            show(await shareMessage("Watch my landing on Runway 35\n" + webOrigin + "/replays?id=" + id))} />}
+            show(await shareMessage("Watch my landing on Runway 35\n" + webOrigin + "/replays?id=" + id,
+              { title: "Watch my landing", subtitle: "Full replay · Runway 35" }))} />}
         </>}
         {recording && available && <PillButton small disabled={busy} title={signedIn ? "Save a private copy to my account" : "Sign in to share"}
           onPress={() => signedIn ? void run(async () => {

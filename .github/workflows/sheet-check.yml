@@ -1,0 +1,31 @@
+# Temporary: removed before the pull request is ready.
+name: Sheet check
+on:
+  push:
+    branches: [claude/project-thread-0hv1kn]
+permissions:
+  contents: read
+jobs:
+  sheet:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash .github/sheet-check/run.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: shots, path: shots }
+  module:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx expo prebuild -p ios --no-install
+      - run: cd ios && pod install
+      - run: |
+          set -o pipefail
+          cd ios && xcodebuild -project Pods/Pods.xcodeproj -scheme ShareCard -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build | grep -E "ShareCard|error|warning: .*ShareCard|BUILD" | tail -60
+          grep -rn ShareCard Pods/Target\ Support\ Files/*/ExpoModulesProvider.swift

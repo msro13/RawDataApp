@@ -118,7 +118,8 @@ function Boards() {
       {crew && <Card style={styles.hero}>
         {crew.code && <>
           <Text selectable style={styles.title}>{crew.code}</Text>
-          <PillButton small dark title="Invite colleagues" onPress={async () => setStatus(await shareMessage("Join " + crew.title + " on Runway 35 · " + crew.code + "\n" + crewLink + crew.code))} />
+          <PillButton small dark title="Invite colleagues" onPress={async () => setStatus(await shareMessage("Join " + crew.title + " on Runway 35 · " + crew.code + "\n" + crewLink + crew.code,
+            { title: "Join " + crew.title, subtitle: "Crew code " + crew.code + " · Runway 35" }))} />
           <PillButton small dark disabled={busy} title="Replace invitation code" onPress={() => Alert.alert("Replace code?", "Old invitations will stop working.", [
             { text: "Cancel" }, { text: "Replace", onPress: () => void change("rotate") }])} />
         </>}
