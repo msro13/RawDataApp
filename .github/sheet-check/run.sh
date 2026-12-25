@@ -18,14 +18,12 @@ xcrun actool "$RUNNER_TEMP/A.xcassets" --compile "$app" --platform iphonesimulat
 /usr/libexec/PlistBuddy -c "Merge $RUNNER_TEMP/p.plist" "$app/Info.plist"
 /usr/libexec/PlistBuddy -c Print "$app/Info.plist"; ls "$app"
 codesign -s - --force "$app"
-xcrun simctl list devices available
-shoot() { # device-pattern name title subtitle
-  id=$(xcrun simctl list devices available | grep -E "$1" | tail -1 | grep -oE '[0-9A-F-]{36}')
-  xcrun simctl bootstatus "$id" -b; xcrun simctl install "$id" "$app"
-  xcrun simctl terminate "$id" com.example.check || true
-  SIMCTL_CHILD_CARD_TITLE="$3" SIMCTL_CHILD_CARD_SUBTITLE="$4" xcrun simctl launch --stdout="$out/$2.txt" "$id" com.example.check
-  sleep 25; xcrun simctl io "$id" screenshot "$out/$2.png"; cat "$out/$2.txt"
-}
-shoot 'iPhone [0-9]+ Pro \(' perfect 'Can you match my perfect 100?' '1.19 g touchdown · Runway 35'
-shoot 'iPhone [0-9]+ Pro \(' reply 'You win: my 82 to your 87. Rematch?' '1.40 g touchdown · Runway 35'
-shoot 'iPad.*11' ipad 'Can you beat my 87/100 landing?' '1.24 g touchdown · Runway 35'
+id=$(xcrun simctl list devices available | grep -E "$DEVICE" | tail -1 | grep -oE '[0-9A-F-]{36}')
+xcrun simctl bootstatus "$id" -b > /dev/null
+xcrun simctl install "$id" "$app"
+n=0
+while IFS='|' read -r title subtitle; do
+  n=$((n+1))
+  SIMCTL_CHILD_CARD_TITLE="$title" SIMCTL_CHILD_CARD_SUBTITLE="$subtitle" xcrun simctl launch --terminate-running-process "$id" com.example.check < /dev/null
+  sleep 20; xcrun simctl io "$id" screenshot "$out/$NAME-$n.png" < /dev/null
+done <<< "$CARDS"

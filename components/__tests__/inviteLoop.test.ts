@@ -34,20 +34,22 @@ describe("the message", () => {
   const scored = (score: number) => ({ ...invite, target: { ...invite.target, score } });
   it("dares the colleague, then gives the landing and the link", () => {
     assert.equal(shareText(invite, "Marco"),
-      "Can you beat my 98/100 landing?\nA320, 1.40 g at touchdown. 340 ft · Calm and clear.\nYour controls: " + inviteUrl(invite, "Marco"));
+      "Can you beat my 98/100?\nA320, 1.40 g at touchdown. 340 ft · Calm and clear.\nYour controls: " + inviteUrl(invite, "Marco"));
   });
   it("asks to match a perfect score, which cannot be beaten", () => {
     assert.equal(shareCardOf(scored(100)).title, "Can you match my perfect 100?");
   });
   it("sent back, says who won", () => {
-    assert.equal(shareCardOf(invite, { replyTo: scored(87) }).title, "98/100 beats your 87. Your turn!");
+    assert.equal(shareCardOf(invite, { replyTo: scored(87) }).title, "98 beats your 87. Your turn!");
     assert.equal(shareCardOf(invite, { replyTo: scored(98) }).title, "We tied on 98/100. Go again?");
-    assert.equal(shareCardOf(scored(82), { replyTo: scored(87) }).title, "You win: my 82 to your 87. Rematch?");
+    assert.equal(shareCardOf(scored(82), { replyTo: scored(87) }).title, "You win, 87 to 82. Rematch?");
   });
   it("opens with the share sheet's title, whose second line iOS takes without a slash", () => {
     const card = shareCardOf(invite);
     assert.ok(shareText(invite).startsWith(card.title + "\n"));
     assert.equal(card.subtitle, "1.40 g touchdown · Runway 35");
+    const all = [shareCardOf(scored(100)), shareCardOf(invite, { landing: "a", watch: true }), ...[100, 98, 0].map((n) => shareCardOf(invite, { replyTo: scored(n) }))];
+    for (const c of [card, ...all]) assert.ok(c.title.length <= 30 && c.subtitle.length <= 30, c.title);
   });
 });
 

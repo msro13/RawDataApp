@@ -65,16 +65,17 @@ export const inviteUrl = (i: Invite, from?: string | null, { landing, watch }: S
 // What the pilot sends, in their own words (25 Dec 2026, the user: "a more
 // compelling one"): a dare on the first line, which is also the share sheet's
 // own (ShareCard), then the landing, then the link. With `replyTo` it answers
-// a colleague's, so it says who won. A perfect score can only be matched.
+// a colleague's, so it says who won. A perfect score can only be matched. An
+// iPhone cuts the sheet's line at about 30 letters.
 function dare(i: Invite, watch?: boolean, replyTo?: Invite) {
   const { score } = i.target;
   if (watch) return "Watch my " + score + "/100 landing";
   if (replyTo) {
     const theirs = replyTo.target.score;
     if (score === theirs) return "We tied on " + score + "/100. Go again?";
-    return score > theirs ? score + "/100 beats your " + theirs + ". Your turn!" : "You win: my " + score + " to your " + theirs + ". Rematch?";
+    return score > theirs ? score + " beats your " + theirs + ". Your turn!" : "You win, " + theirs + " to " + score + ". Rematch?";
   }
-  return score === 100 ? "Can you match my perfect 100?" : "Can you beat my " + score + "/100 landing?";
+  return score === 100 ? "Can you match my perfect 100?" : "Can you beat my " + score + "/100?";
 }
 export type ShareCard = { title: string; subtitle: string };
 export type Sent = Shown & { replyTo?: Invite };

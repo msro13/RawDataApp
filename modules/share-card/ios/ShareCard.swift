@@ -28,7 +28,9 @@ final class ShareCard: NSObject, UIActivityItemSource {
     // The second line is the address's: a file's is shown as it is written,
     // where a site's would be its domain alone. It must hold no "/".
     metadata.originalURL = URL(fileURLWithPath: subtitle)
-    if let icon = Self.appIcon { metadata.iconProvider = NSItemProvider(object: icon) }
+    // The image, which fills the tile; an `iconProvider`'s is a small mark in
+    // the middle of a white one.
+    if let icon = Self.appIcon { metadata.imageProvider = NSItemProvider(object: icon) }
     return metadata
   }
 
