@@ -272,6 +272,8 @@ public static class WindshieldBuild
     static void Lamp(string name, Shader unlit, Color color)
     {
         var m = Save(Mats, name, unlit, color);
+        // URP works its own shaders' queue out from this one, whatever is set.
+        m.SetFloat("_QueueOffset", Lamps - Ground);
         m.renderQueue = Lamps;
         EditorUtility.SetDirty(m);
     }
