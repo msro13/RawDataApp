@@ -92,7 +92,7 @@ export default function SettingsScreen() {
             onPress={() =>
               confirmAction(
                 "Delete your account?",
-                "Your account and the results saved with it are deleted for good. What is on this iPhone stays.",
+                "Your account and the results saved with it are deleted for good. What is on this iPhone stays, except the copies of your account’s replays.",
                 "Delete",
                 () => void account.deleteAccount().catch((e: Error) => Alert.alert("Not deleted", e.message))
               )

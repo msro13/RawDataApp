@@ -12,7 +12,9 @@ import { LIVERY_INFO, savedLivery, type GameAircraft, type GameLivery } from "@/
 import { gameLiveryStore } from "@/components/aircraft/store";
 import { useAccount } from "@/components/account/useAccount";
 import { community } from "@/components/community/api";
-import { saveLocal } from "@/components/community/library";
+import { keptReplays } from "@/components/community/keptStore";
+import { saveLocal, type Recording } from "@/components/community/library";
+import { freshToken, Offline } from "@/components/community/offline";
 import { sendLanding } from "@/components/community/landings";
 import type { SharedLanding } from "@/components/community/sharedLanding";
 import { encodeInvite, type Invite } from "@/components/community/invite";
@@ -101,19 +103,31 @@ export default function ReplayOverlay({ archived, aircraft: savedAircraft, liver
     }
   };
   // Save to the library (#166, restored 21 Dec 2026): the account's,
-  // private at first, when signed in; else this device's.
+  // private at first, when signed in, with a copy here to watch without a
+  // connection; else, or when the account cannot be reached, this device's.
   const account = useAccount();
   const router = useRouter();
   const [kept, setKept] = useState(false);
+  // The replay's ID there, or null without a connection.
+  const saveToAccount = async (owner: string, recording: Recording) => {
+    try {
+      const { id } = await community<{ id: string }>("saveReplay", await freshToken(account.getToken), recording);
+      void keptReplays.add(owner, { id, created: new Date().toISOString(), score, audience: "private" }, recording).catch(() => {});
+      return id;
+    } catch (e) {
+      if (e instanceof Offline) return null;
+      throw e;
+    }
+  };
   const save = async () => {
     setBusy(true);
     setNotice("Saving replay…");
     try {
-      const recording = { track, weather, score, aircraft, livery, flight: invite ? encodeInvite(invite) : undefined };
-      if (account.signedIn) await community("saveReplay", await account.getToken(), recording);
-      else await saveLocal(recording);
+      const recording: Recording = { track, weather, score, aircraft, livery, flight: invite ? encodeInvite(invite) : undefined };
+      const id = account.userId ? await saveToAccount(account.userId, recording) : null;
+      if (!id) await saveLocal(recording);
       setKept(true);
-      setNotice(account.signedIn ? "Saved privately · Profile → Replays" : "Saved on device · Profile → Replays");
+      setNotice((id ? "Saved privately" : account.signedIn ? "No connection · Saved on device" : "Saved on device") + " · Profile → Replays");
     } catch (e) { setNotice((e as Error).message); }
     finally { setBusy(false); }
   };
@@ -124,7 +138,7 @@ export default function ReplayOverlay({ archived, aircraft: savedAircraft, liver
     setNotice(await shareInvite(invite, { replyTo, landing: await sendLanding(landing), watch: true, thresholdFt: thresholdFt(track, GAME_ILS) }));
   };
   const actions: Options["actions"] = [
-    ...(!archived && account.loaded ? [{
+    ...(!archived ? [{
       label: kept ? "View replays" : account.signedIn ? "Save privately" : "Save locally",
       icon: kept ? "film" : "bookmark",
       run: () => {

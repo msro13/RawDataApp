@@ -6,7 +6,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAccount } from "@/components/account/useAccount";
 import { community } from "@/components/community/api";
 import { decodeInvite, webOrigin } from "@/components/community/invite";
+import { keptReplays } from "@/components/community/keptStore";
 import { localLibrary, updateLocal, type Entry, type Recording } from "@/components/community/library";
+import { freshToken, Offline } from "@/components/community/offline";
 import OpenInApp from "@/components/community/OpenInApp";
 import { shareMessage } from "@/components/community/share";
 import ReplayOverlay from "@/components/flightgame/replay/ReplayOverlay";
@@ -17,25 +19,32 @@ import { Chips, PillButton } from "@/components/ui/Ink";
 
 type Library = { items: Entry[]; friends: Entry[] };
 const audiences = ["private", "friends", "public"] as const;
+const NO_CONNECTION = "No connection. The replays kept on this device still play.";
+const LOAD_MS = 4000; // without a connection the account never loads
 const labels = { private: "Private", friends: "Friends", public: "Public" };
 
 export default function Replays() {
   const account = useAccount();
   const { id } = useLocalSearchParams<{ id?: string }>();
-  return account.loaded ? <ReplayLibrary key={JSON.stringify([account.userId, id])} link={id} /> : null;
+  // Until the account has loaded, the pilot last signed in here.
+  const owner = account.loaded ? account.userId : keptReplays.owner();
+  return <ReplayLibrary key={JSON.stringify([owner, id])} owner={owner} link={id} />;
 }
 
-function ReplayLibrary({ link }: { link?: string }) {
+function ReplayLibrary({ owner, link }: { owner: string | null; link?: string }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { signedIn, available, getToken } = useAccount();
+  const { loaded, signedIn, available, getToken } = useAccount();
   const [playing, play] = useState<Recording & { mine?: boolean }>(); // `mine`: theirs to share, with its replay
-  const [library, setLibrary] = useState<Library>({ items: [], friends: [] });
+  const [library, setLibrary] = useState<Library>(() => ({ items: keptReplays.items(owner), friends: [] }));
   const [device, setDevice] = useState<ReturnType<typeof localLibrary>>([]);
   const [message, show] = useState("");
   const [active, select] = useState("");
   const [confirm, ask] = useState("");
-  const [busy, setBusy] = useState(true);
+  const [working, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [offline, setOffline] = useState(false);
+  const busy = working || loading; // what changes something waits; watching does not
   const token = useRef(getToken);
   useEffect(() => { token.current = getToken; });
   const opened = useRef(false);
@@ -48,14 +57,16 @@ function ReplayLibrary({ link }: { link?: string }) {
   }
 
   const watch = useCallback(async (id: string) => {
-    return community<Recording>("replay?id=" + encodeURIComponent(id), await token.current());
-  }, []);
+    return keptReplays.recording(owner, id)
+      ?? community<Recording>("replay?id=" + encodeURIComponent(id), await freshToken(token.current));
+  }, [owner]);
 
   // Refresh after joining a crew or flying a rematch. Don't reopen a deep link on return.
   useFocusEffect(useCallback(() => {
     let alive = true;
-    setBusy(true);
+    setLoading(true);
     show("");
+    const late = loaded ? undefined : setTimeout(() => { setOffline(true); setLoading(false); }, LOAD_MS);
     const load = async () => {
       if (link && !opened.current) {
         try {
@@ -67,18 +78,31 @@ function ReplayLibrary({ link }: { link?: string }) {
       }
       if (!alive) return;
       setDevice(localLibrary());
-      if (signedIn) {
-        const latest = await community<Library>("library", await token.current());
-        if (alive) setLibrary(latest);
+      if (!loaded) return;
+      if (signedIn && owner) {
+        const latest = await community<Library>("library", await freshToken(token.current));
+        if (!alive) return;
+        setLibrary(latest);
+        void keptReplays.sync(owner, latest.items, watch);
       }
+      setOffline(false);
     };
-    void load().catch(e => { if (alive) show(e.message); }).finally(() => { if (alive) setBusy(false); });
-    return () => { alive = false; };
-  }, [link, signedIn, watch]));
+    void load().catch(e => {
+      if (!alive) return;
+      if (e instanceof Offline) setOffline(true);
+      else show(e.message);
+    }).finally(() => { if (alive && loaded) setLoading(false); });
+    return () => { alive = false; clearTimeout(late); };
+  }, [link, loaded, owner, signedIn, watch]));
 
   const target = decodeInvite(playing?.flight);
   const shared = useMemo(() => playing?.mine && playing.flight
     ? { flight: playing.flight, track: playing.track, weather: playing.weather, aircraft: playing.aircraft, livery: playing.livery } : undefined, [playing]);
+  // The account's list after a change made here, on the device too.
+  const changed = async (items: Entry[]) => {
+    setLibrary(prev => ({ ...prev, items }));
+    if (owner) await keptReplays.setList(owner, items);
+  };
   const close = () => router.canGoBack() ? router.back() : router.replace("/");
   function entry(item: Entry, kind: "device" | "mine" | "friend") {
     const { id, audience, created, score } = item;
@@ -90,8 +114,8 @@ function ReplayLibrary({ link }: { link?: string }) {
         await updateLocal(next);
         setDevice(next);
       } else {
-        await community("deleteReplay", await token.current(), { id });
-        setLibrary(prev => ({ ...prev, items: prev.items.filter(r => r.id !== id) }));
+        await community("deleteReplay", await freshToken(token.current), { id });
+        await changed(library.items.filter(r => r.id !== id));
       }
       ask("");
       select("");
@@ -100,14 +124,14 @@ function ReplayLibrary({ link }: { link?: string }) {
       if (busy || value === audience) return;
       ask("");
       void run(async () => {
-        await community("visibility", await token.current(), { id, audience: value });
-        setLibrary(prev => ({ ...prev, items: prev.items.map(r => r.id === id ? { ...r, audience: value } : r) }));
+        await community("visibility", await freshToken(token.current), { id, audience: value });
+        await changed(library.items.map(r => r.id === id ? { ...r, audience: value } : r));
       });
     };
     return <Card key={id}>
       <Row first icon="play-circle" title={score == null ? "Landing" : score + "/100"}
         detail={new Date(created).toLocaleString()} value={local ? "Device only" : labels[audience]}
-        onPress={() => !busy && void run(async () => play({ ...(recording ?? await watch(id)), mine: kind !== "friend" }))} />
+        onPress={() => !working && void run(async () => play({ ...(recording ?? await watch(id)), mine: kind !== "friend" }))} />
       {kind !== "friend" && <Row icon="more-horiz" title={active === id ? "Done" : "Manage replay"}
         onPress={() => { select(active === id ? "" : id); ask(""); }} />}
       {active === id && <View style={styles.manage}>
@@ -120,8 +144,10 @@ function ReplayLibrary({ link }: { link?: string }) {
         </>}
         {recording && available && <PillButton small disabled={busy} title={signedIn ? "Save a private copy to my account" : "Sign in to share"}
           onPress={() => signedIn ? void run(async () => {
-            const saved = await community<{ id: string }>("saveReplay", await token.current(), recording);
-            setLibrary(await community<Library>("library", await token.current()));
+            const saved = await community<{ id: string }>("saveReplay", await freshToken(token.current), recording);
+            const latest = await community<Library>("library", await freshToken(token.current));
+            setLibrary(latest);
+            if (owner) void keptReplays.sync(owner, latest.items, watch);
             select(saved.id);
             show("Private copy saved in My replays.");
           }) : router.push("/account")} />}
@@ -134,7 +160,8 @@ function ReplayLibrary({ link }: { link?: string }) {
   return <Sheet modal title="Replays" onClose={close}>
     <OpenInApp />
     {!!message && <Text accessibilityLiveRegion="polite" style={styles.note}>{message}</Text>}
-    {busy && <Text style={styles.note}>Loading…</Text>}
+    {offline && <Text accessibilityLiveRegion="polite" style={styles.note}>{NO_CONNECTION}</Text>}
+    {(working || (loading && !library.items.length)) && <Text style={styles.note}>Loading…</Text>}
     {!busy && !library.items.length && !device.length && <Card>
       <Row first icon="movie" title="Keep your best landings" detail="Open Replay after landing and choose Save in the ••• menu. Watch again or export a clip here." />
     </Card>}
@@ -143,7 +170,7 @@ function ReplayLibrary({ link }: { link?: string }) {
     {device.length > 0 && <SectionLabel>On this device</SectionLabel>}
     {device.map(item => entry(item, "device"))}
     <SectionLabel>Friends</SectionLabel>
-    <Card><Row first icon="groups" title="Invite friends to a crew" detail={signedIn ? "Your crews’ shared landings appear here." : "Use an iPhone or iPad account to share saved replays."}
+    <Card><Row first icon="groups" title="Invite friends to a crew" detail={signedIn || owner ? "Your crews’ shared landings appear here." : "Use an iPhone or iPad account to share saved replays."}
       onPress={() => router.push("/community")} /></Card>
     {library.friends.map(item => entry(item, "friend"))}
     {playing && <Modal visible onRequestClose={() => play(undefined)}>
