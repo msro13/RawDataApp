@@ -1,5 +1,5 @@
 # Pictures of the game's Unity windshield without a Mac or an iPhone: Unity
-# draws WindshieldPreview's shots on Linux, on Mesa's software OpenGL, and the
+# draws WindshieldPreview's shots on Linux, on Mesa's software Vulkan, and the
 # PNGs are the run's artifact "unity-preview" (its log lists each view's
 # triangles). The colours are the phone's; its speed is not, nor Metal's own
 # quirks (build 55's ground, WindshieldBuild.Painted).

@@ -49,10 +49,13 @@ fi
 mkdir -p unity/builds
 
 # `export.sh preview` (unity-preview.yml): WindshieldPreview's pictures
-# instead, drawn on Mesa's software OpenGL.
+# instead, drawn on Mesa's software Vulkan. Not OpenGL: its depth is not
+# reversed, so the ground's layers, 1 to 3 cm apart, fight beyond 100 m
+# (the apron under the grass), which Metal never shows.
 if [ "${1:-}" = preview ]; then
-  apt-get update -qq && apt-get install -y -qq libgl1-mesa-dri libglx-mesa0 libegl1 >/dev/null
-  LIBGL_ALWAYS_SOFTWARE=1 "${RUN[@]}" -batchmode -force-glcore -logFile - \
+  apt-get update -qq && apt-get install -y -qq mesa-vulkan-drivers libvulkan1 >/dev/null
+  export VK_ICD_FILENAMES=$(ls /usr/share/vulkan/icd.d/lvp_icd*.json | head -1)
+  "${RUN[@]}" -batchmode -force-vulkan -logFile - \
     -projectPath unity/Windshield \
     -executeMethod WindshieldPreview.Render
   ls unity/builds/preview/*.png
