@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import {
-  assignAxis, assignButton, awakePads, axisName, buttonName, centred, defaultSetup, JOY_INIT, joystickStep, learnAxis, learnButton, leverThrust, NO_SETUP,
+  assignAxis, assignButton, awakePads, axisName, buttonName, centred, defaultSetup, JOY_INIT, joystickStep, learnAxis, learnButton, leverThrust, NO_SETUP, numberPads,
   padName, parseJoySetup, readFrame, resolveSetup, STICK_DEAD, THUMB_DEAD, type JoyMemory, type JoyNow, type JoyOrders, type Pad,
 } from "../flightgame/controls/joystick";
 
@@ -254,6 +254,15 @@ describe("a PS4 controller", () => {
     assert.equal(awakePads([], [ps4({ 1: -0.9 })]).length, 1);
     assert.equal(awakePads([PS4], [ps4()]).length, 1);
     assert.deepEqual(awakePads([PS4], []), []);
+  });
+
+  it("of two alike, the one used flies", () => {
+    const { step } = cockpit();
+    const read = (second: Pad, awake: string[]) => awakePads(awake, numberPads([ps4(), second]));
+    const first = read(ps4({ 0: 1 }), []);
+    assert.equal(step(first).stick?.x, 1);
+    assert.equal(step(read(ps4({ 0: -1 }), first.map((p) => p.id))).stick?.x, -1);
+    assert.equal(padName(first[0].id), "PS4 controller");
   });
 
   it("its buttons and sticks by their names", () => {

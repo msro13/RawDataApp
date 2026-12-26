@@ -33,6 +33,14 @@ export type JoySetup = {
 };
 export const NO_SETUP: JoySetup = { axes: {}, buttons: {} };
 
+// Two of one kind are told apart by a number: the one that flies is the one
+// used, not the other lying idle.
+export const numberPads = (pads: readonly Pad[]): Pad[] =>
+  pads.map((p, i) => {
+    const before = pads.slice(0, i).filter((b) => b.id === p.id).length;
+    return before === 0 ? p : { ...p, id: `${p.id} (${before + 1})` };
+  });
+
 // A paired controller counts once used: a button, or a stick clear of its
 // centre. `was`: the ones already awake; one that goes away sleeps again.
 const WAKES = 0.3;

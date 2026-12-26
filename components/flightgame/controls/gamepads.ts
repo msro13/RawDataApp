@@ -8,7 +8,7 @@
 import { requireOptionalNativeModule } from "expo";
 import { Platform } from "react-native";
 
-import { awakePads, type Pad } from "./joystick";
+import { awakePads, numberPads, type Pad } from "./joystick";
 
 type Paired = { name: string; category: string; axes: number[]; buttons: boolean[] };
 const paired = Platform.OS === "ios"
@@ -34,7 +34,7 @@ export function readPads(): Pad[] {
   if (!gamepadsHere) return NONE;
   try {
     if (paired) {
-      const pads = awakePads(awake, paired.read().map(padOf));
+      const pads = awakePads(awake, numberPads(paired.read().map(padOf)));
       awake = pads.map((p) => p.id);
       return pads;
     }
