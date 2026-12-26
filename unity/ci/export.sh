@@ -47,6 +47,18 @@ else
 fi
 
 mkdir -p unity/builds
+
+# `export.sh preview` (unity-preview.yml): WindshieldPreview's pictures
+# instead, drawn on Mesa's software OpenGL.
+if [ "${1:-}" = preview ]; then
+  apt-get update -qq && apt-get install -y -qq libgl1-mesa-dri libglx-mesa0 libegl1 >/dev/null
+  LIBGL_ALWAYS_SOFTWARE=1 "${RUN[@]}" -batchmode -force-glcore -logFile - \
+    -projectPath unity/Windshield \
+    -executeMethod WindshieldPreview.Render
+  ls unity/builds/preview/*.png
+  exit 0
+fi
+
 "${RUN[@]}" -batchmode -nographics -quit -logFile - \
   -buildTarget iOS \
   -projectPath unity/Windshield \
