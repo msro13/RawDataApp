@@ -36,8 +36,9 @@ Shader "Windshield/Lit"
         _Wear ("Paint worn off", Range(0, 1)) = 0
         _Windows ("Windows lit at night", Range(0, 1)) = 0
         // Flat things lying on one another a centimetre apart (the grass, the
-        // pavement, its paint): which is over which, whatever the depth says.
-        _Layer ("Drawn over the ground below, by layers", Float) = 0
+        // pavement, its paint): each pushed back by the layers over it, so none
+        // shows through, and the lamps set in the runway stand clear of it.
+        _Layer ("Layers lying over it", Float) = 0
     }
     SubShader
     {
