@@ -8,12 +8,14 @@ public final class GamepadsModule: Module {
     Name("Gamepads")
 
     AsyncFunction("start") {
-      self.reader.start(in: self.appContext?.utilities?.currentViewController()?.view.window)
+      MainActor.assumeIsolated {
+        self.reader.start(in: self.appContext?.utilities?.currentViewController()?.view.window)
+      }
     }
     .runOnQueue(.main)
 
     AsyncFunction("stop") {
-      self.reader.stop()
+      MainActor.assumeIsolated { self.reader.stop() }
     }
     .runOnQueue(.main)
 
