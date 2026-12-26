@@ -74,7 +74,9 @@ public static class WindshieldBuild
         {
             var shader = Shader.Find("Windshield/" + name);
             if (shader == null) throw new Exception("Missing shader " + name);
-            AssetDatabase.CreateAsset(new Material(shader), Mats + "/" + name + ".mat");
+            var weather = new Material(shader);
+            if (name == "WeatherSky") weather.SetTexture("_CloudMap", Art("Clouds"));
+            AssetDatabase.CreateAsset(weather, Mats + "/" + name + ".mat");
         }
         AssetDatabase.SaveAssets();
         Runway();
@@ -219,6 +221,102 @@ public static class WindshieldBuild
         return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
     }
 
+    // The airport's art (Assets/Art, which scripts/scenery/airport/bake.py
+    // makes and git keeps): a texture of it, ASTC on the phone. All but the
+    // glass's are numbers, not colours: linear.
+    static Texture2D Art(string name, bool colour = false, int size = 2048)
+    {
+        string path = "Assets/Art/" + name + ".png";
+        var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+        if (importer == null) throw new Exception("no " + path);
+        importer.sRGBTexture = colour;
+        importer.alphaIsTransparency = false;
+        importer.mipmapEnabled = name != "Clouds";
+        importer.anisoLevel = 8;
+        importer.maxTextureSize = size;
+        importer.wrapMode = name == "Pavement" ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
+        if (name == "Clouds") importer.wrapModeV = TextureWrapMode.Clamp;
+        importer.npotScale = TextureImporterNPOTScale.None;
+        importer.SetPlatformTextureSettings(new TextureImporterPlatformSettings
+        {
+            name = "iPhone", overridden = true, maxTextureSize = size, format = TextureImporterFormat.ASTC_6x6,
+        });
+        importer.SaveAndReimport();
+        return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+    }
+
+    const int Ground = 2000, Lamps = Ground + 10; // the render queue
+
+    // A material of the ground's (_WS_SURFACE): its scan repeated every tile
+    // m; slab: across, along, how much their tones differ, their joints' dark;
+    // layer: its place in the ground's order. They lie a centimetre or two
+    // apart, too little for the depth to tell from afar: each is painted over
+    // the one before, all but the lowest land and what stands on it leaving
+    // the depth alone, and the lamps come after them (Lamp).
+    static Material Surface(string name, Shader shader, Color color, Texture2D scan, float tile, Vector4 slab, int layer, float wear = 0f, bool pavement = false)
+    {
+        var m = Save(Mats, name, shader, color, scan);
+        m.renderQueue = Ground + layer;
+        m.SetFloat("_Pull", -1f);
+        m.SetFloat("_ZWrite", 0f);
+        m.EnableKeyword("_WS_SURFACE");
+        m.SetFloat("_Tile", tile);
+        m.SetVector("_Slab", slab);
+        m.SetFloat("_Wear", wear);
+        m.SetFloat("_Pavement", pavement ? 1f : 0f);
+        EditorUtility.SetDirty(m);
+        return m;
+    }
+
+    // A lamp's: drawn after the ground it is set in.
+    static void Lamp(string name, Shader unlit, Color color)
+    {
+        var m = Save(Mats, name, unlit, color);
+        // URP works its own shaders' queue out from this one, whatever is set.
+        m.SetFloat("_QueueOffset", Lamps - Ground);
+        m.renderQueue = Lamps;
+        EditorUtility.SetDirty(m);
+    }
+
+    // The terminal's meshes, as bake.py's write_mesh lays them out.
+    static void TerminalMeshes()
+    {
+        string dir = "Assets/Resources/Meshes";
+        Directory.CreateDirectory(dir);
+        using var r = new BinaryReader(File.OpenRead("Assets/Art/Terminal.bytes"));
+        for (int parts = r.ReadInt32(); parts > 0; parts--)
+        {
+            string name = System.Text.Encoding.ASCII.GetString(r.ReadBytes(8)).Trim();
+            int count = r.ReadInt32(), indices = r.ReadInt32();
+            Vector3 V3() => new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
+            Vector2 V2() => new Vector2(r.ReadSingle(), r.ReadSingle());
+            var at = new Vector3[count];
+            var normal = new Vector3[count];
+            var uv = new Vector2[count];
+            var baked = new Vector2[count];
+            var colour = new Color32[count];
+            for (int i = 0; i < count; i++)
+            {
+                at[i] = V3();
+                normal[i] = V3();
+                uv[i] = V2();
+                baked[i] = V2();
+                colour[i] = new Color(r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
+            }
+            var t = new int[indices];
+            for (int i = 0; i < indices; i++) t[i] = r.ReadInt32();
+            var mesh = new Mesh { name = "Terminal" + name, indexFormat = IndexFormat.UInt32 };
+            mesh.vertices = at;
+            mesh.normals = normal;
+            mesh.uv = uv;
+            mesh.uv2 = baked;
+            mesh.colors32 = colour;
+            mesh.triangles = t;
+            mesh.RecalculateBounds();
+            AssetDatabase.CreateAsset(mesh, dir + "/Terminal" + name + ".asset");
+        }
+    }
+
     // Tiling noise: Perlin's on a torus, so the edges meet.
     static float Tile(float u, float v, float scale, float seed)
     {
@@ -228,7 +326,8 @@ public static class WindshieldBuild
         return (Mathf.PerlinNoise(x + seed, z + seed * 0.7f) + Mathf.PerlinNoise(y + seed * 1.3f, w + seed * 0.3f)) * 0.5f;
     }
 
-    static Texture2D grass, grassMatte, asphalt, rock, dryMatte, snow;
+    static Texture2D grass, grassMatte, rock, dryMatte, snow;
+    static Texture2D apron;
 
     static float Smooth(float e0, float e1, float x)
     {
@@ -347,6 +446,7 @@ public static class WindshieldBuild
     {
         var m = new Material(shader) { name = name, color = color, enableInstancing = instanced };
         if (tex != null) m.mainTexture = tex;
+        if (m.HasProperty("_ApronMap")) m.SetTexture("_ApronMap", apron);
         if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.05f);
         if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0.05f);
         if (m.HasProperty("_SpecularHighlights")) m.SetFloat("_SpecularHighlights", 0f);
@@ -380,39 +480,37 @@ public static class WindshieldBuild
         };
         grass = Painted("Grass", 256, grassPaint);
         grassMatte = Painted("GrassTerrain", 256, grassPaint, true);
-        asphalt = Painted("Asphalt", 256, (u, v) =>
-        {
-            float n = Tile(u, v, 10f, 5f) * 0.5f + Tile(u, v, 48f, 9f) * 0.5f;
-            float g = Mathf.Lerp(0.16f, 0.27f, n);
-            return new Color(g, g, g * 1.04f);
-        });
+        apron = Art("Pavement", false, 4096);
+        TerminalMeshes();
         Save(Mats, "Ground", scenery, Color.white, grass);
-        var runway = Save(Mats, "Asphalt", scenery, Color.white, asphalt);
-        runway.SetFloat("_Pavement", 1f);
-        EditorUtility.SetDirty(runway);
-        Save(Mats, "Marking", scenery, new Color(0.88f, 0.88f, 0.86f));
+        // The airport's ground, from scans: the asphalt in lanes 7.5 m wide,
+        // the apron in slabs, the paint worn, the grass.
+        var tarmac = Art("Asphalt");
+        Look(Surface("Asphalt", scenery, new Color(0.35f, 0.34f, 0.325f), tarmac, 30f, new Vector4(7.5f, 400f, 0.10f, 0.25f), 4, 0f, true), 0.25f, 0.35f, 0.2f);
+        Surface("Marking", scenery, new Color(0.84f, 0.84f, 0.81f), tarmac, 17f, Vector4.zero, 5, 0.75f);
+        Surface("Paint", scenery, Color.white, tarmac, 17f, Vector4.zero, 6, 0.7f);
+        Look(Surface("Concrete", scenery, new Color(0.535f, 0.525f, 0.495f), Art("Concrete"), 11f, new Vector4(7.5f, 7.5f, 0.17f, 0.45f), 3), 0.2f, 0.35f, 0.18f);
+        var turf = Art("Grass");
+        Surface("Rough", scenery, Color.white, turf, 15f, Vector4.zero, 1);
+        Surface("Mown", scenery, Color.white, turf, 13f, new Vector4(10f, 100000f, 0.10f, 0f), 2);
+        // The terminal.
+        var bake = Art("TerminalBake");
+        foreach (var part in new[] { "Wall", "Roof" })
+        {
+            var m = Look(Save(Mats, "Terminal" + part, scenery, Color.white, Art(part)), 0.3f, 0.45f, part == "Roof" ? 0.3f : 0.1f);
+            m.EnableKeyword("_WS_BAKED");
+            m.SetTexture("_BakeMap", bake);
+        }
+        Look(Save(Mats, "TerminalGlass", scenery, Color.white, Art("Glass", true)), 0.9f, 0.9f, 0.8f).EnableKeyword("_WS_GLASS");
         // The lights brighter than white (about 3 in linear light, the bloom
         // taking what is over 1.1), the strobe brighter still.
-        Save(Mats, "LightWhite", unlit, Hdr(new Color(1f, 0.97f, 0.86f), Glow));
-        Save(Mats, "LightGreen", unlit, Hdr(new Color(0.3f, 1f, 0.45f), Glow));
-        Save(Mats, "LightRed", unlit, Hdr(new Color(1f, 0.18f, 0.12f), Glow));
-        Save(Mats, "PapiRed", unlit, Hdr(new Color(1f, 0.12f, 0.08f), Glow));
-        Save(Mats, "Strobe", unlit, Hdr(Color.white, 2.2f));
-        Save(Mats, "LightBlue", unlit, Hdr(new Color(0.2f, 0.45f, 1f), Glow));
-        Save(Mats, "PapiWhite", unlit, Hdr(Color.white, Glow));
-        // The tyres' rubber: dark smudges fading to the asphalt at the sides
-        // (the texture spans the 24 m across once).
-        var rubber = Painted("Rubber", 256, (u, v) =>
-        {
-            float dark = Mathf.Lerp(0.08f, 0.17f, Tile(u, v, 14f, 23f) * 0.6f + Tile(u, v, 60f, 5f) * 0.4f);
-            float fade = Mathf.Pow(Mathf.Sin(Mathf.PI * u), 1.5f) * 0.85f;
-            float g = Mathf.Lerp(0.215f, dark, fade);
-            return new Color(g, g, g * 1.04f);
-        });
-        var tyreMarks = Save(Mats, "Rubber", scenery, Color.white, rubber);
-        tyreMarks.SetFloat("_Pavement", 1f);
-        EditorUtility.SetDirty(tyreMarks);
-
+        Lamp("LightWhite", unlit, Hdr(new Color(1f, 0.97f, 0.86f), Glow));
+        Lamp("LightGreen", unlit, Hdr(new Color(0.3f, 1f, 0.45f), Glow));
+        Lamp("LightRed", unlit, Hdr(new Color(1f, 0.18f, 0.12f), Glow));
+        Lamp("PapiRed", unlit, Hdr(new Color(1f, 0.12f, 0.08f), Glow));
+        Lamp("Strobe", unlit, Hdr(Color.white, 2.2f));
+        Lamp("LightBlue", unlit, Hdr(new Color(0.2f, 0.45f, 1f), Glow));
+        Lamp("PapiWhite", unlit, Hdr(Color.white, Glow));
         // The airport's (Airport.cs): each takes its colours from the mesh.
         var concrete = Painted("Concrete", 256, (u, v) =>
         {
@@ -423,8 +521,6 @@ public static class WindshieldBuild
             if (Mathf.Min(ju, jv) < 0.012f) g *= 0.8f;
             return new Color(g, g * 0.99f, g * 0.96f);
         });
-        Save(Mats, "Concrete", scenery, Color.white, concrete);
-        Save(Mats, "Paint", scenery, Color.white);
         // Panels 3 m square on 12 m.
         Save(Mats, "Wall", scenery, Color.white, Painted("Panels", 128, (u, v) =>
         {
@@ -454,13 +550,6 @@ public static class WindshieldBuild
         })), 0.3f, 0.5f, 0.1f);
         Look(Save(Mats, "Jet", scenery, Color.white), 0.7f, 0.78f, 0.35f);
         Look(Save(Mats, "Vehicle", scenery, Color.white), 0.4f, 0.6f, 0.15f);
-        // The grass mown in stripes 10 m wide along the runway.
-        Save(Mats, "Mown", scenery, Color.white, Painted("Mown", 128, (u, v) =>
-        {
-            float stripe = Smooth(0.46f, 0.54f, u) * (1f - Smooth(0.96f, 1f, u)) + (1f - Smooth(0f, 0.04f, u));
-            return Grey(Mathf.Lerp(0.9f, 1f, stripe) * (0.94f + 0.06f * Tile(u, v, 6f, 9f)));
-        }));
-
         // The landscape's (Landscape.cs).
         Save(Mats, "Fields", scenery, Color.white, Painted("Mottle", 256, (u, v) =>
             Grey(0.84f + 0.16f * (Tile(u, v, 5f, 51f) * 0.6f + Tile(u, v, 17f, 3f) * 0.4f))));
@@ -544,6 +633,9 @@ public static class WindshieldBuild
         sky.SetFloat("_ImageType", 0f); // all round
         sky.SetFloat("_Exposure", 1f);
         AssetDatabase.CreateAsset(sky, Mats + "/Sky.mat");
+        // The towns' and the city's windows, some lit from dusk.
+        foreach (var (name, share) in new[] { ("House", 0.45f), ("Flats", 0.5f), ("Tower", 0.4f) })
+            AssetDatabase.LoadAssetAtPath<Material>(Mats + "/" + name + ".mat").SetFloat("_Windows", share);
         AssetDatabase.SaveAssets();
     }
 
@@ -600,7 +692,10 @@ public static class WindshieldBuild
         bloom.threshold.Override(1.1f);
         bloom.intensity.Override(0.8f);
         bloom.scatter.Override(0.6f);
+        // Neutral: the lit halls and lamps roll off to white, not clip.
+        profile.Add<Tonemapping>(true).mode.Override(TonemappingMode.Neutral);
         var grade = profile.Add<ColorAdjustments>(true);
+        grade.postExposure.Override(0.2f);
         grade.contrast.Override(10f);
         // Round D: less than round C's 12, which made the land a lawn.
         grade.saturation.Override(3f);

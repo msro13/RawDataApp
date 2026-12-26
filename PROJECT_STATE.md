@@ -73,6 +73,7 @@ Agents alternate on this repo. Branches are `claude/*` (Claude Code) and `codex/
 | #209 | 26 Dec | `claude/project-thread-rx3l07` | **Signed-in pilots watch their replays without a connection** (the user, 25 Dec): copies on the device, `components/community/keptReplays.ts` (section 4). |
 | #210 | 26 Dec | `claude/project-thread-lg2p1s` | **A PS4 controller on an iPhone or iPad** (the user, 25 Dec): the web's joystick, now read on iOS too from any paired controller by the native module `modules/gamepads`, so it needs a new build. Its setup from Settings and the game's bar, the buttons by the controller's own names (`buttonName`, `axisName` in `joystick.ts`). Not yet tried with a real controller. |
 | #211 | open | `claude/project-thread-lg2p1s` | **The iOS build after #210**: the controller module's calls to its main-actor reader, which stopped build 95; two controllers of one kind told apart. |
+| (this PR) | 26 Dec | `claude/project-thread-k6e02f` | **Scenery from scans, a first test in Unity** (the user, 26 Dec): the iPhone windshield's runway, apron and terminal with scanned asphalt, concrete and grass, a terminal modelled and baked in Blender with its rooms lit at dusk, floodlit stands and a dusk sky. `scripts/scenery/airport` makes the art; the new "Unity preview" workflow draws the scene from a session. The web, Android, Setup's preview and every replay keep the Three.js airport as it was. Needs a new Unity framework and a new build; not yet seen on an iPhone, its frame rate not measured. |
 
 ### What #169 changed
 

@@ -6,9 +6,11 @@
 //         -executeMethod WindshieldPreview.Render -logFile -
 // (not -nographics: it draws). The pictures go to unity/builds/preview, or
 // WINDSHIELD_PREVIEW_OUT; WINDSHIELD_PREVIEW_SHOTS picks shots by name
-// (comma separated). Every shot is in the game's frame: x east, y up, z north
+// (comma separated) and WINDSHIELD_PREVIEW_TIMES the light: day, dusk, night, rain
+// (a dusk picture's name ends in -dusk, and so on). Every shot is in the game's frame: x east, y up, z north
 // of the threshold, m; the view 800 points wide as a phone's landscape.
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using UnityEditor;
@@ -23,10 +25,12 @@ public static class WindshieldPreview
         public string name;
         public float x, y, z, hdg, pitch, bank;
         public float visM, baseFt; // baseFt < 0: no cloud base
+        public int viewH; // points
         public Shot(string name, float x, float y, float z, float hdg, float pitch, float visM = 10000f, float baseFt = -1f, float bank = 0f)
         {
             this.name = name; this.x = x; this.y = y; this.z = z; this.hdg = hdg; this.pitch = pitch;
             this.visM = visM; this.baseFt = baseFt; this.bank = bank;
+            viewH = 330;
         }
     }
 
@@ -60,9 +64,24 @@ public static class WindshieldPreview
         new Shot("final-300ft", 0f, OnPath(1500f), -1500f, 0f, 2.5f),
         new Shot("final-200ft", 0f, OnPath(900f), -900f, 0f, 2.5f),
         new Shot("short-final-right", 40f, OnPath(1400f), -1400f, 20f, 1f),
+        // The scenery's look (26 Dec 2026), as an outside view has it: the
+        // threshold from above, the apron from over the taxiway, the
+        // terminal from a stand's height.
+        new Shot("look-runway", 120f, 78f, -150f, 322f, -13f) { viewH = 450 },
+        new Shot("look-apron", -205f, 46f, 930f, 326f, -4f) { viewH = 450 },
+        new Shot("look-terminal", -345f, 11f, 1205f, 312f, 4f) { viewH = 450 },
     };
 
-    const int ViewW = 800, ViewH = 330, Scale = 2;
+    const int ViewW = 800, Scale = 2;
+
+    // The weather each time of WINDSHIELD_PREVIEW_TIMES gives, as the app sends
+    // it (weatherCsv, outside/unity/conditions.ts); day is the shot's own.
+    static readonly Dictionary<string, string> Times = new Dictionary<string, string>
+    {
+        { "dusk", "10000,-1,0,1,2,0.4,0.6,282,2,16288610,7821446,2109019,7821446,16748384,0,0" },
+        { "night", "10000,-1,0,1,2,0.1,0.055,232,32,2569036,1055800,330779,1055800,10995711,0,0" },
+        { "rain", "6000,-1,0.68,0.68,1.36,1.68,0,160,38,7834787,5269121,5008016,5269121,16774370,0,0" }, // steady, by day
+    };
 
     public static void Render()
     {
@@ -90,9 +109,13 @@ public static class WindshieldPreview
             var only = (Environment.GetEnvironmentVariable("WINDSHIELD_PREVIEW_SHOTS") ?? "")
                 .Split(',').Select(s => s.Trim()).Where(s => s.Length > 0).ToArray();
 
-            var rt = new RenderTexture(ViewW * Scale, ViewH * Scale, 32, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
-            var tex = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
-            ws.OnView(string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0},{1},{2}", ViewW, ViewH, NoseLine(ViewW, 0f, ViewH)));
+            var times = (Environment.GetEnvironmentVariable("WINDSHIELD_PREVIEW_TIMES") ?? "")
+                .Split(',').Select(s => s.Trim()).Where(s => s.Length > 0).ToArray();
+            if (times.Length == 0) times = new[] { "day" };
+
+            var rt = new RenderTexture(ViewW * Scale, 330 * Scale, 32, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
+            void View(int h) => ws.OnView(string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0},{1},{2}", ViewW, h, NoseLine(ViewW, 0f, h)));
+            View(330);
             // A few frames first: the batch Editor's first frames draw some
             // materials with another's values (pale or dark fields), which a
             // running player never shows.
@@ -106,12 +129,19 @@ public static class WindshieldPreview
                 cam.Render();
                 cam.targetTexture = null;
             }
+            foreach (string time in times)
             foreach (var s in Shots)
             {
                 if (only.Length > 0 && !only.Contains(s.name)) continue;
+                View(s.viewH);
+                if (rt.height != s.viewH * Scale)
+                {
+                    rt.Release();
+                    rt.height = s.viewH * Scale;
+                }
                 // An optional app bridge message for a specific view, as sent
                 // by outside/unity/conditions.ts. Freeze the wiper mid-stroke.
-                ws.OnWeather(Environment.GetEnvironmentVariable("WINDSHIELD_PREVIEW_WEATHER") ?? Csv(s.visM, s.baseFt));
+                ws.OnWeather(Environment.GetEnvironmentVariable("WINDSHIELD_PREVIEW_WEATHER") ?? (Times.TryGetValue(time, out string sky) ? sky : null) ?? Csv(s.visM, s.baseFt));
                 // Sample the three routes in outside/taxi.ts at 22 s, mid-turn.
                 ws.OnPose(Csv(s.x, s.y, s.z, s.hdg, s.pitch, s.bank, 1.86f, 140f,
                     -183.22f, -19f, 140.71f, -293.26f, 1037.78f, 146.26f, -300f, 2101.33f, 180f));
@@ -123,11 +153,13 @@ public static class WindshieldPreview
                 cam.Render();
                 cam.targetTexture = null;
                 RenderTexture.active = rt;
+                var tex = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
                 tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
                 tex.Apply();
                 RenderTexture.active = null;
-                string file = Path.Combine(outDir, s.name + ".png");
+                string file = Path.Combine(outDir, s.name + (time == "day" ? "" : "-" + time) + ".png");
                 File.WriteAllBytes(file, tex.EncodeToPNG());
+                UnityEngine.Object.DestroyImmediate(tex);
                 Debug.Log("[WindshieldPreview] " + file);
             }
         }
