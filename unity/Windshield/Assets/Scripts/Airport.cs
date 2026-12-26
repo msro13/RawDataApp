@@ -6,9 +6,10 @@
 //   - the parallel taxiway with its shoulders, edge and centre lines, its
 //     links with their lead-off lines and holding positions, two rapid exits;
 //     signs at every link; the blue edge lights;
-//   - the terminal under one curved roof, a glass curtain wall, a pier, the
-//     jet bridges to each airliner's front door, the head-of-stand road, the
-//     stands' lead-in lines and stop bars, remote stands with stairs and buses;
+//   - the terminal, its pier and the jet bridges to each airliner's front
+//     door (from Blender since 26 Dec 2026, Terminal below), the head-of-stand
+//     road, the stands' lead-in lines and stop bars, remote stands with stairs
+//     and buses;
 //   - airliners in made-up liveries (none an airline's): smooth fuselages,
 //     swept wings with sharklets, engines, fins, windows; the ground vehicles
 //     round them (tugs, belt loaders, baggage trains, catering and fuel trucks);
@@ -32,9 +33,7 @@ public static class Airport
     const float HoldX = -120f; // the links' holding positions
     // The terminal: its airside glass front, the pier, the stands.
     const float TerminalFront = -522f;
-    const float TerminalBack = -584f;
-    const float TerminalZ0 = 1080f, TerminalZ1 = 1920f;
-    const float PierZ = 1500f, PierHalf = 12f, PierEnd = -340f;
+    const float PierZ = 1500f, PierHalf = 12f;
     const float NoseX = -497f; // where the front stands' noses stop
     const float RemoteNoseX = -470f;
     const float TaxilaneX = -300f;
@@ -102,7 +101,7 @@ public static class Airport
         public IEnumerable<KeyValuePair<string, MeshBuilder>> All => map;
     }
 
-    static readonly HashSet<string> Flat = new HashSet<string> { "Asphalt", "Concrete", "Paint", "Mown", "Fields", "LightBlue", "LightRed" };
+    static readonly HashSet<string> Flat = new HashSet<string> { "Asphalt", "Concrete", "Paint", "Mown", "Rough", "LightBlue", "LightRed" };
 
     public static Transform[] Build(Transform runway, float halfWidth, Func<string, Material> mat,
         Func<string, Mesh, Material, Transform, bool, GameObject> meshObject)
@@ -112,7 +111,7 @@ public static class Airport
         Grass(p);
         Taxiways(p, halfWidth);
         Apron(p, rnd);
-        Terminal(p);
+        Terminal(runway, mat, meshObject);
         Landside(p, rnd);
         Tower(p);
         East(p, rnd, halfWidth);
@@ -164,7 +163,16 @@ public static class Airport
     {
         b.color = c;
         var list = new List<Vector3>();
-        foreach (var q in pts) list.Add(V(q.x, 0.035f, q.y));
+        for (int k = 0; k < pts.Length; k++)
+        {
+            // In pieces of 100 m at most, as MeshBuilder.Quad's.
+            int n = k == 0 ? 1 : Mathf.Max(1, Mathf.CeilToInt((pts[k] - pts[k - 1]).magnitude / 100f));
+            for (int i = 1; i <= n; i++)
+            {
+                var q = k == 0 ? pts[0] : Vector2.Lerp(pts[k - 1], pts[k], i / (float)n);
+                list.Add(V(q.x, 0.035f, q.y));
+            }
+        }
         b.Strip(list, width, 0f);
     }
 
@@ -195,7 +203,7 @@ public static class Airport
 
     static void Grass(Parts p)
     {
-        var rough = p["Fields"];
+        var rough = p["Rough"];
         rough.color = new Color(0.44f, 0.48f, 0.3f);
         rough.Quad(V(-860f, 0.003f, -520f), V(590f, 0.003f, 3580f), 40f);
         var g = p["Mown"];
@@ -394,9 +402,6 @@ public static class Airport
             Line(paint, Red, 0.4f, new Vector2(NoseX + 3f, s.z - 20f * s.scale), new Vector2(cx + 21f * s.scale, s.z - 20f * s.scale));
             var lv = Liveries[li++ % Liveries.Length];
             var place = Jet(p["Jet"], V(cx, 0f, s.z), 270f, s.scale, lv, false);
-            // The bridge to the front door, left of the nose (south here).
-            var door = place.MultiplyPoint3x4(V(-2.05f, 4.0f, 14.6f));
-            Bridge(p, V(TerminalFront + 3f, 0f, s.z - 16f * s.scale), door, V(0f, 0f, -1f));
             Service(p, place, s.scale, rnd, false);
         }
         // The pier's stands, nose to the pier from each side.
@@ -411,9 +416,6 @@ public static class Airport
                 float stop = cz - side * 13f;
                 Line(paint, Yellow, 0.8f, new Vector2(x - 3f, stop), new Vector2(x + 3f, stop));
                 var place = Jet(p["Jet"], V(x, 0f, cz), heading, 1f, Liveries[li++ % Liveries.Length], false);
-                var door = place.MultiplyPoint3x4(V(-2.05f, 4.0f, 14.6f));
-                // The door is on the jet's left: east of a nose pointing south.
-                Bridge(p, V(x + side * 16f, 0f, PierZ + side * (PierHalf + 2f)), door, place.MultiplyVector(V(-1f, 0f, 0f)).normalized);
                 Service(p, place, 1f, rnd, false);
             }
         // The remote stands: stairs and buses.
@@ -438,17 +440,6 @@ public static class Airport
         Vehicle(p, "van", Matrix4x4.TRS(V(roadW + 3f, 0f, 1470f), Quaternion.Euler(0f, 180f, 0f), Vector3.one));
         Vehicle(p, "bus", Matrix4x4.TRS(V(roadW - 3f, 0f, 1960f), Quaternion.identity, Vector3.one));
         Vehicle(p, "follow", Matrix4x4.TRS(V(-250f, 0f, 1520f), Quaternion.Euler(0f, 200f, 0f), Vector3.one));
-
-        // The floodlight masts.
-        var mast = p["Vehicle"];
-        foreach (var at in new[] { V(-512f, 0f, 1170f), V(-512f, 0f, 1380f), V(-512f, 0f, 1620f), V(-512f, 0f, 1830f), V(-512f, 0f, 2055f), V(-512f, 0f, 2205f),
-                                   V(ApronEast - 28f, 0f, 1100f), V(ApronEast - 28f, 0f, 1500f), V(ApronEast - 28f, 0f, 1900f), V(ApronEast - 28f, 0f, 2210f) })
-        {
-            mast.color = new Color(0.62f, 0.63f, 0.64f);
-            mast.Box(at + V(0f, 15f, 0f), V(0.8f, 30f, 0.8f));
-            mast.color = new Color(0.3f, 0.31f, 0.33f);
-            mast.Box(at + V(0f, 30.6f, 0f), V(2.2f, 1.4f, 5f));
-        }
     }
 
     // A vehicle's place by a jet: off a point of the jet (anchor, in its
@@ -582,81 +573,18 @@ public static class Airport
         b.place = Matrix4x4.identity;
     }
 
-    // A jet bridge from its rotunda at the building (root, on the ground) to
-    // the door: the drum on its column, the tunnel sloping up or down to the
-    // cab, the cab against the door from out (the way from the fuselage
-    // out to where the cab stands).
-    static void Bridge(Parts p, Vector3 root, Vector3 door, Vector3 outward)
-    {
-        var b = p["Wall"];
-        float sill = door.y - 1.1f;
-        var cab = door + outward * 2.2f;
-        cab.y = sill + 1.6f;
-        var drum = root + V(0f, sill + 1.6f, 0f);
-        b.color = new Color(0.55f, 0.56f, 0.58f);
-        b.Box(root + V(0f, (sill + 0.2f) / 2f, 0f), V(1.4f, sill + 0.2f, 1.4f));
-        b.color = new Color(0.84f, 0.85f, 0.86f);
-        b.Cylinder(drum, 2.4f, 3.4f, Quaternion.Euler(-90f, 0f, 0f), 10);
-        var dir = cab - drum;
-        var mid = (drum + cab) / 2f;
-        var rot = Quaternion.LookRotation(dir);
-        b.Box(mid, V(2.9f, 3.0f, dir.magnitude), rot);
-        // A band of glass along it.
-        b.color = new Color(0.32f, 0.38f, 0.44f);
-        b.Box(mid + V(0f, 0.3f, 0f), V(2.95f, 1.0f, dir.magnitude - 1f), rot);
-        b.color = new Color(0.72f, 0.73f, 0.74f);
-        var face = Quaternion.LookRotation(-outward);
-        b.Box(cab, V(3.6f, 3.2f, 3.2f), face);
-        // The drive's wheels under its outer end.
-        var drive = drum + dir * 0.72f;
-        b.color = new Color(0.3f, 0.31f, 0.33f);
-        b.Box(V(drive.x, (drive.y - 1.5f) / 2f, drive.z), V(0.6f, drive.y - 1.5f, 0.6f));
-        b.Box(V(drive.x, 0.45f, drive.z), V(2.6f, 0.9f, 1.2f), rot);
-    }
-
     // ---- The terminal ----
 
-    static void Terminal(Parts p)
+    // The terminal, its pier, the jet bridges and the floodlight masts:
+    // modelled and shaded in Blender (scripts/scenery/airport, whose model.py
+    // has this file's walls, stands and doors), a mesh for each material.
+    static void Terminal(Transform runway, Func<string, Material> mat, Func<string, Mesh, Material, Transform, bool, GameObject> meshObject)
     {
-        var wall = p["Wall"];
-        var facade = p["Facade"];
-        var roof = p["Roof"];
-        float midX = (TerminalFront + TerminalBack) / 2f, depth = TerminalFront - TerminalBack;
-        // The halls: two storeys of departures and arrivals.
-        wall.color = new Color(0.88f, 0.88f, 0.86f);
-        wall.tile = new Vector2(12f, 12f);
-        wall.Box(V(midX, 8f, 1500f), V(depth, 16f, TerminalZ1 - TerminalZ0));
-        wall.tile = Vector2.zero;
-        // The glass curtain walls, airside and landside.
-        facade.color = new Color(0.62f, 0.74f, 0.8f);
-        facade.tile = new Vector2(3f, 4.4f);
-        facade.Box(V(TerminalFront + 0.5f, 7.5f, 1500f), V(1.2f, 13.2f, TerminalZ1 - TerminalZ0 - 30f));
-        facade.Box(V(TerminalBack - 0.5f, 7.5f, 1500f), V(1.2f, 13.2f, 620f));
-        // The central hall, higher, glass all round.
-        facade.Box(V(midX - 1f, 12f, 1500f), V(depth + 4f, 24f, 150f));
-        facade.tile = Vector2.zero;
-        // One roof over all, curved, overhanging.
-        roof.color = new Color(0.78f, 0.79f, 0.8f);
-        Vault(roof, V(midX, 16f, 1500f), depth / 2f + 4f, 6.5f, TerminalZ1 - TerminalZ0 + 12f, 0f, 18);
-        roof.color = new Color(0.86f, 0.87f, 0.88f);
-        Vault(roof, V(midX - 1f, 24f, 1500f), depth / 2f + 5f, 7f, 162f, 0f, 18);
-
-        // The pier, glass both sides, over the head-of-stand road at its root.
-        float pierMid = (TerminalFront + PierEnd) / 2f + 11f;
-        wall.color = new Color(0.86f, 0.86f, 0.84f);
-        wall.Box(V(pierMid, 5.5f, PierZ), V(PierEnd - TerminalFront - 22f, 11f, 2f * PierHalf));
-        wall.Box(V(TerminalFront + 11f, 8f, PierZ), V(22f, 6f, 2f * PierHalf));
-        facade.color = new Color(0.62f, 0.74f, 0.8f);
-        facade.tile = new Vector2(3f, 4.4f);
-        foreach (float s in new[] { -1f, 1f })
-            facade.Box(V((TerminalFront + PierEnd) / 2f, 8f, PierZ + s * (PierHalf + 0.4f)), V(PierEnd - TerminalFront - 4f, 5.2f, 1f));
-        facade.tile = Vector2.zero;
-        roof.color = new Color(0.78f, 0.79f, 0.8f);
-        Vault(roof, V((TerminalFront + PierEnd) / 2f, 11f, PierZ), PierHalf + 2f, 3f, PierEnd - TerminalFront + 4f, 90f, 10);
-        // Roof plant on the halls' ends.
-        roof.color = new Color(0.6f, 0.61f, 0.62f);
-        foreach (float z in new[] { 1140f, 1860f })
-            roof.Box(V(midX, 23.5f, z), V(16f, 3f, 22f));
+        foreach (var part in new[] { "Wall", "Roof", "Glass" })
+        {
+            var mesh = Resources.Load<Mesh>("Meshes/Terminal" + part);
+            meshObject("Terminal " + part, mesh, mat("Terminal" + part), runway, true);
+        }
     }
 
     // A curved roof: an arc halfWidth across, rise high, extruded len along

@@ -306,6 +306,9 @@ public class Windshield : MonoBehaviour
         rainGlass.SetActive(rain > 0);
         cameraData.requiresColorTexture = rain > 0;
         Shader.SetGlobalFloat("_WsRain", rain);
+        // The airport's lights, by the sky's own light: none by day, some at
+        // dawn, all of them at dusk and by night.
+        Shader.SetGlobalFloat("_WsNight", customSky ? 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.45f, 1.1f, v[5])) : 0f);
         RenderSettings.skybox = customSky ? Mat("WeatherSky") : clearSky;
         Shader.SetGlobalVector("_WsSkyMid", (Vector4)mid.linear);
         float ambient = customSky ? Mathf.Sqrt(v[5] / 1.6f) : 1;
@@ -368,11 +371,6 @@ public class Windshield : MonoBehaviour
         var asphalt = new MeshBuilder();
         asphalt.Quad(new Vector3(-HalfWidth, 0.02f, -60f), new Vector3(HalfWidth, 0.02f, RunwayLength + 60f), 10f);
         MeshObject("Asphalt", asphalt.Build(), Mat("Asphalt"), runway);
-        // The tyres' rubber, dark down the middle of the touchdown zone.
-        var rubber = new MeshBuilder();
-        rubber.Quad(new Vector3(-12f, 0.03f, 120f), new Vector3(12f, 0.03f, 960f), 24f);
-        MeshObject("Rubber", rubber.Build(), Mat("Rubber"), runway);
-
         var m = new MeshBuilder();
         void Mark(float a0, float a1, float r0, float r1)
         {
