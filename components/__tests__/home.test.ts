@@ -336,7 +336,7 @@ describe("Home's Today row and progress line (today.ts)", () => {
   });
 
   it("briefs the Challenge in the user's own words", () => {
-    assert.deepEqual(CHALLENGE_BRIEFING, { title: "Short Final - 300ft", approach: "ILS RWY 35", weather: "WIND CALM\u00a0 CAVOK 15/M01 Q1013" });
+    assert.deepEqual(CHALLENGE_BRIEFING, { approach: "ILS Z RWY 35", checklist: "Landing checklist complete", clearance: "Cleared to land" });
   });
 
   it("promises a new pilot a short first landing", () => {

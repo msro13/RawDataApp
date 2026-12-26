@@ -2,7 +2,7 @@
 // game that brings pilots in, so it comes first and is the easiest thing
 // to tap). Its layout since 26 Dec 2026 (the user, on a screenshot): the
 // Challenge as a crew reads it, the user's own words (CHALLENGE_BRIEFING in
-// today.ts), the approach and the weather in the displays' type; the
+// today.ts): the approach, the checklist done, the clearance; the
 // Challenge flown in one tap and the Ranking beside it; then the pilot's
 // best, with their place once they have one, beside the ranking's first
 // three (in the place of the softest to beat). The Daily Challenge has a card
@@ -16,7 +16,7 @@
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 
-import { HOME, HOME_SHEET, INK, LIGHT, PFD_FONT, PFD_FONT_BOLD, SPACING } from "@/components/flightgame/theme";
+import { HOME, HOME_SHEET, INK, LIGHT, SPACING } from "@/components/flightgame/theme";
 import { formatG, reviewMark, type Figure, type RankingEntry } from "@/components/ranking/ranking";
 import { gradient } from "@/components/ui/gradient";
 import { PillButton } from "@/components/ui/Ink";
@@ -42,13 +42,11 @@ export default function ChallengeCard({
   return (
     <View style={[styles.card, gradient(LIGHT.sunset), fill && styles.fill]}>
       <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit>
-        {CHALLENGE_BRIEFING.title}
+        {CHALLENGE_BRIEFING.approach}
       </Text>
       <View style={styles.briefing}>
-        <Text style={styles.approach}>{CHALLENGE_BRIEFING.approach}</Text>
-        <Text style={styles.weather} numberOfLines={1} adjustsFontSizeToFit>
-          {CHALLENGE_BRIEFING.weather}
-        </Text>
+        <Text style={styles.line}>{CHALLENGE_BRIEFING.checklist}</Text>
+        <Text style={styles.line}>{CHALLENGE_BRIEFING.clearance}</Text>
       </View>
       {fresh ? <Text style={styles.first}>{FIRST_LANDING}</Text> : null}
       <View style={styles.buttons}>
@@ -123,18 +121,13 @@ const styles = StyleSheet.create({
     letterSpacing: -0.4,
   },
   briefing: {
-    gap: 6,
-    marginTop: SPACING.md,
+    gap: 2,
+    marginTop: SPACING.xs,
   },
-  approach: {
-    color: INK.text,
-    fontFamily: PFD_FONT_BOLD,
-    fontSize: 15,
-  },
-  weather: {
+  line: {
     color: INK.text2,
-    fontFamily: PFD_FONT,
-    fontSize: 14,
+    fontSize: 17,
+    lineHeight: 22,
   },
   first: {
     color: INK.text,

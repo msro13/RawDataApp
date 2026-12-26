@@ -6,14 +6,12 @@
 import { formatG, ordinal } from "@/components/ranking/ranking";
 
 // The Challenge's briefing, the user's own words (26 Dec 2026, in the place
-// of "Perfect Touchdowns" and "Short final · 340 ft · Calm and clear").
-// Written, not read from the flight: it starts at LANDING_START_RA_FT, 340 ft,
-// on GAME_RUNWAY_ID, 36.
+// of "Perfect Touchdowns" and "Short final · 340 ft · Calm and clear"): the
+// approach, then where the crew is on it.
 export const CHALLENGE_BRIEFING = {
-  title: "Short Final - 300ft",
-  approach: "ILS RWY 35",
-  // The first of the two spaces does not break: the web folds two plain ones.
-  weather: "WIND CALM\u00a0 CAVOK 15/M01 Q1013",
+  approach: "ILS Z RWY 35",
+  checklist: "Landing checklist complete",
+  clearance: "Cleared to land",
 } as const;
 
 // "6 h", "40 min", "under a minute" to the next day's.

@@ -73,7 +73,7 @@ Agents alternate on this repo. Branches are `claude/*` (Claude Code) and `codex/
 | #209 | 26 Dec | `claude/project-thread-rx3l07` | **Signed-in pilots watch their replays without a connection** (the user, 25 Dec): copies on the device, `components/community/keptReplays.ts` (section 4). |
 | #210 | 26 Dec | `claude/project-thread-lg2p1s` | **A PS4 controller on an iPhone or iPad** (the user, 25 Dec): the web's joystick, now read on iOS too from any paired controller by the native module `modules/gamepads`, so it needs a new build. Its setup from Settings and the game's bar, the buttons by the controller's own names (`buttonName`, `axisName` in `joystick.ts`). Not yet tried with a real controller. |
 | #211 | open | `claude/project-thread-lg2p1s` | **The iOS build after #210**: the controller module's calls to its main-actor reader, which stopped build 95; two controllers of one kind told apart. |
-| (this PR) | 26 Dec | `claude/project-thread-2pbe4y` | **Home's Challenge card briefs the approach and lists the top 3** (the user), and the Daily Challenge has its own card (`components/home/ChallengeCard.tsx`, `DailyCard.tsx`). The words are the user's; the flight is unchanged (340 ft, runway 36). |
+| #212 | 26 Dec | `claude/project-thread-2pbe4y` | **Home's Challenge card briefs the approach and lists the top 3** (the user), and the Daily Challenge has its own card (`components/home/ChallengeCard.tsx`, `DailyCard.tsx`). The words are the user's: "ILS Z RWY 35", "Landing checklist complete", "Cleared to land". |
 
 ### What #169 changed
 
