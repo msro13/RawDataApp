@@ -13,7 +13,7 @@ import type { GameButtonsProps } from "./GameButtons.types";
 const GAP = 5;
 const SLOP = { x: GAP / 2, y: 7 }; // up to the next button, never over it
 
-export default function GameButtons({ size, muted, onReset, onClose, onToggleSound, asking }: GameButtonsProps) {
+export default function GameButtons({ size, muted, onReset, onClose, onToggleSound, onJoystick, asking }: GameButtonsProps) {
   const button = (symbol: SFSymbol, label: string, onPress: () => void, hot = false) => (
     <NativeButton
       look="glass"
@@ -32,6 +32,7 @@ export default function GameButtons({ size, muted, onReset, onClose, onToggleSou
     <View style={styles.buttons}>
       {button(muted ? "speaker.slash.fill" : "speaker.wave.2.fill", muted ? "Sound on" : "Sound off", onToggleSound)}
       {button("arrow.counterclockwise", "Reset", onReset, asking === "reset")}
+      {onJoystick && button("gamecontroller.fill", "Controller setup", onJoystick)}
       {button("xmark", "Close", onClose, asking === "close")}
     </View>
   );

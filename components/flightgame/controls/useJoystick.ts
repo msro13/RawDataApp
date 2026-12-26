@@ -1,13 +1,20 @@
-// The joystick in the game (joystick.ts): read once a frame while the game
-// is up, what it asks for given to the game, and to the on-screen stick,
-// lever and rudder so they move with it.
+// The joystick or the controller in the game (joystick.ts): read once a frame
+// while the game is up, what it asks for given to the game, and to the
+// on-screen stick, lever and rudder so they move with it. A phone flown so
+// is not touched, so its screen is kept from locking meanwhile.
+import { requireOptionalNativeModule } from "expo";
 import { useEffect, useRef, useState } from "react";
+import { Platform } from "react-native";
 import { useSharedValue, type SharedValue } from "react-native-reanimated";
 
-import { gamepadsHere, readPads } from "./gamepads";
+import { gamepadsHere, readPads, startPads } from "./gamepads";
 import { JOY_INIT, joystickStep, padName, readFrame, resolveSetup, type Detents, type JoyNow, type JoyOrders } from "./joystick";
 import { joystickStore } from "./joystickStore";
 import type { SidestickValue } from "./Sidestick";
+
+// Expo's own keep-awake module, in every build with Expo; none, no matter.
+const keepAwake = Platform.OS === "web" ? null : requireOptionalNativeModule<Record<"activate" | "deactivate", (tag: string) => Promise<unknown>>>("ExpoKeepAwake");
+const AWAKE_TAG = "joystick";
 
 export type Joystick = {
   name: string | null; // the first device's, while one is connected
@@ -33,6 +40,7 @@ export function useJoystick({ active, detents, now, onOrders }: {
 
   useEffect(() => {
     if (!gamepadsHere) return;
+    const stop = startPads();
     let memory = JOY_INIT;
     let last = 0;
     let frame = 0;
@@ -51,8 +59,20 @@ export function useJoystick({ active, detents, now, onOrders }: {
       if (Object.keys(r.orders).length > 0) o.onOrders(r.orders);
     };
     frame = requestAnimationFrame(read);
-    return () => cancelAnimationFrame(frame);
+    return () => {
+      cancelAnimationFrame(frame);
+      stop();
+    };
   }, [stick, rudder, thrust]);
+
+  const flying = active && name !== null;
+  useEffect(() => {
+    if (!flying || !keepAwake) return;
+    keepAwake.activate(AWAKE_TAG).catch(() => {});
+    return () => {
+      keepAwake.deactivate(AWAKE_TAG).catch(() => {});
+    };
+  }, [flying]);
 
   return { name, stick, rudder, thrust };
 }

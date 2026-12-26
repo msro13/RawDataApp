@@ -6,8 +6,8 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import {
-  assignAxis, assignButton, centred, defaultSetup, JOY_INIT, joystickStep, learnAxis, learnButton, leverThrust, NO_SETUP,
-  padName, parseJoySetup, readFrame, resolveSetup, STICK_DEAD, type JoyMemory, type JoyNow, type JoyOrders, type Pad,
+  assignAxis, assignButton, awakePads, axisName, buttonName, centred, defaultSetup, JOY_INIT, joystickStep, learnAxis, learnButton, leverThrust, NO_SETUP,
+  padName, parseJoySetup, readFrame, resolveSetup, STICK_DEAD, THUMB_DEAD, type JoyMemory, type JoyNow, type JoyOrders, type Pad,
 } from "../flightgame/controls/joystick";
 
 const D = { cl: 0.56, mct: 0.78 };
@@ -202,5 +202,71 @@ describe("setting it up", () => {
     assert.equal(padName(STICK), "T.16000M");
     assert.equal(padName("044f-b10a-T.16000M"), "T.16000M");
     assert.equal(padName("Xbox Controller (STANDARD GAMEPAD Vendor: 045e Product: 02ea)"), "Xbox Controller");
+  });
+});
+
+// A PS4 controller as the app reads it (modules/gamepads) or a browser does.
+describe("a PS4 controller", () => {
+  const CROSS = 0, CIRCLE = 1, SQUARE = 2, TRIANGLE = 3, R1 = 5, L2 = 6, R2 = 7, UP = 12, DOWN = 13;
+  const PS4 = "DualShock 4";
+  const ps4 = (axes: Record<number, number> = {}, pressed: number[] = [], id = PS4): Pad => ({
+    id, standard: true,
+    axes: Array.from({ length: 4 }, (_, i) => axes[i] ?? 0),
+    buttons: Array.from({ length: 18 }, (_, i) => pressed.includes(i)),
+  });
+
+  it("flies as it comes: the left stick, the right one the rudder", () => {
+    const { step } = cockpit();
+    assert.deepEqual(step([ps4({ 0: 1, 1: 1 })]).stick, { x: 1, y: 1 }); // right and down: right and pull
+    assert.equal(step([ps4({ 2: -1 })]).rudder, -1);
+  });
+
+  it("a worn stick's rest moves nothing", () => {
+    const { step } = cockpit();
+    assert.deepEqual(step([ps4({ 0: THUMB_DEAD - 0.01, 1: -0.08, 2: 0.09 })]), {});
+  });
+
+  it("R2 and L2 move the thrust levers, into a detent on letting go", () => {
+    const { step, now } = cockpit({ thrust: 0.3 });
+    for (let i = 0; i < 30; i++) step([ps4({}, [R2])]);
+    assert.ok(now.thrust > 0.4 && now.thrust < 0.5);
+    for (let i = 0; i < 90; i++) step([ps4({}, [L2])]);
+    step([ps4()]);
+    assert.equal(now.thrust, 0);
+  });
+
+  it("the buttons: autopilot, brakes, speedbrake, gear, flaps, reverse", () => {
+    const { step, now } = cockpit({ thrust: 0, flaps: 3, armed: false });
+    const press = (b: number) => { step([ps4()]); return step([ps4({}, [b])]); };
+    assert.equal(press(CROSS).disconnect, true);
+    assert.equal(press(CIRCLE).brakes, 1);
+    assert.equal(press(SQUARE).speedbrake, 0.5);
+    assert.equal(press(TRIANGLE).gearDown, false);
+    assert.equal(press(DOWN).flaps, 4);
+    assert.equal(press(UP).flaps, 3);
+    now.onGround = true;
+    assert.equal(press(R1).thrust, -1);
+  });
+
+  it("is there only once used, and until it goes away", () => {
+    assert.deepEqual(awakePads([], [ps4({ 0: 0.1 })]), []);
+    assert.equal(awakePads([], [ps4({}, [CROSS])]).length, 1);
+    assert.equal(awakePads([], [ps4({ 1: -0.9 })]).length, 1);
+    assert.equal(awakePads([PS4], [ps4()]).length, 1);
+    assert.deepEqual(awakePads([PS4], []), []);
+  });
+
+  it("its buttons and sticks by their names", () => {
+    const chrome = "Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 09cc)";
+    for (const id of [PS4, chrome]) {
+      assert.equal(padName(id), "PS4 controller");
+      assert.equal(buttonName({ pad: id, index: TRIANGLE }, [ps4({}, [], id)]), "Triangle");
+    }
+    assert.equal(padName("DualSense"), "PS5 controller");
+    assert.equal(buttonName({ pad: "Xbox One", index: R1 }, [ps4({}, [], "Xbox One")]), "RB");
+    assert.equal(buttonName({ pad: "Nimbus", index: 0 }, [ps4({}, [], "Nimbus")]), "Button 1");
+    assert.equal(buttonName({ pad: STICK, index: 0 }, [pad()]), "Button 1");
+    assert.equal(axisName({ pad: PS4, index: 2, flip: false }, [ps4()]), "Right stick");
+    assert.equal(axisName({ pad: STICK, index: 0, flip: false }, [pad()]), null);
   });
 });

@@ -1110,7 +1110,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   // readings come (a computer's browser has none), the stick.
   const control = landscapeControlStore.use() ?? "tilt";
   const wantTilt = isLandscape && control === "tilt";
-  // A computer's joystick (controls/joystick.ts): it moves what the on-screen
+  // A computer's joystick or a paired controller (controls/joystick.ts): it moves what the on-screen
   // controls do. The flaps' and the speedbrake's levers, moved a step at a
   // time, are drawn again where it leaves them (leverSync.levers).
   const joystick = useJoystick({
