@@ -1,7 +1,7 @@
 // The sky's foot all round at a low sun (26 Dec 2026): the app gives one
 // colour for the horizon, which is the sunset's own; away from the sun the
-// evening is the sky's purple and blue. The sky, the haze over the land and
-// what the glass and the pavement mirror all take it from here, so they meet.
+// evening is the sky's purple and blue. The sky and
+// what the glass and the pavement mirror take it from here.
 // _WsLowSun: 1 at the sun's setting to 0 with it up, in rain or under cloud.
 #ifndef WINDSHIELD_LOW_SUN
 #define WINDSHIELD_LOW_SUN

@@ -68,7 +68,7 @@ Shader "Windshield/Lit"
         // one over its size, m (GROUND in scripts/scenery/airport/bake.py).
         static const float4 kApron = float4(-600, -160, 1.0 / 768, 1.0 / 3584);
         // The floodlights' colour and strength.
-        static const half3 kFlood = half3(1.9, 1.42, 0.86);
+        static const half3 kFlood = half3(1.75, 1.5, 1.15);
         half _WsNight;
         half4 _WsSkyTop;
         half4 _WsSkyHorizon;
@@ -193,7 +193,7 @@ Shader "Windshield/Lit"
                     shade = site.g;
                     flood = site.b * site.b;
                     // Worn, dark and oily places shine more at a low angle.
-                    mirror *= saturate(1.6h - site.r * 1.6h + 0.45h);
+                    mirror *= saturate(1.6h - site.r * 1.6h + 0.45h) * (1 - 0.65h * _WsLowSun);
                 #elif defined(_WS_BAKED)
                     half3 baked = SAMPLE_TEXTURE2D(_BakeMap, sampler_BakeMap, i.site).rgb;
                     albedo *= SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv).rgb * 2;
@@ -202,9 +202,9 @@ Shader "Windshield/Lit"
                     glow = i.color.rgb * (1 - i.color.a) * (0.25h + 2.6h * _WsNight);
                 #elif defined(_WS_GLASS)
                     half4 room = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv);
-                    glow = room.rgb * i.color.rgb * (1 - room.a) * lerp(0.10h, 1.8h, _WsNight);
+                    glow = room.rgb * i.color.rgb * (1 - room.a) * lerp(0.10h, 3.2h, _WsNight);
                     albedo = lerp(half3(0.012, 0.016, 0.02), half3(0.32, 0.33, 0.34), room.a);
-                    mirror *= 1 - 0.8h * room.a;
+                    mirror *= (1 - 0.8h * room.a) * lerp(0.8h, 0.3h, _WsNight);
                 #else
                     half3 pane = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv).rgb;
                     albedo *= pane;
@@ -256,8 +256,7 @@ Shader "Windshield/Lit"
                     half3 reflection = _WsSkyHorizon.rgb * (0.6 * grazing) + half3(1.4, 1.2, 0.9) * glint;
                     colour = lerp(colour * (1 - 0.27 * _WsRain), reflection, _WsRain * (0.12 + 0.32 * pool));
                 }
-                half3 haze = HorizonToward(-v, sun.direction, _WsSkyHorizon.rgb, _WsSkyMid.rgb, _WsSkyTop.rgb) * 0.8h;
-                colour = MixFogColor(colour, lerp(unity_FogColor.rgb, haze, _WsLowSun), i.fog);
+                colour = MixFog(colour, i.fog);
                 return half4(colour, 1);
             }
             ENDHLSL

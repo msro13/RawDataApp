@@ -369,7 +369,8 @@ public static class Airport
         var concrete = p["Concrete"];
         var paint = p["Paint"];
         concrete.color = Color.white;
-        concrete.Quad(V(TerminalFront, 0.012f, ApronZ0), V(ApronEast, 0.012f, ApronZ1), 20f);
+        // Under the terminal's overhanging hall too, to its ground floor's wall.
+        concrete.Quad(V(TerminalFront - 40f, 0.012f, ApronZ0), V(ApronEast, 0.012f, ApronZ1), 20f);
         // The apron's edge, the taxilane, the head-of-stand road's lines.
         Line(paint, Yellow, 0.5f, new Vector2(ApronEast + 1f, ApronZ0), new Vector2(ApronEast + 1f, ApronZ1));
         Line(paint, Yellow, 0.8f, new Vector2(TaxilaneX, ApronZ0 + 60f), new Vector2(TaxilaneX, ApronZ1 - 60f));

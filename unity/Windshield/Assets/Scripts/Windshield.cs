@@ -73,6 +73,7 @@ public class Windshield : MonoBehaviour
     bool customSky;
     float[] weather;
     Color horizon, mid, zenith, cloudColour;
+    float lowSun; // 1 at the sun's setting, 0 with it up
     GameObject rainGlass;
     UniversalAdditionalCameraData cameraData;
     Material clearSky;
@@ -282,7 +283,9 @@ public class Windshield : MonoBehaviour
         Color horizon = solid ? RenderSettings.fogColor : SkyHorizon;
         if (customSky)
         {
-            RenderSettings.fogColor = inside ? cloudColour : this.horizon;
+            // At a low sun the land goes to the sky's dusk, not to the sunset.
+            var dusk = Color.Lerp(mid, this.horizon, 0.25f) * 0.75f;
+            RenderSettings.fogColor = inside ? cloudColour : Color.Lerp(this.horizon, dusk, lowSun);
             cam.clearFlags = inside ? CameraClearFlags.SolidColor : CameraClearFlags.Skybox;
             cam.backgroundColor = RenderSettings.fogColor;
             top = zenith;
@@ -311,7 +314,8 @@ public class Windshield : MonoBehaviour
         Shader.SetGlobalFloat("_WsNight", customSky ? 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.45f, 1.1f, v[5])) : 0f);
         // How low the sun is, for the sunset's colours all round (LowSun.hlsl).
         bool dry = customSky && rain <= 0f && cloudBaseM <= 0f;
-        Shader.SetGlobalFloat("_WsLowSun", dry ? 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(3f, 14f, v[8])) : 0f);
+        lowSun = dry ? 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(3f, 14f, v[8])) : 0f;
+        Shader.SetGlobalFloat("_WsLowSun", lowSun);
         RenderSettings.skybox = customSky ? Mat("WeatherSky") : clearSky;
         Shader.SetGlobalVector("_WsSkyMid", (Vector4)mid.linear);
         float ambient = customSky ? Mathf.Sqrt(v[5] / 1.6f) : 1;

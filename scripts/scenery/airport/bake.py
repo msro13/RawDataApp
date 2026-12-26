@@ -336,7 +336,7 @@ def pavement():
     taxi = (np.abs(X + 190) < 15) & (Y < 3060) & (Y > -60)
     trail = G(X + 190, 1.6) * 0.30 + (G(np.abs(X + 190) - 4.0, 1.2)) * 0.18
     out = np.where(taxi, out * (1 - trail * (0.6 + 0.8 * noise((h, w), (160, 40), 14, 3))), out)
-    ramp = (X > -522) & (X < -212.5) & (Y > 1000) & (Y < 2300)
+    ramp = (X > -562) & (X < -212.5) & (Y > 1000) & (Y < 2300)
     lane2 = (G(X + 300, 1.8) * 0.26 + G(np.abs(X + 300) - 4.2, 1.3) * 0.16) * (Y > 1040) * (Y < 2260)
     ramp_tone = tone * (1 - lane2)
     for sx, sy, (dx, dy), s in model.jets():
