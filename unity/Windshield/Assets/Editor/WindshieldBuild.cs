@@ -247,9 +247,10 @@ public static class WindshieldBuild
 
     // A material of the ground's (_WS_SURFACE): its scan repeated every tile
     // m; slab: across, along, how much their tones differ, their joints' dark.
-    static Material Surface(string name, Shader shader, Color color, Texture2D scan, float tile, Vector4 slab, float wear = 0f, bool pavement = false)
+    static Material Surface(string name, Shader shader, Color color, Texture2D scan, float tile, Vector4 slab, int layer, float wear = 0f, bool pavement = false)
     {
         var m = Save(Mats, name, shader, color, scan);
+        m.SetFloat("_Layer", -layer); // over what lies under it
         m.EnableKeyword("_WS_SURFACE");
         m.SetFloat("_Tile", tile);
         m.SetVector("_Slab", slab);
@@ -467,13 +468,13 @@ public static class WindshieldBuild
         // The airport's ground, from scans: the asphalt in lanes 7.5 m wide,
         // the apron in slabs, the paint worn, the grass.
         var tarmac = Art("Asphalt");
-        Look(Surface("Asphalt", scenery, new Color(0.285f, 0.285f, 0.295f), tarmac, 30f, new Vector4(7.5f, 400f, 0.10f, 0.25f), 0f, true), 0.25f, 0.35f, 0.30f);
-        Surface("Marking", scenery, new Color(0.84f, 0.84f, 0.81f), tarmac, 17f, Vector4.zero, 0.75f);
-        Surface("Paint", scenery, Color.white, tarmac, 17f, Vector4.zero, 0.7f);
-        Look(Surface("Concrete", scenery, new Color(0.52f, 0.515f, 0.495f), Art("Concrete"), 11f, new Vector4(7.5f, 7.5f, 0.17f, 0.45f)), 0.2f, 0.35f, 0.26f);
+        Look(Surface("Asphalt", scenery, new Color(0.35f, 0.34f, 0.325f), tarmac, 30f, new Vector4(7.5f, 400f, 0.10f, 0.25f), 4, 0f, true), 0.25f, 0.35f, 0.2f);
+        Surface("Marking", scenery, new Color(0.84f, 0.84f, 0.81f), tarmac, 17f, Vector4.zero, 5, 0.75f);
+        Surface("Paint", scenery, Color.white, tarmac, 17f, Vector4.zero, 6, 0.7f);
+        Look(Surface("Concrete", scenery, new Color(0.52f, 0.515f, 0.495f), Art("Concrete"), 11f, new Vector4(7.5f, 7.5f, 0.17f, 0.45f), 3), 0.2f, 0.35f, 0.18f);
         var turf = Art("Grass");
-        Surface("Rough", scenery, Color.white, turf, 15f, Vector4.zero);
-        Surface("Mown", scenery, Color.white, turf, 13f, new Vector4(10f, 100000f, 0.13f, 0f));
+        Surface("Rough", scenery, Color.white, turf, 15f, Vector4.zero, 1);
+        Surface("Mown", scenery, Color.white, turf, 13f, new Vector4(10f, 100000f, 0.10f, 0f), 2);
         // The terminal.
         var bake = Art("TerminalBake");
         foreach (var part in new[] { "Wall", "Roof" })

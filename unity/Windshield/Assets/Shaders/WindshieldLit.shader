@@ -35,6 +35,9 @@ Shader "Windshield/Lit"
         _Slab ("Slab across, along, tone, joint", Vector) = (0, 0, 0, 0)
         _Wear ("Paint worn off", Range(0, 1)) = 0
         _Windows ("Windows lit at night", Range(0, 1)) = 0
+        // Flat things lying on one another a centimetre apart (the grass, the
+        // pavement, its paint): which is over which, whatever the depth says.
+        _Layer ("Drawn over the ground below, by layers", Float) = 0
     }
     SubShader
     {
@@ -53,6 +56,7 @@ Shader "Windshield/Lit"
             float4 _Slab;
             half _Wear;
             half _Windows;
+            float _Layer;
         CBUFFER_END
         TEXTURE2D(_BaseMap);
         SAMPLER(sampler_BaseMap);
@@ -76,6 +80,7 @@ Shader "Windshield/Lit"
             Name "ForwardLit"
             Tags { "LightMode" = "UniversalForward" }
             Cull Back
+            Offset [_Layer], [_Layer]
             HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment Frag
@@ -85,6 +90,8 @@ Shader "Windshield/Lit"
             #pragma multi_compile_instancing
             #pragma shader_feature_local _ _WS_SURFACE _WS_BAKED _WS_GLASS
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "LowSun.hlsl"
+            half4 _WsSkyMid;
 
             struct Attributes
             {
@@ -147,6 +154,12 @@ Shader "Windshield/Lit"
                 half3 near = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, q / _Tile).rgb;
                 float2 r = float2(0.809 * q.x - 0.588 * q.y, 0.588 * q.x + 0.809 * q.y);
                 half3 far = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, r / (_Tile * 4.3) + 0.31).rgb;
+                // Where a scan is a few pixels across, its repeats would show as
+                // a grid: its plain tone instead (its mean is a half).
+                float2 dx = ddx(q), dy = ddy(q);
+                float across = _Tile / sqrt(abs(dx.x * dy.y - dx.y * dy.x) + 1e-8);
+                near = lerp(0.5h, near, smoothstep(12, 60, across));
+                far = lerp(0.5h, far, smoothstep(12, 60, across * 4.3));
                 half3 grain = near * 2 * lerp(1, far * 2, 0.75h);
                 if (_Wear > 0)
                 {
@@ -189,7 +202,7 @@ Shader "Windshield/Lit"
                     glow = i.color.rgb * (1 - i.color.a) * (0.25h + 2.6h * _WsNight);
                 #elif defined(_WS_GLASS)
                     half4 room = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv);
-                    glow = room.rgb * i.color.rgb * (1 - room.a) * lerp(0.10h, 1.15h, _WsNight);
+                    glow = room.rgb * i.color.rgb * (1 - room.a) * lerp(0.10h, 1.8h, _WsNight);
                     albedo = lerp(half3(0.012, 0.016, 0.02), half3(0.32, 0.33, 0.34), room.a);
                     mirror *= 1 - 0.8h * room.a;
                 #else
@@ -225,9 +238,10 @@ Shader "Windshield/Lit"
                     half fresnel = 0.04 + 0.96 * pow(1 - nv, 5);
                     half3 r = reflect(-v, n);
                     half up = saturate(r.y);
-                    half3 sky = lerp(_WsSkyHorizon.rgb, _WsSkyTop.rgb, saturate(pow(up, 0.6h) * 1.1h));
+                    half3 foot = HorizonToward(r, sun.direction, _WsSkyHorizon.rgb, _WsSkyMid.rgb, _WsSkyTop.rgb);
+                    half3 sky = lerp(foot, _WsSkyTop.rgb, saturate(pow(up, 0.6h) * 1.1h));
                     // Below the horizon: the ground's dim colour.
-                    sky = lerp(sky, _WsSkyHorizon.rgb * 0.35h, saturate(-r.y * 6));
+                    sky = lerp(sky, foot * 0.35h, saturate(-r.y * 6));
                     sky += sun.color * pow(saturate(dot(r, sun.direction)), 64) * _Smoothness * 0.8h;
                     colour = lerp(colour, sky, saturate(fresnel * 1.5h) * mirror * lerp(1, shade, 0.7h));
                 }
@@ -242,7 +256,8 @@ Shader "Windshield/Lit"
                     half3 reflection = _WsSkyHorizon.rgb * (0.6 * grazing) + half3(1.4, 1.2, 0.9) * glint;
                     colour = lerp(colour * (1 - 0.27 * _WsRain), reflection, _WsRain * (0.12 + 0.32 * pool));
                 }
-                colour = MixFog(colour, i.fog);
+                half3 haze = HorizonToward(-v, sun.direction, _WsSkyHorizon.rgb, _WsSkyMid.rgb, _WsSkyTop.rgb) * 0.8h;
+                colour = MixFogColor(colour, lerp(unity_FogColor.rgb, haze, _WsLowSun), i.fog);
                 return half4(colour, 1);
             }
             ENDHLSL
@@ -293,6 +308,7 @@ Shader "Windshield/Lit"
         {
             Name "DepthOnly"
             Tags { "LightMode" = "DepthOnly" }
+            Offset [_Layer], [_Layer]
             ZWrite On
             ColorMask R
             Cull Back

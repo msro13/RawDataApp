@@ -163,16 +163,7 @@ public static class Airport
     {
         b.color = c;
         var list = new List<Vector3>();
-        for (int k = 0; k < pts.Length; k++)
-        {
-            // In pieces of 100 m at most, as MeshBuilder.Quad's.
-            int n = k == 0 ? 1 : Mathf.Max(1, Mathf.CeilToInt((pts[k] - pts[k - 1]).magnitude / 100f));
-            for (int i = 1; i <= n; i++)
-            {
-                var q = k == 0 ? pts[0] : Vector2.Lerp(pts[k - 1], pts[k], i / (float)n);
-                list.Add(V(q.x, 0.035f, q.y));
-            }
-        }
+        foreach (var q in pts) list.Add(V(q.x, 0.035f, q.y));
         b.Strip(list, width, 0f);
     }
 
@@ -204,10 +195,10 @@ public static class Airport
     static void Grass(Parts p)
     {
         var rough = p["Rough"];
-        rough.color = new Color(0.44f, 0.48f, 0.3f);
+        rough.color = new Color(0.43f, 0.45f, 0.3f);
         rough.Quad(V(-860f, 0.003f, -520f), V(590f, 0.003f, 3580f), 40f);
         var g = p["Mown"];
-        g.color = new Color(0.4f, 0.48f, 0.27f);
+        g.color = new Color(0.39f, 0.44f, 0.27f);
         g.Quad(V(-225f, 0.005f, -460f), V(160f, 0.005f, 3460f), 20f);
     }
 

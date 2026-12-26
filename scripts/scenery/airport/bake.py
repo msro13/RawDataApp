@@ -361,15 +361,17 @@ def pavement():
         patch(cx, cy, 7.5 * rnd.integers(1, 4), 7.5 * rnd.integers(1, 6), rnd.choice([0.84, 0.9, 1.12, 1.18]))
     # The grass: worn and dusty by the pavement, dry in patches.
     paved = runway | taxi | ramp
-    near = gaussian_filter(paved.astype(np.float32), 5)
+    near = gaussian_filter(paved.astype(np.float32), 9)
     dry = S(0.45, 0.7, noise((h, w), (30, 7), 21))
-    grass = tone * (1 + 0.35 * dry) * (1 + 0.45 * np.clip(near * 2, 0, 1) * (0.5 + noise((h, w), (300, 64), 22, 3)))
+    grass = tone * (1 + 0.35 * dry) * (1 + 0.22 * np.clip(near * 2, 0, 1) * (0.3 + noise((h, w), (300, 64), 22, 3)))
     out = np.where(paved, out, grass)
     b = np.load(CACHE / "ground.npz")
     shade, lit = np.ones((h, w), np.float32), np.zeros((h, w), np.float32)
     i = round((float(b["y0"]) - y0) / mh * h)
     n = b["ao"].shape[0]
-    shade[i:i + n], lit[i:i + n] = b["ao"], b["lit"]
+    # The masts' pools of light, softened at their edges and their hot middles.
+    pools = gaussian_filter(b["lit"].astype(np.float32), 5)
+    shade[i:i + n], lit[i:i + n] = b["ao"], pools / (1 + 0.3 * pools)
     # Neutral at the rim, where the map's edge is repeated outward.
     rim = np.minimum.reduce([S(0, 12, X - x0), S(0, 12, x0 + mw - X), S(0, 20, Y - y0), S(0, 20, y0 + mh - Y)])
     out = 1 + (out - 1) * rim

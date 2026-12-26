@@ -37,22 +37,9 @@ public class MeshBuilder
     }
 
     // A level quad facing up from corner a to corner c (y from a); its
-    // texture repeating every uvM metres (0: stretched once). A long one is
-    // laid in pieces of 100 m at most: across a triangle kilometres long, from
-    // under the eye to the horizon, the depth is too coarse to tell the
-    // airport's grass from the apron 1 cm over it.
+    // texture repeating every uvM metres (0: stretched once).
     public void Quad(Vector3 a, Vector3 c, float uvM)
     {
-        const float Piece = 100f, Land = 5000f;
-        float w = Mathf.Abs(c.x - a.x), l = Mathf.Abs(c.z - a.z);
-        if (Mathf.Max(w, l) > Piece && Mathf.Max(w, l) < Land)
-        {
-            int nx = Mathf.CeilToInt(w / Piece), nz = Mathf.CeilToInt(l / Piece);
-            Vector3 At(int k, int m) => new Vector3(Mathf.Lerp(a.x, c.x, k / (float)nx), a.y, Mathf.Lerp(a.z, c.z, m / (float)nz));
-            for (int m = 0; m < nz; m++)
-                for (int k = 0; k < nx; k++) Quad(At(k, m), At(k + 1, m + 1), uvM);
-            return;
-        }
         int i = v.Count;
         float y = a.y;
         float su = uvM > 0f ? (c.x - a.x) / uvM : 1f;

@@ -20,6 +20,7 @@ Shader "Windshield/WeatherSky"
             #pragma fragment Frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "LowSun.hlsl"
             half4 _WsSkyHorizon, _WsSkyMid, _WsSkyTop;
             float _WsRain;
             TEXTURE2D(_CloudMap);
@@ -39,7 +40,8 @@ Shader "Windshield/WeatherSky"
                 Light sun = GetMainLight();
                 float s = saturate(dot(sun.direction, d));
                 float band = _WsRain > 0 ? 0.09 : sun.direction.y < 0.18 ? 0.13 : 0.25;
-                half3 sky = lerp(_WsSkyHorizon.rgb, _WsSkyMid.rgb, smoothstep(0, band, d.y));
+                half3 foot = HorizonToward(d, sun.direction, _WsSkyHorizon.rgb, _WsSkyMid.rgb, _WsSkyTop.rgb);
+                half3 sky = lerp(foot, _WsSkyMid.rgb, smoothstep(0, band, d.y));
                 sky = lerp(sky, _WsSkyTop.rgb, smoothstep(0.5 * band, 0.9, d.y));
                 if (_WsRain <= 0)
                 {

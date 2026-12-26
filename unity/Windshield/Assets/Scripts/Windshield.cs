@@ -309,6 +309,9 @@ public class Windshield : MonoBehaviour
         // The airport's lights, by the sky's own light: none by day, some at
         // dawn, all of them at dusk and by night.
         Shader.SetGlobalFloat("_WsNight", customSky ? 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.45f, 1.1f, v[5])) : 0f);
+        // How low the sun is, for the sunset's colours all round (LowSun.hlsl).
+        bool dry = customSky && rain <= 0f && cloudBaseM <= 0f;
+        Shader.SetGlobalFloat("_WsLowSun", dry ? 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(3f, 14f, v[8])) : 0f);
         RenderSettings.skybox = customSky ? Mat("WeatherSky") : clearSky;
         Shader.SetGlobalVector("_WsSkyMid", (Vector4)mid.linear);
         float ambient = customSky ? Mathf.Sqrt(v[5] / 1.6f) : 1;
