@@ -13,7 +13,11 @@
 // towns and nature round it): Airport.cs filled in, the overcast's base in
 // lumps, the sky's reflection on glass, water and paint (Windshield/Lit's
 // _WsSkyTop and _WsSkyHorizon) following the weather; the nature scene's
-// clouds (Clouds.cs) and land (Landscape.cs).
+// clouds (Clouds.cs) and land (Landscape.cs). 26 Dec 2026 (the user: like the
+// screenshots of a worn airfield and a lit one at dusk): the ground from
+// scans, the terminal from Blender (scripts/scenery/airport), the airport's
+// lights by the sky's (_WsNight), the sunset's colours by where the sun is
+// (LowSun.hlsl).
 //
 // The app (components/flightgame/outside/unity) sends, to the GameObject
 // "Windshield":
