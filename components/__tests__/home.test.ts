@@ -11,7 +11,7 @@ import { drawsTabPill, TAB_BAR_ROOM, tabPillRoom } from "../tabs/pill";
 import { BLOOMS, bloomSize, energyOf, LIGHTS, placeBloom, placeLight, STRETCH, travelOf, wrap } from "../home/bloomField";
 import { DETENTS, detentTops, OPENS, rubberBand, snapIndex, wheelStep } from "../home/detents";
 import { glideslopeFt, INTERCEPT_NM, PAD, profileFt, profileView, RANGE_NM } from "../home/profileView";
-import { FIRST_LANDING, homeCurrency, resetText, todayStatus } from "../home/today";
+import { CHALLENGE_BRIEFING, FIRST_LANDING, homeCurrency, resetText, todayStatus } from "../home/today";
 import { gameStartPlan } from "../../sim/headless/scenarios";
 
 const W = 353;
@@ -333,6 +333,10 @@ describe("Home's Today row and progress line (today.ts)", () => {
     assert.equal(homeCurrency({ days: 0, today: false }), "Fly today");
     assert.equal(homeCurrency({ days: 1, today: true }), "1 day");
     assert.equal(homeCurrency({ days: 5, today: false }), "5 days · fly today");
+  });
+
+  it("briefs the Challenge in the user's own words", () => {
+    assert.deepEqual(CHALLENGE_BRIEFING, { title: "Short Final - 300ft", approach: "ILS RWY 35", weather: "WIND CALM\u00a0 CAVOK 15/M01 Q1013" });
   });
 
   it("promises a new pilot a short first landing", () => {

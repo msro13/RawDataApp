@@ -16,6 +16,7 @@ import {
   challengeLine,
   challengeSubtitle,
   formatG,
+  leadersWith,
   needsSending,
   ordinal,
   parseBoard,
@@ -132,7 +133,7 @@ describe("the report card's lines, signed in or not", () => {
 describe("Home's Challenge card", () => {
   const top: RankingEntry = { position: 1, name: "Bea", g: 1.02, score: 98, landedAt: "2026-11-21T09:00:00Z", me: false };
   const mine: RankingEntry = { position: 12, name: "Ada", g: 1.05, score: 90, landedAt: "2026-11-21T09:30:00Z", me: true };
-  const standing = (userId: string | null, me: RankingEntry | null) => ({ userId, me, total: 48, top, at: "2026-11-28T09:00:00.000Z" });
+  const standing = (userId: string | null, me: RankingEntry | null) => ({ userId, me, total: 48, top, leaders: [top], at: "2026-11-28T09:00:00.000Z" });
 
   it("shows the best on the device and the place, for the pilot it was asked for", () => {
     const f = challengeFigures({ localBestG: 1.05, standing: standing("user_a", mine), userId: "user_a" });
@@ -174,6 +175,31 @@ describe("the standing kept on the device", () => {
     assert.equal(s.top?.name, "Bea");
     assert.equal(s.total, 7);
     assert.deepEqual(parseStanding(JSON.stringify(s)), s);
+  });
+
+  it("keeps the first three for Home's card, and reads one kept before it did as its first", () => {
+    const entry = (position: number) => ({ position, name: `Pilot ${position}`, g: 1 + position / 100, score: 90, landedAt: "2026-11-21T09:00:00Z", me: false });
+    const s = standingOf(parseBoard({ entries: [1, 2, 3, 4].map(entry), total: 4, me: null })!, null, at);
+    assert.deepEqual(s.leaders.map((e) => e.position), [1, 2, 3]);
+    assert.deepEqual(parseStanding(JSON.stringify(s)), s);
+    const { leaders, ...before } = s;
+    assert.deepEqual(parseStanding(JSON.stringify(before))?.leaders, [leaders[0]]);
+    assert.deepEqual(parseStanding(JSON.stringify({ total: 0, at: "x" }))?.leaders, []);
+  });
+
+  it("puts a new best among the first three before the board is read again", () => {
+    const entry = (position: number, name: string, me = false) => ({ position, name, g: 1 + position / 100, score: 90, landedAt: "2026-11-21T09:00:00Z", me });
+    const kept = (entries: RankingEntry[], userId: string | null = "user_a") => standingOf({ entries, total: 9, me: entries.find((e) => e.me) ?? null }, userId, at);
+    const names = (l: RankingEntry[]) => l.map((e) => `${e.position} ${e.name}`);
+    // In from below, and up from a place among them.
+    assert.deepEqual(names(leadersWith(kept([entry(1, "Bea"), entry(2, "Cy"), entry(3, "Di")]), "user_a", entry(2, "Ada", true))), ["1 Bea", "2 Ada", "3 Cy"]);
+    assert.deepEqual(names(leadersWith(kept([entry(1, "Bea"), entry(2, "Cy"), entry(3, "Ada", true)]), "user_a", entry(1, "Ada", true))), ["1 Ada", "2 Bea", "3 Cy"]);
+    // Below them, or read signed out: as they were.
+    const three = [entry(1, "Bea"), entry(2, "Cy"), entry(3, "Di")];
+    assert.deepEqual(leadersWith(kept(three), "user_a", entry(4, "Ada", true)), three);
+    assert.deepEqual(leadersWith(kept(three, null), "user_a", entry(1, "Ada", true)), three);
+    assert.deepEqual(names(leadersWith(null, "user_a", entry(1, "Ada", true))), ["1 Ada"]);
+    assert.deepEqual(leadersWith(null, "user_a", entry(3, "Ada", true)), []);
   });
 
   it("has no place without a pilot, and reads nothing it cannot", () => {
@@ -312,7 +338,7 @@ describe("a pilot under review", () => {
 
   it("is marked on Home's card as the one to beat", () => {
     const top = b.entries[1];
-    const s = { userId: null, me: null, total: 3, top, at: "2026-12-16T09:00:00Z" };
+    const s = { userId: null, me: null, total: 3, top, leaders: b.entries, at: "2026-12-16T09:00:00Z" };
     assert.equal(challengeFigures({ localBestG: null, standing: s, userId: null })[1].label, "To beat · Sander*");
     assert.equal(parseStanding(JSON.stringify(s))?.top?.review, "Ongoing Investigation");
   });

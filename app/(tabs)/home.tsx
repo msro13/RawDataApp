@@ -16,6 +16,7 @@ import ApproachCard from "@/components/home/ApproachCard";
 import CareerCard from "@/components/home/CareerCard";
 import ChallengeCard from "@/components/home/ChallengeCard";
 import ChallengePeek from "@/components/home/ChallengePeek";
+import DailyCard from "@/components/home/DailyCard";
 import { homeLayout } from "@/components/home/columns";
 import ProgressLine from "@/components/home/ProgressLine";
 import { homeCurrency, resetText, todayStatus } from "@/components/home/today";
@@ -69,6 +70,8 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
 // under it as Home opens, on an iPhone SE too; and what was a run of tiles
 // and a row is two groups, Train (the quiz, the memory items, Tasksharing,
 // the command interview) and Your record (the Logbook, Progress).
+// Since 26 Dec 2026 (the user) the Daily Challenge is a card of its own
+// under the Challenge's (DailyCard), under the pair on an iPad.
 export default function HomeTab() {
   const router = useRouter();
   const profile = useTesterProfile();
@@ -101,21 +104,23 @@ export default function HomeTab() {
     }, [userId]),
   );
   const progress = useProgress();
-  // The Daily Challenge's row: the day and its reset read again as Home
+  // The Daily Challenge's card: the day and its reset read again as Home
   // comes into view.
   const [now, setNow] = useState(() => new Date());
   useFocusEffect(useCallback(() => setNow(new Date()), []));
   const day = utcDay(now);
   const dailyStanding = todaysStanding(dailyStandingStore.use(), userId, now);
-  const today = {
-    conditions: dailyConditions(day),
-    status: todayStatus({
-      place: dailyStanding ? { position: dailyStanding.me.position, total: dailyStanding.total } : null,
-      bestG: dailyBest(landingHistory, day)?.rankingG ?? null,
-    }),
-    reset: resetText(msToNextDay(now)),
-    onFly: () => router.push({ pathname: "/flightgame/play", params: { mode: "daily" } }),
-  };
+  const daily = (
+    <DailyCard
+      conditions={dailyConditions(day)}
+      status={todayStatus({
+        place: dailyStanding ? { position: dailyStanding.me.position, total: dailyStanding.total } : null,
+        bestG: dailyBest(landingHistory, day)?.rankingG ?? null,
+      })}
+      reset={resetText(msToNextDay(now))}
+      onFly={() => router.push({ pathname: "/flightgame/play", params: { mode: "daily" } })}
+    />
+  );
   const debriefs = failureHistoryStore.use() ?? [];
   const interviews = interviewStore.use() ?? [];
   const [saved, setSaved] = useState<SetupChoices | null>(null);
@@ -135,7 +140,7 @@ export default function HomeTab() {
   const layout = homeLayout(Platform.OS, window.width, window.height, ipad === "1");
   const two = layout.columns === 2;
   const challenge = (
-    <ChallengeCard figures={figures} onFly={flyChallenge} onRanking={() => router.push("/ranking")} fill={two} today={today} />
+    <ChallengeCard figures={figures} leaders={standing?.leaders ?? []} onFly={flyChallenge} onRanking={() => router.push("/ranking")} fill={two} />
   );
   const nextLevel = progress.career.next;
   const career = (
@@ -232,11 +237,13 @@ export default function HomeTab() {
             {challenge}
             {career}
           </View>
+          {daily}
           {approach}
         </>
       ) : (
         <>
           {challenge}
+          {daily}
           {career}
           {approach}
         </>

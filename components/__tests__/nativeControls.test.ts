@@ -34,7 +34,6 @@ const CONTENT = [
   "app/interview/index.tsx",
   "app/systemsquiz.tsx",
   "components/flashcards/MemoryCardFaces.tsx",
-  "components/home/ChallengeCard.tsx",
   "components/home/ProgressLine.tsx",
   "components/interview/Composer.tsx", // a problem's own words, tapped away
   "components/tasksharing/PhaseListScreen.ios.tsx",
