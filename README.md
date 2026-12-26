@@ -487,6 +487,7 @@ docs/plans/             the plan and its decision log
 - [Delta Airlines Airbus A350-900](https://sketchfab.com/3d-models/delta-airlines-airbus-a350-900-b108d460122f4113960e000fc6f2ad44) by [Dave Love SketchFab](https://sketchfab.com/Tyler_Dave), model by Outpiston, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Converted from USDZ, rescaled, separated the gear and reduced the gear texture for replay.
 - [A320 Part Cockpit](https://sketchfab.com/3d-models/a320-part-cockpit-a31a149df8f344ca9a688dbc07b9f4df) by CloudHub, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Rescaled, repainted and compressed; the stand, wiring and back faces removed, the engine panel set in place, and every opening fitted with its instrument, display or control for the 3D cockpit.
 
+- Scanned asphalt, concrete, grass and an evening sky from [Poly Haven](https://polyhaven.com), [CC0](https://creativecommons.org/publicdomain/zero/1.0/), in the iPhone's airport.
 - **[B612 Mono](https://github.com/polarsys/b612)**, an open cockpit display font, under the SIL Open Font License.
 - **Voices** generated with [ElevenLabs](https://elevenlabs.io). Full sound credits in [`assets/sound/CREDITS.md`](assets/sound/CREDITS.md).
 - **Command interview** powered by Claude (Anthropic).

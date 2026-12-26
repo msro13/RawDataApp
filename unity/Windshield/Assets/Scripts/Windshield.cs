@@ -13,7 +13,11 @@
 // towns and nature round it): Airport.cs filled in, the overcast's base in
 // lumps, the sky's reflection on glass, water and paint (Windshield/Lit's
 // _WsSkyTop and _WsSkyHorizon) following the weather; the nature scene's
-// clouds (Clouds.cs) and land (Landscape.cs).
+// clouds (Clouds.cs) and land (Landscape.cs). 26 Dec 2026 (the user: like the
+// screenshots of a worn airfield and a lit one at dusk): the ground from
+// scans, the terminal from Blender (scripts/scenery/airport), the airport's
+// lights by the sky's (_WsNight), the sunset's colours by where the sun is
+// (LowSun.hlsl).
 //
 // The app (components/flightgame/outside/unity) sends, to the GameObject
 // "Windshield":
@@ -73,6 +77,7 @@ public class Windshield : MonoBehaviour
     bool customSky;
     float[] weather;
     Color horizon, mid, zenith, cloudColour;
+    float lowSun; // 1 at the sun's setting, 0 with it up
     GameObject rainGlass;
     UniversalAdditionalCameraData cameraData;
     Material clearSky;
@@ -282,7 +287,9 @@ public class Windshield : MonoBehaviour
         Color horizon = solid ? RenderSettings.fogColor : SkyHorizon;
         if (customSky)
         {
-            RenderSettings.fogColor = inside ? cloudColour : this.horizon;
+            // At a low sun the land goes to the sky's dusk, not to the sunset.
+            var dusk = Color.Lerp(mid, this.horizon, 0.25f) * 0.75f;
+            RenderSettings.fogColor = inside ? cloudColour : Color.Lerp(this.horizon, dusk, lowSun);
             cam.clearFlags = inside ? CameraClearFlags.SolidColor : CameraClearFlags.Skybox;
             cam.backgroundColor = RenderSettings.fogColor;
             top = zenith;
@@ -306,11 +313,18 @@ public class Windshield : MonoBehaviour
         rainGlass.SetActive(rain > 0);
         cameraData.requiresColorTexture = rain > 0;
         Shader.SetGlobalFloat("_WsRain", rain);
+        // The airport's lights, by the sky's own light: none by day, some at
+        // dawn, all of them at dusk and by night.
+        Shader.SetGlobalFloat("_WsNight", customSky ? 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.45f, 1.1f, v[5])) : 0f);
+        // How low the sun is, for the sunset's colours all round (LowSun.hlsl).
+        bool dry = customSky && rain <= 0f && cloudBaseM <= 0f;
+        lowSun = dry ? 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(3f, 14f, v[8])) : 0f;
+        Shader.SetGlobalFloat("_WsLowSun", lowSun);
         RenderSettings.skybox = customSky ? Mat("WeatherSky") : clearSky;
         Shader.SetGlobalVector("_WsSkyMid", (Vector4)mid.linear);
         float ambient = customSky ? Mathf.Sqrt(v[5] / 1.6f) : 1;
-        RenderSettings.ambientSkyColor = new Color(0.62f, 0.68f, 0.78f) * ambient;
-        RenderSettings.ambientEquatorColor = new Color(0.55f, 0.58f, 0.6f) * ambient;
+        RenderSettings.ambientSkyColor = Color.Lerp(new Color(0.62f, 0.68f, 0.78f), new Color(0.66f, 0.8f, 1.12f), lowSun) * ambient;
+        RenderSettings.ambientEquatorColor = Color.Lerp(new Color(0.55f, 0.58f, 0.6f), new Color(0.6f, 0.64f, 0.8f), lowSun) * ambient;
         RenderSettings.ambientGroundColor = new Color(0.32f, 0.33f, 0.3f) * ambient;
         Shader.SetGlobalFloat("_WsCloudLight", ambient * ambient);
         var sun = RenderSettings.sun;
@@ -368,11 +382,6 @@ public class Windshield : MonoBehaviour
         var asphalt = new MeshBuilder();
         asphalt.Quad(new Vector3(-HalfWidth, 0.02f, -60f), new Vector3(HalfWidth, 0.02f, RunwayLength + 60f), 10f);
         MeshObject("Asphalt", asphalt.Build(), Mat("Asphalt"), runway);
-        // The tyres' rubber, dark down the middle of the touchdown zone.
-        var rubber = new MeshBuilder();
-        rubber.Quad(new Vector3(-12f, 0.03f, 120f), new Vector3(12f, 0.03f, 960f), 24f);
-        MeshObject("Rubber", rubber.Build(), Mat("Rubber"), runway);
-
         var m = new MeshBuilder();
         void Mark(float a0, float a1, float r0, float r1)
         {

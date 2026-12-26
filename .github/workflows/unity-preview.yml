@@ -1,0 +1,71 @@
+# Pictures of the game's Unity windshield without a Mac or an iPhone: Unity
+# draws WindshieldPreview's shots on Linux, on Mesa's software Vulkan, and the
+# PNGs are the run's artifact "unity-preview" (its log lists each view's
+# triangles). The colours are the phone's; its speed is not, nor Metal's own
+# quirks (build 55's ground, WindshieldBuild.Painted).
+#
+# Runs when this file changes on a claude/ branch, or by hand:
+#   shots: names from WindshieldPreview.Shots, comma separated (empty: all)
+#   times: day, dusk, night, rain, comma separated
+# Secrets: Unity's, as unity-windshield.yml.
+name: Unity preview
+
+on:
+  push:
+    branches: ["claude/**"]
+    paths: [.github/workflows/unity-preview.yml]
+  workflow_dispatch:
+    inputs:
+      shots:
+        description: Shots by name, comma separated (empty for all)
+        default: ""
+      times:
+        description: day, dusk, night, rain
+        default: day,dusk
+
+concurrency:
+  group: unity-preview-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  UNITY_IMAGE: unityci/editor:ubuntu-6000.3.30f1-ios-4
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+      - uses: actions/cache@v4
+        with:
+          path: unity/Windshield/Library
+          key: unity-preview-${{ env.UNITY_IMAGE }}-${{ hashFiles('unity/Windshield/**') }}
+          restore-keys: unity-preview-${{ env.UNITY_IMAGE }}-
+      - name: Draw the shots
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          WINDSHIELD_PREVIEW_SHOTS: ${{ inputs.shots }}
+          WINDSHIELD_PREVIEW_TIMES: ${{ inputs.times }}
+        run: |
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/project" -w /project \
+            -e UNITY_EMAIL -e UNITY_PASSWORD -e UNITY_LICENSE \
+            -e WINDSHIELD_PREVIEW_SHOTS -e WINDSHIELD_PREVIEW_TIMES \
+            -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" \
+            "$UNITY_IMAGE" bash unity/ci/export.sh preview | tee unity-preview.log
+          test "${PIPESTATUS[0]}" = 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: unity-preview
+          path: |
+            unity/builds/preview
+            unity-preview.log
+          retention-days: 14
