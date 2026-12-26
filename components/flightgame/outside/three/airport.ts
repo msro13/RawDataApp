@@ -88,7 +88,7 @@ function markings(): P[][] {
   for (const [a0, a1, r0, r1, kind] of RUNWAY_QUADS) {
     if (kind !== "marking") continue;
     q.push(rect(a0, a1, r0, r1));
-    const centreline = r1 - r0 < 1;
+    const centreline = r0 < 0 && r1 > 0; // the same dashes both ways
     if (!centreline) q.push(rect(RWY_LEN - a1, RWY_LEN - a0, -r1, -r0));
   }
   const s = 0.9 * WIDE;
@@ -313,7 +313,7 @@ export function buildAirport(courseRad: number, { generic = true, ends = ["09", 
       const v = (pos.getX(i) - a0) / (a1 - a0);
       uv.setXY(i, turned ? 1 - u : u, turned ? 1 - v : v);
     }
-    const mat = new MeshLambertMaterial({ map: designatorTexture(text), color: new Color(C.marking), alphaTest: 0.5 });
+    const mat = new MeshLambertMaterial({ map: designatorTexture(text), color: new Color(C.marking), alphaTest: 0.3 });
     return layer(g, mat, LAYER.marking);
   };
   // The number, then its letter beyond it (26L: "L" past the "26"; the game's 35 and 17 have none).
