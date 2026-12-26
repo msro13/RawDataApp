@@ -239,6 +239,10 @@ Shader "Windshield/Lit"
                     half3 r = reflect(-v, n);
                     half up = saturate(r.y);
                     half3 foot = HorizonToward(r, sun.direction, _WsSkyHorizon.rgb, _WsSkyMid.rgb, _WsSkyTop.rgb);
+                    #if defined(_WS_SURFACE)
+                        // Rough ground mirrors the whole dusk, not its brightest line.
+                        foot = lerp(foot, 1.4h * _WsSkyTop.rgb, 0.75h * _WsLowSun);
+                    #endif
                     half3 sky = lerp(foot, _WsSkyTop.rgb, saturate(pow(up, 0.6h) * 1.1h));
                     // Below the horizon: the ground's dim colour.
                     sky = lerp(sky, foot * 0.35h, saturate(-r.y * 6));

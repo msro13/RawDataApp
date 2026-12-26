@@ -471,7 +471,7 @@ public static class WindshieldBuild
         Look(Surface("Asphalt", scenery, new Color(0.35f, 0.34f, 0.325f), tarmac, 30f, new Vector4(7.5f, 400f, 0.10f, 0.25f), 4, 0f, true), 0.25f, 0.35f, 0.2f);
         Surface("Marking", scenery, new Color(0.84f, 0.84f, 0.81f), tarmac, 17f, Vector4.zero, 5, 0.75f);
         Surface("Paint", scenery, Color.white, tarmac, 17f, Vector4.zero, 6, 0.7f);
-        Look(Surface("Concrete", scenery, new Color(0.52f, 0.515f, 0.495f), Art("Concrete"), 11f, new Vector4(7.5f, 7.5f, 0.17f, 0.45f), 3), 0.2f, 0.35f, 0.18f);
+        Look(Surface("Concrete", scenery, new Color(0.535f, 0.525f, 0.495f), Art("Concrete"), 11f, new Vector4(7.5f, 7.5f, 0.17f, 0.45f), 3), 0.2f, 0.35f, 0.18f);
         var turf = Art("Grass");
         Surface("Rough", scenery, Color.white, turf, 15f, Vector4.zero, 1);
         Surface("Mown", scenery, Color.white, turf, 13f, new Vector4(10f, 100000f, 0.10f, 0f), 2);

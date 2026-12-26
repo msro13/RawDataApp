@@ -319,8 +319,8 @@ public class Windshield : MonoBehaviour
         RenderSettings.skybox = customSky ? Mat("WeatherSky") : clearSky;
         Shader.SetGlobalVector("_WsSkyMid", (Vector4)mid.linear);
         float ambient = customSky ? Mathf.Sqrt(v[5] / 1.6f) : 1;
-        RenderSettings.ambientSkyColor = new Color(0.62f, 0.68f, 0.78f) * ambient;
-        RenderSettings.ambientEquatorColor = new Color(0.55f, 0.58f, 0.6f) * ambient;
+        RenderSettings.ambientSkyColor = Color.Lerp(new Color(0.62f, 0.68f, 0.78f), new Color(0.66f, 0.8f, 1.12f), lowSun) * ambient;
+        RenderSettings.ambientEquatorColor = Color.Lerp(new Color(0.55f, 0.58f, 0.6f), new Color(0.6f, 0.64f, 0.8f), lowSun) * ambient;
         RenderSettings.ambientGroundColor = new Color(0.32f, 0.33f, 0.3f) * ambient;
         Shader.SetGlobalFloat("_WsCloudLight", ambient * ambient);
         var sun = RenderSettings.sun;
