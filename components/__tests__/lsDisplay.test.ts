@@ -1,7 +1,7 @@
 // The ILS as the PFD and the ND show it (components/flightgame/pfd/
 // lsDisplay.ts, sim/world/ils.ts's ilsReceiver): measured from the
 // localizer's and the glide path's antennas (the Maldives AIP's sites for
-// VRMM 36), with the aircraft's sensitivity, down to the ground (30 Nov and
+// VRMM 36, the game's 35), with the aircraft's sensitivity, down to the ground (30 Nov and
 // 1 Dec 2026, the user).
 //
 // Run with: npm run test:app

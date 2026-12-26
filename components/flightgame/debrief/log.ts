@@ -3,13 +3,14 @@
 // Approach tab (decided 18 Nov 2026, the design critique's finding 7: one
 // job per tab; Home's card flies the next approach, the tab keeps the
 // ones flown). Pure: the tests read and write it in Node.
-import type { SetupChoices } from "@/components/flightgame/setup/choices";
+import { WIND_RUNWAY, type SetupChoices } from "@/components/flightgame/setup/choices";
 import { conditionsOf, conditionsSuffix, customConditions, type Conditions } from "@/components/flightgame/setup/conditions";
 import { whereShort } from "@/components/flightgame/setup/describe";
 import { ceilingText, turbulenceText, windLabel } from "@/components/flightgame/setup/weather";
 import { CALLOUTS, debriefOf, isStable, type ApproachFacts, type Debrief } from "@/sim/game/approach";
 import type { ConfId } from "@/sim/aircraft/profile";
 import type { Capability } from "@/sim/autoflight/types";
+import { TURN_DEG, turnWind } from "@/sim/world/runways";
 import { parseWindText, windText, type Turbulence, type WindSetting } from "@/sim/world/wind";
 
 // The setup it was flown in: Setup's choices without the stick's
@@ -135,10 +136,11 @@ export function parseFacts(o: unknown): ApproachFacts | null {
   };
 }
 
-function parseSetup(o: unknown): LoggedSetup | null {
+function parseSetup(o: unknown, turnDeg: number): LoggedSetup | null {
   const s = o as Record<string, unknown> | null;
   if (!s || !num(s.dist) || !num(s.angle) || (s.side !== "L" && s.side !== "R") || !numOrNull(s.ceilingFt)) return null;
-  const wind = parseWindText(typeof s.wind === "string" ? s.wind : undefined);
+  const read = parseWindText(typeof s.wind === "string" ? s.wind : undefined);
+  const wind = read && turnWind(read, turnDeg);
   const turbulence = TURBULENCES.find((t) => t === s.turbulence);
   if (!wind || !turbulence) return null;
   const w: WindSetting = { fromDeg: wind.fromDeg, speedKt: wind.speedKt, ...(wind.gustKt !== undefined ? { gustKt: wind.gustKt } : {}) };
@@ -152,9 +154,10 @@ export function parseLog(text: string | null): LoggedApproach[] | null {
     const o = JSON.parse(text);
     if (!o || o.v !== VERSION || !Array.isArray(o.approaches)) return null;
     const out: LoggedApproach[] = [];
+    const turnDeg = o.rwy === WIND_RUNWAY ? 0 : TURN_DEG; // flown before runway 35 (choices.ts)
     for (const e of o.approaches) {
       if (!e || typeof e.id !== "string" || typeof e.at !== "string") continue;
-      const setup = parseSetup(e.setup);
+      const setup = parseSetup(e.setup, turnDeg);
       const facts = parseFacts(e.facts);
       if (setup && facts) out.push({ id: e.id, at: e.at, setup, facts });
     }
@@ -167,6 +170,7 @@ export function parseLog(text: string | null): LoggedApproach[] | null {
 export const serializeLog = (log: LoggedApproach[]) =>
   JSON.stringify({
     v: VERSION,
+    rwy: WIND_RUNWAY,
     approaches: log.slice(-MAX_APPROACHES).map((e) => ({ ...e, setup: { ...e.setup, wind: windText(e.setup.wind) } })),
   });
 

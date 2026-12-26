@@ -21,8 +21,8 @@ export function weeklyEvent(week: string) {
   const index = ((n % events.length) + events.length) % events.length;
   const [title, rule] = events[index];
   const wind: WindSetting = index === 0
-    ? { fromDeg: 270, speedKt: 18, gustKt: 25, turbulence: "LIGHT" }
-    : { fromDeg: 340, speedKt: 10 };
+    ? { fromDeg: 260, speedKt: 18, gustKt: 25, turbulence: "LIGHT" }
+    : { fromDeg: 330, speedKt: 10 };
   return { week, title, rule, index, wind, seed: (Math.imul(n + 1, 2654435761) >>> 0) || 1 };
 }
 

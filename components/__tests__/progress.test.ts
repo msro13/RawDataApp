@@ -153,7 +153,7 @@ describe("the landing games", () => {
     const xw = landingGameOf("career", "xw-15")!;
     assert.equal(xw.kind, "career");
     assert.equal(xw.ranks, false);
-    assert.deepEqual(xw.wind, { fromDeg: 90, speedKt: 15 });
+    assert.deepEqual(xw.wind, { fromDeg: 80, speedKt: 15 });
     const daily = landingGameOf("daily", undefined, new Date("2026-12-13T23:59:00Z"))!;
     assert.equal(daily.day, "2026-12-13");
     assert.equal(daily.ranks, true);

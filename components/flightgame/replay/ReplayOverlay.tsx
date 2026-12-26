@@ -20,7 +20,6 @@ import type { SharedLanding } from "@/components/community/sharedLanding";
 import { encodeInvite, type Invite } from "@/components/community/invite";
 import { gradient } from "@/components/ui/gradient";
 import { thresholdFt, type ReplayTrack } from "@/sim/game/replay";
-import { GAME_ILS } from "@/sim/world/runways";
 import BarCapsule from "../BarCapsule";
 import CloseButton from "../landing/CloseButton";
 import type { OutsideWeather } from "../outside/scene";
@@ -135,7 +134,7 @@ export default function ReplayOverlay({ archived, aircraft: savedAircraft, liver
   const shareReplay = async () => {
     if (!invite || !landing) return;
     setNotice("Preparing the link…");
-    setNotice(await shareInvite(invite, { replyTo, landing: await sendLanding(landing), watch: true, thresholdFt: thresholdFt(track, GAME_ILS) }));
+    setNotice(await shareInvite(invite, { replyTo, landing: await sendLanding(landing), watch: true, thresholdFt: thresholdFt(track) }));
   };
   const actions: Options["actions"] = [
     ...(!archived ? [{
@@ -165,7 +164,7 @@ export default function ReplayOverlay({ archived, aircraft: savedAircraft, liver
     ...(invite ? [{
       label: landing ? "Share replay" : "Invite a pilot",
       icon: landing ? "square.and.arrow.up" : "person.badge.plus",
-      run: () => { void (landing ? shareReplay() : shareInvite(invite, { replyTo, thresholdFt: thresholdFt(track, GAME_ILS) }).then(setNotice)); },
+      run: () => { void (landing ? shareReplay() : shareInvite(invite, { replyTo, thresholdFt: thresholdFt(track) }).then(setNotice)); },
     }] as const : []),
   ];
 

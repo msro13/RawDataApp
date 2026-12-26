@@ -43,6 +43,12 @@ describe("Your controls", () => {
     assert.equal(decodeInvite(encodeInvite(rainy).replace("morning", "bad"), now), null);
     assert.equal(decodeInvite(encodeInvite(test).replace(".65.L.", ".99.L."), now), null);
   });
+  it("opens a link sent from runway 36 in the same wind across runway 35", () => {
+    const sent = "1.2027-01-14.a.7.92.117.-314.382.5.0.R.090-15G25.LIGHT.none"; // build 96's
+    const opened = decodeInvite(sent, now)!;
+    assert.deepEqual(opened.approach!.wind, { fromDeg: 80, speedKt: 15, gustKt: 25, turbulence: "LIGHT" });
+    assert.equal(encodeInvite(opened), sent, "and older versions open one sent from here");
+  });
   it("rejects expired, corrupted and unsupported links", () => {
     const s = encodeInvite(round);
     for (const bad of [null, undefined, [s], "2" + s.slice(1), s + ".x", s.replace("2027-01-14", "2099-01-01"), s.replace("92.", "101."), s.replace(String(seed), "0"), s.replace("d2026-12-14", "d2026-13-14")]) {

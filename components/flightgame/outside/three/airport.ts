@@ -316,7 +316,7 @@ export function buildAirport(courseRad: number, { generic = true, ends = ["09", 
     const mat = new MeshLambertMaterial({ map: designatorTexture(text), color: new Color(C.marking), alphaTest: 0.5 });
     return layer(g, mat, LAYER.marking);
   };
-  // The number, then its letter beyond it (26L: "L" past the "26"; Malé's 36 and 18 have none).
+  // The number, then its letter beyond it (26L: "L" past the "26"; the game's 35 and 17 have none).
   const end = (name: string, turned: boolean) => {
     const number = name.slice(0, 2);
     const letter = name.slice(2);

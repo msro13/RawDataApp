@@ -11,6 +11,7 @@ import {
   type StickSensitivity,
 } from "@/components/flightgame/controls/sensitivity";
 import type { GameStart } from "@/sim/headless/scenarios";
+import { TURN_DEG, turnWind } from "@/sim/world/runways";
 import { parseWindText, windText, type Turbulence, type WindSetting } from "@/sim/world/wind";
 
 import { conditionsOf, customConditions, DAYLIGHT, type Conditions } from "./conditions";
@@ -58,6 +59,10 @@ export const DEFAULT_CHOICES: SetupChoices = {
 };
 
 const VERSION = 2;
+// Saved beside the wind since runway 35 (27 Dec 2026): without it the wind is
+// runway 36's, and is turned with the runway to blow across it as it did. The
+// link of a challenge (community/invite.ts) keeps 36's, for every version.
+export const WIND_RUNWAY = "35";
 
 const clampStep = (v: unknown, lo: number, hi: number, step: number, fallback: number) =>
   typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v / step) * step)) : fallback;
@@ -78,7 +83,8 @@ export function parseChoices(text: string | null): SetupChoices | null {
   try {
     const o = JSON.parse(text);
     if (!o || (o.v !== 1 && o.v !== VERSION)) return null;
-    const wind = parseWindText(typeof o.wind === "string" ? o.wind : undefined);
+    const read = parseWindText(typeof o.wind === "string" ? o.wind : undefined);
+    const wind = read && o.v === VERSION && o.rwy !== WIND_RUNWAY ? turnWind(read, TURN_DEG) : read;
     const ceilingFt =
       o.v === 1 ? ceilingOfPreset(parseVisibility(o.visibility)) : CEILINGS.includes(o.ceilingFt) ? (o.ceilingFt as number | null) : null;
     return {
@@ -86,7 +92,7 @@ export function parseChoices(text: string | null): SetupChoices | null {
       dist: clampStep(o.dist, DIST_MIN, DIST_MAX, 1, DEFAULT_CHOICES.dist),
       angle: clampStep(o.angle, 0, 90, ANGLE_STEP, DEFAULT_CHOICES.angle),
       side: o.side === "L" ? "L" : "R",
-      wind: wind ? clampWind({ fromDeg: wind.fromDeg, speedKt: wind.speedKt, gustKt: wind.gustKt }) : DEFAULT_CHOICES.wind,
+      wind: wind && wind.speedKt > 0 ? clampWind({ fromDeg: wind.fromDeg, speedKt: wind.speedKt, gustKt: wind.gustKt }) : DEFAULT_CHOICES.wind,
       turbulence: TURBULENCE.find((t) => t.value === o.turbulence)?.value ?? DEFAULT_CHOICES.turbulence,
       ceilingFt,
       sens: parseSensitivity(o.sens),
@@ -104,6 +110,7 @@ export function serializeChoices(c: SetupChoices): string {
     dist: c.dist,
     angle: c.angle,
     side: c.side,
+    rwy: WIND_RUNWAY,
     wind: windText(c.wind),
     turbulence: c.turbulence,
     ceilingFt: c.ceilingFt,

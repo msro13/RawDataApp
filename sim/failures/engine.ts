@@ -14,7 +14,7 @@ import { tasToCas } from "../world/atmosphere";
 import { microburstAir, microburstAhead } from "../world/microburst";
 import type { RunwayILS } from "../world/ils";
 import { groundElevAt, runwayFrame } from "../world/ils";
-import { GAME_ILS, MALE_36_LDA_M } from "../world/runways";
+import { GAME_ILS, MALE_35_LDA_M } from "../world/runways";
 import type { RaSectors, TrafficPlot } from "../world/traffic";
 import { STILL_AIR, type AirMotion } from "../world/wind";
 import { DRILLS, PRECAUTION_GATE_FT, rng, type PrecautionGate } from "./catalog";
@@ -753,7 +753,7 @@ function brakingFailureStep(run0: FailureRun, v: FailureView): FailureOut {
       onGround: s.onGround && run.onsetT !== null,
       distM: -f.along_m,
       crossM: f.cross_m,
-      runwayEndM: MALE_36_LDA_M,
+      runwayEndM: MALE_35_LDA_M,
       dt,
     });
   }

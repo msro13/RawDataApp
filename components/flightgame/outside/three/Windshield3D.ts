@@ -62,7 +62,7 @@ import {
 
 import { OUTSIDE as C } from "@/components/flightgame/theme";
 import { type RunwayILS } from "@/sim/world/ils";
-import { GAME_ILS, GAME_RUNWAY_ENDS } from "@/sim/world/runways";
+import { GAME_ILS, GAME_RUNWAY_ENDS, SCENERY_ILS } from "@/sim/world/runways";
 
 import { cloudOf, eyeHeightM, FT, H_FOV_DEG, papiLights, RWY_HALF, RWY_LEN, type OutsidePose, type OutsideWeather } from "../scene";
 import { skyFor } from "../sky";
@@ -76,7 +76,10 @@ import { cloudTexture, grassTexture, landTexture, stillGrassTexture } from "./te
 
 const D2R = Math.PI / 180;
 
-export function sunDirection({ az, el }: { az: number; el: number }) {
+// The sun stands where it does off the runway, whichever way that points
+// (sky.ts's azimuths are for the scenery's course).
+export function sunDirection({ az: sceneryAz, el }: { az: number; el: number }, ils: RunwayILS) {
+  const az = sceneryAz + (ils.runwayCourseRad - SCENERY_ILS.runwayCourseRad) / D2R;
   return new Vector3(Math.sin(az * D2R) * Math.cos(el * D2R), Math.sin(el * D2R), -Math.cos(az * D2R) * Math.cos(el * D2R));
 }
 const CLEAR_M = 10_000;
@@ -382,7 +385,7 @@ export class Windshield3D {
     this.uTop.value.set(light.top);
     this.uMidAt.value = overcast ? 0.09 : light.el < 10 ? 0.13 : 0.25;
     this.uSun.value = overcast || night ? 0 : 1;
-    this.uSunDir.value.copy(sunDirection(light));
+    this.uSunDir.value.copy(sunDirection(light, this.ils));
     this.uSunColour.value.set(light.sun);
     this.hemi.intensity = light.ambient;
     this.hemi.color.set(night ? "#a9c7ff" : wet ? "#c4d0e0" : "#dde6ee");

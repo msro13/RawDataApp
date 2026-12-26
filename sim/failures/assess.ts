@@ -12,7 +12,7 @@ import { ALIM_FT, EXCESS_FPM, TA_MANOEUVRE_FPM, type TcasRun } from "./tcas";
 import { RA_GREEN_TOP_FPM } from "../world/traffic";
 import { CALLOUT_TEXT, type FailureId } from "./types";
 import { LOW_GS_KT, MAX_BRK_PSI, MAX_BRK_TOLERANCE_PSI, type BrakeRun } from "./brakes";
-import { MALE_36_LDA_M } from "../world/runways";
+import { MALE_35_LDA_M } from "../world/runways";
 
 export type FailureReport = {
   failure: FailureId; // the drill whose items were asked for
@@ -466,7 +466,7 @@ function brakingReport(run: FailureRun, b: BrakeRun): FailureReport {
       : { label: "Tyres", value: "intact", verdict: "good", lost: 0, ref: "QRH p.65" }
   );
   if (b.stopT !== null && b.stopDistM !== null) {
-    const left = MALE_36_LDA_M - b.stopDistM;
+    const left = MALE_35_LDA_M - b.stopDistM;
     const rolled = b.tdDistM !== null ? b.stopDistM - b.tdDistM : b.stopDistM;
     items.push({
       label: "Stop",
