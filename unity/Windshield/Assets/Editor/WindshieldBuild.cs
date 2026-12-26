@@ -245,13 +245,20 @@ public static class WindshieldBuild
         return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
     }
 
+    const int Ground = 2000, Lamps = Ground + 10; // the render queue
+
     // A material of the ground's (_WS_SURFACE): its scan repeated every tile
     // m; slab: across, along, how much their tones differ, their joints' dark;
-    // layer: how many of the ground's layers lie over it.
+    // layer: its place in the ground's order. They lie a centimetre or two
+    // apart, too little for the depth to tell from afar: each is painted over
+    // the one before, all but the lowest land and what stands on it leaving
+    // the depth alone, and the lamps come after them (Lamp).
     static Material Surface(string name, Shader shader, Color color, Texture2D scan, float tile, Vector4 slab, int layer, float wear = 0f, bool pavement = false)
     {
         var m = Save(Mats, name, shader, color, scan);
-        m.SetFloat("_Layer", layer);
+        m.renderQueue = Ground + layer;
+        m.SetFloat("_Pull", -1f);
+        m.SetFloat("_ZWrite", 0f);
         m.EnableKeyword("_WS_SURFACE");
         m.SetFloat("_Tile", tile);
         m.SetVector("_Slab", slab);
@@ -259,6 +266,14 @@ public static class WindshieldBuild
         m.SetFloat("_Pavement", pavement ? 1f : 0f);
         EditorUtility.SetDirty(m);
         return m;
+    }
+
+    // A lamp's: drawn after the ground it is set in.
+    static void Lamp(string name, Shader unlit, Color color)
+    {
+        var m = Save(Mats, name, unlit, color);
+        m.renderQueue = Lamps;
+        EditorUtility.SetDirty(m);
     }
 
     // The terminal's meshes, as bake.py's write_mesh lays them out.
@@ -465,17 +480,17 @@ public static class WindshieldBuild
         grassMatte = Painted("GrassTerrain", 256, grassPaint, true);
         apron = Art("Pavement", false, 4096);
         TerminalMeshes();
-        Save(Mats, "Ground", scenery, Color.white, grass).SetFloat("_Layer", 6f);
+        Save(Mats, "Ground", scenery, Color.white, grass);
         // The airport's ground, from scans: the asphalt in lanes 7.5 m wide,
         // the apron in slabs, the paint worn, the grass.
         var tarmac = Art("Asphalt");
-        Look(Surface("Asphalt", scenery, new Color(0.35f, 0.34f, 0.325f), tarmac, 30f, new Vector4(7.5f, 400f, 0.10f, 0.25f), 2, 0f, true), 0.25f, 0.35f, 0.2f);
-        Surface("Marking", scenery, new Color(0.84f, 0.84f, 0.81f), tarmac, 17f, Vector4.zero, 1, 0.75f);
-        Surface("Paint", scenery, Color.white, tarmac, 17f, Vector4.zero, 0, 0.7f);
+        Look(Surface("Asphalt", scenery, new Color(0.35f, 0.34f, 0.325f), tarmac, 30f, new Vector4(7.5f, 400f, 0.10f, 0.25f), 4, 0f, true), 0.25f, 0.35f, 0.2f);
+        Surface("Marking", scenery, new Color(0.84f, 0.84f, 0.81f), tarmac, 17f, Vector4.zero, 5, 0.75f);
+        Surface("Paint", scenery, Color.white, tarmac, 17f, Vector4.zero, 6, 0.7f);
         Look(Surface("Concrete", scenery, new Color(0.535f, 0.525f, 0.495f), Art("Concrete"), 11f, new Vector4(7.5f, 7.5f, 0.17f, 0.45f), 3), 0.2f, 0.35f, 0.18f);
         var turf = Art("Grass");
-        Surface("Rough", scenery, Color.white, turf, 15f, Vector4.zero, 5);
-        Surface("Mown", scenery, Color.white, turf, 13f, new Vector4(10f, 100000f, 0.10f, 0f), 4);
+        Surface("Rough", scenery, Color.white, turf, 15f, Vector4.zero, 1);
+        Surface("Mown", scenery, Color.white, turf, 13f, new Vector4(10f, 100000f, 0.10f, 0f), 2);
         // The terminal.
         var bake = Art("TerminalBake");
         foreach (var part in new[] { "Wall", "Roof" })
@@ -487,13 +502,13 @@ public static class WindshieldBuild
         Look(Save(Mats, "TerminalGlass", scenery, Color.white, Art("Glass", true)), 0.9f, 0.9f, 0.8f).EnableKeyword("_WS_GLASS");
         // The lights brighter than white (about 3 in linear light, the bloom
         // taking what is over 1.1), the strobe brighter still.
-        Save(Mats, "LightWhite", unlit, Hdr(new Color(1f, 0.97f, 0.86f), Glow));
-        Save(Mats, "LightGreen", unlit, Hdr(new Color(0.3f, 1f, 0.45f), Glow));
-        Save(Mats, "LightRed", unlit, Hdr(new Color(1f, 0.18f, 0.12f), Glow));
-        Save(Mats, "PapiRed", unlit, Hdr(new Color(1f, 0.12f, 0.08f), Glow));
-        Save(Mats, "Strobe", unlit, Hdr(Color.white, 2.2f));
-        Save(Mats, "LightBlue", unlit, Hdr(new Color(0.2f, 0.45f, 1f), Glow));
-        Save(Mats, "PapiWhite", unlit, Hdr(Color.white, Glow));
+        Lamp("LightWhite", unlit, Hdr(new Color(1f, 0.97f, 0.86f), Glow));
+        Lamp("LightGreen", unlit, Hdr(new Color(0.3f, 1f, 0.45f), Glow));
+        Lamp("LightRed", unlit, Hdr(new Color(1f, 0.18f, 0.12f), Glow));
+        Lamp("PapiRed", unlit, Hdr(new Color(1f, 0.12f, 0.08f), Glow));
+        Lamp("Strobe", unlit, Hdr(Color.white, 2.2f));
+        Lamp("LightBlue", unlit, Hdr(new Color(0.2f, 0.45f, 1f), Glow));
+        Lamp("PapiWhite", unlit, Hdr(Color.white, Glow));
         // The airport's (Airport.cs): each takes its colours from the mesh.
         var concrete = Painted("Concrete", 256, (u, v) =>
         {

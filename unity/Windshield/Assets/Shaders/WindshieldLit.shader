@@ -35,10 +35,9 @@ Shader "Windshield/Lit"
         _Slab ("Slab across, along, tone, joint", Vector) = (0, 0, 0, 0)
         _Wear ("Paint worn off", Range(0, 1)) = 0
         _Windows ("Windows lit at night", Range(0, 1)) = 0
-        // Flat things lying on one another a centimetre apart (the grass, the
-        // pavement, its paint): each pushed back by the layers over it, so none
-        // shows through, and the lamps set in the runway stand clear of it.
-        _Layer ("Layers lying over it", Float) = 0
+        // The ground's layers: painted in their order (Surface, WindshieldBuild.cs).
+        _Pull ("Nearer than it is, for the depth", Float) = 0
+        _ZWrite ("Writes the depth", Float) = 1
     }
     SubShader
     {
@@ -57,7 +56,8 @@ Shader "Windshield/Lit"
             float4 _Slab;
             half _Wear;
             half _Windows;
-            float _Layer;
+            float _Pull;
+            float _ZWrite;
         CBUFFER_END
         TEXTURE2D(_BaseMap);
         SAMPLER(sampler_BaseMap);
@@ -81,7 +81,8 @@ Shader "Windshield/Lit"
             Name "ForwardLit"
             Tags { "LightMode" = "UniversalForward" }
             Cull Back
-            Offset [_Layer], [_Layer]
+            Offset [_Pull], [_Pull]
+            ZWrite [_ZWrite]
             HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment Frag
@@ -312,8 +313,8 @@ Shader "Windshield/Lit"
         {
             Name "DepthOnly"
             Tags { "LightMode" = "DepthOnly" }
-            Offset [_Layer], [_Layer]
-            ZWrite On
+            Offset [_Pull], [_Pull]
+            ZWrite [_ZWrite]
             ColorMask R
             Cull Back
             HLSLPROGRAM
