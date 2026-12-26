@@ -6,7 +6,7 @@
 #
 # Runs when this file changes on a claude/ branch, or by hand:
 #   shots: names from WindshieldPreview.Shots, comma separated (empty: all)
-#   times: day, dusk or both, comma separated
+#   times: day, dusk, night, rain, comma separated
 # Secrets: Unity's, as unity-windshield.yml.
 name: Unity preview
 
@@ -20,7 +20,7 @@ on:
         description: Shots by name, comma separated (empty for all)
         default: ""
       times:
-        description: day, dusk or both
+        description: day, dusk, night, rain
         default: day,dusk
 
 concurrency:

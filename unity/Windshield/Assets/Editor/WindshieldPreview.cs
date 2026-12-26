@@ -6,10 +6,11 @@
 //         -executeMethod WindshieldPreview.Render -logFile -
 // (not -nographics: it draws). The pictures go to unity/builds/preview, or
 // WINDSHIELD_PREVIEW_OUT; WINDSHIELD_PREVIEW_SHOTS picks shots by name
-// (comma separated) and WINDSHIELD_PREVIEW_TIMES the light: day, dusk or both
-// (a dusk picture's name ends in -dusk). Every shot is in the game's frame: x east, y up, z north
+// (comma separated) and WINDSHIELD_PREVIEW_TIMES the light: day, dusk, night, rain
+// (a dusk picture's name ends in -dusk, and so on). Every shot is in the game's frame: x east, y up, z north
 // of the threshold, m; the view 800 points wide as a phone's landscape.
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using UnityEditor;
@@ -73,9 +74,14 @@ public static class WindshieldPreview
 
     const int ViewW = 800, Scale = 2;
 
-    // Dusk's sky and light on a clear evening, as the app sends them
-    // (weatherCsv in outside/unity/conditions.ts, SKY.dusk).
-    const string Dusk = "10000,-1,0,1,2,0.4,0.6,282,2,16288610,7821446,2109019,7821446,16748384,0,0";
+    // The weather each time of WINDSHIELD_PREVIEW_TIMES gives, as the app sends
+    // it (weatherCsv, outside/unity/conditions.ts); day is the shot's own.
+    static readonly Dictionary<string, string> Times = new Dictionary<string, string>
+    {
+        { "dusk", "10000,-1,0,1,2,0.4,0.6,282,2,16288610,7821446,2109019,7821446,16748384,0,0" },
+        { "night", "10000,-1,0,1,2,0.1,0.055,232,32,2569036,1055800,330779,1055800,10995711,0,0" },
+        { "rain", "6000,-1,0.68,0.68,1.36,1.68,0,160,38,7834787,5269121,5008016,5269121,16774370,0,0" }, // steady, by day
+    };
 
     public static void Render()
     {
@@ -135,7 +141,7 @@ public static class WindshieldPreview
                 }
                 // An optional app bridge message for a specific view, as sent
                 // by outside/unity/conditions.ts. Freeze the wiper mid-stroke.
-                ws.OnWeather(Environment.GetEnvironmentVariable("WINDSHIELD_PREVIEW_WEATHER") ?? (time == "dusk" ? Dusk : null) ?? Csv(s.visM, s.baseFt));
+                ws.OnWeather(Environment.GetEnvironmentVariable("WINDSHIELD_PREVIEW_WEATHER") ?? (Times.TryGetValue(time, out string sky) ? sky : null) ?? Csv(s.visM, s.baseFt));
                 // Sample the three routes in outside/taxi.ts at 22 s, mid-turn.
                 ws.OnPose(Csv(s.x, s.y, s.z, s.hdg, s.pitch, s.bank, 1.86f, 140f,
                     -183.22f, -19f, 140.71f, -293.26f, 1037.78f, 146.26f, -300f, 2101.33f, 180f));
