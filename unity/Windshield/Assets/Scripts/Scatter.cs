@@ -1,11 +1,10 @@
-// The nature scene's woods, bushes and rocks: the low-poly pack's models
-// (Low-Poly Simple Nature Pack, JustCreate) where the build found them, else
-// made-up low-poly ones (LowPoly.cs), set over the terrain round the airport
+// The nature scene's rocks and bushes: the low-poly pack's models (Low-Poly
+// Simple Nature Pack, JustCreate) where the build found them, else made-up
+// low-poly ones (LowPoly.cs), set over the valley's floor round the airport
 // with GPU instancing, in cells of 2 km so the camera's view leaves out the
-// cells behind it. Round A had about as many triangles as the Three.js view
-// draws (262,000 a frame, measured 30 Nov 2026); round B a third of them
-// (9 Dec 2026, the user: fewer trees), and no trees above the tree line or
-// on the mountains' steep sides.
+// cells behind it. Boulders the ice left, since 27 Dec 2026 (the user's
+// render); the woods it set beyond the fields before are gone with the land
+// they stood on, the fields' own being Landscape.cs's.
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -14,14 +13,11 @@ using UnityEngine.Rendering;
 public class Scatter : MonoBehaviour
 {
     public ScatterSet set;
-    public Terrain terrain;
 
     const float CellM = 2000f;
-    const float RadiusM = 14000f;
+    const float RadiusM = 16000f;
     const float DrawM = 16000f; // the fog has hidden them before this
     const int Chunk = 1023;
-    const float TreeLineM = 450f;
-    const float SteepDeg = 30f;
 
     class Batch
     {
@@ -61,7 +57,7 @@ public class Scatter : MonoBehaviour
                 var mat = kind.materials[Mathf.Min(s, kind.materials.Length - 1)];
                 parameters[k][s] = new RenderParams(mat)
                 {
-                    // Round C: the woods cast the sun's shadows near the eye.
+                    // Round C: they cast the sun's shadows near the eye.
                     shadowCastingMode = ShadowCastingMode.On,
                     receiveShadows = true,
                     layer = gameObject.layer,
@@ -77,10 +73,11 @@ public class Scatter : MonoBehaviour
         var rnd = new System.Random(36);
         var byCell = new Dictionary<Vector2Int, Cell>();
         float weights = 0f;
-        foreach (var k in set.kinds) weights += k.weight;
+        foreach (var k in set.kinds) if (!k.isTree) weights += k.weight;
         for (int k = 0; k < set.kinds.Length; k++)
         {
             var kind = set.kinds[k];
+            if (kind.isTree) continue;
             int count = Mathf.RoundToInt(set.targetTriangles * (kind.weight / weights) / kindTriangles[k]);
             float meshHeight = Mathf.Max(0.01f, kind.mesh.bounds.size.y);
             int placed = 0, tries = 0;
@@ -92,44 +89,19 @@ public class Scatter : MonoBehaviour
                 double rr = RadiusM * Math.Sqrt(rnd.NextDouble()) * (0.35 + 0.65 * rnd.NextDouble());
                 float x = (float)(Math.Sin(ang) * rr);
                 float z = 1500f + (float)(Math.Cos(ang) * rr);
-                if (Kept(x, z)) continue;
-                // None among the fields (Landscape.cs: its woodlots and
-                // forests are its own); beyond them, woods in patches, the
-                // rocks and bushes anywhere.
-                if (Landscape.Farmed(x, z) && Relief.Flat(x, z)) continue;
-                else if (kind.isTree && Mathf.PerlinNoise(x / 1400f + 17.3f, z / 1400f + 4.1f) < 0.48f) continue;
-                float y = terrain != null ? terrain.SampleHeight(new Vector3(x, 0f, z)) + terrain.transform.position.y : 0f;
-                if (kind.isTree && TooHigh(x, y, z)) continue;
+                // On the wild floor, in patches, clear of the fields.
+                if (Relief.Home(x, z) < 2000f || !Relief.Flat(x, z) || Mathf.PerlinNoise(x / 900f + 17.3f, z / 900f + 4.1f) < 0.55f) continue;
                 float h = Mathf.Lerp(kind.minHeight, kind.maxHeight, (float)rnd.NextDouble());
                 float s = h / meshHeight;
                 float yaw = (float)(rnd.NextDouble() * 360.0);
                 // The model's foot on the ground.
-                var pos = new Vector3(x, y - kind.mesh.bounds.min.y * s - 0.2f, z);
+                var pos = new Vector3(x, -kind.mesh.bounds.min.y * s - 0.4f, z);
                 var m = Matrix4x4.TRS(pos, Quaternion.Euler(0f, yaw, 0f), new Vector3(s, s, s));
                 Add(byCell, k, m, pos, h);
                 placed++;
             }
         }
         cells.AddRange(byCell.Values);
-    }
-
-    // Above the tree line, or too steep for woods.
-    bool TooHigh(float x, float y, float z)
-    {
-        if (terrain == null) return false;
-        var td = terrain.terrainData;
-        var o = terrain.transform.position;
-        float u = (x - o.x) / td.size.x, v = (z - o.z) / td.size.z;
-        if (u < 0f || u > 1f || v < 0f || v > 1f) return false;
-        return y - o.y > TreeLineM || td.GetSteepness(u, v) > SteepDeg;
-    }
-
-    // The airport, the approach under the final, and the towns, roads,
-    // water and industry round them (Landscape.cs) kept clear.
-    static bool Kept(float x, float z)
-    {
-        if (z < 0f && z > -12000f && Mathf.Abs(x) < 160f - z * 0.06f) return true;
-        return Landscape.Occupied(x, z, 12f);
     }
 
     void Add(Dictionary<Vector2Int, Cell> byCell, int kind, Matrix4x4 m, Vector3 pos, float h)

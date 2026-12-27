@@ -1,8 +1,8 @@
 // The game's windshield in Unity (the app's on iOS since 9 Dec 2026, the
 // user's choice: components/flightgame/outside/unity): the game's runway,
 // its lights and PAPI, the sky, fog and cloud base, the camera set as
-// three/camera.ts sets it; the nature scene (Nature.unity: the mountains,
-// Scatter.cs's woods, the storm and the cumulus) loaded beside it at the
+// three/camera.ts sets it; the nature scene (Nature.unity: the land and its
+// mountains, Scatter.cs's rocks and the clouds) loaded beside it at the
 // start. Round C (9 Dec 2026, the user: "an almost finished pro
 // looking sim"): the lights glow (HDR, bloom: WindshieldBuild's volume), the sun
 // casts shadows, the runway has its number, centreline and touchdown zone
@@ -296,10 +296,14 @@ public class Windshield : MonoBehaviour
             top = zenith;
             horizon = this.horizon;
         }
+        // The land's air and its clouds' shadows (Land.shader).
+        bool clear = cloudBaseM <= 0f && rain <= 0f;
+        Shader.SetGlobalVector(AirId, new Vector4(RenderSettings.fogDensity, visibilityM >= ClearM && !inside ? 1f : 0f, clear && visibilityM >= 5000f ? 1f - lowSun : 0f, 0f));
         Shader.SetGlobalVector(SkyTopId, (Vector4)top.linear);
         Shader.SetGlobalVector(SkyHorizonId, (Vector4)horizon.linear);
     }
 
+    static readonly int AirId = Shader.PropertyToID("_WsAir");
     static readonly int SkyTopId = Shader.PropertyToID("_WsSkyTop");
     static readonly int SkyHorizonId = Shader.PropertyToID("_WsSkyHorizon");
 
@@ -365,11 +369,12 @@ public class Windshield : MonoBehaviour
 
     GameObject MeshObject(string name, Mesh mesh, Material mat, Transform parent) => MeshObject(name, mesh, mat, parent, false);
 
-    // The plain land, 80 km across (the nature scene's terrain lies over it).
+    // Plain land, 80 km across, under the valley's and seen only past its
+    // ends (the nature scene's Land lies over it).
     void BuildGround()
     {
         var b = new MeshBuilder();
-        b.Quad(new Vector3(-40000f, -0.3f, -38500f), new Vector3(40000f, -0.3f, 41500f), 20f);
+        b.Quad(new Vector3(-40000f, -20f, -38500f), new Vector3(40000f, -20f, 41500f), 20f);
         MeshObject("Ground", b.Build(), Mat("Ground"), transform);
     }
 

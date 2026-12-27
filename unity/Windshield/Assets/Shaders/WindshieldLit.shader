@@ -93,6 +93,7 @@ Shader "Windshield/Lit"
             #pragma shader_feature_local _ _WS_SURFACE _WS_BAKED _WS_GLASS
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "LowSun.hlsl"
+            #include "Air.hlsl"
             half4 _WsSkyMid;
 
             struct Attributes
@@ -262,7 +263,9 @@ Shader "Windshield/Lit"
                     half3 reflection = _WsSkyHorizon.rgb * (0.6 * grazing) + half3(1.4, 1.2, 0.9) * glint;
                     colour = lerp(colour * (1 - 0.27 * _WsRain), reflection, _WsRain * (0.12 + 0.32 * pool));
                 }
-                colour = MixFog(colour, i.fog);
+                colour = _WsAir.y > 0.5
+                    ? ThroughAir(colour, v, distance(GetCameraPositionWS(), i.positionWS), sun.direction)
+                    : MixFog(colour, i.fog);
                 return half4(colour, 1);
             }
             ENDHLSL

@@ -1,12 +1,12 @@
 // The sky's clouds since round D (13 Dec 2026, the user: "better clouds"):
 // soft puffs (Windshield/Cloud), each a disc turned to the eye and shaded as
-// a ball of vapour, heaped into clouds with flat bases. The thunderstorm over
-// the airport of round B (the user's "black cloud above the airport": its
-// dark base 650 m up, about 5 km round, so the final passes under it; its
-// tower to about 9 km; its anvil drawn out to the east) and fair-weather
-// cumulus round it, 8 to 24 km out, their bases clear of the mountains. All
-// in one mesh, its puffs drawn from the farthest in, sorted again as the eye
-// moves. In metres from the threshold.
+// a ball of vapour, heaped into clouds with flat bases: fair-weather cumulus
+// 8 to 24 km out, their bases clear of the mountains, and since 27 Dec 2026
+// banks of low cloud about the mountains' shoulders, as in the user's render
+// (scripts/scenery/land). The thunderstorm that stood over the airport from 9
+// Dec 2026 went the same day (the user: "Take the storm away"). All in one
+// mesh, its puffs drawn from the farthest in, sorted again as the eye moves.
+// In metres from the threshold.
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -14,8 +14,6 @@ using UnityEngine;
 public class Clouds : MonoBehaviour
 {
     public Material material;
-
-    public const float StormBaseM = 650f;
 
     struct Puff
     {
@@ -39,8 +37,8 @@ public class Clouds : MonoBehaviour
     public void Prepare()
     {
         if (mesh != null) return;
-        Storm();
         Cumulus();
+        Banks();
         Build();
     }
 
@@ -58,42 +56,7 @@ public class Clouds : MonoBehaviour
 
     // ---- The clouds ----
 
-    // The storm round its foot over the runway's middle.
-    void Storm()
-    {
-        var rnd = new System.Random(7);
-        float R(float a, float b) => a + (b - a) * (float)rnd.NextDouble();
-        var foot = new Vector3(0f, 0f, 1500f);
-        const float top = 9800f;
-        var dark = new Color(0.36f, 0.38f, 0.44f, 1f);
-        var grey = new Color(0.62f, 0.64f, 0.7f, 1f);
-        var high = new Color(0.9f, 0.91f, 0.94f, 1f);
-        // The base: wide, low puffs, flat underneath, ragged at the rim.
-        for (int i = 0; i < 90; i++)
-        {
-            float ang = R(0f, Mathf.PI * 2f), rr = 4200f * Mathf.Sqrt(R(0f, 1f));
-            var c = foot + new Vector3(Mathf.Sin(ang) * rr, StormBaseM + R(150f, 650f), Mathf.Cos(ang) * rr);
-            Add(c, R(800f, 1300f), foot + Vector3.up * 3000f, StormBaseM - (rr > 3400f ? R(0f, 120f) : 0f), top, 60f, Color.Lerp(dark, grey, R(0f, 0.3f)), R(0.75f, 0.95f));
-        }
-        // The tower, narrowing up, its sides lumpy.
-        for (int i = 0; i < 110; i++)
-        {
-            float h = R(1100f, 8600f), t = (h - 1100f) / 7500f;
-            float ang = R(0f, Mathf.PI * 2f), rr = Mathf.Lerp(3200f, 1900f, t) * Mathf.Sqrt(R(0.2f, 1f));
-            var c = foot + new Vector3(Mathf.Sin(ang) * rr, h, Mathf.Cos(ang) * rr);
-            var tint = Color.Lerp(Color.Lerp(dark, grey, 0.5f), high, Mathf.Clamp01((h - 2500f) / 4500f));
-            Add(c, Mathf.Lerp(1500f, 1100f, t) * R(0.8f, 1.2f), foot + Vector3.up * h, StormBaseM, top, 60f, tint, R(0.8f, 1f));
-        }
-        // The anvil: flat, spread downwind (east) at the tropopause.
-        for (int i = 0; i < 70; i++)
-        {
-            float ang = R(0f, Mathf.PI * 2f), rr = Mathf.Sqrt(R(0f, 1f));
-            var c = foot + new Vector3(Mathf.Sin(ang) * rr * 9000f + 3000f, R(8900f, 10200f), Mathf.Cos(ang) * rr * 6000f);
-            Add(c, R(1400f, 2300f), foot + new Vector3(3000f, 9500f, 0f), 8600f, 1800f, 250f, high, R(0.55f, 0.85f));
-        }
-    }
-
-    // Fair-weather cumulus round the storm: flat bases, heaped tops.
+    // Fair-weather cumulus: flat bases, heaped tops.
     void Cumulus()
     {
         var rnd = new System.Random(19);
@@ -117,6 +80,27 @@ public class Clouds : MonoBehaviour
                 var c = at + new Vector3(R(-1f, 1f) * spread, baseY + depth * (0.18f + up * 0.7f), R(-0.7f, 0.7f) * spread);
                 Add(c, size * R(0.45f, 0.7f) * Mathf.Lerp(1f, 0.8f, up), middle, baseY, depth, Mathf.Max(30f, depth * 0.06f), Color.white, R(0.8f, 1f));
             }
+        }
+    }
+
+    // Low cloud lying against the mountains, in long thin banks, where the
+    // land stands well over it.
+    void Banks()
+    {
+        var rnd = new System.Random(41);
+        float R(float a, float b) => a + (b - a) * (float)rnd.NextDouble();
+        int made = 0;
+        for (int tries = 0; tries < 4000 && made < 26; tries++)
+        {
+            float x = R(-17000f, 17000f), z = R(-20000f, 20500f);
+            float ground = Relief.Height(x, z);
+            if (ground < 850f || ground > 1500f) continue;
+            made++;
+            float turn = R(0f, Mathf.PI), length = R(900f, 2200f), baseY = ground - R(50f, 250f);
+            var along = new Vector3(Mathf.Sin(turn), 0f, Mathf.Cos(turn));
+            var middle = new Vector3(x, baseY + 200f, z);
+            for (int p = 0; p < 7; p++)
+                Add(middle + along * (length * R(-1f, 1f)) + Vector3.up * R(-60f, 120f), R(320f, 620f), middle, baseY - 200f, 500f, 400f, Color.white, R(0.3f, 0.6f));
         }
     }
 
