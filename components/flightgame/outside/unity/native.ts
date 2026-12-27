@@ -31,16 +31,21 @@ export const NativeUnityView: ComponentType<NativeUnityViewProps> | null = unity
 
 // Every message goes to the scene's GameObject "Windshield" (Windshield.cs,
 // and Replay.cs the last three).
-export const toUnity = (method: "OnView" | "OnPose" | "OnWeather" | "OnReplay" | "OnFilm" | "OnClip", message: string) =>
+export const toUnity = (method: "OnView" | "OnPose" | "OnWeather" | "OnHead" | "OnReplay" | "OnFilm" | "OnClip", message: string) =>
   unity?.postMessage("Windshield", method, message);
 
-// What Unity says: "ready" as its scene starts (`replay` where its framework
-// can draw one), "replay" once one can be shown, "clip" with its film.
-export type UnityMessage = { event?: string; replay?: number; error?: string; path?: string };
+// What Unity says: "ready" as its scene starts (`replay` and `cockpit` where
+// its framework can draw them), "replay" once one can be shown, "clip" with
+// its film, "cockpit" once the view outside the 3D cockpit can.
+export type UnityMessage = { event?: string; replay?: number; cockpit?: number; error?: string; path?: string };
 
 let replays: boolean | null = null;
 // Whether this build's Unity draws the replay; null until it has started.
 export const replaysInUnity = () => replays;
+
+let cockpits: boolean | null = null;
+// Whether it draws what is outside the 3D cockpit; null until then too.
+export const cockpitsInUnity = () => (unity ? cockpits : false);
 
 export function readUnity(e: UnityMessageEvent): UnityMessage | null {
   let message: UnityMessage | null;
@@ -49,6 +54,9 @@ export function readUnity(e: UnityMessageEvent): UnityMessage | null {
   } catch {
     return null;
   }
-  if (message?.event === "ready") replays = !!message.replay;
+  if (message?.event === "ready") {
+    replays = !!message.replay;
+    cockpits = !!message.cockpit;
+  }
   return message;
 }

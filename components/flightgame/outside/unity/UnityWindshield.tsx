@@ -1,24 +1,20 @@
 // The windshield drawn by Unity (unity/Windshield, Windshield.cs: the
 // airport, the valley and its mountains), in place of the web view's
 // Three.js. Unity is told the view's size and where the nose points
-// (noseLine, as WindshieldCanvas) and the weather, and gets the pilots' eyes
-// and the attitude on every frame of the app's. Its view is a rectangle down to the glareshield's level edge: the
-// eased sides of the sill show the displays' black under them; without a
-// sill, down to its full height. Leaving it
-// pauses Unity, kept in memory; coming back starts it again.
+// (noseLine, as WindshieldCanvas), the weather and the flight (flight.ts).
+// Its view is a rectangle down to the glareshield's level edge: the eased
+// sides of the sill show the displays' black under them; without a sill,
+// down to its full height. Leaving it pauses Unity, kept in memory; coming
+// back starts it again.
 import React, { useEffect, useRef } from "react";
 import { View } from "react-native";
 
 import type { PfdLiveValue } from "@/components/flightgame/pfd/live";
-import { sceneryHeading, toScenery } from "@/sim/world/runways";
 
-import { unityTraffic } from "../taxi";
-import { poseOf } from "../livePose";
-import { weatherCsv } from "./conditions";
-import { eyeHeightM, noseLine, type OutsideWeather } from "../scene";
+import { noseLine, type OutsideWeather } from "../scene";
 import type { Sill } from "../sill";
+import { useUnityFlight } from "./flight";
 import { NativeUnityView, readUnity, toUnity, type UnityMessageEvent } from "./native";
-import { useUnityRunning } from "./running";
 
 type Props = {
   width: number;
@@ -32,21 +28,6 @@ type Props = {
 
 const f = (n: number, d: number) => n.toFixed(d);
 
-// Unity's frame: x east, y up, z north of the threshold, m, with its runway,
-// airport and land on the scenery's course (runways.ts), 36's.
-function poseCsv(live: PfdLiveValue): string {
-  const p = poseOf(live.get());
-  const { n: z, e: x } = toScenery(p.northM, p.eastM);
-  const fields = [f(x, 2), f(eyeHeightM(p), 2), f(z, 2), f(sceneryHeading(p.headingDeg), 3), f(p.pitchDeg, 3), f(p.bankDeg, 3),
-    f(p.simSeconds ?? 0, 3), f(p.iasKt ?? 140, 1)];
-  // Append local runway poses. Older frameworks read just the first eight fields.
-  for (const route of unityTraffic) {
-    const { a, r, heading } = route.at(p.taxiSeconds ?? 0);
-    fields.push(f(r, 2), f(a, 2), f(heading * 180 / Math.PI, 2));
-  }
-  return fields.join(",");
-}
-
 export default function UnityWindshield({ width, height, live, weather, topInset, sill, frameBottom }: Props) {
   const viewH = Math.max(1, Math.round(sill ? sill.y : height));
   // Without a sill (a phone's portrait since 13 Dec 2026) the view runs on
@@ -55,49 +36,17 @@ export default function UnityWindshield({ width, height, live, weather, topInset
   // height under it).
   const nose = noseLine(width, topInset, sill ? viewH : (frameBottom ?? viewH));
   const view = `${f(width, 1)},${f(viewH, 1)},${f(nose, 1)},${f(frameBottom ?? viewH, 1)}`;
-  const sky = weatherCsv(weather);
-
-  // What Unity was last told, sent again when it says it is ready (what
-  // comes before it starts is dropped).
-  const told = useRef({ view, sky });
+  const told = useRef(view);
   useEffect(() => {
-    told.current = { view, sky };
-  });
-  const sendAll = () => {
-    toUnity("OnView", told.current.view);
-    toUnity("OnWeather", told.current.sky);
-  };
-
-  useEffect(() => toUnity("OnView", view), [view]);
-  useEffect(() => toUnity("OnWeather", sky), [sky]);
-
-  // Back in the game, Unity runs again (running.ts) and is told all.
-  useUnityRunning();
-  useEffect(() => {
-    sendAll(); // it reads the ref: once on mount
-  }, []);
-
-  // The pose on every frame it changes, and again after a restart (ready),
-  // even if still.
-  const lastPose = useRef("");
-  useEffect(() => {
-    let raf = 0;
-    const frame = () => {
-      raf = requestAnimationFrame(frame);
-      const csv = poseCsv(live);
-      if (csv === lastPose.current) return;
-      lastPose.current = csv;
-      toUnity("OnPose", csv);
-    };
-    raf = requestAnimationFrame(frame);
-    return () => cancelAnimationFrame(raf);
-  }, [live]);
+    told.current = view;
+    toUnity("OnView", view);
+  }, [view]);
+  const tellFlight = useUnityFlight(live, weather);
 
   const onUnityMessage = (e: UnityMessageEvent) => {
-    if (readUnity(e)?.event === "ready") {
-      lastPose.current = "";
-      sendAll();
-    }
+    if (readUnity(e)?.event !== "ready") return;
+    toUnity("OnView", told.current);
+    tellFlight();
   };
   if (!NativeUnityView) return null;
   return (
