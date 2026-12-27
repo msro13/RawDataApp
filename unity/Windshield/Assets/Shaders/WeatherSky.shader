@@ -7,6 +7,7 @@ Shader "Windshield/WeatherSky"
     Properties
     {
         [NoScaleOffset] _CloudMap ("Clouds", 2D) = "grey" {}
+        [NoScaleOffset] _VeilMap ("High cloud (blue)", 2D) = "black" {}
     }
     SubShader
     {
@@ -21,10 +22,13 @@ Shader "Windshield/WeatherSky"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "LowSun.hlsl"
+            #include "Air.hlsl"
             half4 _WsSkyHorizon, _WsSkyMid, _WsSkyTop;
             float _WsRain;
             TEXTURE2D(_CloudMap);
             SAMPLER(sampler_CloudMap);
+            TEXTURE2D(_VeilMap);
+            SAMPLER(sampler_VeilMap);
             #define CLOUD_SUN 0.604 // where the picture's sun is, across
             struct Varyings { float4 pos : SV_POSITION; float3 dir : TEXCOORD0; };
             Varyings Vert(float4 p : POSITION)
@@ -54,6 +58,14 @@ Shader "Windshield/WeatherSky"
                     float2 uv = float2(CLOUD_SUN + turn / 6.2831853, asin(saturate(d.y)) / 1.5707963);
                     float c = SAMPLE_TEXTURE2D_LOD(_CloudMap, sampler_CloudMap, uv, 0).r;
                     sky *= exp2((c - 0.5) * 4.6 * smoothstep(0.004, 0.03, d.y));
+                    // By day a bright veil of high cloud, torn open here and
+                    // there, thicker toward the sun and down to the horizon.
+                    float2 over = d.xz / (max(d.y, 0) + 0.12);
+                    float drift = _Time.y * 0.0004;
+                    half veil = SAMPLE_TEXTURE2D_LOD(_VeilMap, sampler_VeilMap, over * 0.11 + drift, 0).b * 0.68h
+                        + SAMPLE_TEXTURE2D_LOD(_VeilMap, sampler_VeilMap, over.yx * 0.31 - drift, 0).b * 0.32h;
+                    veil = smoothstep(0.43, 0.62, veil + 0.1 * toward - 0.03) * (1 - 0.6 * smoothstep(0.1, 0.75, d.y));
+                    sky = lerp(sky, VeilLight(-d, sun.direction, sun.color), veil * 0.8h * smoothstep(-0.01, 0.05, d.y) * _WsAir.z);
                 }
                 sky += sun.color * (0.08 * pow(s, 8) + 0.32 * pow(s, 60) + 5 * pow(s, 1200));
                 return half4(sky, 1);

@@ -1,66 +1,44 @@
 // The land's height round the airport, m, at x east and z north of the
-// threshold: the mountains of round B (9 Dec 2026, the user: more high
-// terrain round the airport), laid out as outside/three/surroundings.ts's
-// hillHeight. The build's terrain is made from it (WindshieldBuild.Nature),
-// and the landscape (Landscape.cs) keeps its fields, towns and roads where it
-// is flat: the basin round the airport, flat to 12 km since the scenery's
-// round D (13 Dec 2026), where the gentle roll of before had been from 4 km,
-// and to 30 km along the final, so its fields reach the horizon.
+// threshold: the valley and mountains scripts/scenery/land bakes (27 Dec 2026,
+// the user: the scenery "further away from the airport to look like the
+// render", an Icelandic valley), clear of every way onto the final that
+// Setup offers and low under a go-around (relief.py's ceiling, checked by
+// components/__tests__/unityLand.test.ts). The meshes the camera sees are
+// WindshieldBuild.Nature's; this is for what stands on them.
 using UnityEngine;
 
 public static class Relief
 {
-    public const float MountainM = 1900f;
-    const float AheadM = 520f;
-    // The terrain's own level (its object stands 0.1 m under the runway).
-    public const float GroundY = -0.1f;
+    // LandHeight.bytes: N x N samples, dm, from the south-west corner.
+    const int N = 513;
+    public const float X0 = -25600f, Z0 = -30000f, Size = 51200f;
 
-    static float Smooth(float e0, float e1, float x)
+    static byte[] samples;
+
+    static float At(int i, int j)
     {
-        float t = Mathf.Clamp01((x - e0) / (e1 - e0));
-        return t * t * (3f - 2f * t);
+        int k = 2 * (Mathf.Clamp(j, 0, N - 1) * N + Mathf.Clamp(i, 0, N - 1));
+        return 0.1f * (samples[k] | (samples[k + 1] << 8));
     }
 
-    // From 5 km abeam and 11 km ahead and behind the runway's middle; none
-    // within 18° of the final's course (the game starts at most 15 NM out,
-    // 3 NM to its side), fully there from 50°; at most 520 m straight ahead,
-    // where a go-around climbs to 3,000 ft; gone by the terrain's edges.
     public static float Height(float x, float z)
     {
-        float a = z - 1500f;
-        float d = Mathf.Sqrt(a * a + x * x);
-        float theta = Mathf.Atan2(x, a); // 0 ahead, ±π back down the approach
-        float across = Mathf.Abs(Mathf.Sin(theta));
-        float inner = 11000f - 6000f * across * across;
-        float edge = Mathf.Max(Mathf.Abs(x), Mathf.Abs(a));
-        float envelope = Smooth(inner, inner + 4000f, d) * (1f - Smooth(14500f, 19500f, edge));
-        float offApproach = Smooth(18f * Mathf.Deg2Rad, 50f * Mathf.Deg2Rad, Mathf.PI - Mathf.Abs(theta));
-        float offAhead = Mathf.Lerp(AheadM / MountainM, 1f, Smooth(10f * Mathf.Deg2Rad, 40f * Mathf.Deg2Rad, Mathf.Abs(theta)));
-        float hills = 0f;
-        if (envelope * offApproach * offAhead > 0f)
-        {
-            // Ridged noise: sharp crests over broad valleys.
-            float n = 0f, amp = 1f, sum = 0f, f = 1f / 9000f;
-            for (int o = 0; o < 5; o++)
-            {
-                float p = 1f - Mathf.Abs(2f * Mathf.PerlinNoise(x * f + 31.7f + o * 7.1f, z * f + 12.9f + o * 3.3f) - 1f);
-                n += p * p * amp;
-                sum += amp;
-                amp *= 0.5f;
-                f *= 2.1f;
-            }
-            n /= sum;
-            hills = MountainM * envelope * offApproach * offAhead * Mathf.Pow(Smooth(0.22f, 0.8f, n), 1.2f);
-        }
-        // A gentle roll beyond the basin; down the final, the plain's
-        // farmland flat on to 30 km, as far as the game starts (15 NM).
-        float alongFinal = a < 0f ? 1f - Smooth(5000f, 8000f, Mathf.Abs(x)) : 0f;
-        float rollFrom = Mathf.Lerp(12000f, 30000f, alongFinal);
-        float roll = Smooth(rollFrom, rollFrom + 4000f, d) * 18f * Mathf.PerlinNoise(x / 1800f + 5.5f, z / 1800f + 9.1f);
-        return hills + roll;
+        samples ??= Resources.Load<TextAsset>("LandHeight").bytes;
+        float u = (x - X0) / Size * (N - 1), v = (z - Z0) / Size * (N - 1);
+        int i = Mathf.FloorToInt(u), j = Mathf.FloorToInt(v);
+        return Mathf.Lerp(Mathf.Lerp(At(i, j), At(i + 1, j), u - i), Mathf.Lerp(At(i, j + 1), At(i + 1, j + 1), u - i), v - j);
     }
 
-    // Flat enough at (x, z) for a field, a house or a road laid at the
-    // ground's level.
+    // The valley's floor at (x, z): flat enough for a field, a house or a road
+    // laid at the ground's level.
     public static bool Flat(float x, float z) => Height(x, z) < 0.05f;
+
+    // How far outside the airport's own country, m: its fields, its towns and
+    // its roads. relief.py's home, and Land.shader's, are the same.
+    public static float Home(float x, float z)
+    {
+        float across = Mathf.Max(Mathf.Abs(x + 150f) - 1700f, 0f);
+        float along = Mathf.Max(-2900f - z, z - 5200f, 0f);
+        return Mathf.Sqrt(across * across + along * along);
+    }
 }

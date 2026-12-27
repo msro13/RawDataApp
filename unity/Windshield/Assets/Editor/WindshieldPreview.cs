@@ -40,6 +40,11 @@ public static class WindshieldPreview
     static readonly Shot[] Shots =
     {
         new Shot("final-8nm", 0f, OnPath(14800f), -14800f, 0f, 2.5f),
+        // The valley (scripts/scenery/land, 27 Dec 2026).
+        new Shot("valley-12nm", 0f, 914f, -22000f, 0f, 2.5f),
+        new Shot("valley-river", -1500f, 900f, -12500f, 15f, -4f) { viewH = 450 },
+        new Shot("valley-west", 1200f, 600f, -9800f, 300f, 0f) { viewH = 450 },
+        new Shot("valley-ahead", 0f, 420f, 1500f, 12f, 1f) { viewH = 450 },
         new Shot("final-4nm", 0f, OnPath(7400f), -7400f, 0f, 2.5f),
         new Shot("final-2nm", 0f, OnPath(3700f), -3700f, 0f, 2.5f),
         new Shot("final-500ft", 0f, OnPath(2600f), -2600f, 0f, 2.5f),
@@ -78,6 +83,7 @@ public static class WindshieldPreview
     // it (weatherCsv, outside/unity/conditions.ts); day is the shot's own.
     static readonly Dictionary<string, string> Times = new Dictionary<string, string>
     {
+        { "morning", "10000,-1,0,1,2,1.38,2.3,92,19,16769205,9024988,4356531,9024988,16767917,0,0" },
         { "dusk", "10000,-1,0,1,2,0.4,0.6,282,2,16288610,7821446,2109019,7821446,16748384,0,0" },
         { "night", "10000,-1,0,1,2,0.1,0.055,232,32,2569036,1055800,330779,1055800,10995711,0,0" },
         { "rain", "6000,-1,0.68,0.68,1.36,1.68,0,160,38,7834787,5269121,5008016,5269121,16774370,0,0" }, // steady, by day

@@ -1,13 +1,14 @@
-// The land round the airport since the scenery's round D (13 Dec 2026, the
-// user: "some urban and natural features around the runway area"): farmland
-// in fields of every crop, with hedges and woodlots, a lake and a river,
-// towns, a city on the horizon, an industrial park and the roads between
-// them, laid out as the web view's (outside/three/surroundings.ts: its towns,
-// its city, its motorway and roads), a in its terms is z here, r is x. On the
-// basin's flat ground only (Relief.Flat); the approach lights' ground kept
-// clear (UnderApproach), fields under the rest of the final. Built in pieces
-// 4 km square, each a mesh a material, so the camera leaves out what it does
-// not see.
+// The airport's own country since the scenery's round D (13 Dec 2026, the
+// user: "some urban and natural features around the runway area"): fields of
+// every crop, with hedges and woodlots, towns, an industrial park and the
+// roads between them, laid out as the web view's (outside/three/
+// surroundings.ts), a in its terms is z here, r is x. Since 27 Dec 2026 only
+// round the airport (Relief.Home): the land beyond is the wild valley of the
+// user's render (scripts/scenery/land), which took the place of the fields
+// under the rest of the final, the lake, the river, the far towns and the
+// city. On flat ground only (Relief.Flat); the approach lights' ground kept
+// clear (UnderApproach). Built in pieces 4 km square, each a mesh a material,
+// so the camera leaves out what it does not see.
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -19,64 +20,40 @@ public static partial class Landscape
     struct Town { public float z, x, radius, turn; public int seed; }
 
     // The towns, where the windshield sees them on final: two before the
-    // runway, three round its far end, two far out.
+    // runway, two round its far end.
     static readonly Town[] Towns =
     {
         new Town { z = -2400f, x = -2100f, radius = 600f, turn = 0.35f, seed = 1 },
         new Town { z = -1500f, x = 1500f, radius = 450f, turn = -0.2f, seed = 2 },
-        new Town { z = 3000f, x = 2600f, radius = 550f, turn = 0.15f, seed = 3 },
-        new Town { z = 6400f, x = -2900f, radius = 650f, turn = 0.55f, seed = 4 },
-        new Town { z = 5200f, x = 2200f, radius = 650f, turn = -0.35f, seed = 5 },
-        new Town { z = -9300f, x = -2600f, radius = 450f, turn = 0.8f, seed = 6 },
-        new Town { z = -6800f, x = 2400f, radius = 500f, turn = 0.1f, seed = 7 },
-        new Town { z = -14500f, x = 3200f, radius = 550f, turn = -0.4f, seed = 8 },
-        new Town { z = -18500f, x = -2900f, radius = 600f, turn = 0.25f, seed = 9 },
+        new Town { z = 3000f, x = 2300f, radius = 550f, turn = 0.15f, seed = 3 },
+        new Town { z = 5000f, x = 1500f, radius = 600f, turn = -0.35f, seed = 5 },
     };
 
-    // The city ahead and left on final: towers on the horizon, off the
-    // go-around's climb.
-    static readonly Vector3 City = new Vector3(-3300f, 0f, 9200f);
-    const float CityRadius = 700f;
     // The industrial park, west of the airport's landside.
     static readonly Rect Industry = new Rect(-1240f, 1750f, 380f, 1200f);
     // The airport's own ground (Airport.cs): no fields, woods or houses.
     static readonly Rect AirportLand = new Rect(-860f, -520f, 1450f, 4100f);
 
-    // The motorway along the airport's landside, and the roads to the towns,
-    // the city, the terminal and the industrial park: (x, z) points, width m.
+    // The motorway along the airport's landside, on up the valley as a plain
+    // road and away into two side valleys (relief.py's ROAD keeps the water
+    // off it), and the roads to the towns, the terminal and the industrial
+    // park: (x, z) points, width m.
     static readonly Vector2[] Motorway =
     {
-        new Vector2(-1800f, -24000f), new Vector2(-1500f, -14000f), new Vector2(-1350f, -6000f),
-        new Vector2(-1300f, 0f), new Vector2(-1300f, 6000f), new Vector2(-1650f, 11000f), new Vector2(-2400f, 16000f),
+        new Vector2(-9800f, -5700f), new Vector2(-8000f, -5200f), new Vector2(-5200f, -6300f), new Vector2(-2900f, -6300f), new Vector2(-1500f, -4600f),
+        new Vector2(-1300f, 0f), new Vector2(-1300f, 6000f), new Vector2(-2000f, 9300f), new Vector2(-4200f, 12300f), new Vector2(-6800f, 15000f), new Vector2(-7600f, 21500f),
     };
 
     static readonly (Vector2[] pts, float width)[] Roads =
     {
-        (new[] { new Vector2(-1552f, 9600f), new Vector2(-2600f, 9300f) }, 12f),
-        (new[] { new Vector2(-1324f, 6400f), new Vector2(-2250f, 6400f) }, 10f),
-        (new[] { new Vector2(-1319f, -2400f), new Vector2(-1500f, -2400f) }, 10f),
-        (new[] { new Vector2(-1542f, -9300f), new Vector2(-2150f, -9300f) }, 10f),
+        (new[] { new Vector2(-1370f, -2400f), new Vector2(-1500f, -2400f) }, 10f),
         (new[] { new Vector2(-1300f, 1500f), new Vector2(-860f, 1500f) }, 16f),
         (new[] { new Vector2(420f, 300f), new Vector2(900f, -300f), new Vector2(1500f, -1050f) }, 9f),
-        (new[] { new Vector2(-1322f, -3600f), new Vector2(1300f, -3800f), new Vector2(2300f, -6300f) }, 10f),
-        (new[] { new Vector2(1300f, -3800f), new Vector2(1500f, -1950f) }, 10f),
-        (new[] { new Vector2(1500f, -1050f), new Vector2(2550f, 2450f) }, 10f),
-        (new[] { new Vector2(2600f, 3550f), new Vector2(2250f, 4560f) }, 10f),
-        (new[] { new Vector2(2600f, 2450f), new Vector2(3300f, -1000f), new Vector2(3400f, -14000f), new Vector2(3200f, -14000f) }, 9f),
-        (new[] { new Vector2(-1500f, -18500f), new Vector2(-2350f, -18500f) }, 9f),
-        (new[] { new Vector2(-2600f, -9300f), new Vector2(-2900f, -18000f) }, 8f),
+        (new[] { new Vector2(-1322f, -3600f), new Vector2(1300f, -3800f), new Vector2(1500f, -1950f) }, 10f),
+        (new[] { new Vector2(1500f, -1050f), new Vector2(2250f, 2450f) }, 10f),
+        (new[] { new Vector2(2300f, 3550f), new Vector2(1600f, 4420f) }, 10f),
+        (new[] { new Vector2(900f, 5000f), new Vector2(-1300f, 5200f) }, 10f),
     };
-
-    // The lake left of the final, 3 NM out, and the river through it.
-    static readonly Vector3 Lake = new Vector3(-2700f, 0f, -5400f);
-    const float LakeRadius = 650f;
-    static readonly Vector2[] River =
-    {
-        new Vector2(9800f, -2600f), new Vector2(7200f, -4300f), new Vector2(4600f, -6200f), new Vector2(2700f, -7900f),
-        new Vector2(800f, -8400f), new Vector2(-900f, -7700f), new Vector2(-2000f, -6300f), new Vector2(-2700f, -5400f),
-        new Vector2(-3400f, -4300f), new Vector2(-5200f, -3600f), new Vector2(-7400f, -4300f), new Vector2(-10500f, -3800f),
-    };
-    const float RiverWidth = 45f;
 
     // ---- What a place is ----
 
@@ -94,20 +71,6 @@ public static partial class Landscape
         return best;
     }
 
-    static float LakeEdge(float ang)
-    {
-        // A lumpy oval, longer north to south.
-        return LakeRadius * (1f + 0.22f * Mathf.Sin(3f * ang + 1.3f) + 0.12f * Mathf.Sin(5f * ang + 0.4f)) * (1f + 0.35f * Mathf.Abs(Mathf.Cos(ang)));
-    }
-
-    public static bool InWater(float x, float z, float margin = 0f)
-    {
-        var p = new Vector2(x, z);
-        if (ToLine(p, River) < RiverWidth / 2f + margin) return true;
-        float dx = x - Lake.x, dz = z - Lake.z;
-        return Mathf.Sqrt(dx * dx + dz * dz) < LakeEdge(Mathf.Atan2(dz, dx)) + margin;
-    }
-
     static bool OnRoad(float x, float z, float margin)
     {
         var p = new Vector2(x, z);
@@ -120,7 +83,7 @@ public static partial class Landscape
     {
         foreach (var t in Towns)
             if (new Vector2(x - t.x, z - t.z).magnitude < t.radius + margin) return true;
-        return new Vector2(x - City.x, z - City.z).magnitude < CityRadius + 60f + margin;
+        return false;
     }
 
     // The approach lights' ground: 1.1 km out from the threshold, 200 m
@@ -135,17 +98,11 @@ public static partial class Landscape
         if (UnderApproach(x, z)) return true;
         // The countryside under short final (Countryside.cs) has its own.
         if (InCountryside(x, z)) return true;
-        return InTown(x, z, margin) || InWater(x, z, margin + 8f) || OnRoad(x, z, margin + 6f);
+        return InTown(x, z, margin) || OnRoad(x, z, margin + 6f);
     }
 
-    // The farmland's extent: the basin round the airport, and the land under
-    // the approach as far as the game starts (15 NM).
-    static bool Farmland(float x, float z)
-    {
-        float dz = z - 1500f;
-        if (x * x + dz * dz < 11500f * 11500f) return true;
-        return z < 0f && z > -28000f && Mathf.Abs(x) < 6500f;
-    }
+    // The farmland's extent, its edge in and out as the ground is good.
+    static bool Farmland(float x, float z) => Relief.Home(x, z) < 700f + 1300f * Mathf.PerlinNoise(x / 1500f + 9.4f, z / 1500f + 2.2f);
 
     // Wooded ground (a woodlot's or a forest's): noise over the land.
     public static float Woodiness(float x, float z)
@@ -154,11 +111,8 @@ public static partial class Landscape
         return n;
     }
 
-    // The farmland's forests (woodlots side by side); Scatter's trees stand
-    // beyond the farmland, its woods in patches (Scatter's own noise).
+    // The farmland's forests (woodlots side by side).
     public static bool Forest(float x, float z) => Woodiness(x, z) > 0.67f;
-
-    public static bool Farmed(float x, float z) => Farmland(x, z);
 
     // ---- Building it ----
 
@@ -216,7 +170,6 @@ public static partial class Landscape
         Hex(0xa4553c), Hex(0x8f4a36), Hex(0xb5654a), Hex(0x5b5f66), Hex(0x6d6259), Hex(0x7a4a3a), Hex(0x9c5b43),
     };
     static readonly Color[] Blocks = { Hex(0xd9d4ca), Hex(0xc9c2b5), Hex(0xe6e2da), Hex(0xb8b3aa), Hex(0xa9b4be), Hex(0xd1cbc0) };
-    static readonly Color[] GlassTint = { Hex(0x9fb4c8), Hex(0x8aa0b4), Hex(0xb8c6d2), Hex(0xa8b8b0), Hex(0xc8ccd0), Hex(0x7f98ae) };
 
     public static Color Hex(int rgb) => new Color(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f);
 
@@ -226,52 +179,12 @@ public static partial class Landscape
     public static int Build(Transform parent, Func<string, Material> mat, MeshObjectFn meshObject)
     {
         var pieces = new Pieces();
-        Water(pieces);
         RoadNetwork(pieces);
         foreach (var t in Towns) TownAt(pieces, t);
-        CityBlocks(pieces);
         IndustrialPark(pieces);
         Fields(pieces);
         Countryside(pieces);
         return pieces.Build(parent, mat, meshObject, m => m != "Fields" && m != "FieldRows" && m != "Water" && m != "Road" && m != "Hedge" && m != "Paved");
-    }
-
-    // ---- Water ----
-
-    static void Water(Pieces p)
-    {
-        // The lake: a fan round its middle.
-        var ring = new List<Vector3> { new Vector3(Lake.x, 0.02f, Lake.z) };
-        const int n = 48;
-        for (int k = 0; k <= n; k++)
-        {
-            float ang = k * Mathf.PI * 2f / n; // anticlockwise from above (x east, z north)
-            float rad = LakeEdge(ang);
-            ring.Add(new Vector3(Lake.x + Mathf.Cos(ang) * rad, 0.02f, Lake.z + Mathf.Sin(ang) * rad));
-        }
-        p.At("Water", Lake.x, Lake.z).Fan(ring, 0f);
-        // Its shore: a band of pale reeds and mud.
-        var shore = p.At("Fields", Lake.x, Lake.z);
-        shore.color = new Color(0.5f, 0.52f, 0.36f);
-        var edge = new List<Vector3>();
-        for (int k = 0; k <= n; k++)
-        {
-            float ang = k * Mathf.PI * 2f / n;
-            float rad = LakeEdge(ang) + 9f;
-            edge.Add(new Vector3(Lake.x + Mathf.Cos(ang) * rad, 0.01f, Lake.z + Mathf.Sin(ang) * rad));
-        }
-        shore.Strip(edge, 22f, 0f);
-        // The river, smoothed through its points, in pieces.
-        var line = Smooth(River, 60f);
-        for (int i = 0; i + 1 < line.Count; i += 8)
-        {
-            var part = line.GetRange(i, Mathf.Min(9, line.Count - i));
-            var pts = part.ConvertAll(q => new Vector3(q.x, 0.02f, q.y));
-            p.At("Water", part[0].x, part[0].y).Strip(pts, RiverWidth, 0f);
-            var bank = p.At("Fields", part[0].x, part[0].y);
-            bank.color = new Color(0.4f, 0.47f, 0.28f);
-            bank.Strip(pts.ConvertAll(q => new Vector3(q.x, 0.01f, q.z)), RiverWidth + 26f, 0f);
-        }
     }
 
     // Catmull-Rom through the points, a point every `step` m or so.
@@ -296,10 +209,15 @@ public static partial class Landscape
 
     static void RoadNetwork(Pieces p)
     {
-        // The motorway: two carriageways and a grass median.
+        // The motorway: two carriageways and a grass median by the airport,
+        // which run together into the valley's road.
         var line = Smooth(Motorway, 200f);
-        foreach (float side in new[] { -9f, 9f })
-            Lay(p, Offset(line, side), 13f);
+        List<Vector2> Kept(bool near) => line.FindAll(q => near ? Relief.Home(q.x, q.y) < 500f : Relief.Home(q.x, q.y) >= 200f);
+        foreach (float side in new[] { -9f, 9f }) Lay(p, Offset(Kept(true), side), 13f);
+        var on = Kept(false);
+        int turn = on.FindIndex(q => q.y > 0f);
+        Lay(p, on.GetRange(0, turn), 12f);
+        Lay(p, on.GetRange(turn, on.Count - turn), 12f);
         foreach (var (pts, width) in Roads) Lay(p, Smooth(pts, 150f), width);
     }
 
@@ -347,7 +265,7 @@ public static partial class Landscape
         Flush();
     }
 
-    // ---- Towns and the city ----
+    // ---- Towns ----
 
     // A town: streets on a grid, houses along them (walls and roofs), flats
     // and shops in its middle, a church tower; fewer houses toward its edge.
@@ -387,7 +305,6 @@ public static partial class Landscape
                     for (int k = 0; k < trees; k++)
                     {
                         var at = At(u0 + 8f + (float)rnd.NextDouble() * (BU - 16f), v0 + BV / 2f + ((float)rnd.NextDouble() - 0.5f) * 26f);
-                        if (InWater(at.x, at.y, 6f)) continue;
                         Crown(p, at, 3f + (float)rnd.NextDouble() * 2.5f, 7f + (float)rnd.NextDouble() * 6f, rnd);
                     }
                 }
@@ -414,7 +331,7 @@ public static partial class Landscape
                         float u = u0 + 4f + 20.4f * (i + 0.5f) + ((float)rnd.NextDouble() - 0.5f) * 3f;
                         float v = side == 0 ? v0 + 9f + d / 2f : v0 + BV - 9f - d / 2f;
                         var at = At(u, v);
-                        if (!Relief.Flat(at.x, at.y) || InWater(at.x, at.y, 10f)) continue;
+                        if (!Relief.Flat(at.x, at.y)) continue;
                         float h = rnd.NextDouble() < 0.5 ? 3.4f : 6.2f;
                         var walls = p.At("House", at.x, at.y);
                         walls.color = Pick(Walls, rnd);
@@ -469,7 +386,7 @@ public static partial class Landscape
         if (!Relief.Flat(at.x, at.y)) return;
         var walls = p.At(facade, at.x, at.y);
         walls.color = colour;
-        walls.tile = facade == "Tower" ? new Vector2(3f, 3.8f) : facade == "Metal" ? new Vector2(8f, 16f) : new Vector2(3.5f, 3.1f);
+        walls.tile = facade == "Metal" ? new Vector2(8f, 16f) : new Vector2(3.5f, 3.1f);
         walls.Block(V3(at, 0f), w, d, h, yaw);
         var roof = p.At("Plain", at.x, at.y);
         roof.color = roofColour ?? new Color(0.55f, 0.56f, 0.56f);
@@ -478,40 +395,6 @@ public static partial class Landscape
         {
             roof.color = new Color(0.7f, 0.71f, 0.72f);
             roof.Block(V3(at, h + 0.6f), w * 0.25f, d * 0.35f, 2.4f, yaw);
-        }
-    }
-
-    // The city: towers in its middle, lower blocks round them.
-    static void CityBlocks(Pieces p)
-    {
-        var rnd = new System.Random(4242);
-        const float cell = 60f;
-        float yaw = 0.1f * Mathf.Rad2Deg;
-        for (float u = -CityRadius; u <= CityRadius; u += cell)
-            for (float v = -CityRadius; v <= CityRadius; v += cell)
-            {
-                float d = new Vector2(u, v).magnitude;
-                if (d > CityRadius || rnd.NextDouble() > 0.8) continue;
-                var at = new Vector2(City.x + v + ((float)rnd.NextDouble() - 0.5f) * 10f, City.z + u + ((float)rnd.NextDouble() - 0.5f) * 10f);
-                bool core = d < CityRadius * 0.35f;
-                if (core && rnd.NextDouble() < 0.6)
-                {
-                    float w = 22f + (float)rnd.NextDouble() * 16f;
-                    float h = 45f + 150f * (1f - d / (CityRadius * 0.35f)) * (0.4f + 0.6f * (float)rnd.NextDouble());
-                    Building(p, "Tower", at, w, w * (0.8f + (float)rnd.NextDouble() * 0.4f), h, yaw, Pick(GlassTint, rnd), true);
-                }
-                else
-                {
-                    float h = 10f + 30f * (float)rnd.NextDouble() * (1.3f - d / CityRadius);
-                    Building(p, "Flats", at, 26f + (float)rnd.NextDouble() * 22f, 22f + (float)rnd.NextDouble() * 20f, h, yaw, Pick(Blocks, rnd), true);
-                }
-            }
-        // Its streets: a grid under the blocks.
-        for (float u = -CityRadius; u <= CityRadius; u += cell * 2f)
-        {
-            float half = Mathf.Sqrt(Mathf.Max(0f, CityRadius * CityRadius - u * u));
-            Lay(p, new List<Vector2> { new Vector2(City.x - half, City.z + u + 30f), new Vector2(City.x + half, City.z + u + 30f) }, 12f);
-            Lay(p, new List<Vector2> { new Vector2(City.x + u + 30f, City.z - half), new Vector2(City.x + u + 30f, City.z + half) }, 12f);
         }
     }
 
@@ -567,8 +450,8 @@ public static partial class Landscape
         float total = 0f;
         foreach (var c in Crops) total += c.weight;
         // Their edges off the final's line (x = 0 is a district's middle).
-        for (float dx = -13600f; dx < 13600f; dx += District)
-            for (float dz = -28800f; dz < 14400f; dz += District)
+        for (float dx = -5600f; dx < 5600f; dx += District)
+            for (float dz = -6400f; dz < 9600f; dz += District)
             {
                 var rnd = new System.Random(Hash(dx, dz));
                 float turn = ((float)rnd.NextDouble() - 0.5f) * 50f * Mathf.Deg2Rad;
