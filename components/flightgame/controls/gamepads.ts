@@ -8,7 +8,7 @@
 import { requireOptionalNativeModule } from "expo";
 import { Platform } from "react-native";
 
-import { awakePads, numberPads, type Pad } from "./joystick";
+import { awakePads, numberPads, type Pad, surePads } from "./joystick";
 
 type Paired = { name: string; category: string; axes: number[]; buttons: boolean[] };
 const paired = Platform.OS === "ios"
@@ -30,6 +30,8 @@ export function startPads(): () => void {
   };
 }
 
+const listed = (from: NonNullable<typeof paired>): Pad[] => numberPads(from.read().map(padOf));
+
 // Every controller iOS has paired and connected now, also one on which
 // nothing has been pressed yet; in a browser, which does not tell, those it
 // shows (27 Dec 2026, the user: "indicate when a controller is actually
@@ -37,7 +39,7 @@ export function startPads(): () => void {
 export function pairedPads(): Pad[] {
   if (!paired) return readPads();
   try {
-    return numberPads(paired.read().map(padOf));
+    return surePads(awake, listed(paired));
   } catch {
     return NONE;
   }
@@ -47,7 +49,7 @@ export function readPads(): Pad[] {
   if (!gamepadsHere) return NONE;
   try {
     if (paired) {
-      const pads = awakePads(awake, pairedPads());
+      const pads = awakePads(awake, listed(paired));
       awake = pads.map((p) => p.id);
       return pads;
     }

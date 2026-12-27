@@ -7,7 +7,7 @@ import { describe, it } from "node:test";
 
 import {
   assignAxis, assignButton, awakePads, axisName, buttonName, centred, defaultSetup, JOY_INIT, joystickStep, learnAxis, learnButton, leverThrust, NO_SETUP, numberPads,
-  padName, parseJoySetup, readFrame, resolveSetup, STICK_DEAD, THUMB_DEAD, type JoyMemory, type JoyNow, type JoyOrders, type Pad,
+  padName, parseJoySetup, readFrame, resolveSetup, STICK_DEAD, surePads, THUMB_DEAD, type JoyMemory, type JoyNow, type JoyOrders, type Pad,
 } from "../flightgame/controls/joystick";
 
 const D = { cl: 0.56, mct: 0.78 };
@@ -207,6 +207,12 @@ describe("setting it up", () => {
 
 // A PS4 controller as the app reads it (modules/gamepads) or a browser does.
 describe("a PS4 controller", () => {
+  it("is said to be paired before a press, the simulator's nameless one only after", () => {
+    const pad = (id: string): Pad => ({ id, standard: true, axes: [0, 0, 0, 0], buttons: [] });
+    const both = [pad("Gamepad"), pad("DualShock 4")];
+    assert.deepEqual(surePads([], both).map((p) => p.id), ["DualShock 4"]);
+    assert.deepEqual(surePads(["Gamepad"], both), both);
+  });
   const CROSS = 0, CIRCLE = 1, SQUARE = 2, TRIANGLE = 3, R1 = 5, L2 = 6, R2 = 7, UP = 12, DOWN = 13;
   const PS4 = "DualShock 4";
   const ps4 = (axes: Record<number, number> = {}, pressed: number[] = [], id = PS4): Pad => ({
