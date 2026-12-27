@@ -1,7 +1,7 @@
 // What is printed on the A320's panels between their buttons: the systems'
 // names, the white rules between them, and the overhead's green lines from
 // pump to user and from generator to bus. Millimetres on each panel.
-import { type Kit, panelFrame, type PanelName } from "./a320Kit";
+import { type Kit, panelFrame, type PanelName, PRINT_MM } from "./a320Kit";
 
 const WHITE = "#eef4f8", GREEN = "#56b84a";
 const LINE = 1.15, BUS = 1.7;
@@ -9,11 +9,11 @@ type P = [number, number];
 
 type Pen = ReturnType<typeof pen>;
 function pen(k: Kit) {
-  const title = (t: string, x: number, y: number, size = 3.8) => k.text(t, x, y, 0.35, size, WHITE);
+  const title = (t: string, x: number, y: number, size = 3.8) => k.text(t, x, y, PRINT_MM, size, WHITE);
   return {
     title,
     small: (t: string, x: number, y: number, size = 2.7) => title(t, x, y, size),
-    down: (t: string, x: number, y: number, size = 5.4, step = size * 1.3) => k.column(t, x, y, 0.35, size, step),
+    down: (t: string, x: number, y: number, size = 5.4, step = size * 1.3) => k.column(t, x, y, PRINT_MM, size, step),
     rule: (...p: P[]) => k.path(WHITE, 0.8, ...p),
     green: (...p: P[]) => k.path(GREEN, LINE, ...p),
     bus: (...p: P[]) => k.path(GREEN, BUS, ...p),
@@ -21,7 +21,7 @@ function pen(k: Kit) {
     tip: (x: number, y: number, dx: number, dy: number) => k.arrow(x - dx * 3.4, y - dy * 3.4, 3.4, dx, dy, GREEN),
     // A user or a bus: its name in a white frame.
     named: (t: string, x: number, y: number) => {
-      k.text(t, x, y, 0.35, 3, WHITE);
+      k.text(t, x, y, PRINT_MM, 3, WHITE);
       k.box(x, y, t.length * 2.05 + 5, 6, 0.6, WHITE);
     },
     // The bracket over what feeds a line, its legs down to the names.
@@ -117,6 +117,8 @@ const PRINT: Partial<Record<PanelName, (p: Pen, k: Kit) => void>> = {
   },
   air(p, k) {
     const [L, R] = [-103, 87];
+    p.small("ANTI ICE", L, 1084, 3.6);
+    p.small("X BLEED", 42, 1072, 3.2);
     for (const [t, x] of [["COCKPIT", -59], ["FWD CABIN", -9], ["AFT CABIN", 42]] as const) {
       p.named(t, x, 1115);
       p.green([x, 1085], [x, 1079]);
@@ -128,10 +130,11 @@ const PRINT: Partial<Record<PanelName, (p: Pen, k: Kit) => void>> = {
     p.green([R, 1055], [R, 1066]);
     p.tip(L, 1068, 0, 1);
     p.tip(R, 1068, 0, 1);
-    p.green([L, 1062.5], [-57.5, 1062.5]);
-    p.green([-52.5, 1062.5], [38, 1062.5]);
+    // The bleed duct crosses the ram air feed without joining it.
+    p.green([L, 1062.5], [-58, 1062.5], [-57, 1064.5], [-55, 1065.5], [-53, 1064.5], [-52, 1062.5], [38, 1062.5]);
     p.green([46, 1062.5], [R, 1062.5]);
-    p.green([-55, 1055], [-55, 1076]);
+    p.green([-55, 1055], [-55, 1063.5]);
+    p.green([-55, 1067.5], [-55, 1076]);
     p.tip(-55, 1077, 0, 1);
     p.green([-9, 1055], [-9, 1062]);
     p.tip(-9, 1061, 0, 1);
@@ -217,7 +220,7 @@ const PRINT: Partial<Record<PanelName, (p: Pen, k: Kit) => void>> = {
     p.rule([-36, 896], [-36, 838]);
     p.rule([15, 896], [15, 838]);
     // The heading knob's blue triangle, on its face.
-    const z = 12.4;
+    const z = 16.2;
     k.rule(-60, 870.6, -52, 870.6, 0.8, "#2f62c9", z);
     k.rule(-60, 870.6, -56, 877.4, 0.8, "#2f62c9", z);
     k.rule(-52, 870.6, -56, 877.4, 0.8, "#2f62c9", z);
@@ -226,21 +229,30 @@ const PRINT: Partial<Record<PanelName, (p: Pen, k: Kit) => void>> = {
   efisR: (p) => receivers(p, [144, 194], 218),
   aft(p, k) {
     // The two levers' detents beside their slots.
-    for (const x of [-101, -73]) {
-      p.rule([x, -534], [x, -604]);
-      ([["RET", -534], ["", -551], ["1/2", -569], ["", -586], ["FULL", -604]] as const).forEach(([t, y]) => {
-        const s = x < -87 ? -1 : 1;
-        p.rule([x, y], [x + s * 4, y]);
-        if (t) k.text(t, x + s * 6, y, 0.35, 3.4, WHITE, s < 0 ? "right" : "left");
+    for (const s of [-1, 1]) {
+      const align = s < 0 ? "right" : "left";
+      const brake = -87 + s * 14, flap = 80 + s * 11;
+      p.rule([brake, -534], [brake, -604]);
+      ["RET", "", "1/2", "", "FULL"].forEach((t, i) => {
+        const y = -534 - 17.5 * i;
+        p.rule([brake, y], [brake - s * 5, y]);
+        if (t) k.text(t, brake + s * 2, y, PRINT_MM, 3.8, WHITE, align);
       });
-      const s = x < -87 ? -1 : 1;
-      ["0", "1", "2", "3", "FULL"].forEach((t, i) => k.text(t, 80 + s * 12, -533 - i * 16, 0.35, 3.4, WHITE, s < 0 ? "right" : "left"));
+      p.rule([flap, -533], [flap, -597]);
+      ["0", "1", "2", "3", "FULL"].forEach((t, i) => {
+        const y = -533 - 16 * i;
+        p.rule([flap, y], [flap - s * 4, y]);
+        k.text(t, flap + s * 2, y, PRINT_MM, 3.8, WHITE, align);
+      });
     }
-    p.title("SPEED", -146, -565, 4.6);
-    p.title("BRAKE", -146, -571.5, 4.6);
-    p.title("FLAPS", 142, -569, 4.6);
+    p.title("SPEED", -146, -565, 5.4);
+    p.title("BRAKE", -146, -571.5, 5.4);
+    p.title("FLAPS", 142, -569, 5.4);
     p.small("GROUND SPOILER ARMED", -87, -525, 2.6);
     k.box(-87, -525, 48, 5, 0.5, WHITE);
+    p.small("+  −", -46, -576, 3.2);
+    p.small("20°", -46, -581, 3.2);
+    p.rule([-46, -622], [41, -622]);
     p.title("COCKPIT DOOR", -148, -627, 3.4);
     p.title("PARKING BRK", -24, -676, 3.6);
     p.small("PULL & TURN", -24, -682);
@@ -262,6 +274,7 @@ function receivers(p: Pen, x: number[], rule: number) {
 // panel.
 const ENGINE: readonly [string, number, number, number][] = [
   ["ENG", -3, -379, 3.6], ["MASTER 1", -30, -379, 2.6], ["MASTER 2", 25, -379, 2.6],
+  ["1", -35.6, -442, 3.4], ["2", 30.6, -442, 3.4],
   ["ON", -47, -389, 2.4], ["OFF", -47, -403, 2.4], ["ON", 43, -389, 2.4], ["OFF", 43, -403, 2.4],
   ["MODE", -3, -405.5, 2.4], ["NORM", -3, -409, 2.4], ["CRANK", -20, -414, 2.4], ["IGN", 14, -412.5, 2.4], ["START", 15, -415.5, 2.4],
 ];

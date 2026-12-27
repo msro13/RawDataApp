@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from "three";
+import { DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Texture, Vector3 } from "three";
 
 import { unpack } from "../flightgame/cockpit/a320";
 import data from "../flightgame/cockpit/a320.data.json";
 import { CABIN, cabinPart, modelSeen, modelShade, panelShade } from "../flightgame/cockpit/a320Cabin";
 import { places } from "../flightgame/cockpit/a320Displays";
-import { cutouts, type PanelName } from "../flightgame/cockpit/a320Kit";
+import { cutouts, panelFrame, type PanelName, PRINT_MM } from "../flightgame/cockpit/a320Kit";
 import { a320Levers, a320Stations, hiddenShare } from "../flightgame/cockpit/a320Layout";
+import { panelOverlay } from "../flightgame/cockpit/a320Materials";
 import { EXTRAS, FITTINGS } from "../flightgame/cockpit/a320Panels";
 import { lining } from "../flightgame/cockpit/a320Shell";
 import { stations, views } from "../flightgame/cockpit/a350Layout";
@@ -102,6 +103,29 @@ describe("the A320's deck", () => {
 });
 
 describe("the A320's views", () => {
+  it("keeps the pedestal and overhead printing ahead of the plates from Flight with either depth convention", () => {
+    const texture = new Texture();
+    const ink = panelOverlay(texture);
+    // Slope bias can reverse this clearance when looking across a panel.
+    assert.equal(ink.polygonOffset, false);
+    assert.equal(ink.depthTest, true);
+    assert.equal(ink.depthWrite, false);
+    const deck = new Mesh(unpack(data.parts[0], undefined, modelSeen()), new MeshBasicMaterial({ side: DoubleSide }));
+    const eye = new Vector3(...a320Stations.Flight.eye);
+    // SPEED, FLAPS, FWD CABIN and the crossbleed label.
+    for (const [panel, x, y] of [["aft", -146, -565], ["aft", 142, -569], ["air", -9, 1115], ["air", 42, 1072]] as const) {
+      const label = new Vector3(x, y, PRINT_MM).applyMatrix4(panelFrame(panel));
+      const ray = new Raycaster(eye, label.clone().sub(eye).normalize());
+      const [plate] = ray.intersectObject(deck);
+      const gap = plate.distance - eye.distanceTo(label);
+      assert.ok(gap > 0 && gap < 0.001, `${panel} ${x},${y}: ${gap} m`);
+    }
+    deck.geometry.dispose();
+    deck.material.dispose();
+    ink.dispose();
+    texture.dispose();
+  });
+
   it("are the A350's, moved to the narrower cockpit", () => {
     assert.deepEqual(Object.keys(a320Stations).sort(), [...views].sort());
     for (const v of views) {

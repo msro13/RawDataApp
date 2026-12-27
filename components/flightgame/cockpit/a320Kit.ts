@@ -22,6 +22,10 @@ export function panelFrame(name: PanelName, lift = 0): Matrix4 {
     .multiply(new Matrix4().set(u[0], v[0], n[0], at.x, u[1], v[1], n[1], at.y, u[2], v[2], n[2], at.z, 0, 0, 0, 1));
 }
 
+// Some baked faces stand up to 0.29 mm above the nominal plane. Shadows
+// draw first, then the ink at the same height, neither writing depth.
+export const PRINT_MM = 0.35;
+
 const SCREW_MM = 5; // the plates' own screws are no wider
 export function cutouts(name: PanelName) {
   const all = data.panels[name].holes.map(([x, y, w, h, round]) => ({ x, y, w, h, round: round === 1 }));
@@ -49,7 +53,7 @@ export function softShadows() {
     const q = 0.3; // the square's corners' radius
     const far = x < n ? Math.hypot(Math.max(0, u - FOOT + q), Math.max(0, v - FOOT + q)) + FOOT - q : Math.hypot(u, v);
     const t = Math.max(0, Math.min(1, (1 - far) / (1 - FOOT * 0.86)));
-    image.data[(y * n * 2 + x) * 4 + 3] = 255 * 0.62 * t * t * (3 - 2 * t);
+    image.data[(y * n * 2 + x) * 4 + 3] = 255 * 0.43 * t * t * (3 - 2 * t);
   }
   c.putImageData(image, 0, 0);
   return new CanvasTexture(page);
@@ -141,7 +145,7 @@ export function kit() {
     const start = dusk.pos.length / 3;
     const p = new Vector3();
     for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-      p.set(x + i * a, y - high + j * b, 0.15).applyMatrix4(frame);
+      p.set(x + i * a, y - high + j * b, PRINT_MM).applyMatrix4(frame);
       dusk.pos.push(p.x, p.y, p.z);
       dusk.uv.push((round ? 0.75 : 0.25) + i * 0.25, 0.5 + j * 0.5);
     }
@@ -149,7 +153,7 @@ export function kit() {
   }
 
   // A line of one ink, `wide` mm across; its corners closed by half that.
-  function rule(x0: number, y0: number, x1: number, y1: number, wide: number, ink: string, z = 0.35) {
+  function rule(x0: number, y0: number, x1: number, y1: number, wide: number, ink: string, z = PRINT_MM) {
     const r = swatch(ink);
     const len = Math.hypot(x1 - x0, y1 - y0) || 1;
     const dx = ((x1 - x0) / len) * (wide / 2), dy = ((y1 - y0) / len) * (wide / 2);
@@ -189,7 +193,7 @@ export function kit() {
     path(ink: string, wide: number, ...points: [number, number][]) {
       for (let i = 1; i < points.length; i++) rule(...points[i - 1], ...points[i], wide, ink);
     },
-    box(x: number, y: number, w: number, h: number, wide: number, ink: string, z = 0.35) {
+    box(x: number, y: number, w: number, h: number, wide: number, ink: string, z = PRINT_MM) {
       const [a, b, c, d] = [x - w / 2, x + w / 2, y - h / 2, y + h / 2];
       rule(a, c, b, c, wide, ink, z);
       rule(a, d, b, d, wide, ink, z);

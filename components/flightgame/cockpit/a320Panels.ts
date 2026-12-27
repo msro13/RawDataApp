@@ -13,7 +13,7 @@ export type Knob = {
   marks?: readonly string[];
   // A selector's ivory bar, a fluted ivory dial, the audio panels' small
   // black one, the FCU's grey one, the radios' double one.
-  look: "selector" | "dial" | "volume" | "fcu" | "radio";
+  look: "selector" | "dial" | "volume" | "speed" | "heading" | "altitude" | "vs" | "trim" | "temperature" | "radio";
   sweep?: readonly [from: number, to: number]; // degrees round from its top
   set?: number; // the mark it points at: the middle one if not given
 };
@@ -57,9 +57,9 @@ const HALF = [-50, 50] as const, WIDE = [-135, 135] as const;
 const knob = (title: string, ...marks: string[]): Fitting => ({ kind: "knob", look: "selector", title, marks, sweep: HALF });
 const dial = (title: string, ...marks: string[]): Fitting => ({ kind: "knob", look: "dial", title, marks, sweep: WIDE });
 const volume = (title: string): Fitting => ({ kind: "knob", look: "volume", title });
-const temperature = (): Fitting => ({ kind: "knob", look: "selector", title: "", marks: ["COLD", "", "", "", "HOT"], sweep: WIDE });
+const temperature = (): Fitting => ({ kind: "knob", look: "temperature", title: "", marks: ["COLD", "", "", "", "HOT"], sweep: WIDE });
 const wiper = (): Fitting => ({ kind: "knob", look: "selector", title: "WIPER", marks: ["OFF", "SLOW", "FAST"], sweep: [0, 100], set: 0 });
-const fcuKnob: Fitting = { kind: "knob", look: "fcu", title: "" };
+const fcuKnob = (look: "speed" | "heading" | "altitude" | "vs"): Knob => ({ kind: "knob", look, title: "" });
 const toggle = (title: string, ...marks: string[]): Fitting => ({ kind: "toggle", title, marks });
 const display = (id: string): Fitting => ({ kind: "display", id });
 const cover = (title?: string): Fitting => ({ kind: "cover", title });
@@ -149,7 +149,7 @@ export const FITTINGS: Record<PanelName, readonly Fitting[]> = {
   fcu: [
     display("fcu"),
     push(""), push(""), push(""),
-    fcuKnob, fcuKnob, fcuKnob, fcuKnob,
+    fcuKnob("speed"), fcuKnob("heading"), fcuKnob("altitude"), fcuKnob("vs"),
     display("AP1"), display("AP2"), display("ATHR"),
     display("LOC"), display("EXPED"), display("APPR"),
   ],
@@ -199,7 +199,7 @@ export const FITTINGS: Record<PanelName, readonly Fitting[]> = {
   engine: [slot, slot, pb("", "FIRE", "FAULT"), slot, pb("", "FIRE", "FAULT")],
   aft: [
     slot, slot, display("trim"),
-    { kind: "knob", look: "selector", title: "RUD TRIM", marks: ["NOSE L", "", "NOSE R"], sweep: HALF },
+    { kind: "knob", look: "trim", title: "RUD TRIM", marks: ["L", "", "R"], sweep: HALF },
     push("RESET"), { kind: "printer" }, { kind: "handle", title: "PARK BRK" }, slot,
   ],
   fuelHyd: [
@@ -229,7 +229,7 @@ export const FITTINGS: Record<PanelName, readonly Fitting[]> = {
     pb("HOT AIR", "FAULT", "OFF"),
     pb("PACK 1", "FAULT", "OFF"), pb("PACK 2", "FAULT", "OFF"),
     pb("ENG 1 BLEED", "FAULT", "OFF"), pb("RAM AIR", "", "ON", { guard: "clear" }), pb("APU BLEED", "FAULT", "ON", BLUE),
-    knob("X BLEED", "SHUT", "AUTO", "OPEN"), pb("ENG 2 BLEED", "FAULT", "OFF"),
+    knob("", "SHUT", "AUTO", "OPEN"), pb("ENG 2 BLEED", "FAULT", "OFF"),
   ],
   lights: [
     pb("WING", "FAULT", "ON", BLUE), pb("ENG 1", "FAULT", "ON", BLUE), pb("ENG 2", "FAULT", "ON", BLUE), pb("", "", "ON", { ...BLUE, ...AUTO }),
@@ -314,5 +314,5 @@ export const EXTRAS: Partial<Record<PanelName, readonly Extra[]>> = {
   // The ECAM's keyboard has more places than keys.
   ecam: [[-43, -18], [-5, -18], [14, -18], [53, -18], [-24, -66], [34, -66], ...[-18, -35, -49, -66].map((y) => [72, y])].map(([x, y]): Extra => [cover(), x, y, 17, 12]),
   atc: [[key("IDENT"), 219, -420, 13, 8]],
-  aft: [[pb("", "OPEN", "FAULT"), -165, -643, 18, 18], [toggle("", "UNLOCK", "LOCK"), -139, -643, 12, 12]],
+  aft: [[pb("", "OPEN", "FAULT"), -165, -643, 18, 18], [toggle("", "UNLOCK", "NORM", "LOCK"), -139, -643, 12, 12]],
 };

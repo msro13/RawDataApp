@@ -3,7 +3,7 @@
 // ones (kind "display") are left to a320Displays.ts, which gets only their
 // dark recess here; what is printed on the panels between them is in
 // a320Markings.ts.
-import { cutouts, type Kit, panelFrame, type Cutout, type PanelName } from "./a320Kit";
+import { cutouts, type Kit, panelFrame, type Cutout, type PanelName, PRINT_MM } from "./a320Kit";
 import { DU_GLASS, EXTRAS, FITTINGS, isCap, isUnit, type Fitting, type Knob } from "./a320Panels";
 import { FRAME, GREY, GUARD, IVORY, PANEL, SILVER } from "./a320Materials";
 import type { Hardware, Point } from "./sideGeometry";
@@ -31,7 +31,10 @@ function unit(h: Hardware, x: number, y: number, c: Cutout) {
   }
 }
 
-const knobRadius = (k: Knob, c: Cutout) => (k.look === "radio" ? 9 : k.look === "volume" ? 4.8 : k.look === "fcu" ? 8 : c.w > 11 ? 7.6 : 5.4);
+const radii: Partial<Record<Knob["look"], number>> = {
+  radio: 9, volume: 4.8, speed: 9, heading: 9, altitude: 10, vs: 8, trim: 11, temperature: 8.5,
+};
+const knobRadius = (k: Knob, c: Cutout) => radii[k.look] ?? (c.w > 11 ? 7.6 : 5.4);
 const markAngle = (k: Knob, i: number) => {
   const [from, to] = k.sweep ?? [0, 0], n = k.marks?.length ?? 0;
   return ((n > 1 ? from + ((to - from) * i) / (n - 1) : (from + to) / 2) * Math.PI) / 180;
@@ -53,7 +56,10 @@ function knob(h: Hardware, k: Knob, c: Cutout) {
   const r = knobRadius(k, c);
   h.at(c.x, -c.y, 0, "Z", pointer(k), () => {
     switch (k.look) {
+      case "temperature":
+      case "trim":
       case "selector":
+        h.disc(0, 0, -0.5, r + 0.7, 0.9, SHADE, 0.3, 16);
         h.disc(0, 0, 0, r, 2.6, IVORY, 0.8);
         h.block(0, r * 0.18, 2.4, r * 0.88, r * 2.3, r * 1.15, r * 0.4, IVORY, 1.1);
         h.block(0, -r * 0.42, 2.4 + r * 1.15, 1, r * 0.95, 0.12, 0.1, RIM, 0);
@@ -68,14 +74,35 @@ function knob(h: Hardware, k: Knob, c: Cutout) {
         h.spindle(0, 0, 1, [[0, r], [7.4, r * 0.9], [8.4, r * 0.74]], GRIP, 12);
         h.block(0, -r * 0.44, 9.4, 0.8, r * 0.6, 0.12, 0.1, 0xe9eef1, 0);
         break;
-      case "fcu":
-        h.disc(0, 0, 0, r + 1.8, 1.2, SHADE, 0.3);
-        h.at(0, 0, 1.2, "Z", 0, () => fluted(h, r, 0.9, 11, GREY));
+      case "speed":
+      case "heading":
+      case "altitude":
+      case "vs": {
+        // The altitude increment ring stays at the panel behind the grip.
+        const alt = k.look === "altitude";
+        h.disc(0, 0, 0, r + 1.8, 1.6, SHADE, 0.4);
+        if (alt) {
+          h.at(0, 0, 1.6, "Z", 0, () => fluted(h, 12, 0.92, 4, GREY));
+          h.at(0, 0, 5.6, "Z", -0.72, () => h.block(0, -9.7, 0, 1.4, 2.4, 0.3, 0.2, RIM, 0));
+        }
+        const base = alt ? 7 : 3;
+        h.disc(0, 0, 1.6, 6, base - 1.6, RIM, 0);
+        if (k.look === "vs") {
+          h.spindle(0, 0, base, [[0, 8], [2, 8], [4, 6], [10, 6], [12, 8], [14, 8], [15, 7]], IVORY);
+          h.disc(0, 0, base + 15, 4, 0.4, GREY, 0.2);
+        } else if (k.look === "speed") {
+          h.spindle(0, 0, base, [[0, r], [3, r], [9, 8], [12, 8], [13, 7]], GREY, 16);
+          h.disc(0, 0, base + 13, 5.6, 0.5, IVORY, 0.3);
+        } else {
+          h.at(0, 0, base, "Z", 0, () => fluted(h, r, alt ? 0.93 : 0.82, 13, IVORY));
+        }
         break;
+      }
       case "radio":
         h.disc(0, 0, 0, r + 1.4, 1, SHADE, 0);
         h.spindle(0, 0, 1, [[0, r], [7, r], [8, r - 0.8]], GREY);
-        h.spindle(0, 0, 9, [[0, r * 0.64], [7, r * 0.62], [8, r * 0.52]], GREY);
+        h.disc(0, 0, 9, 6.4, 0.8, SHADE, 0.2);
+        h.at(0, 0, 9.8, "Z", 0, () => fluted(h, r * 0.68, 0.88, 8, IVORY));
         break;
     }
   });
@@ -88,6 +115,14 @@ function cover(h: Hardware, x: number, y: number, c: Cutout, ink: number) {
   h.block(x, y - long * 0.5, 1.5, w * 0.62, 3.6, 6, 1, ink, 0.6);
   h.block(x, y - 0.5, 1.5, w, long - 3, 7, 1.6, ink, 1.2);
   h.block(x, y + long * 0.5 - 0.6, 1.5, w * 0.5, 3.6, 6, 1.2, ink, 0.8);
+}
+
+// Bevel outside the aperture, leaving the live glass at its original depth.
+function bezel(h: Hardware, { x, y, w, h: height }: Cutout, lip: number) {
+  for (const sign of [-1, 1]) {
+    h.block(x, -y + sign * (height + lip) / 2, 0, w + 2 * lip, lip, 1.6, 0.5, BEZEL, 0.45);
+    h.block(x + sign * (w + lip) / 2, -y, 0, lip, height, 1.6, 0.5, BEZEL, 0.45);
+  }
 }
 
 function fill(h: Hardware, f: Fitting, c: Cutout) {
@@ -195,6 +230,7 @@ function fill(h: Hardware, f: Fitting, c: Cutout) {
       } else if (c.round) {
         h.disc(x, y, -6, c.w / 2 - 0.2, 4, RIM, 0);
       } else {
+        if (/^(fcu|mcdu|isis|clock|rmp|bat|trim|atc)/.test(f.id)) bezel(h, c, c.h > 40 ? 2.6 : 1.5);
         h.block(x, y, -6, c.w + 1, c.h + 1, 4, 1, RIM, 0);
       }
       break;
@@ -205,7 +241,8 @@ const titleSize = (c: Cutout) => (c.w > 11.5 ? 3 : 2.3);
 
 // A knob's scale round it, and its names.
 function scale(k: Kit, f: Knob, c: Cutout) {
-  const marks = f.marks ?? [], r = knobRadius(f, c), size = r < 7 ? 1.8 : 2.2;
+  const marks = f.marks ?? [], r = knobRadius(f, c);
+  const size = f.look === "trim" ? 3.6 : f.look === "temperature" ? 3 : r < 7 ? 1.8 : 2.2;
   if (marks.length < 2) return;
   const at = (a: number, d: number): [number, number] => [c.x + Math.sin(a) * d, c.y + Math.cos(a) * d];
   const first = markAngle(f, 0), last = markAngle(f, marks.length - 1);
@@ -213,23 +250,31 @@ function scale(k: Kit, f: Knob, c: Cutout) {
   if (f.look !== "volume" || marks.length > 2) {
     k.path(WHITE, 0.35, ...Array.from({ length: steps + 1 }, (_, i) => at(first + ((last - first) * i) / steps, r + 2.2)));
   }
+  if (f.look === "temperature" || (f.look === "dial" && marks.length === 2)) {
+    for (let i = 1; i < 16; i++) {
+      if (f.look === "temperature" && i % 4 === 0) continue;
+      const a = first + (last - first) * i / 16;
+      k.rule(...at(a, r + 2.2), ...at(a, r + (i % 4 ? 3.2 : 4)), 0.42, WHITE);
+    }
+  }
   marks.forEach((t, i) => {
     const a = markAngle(f, i), s = Math.sin(a);
     k.rule(...at(a, r + 1.8), ...at(a, r + 3.8), 0.5, WHITE);
-    const d = r + 5.2;
-    k.text(t, c.x + s * d, c.y + Math.cos(a) * d, 0.35, size, WHITE, s > 0.3 ? "left" : s < -0.3 ? "right" : "center", 12);
+    const d = r + (f.look === "trim" ? 6.5 : 5.2);
+    k.text(t, c.x + s * d, c.y + Math.cos(a) * d, PRINT_MM, size, WHITE, s > 0.3 ? "left" : s < -0.3 ? "right" : "center", 12);
   });
 }
 
 function letter(k: Kit, f: Fitting, c: Cutout) {
   const over = c.y + c.h / 2;
   const lines = (title: string, y: number, size: number, max: number) =>
-    title.split("\n").reverse().forEach((t, i) => k.text(t, c.x, y + i * size * 1.25, 0.35, size, WHITE, "center", max));
+    title.split("\n").reverse().forEach((t, i) => k.text(t, c.x, y + i * size * 1.25, PRINT_MM, size, WHITE, "center", max));
   switch (f.kind) {
     case "pb": {
       lines(f.title, over + 2.8, titleSize(c), 30);
-      if (f.auto) k.column("AUTO", c.x + c.w / 2 + 3, c.y, 0.35, 2.4);
+      if (f.auto) k.column("AUTO", c.x + c.w / 2 + 3, c.y, PRINT_MM, 2.4);
       if (f.guard === "red" || f.guard === "black") break;
+      if (c.h >= 14) k.rule(c.x - c.w / 2 + 2, c.y, c.x + c.w / 2 - 2, c.y, 0.55, "#0b0d0f", 4.6);
       const z = 4.65, small = c.w < 18.5 || c.h < 16;
       const size = small ? 2.9 : 3.5;
       const half = (t: string, y: number) => {
@@ -259,10 +304,15 @@ function letter(k: Kit, f: Fitting, c: Cutout) {
       k.text(f.text, c.x, c.y, 2.7, f.text.length > 1 ? 2.6 : 4.6, WHITE, "center", c.w - 1.8);
       break;
     case "push":
-      lines(f.title, over + 2.4, c.w > 10 ? 2.6 : 2.1, 26);
+      lines(f.title, over + 2.4, c.w >= 10 ? 2.6 : 2.1, 26);
       break;
     case "knob": {
       scale(k, f, c);
+      if (f.look === "trim") {
+        lines(f.title, c.y + 28, 4.8, 34);
+        for (const s of [-1, 1]) k.text("NOSE", c.x + s * 12, c.y + 20, PRINT_MM, 3.5);
+        break;
+      }
       const r = knobRadius(f, c), marks = f.marks ?? [];
       // Over its marks, where one stands at the top.
       const topped = marks.some((t, i) => t && Math.cos(markAngle(f, i)) > 0.8);
@@ -270,10 +320,12 @@ function letter(k: Kit, f: Fitting, c: Cutout) {
       break;
     }
     case "toggle": {
-      const [up, down] = f.marks ?? [];
+      const marks = f.marks ?? [];
       const r = c.w > 8 ? 5 : 2.9;
-      if (up) k.text(up, c.x + r + 1.6, c.y + r * 0.9, 0.35, 2, WHITE, "left", 9);
-      if (down) k.text(down, c.x + r + 1.6, c.y - r * 0.9, 0.35, 2, WHITE, "left", 9);
+      marks.forEach((t, i) => {
+        const y = c.y + (marks.length === 3 ? (1 - i) * 7 : (1 - 2 * i) * r * 0.9);
+        k.text(t, c.x + r + 1.6, y, PRINT_MM, marks.length === 3 ? 3 : 2, WHITE, "left", marks.length === 3 ? 14 : 9);
+      });
       if (f.title) lines(f.title, over + (c.w > 8 ? 7.4 : 4.6), c.w > 8 ? 2.6 : 1.7, 27);
       break;
     }
@@ -328,19 +380,21 @@ export function a320Fittings(k: Kit) {
       ...(EXTRAS[name] ?? []).map(([f, x, y, w, h]): [Fitting, Cutout] => [f, { x, y, w, h, round: w === h && f.kind !== "pb" }]),
     ];
     k.on(at);
+    // Clear the baked face with the entire screw head, including its slot.
+    const head = 0.7;
     k.solids(at, (h) => {
       for (const [f, c] of all) fill(h, f, c);
-      for (const c of screws) h.disc(c.x, -c.y, 0, c.w / 2 - 0.1, 0.2, SILVER, 0, 10);
+      for (const c of screws) h.disc(c.x, -c.y, -0.5, c.w / 2 + 0.5, head + 0.5, SILVER, 0.25, 10);
     }, name);
     // Their slots, each as it was left.
     screws.forEach((c, i) => {
       const a = i * 2.4, dx = Math.cos(a) * c.w * 0.32, dy = Math.sin(a) * c.w * 0.32;
-      k.rule(c.x - dx, c.y - dy, c.x + dx, c.y + dy, 0.6, "#20272d", 0.4);
+      k.rule(c.x - dx, c.y - dy, c.x + dx, c.y + dy, 0.6, "#20272d", head + 0.1);
     });
     for (const [f, c] of all) {
       letter(k, f, c);
       const [size, high] = standing(f, c);
-      if (size) k.shadow(c.x, c.y, size[0], size[1], size[0] === size[1] && f.kind !== "pb", high);
+      if (size) k.shadow(c.x, c.y, size[0], size[1], f.kind === "knob" || f.kind === "toggle" || f.kind === "digit" || f.kind === "push", high);
     }
   }
 }

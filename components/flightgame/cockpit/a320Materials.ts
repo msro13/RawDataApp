@@ -2,9 +2,16 @@
 // plastic, ivory knobs, steel, the glareshield's cloth, leather. Each keeps
 // its colour in its corners and has a grain of its own, laid on by the
 // face it lies on, so that nothing needs a texture's coordinates.
-import { BufferAttribute, type BufferGeometry, CanvasTexture, Color, DoubleSide, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace } from "three";
+import { BufferAttribute, type BufferGeometry, CanvasTexture, Color, DoubleSide, MeshBasicMaterial, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, type Texture } from "three";
 
 import type { CABIN } from "./a320Cabin";
+
+// The kit already places ink and soft shadows above their surfaces. A negative
+// slope bias pushes them behind the panels at oblique angles with reversed depth.
+// Keep the depth test so a lever or guard in front still hides the printing.
+export function panelOverlay(map: Texture) {
+  return new MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false });
+}
 
 export const PANEL = 0x74899b, FRAME = 0x687d8f, BLACK = 0x15181c;
 export const SILVER = 0xb9c2c8, IVORY = 0xd8d6cc, GUARD = 0xc8371c, GREY = 0xb3b7b5;
