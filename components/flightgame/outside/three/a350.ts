@@ -8,11 +8,11 @@ import { BODY, DOORS, MAIN, NOSE, PAINT, TYRES } from "./a350.data";
 import * as iberia from "./liveries/iberia.data";
 import { standing } from "./shapes";
 
-const PAINTS = { delta: PAINT, iberia: iberia.PAINT };
+export const A350_PAINTS = { delta: PAINT, iberia: iberia.PAINT };
 
-export async function createA350(livery: keyof typeof PAINTS = "delta") {
+export async function createA350(livery: keyof typeof A350_PAINTS = "delta") {
   const loader = new TextureLoader();
-  const [paint, tyres] = await Promise.all([loader.loadAsync(PAINTS[livery]), loader.loadAsync(TYRES)]);
+  const [paint, tyres] = await Promise.all([loader.loadAsync(A350_PAINTS[livery]), loader.loadAsync(TYRES)]);
   for (const map of [paint, tyres]) {
     map.colorSpace = SRGBColorSpace;
     map.anisotropy = 4;

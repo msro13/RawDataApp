@@ -10,7 +10,8 @@ import { Box3, Vector3 } from "three";
 
 import { A320CEO_CFM56 } from "../../sim/aircraft/profiles/a320ceo-cfm56";
 import type { ReplayFrame } from "../../sim/game/replay";
-import { fanSpin, unpack, type PackedMesh } from "../flightgame/outside/three/replayGeometry";
+import { unpack, type PackedMesh } from "../flightgame/outside/three/replayGeometry";
+import { fanSpin } from "../flightgame/replay/film";
 import { maps, parts } from "../flightgame/outside/three/a320.data";
 import { NOSE_Z, TAIL_Z } from "../flightgame/outside/three/a321";
 import {

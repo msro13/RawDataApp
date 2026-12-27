@@ -81,6 +81,9 @@ public static class WindshieldBuild
             }
             AssetDatabase.CreateAsset(weather, Mats + "/" + name + ".mat");
         }
+        ReplayMaterials();
+        foreach (string livery in new[] { "lufthansa", "vueling" }) Aircraft("A320", livery, scenery);
+        foreach (string livery in new[] { "delta", "iberia" }) Aircraft("A350", livery, scenery);
         AssetDatabase.SaveAssets();
         Runway();
         Nature(urp, lit);
@@ -191,7 +194,7 @@ public static class WindshieldBuild
 
     // ---- Textures and materials ----
 
-    static Texture2D Painted(string name, int size, Func<float, float, Color> paint, bool clamp = false)
+    static Texture2D Painted(string name, int size, Func<float, float, Color> paint, bool clamp = false, bool numbers = false)
     {
         var tex = new Texture2D(size, size, TextureFormat.RGB24, true);
         for (int y = 0; y < size; y++)
@@ -206,6 +209,7 @@ public static class WindshieldBuild
         importer.wrapMode = clamp ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
         importer.anisoLevel = 8;
         importer.mipmapEnabled = true;
+        importer.sRGBTexture = !numbers;
         importer.SaveAndReimport();
         return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
     }
@@ -224,7 +228,7 @@ public static class WindshieldBuild
         importer.mipmapEnabled = name != "Clouds";
         importer.anisoLevel = 8;
         importer.maxTextureSize = size;
-        bool once = name == "Pavement" || (name.StartsWith("Land", StringComparison.Ordinal) && name != "LandDetail");
+        bool once = name == "Pavement" || name.StartsWith("Aircraft/", StringComparison.Ordinal) || (name.StartsWith("Land", StringComparison.Ordinal) && name != "LandDetail");
         importer.wrapMode = once ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
         if (name == "Clouds") importer.wrapModeV = TextureWrapMode.Clamp;
         importer.npotScale = TextureImporterNPOTScale.None;
@@ -306,6 +310,148 @@ public static class WindshieldBuild
             mesh.RecalculateBounds();
             AssetDatabase.CreateAsset(mesh, dir + "/Terminal" + name + ".asset");
         }
+    }
+
+    // ---- The replay's (Replay.cs) ----
+
+    // The tyres' smoke and the spray, and the personal best.
+    static void ReplayMaterials()
+    {
+        var haze = Haze();
+        Save(Mats, "Smoke", haze, Color.white, Painted("Smoke", 64, (u, v) =>
+        {
+            float r = 2f * Mathf.Sqrt((u - 0.5f) * (u - 0.5f) + (v - 0.5f) * (v - 0.5f));
+            return Grey(r < 0.5f ? Mathf.Lerp(0.9f, 0.4f, r * 2f) : Mathf.Lerp(0.4f, 0f, r * 2f - 1f));
+        }, true, true));
+        var best = Save(Mats, "Ghost", haze, new Color32(0x5a, 0xa5, 0xff, 84));
+        best.SetFloat("_Cull", 2f);
+        EditorUtility.SetDirty(best);
+    }
+
+    static Shader Haze() => Shader.Find("Windshield/Haze") ?? throw new Exception("Missing shader Haze");
+
+    static readonly Dictionary<string, Mesh> kept = new Dictionary<string, Mesh>();
+
+    // An aircraft in a livery, as a prefab in Resources/Aircraft: its parts
+    // from Assets/Art/Aircraft (scripts/aircraft/unity.ts), named as there,
+    // each surface that turns lying in its hinge.
+    static void Aircraft(string type, string livery, Shader scenery)
+    {
+        string dir = Gen + "/Meshes/" + type;
+        Directory.CreateDirectory(dir);
+        Directory.CreateDirectory("Assets/Resources/Aircraft");
+        var slots = new Dictionary<string, Material>();
+        Material Paint(string slot)
+        {
+            if (slots.TryGetValue(slot, out var m)) return m;
+            string art = "Aircraft/" + livery + "-" + slot;
+            if (!File.Exists("Assets/Art/" + art + ".jpg")) art = "Aircraft/" + type + "-" + slot;
+            bool plain = slot == "glass" || slot == "doors";
+            m = Save(Gen + "/Materials", livery + "-" + slot, scenery,
+                slot == "glass" ? new Color32(0x24, 0x33, 0x44, 0xff) : slot == "doors" ? new Color32(0xbf, 0xc6, 0xce, 0xff) : (Color32)Color.white,
+                plain ? null : Art(art, true));
+            m.SetFloat("_Cull", 0f); // the models' skins are single sheets
+            if (slot == "glass") Look(m, 0.9f, 0.9f, 0.75f);
+            else if (slot == "tyres") Look(m, 0.2f, 0.4f, 0.05f);
+            else Look(m, 0.7f, 0.78f, 0.35f);
+            return slots[slot] = m;
+        }
+
+        var root = new GameObject(livery).transform;
+        var gear = Child("gear", root);
+        Transform Child(string name, Transform parent)
+        {
+            var t = new GameObject(name).transform;
+            t.SetParent(parent, false);
+            return t;
+        }
+        Mesh Kept(Mesh mesh)
+        {
+            string path = dir + "/" + mesh.name + ".asset";
+            // The livery before may have made it.
+            if (kept.TryGetValue(path, out var before)) return before;
+            AssetDatabase.CreateAsset(mesh, path);
+            return kept[path] = mesh;
+        }
+        void Draw(Transform t, Mesh mesh, Material m, bool cast)
+        {
+            t.gameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var r = t.gameObject.AddComponent<MeshRenderer>();
+            r.sharedMaterial = m;
+            r.shadowCastingMode = cast ? ShadowCastingMode.On : ShadowCastingMode.Off;
+        }
+
+        using var file = new BinaryReader(File.OpenRead("Assets/Art/Aircraft/" + type + ".bytes"));
+        string Word() => System.Text.Encoding.ASCII.GetString(file.ReadBytes(12)).Trim();
+        // The model's z runs aft, Unity's ahead.
+        Vector3 Point(float over) => new Vector3(file.ReadInt16() / over, file.ReadInt16() / over, -file.ReadInt16() / over);
+        Vector3 End() => new Vector3(file.ReadSingle(), file.ReadSingle(), -file.ReadSingle());
+        for (int parts = file.ReadInt32(); parts > 0; parts--)
+        {
+            string name = Word(), slot = Word();
+            float units = file.ReadSingle();
+            Vector3 a = End(), b = End();
+            var at = new Vector3[file.ReadInt32()];
+            var t = new int[file.ReadInt32()];
+            var normal = new Vector3[at.Length];
+            var uv = new Vector2[at.Length];
+            for (int i = 0; i < at.Length; i++) at[i] = Point(units);
+            for (int i = 0; i < at.Length; i++) normal[i] = new Vector3(file.ReadSByte(), file.ReadSByte(), -file.ReadSByte()).normalized;
+            for (int i = 0; i < at.Length; i++) uv[i] = new Vector2(file.ReadUInt16() / 65535f, file.ReadUInt16() / 65535f);
+            for (int i = 0; i < t.Length; i++) t[i] = file.ReadUInt16();
+            // Mirrored, a triangle's corners run the other way round.
+            for (int i = 0; i < t.Length; i += 3) (t[i + 1], t[i + 2]) = (t[i + 2], t[i + 1]);
+
+            var parent = name is "main" or "nose" or "doors" or "covers" ? gear : root;
+            if (a != b)
+            {
+                // Its hinge, along the leading edge to starboard.
+                var along = (b - a).normalized;
+                if (along.x < 0f) along = -along;
+                parent = Child(name + " hinge", root);
+                parent.SetPositionAndRotation((a + b) / 2f, Quaternion.FromToRotation(Vector3.right, along));
+                for (int i = 0; i < at.Length; i++)
+                {
+                    at[i] = parent.InverseTransformPoint(at[i]);
+                    normal[i] = parent.InverseTransformDirection(normal[i]);
+                }
+            }
+            var part = Child(name, parent);
+            var mesh = new Mesh { name = name };
+            mesh.vertices = at;
+            mesh.RecalculateBounds();
+            if (name.StartsWith("fan", StringComparison.Ordinal))
+            {
+                // Round its own axis.
+                part.localPosition = mesh.bounds.center;
+                mesh.vertices = at.Select(p => p - part.localPosition).ToArray();
+            }
+            mesh.normals = normal;
+            mesh.uv = uv;
+            mesh.colors32 = Enumerable.Repeat(new Color32(255, 255, 255, 255), at.Length).ToArray();
+            mesh.triangles = t;
+            mesh.RecalculateBounds();
+            // The small parts' shadows are lost in the airframe's.
+            bool small = slot is "detail" or "glass" || name.StartsWith("fan", StringComparison.Ordinal);
+            Draw(part, Kept(mesh), Paint(slot), !small);
+        }
+
+        // Its shade on the ground, from above, the nose's row first.
+        int px = file.ReadInt32();
+        var seen = file.ReadBytes(px * px);
+        var shade = Save(Gen + "/Materials", type + "-shade", Haze(), Color.black,
+            Painted(type + "-shade", px, (u, v) => Grey(seen[Mathf.RoundToInt(v * px) * px + Mathf.RoundToInt(u * px)] / 255f), true, true));
+        float half = type == "A320" ? 23f : 38f; // FILM_MODELS' shadow, film.ts
+        var quad = new Mesh { name = "shade" };
+        quad.vertices = new[] { new Vector3(-half, 0f, half), new Vector3(half, 0f, half), new Vector3(half, 0f, -half), new Vector3(-half, 0f, -half) };
+        quad.uv = new[] { Vector2.zero, Vector2.right, Vector2.one, Vector2.up };
+        quad.colors32 = Enumerable.Repeat(new Color32(255, 255, 255, 255), 4).ToArray();
+        quad.triangles = new[] { 0, 1, 2, 0, 2, 3 };
+        quad.RecalculateBounds();
+        Draw(Child("shade", root), Kept(quad), shade, false);
+
+        PrefabUtility.SaveAsPrefabAsset(root.gameObject, "Assets/Resources/Aircraft/" + livery + ".prefab");
+        UnityEngine.Object.DestroyImmediate(root.gameObject);
     }
 
     // Land.bytes: a count, then each cell's vertices and triangles.

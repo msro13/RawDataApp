@@ -38,6 +38,8 @@ Shader "Windshield/Lit"
         // The ground's layers: painted in their order (Surface, WindshieldBuild.cs).
         _Pull ("Nearer than it is, for the depth", Float) = 0
         _ZWrite ("Writes the depth", Float) = 1
+        // 2: only what faces the eye; 0: both sides, as the replay's aircraft needs.
+        [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull", Float) = 2
     }
     SubShader
     {
@@ -58,6 +60,7 @@ Shader "Windshield/Lit"
             half _Windows;
             float _Pull;
             float _ZWrite;
+            float _Cull;
         CBUFFER_END
         TEXTURE2D(_BaseMap);
         SAMPLER(sampler_BaseMap);
@@ -80,7 +83,7 @@ Shader "Windshield/Lit"
         {
             Name "ForwardLit"
             Tags { "LightMode" = "UniversalForward" }
-            Cull Back
+            Cull [_Cull]
             Offset [_Pull], [_Pull]
             ZWrite [_ZWrite]
             HLSLPROGRAM
@@ -184,7 +187,7 @@ Shader "Windshield/Lit"
                 return tint * worn * 2;
             }
 
-            half4 Frag(Varyings i) : SV_Target
+            half4 Frag(Varyings i, FRONT_FACE_TYPE face : FRONT_FACE_SEMANTIC) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(i);
                 half3 albedo = _BaseColor.rgb * i.color.rgb;
@@ -221,7 +224,7 @@ Shader "Windshield/Lit"
                         glow = dark * step(h, _Windows) * _WsNight * lerp(half3(1, 0.62, 0.3), half3(0.9, 0.95, 1), frac(h * 37)) * (0.35h + frac(h * 91));
                     }
                 #endif
-                half3 n = normalize(i.normalWS);
+                half3 n = normalize(i.normalWS) * IS_FRONT_VFACE(face, 1, -1);
                 float4 shadowCoord = TransformWorldToShadowCoord(i.positionWS);
                 Light sun = GetMainLight(shadowCoord);
                 half lit = saturate(dot(n, sun.direction)) * sun.shadowAttenuation * sun.distanceAttenuation;
@@ -278,7 +281,7 @@ Shader "Windshield/Lit"
             ZWrite On
             ZTest LEqual
             ColorMask 0
-            Cull Back
+            Cull [_Cull]
             HLSLPROGRAM
             #pragma vertex ShadowVert
             #pragma fragment ShadowFrag
@@ -319,7 +322,7 @@ Shader "Windshield/Lit"
             Offset [_Pull], [_Pull]
             ZWrite [_ZWrite]
             ColorMask R
-            Cull Back
+            Cull [_Cull]
             HLSLPROGRAM
             #pragma vertex DepthVert
             #pragma fragment DepthFrag
