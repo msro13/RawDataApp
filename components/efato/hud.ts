@@ -21,6 +21,7 @@ export type Hud = {
   lines: readonly Line[];
   cue: { text: string; why: string; wait: boolean } | null;
   guarded: Guarded | null;
+  damage: boolean; // the pilot monitoring asks what the E/WD shows
   deck: readonly DeckButton[];
   answers: readonly DeckButton[] | null;
   // Where the coach points.
@@ -80,6 +81,7 @@ export function hudOf(
         q?.ask === "CONFIRM" && (e.step === "MASTER" || e.step === "FIRE_PB")
           ? { control: e.step, hand: q.side, fire: plan.kind === "FIRE" ? plan.side : null }
           : null,
+      damage: q?.ask === "DAMAGE",
       deck: deckOf(w),
       answers: answersOf(w),
       tap: target === null || target === "STICK" || target === "RUDDER" || target === "TRIM" || target === "LEVER" ? null : target,

@@ -74,9 +74,9 @@ export function stationFocal(view: Station, w: number, h: number, zoom: number, 
 
 // Local offsets along the engraved tracks. The source has the throttle
 // handles at idle, both speedbrake and flap handles at 456, and gear down.
-export function leverOffsets(d: Pick<Readings, "thrust" | "flaps" | "speedbrake" | "gearDown">) {
+export function leverOffsets(d: Pick<Readings, "thrust" | "flaps" | "speedbrake" | "gearDown" | "gearLever">) {
   const travel = d.thrust < 0 ? -34 * d.thrust : -133 * d.thrust;
-  const gear = d.gearDown ? 0 : 43 * 0.00122;
+  const gear = (1 - (d.gearLever ?? (d.gearDown ? 1 : 0))) * 43 * 0.00122;
   return {
     thrust: travel * 0.00108,
     flaps: (19 * d.flaps - 5) * 0.00108,

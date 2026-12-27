@@ -6,13 +6,18 @@
 // takes the orders and asks for the confirmations; the debrief judges it
 // all against the manuals.
 //
+// The view goes to what the crew is working at (27 Dec 2026, the user: "The
+// view should point automatically towards the item and then expect an action
+// from the user"): the flight deck in 3D over the windshield, a hand on the
+// control, look/ (look.ts when, LookView.tsx how, frame.ts where).
+//
 // The exercise is sim/efato, stepped here 60 times a second; the displays
 // redraw ten times a second from hud.ts, what moves on them every frame
 // (pfd/live.ts). Where it all goes is layout.ts's.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AccessibilityInfo, Alert, Platform, StyleSheet, Text, View, type LayoutChangeEvent, type ViewStyle } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useSharedValue } from "react-native-reanimated";
+import Animated, { useSharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import PageHead from "@/components/PageHead";
@@ -50,10 +55,15 @@ import { efatoLive, paceInit, paceStep, rateOf, type Pace } from "./display";
 import EngineDisplay from "./EngineDisplay";
 import { hudOf } from "./hud";
 import { efatoLayout, insetsOf, type Rect } from "./layout";
+import { lookLayout } from "./look/frame";
+import { lookInit, lookStep, tapOf, type LookState } from "./look/look";
+import type { LeverTouch } from "./look/LookCanvas";
+import LookView from "./look/LookView";
+import { sceneOf } from "./look/scene";
 import OrderDeck from "./OrderDeck";
 import { Pedals, RudderTrim } from "./Pedals";
 import { noteEfato } from "./store";
-import TwinLevers from "./TwinLevers";
+import TwinLevers, { type LeversHandle } from "./TwinLevers";
 import { shakeOf, useEfatoSound } from "./useEfatoSound";
 
 const HUD_EVERY = 6; // steps of the loop
@@ -62,6 +72,7 @@ const TREND_TAU_S = 1.5; // the speed trend's smoothing, as the flight game's
 // The feet off the pedals once the trim holds the rudder this near them.
 const FEET_OFF = 0.04;
 const CONFIRM_MS = 3500;
+const MOVE_MS = 320; // the displays, as the view goes to a control
 const BUTTON = 30;
 
 // The web page under the cockpit: no browser gestures or text selection
@@ -85,6 +96,7 @@ type Running = {
   attention: FwcSounds;
   steps: number;
   shook: number;
+  look: LookState;
 };
 const START = { stickX: 0, stickY: 0 };
 
@@ -124,6 +136,9 @@ export default function EfatoScreen() {
   const tapsRef = useRef<Tap[]>([]);
   const rudderAt = useSharedValue(0);
   const trimAt = useSharedValue(0);
+  const lever1 = useSharedValue(P.leverMct);
+  const lever2 = useSharedValue(P.leverMct);
+  const leversRef = useRef<LeversHandle>(null);
   const onStick = useCallback((v: SidestickValue) => {
     stickRef.current = { stickX: v.x, stickY: v.y };
   }, []);
@@ -151,12 +166,35 @@ export default function EfatoScreen() {
     if (apOn(worldRef.current)) onTap("AP");
   }, [onTap]);
 
+  // --- The look at a control ---
+  // The deck draws once it is loaded; without it, the strip's picture says
+  // which control is asked about.
+  const [deck3d, setDeck3d] = useState<"LOADING" | "READY" | "FAILED">("LOADING");
+  const onDeckReady = useCallback(() => setDeck3d("READY"), []);
+  const onDeckFailed = useCallback(() => setDeck3d("FAILED"), []);
+  const [look, setLook] = useState(begin.look);
+  const [scene, setScene] = useState(() => sceneOf(first, begin.cur, [P.leverMct, P.leverMct]));
+  const onDeed = useCallback(() => {
+    const due = runRef.current.look.look;
+    const tap = due && tapOf(due);
+    if (!tap) return;
+    detent(true);
+    onTap(tap);
+  }, [onTap]);
+  const onLeverTouch = useCallback((what: LeverTouch, side: Side, t: number) => {
+    const levers = leversRef.current;
+    if (what === "TAKE") levers?.take(side);
+    else if (what === "MOVE") levers?.move(t);
+    else levers?.drop();
+  }, []);
+
   const show = useCallback(() => {
     const run = runRef.current;
     const h = hudOf(worldRef.current, run.pace, run.heading, run.accel, run.memory);
     run.memory = h.memory;
     setHud(h.hud);
-  }, []);
+    if (run.look.look) setScene(sceneOf(worldRef.current, run.cur, [lever1.get(), lever2.get()]));
+  }, [lever1, lever2]);
 
   // --- The loop ---
   useGameLoop(
@@ -199,6 +237,10 @@ export default function EfatoScreen() {
         }
         const s = w.f.s;
         run.pace = paceStep(run.pace, w, coached, dt);
+        const was3d = run.look;
+        run.look = lookStep(was3d, w, coached ? run.pace.cue : null, dt);
+        const turned = run.look.look !== was3d.look;
+        if (turned) setLook(run.look);
         run.accel += ((s.vDot - run.accel) * stepS * steps) / TREND_TAU_S;
         run.heading = unwrapDeg(noseHeading(s) * R2D, run.heading);
         run.prev = run.cur;
@@ -216,7 +258,7 @@ export default function EfatoScreen() {
           updateSound(w, run.attention);
           run.attention = { ...NO_ATTENTION, crc: run.attention.crc };
         }
-        if (run.steps % HUD_EVERY === 0 || w.ended) show();
+        if (run.steps % HUD_EVERY === 0 || turned || w.ended) show();
         if (w.ended) {
           const score = judge(w);
           noteEfato(w, score);
@@ -258,13 +300,17 @@ export default function EfatoScreen() {
     live.set(runRef.current.cur);
     rudderAt.set(0);
     trimAt.set(0);
+    lever1.set(P.leverMct);
+    lever2.set(P.leverMct);
+    setLook(runRef.current.look);
+    setDeck3d((was) => (was === "FAILED" ? "LOADING" : was)); // lost with the app away: made again
     resetSound();
     setOver(null);
     setFailed(w.plan.side);
     setAttempt((n) => n + 1);
     show();
     setPhase("READY");
-  }, [draw, live, rudderAt, trimAt, resetSound, show]);
+  }, [draw, live, rudderAt, trimAt, lever1, lever2, resetSound, show]);
   const onExit = useCallback(() => {
     if (router.canGoBack()) router.back();
     else router.replace("/efato");
@@ -326,6 +372,11 @@ export default function EfatoScreen() {
   const l = efatoLayout(win, insets);
   const at = (r: Rect): ViewStyle => ({ position: "absolute", left: r.x, top: r.y, width: r.w, height: r.h });
   const ready = phase === "READY";
+  const looking = deck3d === "READY" ? look.look : null;
+  const aside = lookLayout(l, look.wide);
+  const seen = looking ? aside : null;
+  // In landscape the deck goes on behind the orders and the stick.
+  const backed = seen && look.wide && l.landscape ? styles.backed : null;
   const strip = ready
     ? {
         lines: [],
@@ -338,7 +389,7 @@ export default function EfatoScreen() {
         },
         guarded: null,
       }
-    : { lines: hud.lines, cue: hud.cue, guarded: hud.guarded };
+    : { lines: hud.lines, cue: hud.cue, guarded: looking ? null : hud.guarded };
 
   return (
     <View style={[styles.root, NO_BROWSER_GESTURES]} onLayout={onLayout}>
@@ -355,16 +406,31 @@ export default function EfatoScreen() {
         />
       </View>
 
-      <View style={[at(l.pfd), styles.display]}>
+      {deck3d !== "FAILED" && (
+        <LookView
+          aircraft={aircraft}
+          weather={weather}
+          look={looking}
+          layout={aside}
+          scene={scene}
+          onReady={onDeckReady}
+          onFailed={onDeckFailed}
+          onDeed={onDeed}
+          onLever={onLeverTouch}
+        />
+      )}
+
+      <Animated.View pointerEvents="none" style={[at(l.pfd), styles.display, moved(l.pfd, seen ? seen.pfd : l.pfd)]}>
         <PFD width={l.pfd.w} height={l.pfd.h} data={hud.pfd} live={live} ls={false} leverMct={P.leverMct} />
-      </View>
-      <View style={at(l.ewd)}>
+      </Animated.View>
+      <Animated.View pointerEvents="none" style={[at(l.ewd), moved(l.ewd, seen ? seen.ewd : l.ewd)]}>
         <EngineDisplay width={l.ewd.w} height={l.ewd.h} data={hud.ewd} />
-      </View>
-      <View style={at(l.strip)}>
+        {hud.damage && <View pointerEvents="none" style={styles.ring} />}
+      </Animated.View>
+      <Animated.View pointerEvents="none" style={[at(l.strip), moved(l.strip, seen ? seen.strip : l.strip)]}>
         <CrewStrip width={l.strip.w} height={l.strip.h} {...strip} />
-      </View>
-      <View style={at(l.deck)}>
+      </Animated.View>
+      <View style={[at(l.deck), backed]}>
         {ready ? (
           <View style={styles.go}>
             <PillButton title="Take off" onPress={onGo} style={styles.goPill} />
@@ -376,8 +442,11 @@ export default function EfatoScreen() {
       <View style={[at(l.levers), styles.plate]}>
         <TwinLevers
           key={attempt}
+          ref={leversRef}
           width={l.levers.w}
           height={l.levers.h}
+          left={lever1}
+          right={lever2}
           leverCl={P.leverCl}
           leverMct={P.leverMct}
           mode={hud.levers}
@@ -390,7 +459,7 @@ export default function EfatoScreen() {
       <View style={at(l.trim)}>
         <RudderTrim width={l.trim.w} height={l.trim.h} deg={hud.trimDeg} off={hud.ap} highlight={hud.trim} onRun={onTrim} onReset={onTrimReset} />
       </View>
-      <View style={at(l.stick)}>
+      <View style={[at(l.stick), backed]}>
         <Sidestick
           key={attempt}
           panel
@@ -449,8 +518,17 @@ export default function EfatoScreen() {
 function running(w: EfatoWorld): Running {
   const heading = noseHeading(w.f.s) * R2D;
   const cur = efatoLive(w, heading);
-  return { pace: paceInit(w), prev: cur, cur, heading, accel: w.f.s.vDot, memory: null, attention: NO_ATTENTION, steps: 0, shook: 0 };
+  return { pace: paceInit(w), prev: cur, cur, heading, accel: w.f.s.vDot, memory: null, attention: NO_ATTENTION, steps: 0, shook: 0, look: lookInit(w) };
 }
+
+// A display standing aside, smaller, or away, while the view is on a control.
+const moved = (from: Rect, to: Rect | null) => ({
+  opacity: to ? 1 : 0,
+  transformOrigin: "top left" as const,
+  transform: [{ translateX: to ? to.x - from.x : 0 }, { translateY: to ? to.y - from.y : 0 }, { scale: to ? to.w / from.w : 1 }],
+  transitionProperty: ["opacity" as const, "transform" as const],
+  transitionDuration: MOVE_MS,
+});
 
 // MASTER WARN, flashing, or MASTER CAUT on the glareshield's edge, until
 // the pilot monitoring cancels it.
@@ -472,6 +550,16 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.sm,
     backgroundColor: COLORS.black,
     overflow: "hidden",
+  },
+  ring: {
+    ...StyleSheet.absoluteFill,
+    borderWidth: 3,
+    borderColor: UI.coach,
+    borderRadius: RADIUS.sm,
+  },
+  backed: {
+    borderRadius: RADIUS.lg,
+    backgroundColor: UI.barGlass,
   },
   plate: {
     borderRadius: RADIUS.lg,

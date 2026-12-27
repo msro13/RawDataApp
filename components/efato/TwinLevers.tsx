@@ -7,12 +7,14 @@
 // it (levers.ts). From then on the live lever is the only one that moves.
 //
 // The levers move on the UI thread (worklets); the game gets the live
-// lever's position through scheduleOnRN.
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+// lever's position through scheduleOnRN. The same levers are dragged in the
+// flight deck's 3D view (look/LookView.tsx), which moves these through the
+// handle, by the same rules; where the two stand is the screen's.
+import React, { useCallback, useEffect, useImperativeHandle, useMemo, useState, type Ref } from "react";
 import { Image, StyleSheet, Text, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
-import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
-import { scheduleOnRN } from "react-native-worklets";
+import Animated, { useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from "react-native-reanimated";
+import { scheduleOnRN, scheduleOnUI } from "react-native-worklets";
 
 import { DETENT_NOTICE_MS, thrustDetent } from "@/components/flightgame/controls/a320ControlFeel";
 import PosterPart, { artFit, type ArtFit } from "@/components/flightgame/controls/PosterPart";
@@ -24,9 +26,14 @@ import type { Side } from "@/sim/efato/technique";
 
 import { atIdle, goesBack, type Held, type LeverMode } from "./levers";
 
+// Taken, moved and let go of from elsewhere.
+export type LeversHandle = { take: (side: Side) => void; move: (t: number) => void; drop: () => void };
 type Props = {
+  ref?: Ref<LeversHandle>;
   width: number;
   height: number;
+  left: SharedValue<number>; // where the two stand, 0 IDLE … 1 TOGA
+  right: SharedValue<number>;
   leverCl: number;
   leverMct: number;
   mode: LeverMode;
@@ -44,9 +51,7 @@ const GRIP = { L: 166, R: 312 } as const;
 const NUMBER = 62;
 const BACK_MS = 220;
 
-function TwinLevers({ width, height, leverCl, leverMct, mode, failed, highlight, onChange, onIdle }: Props) {
-  const left = useSharedValue(leverMct);
-  const right = useSharedValue(leverMct);
+function TwinLevers({ ref, width, height, left, right, leverCl, leverMct, mode, failed, highlight, onChange, onIdle }: Props) {
   const from = useSharedValue(0);
   const held = useSharedValue<Held>("BOTH");
   const reported = useSharedValue(false);
@@ -75,24 +80,22 @@ function TwinLevers({ width, height, leverCl, leverMct, mode, failed, highlight,
     else if (atIdle(mode, failed, failed, dead.get())) onIdle(failed);
   }, [mode, failed, left, right, onIdle]);
 
-  const pan = useMemo(() => {
+  const rules = useMemo(() => {
     const detents = [0, leverCl, leverMct, 1];
     const live: Side = failed === "L" ? "R" : "L";
-    return Gesture.Pan()
-      .minDistance(0)
-      .onBegin((e) => {
+    return {
+      take: (near: Side) => {
         "worklet";
-        held.set(mode === "TOGETHER" ? "BOTH" : mode === "LIVE" ? live : e.x < width / 2 ? "L" : "R");
+        held.set(mode === "TOGETHER" ? "BOTH" : mode === "LIVE" ? live : near);
         from.set((held.get() === "R" ? right : left).get());
         reported.set(false);
-      })
-      .onUpdate((e) => {
+      },
+      move: (raw: number) => {
         "worklet";
         // Both still held as the failed engine's is done: the live one goes on.
         const side = mode === "LIVE" && held.get() === "BOTH" ? live : held.get();
         const lever = side === "R" ? right : left;
         if (reported.get()) return; // at IDLE and said so: nothing more until it is let go
-        const raw = Math.max(0, posAt(gripAt(from.get()) + e.translationY / sy));
         let next = raw;
         for (const d of detents) if (Math.abs(raw - d) < DETENT_CAPTURE) next = d;
         if (next === lever.get()) return;
@@ -108,8 +111,8 @@ function TwinLevers({ width, height, leverCl, leverMct, mode, failed, highlight,
           reported.set(true);
           scheduleOnRN(idle, said);
         }
-      })
-      .onFinalize(() => {
+      },
+      drop: () => {
         "worklet";
         const side = held.get();
         const lever = side === "R" ? right : left;
@@ -117,8 +120,37 @@ function TwinLevers({ width, height, leverCl, leverMct, mode, failed, highlight,
         if (!goesBack(mode, side, failed, back, lever.get())) return;
         lever.set(withTiming(back, { duration: BACK_MS }));
         if (side !== failed) scheduleOnRN(emit, back);
-      });
-  }, [mode, failed, leverCl, leverMct, width, sy, left, right, from, held, reported, emit, idle, entered]);
+      },
+    };
+  }, [mode, failed, leverCl, leverMct, left, right, from, held, reported, emit, idle, entered]);
+
+  const pan = useMemo(
+    () =>
+      Gesture.Pan()
+        .minDistance(0)
+        .onBegin((e) => {
+          "worklet";
+          rules.take(e.x < width / 2 ? "L" : "R");
+        })
+        .onUpdate((e) => {
+          "worklet";
+          rules.move(Math.max(0, posAt(gripAt(from.get()) + e.translationY / sy)));
+        })
+        .onFinalize(() => {
+          "worklet";
+          rules.drop();
+        }),
+    [rules, width, sy, from]
+  );
+  useImperativeHandle(
+    ref,
+    () => ({
+      take: (side) => scheduleOnUI(rules.take, side),
+      move: (t) => scheduleOnUI(rules.move, t),
+      drop: () => scheduleOnUI(rules.drop),
+    }),
+    [rules]
+  );
 
   const leftStyle = useAnimatedStyle(() => ({ transform: [{ translateY: (gripAt(left.get()) - DRAWN_Y) * sy }] }));
   const rightStyle = useAnimatedStyle(() => ({ transform: [{ translateY: (gripAt(right.get()) - DRAWN_Y) * sy }] }));
