@@ -23,18 +23,25 @@ export function PairedLine({ paired, title, detail }: { paired: boolean; title: 
   );
 }
 
+const TRIES = 3;
+
 // `paired`: iOS knows of one before anything on it is pressed.
 export default function PadView({ own, pads, paired }: { own: JoySetup; pads: readonly Pad[]; paired: boolean }) {
   const [width, setWidth] = useState(0);
   const [ready, setReady] = useState(false);
-  const [failed, setFailed] = useState(false);
+  // A 3D view that is lost (iOS takes one back from an app left in the
+  // background) is made again, a few times at most.
+  const [lost, setLost] = useState(0);
   const onReady = useCallback(async () => setReady(true), []);
-  const onFailed = useCallback(async () => setFailed(true), []);
+  const onFailed = useCallback(async () => {
+    setReady(false);
+    setLost((n) => n + 1);
+  }, []);
   const shown = useMemo(() => shownPad(own, pads), [own, pads]);
   // The same objects while nothing on it changes, for the web view's sake.
   const said = JSON.stringify(shown && { labels: padLabels(shown.setup, shown.pad), live: padLive(shown.pad) });
   const drawn = useMemo(() => JSON.parse(said) as { labels: PadLabel[]; live: PadLive } | null, [said]);
-  if (!shown || !drawn || failed) return null;
+  if (!shown || !drawn || lost > TRIES) return null;
 
   const { labels, live } = drawn;
   const idle = live.pressed.filter((i) => !labels.some((l) => l.part === i || (l.press && l.part === (i === 10 ? "left" : i === 11 ? "right" : null))));
@@ -42,7 +49,7 @@ export default function PadView({ own, pads, paired }: { own: JoySetup; pads: re
     <View onLayout={(e) => setWidth(Math.floor(e.nativeEvent.layout.width))}>
       {width > 0 && (
         <View style={{ height: padLayout(width, labels).height, opacity: ready ? 1 : 0 }} pointerEvents="none">
-          <PadCanvas width={width} labels={labels} live={live} keys={keysOf(shown.pad.id)} paired={paired || shown.live}
+          <PadCanvas key={lost} width={width} labels={labels} live={live} keys={keysOf(shown.pad.id)} paired={paired || shown.live}
             onReady={onReady} onFailed={onFailed} dom={{ scrollEnabled: false, style: styles.clear }} />
         </View>
       )}
