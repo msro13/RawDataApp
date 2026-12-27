@@ -16,7 +16,8 @@ import FlipCard from "@/components/flashcards/FlipCard";
 import { CARD } from "@/components/flashcards/look";
 import { MemoryCardBack, MemoryCardFront } from "@/components/flashcards/MemoryCardFaces";
 import PageHead from "@/components/PageHead";
-import { INK, SPACING } from "@/components/flightgame/theme";
+import { SPACING } from "@/components/flightgame/theme";
+import { lookStyles, useLook } from "@/components/ui/scheme";
 import { Segmented } from "@/components/tester/Segmented";
 import { PillButton, RoundButton } from "@/components/ui/Ink";
 import { useHydrated } from "@/components/ui/useHydrated";
@@ -27,6 +28,8 @@ const tap = () => {
 };
 
 export default function FlashcardsScreen() {
+  const { INK } = useLook();
+  const styles = useStyles();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const hydrated = useHydrated();
@@ -147,7 +150,7 @@ export default function FlashcardsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = lookStyles(({ INK }) => StyleSheet.create({
   page: {
     flex: 1,
     backgroundColor: INK.bg,
@@ -210,4 +213,4 @@ const styles = StyleSheet.create({
   action: {
     flex: 1,
   },
-});
+}));

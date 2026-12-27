@@ -8,7 +8,8 @@ import { StyleSheet, View } from "react-native";
 import { Host, Picker, Text as SwiftText } from "@expo/ui/swift-ui";
 import { labelsHidden, pickerStyle, tag, tint } from "@expo/ui/swift-ui/modifiers";
 
-import { HOME, INK, SPACING } from "@/components/flightgame/theme";
+import { SPACING } from "@/components/flightgame/theme";
+import { lookStyles, useColorScheme, useLook } from "@/components/ui/scheme";
 
 import type { ChoiceProps } from "./Choice.types";
 
@@ -17,9 +18,12 @@ export { Segmented } from "./Segmented";
 const NONE = ""; // the placeholder's tag
 
 export function Dropdown<T extends string>({ value, options, onChange, labelOf = (v) => v, placeholder = "Choose" }: ChoiceProps<T>) {
+  const { HOME } = useLook();
+  const styles = useStyles();
+  const scheme = useColorScheme();
   return (
     <View style={styles.field}>
-      <Host colorScheme="dark" matchContents>
+      <Host colorScheme={scheme} matchContents>
         <Picker<string>
           selection={value ?? NONE}
           onSelectionChange={(v) => {
@@ -39,7 +43,7 @@ export function Dropdown<T extends string>({ value, options, onChange, labelOf =
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = lookStyles(({ HOME, INK }) => StyleSheet.create({
   field: {
     minHeight: INK.fieldHeight,
     justifyContent: "center",
@@ -48,4 +52,4 @@ const styles = StyleSheet.create({
     borderRadius: INK.fieldHeight / 2,
     backgroundColor: HOME.card,
   },
-});
+}));

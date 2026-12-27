@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { Text, View } from "react-native";
 import { useAccount } from "@/components/account/useAccount";
 import { useTesterProfile } from "@/components/tester/store";
-import { HOME } from "@/components/flightgame/theme";
+import { useLook } from "@/components/ui/scheme";
 import { PillButton } from "@/components/ui/Ink";
 import { eventPoints, eventValue, weeklyEvent, type Attempt } from "@/sim/game/events";
 import { community } from "./api";
@@ -11,6 +11,7 @@ import type { Result, Round } from "./invite";
 export function EventResult({ round, result, stable, why, previous }: {
   round: Round; result?: Result; stable: boolean; why?: string | null; previous: Attempt[];
 }) {
+  const { HOME } = useLook();
   const account = useAccount();
   const name = useTesterProfile()?.username;
   const [state, setState] = useState({ pending: false, done: false, message: "" });

@@ -7,12 +7,14 @@
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 
-import { INK, LIGHT, SPACING } from "@/components/flightgame/theme";
+import { LIGHT, SPACING } from "@/components/flightgame/theme";
+import { lookStyles } from "@/components/ui/scheme";
 import { challengeLine, type Figure } from "@/components/ranking/ranking";
 import { gradient } from "@/components/ui/gradient";
 import { PillButton } from "@/components/ui/Ink";
 
 export default function ChallengePeek({ figures, onFly }: { figures: [Figure, Figure]; onFly: () => void }) {
+  const styles = useStyles();
   const line = challengeLine(figures);
   return (
     <View style={[styles.row, gradient(LIGHT.sunset)]}>
@@ -29,7 +31,7 @@ export default function ChallengePeek({ figures, onFly }: { figures: [Figure, Fi
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = lookStyles(({ INK }) => StyleSheet.create({
   fly: {
     height: 40,
     paddingHorizontal: SPACING.xl,
@@ -57,4 +59,4 @@ const styles = StyleSheet.create({
     color: INK.text2,
     fontSize: 13,
   },
-});
+}));

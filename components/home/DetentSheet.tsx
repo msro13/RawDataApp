@@ -48,7 +48,7 @@ import Animated, {
 import { scheduleOnRN } from "react-native-worklets";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { HOME, HOME_SHEET } from "@/components/flightgame/theme";
+import { lookStyles, useLook } from "@/components/ui/scheme";
 import { drawsTabPill, tabPillRoom } from "@/components/tabs/pill";
 import { SHEET_CONTENT, SheetHeader } from "@/components/tester/Sheet";
 import { gradient } from "@/components/ui/gradient";
@@ -84,6 +84,8 @@ export default function DetentSheet({
   maxWidth?: number; // the content's, in place of SHEET_CONTENT's
   children: React.ReactNode; // faded out as the sheet goes low
 }) {
+  const { HOME } = useLook();
+  const styles = useStyles();
   const insets = useSafeAreaInsets();
   const hydrated = useHydrated(); // the content has icons: see useHydrated
   const [{ w: pageW, h: pageH }, setPage] = useState({ w: 0, h: 0 });
@@ -378,7 +380,7 @@ export default function DetentSheet({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = lookStyles(({ HOME, HOME_SHEET }) => StyleSheet.create({
   page: {
     flex: 1,
     backgroundColor: HOME.backdrop,
@@ -390,7 +392,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     height: 52,
-    ...gradient("linear-gradient(180deg, rgba(0, 0, 0, 0.92) 0%, rgba(0, 0, 0, 0.7) 45%, rgba(0, 0, 0, 0) 100%)"),
+    ...gradient(HOME_SHEET.head),
   },
   sheet: {
     position: "absolute",
@@ -444,4 +446,4 @@ const styles = StyleSheet.create({
     borderRadius: 2.5,
     backgroundColor: HOME.grabber,
   },
-});
+}));

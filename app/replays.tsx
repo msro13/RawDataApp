@@ -12,7 +12,7 @@ import { freshToken, Offline } from "@/components/community/offline";
 import OpenInApp from "@/components/community/OpenInApp";
 import { shareMessage } from "@/components/community/share";
 import ReplayOverlay from "@/components/flightgame/replay/ReplayOverlay";
-import { HOME } from "@/components/flightgame/theme";
+import { AlwaysDark, lookStyles } from "@/components/ui/scheme";
 import { Card, Row, SectionLabel } from "@/components/tester/Cards";
 import Sheet from "@/components/tester/Sheet";
 import { Chips, PillButton } from "@/components/ui/Ink";
@@ -32,6 +32,7 @@ export default function Replays() {
 }
 
 function ReplayLibrary({ owner, link }: { owner: string | null; link?: string }) {
+  const styles = useStyles();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { loaded, signedIn, available, getToken } = useAccount();
@@ -174,6 +175,7 @@ function ReplayLibrary({ owner, link }: { owner: string | null; link?: string })
       onPress={() => router.push("/community")} /></Card>
     {library.friends.map(item => entry(item, "friend"))}
     {playing && <Modal visible onRequestClose={() => play(undefined)}>
+      <AlwaysDark>
       <ReplayOverlay archived {...playing} invite={target ?? undefined} landing={shared}
         insets={{ ...insets, bottom: insets.bottom + (target ? 56 : 0) }} onClose={() => play(undefined)} />
       {target && <View style={[styles.fly, { bottom: insets.bottom + 5 }]}>
@@ -182,12 +184,13 @@ function ReplayLibrary({ owner, link }: { owner: string | null; link?: string })
           router.push({ pathname: "/flightgame/play", params: { mode: "match", flight: playing.flight } });
         }} />
       </View>}
+      </AlwaysDark>
     </Modal>}
   </Sheet>;
 }
 
-const styles = StyleSheet.create({
+const useStyles = lookStyles(({ HOME }) => StyleSheet.create({
   manage: { padding: 14, gap: 12 },
   note: { color: HOME.text2, fontSize: 15, lineHeight: 21 },
   fly: { position: "absolute", alignSelf: "center", zIndex: 11 },
-});
+}));

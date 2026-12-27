@@ -7,7 +7,8 @@ import { StyleSheet, Text, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { MaterialIcons } from "@expo/vector-icons";
 
-import { HOME, INK, SPACING } from "@/components/flightgame/theme";
+import { SPACING } from "@/components/flightgame/theme";
+import { lookStyles, useLook } from "@/components/ui/scheme";
 
 import type { Awards as AwardsT } from "./progress";
 
@@ -15,6 +16,8 @@ const DELAY_MS = 700;
 const STEP_MS = 140;
 
 function Chip({ icon, text, strong, i }: { icon: keyof typeof MaterialIcons.glyphMap; text: string; strong?: boolean; i: number }) {
+  const { HOME, INK } = useLook();
+  const styles = useStyles();
   return (
     <Animated.View entering={FadeInDown.delay(DELAY_MS + i * STEP_MS).duration(240)} style={[styles.chip, strong && styles.strong]}>
       <MaterialIcons name={icon} size={16} color={strong ? INK.onButton : HOME.text} />
@@ -26,6 +29,7 @@ function Chip({ icon, text, strong, i }: { icon: keyof typeof MaterialIcons.glyp
 }
 
 export default function Awards({ awards }: { awards: AwardsT }) {
+  const styles = useStyles();
   const { xp, rankUp, badges } = awards;
   if (xp === 0 && !rankUp && badges.length === 0) return null;
   let i = 0;
@@ -40,7 +44,7 @@ export default function Awards({ awards }: { awards: AwardsT }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = lookStyles(({ HOME, INK }) => StyleSheet.create({
   row: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -67,4 +71,4 @@ const styles = StyleSheet.create({
   strongText: {
     color: INK.onButton,
   },
-});
+}));

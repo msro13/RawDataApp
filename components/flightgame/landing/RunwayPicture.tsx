@@ -10,7 +10,8 @@ import React, { memo, useEffect, useMemo } from "react";
 import { StyleSheet, Text, View, type ViewStyle } from "react-native";
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from "react-native-reanimated";
 
-import { alpha, INK, LIGHT } from "@/components/flightgame/theme";
+import { alpha, LIGHT } from "@/components/flightgame/theme";
+import { lookStyles, useLook } from "@/components/ui/scheme";
 import { gradient } from "@/components/ui/gradient";
 import { TOUCHDOWN_ZONE_M, type Touchdown } from "@/sim/game/landing";
 import type { ReplayTrack } from "@/sim/game/replay";
@@ -60,6 +61,9 @@ type Props = {
 };
 
 export default memo(function RunwayPicture({ width, touchdown: td, track, ghost, earlier, glow, sunset, breathe }: Props) {
+  const { INK } = useLook();
+  const styles = useStyles();
+  const dash = useDash();
   const path = useMemo(() => traceOf(track), [track]);
   const before = useMemo(() => traceOf(ghost), [ghost]);
   const scale = useMemo(() => scaleOf(width, td.distM, [path, before]), [width, td.distM, path, before]);
@@ -93,7 +97,7 @@ export default memo(function RunwayPicture({ width, touchdown: td, track, ghost,
       <Dots from={scale.x(0)} to={flareLabel.x - 8} y={flareY} />
       <Words at={flareLabel} text={`${FLARE_FT} ft`} quiet />
       {dashesOf(ghostLine, 3, 4).map(([a, b], k) => (
-        <Stroke key={k} a={a} b={b} w={1.4} color={DASH} />
+        <Stroke key={k} a={a} b={b} w={1.4} color={dash} />
       ))}
       {name && <Words at={name} text="earlier best" quiet />}
       <Lit tint={tint} x={x} y={y} width={width} line={line} breathe={breathe} />
@@ -113,10 +117,12 @@ export default memo(function RunwayPicture({ width, touchdown: td, track, ghost,
 });
 
 const UNDER_Y = STRIP_Y + STRIP_HALF + 9;
-const DASH = alpha(INK.text, 0.45);
+const useDash = lookStyles(({ INK }) => alpha(INK.text, 0.45));
 
 // The path, drawn from the left, then the light at the touchdown.
 function Lit({ tint, x, y, width, line, breathe }: { tint: string; x: number; y: number; width: number; line: readonly Point[]; breathe: boolean }) {
+  const { INK } = useLook();
+  const styles = useStyles();
   const reduced = useReducedMotion();
   const drawn = useSharedValue(reduced ? 1 : 0);
   const lit = useSharedValue(reduced ? 1 : 0);
@@ -201,6 +207,7 @@ function Dots({ from, to, y }: { from: number; to: number; y: number }) {
 }
 
 function Words({ at, text, quiet }: { at: Label; text: string; quiet?: boolean }) {
+  const styles = useStyles();
   return (
     <Text
       numberOfLines={1}
@@ -214,6 +221,7 @@ function Words({ at, text, quiet }: { at: Label; text: string; quiet?: boolean }
 }
 
 function Mark({ x, y, w, h, on }: { x: number; y: number; w: number; h: number; on: number }) {
+  const { INK } = useLook();
   return <View style={{ position: "absolute", left: x, top: y, width: w, height: h, backgroundColor: alpha(INK.text, on) }} />;
 }
 
@@ -224,6 +232,8 @@ const BARS: readonly [number, number][] = [[150, 3], [450, 2], [600, 1]];
 const AIMING_M = 300;
 
 const Runway = memo(function Runway({ scale, width }: { scale: Scale; width: number }) {
+  const { INK } = useLook();
+  const styles = useStyles();
   const { x, k, to } = scale;
   const left = x(0);
   const [zone0, zone1] = TOUCHDOWN_ZONE_M;
@@ -257,7 +267,7 @@ const Runway = memo(function Runway({ scale, width }: { scale: Scale; width: num
 
 const strip = { position: "absolute", top: STRIP_Y - STRIP_HALF, height: 2 * STRIP_HALF } as const;
 
-const styles = StyleSheet.create({
+const useStyles = lookStyles(({ INK }) => StyleSheet.create({
   runway: {
     ...StyleSheet.absoluteFill,
     overflow: "hidden",
@@ -347,4 +357,4 @@ const styles = StyleSheet.create({
     color: INK.text2,
     fontSize: 12,
   },
-});
+}));

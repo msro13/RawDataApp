@@ -5,11 +5,13 @@
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 
-import { HOME, SPACING } from "@/components/flightgame/theme";
+import { SPACING } from "@/components/flightgame/theme";
+import { lookStyles } from "@/components/ui/scheme";
 
 import type { RankState } from "./xp";
 
 export default function RankBar({ rank, xp, compact }: { rank: RankState; xp: number; compact?: boolean }) {
+  const styles = useStyles();
   const caption = rank.next ? `${rank.toNext.toLocaleString("en-GB")} XP to ${rank.next.title}` : `${xp.toLocaleString("en-GB")} XP`;
   return (
     <View
@@ -33,7 +35,7 @@ export default function RankBar({ rank, xp, compact }: { rank: RankState; xp: nu
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = lookStyles(({ HOME }) => StyleSheet.create({
   wrap: {
     gap: 6,
     alignSelf: "stretch",
@@ -77,4 +79,4 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontVariant: ["tabular-nums"],
   },
-});
+}));

@@ -8,7 +8,7 @@
 import React, { useState } from "react";
 import { StyleSheet, View, type GestureResponderEvent, type LayoutChangeEvent } from "react-native";
 
-import { HOME } from "@/components/flightgame/theme";
+import { lookStyles } from "@/components/ui/scheme";
 
 import { valueAt, type SliderProps } from "./Slider.types";
 
@@ -17,6 +17,7 @@ const TRACK = 6;
 const HEIGHT = 44;
 
 export default function Slider({ value, min, max, step, onChange, label, valueText }: SliderProps) {
+  const styles = useStyles();
   const [width, setWidth] = useState(0);
   const span = Math.max(1, width - THUMB);
   const fraction = max > min ? (value - min) / (max - min) : 0;
@@ -54,7 +55,7 @@ export default function Slider({ value, min, max, step, onChange, label, valueTe
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = lookStyles(({ HOME }) => StyleSheet.create({
   hit: {
     height: HEIGHT,
     justifyContent: "center",
@@ -80,4 +81,4 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFFFFF",
     boxShadow: "0 2px 6px rgba(0, 0, 0, 0.35)",
   },
-});
+}));

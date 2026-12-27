@@ -10,7 +10,8 @@ import { useApproachLog } from "@/components/flightgame/debrief/logStore";
 import { failureHistoryStore } from "@/components/flightgame/failures/historyStore";
 import { landingHistoryStore } from "@/components/flightgame/landing/historyStore";
 import { LOG_FILTERS, logBest, logCounts, type LogFilter, type LogSources } from "@/components/flightgame/logbook/logbook";
-import { HOME, INK, SPACING } from "@/components/flightgame/theme";
+import { SPACING } from "@/components/flightgame/theme";
+import { lookStyles, useLook } from "@/components/ui/scheme";
 import { pct, whenText } from "@/components/tasksharing/history";
 import { useHistory } from "@/components/tasksharing/stores";
 import { Card, Row, SectionLabel } from "@/components/tester/Cards";
@@ -59,6 +60,8 @@ const LOG_NONE: Record<LogFilter, string> = {
 // name, the aircraft and seat, the stick, the account, the interview's
 // permissions, the reset) is in Settings, the gear (app/settings.tsx).
 export default function ProfileTab() {
+  const { HOME } = useLook();
+  const styles = useStyles();
   const router = useRouter();
   const profile = useTesterProfile();
   const account = useAccount();
@@ -244,7 +247,7 @@ export default function ProfileTab() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = lookStyles(({ HOME, INK }) => StyleSheet.create({
   who: {
     alignItems: "center",
     gap: SPACING.sm,
@@ -317,4 +320,4 @@ const styles = StyleSheet.create({
     color: HOME.text2,
     fontSize: 13,
   },
-});
+}));

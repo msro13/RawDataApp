@@ -1,11 +1,13 @@
 // Which face a card is drawn in: the deck deals them black and white by
-// turns (23 Dec 2026, the user), the first one black, and every piece of a
-// card reads its colours from here.
+// turns (23 Dec 2026, the user), the first one as the page is, black in the
+// dark look and white in the light one, and every piece of a card reads its
+// colours from here.
 import { createContext, useContext } from "react";
 
 import { CARD_FACES, type CardFace } from "@/components/flightgame/theme";
 
-export const faceOf = (i: number): CardFace => (i % 2 === 0 ? CARD_FACES.dark : CARD_FACES.light);
+export const faceOf = (i: number, scheme: keyof typeof CARD_FACES = "dark"): CardFace =>
+  CARD_FACES[i % 2 === 0 ? scheme : scheme === "dark" ? "light" : "dark"];
 
 export const FaceContext = createContext<CardFace>(CARD_FACES.dark);
 export const useFace = () => useContext(FaceContext);

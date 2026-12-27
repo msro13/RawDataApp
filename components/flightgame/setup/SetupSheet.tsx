@@ -23,7 +23,8 @@ import type { PfdLive, PfdLiveValue } from "@/components/flightgame/pfd/live";
 import OutsideView from "@/components/flightgame/outside/OutsideView";
 import { SKY } from "@/components/flightgame/outside/sky";
 import { gradient } from "@/components/ui/gradient";
-import { COLORS, HOME, INK, SPACING } from "@/components/flightgame/theme";
+import { COLORS, SPACING } from "@/components/flightgame/theme";
+import { lookStyles, useLook } from "@/components/ui/scheme";
 import { Segmented } from "@/components/tester/Choice";
 import { Footer, InkScreen, PillButton, RoundButton } from "@/components/ui/Ink";
 import Slider from "@/components/ui/Slider";
@@ -70,6 +71,7 @@ type Props = {
 };
 
 export default function SetupSheet({ choices, onChange, onStep, onStart, onClose }: Props) {
+  const styles = useStyles();
   const window = useWindowDimensions();
   const [step, setStep] = useState(0);
   const [forward, setForward] = useState(true);
@@ -136,6 +138,7 @@ export default function SetupSheet({ choices, onChange, onStep, onStart, onClose
 type StepProps = { c: SetupChoices; onChange: (patch: Partial<SetupChoices>) => void };
 
 function ApproachStep({ c, onChange }: StepProps) {
+  const styles = useStyles();
   const { plan } = useStart(c);
   return (
     <>
@@ -171,6 +174,8 @@ function ApproachStep({ c, onChange }: StepProps) {
 }
 
 function WindStep({ c, onChange }: StepProps) {
+  const { HOME } = useLook();
+  const styles = useStyles();
   const w = c.wind;
   const gust = w.gustKt !== undefined ? w.gustKt - w.speedKt : 0;
   const set = (patch: { fromDeg?: number; speedKt?: number; gust?: number }) => {
@@ -221,6 +226,7 @@ function WindStep({ c, onChange }: StepProps) {
 }
 
 function ConditionsStep({ c, onChange }: StepProps) {
+  const styles = useStyles();
   const index = Math.max(0, CEILINGS.indexOf(c.ceilingFt));
   return (
     <>
@@ -303,6 +309,7 @@ function useStart(c: SetupChoices) {
 }
 
 function Field({ label, value, children }: { label: string; value: string; children: React.ReactNode }) {
+  const styles = useStyles();
   return (
     <View style={styles.field}>
       <View style={styles.fieldHead}>
@@ -316,6 +323,7 @@ function Field({ label, value, children }: { label: string; value: string; child
 
 // The navigation display, as wide as the sheet.
 function NdPreview({ start, plan, maxH }: { start: GameStart; plan: ReturnType<typeof gameStartPlan>; maxH: number }) {
+  const styles = useStyles();
   const [w, setW] = useState(0);
   const h = Math.round(Math.min(w * 0.78, 340, maxH));
   return (
@@ -330,6 +338,7 @@ function NdPreview({ start, plan, maxH }: { start: GameStart; plan: ReturnType<t
 // The view from the windshield at the cloud's base (or at 600 ft in clear
 // air), on the glideslope, lined up with the runway.
 function BreakOutPreview({ choices, maxH }: { choices: SetupChoices; maxH: number }) {
+  const styles = useStyles();
   const { ceilingFt, rain, timeOfDay, wind } = choices;
   const [w, setW] = useState(0);
   const h = Math.round(Math.min(w * 0.5, maxH));
@@ -364,7 +373,7 @@ function BreakOutPreview({ choices, maxH }: { choices: SetupChoices; maxH: numbe
 
 const BEZEL = 6;
 
-const styles = StyleSheet.create({
+const useStyles = lookStyles(({ HOME, INK }) => StyleSheet.create({
   content: { flex: 1 },
   wide: { flexDirection: "row" },
   side: { width: "43%", alignSelf: "flex-start" },
@@ -508,4 +517,4 @@ const styles = StyleSheet.create({
     textAlign: "center",
     marginBottom: SPACING.xs,
   },
-});
+}));

@@ -9,11 +9,11 @@ import React, { useState } from "react";
 import { StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
 
-import { alpha, COLORS, HOME_SHEET, INK, PFD_FONT, PFD_FONT_BOLD, SPACING } from "@/components/flightgame/theme";
+import { alpha, COLORS, PFD_FONT, PFD_FONT_BOLD, SPACING } from "@/components/flightgame/theme";
+import { lookStyles, useLook } from "@/components/ui/scheme";
 import { DEFAULT_CHOICES, type SetupChoices } from "@/components/flightgame/setup/choices";
 import { labelOf } from "@/components/flightgame/setup/conditions";
 import { RUNWAY_ID } from "@/components/flightgame/setup/describe";
-import { TONE_COLOUR } from "@/components/flightgame/debrief/DebriefCard";
 import { PillButton } from "@/components/ui/Ink";
 import type { Tone } from "@/sim/game/approach";
 import { windText } from "@/sim/world/wind";
@@ -31,6 +31,8 @@ export default function ApproachCard({
   onSetup: () => void;
   fill?: boolean;
 }) {
+  const { VERDICT_TINT } = useLook();
+  const styles = useStyles();
   const c = saved ?? DEFAULT_CHOICES;
   return (
     <View style={[styles.card, fill && styles.fill]}>
@@ -40,7 +42,7 @@ export default function ApproachCard({
       </Text>
       {saved && last ? (
         <View style={styles.last} accessible accessibilityLabel={`Last time: ${last.text}`}>
-          <View style={[styles.lastDot, { backgroundColor: TONE_COLOUR[last.tone] }]} />
+          <View style={[styles.lastDot, { backgroundColor: VERDICT_TINT[last.tone] }]} />
           <Text style={styles.lastText} numberOfLines={1}>
             Last time: {last.text}
           </Text>
@@ -59,6 +61,7 @@ export default function ApproachCard({
 // leaves it, at least the least it has on a phone.
 const PROFILE_MIN_H = 150;
 function Profile({ choices, fill }: { choices: SetupChoices; fill: boolean }) {
+  const styles = useStyles();
   const [size, setSize] = useState({ w: 0, h: 0 });
   const w = size.w;
   const h = fill ? size.h : Math.round(Math.min(Math.max(w * 0.46, PROFILE_MIN_H), 220));
@@ -125,6 +128,7 @@ const GAP = 4;
 // dashed borders differ from one platform to the next, and iOS draws none
 // on one side alone.
 function Dashes({ top }: { top: number }) {
+  const styles = useStyles();
   return (
     <View style={[styles.dashes, { top }]}>
       {Array.from({ length: 120 }, (_, i) => (
@@ -136,6 +140,7 @@ function Dashes({ top }: { top: number }) {
 
 // A straight line between two points: a thin view turned about its middle.
 function Line({ a, b }: { a: Pt; b: Pt }) {
+  const styles = useStyles();
   const length = Math.hypot(b.x - a.x, b.y - a.y);
   return (
     <View
@@ -152,7 +157,7 @@ function Line({ a, b }: { a: Pt; b: Pt }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = lookStyles(({ HOME_SHEET, INK }) => StyleSheet.create({
   card: {
     borderRadius: INK.cardRadius,
     borderCurve: "continuous",
@@ -302,4 +307,4 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: "600",
   },
-});
+}));

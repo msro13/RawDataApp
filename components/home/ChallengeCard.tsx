@@ -16,14 +16,15 @@
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 
-import { HOME, HOME_SHEET, INK, LIGHT, SPACING } from "@/components/flightgame/theme";
+import { LIGHT, SPACING } from "@/components/flightgame/theme";
+import { lookStyles } from "@/components/ui/scheme";
 import { formatG, reviewMark, type Figure, type RankingEntry } from "@/components/ranking/ranking";
 import { gradient } from "@/components/ui/gradient";
 import { PillButton } from "@/components/ui/Ink";
 
 import { CHALLENGE_BRIEFING, FIRST_LANDING } from "./today";
 
-const MEDAL = [HOME.gold, HOME.silver, HOME.bronze];
+const useMedal = lookStyles(({ HOME }) => [HOME.gold, HOME.silver, HOME.bronze]);
 
 export default function ChallengeCard({
   figures: [best, place],
@@ -38,6 +39,7 @@ export default function ChallengeCard({
   onRanking: () => void;
   fill?: boolean;
 }) {
+  const styles = useStyles();
   const fresh = best.kind === "none";
   return (
     <View style={[styles.card, gradient(LIGHT.sunset), fill && styles.fill]}>
@@ -82,6 +84,8 @@ export default function ChallengeCard({
 }
 
 function Leaders({ leaders }: { leaders: readonly RankingEntry[] }) {
+  const styles = useStyles();
+  const medal = useMedal();
   return (
     <View
       style={styles.leaders}
@@ -90,7 +94,7 @@ function Leaders({ leaders }: { leaders: readonly RankingEntry[] }) {
     >
       {leaders.map((e, i) => (
         <View key={e.position} style={styles.leader}>
-          <Text style={[styles.position, { color: MEDAL[i] }]}>{e.position}</Text>
+          <Text style={[styles.position, { color: medal[i] }]}>{e.position}</Text>
           <Text style={[styles.name, e.me && styles.me]} numberOfLines={1}>
             {e.name}
             {reviewMark(e)}
@@ -102,7 +106,7 @@ function Leaders({ leaders }: { leaders: readonly RankingEntry[] }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = lookStyles(({ HOME_SHEET, INK }) => StyleSheet.create({
   card: {
     borderRadius: INK.cardRadius,
     borderCurve: "continuous",
@@ -206,4 +210,4 @@ const styles = StyleSheet.create({
   me: {
     color: INK.sunlit,
   },
-});
+}));

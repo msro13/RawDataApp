@@ -3,7 +3,8 @@ import { Linking, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { MaterialIcons } from "@expo/vector-icons";
 
-import { INK, SPACING } from "@/components/flightgame/theme";
+import { SPACING } from "@/components/flightgame/theme";
+import { lookStyles, useLook } from "@/components/ui/scheme";
 import { AI_PROVIDERS, CONSENT_COPY, voiceAllowed } from "@/components/interview/consent";
 import { consentStore, setInterviewConsent, setVoiceConsent } from "@/components/interview/consentStore";
 import { interviewById } from "@/components/interview/historyStore";
@@ -18,6 +19,8 @@ import { useHydrated } from "@/components/ui/useHydrated";
 // From the interview's Start or Carry on (`id`: the interview to open once
 // agreed) and from Settings (no id: back to Settings). Not now sends nothing.
 export default function InterviewConsent() {
+  const { INK } = useLook();
+  const styles = useStyles();
   const router = useRouter();
   const hydrated = useHydrated(); // the list has icons: see useHydrated
   const { id, demo } = useLocalSearchParams<{ id?: string; demo?: string }>();
@@ -80,7 +83,7 @@ export default function InterviewConsent() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = lookStyles(({ INK }) => StyleSheet.create({
   flex: {
     flex: 1,
   },
@@ -159,4 +162,4 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     textAlign: "center",
   },
-});
+}));

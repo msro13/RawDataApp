@@ -13,7 +13,8 @@ import {
   type JoyAction, type JoyAxis, type Pad,
 } from "@/components/flightgame/controls/joystick";
 import { joystickStore } from "@/components/flightgame/controls/joystickStore";
-import { HOME, INK, SPACING } from "@/components/flightgame/theme";
+import { SPACING } from "@/components/flightgame/theme";
+import { lookStyles, useLook } from "@/components/ui/scheme";
 import { Card, SectionLabel } from "@/components/tester/Cards";
 import Sheet from "@/components/tester/Sheet";
 import { TextLink } from "@/components/ui/Ink";
@@ -50,6 +51,8 @@ const same = (a: Pad[], b: Pad[]) => JSON.stringify(a) === JSON.stringify(b);
 type Asking = { kind: "axis"; of: JoyAxis } | { kind: "button"; of: JoyAction };
 
 export default function JoystickScreen() {
+  const { INK } = useLook();
+  const styles = useStyles();
   const router = useRouter();
   const own = joystickStore.use() ?? NO_SETUP;
   const [pads, setPads] = useState<Pad[]>(NO_PADS);
@@ -166,6 +169,7 @@ export default function JoystickScreen() {
 
 // An axis's reading: from the middle, or from the left for a lever.
 function Bar({ value, fromLeft, ends }: { value: number | null; fromLeft: boolean; ends: [string, string] }) {
+  const styles = useStyles();
   const at = ((value ?? (fromLeft ? -1 : 0)) + 1) * 50; // % along
   const start = fromLeft ? 0 : 50;
   return (
@@ -180,7 +184,7 @@ function Bar({ value, fromLeft, ends }: { value: number | null; fromLeft: boolea
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = lookStyles(({ HOME, INK }) => StyleSheet.create({
   lead: { color: HOME.text, fontSize: 17, lineHeight: 24 },
   note: { color: HOME.text2, fontSize: 15, lineHeight: 20 },
   row: { flexDirection: "row", alignItems: "center", gap: SPACING.lg, minHeight: 72, paddingHorizontal: SPACING.lg, paddingVertical: SPACING.md },
@@ -196,4 +200,4 @@ const styles = StyleSheet.create({
   fill: { position: "absolute", top: 0, bottom: 0, borderRadius: 3, backgroundColor: INK.sky },
   mark: { position: "absolute", top: -4, width: 4, height: 14, marginLeft: -2, borderRadius: 2, backgroundColor: HOME.text },
   reset: { alignSelf: "center", marginTop: SPACING.md },
-});
+}));

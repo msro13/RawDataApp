@@ -4,7 +4,8 @@ import { useRouter } from "expo-router";
 
 import { bestByFailure } from "@/components/flightgame/failures/history";
 import { failureHistoryStore } from "@/components/flightgame/failures/historyStore";
-import { HOME, SPACING } from "@/components/flightgame/theme";
+import { SPACING } from "@/components/flightgame/theme";
+import { lookStyles } from "@/components/ui/scheme";
 import { ActionCard, Card, Row, SectionLabel } from "@/components/tester/Cards";
 import Sheet from "@/components/tester/Sheet";
 import { TONE } from "@/components/flashcards/look";
@@ -52,6 +53,7 @@ const ROWS: readonly DrillRow[] = [
 // in Statistics. The same failures can come unannounced on any approach
 // (Setup's Surprise failure).
 export default function MemoryItemsScreen() {
+  const styles = useStyles();
   const router = useRouter();
   const best = bestByFailure(failureHistoryStore.use() ?? []);
   return (
@@ -111,7 +113,7 @@ export default function MemoryItemsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = lookStyles(({ HOME }) => StyleSheet.create({
   fill: {
     flex: 1,
   },
@@ -128,4 +130,4 @@ const styles = StyleSheet.create({
     marginHorizontal: SPACING.xs,
     marginTop: SPACING.sm,
   },
-});
+}));

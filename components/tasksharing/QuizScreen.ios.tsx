@@ -23,7 +23,8 @@ import { summarize } from "./history";
 import { airlineChoices, flagStatus, ROLE_CHOICE, type QuizFlag as Flag } from "./flags";
 import { quizItems } from "./procedures";
 import { flagIncorrect, quizMemoryStore, recordAnswer, recordQuiz, setAirlineRole, useHistory, useProcedures } from "./stores";
-import { alpha, HOME, INK } from "@/components/flightgame/theme";
+import { alpha, INK } from "@/components/flightgame/theme";
+import { useLook } from "@/components/ui/scheme";
 import { PillButton } from "@/components/ui/Ink";
 
 type QuizItem = ReturnType<typeof quizItems>[number];
@@ -39,6 +40,7 @@ const ROLE_NAME: Record<string, string> = {
 
 
 export default function QuizScreen({ phaseId }: { phaseId?: string }) {
+  const { HOME } = useLook();
   const p = usePalette();
   const router = useRouter();
   const { phases } = useProcedures();

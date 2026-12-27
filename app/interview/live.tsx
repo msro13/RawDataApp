@@ -3,7 +3,8 @@ import { StyleSheet, Text, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 
 import { useAccount } from "@/components/account/useAccount";
-import { INK, SPACING } from "@/components/flightgame/theme";
+import { SPACING } from "@/components/flightgame/theme";
+import { lookStyles } from "@/components/ui/scheme";
 import { FINAL_ERRORS } from "@/components/interview/api";
 import { interviewById } from "@/components/interview/historyStore";
 import { questionLine, type InterviewEntry } from "@/components/interview/interview";
@@ -19,6 +20,7 @@ import { Footer, InkScreen, PillButton, RoundButton, TextLink } from "@/componen
 // and Done. It ends on the review, with the verdict and the coach on every
 // answer. Left half-way, it is carried on from the same question.
 export default function LiveInterviewScreen() {
+  const styles = useStyles();
   const router = useRouter();
   const { id, demo } = useLocalSearchParams<{ id?: string; demo?: string }>();
   const [entry] = useState(() => interviewById(id));
@@ -33,6 +35,7 @@ export default function LiveInterviewScreen() {
 }
 
 function Room({ entry, demo }: { entry: InterviewEntry; demo: boolean }) {
+  const styles = useStyles();
   const router = useRouter();
   const account = useAccount();
   const { state, level, done, resume, retry, toWritten } = useLive(entry, { getToken: account.getToken, ready: demo || account.loaded, demo });
@@ -84,7 +87,7 @@ function Room({ entry, demo }: { entry: InterviewEntry; demo: boolean }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = lookStyles(({ INK }) => StyleSheet.create({
   question: {
     color: INK.text,
     fontSize: 16,
@@ -107,4 +110,4 @@ const styles = StyleSheet.create({
     fontSize: 17,
     textAlign: "center",
   },
-});
+}));

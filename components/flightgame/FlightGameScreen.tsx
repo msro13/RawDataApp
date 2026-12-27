@@ -171,6 +171,7 @@ import { parseStartParams } from "@/components/flightgame/setup/choices";
 import { savedChoices } from "@/components/flightgame/setup/saved";
 import { useGameSound } from "@/components/flightgame/sound/useGameSound";
 import { COCKPIT, COLORS, GLARESHIELD, INK } from "@/components/flightgame/theme";
+import { DeviceLook } from "@/components/ui/scheme";
 import { gradient } from "@/components/ui/gradient";
 import Module from "@/components/flightgame/controls/Module";
 import { flightPathAngle, groundSpeed, noseHeading, verticalSpeed } from "@/sim/aircraft/kinematics";
@@ -2875,6 +2876,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
             top={Math.max(insets.top + barH, sillY - 10)} skip={() => teach({ type: "finish" })} />
         )}
         {game && report && (
+          <DeviceLook>
           <ChallengeReport
             kicker={round ? contestTitle : game.kicker}
             contest={!!round}
@@ -2914,8 +2916,9 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
                   ]),
             ]}
           />
+          </DeviceLook>
         )}
-        {!landing && debriefShown && <DebriefOverlay extra={extra} debrief={debriefShown} onReplay={replay ? onReplay : undefined} onAgain={onReset} onExit={onClose} />}
+        {!landing && debriefShown && <DeviceLook><DebriefOverlay extra={extra} debrief={debriefShown} onReplay={replay ? onReplay : undefined} onAgain={onReset} onExit={onClose} /></DeviceLook>}
         {replaying && replay && <ReplayOverlay ghost={ghost} invite={result} replyTo={round?.invite} landing={sharedLanding} score={report?.report.score ?? debriefShown?.landing?.score} track={replay} weather={filmWeather} insets={insets} onClose={onReplayDone} />}
       </View>
     </View>

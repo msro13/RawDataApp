@@ -7,7 +7,6 @@
 // is BrowseScreen.ios.tsx.
 import React, { useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { useColorScheme } from "@/components/ui/scheme";
 import { useRouter } from "expo-router";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 
@@ -26,7 +25,8 @@ import {
   withRole,
 } from "./procedures";
 import { useProcedures } from "./stores";
-import { alpha, HOME, INK, MONO, ROLE_TINT } from "@/components/flightgame/theme";
+import { alpha, MONO } from "@/components/flightgame/theme";
+import { lookStyles, useLook } from "@/components/ui/scheme";
 import { Card } from "@/components/tester/Cards";
 
 interface Props {
@@ -34,9 +34,10 @@ interface Props {
 }
 
 export default function BrowseScreen({ phaseId }: Props) {
+  const { HOME } = useLook();
+  const colors = useColors();
+  const styles = useStyles();
   const router = useRouter();
-  const theme = useColorScheme() === "dark" ? "dark" : "light";
-  const colors = theme === "dark" ? darkColors : lightColors;
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState<string | null>(null); // the section with the form open
   const { phases, deleted, overrides, base, update } = useProcedures(editing);
@@ -284,23 +285,7 @@ export default function BrowseScreen({ phaseId }: Props) {
   );
 }
 
-const lightColors = {
-  bg: "#f2f2f7",
-  card: "#ffffff",
-  text: "#000000",
-  secondaryText: "#8e8e93",
-  separator: "#c6c6c8",
-  accent: "#007AFF",
-  leftBadge: "#007AFF",
-  rightBadge: "#FF9500",
-  bothBadge: "#34C759",
-  valueText: "#007AFF",
-  destructive: "#FF3B30",
-  conditionBg: "#fff3cd",
-  conditionText: "#856404",
-};
-
-const darkColors: typeof lightColors = {
+const useColors = lookStyles(({ HOME, ROLE_TINT }) => ({
   bg: HOME.backdrop,
   card: HOME.card,
   text: HOME.text,
@@ -314,9 +299,9 @@ const darkColors: typeof lightColors = {
   destructive: HOME.red,
   conditionBg: alpha(HOME.orange, 0.14),
   conditionText: HOME.orange,
-};
+}));
 
-const styles = StyleSheet.create({
+const useStyles = lookStyles(({ HOME, INK }) => StyleSheet.create({
   container: {
     flex: 1,
   },
@@ -462,4 +447,4 @@ const styles = StyleSheet.create({
     paddingHorizontal: INK.margin,
     paddingBottom: 40,
   },
-});
+}));

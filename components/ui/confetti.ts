@@ -4,9 +4,9 @@
 // ways (15 Dec 2026, the report's celebration by the landing,
 // flightgame/landing/celebration.ts): a rain from the card's top, and a
 // Butter's burst out from behind the figure, up and falling back.
-// Colours: the Challenge's own light and the app's sky, and white
+// Colours: the Challenge's own light and the app's sky, and white (black on a light page)
 // (theme.ts's rule: colour that says something; here, a new best).
-import { INK } from "@/components/flightgame/theme";
+import { LOOKS } from "@/components/flightgame/theme";
 
 export type Piece = {
   x: number; // 0..1 across
@@ -19,7 +19,11 @@ export type Piece = {
   color: string;
 };
 
-const COLORS = [INK.sunlit, INK.sky, INK.text, INK.sunlit];
+export type Scheme = keyof typeof LOOKS;
+const coloursOf = (scheme: Scheme) => {
+  const { sunlit, sky, text } = LOOKS[scheme].INK;
+  return [sunlit, sky, text, sunlit];
+};
 
 // A small, fixed random stream (mulberry32).
 export function stream(seed: number) {
@@ -33,7 +37,8 @@ export function stream(seed: number) {
   };
 }
 
-export function confettiPieces(n: number, seed = 1307): Piece[] {
+export function confettiPieces(n: number, scheme: Scheme = "dark", seed = 1307): Piece[] {
+  const colours = coloursOf(scheme);
   const r = stream(seed);
   return Array.from({ length: n }, (_, k) => ({
     x: r(),
@@ -43,7 +48,7 @@ export function confettiPieces(n: number, seed = 1307): Piece[] {
     turns: 1 + Math.floor(r() * 3),
     w: 6 + r() * 5,
     h: 10 + r() * 8,
-    color: COLORS[k % COLORS.length],
+    color: colours[k % colours.length],
   }));
 }
 
@@ -55,7 +60,8 @@ export type BurstPiece = Omit<Piece, "x" | "fall"> & { angle: number; speed: num
 export const GRAVITY = 0.9; // card heights a second, a second
 export const BURST_S = 2.2; // how long a piece flies
 
-export function burstPieces(n: number, seed = 1512): BurstPiece[] {
+export function burstPieces(n: number, scheme: Scheme = "dark", seed = 1512): BurstPiece[] {
+  const colours = coloursOf(scheme);
   const r = stream(seed);
   return Array.from({ length: n }, (_, k) => ({
     angle: (r() * 2 - 1) * 1.05,
@@ -65,7 +71,7 @@ export function burstPieces(n: number, seed = 1512): BurstPiece[] {
     turns: 1 + Math.floor(r() * 4),
     w: 5 + r() * 5,
     h: 9 + r() * 8,
-    color: COLORS[k % COLORS.length],
+    color: colours[k % colours.length],
   }));
 }
 
@@ -84,7 +90,8 @@ export function burstAt(p: BurstPiece, t: number): { x: number; y: number } {
 // figure's width and height from its centre).
 export type Glint = { dx: number; dy: number; rise: number; delay: number; size: number; color: string };
 
-export function glintPieces(n: number, seed = 905): Glint[] {
+export function glintPieces(n: number, scheme: Scheme = "dark", seed = 905): Glint[] {
+  const { INK } = LOOKS[scheme];
   const r = stream(seed);
   return Array.from({ length: n }, (_, k) => {
     const a = (k / n) * 2 * Math.PI + r() * 0.5;
