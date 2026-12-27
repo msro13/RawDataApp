@@ -109,7 +109,8 @@ The app has four tabs: **Home · Train · Ranking · Profile** (`components/tabs
 A sheet of black glass over a night approach photo, dragged between three heights (full, middle, low). It opens in the middle, with the runway and its approach lights showing above it.
 
 - **Greeting and progress line.** "Hi, *name*", your rank and your run of days ("5 days · fly today"). The avatar (your photo or initials) opens Profile.
-- **Challenge card** (first, always). "Perfect Touchdowns": *short final, fully configured, wind calm, cleared to land*. Your best *g*, your place on the ranking or the softest landing to beat, **Fly Now!** and **Ranking**. Its **Today** row shows the Daily Challenge's wind and cloud, where you stand today and the time to the next one.
+- **Challenge card** (first, always). "ILS Z RWY 35", *Landing checklist complete*, *Cleared to land*, **Fly Now!** and **Ranking**, then your best *g* (with your place on the ranking) beside the ranking's top 3.
+- **Daily Challenge card.** The day's wind and cloud, where you stand today, the time to the next one, and **Fly**.
 - **Career card.** The next level, its conditions and its stars, flown in one tap with **Continue**; the chapter's levels as steps below; **Levels** opens the whole Career.
 - **Customised approach card.** Your last setup drawn from the side over 8 NM (the glide path, the threshold to 4 NM), how it went last time, and **Setup**.
 - **Tiles.** Quiz, Logbook, Tasksharing, Memory items and Command interview, plus Procedures' Progress.

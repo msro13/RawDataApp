@@ -11,7 +11,7 @@ import { createStore } from "@/components/storage/store";
 import { landingHistoryStore } from "@/components/flightgame/landing/historyStore";
 
 import { rankingAvailable, sendBest } from "./api";
-import { bestRanked, needsSending, parseSent, submissionOf, type RankingEntry, type SentMark } from "./ranking";
+import { bestRanked, leadersWith, needsSending, parseSent, submissionOf, type RankingEntry, type SentMark } from "./ranking";
 import { standingStore } from "./standing";
 
 export const rankingSentStore = createStore<SentMark | null>("ranking-sent.json", parseSent, null, (v) => JSON.stringify(v));
@@ -53,7 +53,7 @@ export function syncRanking(a: { userId: string | null; getToken: () => Promise<
       // The place is known at once; the rest of the board at the next read.
       const kept = standingStore.get();
       const top = me.position === 1 ? me : kept?.top && kept.top.g <= me.g ? kept.top : null;
-      standingStore.set({ userId, me, total, top, at: new Date().toISOString() });
+      standingStore.set({ userId, me, total, top, leaders: leadersWith(kept, userId, me), at: new Date().toISOString() });
       return me;
     })
     .catch((e: Error) => {
