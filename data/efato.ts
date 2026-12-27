@@ -62,8 +62,8 @@ export function efatoSteps(aircraft: EfatoAircraft): EfatoStep[] {
     {
       title: "Continue ECAM",
       text: a350
-        ? "Down to STATUS. Then the acceleration flow and its checklist, a relight if there was no damage, and the status review."
-        : "Down to STATUS. Then the after take-off checklist, a computer reset if one is worth it, and the status review.",
+        ? "Down to STATUS: the PM asks before clearing the engine's lines. Then the acceleration flow and its checklist, a relight if there was no damage, and the status review; the PM asks again before removing the status."
+        : "Down to STATUS: the PM asks before clearing the engine's lines. Then the after take-off checklist, a computer reset if one is worth it, and the status review; the PM asks again before removing the status.",
       ref: ref.status,
     },
   ];
@@ -71,9 +71,14 @@ export function efatoSteps(aircraft: EfatoAircraft): EfatoStep[] {
 
 // What else the manuals say of it, that the flight does not make you do.
 export function efatoNotes(aircraft: EfatoAircraft): EfatoStep[] {
-  const { ref } = TECHNIQUE[aircraft];
+  const { ref, bankCallDeg } = TECHNIQUE[aircraft];
   const a350 = aircraft === "A350";
   return [
+    {
+      title: "The PM's calls",
+      text: `You will hear them all. The PM answers CHECKED to each mode you read on the FMA, and says SPEED, PITCH, BANK (past ${bankCallDeg}°), HEADING or SINK RATE when one drifts: correct it, no answer needed.`,
+      ref: ref.calls,
+    },
     {
       title: "TOGA",
       text: `Worth considering, not required after a FLEX take-off. It adds thrust fast, and with it more yaw and a stronger pitch-up.${

@@ -28,6 +28,13 @@
   trims, filters and level-matches them like a cockpit loudspeaker. Until
   7 Dec 2026 the voices came from [Piper](https://github.com/OHF-Voice/piper1-gpl)
   and a LibriTTS voice (CC BY 4.0); the script still makes them that way.
+- **The pilot monitoring** of the engine failure practice (`crew.mp3`): made
+  with [ElevenLabs](https://elevenlabs.io) (model `eleven_v4`) on 27 Dec 2026
+  in its library voice "David - Airline Captain", on the owner's paid Starter
+  plan, which licenses commercial use. The takes are kept in
+  `scripts/sound/recordings/crew/`; `scripts/sound/crew.py` cuts them into
+  the calls and shapes them like a headset. The words are the app's own list,
+  `sim/efato/calls.ts`.
 - **Engines and airflow** (`engine.wav`): the app owner's own recording, sent on
   23 Dec 2026 as `engine.m4a` (`scripts/sound/recordings/a320_cockpit.m4a`),
   cut, spliced into a loop and mastered by `scripts/sound/engine.py`. It

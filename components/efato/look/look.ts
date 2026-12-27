@@ -76,7 +76,7 @@ export function lookNow(w: EfatoWorld, cue: Cue | null): Look | null {
   const pm = (key: string, control: Control, words = "PM", side: Side | null = null): Look => ({ key, control, side, hand: "PM", act: null, words, done: false });
 
   // The pilot monitoring's hand moving what was ordered.
-  const moving = w.hands.find((h) => h.do !== "END");
+  const moving = w.hands[0];
   if (moving) return moving.do === "GEAR_UP" ? pm("GEAR", "GEAR") : pm(moving.do, "FLAPS");
 
   const q = questionOf(w);
@@ -89,7 +89,7 @@ export function lookNow(w: EfatoWorld, cue: Cue | null): Look | null {
     const idle: Look = { key: "IDLE", control: "LEVER", side: null, hand: null, act: "LEVER", words: "", done: false };
     return cue ? { ...idle, side: plan.side, hand: "PF", words: "Pull to IDLE" } : idle;
   }
-  if (q) return null; // the damage: it is read on the E/WD
+  if (q) return null; // the damage, the ECAM cleared, the status removed: read on the E/WD
 
   const due = cue && dueOf(cue, w);
   if (due && !isDone(due, w)) return due;

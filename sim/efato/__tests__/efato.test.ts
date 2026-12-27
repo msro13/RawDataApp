@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import { PM_CALLS } from "../calls";
 import { canHurry, cueOf } from "../coach";
 import { EGT_RED_C, indications, leverN1, OIL_RED_PSI, VIB_ADVISORY } from "../engines";
 import { flightInit, flightStep, HANDS_OFF, NO_CUTS, P, readings, START_KT, type EfatoPlan, type Flight, type FlightControls } from "../flight";
@@ -298,6 +299,116 @@ describe("the pilot monitoring", () => {
     for (const call of ["THRUST SET", "ONE HUNDRED KNOTS", "V1", "ROTATE", "ENG 1 FAIL", "POSITIVE CLIMB", "BANK"]) {
       assert.ok(lines.includes(`PM: ${call}`), call);
     }
+  });
+
+  // The standard callouts, in the order the manuals have them (calls.ts).
+  const inOrder = (lines: string[], calls: string[]) => {
+    let from = 0;
+    for (const c of calls) {
+      const i = lines.indexOf(c, from);
+      assert.ok(i >= 0, `"${c}" after "${lines[from - 1]}" in\n${lines.join("\n")}`);
+      from = i + 1;
+    }
+  };
+  for (const aircraft of ["A320", "A350"] as const) {
+    it(`says the standard callouts of the whole exercise, in order (${aircraft})`, () => {
+      const { w, lines } = saying({ aircraft });
+      assert.equal(w.ended?.how, "DONE");
+      inOrder(lines, [
+        "PM: THRUST SET",
+        "PM: ONE HUNDRED KNOTS",
+        "PF: CHECKED",
+        aircraft === "A350" ? "A/C: V1" : "PM: V1",
+        "PM: ROTATE",
+        "PM: ENG 1 FAIL",
+        "PM: POSITIVE CLIMB",
+        "PF: GEAR UP",
+        "PM: GEAR UP",
+        "PF: AP 1 ON",
+        "PM: CHECKED",
+        "PM: THR LEVER 1, IDLE",
+        "PM: CONFIRM",
+        "PM: ENG MASTER 1, confirm?",
+        "PM: OFF",
+        aircraft === "A350" ? "PF: PRESS ALT" : "PF: PUSH V/S",
+        aircraft === "A350" ? "PF: ALT" : "PF: V/S 0",
+        "PM: CHECKED",
+        "PF: FLAPS ONE",
+        "PM: SPEED CHECKED",
+        "PM: FLAPS ONE",
+        "PF: FLAPS ZERO",
+        "PM: SPEED CHECKED",
+        "PM: FLAPS ZERO",
+        "PF: OP CLIMB",
+        "PF: THR MCT",
+        "PM: CHECKED",
+        "PF: CONTINUE ECAM",
+        "PM: ENG 1 SHUT DOWN",
+        "PM: CLEAR ENGINE?",
+        "PF: CLEAR ENGINE",
+        "PM: STATUS",
+        "PF: AFTER TAKEOFF/CLIMB C/L",
+        "PM: REMOVE STATUS?",
+        "PF: REMOVE STATUS",
+        "PM: ECAM ACTIONS COMPLETED",
+      ]);
+    });
+  }
+
+  it("has nothing to call when the flight is flown as it should be", () => {
+    const wrong = ["SPEED", "BANK", "PITCH", "SINK_RATE", "HEADING", "AP_OFF"] as const;
+    for (const aircraft of ["A320", "A350"] as const) {
+      for (const kind of EFATO_KINDS) {
+        const { lines } = saying({ aircraft, kind, side: "R" });
+        for (const c of wrong) assert.ok(!lines.includes(`PM: ${PM_CALLS[c]}`), `${aircraft} ${kind}: ${c}`);
+      }
+    }
+  });
+
+  it("does not call the attitude the flight director asks for", () => {
+    // On fire the engine still pulls: with the lever left forward, SRS goes
+    // past 18°. A pull the bars do not ask for is called.
+    for (const aircraft of ["A320", "A350"] as const) {
+      let peak = 0;
+      const { lines } = saying({ aircraft, kind: "FIRE" }, { maxS: 45, taps: never("LEVER_1"), each: (w) => (peak = Math.max(peak, w.r.pitchDeg)) });
+      assert.ok(peak > 18 && !lines.includes("PM: PITCH"), `${aircraft}: up to ${peak}°`);
+      const pulled = saying({ aircraft }, { maxS: 45, taps: never("AP"), hands: (w, h) => (w.r.heightFt > 250 ? { ...h, stickY: 0.5 } : h) });
+      assert.ok(pulled.lines.includes("PM: PITCH"), aircraft);
+    }
+  });
+
+  it("calls the bank at the manuals' limit, not what the flight director asks for, and a climb lost", () => {
+    for (const aircraft of ["A320", "A350"] as const) {
+      const limit = TECHNIQUE[aircraft].bankCallDeg;
+      let first = 0;
+      const { lines } = saying({ aircraft }, { maxS: 45, taps: never("AP"), hands: (w, h) => (w.f.s.onGround ? h : { ...h, stickX: 0.15 }), each: (w) => {
+        if (!first && w.called.bank !== undefined) first = Math.abs(w.r.bankDeg);
+      } });
+      assert.ok(lines.includes("PM: BANK") && first > limit && first < limit + 3, `${aircraft}: at ${first}°`);
+    }
+    const sinking = saying({}, { maxS: 45, taps: never("AP"), hands: (w, h) => (w.r.heightFt > 250 ? { ...h, stickY: -0.4 } : h) });
+    assert.ok(sinking.lines.includes("PM: SINK RATE"));
+  });
+
+  it("reads the ECAM's title once V1 and ROTATE are said", () => {
+    for (const kind of EFATO_KINDS) {
+      const { lines } = saying({ kind }, { maxS: 30 });
+      const title = lines.findIndex((l) => l.startsWith("PM: ENG 1 F"));
+      assert.ok(title > lines.indexOf("PM: ROTATE") && title < lines.indexOf("PM: POSITIVE CLIMB"), lines.join("\n"));
+    }
+  });
+
+  it("clears the ECAM and removes the status only on the pilot flying's word, and asks again", () => {
+    const kept = saying({}, { taps: never("CLEAR_ENG"), maxS: 260 });
+    assert.equal(kept.w.ecam.status, null);
+    assert.ok(kept.lines.filter((l) => l === "PM: CLEAR ENGINE?").length >= 2);
+    const read = saying({}, { taps: never("REMOVE_STATUS"), maxS: 400 });
+    assert.equal(read.w.ended, null);
+    assert.ok(read.lines.filter((l) => l === "PM: REMOVE STATUS?").length >= 2);
+    // Climbing on meanwhile, to the 5,000 ft cleared.
+    const at = read.lines.indexOf("PM: ONE THOUSAND TO GO");
+    assert.ok(at > 0 && read.lines[at + 1] === "PF: CHECKED");
+    assert.equal(read.lines.filter((l) => l === "PM: ONE THOUSAND TO GO").length, 1);
   });
 
   it("carries on with the ECAM when nobody stops it", () => {

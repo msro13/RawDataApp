@@ -30,7 +30,9 @@ function CrewStrip({ width, height, lines, cue, guarded }: Props) {
       <View style={styles.words} accessibilityLiveRegion="polite">
         {rows.map((l, i) => (
           <Animated.View key={l.id} entering={FadeIn.duration(160)} style={styles.said}>
-            <Text style={[styles.who, l.who === "PF" && styles.whoPf]}>{l.who}</Text>
+            <Text style={[styles.who, l.who === "PF" && styles.whoPf]} numberOfLines={1}>
+              {l.who}
+            </Text>
             <Text style={[styles.text, i < rows.length - 1 && styles.old]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
               {l.text}
             </Text>
@@ -106,7 +108,7 @@ const styles = StyleSheet.create({
     height: STRIP.said,
   },
   who: {
-    width: 20,
+    width: 26, // A/C and ATC on one line
     color: UI.label,
     fontFamily: PFD_FONT_BOLD,
     fontSize: 11,

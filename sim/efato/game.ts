@@ -20,10 +20,10 @@ import {
   type Flight,
   type Readings,
 } from "./flight";
+import { PM_CALLS, type PmCall } from "./calls";
 import {
   AGENT1_AFTER_S,
   AGENT2_AFTER_S,
-  ecamTitle,
   engineNo,
   otherSide,
   RELIGHT_S,
@@ -50,7 +50,7 @@ export const ORDERS = [
 export type Order = (typeof ORDERS)[number];
 // Orders that only make sense with an engine out.
 const AFTER_FAILURE: readonly Tap[] = ["MAYDAY", "ECAM", "LEVEL_OFF", "FLAPS_1", "FLAPS_0", "OP_CLB"];
-export type Answer = "LEVER_1" | "LEVER_2" | "DAMAGE" | "NO_DAMAGE" | "CONFIRM" | "NEGATIVE";
+export type Answer = "LEVER_1" | "LEVER_2" | "DAMAGE" | "NO_DAMAGE" | "CONFIRM" | "NEGATIVE" | "CLEAR_ENG" | "REMOVE_STATUS";
 export type Tap = Order | Answer;
 
 // The pilot flying's hands and feet this step.
@@ -63,8 +63,9 @@ export type Hands = {
   trimReset?: boolean;
 };
 
-// What is said in the cockpit.
-export type Line = { id: number; t: number; who: "PM" | "PF" | "ATC"; text: string };
+// What is said in the cockpit; "A/C" the aircraft's own voice. The pilot
+// monitoring's words are calls.ts's, heard too.
+export type Line = { id: number; t: number; who: "PM" | "PF" | "ATC" | "A/C"; text: string; call?: PmCall };
 const LINES_KEPT = 12;
 
 export type EcamRun = {
@@ -175,6 +176,10 @@ const MARKS: Marks = {
 // The flight as the debrief draws it, a sample a second.
 export type Sample = { t: number; ft: number; kt: number };
 
+// What comes a moment later: the FMA read out and its answer, the status
+// page's review, the end.
+export type Soon = { at: number } & ({ pf: string } | { pm: PmCall } | { then: "REMOVE" | "END" });
+
 export type EndedHow = "DONE" | "CRASH" | "EXCURSION" | "OVERRUN" | "REJECTED" | "WRONG_ENGINE" | "TEN_MINUTES";
 export type Ended = { how: EndedHow; t: number };
 
@@ -187,7 +192,8 @@ export type EfatoWorld = {
   lines: readonly Line[];
   nextLine: number;
   // The pilot monitoring's hands: ordered, done a moment later.
-  hands: readonly { do: "GEAR_UP" | "FLAPS_1" | "FLAPS_0" | "END"; at: number }[];
+  hands: readonly { do: "GEAR_UP" | "FLAPS_1" | "FLAPS_0"; at: number }[];
+  soon: readonly Soon[]; // and what is said, or comes, a moment later
   called: Readonly<Record<string, number>>; // what was called, and when last
   // MASTER WARN (a fire) or MASTER CAUT, until the pilot monitoring cancels it.
   master: "WARN" | "CAUT" | null;
@@ -233,6 +239,7 @@ export function efatoInit(plan: EfatoPlan): EfatoWorld {
     lines: [],
     nextLine: 0,
     hands: [],
+    soon: [],
     called: {},
     master: null,
     cavalryUntil: 0,
@@ -250,7 +257,11 @@ export function efatoInit(plan: EfatoPlan): EfatoWorld {
 }
 
 // The pilot monitoring's pace, s (estimates).
-const READ_S = 1.6; // reads a line and does it
+const READ_S: Partial<Record<EcamStep, number>> = { IGN: 2.2, SD_IGN: 4, SD_FUEL: 2.4, SD_TCAS: 3 }; // reads a line and does it
+const FMA_S = 1.2; // a mode changes, and the pilot flying reads it
+const CHECKED_S = 0.9; // the answer to what was read
+const REVIEW_S = 6; // the checklist said, on to the status page
+const TITLE_AFTER_CALL_S = 1.2; // the title waits for ROTATE to be said
 const TITLE_AFTER_S = 2.5; // cancels the warning and reads the title
 const ALERT_AFTER_S: Record<EfatoPlan["kind"], number> = { FLAMEOUT: 1.6, DAMAGE: 0.8, FIRE: 0 };
 const HANDS_S = 1;
@@ -291,16 +302,28 @@ export function efatoTick(w0: EfatoWorld, h: Hands, taps: readonly Tap[], dt: nu
   const commands: Command[] = [];
   const no = failedNo(w);
   const tech = TECHNIQUE[w.plan.aircraft];
-  const say = (who: Line["who"], text: string) => {
-    w.lines = [...w.lines, { id: w.nextLine, t: w.f.t, who, text }].slice(-LINES_KEPT);
+  const say = (who: Line["who"], text: string, call?: PmCall) => {
+    w.lines = [...w.lines, { id: w.nextLine, t: w.f.t, who, text, ...(call ? { call } : {}) }].slice(-LINES_KEPT);
     w.nextLine += 1;
   };
+  const pm = (call: PmCall) => say("PM", PM_CALLS[call], call);
+  const later = (...what: Soon[]) => {
+    w.soon = [...w.soon, ...what];
+  };
+  // The pilot monitoring's CHECKED to what the pilot flying reads on the
+  // FMA, `inS` from now (A320 FCOM PRO-NOR-SOP-90, A350 FCOM PRO-NOR-SCO):
+  // one for modes read together.
+  const isChecked = (x: Soon) => "pm" in x && x.pm === "CHECKED";
+  const checked = (inS = 0) => {
+    w.soon = w.soon.filter((x) => !isChecked(x));
+    later({ at: w.f.t + inS + CHECKED_S, pm: "CHECKED" });
+  };
   // Said once; or again after `every` seconds.
-  const call = (key: string, text: string, every = Infinity) => {
+  const call = (key: string, what: PmCall, every = Infinity) => {
     const last = w.called[key];
     if (last !== undefined && w.f.t - last < every) return false;
     (w.called as Record<string, number>)[key] = w.f.t;
-    say("PM", text);
+    pm(what);
     return true;
   };
   const now = (): Moment => ({ t: w.f.t, ft: w.r.heightFt, kt: w.r.casKt });
@@ -311,8 +334,14 @@ export function efatoTick(w0: EfatoWorld, h: Hands, taps: readonly Tap[], dt: nu
   function order(tap: Tap) {
     const { t } = w.f;
     const r = w.r;
+    // What was just read is answered before the next order.
+    const owed = (x: Soon) => isChecked(x) && x.at - t <= CHECKED_S;
+    if (w.soon.some(owed)) {
+      w.soon = w.soon.filter((x) => !owed(x));
+      pm("CHECKED");
+    }
     if (!m.fail && AFTER_FAILURE.includes(tap)) {
-      say("PM", "Both engines are running");
+      pm("BOTH_RUNNING");
       return;
     }
     switch (tap) {
@@ -321,7 +350,7 @@ export function efatoTick(w0: EfatoWorld, h: Hands, taps: readonly Tap[], dt: nu
         say("PF", "GEAR UP");
         if (m.positiveT === null) {
           m.gearEarly += 1;
-          say("PM", "No positive climb yet");
+          pm("NO_CLIMB");
           return;
         }
         m.gear = m.gear ?? now();
@@ -330,17 +359,19 @@ export function efatoTick(w0: EfatoWorld, h: Hands, taps: readonly Tap[], dt: nu
       case "AP": {
         if (apOn(w)) {
           commands.push({ press: AF_CONTROLS.AP_DISC });
-          say("PF", "AP off");
+          say("PF", "AP OFF");
+          checked();
           w.cavalryUntil = t + 1.5;
           sounds.cavalry = "SHORT";
           return;
         }
         if (!airborne(w) || r.raFt < TAKEOFF.apMinFt) {
-          say("PM", `The AP is not available below ${TAKEOFF.apMinFt} ft`);
+          pm("AP_MIN");
           return;
         }
         commands.push({ press: AF_CONTROLS.AP1 });
         say("PF", "AP 1 ON");
+        checked();
         return;
       }
       case "MAYDAY":
@@ -353,12 +384,12 @@ export function efatoTick(w0: EfatoWorld, h: Hands, taps: readonly Tap[], dt: nu
         if (e.on || e.done.length > 0) return;
         say("PF", "ECAM ACTION");
         if (m.alertT === null) {
-          say("PM", "Nothing on the ECAM");
+          pm("ECAM_EMPTY");
           return;
         }
         if (!airborne(w) || r.heightFt < TAKEOFF.ecamMinFt) {
           m.ecamEarly += 1;
-          say("PM", `We are below ${TAKEOFF.ecamMinFt} ft`);
+          pm("BELOW_ECAM");
           return;
         }
         m.ecam = now();
@@ -370,7 +401,7 @@ export function efatoTick(w0: EfatoWorld, h: Hands, taps: readonly Tap[], dt: nu
         if (!e.on) return;
         say("PF", "STOP ECAM");
         if (!e.secured) {
-          say("PM", "The engine is not secured yet");
+          pm("NOT_SECURED");
           return;
         }
         m.stop = m.stop ?? now();
@@ -387,12 +418,14 @@ export function efatoTick(w0: EfatoWorld, h: Hands, taps: readonly Tap[], dt: nu
         if (w.levelled) return;
         say("PF", tech.levelOff.button.toUpperCase());
         if (!airborne(w) || r.heightFt < TAKEOFF.ecamMinFt) {
-          say("PM", `Not below ${TAKEOFF.ecamMinFt} ft`);
+          pm("TOO_LOW");
           return;
         }
         m.level = { ...now(), secured: e.secured !== null };
         w.levelled = true;
         commands.push({ fcu: "VS", action: "push" });
+        later({ at: t + FMA_S, pf: tech.levelOff.fma });
+        checked(FMA_S);
         return;
       case "FLAPS_1":
       case "FLAPS_0": {
@@ -402,13 +435,13 @@ export function efatoTick(w0: EfatoWorld, h: Hands, taps: readonly Tap[], dt: nu
         say("PF", one ? "FLAPS ONE" : "FLAPS ZERO");
         if (!airborne(w) || r.casKt < min - 1) {
           m.flapsEarly += 1;
-          say("PM", `Below ${one ? "F" : "S"} speed`);
+          pm(one ? "BELOW_F" : "BELOW_S");
           return;
         }
         m.flapsLateKt = Math.max(m.flapsLateKt, r.casKt - min);
         if (one) m.flaps1 = now();
         else m.flaps0 = now();
-        say("PM", "Speed checked");
+        pm("SPEED_CHECKED");
         w.hands = [...w.hands, { do: tap, at: t + HANDS_S }];
         return;
       }
@@ -416,23 +449,24 @@ export function efatoTick(w0: EfatoWorld, h: Hands, taps: readonly Tap[], dt: nu
         if (w.climbing) return;
         say("PF", "OP CLIMB");
         if (!w.levelled || w.flapsLever !== 0 || r.casKt < r.greenDotKt - 10) {
-          say("PM", w.flapsLever !== 0 ? "Flaps first" : "Below green dot");
+          pm(w.flapsLever !== 0 ? "FLAPS_FIRST" : "BELOW_GD");
           return;
         }
         m.climb = { ...now(), offKt: r.casKt - r.greenDotKt };
         w.climbing = true;
         commands.push({ fcu: "ALT", action: "pull" });
+        checked();
         return;
       case "AFTER_TO":
         if (m.afterTo) return;
         say("PF", "AFTER TAKEOFF/CLIMB C/L");
         if (e.status === null || !w.climbing) {
-          say("PM", "After the ECAM's status page");
+          pm("AFTER_STATUS");
           return;
         }
         m.afterTo = now();
-        say("PM", "Gear up, flaps zero, packs on: down to the line");
-        w.hands = [...w.hands, { do: "END", at: t + 3 }];
+        pm("AFTER_TO");
+        later({ at: t + REVIEW_S, then: "REMOVE" });
         return;
       default:
         answer(tap);
@@ -447,39 +481,45 @@ export function efatoTick(w0: EfatoWorld, h: Hands, taps: readonly Tap[], dt: nu
       say("PF", `Thrust lever ${pulled}, confirm?`);
       if (pulled !== no) {
         m.wrongLever += 1;
-        say("PM", `Negative, engine ${no} failed`);
+        pm(`NEGATIVE_${no}`);
         return;
       }
       e.leverT = w.f.t;
-      say("PM", "CONFIRM");
+      pm("CONFIRM");
       finish("LEVER");
     } else if (e.step === "DAMAGE" && (a === "DAMAGE" || a === "NO_DAMAGE")) {
       e.damage = a === "DAMAGE";
       m.damageRight = e.damage === (w.plan.kind === "DAMAGE");
       say("PF", e.damage ? "Engine damage" : "No damage");
       finish("DAMAGE");
+    } else if (e.step === "CLEAR" && a === "CLEAR_ENG") {
+      say("PF", "CLEAR ENGINE");
+      finish("CLEAR");
+    } else if (e.step === "REMOVE" && a === "REMOVE_STATUS") {
+      say("PF", "REMOVE STATUS");
+      finish("REMOVE");
     } else if ((e.step === "MASTER" || e.step === "FIRE_PB") && (a === "CONFIRM" || a === "NEGATIVE")) {
       const right = e.hand === w.plan.side;
       say("PF", a === "CONFIRM" ? "CONFIRM" : "NEGATIVE");
       if (a === "NEGATIVE") {
         if (right) {
           m.wrongCall += 1;
-          say("PM", `Engine ${no} failed`);
+          pm(`FAILED_${no}`);
         } else {
           m.caught += 1;
           e.hand = w.plan.side;
-          say("PM", "Correction");
+          pm("CORRECTION");
         }
-        say("PM", `${guard(e.step, w.plan.side)}, confirm?`);
+        pm(guard(e.step, w.plan.side));
         e.since = w.f.t;
       } else if (right) {
-        say("PM", e.step === "MASTER" ? "OFF" : "PUSHED");
+        pm(e.step === "MASTER" ? "OFF" : "PUSHED");
         if (e.step === "FIRE_PB") e.fireT = w.f.t;
         else e.masterT = w.f.t;
         finish(e.step);
       } else {
         // The good engine shut down: there is no more thrust to fly on.
-        say("PM", e.step === "MASTER" ? "OFF" : "PUSHED");
+        pm(e.step === "MASTER" ? "OFF" : "PUSHED");
         w.doomed = w.doomed ?? { how: "WRONG_ENGINE", at: w.f.t + 4 };
         e.asked = false;
       }
@@ -495,43 +535,53 @@ export function efatoTick(w0: EfatoWorld, h: Hands, taps: readonly Tap[], dt: nu
     e.hand = null;
     switch (step) {
       case "IGN":
-        say("PM", "ENG MODE SEL, IGN");
+        pm("IGN");
         break;
       case "LEVER":
         e.asked = true;
-        say("PM", `THR LEVER ${no}, IDLE`);
+        pm(`LEVER_${no}`);
         break;
       case "DAMAGE":
         e.asked = true;
-        say("PM", "Any engine damage?");
+        pm("ANY_DAMAGE");
         break;
       case "RELIGHT":
-        say("PM", "Waiting 30 s for a relight");
+        pm("RELIGHT");
         break;
       case "MASTER":
       case "FIRE_PB":
         e.asked = true;
         e.hand = w.plan.slip === step && m.caught === 0 ? otherSide(w.plan.side) : w.plan.side;
-        say("PM", `${guard(step, e.hand)}, confirm?`);
+        pm(guard(step, e.hand));
         break;
       case "AGENT1":
-        say("PM", "AGENT 1 after 10 s");
+        pm("AGENT1_WAIT");
         break;
       case "FIRE_OUT":
         break;
       case "SD_IGN":
-        say("PM", `ENG ${no} SHUT DOWN. ENG MODE SEL, IGN`);
+        pm(`SHUT_DOWN_${no}`);
+        pm("IGN");
         break;
       case "SD_FUEL":
-        say("PM", "Fuel imbalance, monitor");
+        pm("FUEL");
         break;
       case "SD_TCAS":
-        say("PM", "TCAS MODE SEL, TA");
+        pm("TCAS");
+        break;
+      case "CLEAR":
+        e.asked = true;
+        pm("CLEAR_ENG");
+        break;
+      case "REMOVE":
+        e.on = true;
+        e.asked = true;
+        pm("REMOVE_STATUS");
         break;
       case "STATUS":
         e.status = t;
         e.on = false;
-        say("PM", "STATUS");
+        pm("STATUS");
         break;
     }
   }
@@ -569,8 +619,16 @@ export function efatoTick(w0: EfatoWorld, h: Hands, taps: readonly Tap[], dt: nu
       case "SD_FUEL":
         return begin("SD_TCAS");
       case "SD_TCAS":
+        return begin("CLEAR");
+      case "CLEAR":
         return begin("STATUS");
       case "STATUS":
+        return;
+      case "REMOVE":
+        // The ECAM is finished with, and so is the exercise.
+        e.on = false;
+        e.asked = false;
+        later({ at: w.f.t + CHECKED_S, pm: "ECAM_DONE" }, { at: w.f.t + CHECKED_S + 3, then: "END" });
         return;
     }
   }
@@ -587,9 +645,8 @@ export function efatoTick(w0: EfatoWorld, h: Hands, taps: readonly Tap[], dt: nu
     if (e.asked) {
       if (held > REPEAT_S) {
         e.since = t;
-        if (e.step === "LEVER") say("PM", `THR LEVER ${no}, IDLE`);
-        else if (e.step === "DAMAGE") say("PM", "Any engine damage?");
-        else if (e.hand) say("PM", `${guard(e.step, e.hand)}, confirm?`);
+        const q = questionOf(w);
+        if (q) pm(q.call);
       }
       return;
     }
@@ -598,17 +655,17 @@ export function efatoTick(w0: EfatoWorld, h: Hands, taps: readonly Tap[], dt: nu
       case "SD_IGN":
       case "SD_FUEL":
       case "SD_TCAS":
-        if (held > READ_S) finish(e.step);
+        if (held > (READ_S[e.step] ?? 0)) finish(e.step);
         return;
       case "RELIGHT":
         if (t - (e.leverT ?? t) >= RELIGHT_S) {
-          say("PM", "No relight");
+          pm("NO_RELIGHT");
           finish("RELIGHT");
         }
         return;
       case "AGENT1":
         if (t - (e.fireT ?? t) >= AGENT1_AFTER_S) {
-          say("PM", "AGENT 1, DISCH");
+          pm("AGENT1");
           finish("AGENT1");
         }
         return;
@@ -616,11 +673,11 @@ export function efatoTick(w0: EfatoWorld, h: Hands, taps: readonly Tap[], dt: nu
         const since = t - (e.agentT ?? t);
         if (!w.plan.secondAgent && since >= FIRE_OUT_S) {
           e.fireOut = true;
-          say("PM", "The fire is out");
+          pm("FIRE_OUT");
           finish("FIRE_OUT");
         } else if (since >= AGENT2_AFTER_S) {
           e.fireOut = true;
-          say("PM", "Still on fire: AGENT 2, DISCH");
+          pm("AGENT2");
           e.done = [...e.done, "FIRE_OUT"];
           finish("AGENT2");
         }
@@ -669,7 +726,7 @@ export function efatoTick(w0: EfatoWorld, h: Hands, taps: readonly Tap[], dt: nu
     m.apLost += 1;
     w.cavalryUntil = t + 1.5;
     sounds.cavalry = "SHORT";
-    say("PM", "AP off");
+    pm("AP_OFF");
   }
 
   // --- The pilot monitoring's hands ---
@@ -678,20 +735,34 @@ export function efatoTick(w0: EfatoWorld, h: Hands, taps: readonly Tap[], dt: nu
   for (const { do: what } of due) {
     if (what === "GEAR_UP") {
       w.gearDown = false;
-      say("PM", "GEAR UP");
+      pm("GEAR_UP");
     } else if (what === "FLAPS_1") {
       w.flapsLever = 1;
-      say("PM", "FLAPS ONE");
-    } else if (what === "FLAPS_0") {
+      pm("FLAPS_1");
+    } else {
       w.flapsLever = 0;
-      say("PM", "FLAPS ZERO");
-    } else w.ended = { how: "DONE", t };
+      pm("FLAPS_0");
+    }
+  }
+  const come = w.soon.filter((x) => x.at <= t);
+  if (come.length > 0) w.soon = w.soon.filter((x) => x.at > t);
+  for (const what of come) {
+    if ("pf" in what) say("PF", what.pf);
+    else if ("pm" in what) pm(what.pm);
+    else if (what.then === "REMOVE") begin("REMOVE");
+    else w.ended = { how: "DONE", t };
   }
 
   // --- The calls on the runway ---
-  if (r.casKt < 80 && t > 0.8) call("thrust", "THRUST SET");
-  if (r.casKt >= 100 && call("100", "ONE HUNDRED KNOTS")) say("PF", "CHECKED");
-  if (r.casKt >= TAKEOFF.v1Kt) call("v1", "V1");
+  if (r.casKt < 80 && t > 0.8) call("thrust", "THRUST_SET");
+  if (r.casKt >= 100 && call("100", "KNOTS_100")) say("PF", "CHECKED");
+  // The A350's own voice calls V1.
+  if (r.casKt >= TAKEOFF.v1Kt && w.called.v1 === undefined) {
+    if (tech.autoV1) {
+      w.called = { ...w.called, v1: t };
+      say("A/C", PM_CALLS.V1);
+    } else call("v1", "V1");
+  }
   if (r.casKt >= TAKEOFF.vrKt) call("vr", "ROTATE");
 
   // --- The failure, its warning, and its title read out ---
@@ -701,10 +772,12 @@ export function efatoTick(w0: EfatoWorld, h: Hands, taps: readonly Tap[], dt: nu
     w.master = w.plan.kind === "FIRE" ? "WARN" : "CAUT";
     if (w.master === "CAUT") sounds.singleChime = true;
   }
-  if (m.alertT !== null && !e.title && t - m.alertT >= TITLE_AFTER_S) {
+  // Between V1 and the rotation, those are said first.
+  const calling = f.s.onGround && (w.called.vr === undefined || t - w.called.vr < TITLE_AFTER_CALL_S);
+  if (m.alertT !== null && !e.title && t - m.alertT >= TITLE_AFTER_S && !calling) {
     e.title = true;
     w.master = null;
-    say("PM", ecamTitle(w.plan.kind, no).text);
+    pm(w.plan.kind === "FIRE" ? `FIRE_${no}` : `FAIL_${no}`);
   }
   sounds.crc = w.master === "WARN";
 
@@ -712,8 +785,9 @@ export function efatoTick(w0: EfatoWorld, h: Hands, taps: readonly Tap[], dt: nu
   if (!f.s.onGround && !m.liftoff) m.liftoff = now();
   if (m.liftoff && m.positiveT === null && t - m.liftoff.t > 1.5 && vsFpm > 250 && r.raFt > 10) {
     m.positiveT = t;
-    call("climb", "POSITIVE CLIMB");
+    call("climb", "POSITIVE_CLIMB");
   }
+  if (airborne(w) && !(w.levelled && !w.climbing) && r.heightFt >= TAKEOFF.clearedFt - 1000 && call("toGo", "TO_GO")) say("PF", "CHECKED");
   if (w.called.atc !== undefined && t - w.called.atc > 3.5 && w.called.atcSaid === undefined) {
     w.called = { ...w.called, atcSaid: t };
     say("ATC", "MAYDAY acknowledged, standing by");
@@ -762,12 +836,19 @@ export function efatoTick(w0: EfatoWorld, h: Hands, taps: readonly Tap[], dt: nu
     // LVR MCT flashes at green dot until the lever has been to CL and back.
     const inMct = Math.abs(h.lever - P.leverMct) < DETENT;
     if (m.greenDotT !== null && !m.mct) {
-      if (f.s.flexFrac === 0 && inMct && w.climbing) m.mct = now();
+      if (f.s.flexFrac === 0 && inMct && w.climbing) {
+        m.mct = now();
+        say("PF", "THR MCT");
+        checked();
+      }
     }
     w.lvrMct = m.greenDotT !== null && !(f.s.flexFrac === 0 && inMct);
   }
 
-  // What the pilot monitoring calls when it goes wrong.
+  // What the pilot monitoring calls when it goes wrong: the speed, the bank
+  // over the manuals' limit, no climb, and the attitude, whose go-around
+  // limits (10° to 20°) are for two engines: SRS asks for less with one.
+  // Neither the bank nor the attitude the flight director asks for.
   function deviations() {
     if (!m.liftoff || w.doomed) return;
     const up = t - m.liftoff.t;
@@ -775,8 +856,10 @@ export function efatoTick(w0: EfatoWorld, h: Hands, taps: readonly Tap[], dt: nu
     if (!w.levelled && r.casKt < TAKEOFF.v2Kt - 5) call("speed", "SPEED", DEVIATION_S);
     else if (w.climbing && r.casKt < r.greenDotKt - 10) call("speed", "SPEED", DEVIATION_S);
     else if (w.levelled && !w.climbing && w.flapsLever > 0 && r.casKt > (w.flapsLever === 2 ? 195 : 210)) call("speed", "SPEED", DEVIATION_S);
-    if (Math.abs(r.bankDeg) > 15) call("bank", "BANK", DEVIATION_S);
-    if (!w.levelled && (r.pitchDeg > 18 || r.pitchDeg < 5)) call("pitch", "PITCH", DEVIATION_S);
+    const asked = { bank: f.af.fd?.bankDeg ?? 0, pitch: f.af.fd?.pitchDeg ?? r.pitchDeg };
+    if (Math.abs(r.bankDeg) > tech.bankCallDeg && Math.abs(r.bankDeg - asked.bank) > 3) call("bank", "BANK", DEVIATION_S);
+    if (!w.levelled && vsFpm < -50) call("sink", "SINK_RATE", DEVIATION_S);
+    if (!w.levelled && (r.pitchDeg > 18 || r.pitchDeg < 5) && Math.abs(r.pitchDeg - asked.pitch) > 3) call("pitch", "PITCH", DEVIATION_S);
     if (Math.abs(r.trackErrDeg) > 10) call("track", "HEADING", DEVIATION_S);
   }
 
@@ -793,21 +876,34 @@ export function efatoTick(w0: EfatoWorld, h: Hands, taps: readonly Tap[], dt: nu
   return { world: w, sounds };
 }
 
-const guard = (step: EcamStep, side: Side) =>
-  step === "MASTER" ? `ENG MASTER ${engineNo(side)}` : `ENG ${engineNo(side)} FIRE P/B`;
+const guard = (step: "MASTER" | "FIRE_PB", side: Side) => `${step}_${engineNo(side)}` as const;
 
-// The question on the table, for the screen's buttons.
+// The question on the table, for the screen's buttons, and the pilot
+// monitoring's words for it.
 export type Question =
-  | { ask: "LEVER"; text: string }
-  | { ask: "DAMAGE"; text: string }
-  | { ask: "CONFIRM"; text: string; side: Side };
+  | { ask: "LEVER"; call: PmCall }
+  | { ask: "DAMAGE"; call: PmCall }
+  | { ask: "CONFIRM"; call: PmCall; side: Side }
+  | { ask: "CLEAR"; call: PmCall }
+  | { ask: "REMOVE"; call: PmCall };
 export function questionOf(w: EfatoWorld): Question | null {
   const e = w.ecam;
   if (!e.on || !e.asked || w.doomed) return null;
-  if (e.step === "LEVER") return { ask: "LEVER", text: `THR LEVER ${failedNo(w)}, IDLE` };
-  if (e.step === "DAMAGE") return { ask: "DAMAGE", text: "Any engine damage?" };
-  if (e.hand && e.step) return { ask: "CONFIRM", text: `${guard(e.step, e.hand)}, confirm?`, side: e.hand };
-  return null;
+  switch (e.step) {
+    case "LEVER":
+      return { ask: "LEVER", call: `LEVER_${failedNo(w)}` };
+    case "DAMAGE":
+      return { ask: "DAMAGE", call: "ANY_DAMAGE" };
+    case "MASTER":
+    case "FIRE_PB":
+      return e.hand && { ask: "CONFIRM", call: guard(e.step, e.hand), side: e.hand };
+    case "CLEAR":
+      return { ask: "CLEAR", call: "CLEAR_ENG" };
+    case "REMOVE":
+      return { ask: "REMOVE", call: "REMOVE_STATUS" };
+    default:
+      return null;
+  }
 }
 
 // The ECAM's countdown on show: to the master off, the agents.

@@ -232,7 +232,7 @@ describe("the displays, as the flight goes", () => {
         },
       }
     );
-    assert.deepEqual([...seen].sort(), ["Negative / Confirm", "No damage / Damage"]);
+    assert.deepEqual([...seen].sort(), ["Clear engine", "Negative / Confirm", "No damage / Damage", "Remove status"]);
   });
 
   it("MASTER WARN for a fire, MASTER CAUT for a failure, until the PM cancels it", () => {

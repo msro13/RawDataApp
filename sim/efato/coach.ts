@@ -130,6 +130,8 @@ export function cueOf(w: EfatoWorld): Cue {
         ? { id: "damage", text: "Damage", why: "N1 not turning, EGT over its limit, vibration: two signs or more.", target: "DAMAGE" }
         : { id: "damage", text: "No damage", why: "It only ran down: N1 windmilling, EGT falling, no vibration.", target: "NO_DAMAGE" };
     }
+    if (q.ask === "CLEAR") return { id: "clear", text: "Clear engine", why: "Its lines are done. One word from you, and the PM goes on to the status page.", target: "CLEAR_ENG" };
+    if (q.ask === "REMOVE") return { id: "remove", text: "Remove status", why: "The checklist is done and the status read: nothing more on the ECAM.", target: "REMOVE_STATUS" };
     return q.side === w.plan.side
       ? { id: `confirm-${e.step}`, text: "Confirm", why: `Engine ${no} failed, and the PM's hand is on it.`, target: "CONFIRM" }
       : { id: `wrong-${e.step}`, text: "Negative", why: `The hand is on the good engine. Engine ${no} failed.`, target: "NEGATIVE" };
@@ -192,7 +194,7 @@ export function cueOf(w: EfatoWorld): Cue {
 // itself is still the pilot's to see).
 export function canHurry(w: EfatoWorld): boolean {
   const { r, ecam: e } = w;
-  if (!apOn(w) || w.ended || w.doomed || w.master !== null || w.hands.length > 0) return false;
+  if (!apOn(w) || w.ended || w.doomed || w.master !== null || w.hands.length > 0 || w.soon.length > 0) return false;
   if (cueOf(w).wait !== true) return false;
   const left = countdownS(w);
   if (left !== null) return left > 5;
