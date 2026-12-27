@@ -62,12 +62,36 @@ export function rankingNote(check: { g: number | null; why: string | null }, bes
 // ---- The pilot's standing, as last heard (standing.ts keeps it) ----
 
 // The board's summary for Home's Challenge card and the report: the
-// pilot's own place (for whom it was asked), the size of the board and its
-// first place, the one to beat.
-export type Standing = { userId: string | null; me: RankingEntry | null; total: number; top: RankingEntry | null; at: string };
+// pilot's own place (for whom it was asked), the size of the board, its
+// first place, the one to beat, and its first three.
+export type Standing = {
+  userId: string | null;
+  me: RankingEntry | null;
+  total: number;
+  top: RankingEntry | null;
+  leaders: RankingEntry[];
+  at: string;
+};
+
+// The places the Challenge card lists (26 Dec 2026, the user: the top 3 in
+// the place of "To beat").
+export const LEADERS = 3;
 
 export function standingOf(board: RankingBoard, userId: string | null, now = new Date()): Standing {
-  return { userId, me: userId ? board.me : null, total: board.total, top: board.entries[0] ?? null, at: now.toISOString() };
+  return { userId, me: userId ? board.me : null, total: board.total, top: board.entries[0] ?? null, leaders: board.entries.slice(0, LEADERS), at: now.toISOString() };
+}
+
+// The first three once the server has taken this pilot's new best, until the
+// board is read again: the pilot at their new place, those they passed one
+// down. Left as they were when the place is below them, or when the pilot's
+// earlier row cannot be told from the others (read signed out).
+export function leadersWith(kept: Standing | null, userId: string, me: RankingEntry): RankingEntry[] {
+  const leaders = kept?.leaders ?? [];
+  if (me.position === 1 && leaders.length === 0) return [me];
+  if (me.position > LEADERS || kept?.userId !== userId) return leaders;
+  const others = leaders.filter((e) => !e.me);
+  if (others.length < me.position - 1) return leaders;
+  return [...others.slice(0, me.position - 1), me, ...others.slice(me.position - 1)].slice(0, LEADERS).map((e, i) => ({ ...e, position: i + 1 }));
 }
 
 export function parseStanding(text: string | null): Standing | null {
@@ -75,7 +99,14 @@ export function parseStanding(text: string | null): Standing | null {
   try {
     const o = JSON.parse(text);
     if (!o || typeof o !== "object" || !isNumber(o.total) || !isText(o.at)) return null;
-    return { userId: isText(o.userId) ? o.userId : null, me: parseEntry(o.me), total: o.total, top: parseEntry(o.top), at: o.at };
+    const top = parseEntry(o.top);
+    // One kept before the card listed the first three has only the first.
+    const leaders = Array.isArray(o.leaders)
+      ? (o.leaders as unknown[]).map(parseEntry).filter((e): e is RankingEntry => e !== null).slice(0, LEADERS)
+      : top
+        ? [top]
+        : [];
+    return { userId: isText(o.userId) ? o.userId : null, me: parseEntry(o.me), total: o.total, top, leaders, at: o.at };
   } catch {
     return null;
   }
