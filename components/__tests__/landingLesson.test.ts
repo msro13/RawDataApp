@@ -18,6 +18,8 @@ describe("first landing", () => {
   it("waits for the right control at each cue", () => {
     assert.equal(advanceLesson("approach", height(31)), "approach");
     assert.equal(advanceLesson("approach", height(30)), "flare");
+    assert.equal(advanceLesson("approach", height(46), 45), "approach");
+    assert.equal(advanceLesson("approach", height(45), 45), "flare");
     assert.equal(advanceLesson("flare", stick(-0.2)), "flare");
     assert.equal(advanceLesson("flare", stick(0.3)), "raised");
     assert.equal(advanceLesson("raised", height(24)), "raised");

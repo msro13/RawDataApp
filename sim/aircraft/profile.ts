@@ -322,6 +322,10 @@ export interface StallSpec {
 // memAltFt (a go-around) returns to the flight law, and after a touchdown
 // it waits until the aircraft is above memAltFt again.
 export interface FlareSpec {
+  beginFt: number; // where the pilot begins the flare, RA (the game's cue)
+  // The autopilot's flare (sim/autoflight): begun between these heights, at
+  // the sink rate's height over tauS, to sinkFps at the touchdown.
+  autoland: { raFt: readonly [number, number]; tauS: number; sinkFps: number };
   memAltFt: number;
   rampAltFt: number;
   targetDeg: number;

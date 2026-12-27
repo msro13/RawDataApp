@@ -103,7 +103,13 @@ describe("the coach", () => {
     );
     const costly = reportOf(worst).items.filter((i) => i.lost > 0);
     assert.ok(costly.length >= 11);
-    for (const i of costly) assert.ok(TIPS[i.label]?.(worst.touchdown!), i.label);
+    for (const i of costly) assert.ok(TIPS[i.label]?.(worst.touchdown!, 30), i.label);
+  });
+
+  it("gives the flare's height of the aircraft flown", () => {
+    const hard = record({ sinkFpm: 500 }, { peakG: 2.1 });
+    assert.match(coach(reportOf(hard), hard.touchdown!).tip, /flare at 30 ft/);
+    assert.match(coach(reportOf(hard), hard.touchdown!, 45).tip, /flare at 45 ft/);
   });
 
   it("praises a landing that lost nothing", () => {

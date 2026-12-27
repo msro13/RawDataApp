@@ -4,9 +4,9 @@
 // page each comes from (the A320's FCOM and FCTM, the A350's FCOM and FCTM,
 // the operator's EFATO briefing: "EBT").
 //
-// Both aircraft fly on the A320's flight model, as in the rest of the game:
-// the A350's figures here are its technique (attitude, trim, words), not
-// its performance.
+// Both aircraft have the A320's performance, as in the rest of the game, the
+// A350 only slower to answer (sim/aircraft/profiles/a350-game.ts): its
+// figures here are its technique (attitude, trim, words).
 
 export type EfatoAircraft = "A320" | "A350";
 export const EFATO_KINDS = ["FLAMEOUT", "DAMAGE", "FIRE"] as const;

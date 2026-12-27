@@ -47,7 +47,7 @@ const TOP_Y = 12;
 const PAD_X = 26; // the threshold, from the left
 const EDGE = 20; // the labels, from the right
 const SHOWN_M = 800;
-const SHOWN_H = 40 * FT_TO_M;
+const OVER_FLARE_FT = 10; // room over the height the flare begins at
 const LATERAL = 0.9; // px a metre off the centreline: wider than the length's scale
 
 export type Scale = { from: number; to: number; k: number; x: (d: number) => number; y: (h: number) => number; across: (c: number) => number };
@@ -58,10 +58,10 @@ const NEAR_M = { short: 600, aside: 150 };
 export const onPicture = (td: Pick<Touchdown, "distM" | "centreM">) => td.distM > -NEAR_M.short && Math.abs(td.centreM) < NEAR_M.aside;
 
 // 800 m of runway, and more for a longer landing or one short of it.
-export function scaleOf(w: number, distM: number, traces: readonly (readonly TracePoint[])[]): Scale {
+export function scaleOf(w: number, distM: number, traces: readonly (readonly TracePoint[])[], flareFt = 30): Scale {
   const from = Math.min(0, distM - 60);
   const to = Math.max(SHOWN_M, distM + 110);
-  const top = Math.max(SHOWN_H, ...traces.flat().map((p) => p.h));
+  const top = Math.max((flareFt + OVER_FLARE_FT) * FT_TO_M, ...traces.flat().map((p) => p.h));
   const k = (w - PAD_X) / (to - from);
   return {
     from,

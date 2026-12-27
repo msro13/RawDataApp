@@ -4,9 +4,10 @@
 import { ilsAntennaUpM, radioHeightOr } from "../aircraft/gear";
 import { initialState, trimState } from "../aircraft/integrator";
 import { driftAngle, flightPathAngle, groundSpeed, groundTrack, sideslipBank, verticalSpeed } from "../aircraft/kinematics";
-import type { ConfId } from "../aircraft/profile";
+import type { AircraftProfile, ConfId } from "../aircraft/profile";
 import { A320CEO_CFM56 } from "../aircraft/profiles/a320ceo-cfm56";
 import { characteristicSpeeds } from "../aircraft/speeds";
+import { A350_GAME } from "../aircraft/profiles/a350-game";
 import { A350_900 } from "../aircraft/profiles/a350-900";
 import type { AircraftState } from "../aircraft/state";
 import {
@@ -608,8 +609,8 @@ const a320GameCrosswind = gameApproach({
 // levers at RETARD (10 ft), selects MAX REV on the ground to 70 kt and
 // REV IDLE to 20 kt, with autobrake LO; the AP flies the flare and steers
 // the rollout. The events give each mode's radio height and the touchdown.
-function gameAutoland(o: { id: string; title: string; wind?: WindSetting; seed?: number }): Scenario {
-  const P = A320CEO_CFM56;
+function gameAutoland(o: { id: string; title: string; wind?: WindSetting; seed?: number; profile?: AircraftProfile }): Scenario {
+  const P = o.profile ?? A320CEO_CFM56;
   const ILS = GAME_ILS;
   const start: GameStart = { distNm: 4, angleDeg: 0, side: "R", ...(o.wind ? { wind: o.wind } : {}) };
   let out: AutoflightOutput;
@@ -706,10 +707,26 @@ const a320GameAutolandCrosswind = gameAutoland({
   seed: 3,
 });
 
+// Both in the game's A350, whose flare begins 15 ft higher.
+const a350GameAutoland = gameAutoland({
+  id: "a350-game-autoland",
+  title: "The game's A350: the same autoland",
+  profile: A350_GAME,
+});
+const a350GameAutolandCrosswind = gameAutoland({
+  id: "a350-game-autoland-crosswind",
+  title: "The game's A350: the same autoland in a crosswind",
+  profile: A350_GAME,
+  wind: { fromDeg: GAME_ILS.runwayCourseRad * R2D + 60, speedKt: 15, turbulence: "LIGHT" },
+  seed: 3,
+});
+
 export const SCENARIOS: Record<string, Scenario> = {
   [a350IlsHandsOff.id]: a350IlsHandsOff,
   [a320GameApproach.id]: a320GameApproach,
   [a320GameCrosswind.id]: a320GameCrosswind,
   [a320GameAutoland.id]: a320GameAutoland,
   [a320GameAutolandCrosswind.id]: a320GameAutolandCrosswind,
+  [a350GameAutoland.id]: a350GameAutoland,
+  [a350GameAutolandCrosswind.id]: a350GameAutolandCrosswind,
 };

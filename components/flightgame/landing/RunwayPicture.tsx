@@ -41,7 +41,6 @@ const GLOW_R = 58;
 const DOT_R = 5.5;
 const EARLIER_R = 3;
 const PATH_W = 3;
-const FLARE_FT = 30;
 const NUMBER = { w: 64, h: 18 }; // a figure's label
 const NAME = { w: 72, h: 16 }; // the earlier best's
 const DISTANCE_W = 60;
@@ -52,6 +51,7 @@ type Props = {
   width: number;
   touchdown: Touchdown;
   track: ReplayTrack | null;
+  flareFt: number; // where the flare begins, drawn across
   ghost: ReplayTrack | null; // the best score's before this landing
   earlier: readonly { distM: number; centreM: number }[];
   glow: Glow;
@@ -59,17 +59,17 @@ type Props = {
   breathe: boolean; // the light swells a few times: a Butter
 };
 
-export default memo(function RunwayPicture({ width, touchdown: td, track, ghost, earlier, glow, sunset, breathe }: Props) {
+export default memo(function RunwayPicture({ width, touchdown: td, track, flareFt, ghost, earlier, glow, sunset, breathe }: Props) {
   const path = useMemo(() => traceOf(track), [track]);
   const before = useMemo(() => traceOf(ghost), [ghost]);
-  const scale = useMemo(() => scaleOf(width, td.distM, [path, before]), [width, td.distM, path, before]);
+  const scale = useMemo(() => scaleOf(width, td.distM, [path, before], flareFt), [width, td.distM, path, before, flareFt]);
   const line = useMemo(() => path.map((p) => ({ x: scale.x(p.d), y: scale.y(p.h) })), [path, scale]);
   const ghostLine = useMemo(() => before.map((p) => ({ x: scale.x(p.d), y: scale.y(p.h) })).filter((p) => p.x < width), [before, scale, width]);
   if (!onPicture(td)) return null;
 
   const x = scale.x(td.distM);
   const y = scale.across(td.centreM);
-  const flareY = scale.y(FLARE_FT * FT_TO_M);
+  const flareY = scale.y(flareFt * FT_TO_M);
   const tint = glow === "poor" ? INK.weak : glow === "fair" ? INK.fair : sunset ? LIGHT.touchdown : INK.text;
   const flareLabel: Label = { x: width - SIDE.right - 34, y: flareY - 8, w: 34, h: 16, align: "right" };
   // The earlier best's name by its line: where it touched, else higher up.
@@ -91,7 +91,7 @@ export default memo(function RunwayPicture({ width, touchdown: td, track, ghost,
       ))}
       <View style={[styles.ground, { left: scale.x(0), top: GROUND_Y }]} />
       <Dots from={scale.x(0)} to={flareLabel.x - 8} y={flareY} />
-      <Words at={flareLabel} text={`${FLARE_FT} ft`} quiet />
+      <Words at={flareLabel} text={`${flareFt} ft`} quiet />
       {dashesOf(ghostLine, 3, 4).map(([a, b], k) => (
         <Stroke key={k} a={a} b={b} w={1.4} color={DASH} />
       ))}

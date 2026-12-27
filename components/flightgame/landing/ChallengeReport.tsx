@@ -78,6 +78,7 @@ export default function ChallengeReport({
   contest = false,
   sunset = true,
   track = null,
+  flareFt = 30,
   ghost = null,
   earlier = [],
   onRanking,
@@ -114,6 +115,7 @@ export default function ChallengeReport({
   // rule over INK); a Career level's is white.
   sunset?: boolean;
   track?: ReplayTrack | null; // the landing's film: the flare's path
+  flareFt?: number; // where the aircraft flown begins its flare
   ghost?: ReplayTrack | null; // the best score's before it
   earlier?: readonly { distM: number; centreM: number }[]; // touchdowns before it
   // In the coach's place: a colleague's landing is not the reader's to
@@ -131,7 +133,7 @@ export default function ChallengeReport({
   const g = Math.round(peakG * 100) / 100;
   const word = touchdownWord({ g, bounced, crashed });
   const stars = starsGiven ?? starsOf(report.score, crashed);
-  const coaching = coach(report, touchdown);
+  const coaching = coach(report, touchdown, flareFt);
   const words = wordsGiven ?? coaching;
   if (contest && coaching.about === null) coaching.tip = "Compare the scores or try another landing in the same conditions.";
   const show = celebrationOf({ grade: report.grade, score: report.score, g, bounced, crashed, celebrate });
@@ -201,6 +203,7 @@ export default function ChallengeReport({
       width={roomy ? leftW - INK.margin : leftW}
       touchdown={touchdown}
       track={track}
+      flareFt={flareFt}
       ghost={ghost}
       earlier={earlier}
       glow={glowOf(show.kind)}
