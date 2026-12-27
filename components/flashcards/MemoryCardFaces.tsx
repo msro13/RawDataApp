@@ -155,7 +155,7 @@ export function ProcedureSteps({ card, test = false }: { card: MemoryCard; test?
         </View>
       ) : null}
       {card.blocks.map((b, bi) => (
-        <View key={bi} style={[styles.block, b.reference && styles.blockReference]}>
+        <View key={bi} style={styles.block}>
           {b.when || b.reference ? (
             <View style={styles.when}>
               <View style={[styles.whenBar, b.reference && styles.whenBarReference]} />
@@ -168,7 +168,7 @@ export function ProcedureSteps({ card, test = false }: { card: MemoryCard; test?
             return (
               <Animated.View key={`${bi}-${k}`} entering={reduce ? undefined : FadeInDown.delay(60 + k * 45).springify().damping(18)}>
                 {/* Keyed by the mode: Test hides every action again. */}
-                <Step key={test ? "test" : "learn"} n={k} step={s} test={test} />
+                <Step key={test ? "test" : "learn"} n={k} step={s} test={test} reference={b.reference} />
               </Animated.View>
             );
           })}
@@ -182,12 +182,14 @@ export function ProcedureSteps({ card, test = false }: { card: MemoryCard; test?
 // longer ones with the action under its item.
 const INLINE_CHARS = 24;
 
-function Step({ n, step, test }: { n: number; step: CardStep; test: boolean }) {
+// `reference`: a step the QRH has but not as a memory item, all in the second
+// grey, which reads on either face (a fade over the block did not).
+function Step({ n, step, test, reference }: { n: number; step: CardStep; test: boolean; reference?: boolean }) {
   const styles = stylesOf(useFace());
   const [shown, setShown] = useState(!test);
   const inline = step.item.length + step.action.length + (step.actor && step.actor !== "PF" ? 5 : 0) <= INLINE_CHARS;
   const action = shown ? (
-    <Animated.Text entering={test ? FadeIn.duration(220) : undefined} style={[styles.action, !inline && styles.actionBelow]}>
+    <Animated.Text entering={test ? FadeIn.duration(220) : undefined} style={[styles.action, reference && styles.quiet, !inline && styles.actionBelow]}>
       {step.action}
     </Animated.Text>
   ) : (
@@ -198,13 +200,13 @@ function Step({ n, step, test }: { n: number; step: CardStep; test: boolean }) {
       accessibilityLabel={`Reveal the action for ${step.item}`}
       style={({ pressed }) => [styles.hidden, !inline && styles.actionBelow, pressed && styles.hiddenPressed]}
     >
-      <Text style={styles.hiddenText}>Tap to reveal</Text>
+      <Text style={[styles.hiddenText, reference && styles.quiet]}>Tap to reveal</Text>
     </Pressable>
   );
   return (
     <View style={styles.step}>
       <View style={styles.number}>
-        <Text style={styles.numberText}>{n}</Text>
+        <Text style={[styles.numberText, reference && styles.quiet]}>{n}</Text>
       </View>
       <View style={styles.stepBody}>
         <View style={styles.line}>
@@ -417,9 +419,6 @@ const stylesOf = faceStyles((face) => StyleSheet.create({
   block: {
     gap: 10,
   },
-  blockReference: {
-    opacity: 0.78,
-  },
   when: {
     flexDirection: "row",
     alignItems: "center",
@@ -494,6 +493,9 @@ const stylesOf = faceStyles((face) => StyleSheet.create({
     fontSize: 15,
     fontWeight: "700",
     letterSpacing: 0.2,
+  },
+  quiet: {
+    color: face.text2,
   },
   actionBelow: {
     alignSelf: "flex-start",
