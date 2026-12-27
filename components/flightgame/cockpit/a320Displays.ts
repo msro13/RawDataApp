@@ -71,14 +71,15 @@ function gauge(c: Pen, x: number, y: number, r: number, k: number, text: string,
 }
 
 const ewd: Paint = (c, w, _h, d) => {
-  const n1 = d.panel.n1Pct, f = engineFigures(n1);
   const mid = w * 0.36;
-  for (const x of [w * 0.17, w * 0.55]) {
+  [w * 0.17, w * 0.55].forEach((x, i) => {
+    const n1 = d.engines?.[i].n1 ?? d.panel.n1Pct;
+    const f = d.engines ? { ...d.engines[i], egt: d.engines[i].egtC } : engineFigures(n1);
     gauge(c, x, 24, 15, n1 / 110, n1.toFixed(1), 0.93);
     gauge(c, x, 57, 12, (f.egt - 200) / 800, String(f.egt), 0.9);
     put(c, f.n2.toFixed(1), x, 77, 6, green);
     put(c, String(f.ff), x, 87, 6, green);
-  }
+  });
   for (const [t, u, y] of [["N1", "%", 20], ["EGT", "°C", 54], ["N2", "%", 77], ["FF", "KG/H", 86]] as const) {
     put(c, t, mid, y, 5.4);
     if (u === "KG/H") put(c, u, mid + 1, y + 4.8, 3.4, cyan);
@@ -129,7 +130,7 @@ const ewd: Paint = (c, w, _h, d) => {
   if (d.speedbrake > 0.02) put(c, "SPEED BRK", w * 0.68, 114, 5.8, d.panel.n1Pct > 50 ? amber : green, "left");
   put(c, "AP " + (d.fcu.lights.AP1 || d.fcu.lights.AP2 ? "ON" : "OFF"), w * 0.68, 122.6, 5.8, d.fcu.lights.AP1 || d.fcu.lights.AP2 ? green : grey, "left");
 };
-const ewdKey = (d: Readings) => JSON.stringify([d.panel, d.a320, d.speedbrake > 0.02, d.fcu.lights.AP1 || d.fcu.lights.AP2]);
+const ewdKey = (d: Readings) => JSON.stringify([d.panel, d.engines, d.a320, d.speedbrake > 0.02, d.fcu.lights.AP1 || d.fcu.lights.AP2]);
 
 const wheel: Paint = (c, w, _h, d) => {
   put(c, "WHEEL", w / 2, 8, 6.4);

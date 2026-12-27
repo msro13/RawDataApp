@@ -2,7 +2,7 @@
 // where the pilots' eyes are, where the live displays lie, and the model,
 // which is loaded only when it is looked at. Both have the same stations
 // and open on the first officer's, looking ahead over the glareshield.
-import type { Matrix4, Scene } from "three";
+import type { Group, Matrix4, Scene } from "three";
 
 import type { OutsideWeather } from "../outside/scene";
 import { a320Faces, a320Stations, hiddenShare } from "./a320Layout";
@@ -11,7 +11,8 @@ import { a350Faces, SIDE } from "./glassProjection";
 import type { Readings } from "./instruments";
 
 export type Aircraft3D = "A320" | "A350";
-export type DeckModel = { cabin: Scene; show(d: Readings): void; dispose(): void };
+// `thrust`: the two thrust levers, which show() moves as one.
+export type DeckModel = { cabin: Scene; thrust: Group; show(d: Readings): void; dispose(): void };
 
 export type Deck = {
   stations: Record<Station, Aim>;

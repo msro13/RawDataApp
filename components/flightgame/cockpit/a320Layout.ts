@@ -67,13 +67,13 @@ export function hiddenShare(eye: { y: number; z: number }): number {
 export const a320Levers = {
   pivot: { y: 0.391, z: 0.329 },
   radius: 0.0975, // the quadrant's face
-  at(d: Pick<Readings, "thrust" | "flaps" | "speedbrake" | "gearDown">) {
+  at(d: Pick<Readings, "thrust" | "flaps" | "speedbrake" | "gearDown" | "gearLever">) {
     const deg = d.thrust >= 0 ? 22.5 - 45 * d.thrust : 22.5 - 20 * d.thrust;
     return {
       thrust: (deg * Math.PI) / 180,
       speedbrake: 0.06 * Math.max(0, d.speedbrake),
       flapsMm: 16 * d.flaps,
-      gearMm: d.gearDown ? 38 : 0,
+      gearMm: 38 * (d.gearLever ?? (d.gearDown ? 1 : 0)),
     };
   },
 };

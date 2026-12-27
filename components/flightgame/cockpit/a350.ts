@@ -82,6 +82,7 @@ export async function a350Interior(weather: OutsideWeather) {
   const displays = a350Displays(cabin);
   return {
     cabin,
+    thrust: levers.thrust,
     show(d: Readings) {
       const o = leverOffsets(d);
       levers.thrust.position.z = o.thrust;

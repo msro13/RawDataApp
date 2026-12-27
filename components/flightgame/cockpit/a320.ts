@@ -122,6 +122,7 @@ export async function a320Interior(weather: OutsideWeather) {
   let moved = "";
   return {
     cabin,
+    thrust: levers.thrust,
     show(d: Readings) {
       const o = a320Levers.at(d);
       levers.thrust.rotation.x = o.thrust;

@@ -77,7 +77,7 @@ export default function EfatoPage() {
         />
         <Text style={styles.note}>
           {setup.coached
-            ? "The coach points at the next thing to do and says why. Time slows down while you read."
+            ? "The view goes to the next thing to press or move, and the coach says why. Time slows down while you read."
             : "No hints, and time never slows down. The best of these is your score."}
         </Text>
 
@@ -91,6 +91,11 @@ export default function EfatoPage() {
           <Row icon="tune" title="Rudder trim" detail="Hold L or R until the blue mark is under the rudder: from there your feet carry nothing." />
           <Row icon="control-camera" title="Sidestick" detail="Your right thumb. Let go and the aircraft holds what it has." />
           <Row icon="vertical-align-bottom" title="Thrust levers" detail="They move together, until the ECAM asks for one: then each moves on its own, and the right one is up to you." />
+          <Row
+            icon="touch-app"
+            title="The flight deck"
+            detail="The view turns to the control being worked, with a hand on it: the pilot monitoring's, waiting for your word on a guarded one, or yours. What has a blue ring is yours to do, on the control itself: tap it, pull it down or drag the lever. The buttons do the same."
+          />
           <Row icon="fast-forward" title="4×" detail="The waits run four times as fast: the 30 seconds for a relight, the climb, the acceleration. They stop short of the next thing to do." />
         </Card>
         {aircraft === "A350" && (

@@ -3,6 +3,8 @@ import type { FcuView } from "../fcu/display";
 import type { NdData } from "../nd/GameNavDisplay";
 import type { PanelData } from "../Ecam";
 
+export type EngineReading = { n1: number; egtC: number; n2: number; ff: number };
+
 // What the 3D cockpit shows. Only values shown in the 3D view cross the
 // native web view bridge: the pose, altitude and V/S about 30 times a
 // second, the rest (Gauges) when it changes (feed.ts).
@@ -14,6 +16,9 @@ export type Readings = {
   fcu: FcuView;
   nd: Pick<NdData, "gsKt" | "tasKt" | "dmeNm" | "to">;
   panel: Pick<PanelData, "n1Pct" | "gearPos" | "conf">;
+  // The two engines apart, 1 then 2 (the engine failure practice); without
+  // them both turn as panel's N1 has it.
+  engines?: readonly [EngineReading, EngineReading];
   // The A320 deck's: its AUTO BRK lights, the flap surfaces and warnings on
   // the E/WD, the spoilers armed, and the glareshield's attention getters.
   a320?: Pick<PanelData, "autobrake" | "decel" | "slatIdx" | "flapIdx" | "confMoving" | "gearNotDown" | "overspeed" | "ecam"> & {
@@ -28,6 +33,7 @@ export type Readings = {
   flaps: number;
   speedbrake: number;
   gearDown: boolean;
+  gearLever?: number; // on its way, 0 up … 1 down; else as gearDown has it
   lateral: string;
   vertical: string;
 };
@@ -137,18 +143,19 @@ export function navigation(c: Pen, d: Readings) {
   c.restore();
 }
 
-export function engines(c: Pen, { panel }: Readings) {
+export function engines(c: Pen, { panel, engines: apart }: Readings) {
   label(c, "N1  %", 256, 42, 23, cyan);
-  for (const x of [130, 382]) {
+  [130, 382].forEach((x, i) => {
+    const n1 = apart ? apart[i].n1 : panel.n1Pct;
     arc(c, x, 179, 97, 147, 366);
     c.save();
     c.translate(x, 179);
-    c.rotate((147 + 2 * panel.n1Pct) * rad);
+    c.rotate((147 + 2 * n1) * rad);
     c.fillStyle = green;
     c.fillRect(0, -2, 100, 4);
     c.restore();
-    label(c, panel.n1Pct.toFixed(1), x, 221, 36, green);
-  }
+    label(c, n1.toFixed(1), x, 221, 36, green);
+  });
   c.fillStyle = white;
   c.fillRect(14, 271, 484, 2);
   label(c, "FLAPS   " + panel.conf, 256, 326, 29, green);
