@@ -7,21 +7,23 @@ import React, { useEffect, useState } from "react";
 import { Animated, Easing, StyleSheet, Text, View } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
 
-import { INK, SPACING } from "@/components/flightgame/theme";
+import { SPACING } from "@/components/flightgame/theme";
+import { lookStyles, useLook } from "@/components/ui/scheme";
 import { PillButton, TextLink } from "@/components/ui/Ink";
 
 import { INTERVIEWER, RATING_INFO, VERDICT_INFO, type Feedback, type Overall, type Rating, type Verdict } from "./interview";
 import type { VoiceState } from "./useVoice";
 
-export const RATING_TINT: Record<Rating, string> = {
+export const useRatingTint = lookStyles<Record<Rating, string>>(({ INK }) => ({
   strong: INK.strong,
   good: INK.good,
   fair: INK.fair,
   weak: INK.weak,
-};
-export const VERDICT_TINT: Record<Verdict, string> = { recommend: INK.strong, borderline: INK.fair, not_yet: INK.weak };
+}));
+export const useVerdictTint = lookStyles<Record<Verdict, string>>(({ INK }) => ({ recommend: INK.strong, borderline: INK.fair, not_yet: INK.weak }));
 
 export function InterviewerAvatar({ size = 32 }: { size?: number }) {
+  const styles = useStyles();
   return (
     <View style={[styles.avatar, { width: size, height: size, borderRadius: size / 2 }]}>
       <Text allowFontScaling={false} style={[styles.avatarText, { fontSize: size * 0.36 }]}>
@@ -34,6 +36,7 @@ export function InterviewerAvatar({ size = 32 }: { size?: number }) {
 // `children`: what goes under the bubble (its play button), read apart from
 // the words by VoiceOver.
 export function InterviewerBubble({ text, named, children }: { text: string; named?: boolean; children?: React.ReactNode }) {
+  const styles = useStyles();
   return (
     <View style={styles.leftColumn}>
       <View style={styles.left} accessible accessibilityLabel={`${INTERVIEWER.name}: ${text}`}>
@@ -59,6 +62,7 @@ export function InterviewerBubble({ text, named, children }: { text: string; nam
 // The fleet manager's message spoken (ElevenLabs): Listen, then Stop while
 // it loads or plays; why not, if it could not be.
 export function VoiceButton({ state, onPress }: { state: VoiceState; onPress: () => void }) {
+  const styles = useStyles();
   const phase = state?.phase;
   const on = phase === "loading" || phase === "speaking";
   return (
@@ -85,6 +89,7 @@ export function VoiceButton({ state, onPress }: { state: VoiceState; onPress: ()
 
 // `silent`: a question let pass in a live interview, said as such.
 export function CandidateBubble({ text, silent }: { text: string; silent?: boolean }) {
+  const styles = useStyles();
   return (
     <View style={styles.right} accessible accessibilityLabel={`You: ${text}`}>
       <View style={[styles.bubble, styles.mine, silent && styles.silent]}>
@@ -98,9 +103,11 @@ export function CandidateBubble({ text, silent }: { text: string; silent?: boole
 
 // A rating: its colour in a dot, its name in white, on a dark pill.
 export function RatingPill({ rating }: { rating: Rating }) {
+  const styles = useStyles();
+  const ratingTint = useRatingTint();
   return (
     <View style={styles.pill}>
-      <View style={[styles.pillDot, { backgroundColor: RATING_TINT[rating] }]} />
+      <View style={[styles.pillDot, { backgroundColor: ratingTint[rating] }]} />
       <Text style={styles.pillText}>{RATING_INFO[rating].label}</Text>
     </View>
   );
@@ -110,6 +117,8 @@ export function RatingPill({ rating }: { rating: Rating }) {
 // answer (open on the newest card, a tap away on the others) and the
 // English put right, if it needed it.
 export function FeedbackCard({ feedback, open: startOpen = false }: { feedback: Feedback; open?: boolean }) {
+  const { INK } = useLook();
+  const styles = useStyles();
   const [open, setOpen] = useState(startOpen);
   // The newest opens; the one before closes as the next comes in.
   const [was, setWas] = useState(startOpen);
@@ -158,7 +167,9 @@ export function FeedbackCard({ feedback, open: startOpen = false }: { feedback: 
 // The fleet manager's closing word on the whole interview: the verdict as
 // the headline, then why, what went well and what to work on.
 export function OverallCard({ overall }: { overall: Overall }) {
-  const tint = VERDICT_TINT[overall.verdict];
+  const verdictTint = useVerdictTint();
+  const styles = useStyles();
+  const tint = verdictTint[overall.verdict];
   return (
     <View style={styles.overall}>
       <Text style={styles.overallLabel}>The panel&apos;s verdict</Text>
@@ -174,6 +185,8 @@ export function OverallCard({ overall }: { overall: Overall }) {
 }
 
 function ListBlock({ title, icon, items }: { title: string; icon: "thumb-up" | "flag"; items: string[] }) {
+  const { INK } = useLook();
+  const styles = useStyles();
   return (
     <View style={styles.list}>
       <View style={styles.listTitleRow}>
@@ -193,6 +206,7 @@ function ListBlock({ title, icon, items }: { title: string; icon: "thumb-up" | "
 // The fleet manager writing: three dots breathing in turn (React Native's
 // Animated on the native driver: nothing runs on the JS thread).
 export function TypingBubble() {
+  const styles = useStyles();
   const [t] = useState(() => new Animated.Value(0));
   useEffect(() => {
     const loop = Animated.loop(Animated.timing(t, { toValue: 1, duration: 1200, easing: Easing.linear, useNativeDriver: true }));
@@ -214,7 +228,7 @@ export function TypingBubble() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = lookStyles(({ INK }) => StyleSheet.create({
   flex: {
     flex: 1,
   },
@@ -431,4 +445,4 @@ const styles = StyleSheet.create({
     fontSize: 16,
     lineHeight: 22,
   },
-});
+}));

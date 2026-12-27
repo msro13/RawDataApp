@@ -7,7 +7,7 @@ import { StyleSheet, View } from "react-native";
 import { Image } from "expo-image";
 import type { SFSymbol } from "expo-symbols";
 
-import { HOME } from "@/components/flightgame/theme";
+import { useLook } from "@/components/ui/scheme";
 import { NativeButton } from "@/components/ios/NativeButton";
 
 import type { CircleButtonProps } from "./CircleButton.types";
@@ -19,6 +19,7 @@ const SYMBOL: Record<NonNullable<CircleButtonProps["icon"]>, SFSymbol> = {
 };
 
 export default function CircleButton({ icon, initials, photo, label, onPress, size = 46 }: CircleButtonProps) {
+  const { HOME } = useLook();
   const circle = { width: size, height: size };
   if (initials && photo) {
     return (

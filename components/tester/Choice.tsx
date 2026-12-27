@@ -8,13 +8,16 @@ import React, { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
 
-import { HOME, INK, SPACING } from "@/components/flightgame/theme";
+import { SPACING } from "@/components/flightgame/theme";
+import { lookStyles, useLook } from "@/components/ui/scheme";
 
 import type { ChoiceProps } from "./Choice.types";
 
 export { Segmented } from "./Segmented";
 
 export function Dropdown<T extends string>({ value, options, label, onChange, labelOf = (v) => v, placeholder = "Choose" }: ChoiceProps<T>) {
+  const { HOME } = useLook();
+  const styles = useStyles();
   const [open, setOpen] = useState(false);
   return (
     <View>
@@ -51,7 +54,7 @@ export function Dropdown<T extends string>({ value, options, label, onChange, la
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = lookStyles(({ HOME, INK }) => StyleSheet.create({
   field: {
     flexDirection: "row",
     alignItems: "center",
@@ -95,4 +98,4 @@ const styles = StyleSheet.create({
     color: HOME.text,
     fontSize: 17,
   },
-});
+}));

@@ -1,12 +1,17 @@
 // The web page around the app (web only; used when the site is exported).
-// Black behind everything, so the iPhone's status bar area is black in
+// Behind everything the app's own page, black or, on a light device, pale
+// (27 Dec 2026, the user), so the iPhone's status bar area matches it in
 // Safari and as a Home Screen app, where it opens full screen without
-// Safari's bars, under an opaque black status bar. Opaque, not translucent:
-// the page then starts below the status bar, as Expo Router's web safe-area
-// insets are always zero and the screens could not keep clear of it. The
-// app is always dark (13 Nov 2026), so the theme colour stays black.
+// Safari's bars, under an opaque status bar. Opaque, not translucent: the
+// page then starts below the status bar, as Expo Router's web safe-area
+// insets are always zero and the screens could not keep clear of it.
+//
+// The page is exported dark and knows the device only once it runs: a light
+// device sees the empty pale page until then (the root layout's data-ready),
+// or for 3 s should the app not start, rather than a flash of the dark one.
 import type { PropsWithChildren } from "react";
 import { LANDING_START_RA_FT } from "@/sim/game/landing";
+import { LOOKS } from "@/components/flightgame/theme";
 import { ScrollViewStyleReset, useServerDocumentContext } from "expo-router/html";
 
 const ABOUT = `Hand-fly an A320 to touchdown from ${LANDING_START_RA_FT} ft, in your browser or on iPhone and iPad.`;
@@ -14,7 +19,12 @@ const ABOUT = `Hand-fly an A320 to touchdown from ${LANDING_START_RA_FT} ft, in 
 // No pull-to-refresh or rubber-band of the whole page, no tap flash, no
 // long-press callout, and no double-tap zoom while flying.
 const PAGE_CSS = `
-html, body, #root { background-color: #000000; }
+html, body, #root { background-color: ${LOOKS.dark.INK.bg}; }
+@media (prefers-color-scheme: light) {
+  html, body, #root { background-color: ${LOOKS.light.INK.bg}; }
+  @keyframes wait { from, to { visibility: hidden; } }
+  html:not([data-ready]) #root { animation: wait 3s; }
+}
 html { -webkit-text-size-adjust: 100%; touch-action: manipulation; }
 /* The setup screens' pickers are light, on paper, whatever the page's scheme. */
 select { color-scheme: dark; }
@@ -34,11 +44,12 @@ export default function Root({ children }: PropsWithChildren) {
         <meta charSet="utf-8" />
         <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <meta name="theme-color" content="#000000" />
-        <meta name="color-scheme" content="dark" />
+        <meta name="theme-color" media="(prefers-color-scheme: light)" content={LOOKS.light.INK.bg} />
+        <meta name="theme-color" content={LOOKS.dark.INK.bg} />
+        <meta name="color-scheme" content="light dark" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="mobile-web-app-capable" content="yes" />
-        <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+        <meta name="apple-mobile-web-app-status-bar-style" content="default" />
         <meta name="apple-mobile-web-app-title" content="Runway 35" />
         {/* The card a link to the site shows in WhatsApp and the like, which
             read only this file: the site's own, which its Worker replaces on

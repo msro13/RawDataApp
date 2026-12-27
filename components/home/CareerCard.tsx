@@ -11,7 +11,8 @@ import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
 
-import { HOME_SHEET, INK, SPACING } from "@/components/flightgame/theme";
+import { SPACING } from "@/components/flightgame/theme";
+import { lookStyles, useLook } from "@/components/ui/scheme";
 import { chapterOf, levelConditions, starText, type CareerProgress, type LevelState } from "@/components/progress/career";
 import { PillButton, TextLink } from "@/components/ui/Ink";
 
@@ -26,6 +27,8 @@ export default function CareerCard({
   onLevels: () => void;
   fill?: boolean;
 }) {
+  const { INK } = useLook();
+  const styles = useStyles();
   const next = career.next;
   const fresh = career.stars === 0;
   const chapter = next ? career.chapters.find((c) => c.chapter.id === next.level.chapter) : null;
@@ -74,6 +77,8 @@ export default function CareerCard({
 
 // The chapter's levels in a row: stars won, the next ringed, shut ones locked.
 function Steps({ levels, next }: { levels: LevelState[]; next: string }) {
+  const { INK } = useLook();
+  const styles = useStyles();
   return (
     <View style={styles.steps} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       {levels.map((l) => {
@@ -92,7 +97,7 @@ function Steps({ levels, next }: { levels: LevelState[]; next: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = lookStyles(({ HOME_SHEET, INK }) => StyleSheet.create({
   // As tall as its words on the card's first line; touched beyond them.
   levels: {
     minHeight: 44,
@@ -180,4 +185,4 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     justifyContent: "flex-end",
   },
-});
+}));

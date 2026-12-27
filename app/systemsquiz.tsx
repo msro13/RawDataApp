@@ -3,7 +3,8 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 
-import { HOME, INK, SPACING } from "@/components/flightgame/theme";
+import { SPACING } from "@/components/flightgame/theme";
+import { lookStyles, useLook } from "@/components/ui/scheme";
 import { drawQuestions, resultOf, scorePct, summarizeResults, SYSTEMS_QUIZ_LENGTH, type SystemsAnswer } from "@/components/systemsquiz/quiz";
 import { recordSystemsResult, systemsResultsStore } from "@/components/systemsquiz/store";
 import { Card, SectionLabel } from "@/components/tester/Cards";
@@ -34,6 +35,8 @@ export default function SystemsQuizScreen() {
 }
 
 function QuizRun({ onExit, toTop }: { onExit: () => void; toTop: () => void }) {
+  const { HOME } = useLook();
+  const styles = useStyles();
   const [questions, setQuestions] = useState(() => drawQuestions(A320_SYSTEMS_QUESTIONS));
   const [answers, setAnswers] = useState<SystemsAnswer[]>([]);
   const [index, setIndex] = useState(0);
@@ -192,7 +195,7 @@ function QuizRun({ onExit, toTop }: { onExit: () => void; toTop: () => void }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = lookStyles(({ HOME, INK }) => StyleSheet.create({
   gap: { gap: SPACING.md },
   flex: { flex: 1 },
   progressHead: { flexDirection: "row", justifyContent: "space-between" },
@@ -259,4 +262,4 @@ const styles = StyleSheet.create({
   missedAnswer: { flex: 1, color: HOME.text, fontSize: 14, lineHeight: 20 },
   allRight: { color: HOME.text2, fontSize: 16, textAlign: "center" },
   buttons: { flexDirection: "row", gap: SPACING.sm, marginTop: SPACING.sm },
-});
+}));

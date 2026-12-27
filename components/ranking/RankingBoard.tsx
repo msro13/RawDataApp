@@ -4,7 +4,8 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 
 import { useAccount } from "@/components/account/useAccount";
 import { landingHistoryStore } from "@/components/flightgame/landing/historyStore";
-import { HOME, LIGHT, SPACING } from "@/components/flightgame/theme";
+import { LIGHT, SPACING } from "@/components/flightgame/theme";
+import { lookStyles, useLook } from "@/components/ui/scheme";
 import { fetchDaily, fetchRanking, rankingAvailable, type FetchedBoard } from "@/components/ranking/api";
 import { dailyBest, dailyStandingStore, syncDaily, useDailySyncError } from "@/components/ranking/daily";
 import { dailyConditions } from "@/components/flightgame/landing/games";
@@ -19,7 +20,7 @@ import Sheet from "@/components/tester/Sheet";
 import { useTesterProfile } from "@/components/tester/store";
 import { gradient } from "@/components/ui/gradient";
 
-const MEDAL = [HOME.gold, HOME.silver, HOME.bronze];
+const useMedal = lookStyles(({ HOME }) => [HOME.gold, HOME.silver, HOME.bronze]);
 
 const day = (at: string) => {
   const d = new Date(at);
@@ -27,11 +28,13 @@ const day = (at: string) => {
 };
 
 function EntryRow({ e, first }: { e: RankingEntry; first: boolean }) {
+  const { HOME } = useLook();
+  const medal = useMedal();
   return (
     <Row
       first={first}
       icon={e.position <= 3 ? "emoji-events" : e.me ? "person" : "flight-land"}
-      tint={e.position <= 3 ? MEDAL[e.position - 1] : e.me ? HOME.sunlit : undefined}
+      tint={e.position <= 3 ? medal[e.position - 1] : e.me ? HOME.sunlit : undefined}
       title={`${e.position}. ${e.name}${reviewMark(e)}${e.me ? " (you)" : ""}`}
       titleTint={e.me ? HOME.sunlit : undefined}
       detail={[day(e.landedAt), e.score === null ? null : `Score ${e.score}`].filter(Boolean).join(" · ")}
@@ -54,6 +57,8 @@ const BOARDS: readonly BoardId[] = ["challenge", "daily"];
 // a page without the close button; the modal (app/ranking.tsx) stays for
 // Home's card and the report, which open it over themselves.
 export default function RankingBoard({ tab = false }: { tab?: boolean }) {
+  const { HOME } = useLook();
+  const styles = useStyles();
   const router = useRouter();
   const account = useAccount();
   const params = useLocalSearchParams<{ board?: string }>();
@@ -269,7 +274,7 @@ export default function RankingBoard({ tab = false }: { tab?: boolean }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = lookStyles(({ HOME }) => StyleSheet.create({
   fill: {
     flex: 1,
   },
@@ -318,4 +323,4 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     paddingHorizontal: SPACING.sm,
   },
-});
+}));

@@ -4,7 +4,8 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useAccount } from "@/components/account/useAccount";
-import { INK, SPACING } from "@/components/flightgame/theme";
+import { SPACING } from "@/components/flightgame/theme";
+import { lookStyles, useLook } from "@/components/ui/scheme";
 import { askTurn, FINAL_ERRORS, InterviewError } from "@/components/interview/api";
 import { InterviewerAvatar } from "@/components/interview/ChatBits";
 import Composer from "@/components/interview/Composer";
@@ -30,6 +31,8 @@ const FEW_LEFT = 10;
 // tried again from here (or the answer taken back to change it). The spoken
 // one is app/interview/live.tsx; one begun there can be carried on here.
 export default function InterviewChat() {
+  const { INK } = useLook();
+  const styles = useStyles();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const hydrated = useHydrated(); // the bubbles have icons: see useHydrated
@@ -235,7 +238,7 @@ export default function InterviewChat() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = lookStyles(({ INK }) => StyleSheet.create({
   who: {
     flexDirection: "row",
     alignItems: "center",
@@ -304,4 +307,4 @@ const styles = StyleSheet.create({
   hintBad: {
     color: INK.weak,
   },
-});
+}));

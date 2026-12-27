@@ -9,7 +9,7 @@ import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import type { SFSymbol } from "expo-symbols";
 
-import { InkPanel, backdrop, usePalette, type Palette } from "@/components/ios/Glass";
+import { InkPanel, backdrop, usePalette } from "@/components/ios/Glass";
 import { NativeButton } from "@/components/ios/NativeButton";
 import type { CrewRole, TaskItem } from "@/data/tasksharing";
 
@@ -26,7 +26,7 @@ import {
   withRole,
 } from "./procedures";
 import { useProcedures } from "./stores";
-import { HOME, INK } from "@/components/flightgame/theme";
+import { lookStyles, useLook } from "@/components/ui/scheme";
 
 interface Props {
   phaseId: string;
@@ -35,6 +35,7 @@ interface Props {
 }
 
 function Role({ label, color }: { label: string; color: string }) {
+  const styles = useStyles();
   return (
     <View style={[styles.role, { backgroundColor: color }]}>
       <Text style={styles.roleText}>{label}</Text>
@@ -42,10 +43,15 @@ function Role({ label, color }: { label: string; color: string }) {
   );
 }
 
-const dot = (p: Palette, show: boolean, both: boolean, color: string) =>
-  show ? <View style={[styles.dot, { backgroundColor: both ? p.both : color }]} /> : null;
+function RoleDot({ show, both, color }: { show: boolean; both: boolean; color: string }) {
+  const p = usePalette();
+  const styles = useStyles();
+  return show ? <View style={[styles.dot, { backgroundColor: both ? p.both : color }]} /> : null;
+}
 
 export default function BrowseScreen({ phaseId, embedded = false, onDeleted }: Props) {
+  const { HOME } = useLook();
+  const styles = useStyles();
   const router = useRouter();
   const p = usePalette();
   const [editing, setEditing] = useState(false);
@@ -143,7 +149,7 @@ export default function BrowseScreen({ phaseId, embedded = false, onDeleted }: P
                       </View>
                     )}
                     <View style={styles.itemRow}>
-                      <View style={styles.roleColumn}>{!item.deleted && dot(p, left || both, both, p.left)}</View>
+                      <View style={styles.roleColumn}>{!item.deleted && <RoleDot show={left || both} both={both} color={p.left} />}</View>
                       <View style={styles.actionColumn}>
                         <Text style={[styles.action, { color: p.text }, item.deleted && styles.struck]} numberOfLines={2}>
                           {item.action}
@@ -169,7 +175,7 @@ export default function BrowseScreen({ phaseId, embedded = false, onDeleted }: P
                             <NativeButton look="borderless" round symbol="minus.circle" symbolSize={24} weight="regular" color={p.red} label={`Delete ${item.action}`} onPress={() => update(withItemDeleted(overrides, item))} style={styles.rowButton} />
                           )
                         ) : (
-                          dot(p, right || both, both, p.right)
+                          <RoleDot show={right || both} both={both} color={p.right} />
                         )}
                       </View>
                       {(idx < section.items.length - 1 || editing) && <View style={[styles.separator, { backgroundColor: p.separator }]} />}
@@ -213,7 +219,7 @@ export default function BrowseScreen({ phaseId, embedded = false, onDeleted }: P
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = lookStyles(({ HOME, INK }) => StyleSheet.create({
   tool: {
     height: 40,
     paddingHorizontal: 16,
@@ -347,4 +353,4 @@ const styles = StyleSheet.create({
     marginTop: 28,
     gap: 12,
   },
-});
+}));

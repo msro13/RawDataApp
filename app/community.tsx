@@ -5,7 +5,8 @@ import { useAccount } from "@/components/account/useAccount";
 import { community, type Crew, type WeeklyBoard } from "@/components/community/api";
 import { decodeInvite, describe, webOrigin, weeklyScenario } from "@/components/community/invite";
 import { shareMessage } from "@/components/community/share";
-import { HOME, LIGHT } from "@/components/flightgame/theme";
+import { LIGHT } from "@/components/flightgame/theme";
+import { lookStyles, useLook } from "@/components/ui/scheme";
 import Sheet from "@/components/tester/Sheet";
 import { Card, Row, SectionLabel } from "@/components/tester/Cards";
 import { gradient } from "@/components/ui/gradient";
@@ -18,6 +19,8 @@ export default function Community() {
 }
 
 function Boards() {
+  const { HOME } = useLook();
+  const styles = useStyles();
   const router = useRouter();
   const { join } = useLocalSearchParams<{ join?: string }>();
   const account = useAccount();
@@ -142,11 +145,11 @@ function Boards() {
     </>}
   </Sheet>;
 }
-const styles = StyleSheet.create({
+const useStyles = lookStyles(({ HOME }) => StyleSheet.create({
   hero: { padding: 20, gap: 13 }, fields: { gap: 12 },
   kicker: { fontSize: 15, color: HOME.sunlit, fontWeight: "600" },
   title: { fontSize: 25, fontWeight: "700", color: HOME.text },
   detail: { fontSize: 16, lineHeight: 22, color: HOME.text2 },
   note: { fontSize: 13, color: HOME.text2 },
   input: { fontSize: 17, borderRadius: 16, backgroundColor: HOME.card, color: HOME.text, padding: 16 },
-});
+}));

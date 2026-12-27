@@ -1,5 +1,5 @@
-// The iOS screens' surfaces (*.ios.tsx). On the app's black pages, solid
-// dark ones (INK; 11 Dec 2026): InkPanel and InkButton, with the palette of
+// The iOS screens' surfaces (*.ios.tsx). On the app's pages, solid
+// ones (INK; 11 Dec 2026): InkPanel and InkButton, with the palette of
 // those pages (usePalette). Over a picture (the game's windshield, the tab
 // bar), Liquid Glass panels (iOS 26 and later; a material blur before):
 // Glass. The buttons are SwiftUI's (NativeButton.tsx); InkButton is a whole
@@ -22,42 +22,19 @@ import {
   type StyleProp,
   type ViewStyle,
 } from "react-native";
-import { useColorScheme } from "@/components/ui/scheme";
+import { lookStyles, useColorScheme, useLook } from "@/components/ui/scheme";
 import { BlurView } from "expo-blur";
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from "expo-glass-effect";
 import * as Haptics from "expo-haptics";
-import { alpha, HOME, INK, ROLE_TINT } from "@/components/flightgame/theme";
+import { alpha, INK, LOOKS, type Look } from "@/components/flightgame/theme";
 
 // Both checks: some iOS 26 betas have the look without the API, and crash.
 const LIQUID = isLiquidGlassAvailable() && isGlassEffectAPIAvailable();
 // iOS 26 and later: Liquid Glass, and the system's scroll edge effect under headers.
 export const liquidGlass = LIQUID;
 
-const LIGHT = {
-  dark: false,
-  text: "#000000",
-  secondary: "rgba(60, 60, 67, 0.62)",
-  separator: "rgba(60, 60, 67, 0.2)",
-  fill: "rgba(120, 120, 128, 0.12)",
-  blue: "#007AFF",
-  sky: "#007AFF",
-  orange: "#FF9500",
-  green: "#34C759",
-  red: "#FF3B30",
-  yellow: "#B25000",
-  yellowFill: "rgba(255, 204, 0, 0.22)",
-  value: "#007AFF", // an action's response
-  left: "#007AFF", // who does it: CM1 or PF, CM2 or PM, both
-  right: "#FF9500",
-  both: "#34C759",
-  backdrop:
-    "radial-gradient(circle at 12% 0%, rgba(0, 122, 255, 0.28) 0%, rgba(0, 122, 255, 0) 55%), " +
-    "radial-gradient(circle at 100% 38%, rgba(255, 149, 0, 0.16) 0%, rgba(255, 149, 0, 0) 45%), " +
-    "linear-gradient(180deg, #e6f0fb 0%, #f2f2f7 50%, #eceef3 100%)",
-};
-const DARK: typeof LIGHT = {
-  dark: true,
-  // The app's black and white (theme.ts, HOME).
+// The iOS screens' palette, from the look that is on.
+const paletteOf = ({ HOME, ROLE_TINT }: Look) => ({
   text: HOME.text,
   secondary: HOME.text2,
   separator: HOME.edge,
@@ -69,20 +46,17 @@ const DARK: typeof LIGHT = {
   red: HOME.red,
   yellow: HOME.orange,
   yellowFill: alpha(HOME.orange, 0.14),
-  value: HOME.text2,
-  ...ROLE_TINT,
-  backdrop: "",
-};
-export type Palette = typeof LIGHT;
-
-export function usePalette(): Palette {
-  return useColorScheme() === "dark" ? DARK : LIGHT;
-}
+  value: HOME.text2, // an action's response
+  left: ROLE_TINT.left, // who does it: CM1 or PF, CM2 or PM, both
+  right: ROLE_TINT.right,
+  both: ROLE_TINT.both,
+  backdrop: HOME.backdrop,
+});
+export type Palette = ReturnType<typeof paletteOf>;
+export const usePalette = lookStyles(paletteOf);
 
 // The backdrop as a style, for a screen's root view or scroll view.
-export function backdrop(p: Palette): ViewStyle {
-  return p.dark ? { backgroundColor: HOME.backdrop } : { backgroundColor: "#f2f2f7", experimental_backgroundImage: p.backdrop };
-}
+export const backdrop = (p: Palette): ViewStyle => ({ backgroundColor: p.backdrop });
 
 // Whether the user has Reduce Transparency on (Settings, Accessibility).
 export function useReduceTransparency(): boolean {
@@ -108,7 +82,7 @@ type GlassProps = {
   tint?: ColorValue; // tinted glass (a filled shape before iOS 26)
   interactive?: boolean; // the glass reacts to touch: controls only
   clear?: boolean; // the more transparent variant
-  scheme?: "light" | "dark"; // force the glass's appearance (default: the system's)
+  scheme?: "light" | "dark"; // force the glass's appearance (default: the page's)
   radius?: number;
   // Keep the content inside the rounded shape (rows with a highlight, a
   // list running to the edge): clipped in a view inside the glass, which
@@ -126,9 +100,9 @@ function splitPadding(style: StyleProp<ViewStyle>): { outer: ViewStyle; padding:
 }
 
 export function Glass({ style, tint, interactive, clear, scheme, radius = 22, clip, children }: GlassProps) {
-  const p = usePalette();
+  const shown = useColorScheme();
   const solid = useReduceTransparency();
-  const dark = scheme ? scheme === "dark" : p.dark;
+  const dark = (scheme ?? shown) === "dark";
   const shape: ViewStyle = { borderRadius: radius, borderCurve: "continuous" };
   let outer = style;
   let content = children;
@@ -139,7 +113,7 @@ export function Glass({ style, tint, interactive, clear, scheme, radius = 22, cl
   }
   // Reduce Transparency: neither glass nor blur, a solid surface.
   if (solid) {
-    return <View style={[shape, { backgroundColor: tint ?? (dark ? HOME.card : "#ffffff") }, outer]}>{content}</View>;
+    return <View style={[shape, { backgroundColor: tint ?? LOOKS[dark ? "dark" : "light"].HOME.card }, outer]}>{content}</View>;
   }
   if (LIQUID) {
     return (
@@ -148,7 +122,7 @@ export function Glass({ style, tint, interactive, clear, scheme, radius = 22, cl
         glassEffectStyle={clear ? "clear" : "regular"}
         tintColor={tint}
         isInteractive={interactive}
-        colorScheme={scheme ?? "auto"}
+        colorScheme={scheme ?? shown}
       >
         {content}
       </GlassView>
@@ -162,7 +136,7 @@ export function Glass({ style, tint, interactive, clear, scheme, radius = 22, cl
   return (
     <BlurView
       intensity={70}
-      tint={dark ? "systemThinMaterialDark" : "systemThinMaterialLight"}
+      tint={dark ? "systemThinMaterialDark" : "systemMaterialLight"}
       style={[shape, styles.blur, outer]}
     >
       {content}
@@ -170,9 +144,10 @@ export function Glass({ style, tint, interactive, clear, scheme, radius = 22, cl
   );
 }
 
-// A solid card on the app's black pages. `tint`: another fill (a chosen
-// one's white, a result's). `clip`: its content kept inside its corners.
+// A solid card on the app's pages. `tint`: another fill (a chosen
+// one's, a result's). `clip`: its content kept inside its corners.
 export function InkPanel({ style, tint, radius = INK.cardRadius, clip, children }: InkPanelProps) {
+  const { HOME } = useLook();
   return (
     <View style={[{ borderRadius: radius, borderCurve: "continuous", backgroundColor: tint ?? HOME.card }, clip && styles.clip, style]}>
       {children}
@@ -198,6 +173,7 @@ export function useHover() {
 
 // A solid card pressed as a whole (a tile, a quiz answer); `tint` fills it.
 export function InkButton({ onPress, disabled, containerStyle, accessibilityLabel, hitSlop, tint, ...panel }: PressProps & Omit<InkPanelProps, "clip">) {
+  const { HOME } = useLook();
   return (
     <PressSurface {...{ onPress, disabled, containerStyle, accessibilityLabel, hitSlop }} pressStyle={styles.pressDim}>
       <InkPanel tint={tint ?? HOME.field} {...panel} />

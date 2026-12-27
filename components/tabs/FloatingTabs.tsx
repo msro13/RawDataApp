@@ -21,7 +21,7 @@ import { MaterialIcons } from "@expo/vector-icons";
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { HOME } from "@/components/flightgame/theme";
+import { lookStyles, useLook } from "@/components/ui/scheme";
 import { Glass } from "@/components/ios/Glass";
 import { useHydrated } from "@/components/ui/useHydrated";
 
@@ -38,6 +38,8 @@ const TabButton = React.forwardRef<React.ComponentRef<typeof Pressable>, ButtonP
   { label, sf, md, isFocused, href: _href, ...props },
   ref,
 ) {
+  const { HOME } = useLook();
+  const styles = useStyles();
   // Not the href: the web's static page would render a link where the
   // browser renders a plain element (React's hydration error #418); the
   // trigger's press navigates.
@@ -67,6 +69,7 @@ const TabButton = React.forwardRef<React.ComponentRef<typeof Pressable>, ButtonP
 // The pill itself: the tab list's own view (`TabList asChild`), its
 // triggers its direct children, as the router looks for them there.
 function Pill({ children, style: _style, ...props }: { children?: React.ReactNode; style?: unknown }) {
+  const styles = useStyles();
   const insets = useSafeAreaInsets();
   const bottom = Math.max(TAB_PILL.gap, insets.bottom);
   if (Platform.OS === "web") {
@@ -78,7 +81,7 @@ function Pill({ children, style: _style, ...props }: { children?: React.ReactNod
   }
   return (
     <View {...props} style={[styles.place, styles.shadow, { bottom }]} accessibilityRole="tablist">
-      <Glass radius={TAB_PILL.radius} scheme="dark" interactive style={styles.glass}>
+      <Glass radius={TAB_PILL.radius} interactive style={styles.glass}>
         {children}
       </Glass>
     </View>
@@ -86,6 +89,7 @@ function Pill({ children, style: _style, ...props }: { children?: React.ReactNod
 }
 
 export default function FloatingTabs() {
+  const styles = useStyles();
   return (
     <Tabs>
       <TabSlot style={styles.slot} />
@@ -102,7 +106,7 @@ export default function FloatingTabs() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = lookStyles(({ HOME }) => StyleSheet.create({
   slot: {
     flex: 1,
   },
@@ -123,10 +127,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: HOME.glassEdge,
     backdropFilter: "blur(24px) saturate(160%)",
-    boxShadow: "0 10px 30px rgba(0, 0, 0, 0.45)",
+    boxShadow: `0 10px 30px ${HOME.tabShadow}`,
   } as ViewStyle,
   shadow: {
-    boxShadow: "0 10px 30px rgba(0, 0, 0, 0.4)",
+    boxShadow: `0 10px 30px ${HOME.tabShadow}`,
   },
   glass: {
     flex: 1,
@@ -154,4 +158,4 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: "600",
   },
-});
+}));

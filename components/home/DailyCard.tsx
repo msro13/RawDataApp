@@ -7,7 +7,8 @@
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 
-import { HOME_SHEET, INK, SPACING } from "@/components/flightgame/theme";
+import { SPACING } from "@/components/flightgame/theme";
+import { lookStyles } from "@/components/ui/scheme";
 import { PillButton } from "@/components/ui/Ink";
 
 export default function DailyCard({
@@ -21,6 +22,7 @@ export default function DailyCard({
   reset: string; // the time to the next day's
   onFly: () => void;
 }) {
+  const styles = useStyles();
   return (
     <View style={styles.card}>
       <View
@@ -39,7 +41,7 @@ export default function DailyCard({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = lookStyles(({ HOME_SHEET, INK }) => StyleSheet.create({
   card: {
     flexDirection: "row",
     alignItems: "center",
@@ -74,4 +76,4 @@ const styles = StyleSheet.create({
     height: 44,
     paddingHorizontal: SPACING.xl,
   },
-});
+}));

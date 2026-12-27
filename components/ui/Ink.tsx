@@ -12,6 +12,7 @@ import { MaterialIcons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { INK, SPACING } from "@/components/flightgame/theme";
+import { lookStyles } from "@/components/ui/scheme";
 import { useHydrated } from "@/components/ui/useHydrated";
 
 // The buttons: the app's own on the web and Android, SwiftUI's on iOS.
@@ -23,6 +24,7 @@ type Icon = keyof typeof MaterialIcons.glyphMap;
 // in the middle), then the content. The content has icons, so it waits
 // for useHydrated on the web.
 export function InkScreen({ left, center, children }: { left?: React.ReactNode; center?: React.ReactNode; children: React.ReactNode }) {
+  const styles = useStyles();
   const insets = useSafeAreaInsets();
   const hydrated = useHydrated();
   // An iOS modal sheet starts below the status bar; elsewhere a modal is
@@ -47,24 +49,26 @@ export function Dot({ color, size = 10 }: { color: string; size?: number }) {
 
 // The foot of the screen over a hairline: the pill, and a link under it.
 export function Footer({ children }: { children: React.ReactNode }) {
+  const styles = useStyles();
   const insets = useSafeAreaInsets();
   return <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, SPACING.lg) }]}>{children}</View>;
 }
 
-// A label of frosted glass over a picture.
+// A label of frosted glass over a picture: dark on any device, as the
+// picture under it is the same.
 export function GlassLabel({ icon, text, style }: { icon: Icon; text: string; style?: StyleProp<ViewStyle> }) {
   return (
-    <View style={[styles.glass, style]}>
-      <BlurView style={[StyleSheet.absoluteFill, styles.glassBlur]} intensity={40} tint="dark" />
+    <View style={[glass.label, style]}>
+      <BlurView style={[StyleSheet.absoluteFill, glass.blur]} intensity={40} tint="dark" />
       <MaterialIcons name={icon} size={20} color={INK.text} />
-      <Text style={styles.glassText} numberOfLines={1}>
+      <Text style={glass.text} numberOfLines={1}>
         {text}
       </Text>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = lookStyles(({ INK }) => StyleSheet.create({
   flex: {
     flex: 1,
   },
@@ -96,7 +100,10 @@ const styles = StyleSheet.create({
     maxWidth: 720,
     alignSelf: "center",
   },
-  glass: {
+}));
+
+const glass = StyleSheet.create({
+  label: {
     flexDirection: "row",
     alignItems: "center",
     gap: SPACING.sm,
@@ -109,10 +116,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: INK.glassEdge,
   },
-  glassBlur: {
+  blur: {
     borderRadius: 22, // the web's backdrop filter ignores its parent's clip
   },
-  glassText: {
+  text: {
     color: INK.text,
     fontSize: 16,
     fontWeight: "600",

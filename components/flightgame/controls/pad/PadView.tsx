@@ -6,12 +6,15 @@ import React, { useCallback, useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import { Dot } from "../../../ui/Ink";
-import { HOME, INK, SPACING } from "../../theme";
+import { lookStyles, useColorScheme, useLook } from "../../../ui/scheme";
+import { SPACING } from "../../theme";
 import { buttonName, type JoySetup, type Pad } from "../joystick";
 import PadCanvas from "./PadCanvas";
 import { keysOf, type PadLabel, padLabels, padLayout, type PadLive, padLive, shownPad } from "./padModel";
 
 export function PairedLine({ paired, title, detail }: { paired: boolean; title: string; detail?: string }) {
+  const { HOME } = useLook();
+  const styles = useStyles();
   return (
     <View style={styles.status} accessible accessibilityLiveRegion="polite" accessibilityLabel={detail ? `${title}. ${detail}` : title}>
       <View style={styles.dot}><Dot size={12} color={paired ? HOME.green : HOME.text3} /></View>
@@ -27,6 +30,8 @@ const TRIES = 3;
 
 // `paired`: iOS knows of one before anything on it is pressed.
 export default function PadView({ own, pads, paired }: { own: JoySetup; pads: readonly Pad[]; paired: boolean }) {
+  const styles = useStyles();
+  const scheme = useColorScheme();
   const [width, setWidth] = useState(0);
   const [ready, setReady] = useState(false);
   // A 3D view that is lost (iOS takes one back from an app left in the
@@ -49,7 +54,7 @@ export default function PadView({ own, pads, paired }: { own: JoySetup; pads: re
     <View onLayout={(e) => setWidth(Math.floor(e.nativeEvent.layout.width))}>
       {width > 0 && (
         <View style={{ height: padLayout(width, labels).height, opacity: ready ? 1 : 0 }} pointerEvents="none">
-          <PadCanvas key={lost} width={width} labels={labels} live={live} keys={keysOf(shown.pad.id)} paired={paired || shown.live}
+          <PadCanvas key={lost} width={width} labels={labels} live={live} keys={keysOf(shown.pad.id)} paired={paired || shown.live} scheme={scheme}
             onReady={onReady} onFailed={onFailed} dom={{ scrollEnabled: false, style: styles.clear }} />
         </View>
       )}
@@ -62,7 +67,7 @@ export default function PadView({ own, pads, paired }: { own: JoySetup; pads: re
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = lookStyles(({ HOME, INK }) => StyleSheet.create({
   status: { flexDirection: "row", gap: SPACING.md },
   dot: { height: 26, justifyContent: "center" },
   words: { flex: 1, gap: 4 },
@@ -70,4 +75,4 @@ const styles = StyleSheet.create({
   detail: { color: HOME.text2, fontSize: 15, lineHeight: 20 },
   clear: { flex: 1, backgroundColor: "transparent" },
   hint: { color: INK.text2, fontSize: 15, lineHeight: 20, textAlign: "center", marginTop: SPACING.md },
-});
+}));

@@ -2,7 +2,8 @@ import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { landingHistoryStore } from "@/components/flightgame/landing/historyStore";
-import { HOME, INK } from "@/components/flightgame/theme";
+import { alpha } from "@/components/flightgame/theme";
+import { lookStyles, useLook } from "@/components/ui/scheme";
 import { TOUCHDOWN_ZONE_M } from "@/sim/game/landing";
 import { Card, Row, SectionLabel } from "@/components/tester/Cards";
 import { levelRoute } from "./career";
@@ -10,6 +11,8 @@ import { trends } from "./trends";
 import { useCareer } from "./useProgress";
 
 export function Performance({ practiceOnly = false }: { practiceOnly?: boolean }) {
+  const { HOME, INK } = useLook();
+  const s = useStyles();
   const router = useRouter();
   const career = useCareer();
   const summary = trends(landingHistoryStore.use() ?? []);
@@ -52,7 +55,7 @@ export function Performance({ practiceOnly = false }: { practiceOnly?: boolean }
     </>}
   </>;
 }
-const s = StyleSheet.create({
+const useStyles = lookStyles(({ HOME }) => StyleSheet.create({
   card: { gap: 12, padding: 18 },
   title: { color: HOME.text, fontSize: 18, fontWeight: "600" },
   detail: { color: HOME.text2, fontSize: 14, lineHeight: 19 },
@@ -60,8 +63,8 @@ const s = StyleSheet.create({
   column: { flex: 1, maxWidth: 44, alignItems: "center", gap: 4 },
   number: { color: HOME.text2, fontSize: 11, fontVariant: ["tabular-nums"] },
   bar: { borderRadius: 4, width: "86%" },
-  runway: { height: 74, margin: 6, borderColor: "#777", borderWidth: 1, borderLeftWidth: 5, backgroundColor: "#111114" },
-  axis: { position: "absolute", top: "50%", width: "100%", height: 1, backgroundColor: "#888" },
-  zone: { position: "absolute", height: "100%", backgroundColor: "#5aa5ff25" },
+  runway: { height: 74, margin: 6, borderColor: HOME.plotLine, borderWidth: 1, borderLeftWidth: 5, backgroundColor: HOME.plot },
+  axis: { position: "absolute", top: "50%", width: "100%", height: 1, backgroundColor: HOME.plotLine },
+  zone: { position: "absolute", height: "100%", backgroundColor: alpha(HOME.sky, 0.15) },
   mark: { position: "absolute", width: 10, height: 10, marginLeft: -5, marginTop: -5, borderRadius: 5 },
-});
+}));

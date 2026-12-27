@@ -191,7 +191,7 @@ export const AUTOBRK = {
   unlit: 0.13, // the opacity of an unlit legend
 };
 
-// The app's look: black and white (decided 11 Dec 2026, the user: "replace
+// The app's look, in the dark: black and white (decided 11 Dec 2026, the user: "replace
 // the current color style and palette from all the app to make it like the
 // one on the latest interview functionality"; the interview's own since 10
 // Dec 2026, from the user's screenshots of another app). Pure black, bold
@@ -212,13 +212,15 @@ export const AUTOBRK = {
 // one sits beside the red verdict and the bronze, and is a caution to a
 // pilot. Its pieces: components/ui/Ink.tsx. The cockpit's displays and
 // panels keep the aircraft's colours (COLORS, EFIS, FCU and the others
-// above).
+// above). Its light twin, for a device set to light, is INK_LIGHT below;
+// a screen takes whichever is on from components/ui/scheme.tsx.
 export const INK = {
   bg: "#000000",
   card: "#1C1C1E", // a card, the fleet manager's bubble, a chip
   cardPressed: "#2C2C2E",
   raised: "#2C2C2E", // round buttons, the field, an inset in a card
   raisedPressed: "#3A3A3C",
+  dot: "#3A3A3C", // a page not shown, among the page dots
   edge: "rgba(255, 255, 255, 0.12)", // hairlines, a card's rim
   text: "#FFFFFF",
   text2: "rgba(235, 235, 245, 0.62)", // white on black 12:1 or better, text2 7:1
@@ -236,12 +238,13 @@ export const INK = {
   weak: "#FF6961",
   // The app's own colour: on black 8.3:1, a card 6.7:1, an inset 5.5:1.
   sky: "#5AA5FF",
-  skyOnWhite: "#0A5FD0", // the same on the white card: 5.9:1
+  skyOnButton: "#0A5FD0", // the same on the button's white: 5.9:1
   // The interview's speak button (13 Dec 2026, the user's screenshot of a
   // chat app's composer): a round blue fill, deeper than sky so that its
   // white waveform reads (3.5:1); the one fill of the app's blue.
   voice: "#3C86F7",
   voicePressed: "#2F6CD0",
+  onVoice: "#FFFFFF",
   sunlit: "#FFC7A1", // the few words in the sunset's light: on a card 11.3:1
   litInset: "rgba(255, 255, 255, 0.08)", // an inset in the sunset's light: raised, the light coming through
   cardRadius: 28,
@@ -261,6 +264,8 @@ export const HOME = {
   cardPressed: INK.cardPressed,
   field: INK.raised, // what is inset in a card: a segmented control, an icon's well
   fieldEdge: "#48484A", // a track
+  plot: "#111114", // a small drawing's ground, in a card
+  plotLine: "#777777",
   edge: INK.edge,
   text: INK.text,
   text2: INK.text2,
@@ -272,7 +277,7 @@ export const HOME = {
   orange: INK.fair, // fair, a caution
   red: INK.weak, // poor, destructive
   sky: INK.sky, // here, or the way on
-  skyOnWhite: INK.skyOnWhite,
+  skyOnButton: INK.skyOnButton,
   sunlit: INK.sunlit,
   // The ranking's first three places (app/ranking.tsx).
   gold: "#FFD60A",
@@ -282,6 +287,7 @@ export const HOME = {
   glassEdge: "rgba(255, 255, 255, 0.16)",
   tabBar: "rgba(28, 28, 30, 0.92)", // the web's floating tab bar: the chosen tab's blue 3:1 over a white pill
   tabOn: "rgba(255, 255, 255, 0.14)", // its chosen tab
+  tabShadow: "rgba(0, 0, 0, 0.45)",
   sheetRadius: 38,
   cardRadius: INK.cardRadius,
   // Over the cockpit, under the post-flight cards (the debrief's and the
@@ -313,6 +319,8 @@ export const HOME_SHEET = {
   edge: "rgba(255, 255, 255, 0.2)",
   card: "rgba(36, 36, 40, 0.6)",
   cardEdge: "rgba(255, 255, 255, 0.09)", // their hairline, which keeps them apart from the glass
+  // What scrolls up under the grabber fades into this.
+  head: "linear-gradient(180deg, rgba(0, 0, 0, 0.92) 0%, rgba(0, 0, 0, 0.7) 45%, rgba(0, 0, 0, 0) 100%)",
 } as const;
 
 // The sunset (Home's picture until 14 Dec 2026) falling on a card from its
@@ -372,7 +380,7 @@ export const CARD_FACES: { dark: CardFace; light: CardFace } = {
     text: INK.onButton,
     text2: INK.onButton2,
     text3: "rgba(0, 0, 0, 0.56)",
-    sky: INK.skyOnWhite,
+    sky: INK.skyOnButton,
     caution: "#B27100",
     verdict: { good: "#248A3D", fair: "#B27100", poor: "#D70015", info: "#77777C" },
   },
@@ -383,6 +391,104 @@ export const CARD_FACES: { dark: CardFace; light: CardFace } = {
 // (black text on it 8:1), both in white. The column, or the word on the
 // badge, says it too.
 export const ROLE_TINT = { left: INK.button, right: "#A3A3A8", both: INK.button } as const;
+
+// The light look (27 Dec 2026, the user: "make a light mode as well
+// depending on what the user has selected on his device"): the same pages
+// turned over, as iOS turns its own. A pale grey page, white cards, black
+// words, the big pill black with white text; the app's blue, the sunset and
+// the verdicts deep enough to read on them. The same names as the dark
+// look's, one for one, so a screen never asks which of the two it is in.
+type Twin<T> = { [K in keyof T]: T[K] extends string ? string : T[K] };
+
+const INK_LIGHT: Twin<typeof INK> = {
+  ...INK, // the sizes, and the speak button's blue
+  bg: "#F2F2F7",
+  card: "#FFFFFF",
+  cardPressed: "#E5E5EA",
+  raised: "#E5E5EA",
+  raisedPressed: "#D1D1D6",
+  dot: "#AEAEB2",
+  edge: "rgba(0, 0, 0, 0.12)",
+  text: "#000000",
+  text2: "rgba(0, 0, 0, 0.62)", // on the page 5.2:1, an inset 4.9:1
+  text3: "rgba(0, 0, 0, 0.4)",
+  button: "#000000",
+  buttonPressed: "#3A3A3C",
+  onButton: "#FFFFFF",
+  onButton2: "rgba(255, 255, 255, 0.7)",
+  glass: "rgba(255, 255, 255, 0.55)",
+  glassEdge: "rgba(0, 0, 0, 0.16)",
+  strong: "#1F7D37",
+  good: "#00749C",
+  fair: "#9A6200",
+  weak: "#D70015",
+  sky: "#0A5FD0",
+  skyOnButton: "#5AA5FF",
+  sunlit: "#A13A0B",
+  litInset: "rgba(0, 0, 0, 0.05)",
+};
+
+const HOME_LIGHT: Twin<typeof HOME> = {
+  ...HOME,
+  backdrop: INK_LIGHT.bg,
+  sheet: INK_LIGHT.bg,
+  card: INK_LIGHT.card,
+  cardPressed: INK_LIGHT.cardPressed,
+  field: INK_LIGHT.raised,
+  fieldEdge: "#C7C7CC",
+  plot: "#F2F2F7",
+  plotLine: "#8E8E93",
+  edge: INK_LIGHT.edge,
+  text: INK_LIGHT.text,
+  text2: INK_LIGHT.text2,
+  text3: "rgba(0, 0, 0, 0.56)",
+  accent: INK_LIGHT.button,
+  accentPressed: INK_LIGHT.buttonPressed,
+  onAccent: INK_LIGHT.onButton,
+  green: INK_LIGHT.strong,
+  orange: INK_LIGHT.fair,
+  red: INK_LIGHT.weak,
+  sky: INK_LIGHT.sky,
+  skyOnButton: INK_LIGHT.skyOnButton,
+  sunlit: INK_LIGHT.sunlit,
+  gold: "#856300",
+  silver: "#6E6E73",
+  bronze: "#96572A",
+  grabber: "rgba(0, 0, 0, 0.28)",
+  glassEdge: "rgba(0, 0, 0, 0.1)",
+  tabBar: "rgba(255, 255, 255, 0.94)",
+  tabOn: "rgba(0, 0, 0, 0.08)",
+  tabShadow: "rgba(0, 0, 0, 0.16)",
+  scrim: "rgba(0, 0, 0, 0.45)",
+};
+
+const HOME_SHEET_LIGHT: Twin<typeof HOME_SHEET> = {
+  tint: "linear-gradient(180deg, rgba(242, 242, 247, 0.5) 0%, rgba(242, 242, 247, 0.62) 100%)",
+  solid: INK_LIGHT.bg,
+  edge: "rgba(255, 255, 255, 0.9)",
+  card: "rgba(255, 255, 255, 0.78)",
+  cardEdge: "rgba(0, 0, 0, 0.06)",
+  head: "linear-gradient(180deg, rgba(242, 242, 247, 0.94) 0%, rgba(242, 242, 247, 0.74) 45%, rgba(242, 242, 247, 0) 100%)",
+};
+
+// A round glass button on a page (landing/CloseButton.tsx, off iOS): in the
+// dark, the game's own over its displays (UI).
+const GLASS_BUTTON = { fill: UI.glass, pressed: UI.glassPressed, edge: UI.glassEdge, text: UI.text };
+
+// The two looks, by the names the screens use (components/ui/scheme.tsx).
+const DARK = { INK, HOME, HOME_SHEET, VERDICT_TINT, ROLE_TINT, GLASS_BUTTON };
+export type Look = { [K in keyof typeof DARK]: Twin<(typeof DARK)[K]> };
+export const LOOKS: { dark: Look; light: Look } = {
+  dark: DARK,
+  light: {
+    INK: INK_LIGHT,
+    HOME: HOME_LIGHT,
+    HOME_SHEET: HOME_SHEET_LIGHT,
+    VERDICT_TINT: { good: INK_LIGHT.strong, fair: INK_LIGHT.fair, poor: INK_LIGHT.weak, info: "#6E6E73" },
+    ROLE_TINT: { left: INK_LIGHT.button, right: "#6E6E73", both: INK_LIGHT.button },
+    GLASS_BUTTON: { fill: "rgba(0, 0, 0, 0.05)", pressed: "rgba(0, 0, 0, 0.16)", edge: "rgba(0, 0, 0, 0.12)", text: INK_LIGHT.text },
+  },
+};
 
 // The windshield's outside view (outside/scene.ts): a day sky, grass, the
 // runway and its markings, its lights, the fog and the cloud.

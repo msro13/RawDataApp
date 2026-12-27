@@ -8,6 +8,8 @@ import React, { useEffect, useMemo } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from "react-native-reanimated";
 
+import { useColorScheme } from "@/components/ui/scheme";
+
 import { BURST_S, burstAt, burstPieces, confettiPieces, type BurstPiece, type Piece } from "./confetti";
 
 const FALL_MS = 2400;
@@ -65,8 +67,9 @@ export default function Confetti({
   burst?: { x: number; y: number };
 }) {
   const reduced = useReducedMotion();
-  const pieces = useMemo(() => confettiPieces(count), [count]);
-  const bursting = useMemo(() => burstPieces(count), [count]);
+  const scheme = useColorScheme();
+  const pieces = useMemo(() => confettiPieces(count, scheme), [count, scheme]);
+  const bursting = useMemo(() => burstPieces(count, scheme), [count, scheme]);
   if (reduced || width <= 0) return null;
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
