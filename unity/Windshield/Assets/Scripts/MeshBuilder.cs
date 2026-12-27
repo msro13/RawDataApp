@@ -315,7 +315,7 @@ public class MeshBuilder
     }
 
     // For Lamp.shader: a mesh of boxes, each corner's normal its place from
-    // its box's foot (its centre, or the ground under it within a metre).
+    // its box's foot (the ground, or the centre of one on a stand).
     public static void Lamps(Mesh boxes)
     {
         const int Corners = 24; // Box's six faces
@@ -330,7 +330,7 @@ public class MeshBuilder
                 max = Vector3.Max(max, at[i + k]);
             }
             var foot = (min + max) / 2f;
-            if (foot.y < 1f) foot.y = 0f;
+            if (foot.y < 0.6f) foot.y = 0f;
             for (int k = 0; k < Corners; k++) from[i + k] = at[i + k] - foot;
         }
         boxes.normals = from;
