@@ -11,10 +11,13 @@ import { fileURLToPath } from "node:url";
 
 import { layCountryside } from "../../components/flightgame/outside/countryside";
 import { countrysideCs } from "../../components/flightgame/outside/countrysideCs";
+import { waterMap } from "../../components/flightgame/outside/waterMap";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 export const COUNTRYSIDE_CS = join(root, "unity/Windshield/Assets/Scripts/CountrysideData.cs");
 
-const text = countrysideCs(layCountryside());
+const land = layCountryside();
+const text = countrysideCs(land);
+writeFileSync(join(root, "unity/Windshield/Assets/Art/Water.bytes"), waterMap(land));
 writeFileSync(COUNTRYSIDE_CS, text);
 console.log(`wrote ${COUNTRYSIDE_CS} (${(text.length / 1024).toFixed(0)} KB)`);

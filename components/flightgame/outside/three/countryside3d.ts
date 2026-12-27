@@ -18,10 +18,11 @@ import {
   OctahedronGeometry,
   Quaternion,
   Vector3,
+  type Material,
   type Texture,
 } from "three";
 
-import { FLAT, layCountryside, LOOK, TREE, type Box, type Countryside, type FlatKind } from "../countryside";
+import { FLAT, LOOK, TREE, type Box, type Countryside, type FlatKind } from "../countryside";
 import { layer, LAYER, repeat, standing } from "./shapes";
 import { concreteTexture, fieldTexture, rowsTexture } from "./textures";
 
@@ -30,7 +31,7 @@ const SIDEWAYS = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), -Math.P
 
 // The flat things of one kind and level as one mesh: their colours in the
 // vertices, their texture by the metre along their rows.
-function flats(c: Countryside, kind: FlatKind, lift: number, map: Texture | null, tileM: number): Mesh | null {
+function flats(c: Countryside, kind: FlatKind, lift: number, map: Texture | null, tileM: number, water: Material): Mesh | null {
   const list = c.flats.filter((f) => f.kind === kind && f.lift === lift);
   if (!list.length) return null;
   const pos: number[] = [];
@@ -59,7 +60,7 @@ function flats(c: Countryside, kind: FlatKind, lift: number, map: Texture | null
   );
   g.setAttribute("uv", new BufferAttribute(new Float32Array(uv), 2));
   g.setAttribute("color", new BufferAttribute(new Float32Array(col), 3));
-  const mat = new MeshLambertMaterial({ vertexColors: true, map });
+  const mat = kind === FLAT.water ? water : new MeshLambertMaterial({ vertexColors: true, map });
   return layer(g, mat, LAYER.fields + lift * 0.02);
 }
 
@@ -166,8 +167,7 @@ const placeBox = (b: Box) => {
   return b.colour;
 };
 
-export function countryside3d(): Group {
-  const c = layCountryside();
+export function countryside3d(c: Countryside, water: Material): Group {
   const group = new Group();
 
   // The flat things, level by level.
@@ -183,7 +183,7 @@ export function countryside3d(): Group {
       [FLAT.water, null, 1],
       [FLAT.tarmac, concrete, 30],
     ] as [FlatKind, Texture | null, number][]) {
-      const mesh = flats(c, kind, lift, map, tile);
+      const mesh = flats(c, kind, lift, map, tile, water);
       if (mesh) group.add(mesh);
     }
   }

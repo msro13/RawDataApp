@@ -28,6 +28,7 @@ import { OUTSIDE as C } from "@/components/flightgame/theme";
 import { type RunwayILS } from "@/sim/world/ils";
 import { GAME_ILS } from "@/sim/world/runways";
 
+import { shore } from "./lake";
 import { sillOutline, type Sill } from "./sill";
 import type { Conditions } from "../setup/conditions";
 import { blend, skyFor } from "./sky";
@@ -506,6 +507,23 @@ function paintScene(
   const eye = { n: pose.northM, e: pose.eastM };
   const distTo = (a: number, r: number) =>
     Math.hypot(ils.thresholdX_m + a * dn - r * de - eye.n, ils.thresholdY_m + a * de + r * dn - eye.e, eyeH);
+  // Same shoreline in the canvas fallback. At grazing angles even a
+  // simple gradient picks up the sky, fading back into the fog.
+  const lake = clipNear(shore.map(([a, r]) => at(a, r)));
+  if (lake.length >= 3) {
+    const water = ctx.createLinearGradient(hc.x, hc.y, hc.x + nx * reach, hc.y + ny * reach);
+    for (const t of [0, 0.02, 0.06, 0.15, 0.32, 0.6, 1]) {
+      const d = groundDistance(hc.x + nx * reach * t, hc.y + ny * reach * t);
+      const reflection = Math.pow(1 - Math.min(1, eyeH / Math.max(d, 1)), 5);
+      const colour = blend(shade("#235766"), horizonColour, 0.78 * reflection);
+      water.addColorStop(t, mix(colour, horizonColour, 1 - fogOf(d)));
+    }
+    ctx.fillStyle = water;
+    ctx.beginPath();
+    lake.map(proj).forEach(({ x, y }, i) => i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y));
+    ctx.closePath();
+    ctx.fill();
+  }
   // Each piece fogged by its distance, in FOG_STEPS shades, and drawn with
   // the others of its shade in one fill (a few fills a frame, not a hundred).
   const shades = (colour: string) => Array.from({ length: FOG_STEPS + 1 }, (_, i) => mix(colour, horizonColour, i / FOG_STEPS));

@@ -26,6 +26,7 @@ export type Flat = {
   tris: number[];
   along: number;
   lift: number;
+  shore?: P[]; // waterline used to bake the shallows in waterMap.ts
 };
 
 // Boxes standing on the ground (`y0` up): walls, hedges, animals' bodies,

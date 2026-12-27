@@ -49,7 +49,7 @@ export default function UnityReplay({ ref, livery, track, ghost, weather, result
       toUnity("OnFilm", filmCsv(film, m.t, m.look, director.filming ? CLIP_ASPECT : aspect.current, m.mode, m.ghost ? ghost : null).csv);
     };
     const start = () => {
-      toUnity("OnWeather", weatherCsv(weather));
+      toUnity("OnWeather", weatherCsv(weather, "replay"));
       toUnity("OnReplay", replayCsv(livery, weather));
       director.redraw();
     };

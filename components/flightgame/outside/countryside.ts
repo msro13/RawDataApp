@@ -24,6 +24,7 @@
 // 1,250 m either side of the centreline.
 import { rng } from "./three/textures";
 import { atLandmark, layLandmarks } from "./approachLandmarks";
+import { layLake } from "./lake";
 import {
   car, faceUp, FLAT, laneL, laneR, LOOK, rectFlat, shade, solidTri, strip, toLine, TREE,
   type Box, type Countryside, type Cylinder, type Flat, type FlatKind, type P, type Roof, type Solid, type Tree,
@@ -1323,6 +1324,7 @@ export function layCountryside(): Countryside {
 
   const land = { flats, boxes, roofs, cylinders, trees, solid };
   layLandmarks(land);
+  layLake(land, rng(3517));
   // Every tree under the approach surface.
   for (const t of trees) t.height = Math.min(t.height, Math.max(1.2, approachLimit(t.a, t.r) - 1));
   return land;

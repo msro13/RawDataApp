@@ -75,6 +75,8 @@ public static class WindshieldPreview
         // The scenery's look (26 Dec 2026), as an outside view has it: the
         // threshold from above, the apron from over the taxiway, the
         // terminal from a stand's height.
+        new Shot("lake", -40f, 363f, -1500f, 16f, 0f),
+        new Shot("lake-low", 540f, 66f, 1290f, 57f, -3f),
         new Shot("look-runway", 120f, 78f, -150f, 322f, -13f) { viewH = 450 },
         new Shot("look-apron", -205f, 46f, 930f, 326f, -4f) { viewH = 450 },
         new Shot("look-terminal", -345f, 11f, 1205f, 312f, 4f) { viewH = 450 },

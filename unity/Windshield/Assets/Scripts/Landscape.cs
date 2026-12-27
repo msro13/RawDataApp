@@ -94,6 +94,8 @@ public static partial class Landscape
     public static bool Occupied(float x, float z, float margin = 0f)
     {
         if (AirportLand.Contains(new Vector2(x, z))) return true;
+        // Lake and its banks (outside/lake.ts), built with the countryside.
+        if (z > -510f && z < 2900f && x > 165f && x < 1850f) return true;
         if (Industry.Contains(new Vector2(x, z))) return true;
         if (UnderApproach(x, z)) return true;
         // The countryside under short final (Countryside.cs) has its own.

@@ -64,10 +64,13 @@ import { OUTSIDE as C } from "@/components/flightgame/theme";
 import { type RunwayILS } from "@/sim/world/ils";
 import { GAME_ILS, GAME_RUNWAY_ENDS, SCENERY_ILS } from "@/sim/world/runways";
 
+import { layCountryside } from "../countryside";
 import { cloudOf, eyeHeightM, FT, H_FOV_DEG, papiLights, RWY_HALF, RWY_LEN, type OutsidePose, type OutsideWeather } from "../scene";
 import { skyFor } from "../sky";
 import { buildAirport, LAYER, taxiwayLights } from "./airport";
 import { newCamera, onRunway, placeCamera, toFrame } from "./camera";
+import { countryside3d } from "./countryside3d";
+import { lakeUniforms, lakeWater } from "./water";
 import { LightPoints, lightUniforms } from "./lights";
 import { hillsGeometry, RADAR_TURN_MS, type Windsock } from "./surroundings";
 import { flat, layer, rect } from "./shapes";
@@ -163,6 +166,7 @@ export class Windshield3D {
   private windsock: Windsock | null = null;
   private terrain: Terrain3D | null = null;
   private lightU = lightUniforms();
+  private lake = lakeUniforms();
   private textures: Texture[] = [];
   // The sky's colours and the fog's.
   private uHorizon = uniform(new Color());
@@ -321,6 +325,14 @@ export class Windshield3D {
     // The hills round the made-up airport (surroundings.ts), in the land's
     // own colours, so they rise out of it without a seam.
     if (!terrain) {
+      const country = layCountryside();
+      const lake = lakeWater(country, this.lake, {
+        horizon: this.uHorizon, mid: this.uMid, top: this.uTop, sun: this.uSunColour,
+        direction: this.uSunDir, direct: this.uSun, wet: this.uWet,
+      }, ils.runwayCourseRad);
+      this.textures.push(lake.map);
+      airport.group.add(countryside3d(country, lake.material));
+
       const hillMat = new MeshLambertNodeMaterial({ vertexColors: true });
       hillMat.colorNode = landColour;
       const hills = new Mesh(hillsGeometry(), hillMat);
@@ -402,6 +414,8 @@ export class Windshield3D {
     this.wetSurface.visible = wet;
     this.uWet.value = !wet ? 0 : weather.rain === "light" ? 0.55 : weather.rain === "steady" ? 0.8 : 1;
     this.windsock?.setWind(weather.wind);
+    const from = (weather.wind?.fromDeg ?? 330) * D2R;
+    this.lake.wind.value.set(-Math.sin(from), Math.cos(from), Math.min(1, (weather.wind?.speedKt ?? 0) / 22));
   }
 
   // Draws the view for the pose, the nose pointing at `nose` (noseLine).
@@ -445,7 +459,7 @@ export class Windshield3D {
 
   // Draws the view from a camera anywhere, looking at a point (the
   // replay's, beside the aircraft).
-  renderFrom(eye: Vector3, at: Vector3, vFovDeg: number, taxiSeconds = 0) {
+  renderFrom(eye: Vector3, at: Vector3, vFovDeg: number, taxiSeconds = 0, simSeconds = taxiSeconds) {
     if (!this.ok) return;
     const cam = this.camera;
     cam.fov = vFovDeg;
@@ -458,7 +472,7 @@ export class Windshield3D {
     const ft = eye.y / FT;
     const northM = this.ils.thresholdX_m - eye.z;
     const eastM = this.ils.thresholdY_m + eye.x;
-    this.draw({ northM, eastM, taxiSeconds, heightFt: ft, eyeFt: ft, headingDeg: 0, pitchDeg: 0, bankDeg: 0 }, this.h / 2 / Math.tan((vFovDeg / 2) * D2R));
+    this.draw({ northM, eastM, taxiSeconds, simSeconds, heightFt: ft, eyeFt: ft, headingDeg: 0, pitchDeg: 0, bankDeg: 0 }, this.h / 2 / Math.tan((vFovDeg / 2) * D2R));
   }
 
   // The frame, the camera placed: `pose` where its eye is, `focal` its
@@ -480,6 +494,7 @@ export class Windshield3D {
     this.lightU.focal.value = focal;
     this.lightU.dpr.value = this.dpr;
     this.papi.setColours(papiLights(pose, this.ils).map(([, , colour]) => colour));
+    this.lake.seconds.value = pose.simSeconds ?? pose.taxiSeconds ?? performance.now() / 1000;
     this.moveTraffic?.(pose.taxiSeconds ?? pose.simSeconds ?? 0);
     if (this.radar) this.radar.rotation.y = ((performance.now() % RADAR_TURN_MS) / RADAR_TURN_MS) * Math.PI * 2;
     // A frame that throws leaves the canvas blank: a few in a row, and the

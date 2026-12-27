@@ -33,6 +33,14 @@ describe("windshield in rain", () => {
     }
   });
 
+  it("turns the lake wind once, keeping the clear-day sky for flight and replay", () => {
+    const weather = { visibilityM: 10000, wind: { fromDeg: 310, speedKt: 14 } };
+    const film = { ...weather, wind: { fromDeg: 320, speedKt: 14 } };
+    assert.equal(weatherCsv(weather), "10000,-1,320,14");
+    assert.equal(weatherCsv(film, "replay"), weatherCsv(weather));
+    assert.equal(weatherCsv({ ...film, rain: "light" }, "replay"), weatherCsv({ ...weather, rain: "light" }));
+  });
+
   it("sends the same visibility, lighting, period and stroke to Unity", () => {
     for (const timeOfDay of TIMES) for (const rain of RAIN) {
       const weather = approachWeather(500, { rain, timeOfDay });
