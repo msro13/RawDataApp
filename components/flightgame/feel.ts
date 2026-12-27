@@ -21,9 +21,9 @@ export function touchdownWord(s: Stamp): string {
   return (FEEL.words.find((w) => s.g <= w.maxG) ?? FEEL.words[FEEL.words.length - 1]).word;
 }
 
-export function starsOf(score: number, crashed: boolean): 0 | 1 | 2 | 3 {
+export function starsOf(score: number, crashed: boolean): number {
   if (crashed) return 0;
-  return FEEL.stars.filter((s) => score >= s).length as 0 | 1 | 2 | 3;
+  return FEEL.stars.filter((s) => score >= s).length;
 }
 
 // What the cabin makes of the touchdown, by its word (data/feel.ts's crowd),

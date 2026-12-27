@@ -12,6 +12,7 @@ import { MaterialIcons } from "@expo/vector-icons";
 import { SPACING } from "@/components/flightgame/theme";
 import { lookStyles, useLook } from "@/components/ui/scheme";
 import { levelConditions, levelRoute, starText, type ChapterState, type LevelState } from "@/components/progress/career";
+import { MAX_STARS } from "@/data/feel";
 import { useCareer } from "@/components/progress/useProgress";
 import { Card, Row, SectionLabel } from "@/components/tester/Cards";
 import Sheet from "@/components/tester/Sheet";
@@ -68,7 +69,7 @@ function Chapter({ c, selected, onSelect, onFly, prevTitle }: {
           <Row
             key={s.level.id}
             first={i === 0}
-            icon={!s.open ? "lock" : s.level.drill ? "warning-amber" : s.stars === 3 ? "verified" : "flight-land"}
+            icon={!s.open ? "lock" : s.level.drill ? "warning-amber" : s.stars === MAX_STARS ? "verified" : "flight-land"}
             tint={s.open && s.stars === 0 ? HOME.sky : HOME.text}
             title={s.level.title}
             detail={levelConditions(s.level)}

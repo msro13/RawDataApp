@@ -33,6 +33,7 @@ Shader "Windshield/Cloud"
             #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "Air.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
                 float4 _BaseMap_ST;
@@ -116,7 +117,9 @@ Shader "Windshield/Cloud"
                 // The silver lining: thin vapour against the sun shines.
                 half against = pow(saturate(dot(-v, sun.direction)), 6);
                 colour += sun.color * against * (1 - density) * 0.9;
-                colour = MixFog(colour, i.fog);
+                colour = _WsAir.y > 0.5
+                    ? lerp(colour, AirWhite(v, sun.direction), 1 - exp(-_WsAir.x * dist * 0.4))
+                    : MixFog(colour, i.fog);
                 return half4(colour * alpha, alpha);
             }
             ENDHLSL

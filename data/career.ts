@@ -8,6 +8,7 @@
 // components/progress/career.ts; the game takes a level by
 // `mode=career&level=<id>` (a drill's level by `mode=drill&failure=…&level=…`).
 import type { FailureId } from "@/sim/failures/types";
+import type { StarScores } from "./feel";
 import type { WindSetting } from "@/sim/world/wind";
 
 export type ChapterId = "base" | "crosswind" | "lowvis" | "nonnormal" | "linecheck";
@@ -28,25 +29,29 @@ export type CareerLevel = {
   ceilingFt?: number; // the cloud base; none if absent
   drill?: FailureId; // a memory-item drill in place of a landing
   flareCue?: true; // FLARE and RETARD shown over the windshield
-  stars: readonly [number, number, number]; // the scores for one, two, three stars
+  stars: StarScores; // the scores for one to five stars
 };
 
 // Under the Challenge's thresholds (data/feel.ts), more so while the
 // conditions are hard. Lowered on 25 Dec 2026 with the landing's stricter
 // score (sim/game/landing.ts), so that a first star is about as easy as it
-// was and a third a little harder.
-const EASY = [25, 55, 75] as const;
-const NORMAL = [30, 60, 80] as const;
-const HARD = [20, 50, 70] as const;
+// was. Out of five since 27 Dec 2026 (the user), three before: the first
+// where it was, a landing that had two now has three and one that had three
+// four at least, so nobody loses a star.
+const EASY = [25, 40, 55, 70, 85] as const;
+const NORMAL = [30, 45, 60, 75, 90] as const;
+const HARD = [20, 35, 50, 65, 80] as const;
 // The memory-item drills' own score, which did not change.
-const DRILL = [40, 75, 90] as const;
+const DRILL = [40, 60, 75, 85, 95] as const;
 
+// The gates ask of a pilot what they did with three stars a level: whoever
+// had a chapter open still has.
 export const CHAPTERS: readonly Chapter[] = [
   { id: "base", title: "Base training", blurb: "Calm air, the flare cued for you.", gate: 0 },
-  { id: "crosswind", title: "Crosswind", blurb: "Crab on final, decrab in the flare.", gate: 5 },
-  { id: "lowvis", title: "Low visibility", blurb: "Raw data in cloud, down to the minimum.", gate: 7 },
-  { id: "nonnormal", title: "Non-normals", blurb: "Memory items when it goes wrong.", gate: 5 },
-  { id: "linecheck", title: "Line check", blurb: "Everything at once. Sign it off.", gate: 4 },
+  { id: "crosswind", title: "Crosswind", blurb: "Crab on final, decrab in the flare.", gate: 6 },
+  { id: "lowvis", title: "Low visibility", blurb: "Raw data in cloud, down to the minimum.", gate: 8 },
+  { id: "nonnormal", title: "Non-normals", blurb: "Memory items when it goes wrong.", gate: 6 },
+  { id: "linecheck", title: "Line check", blurb: "Everything at once. Sign it off.", gate: 5 },
 ];
 
 export const LEVELS: readonly CareerLevel[] = [

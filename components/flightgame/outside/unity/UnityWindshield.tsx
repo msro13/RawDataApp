@@ -1,5 +1,5 @@
 // The windshield drawn by Unity (unity/Windshield, Windshield.cs: the
-// airport, the mountains, the storm over it), in place of the web view's
+// airport, the valley and its mountains), in place of the web view's
 // Three.js. Unity is told the view's size and where the nose points
 // (noseLine, as WindshieldCanvas) and the weather, and gets the pilots' eyes
 // and the attitude on every frame of the app's. Its view is a rectangle down to the glareshield's level edge: the

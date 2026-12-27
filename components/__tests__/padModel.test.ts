@@ -10,7 +10,7 @@ import { describe, it } from "node:test";
 
 import { ACTIONS, assignAxis, assignButton, NO_SETUP, type Pad } from "../flightgame/controls/joystick";
 import { PAD_PARTS } from "../flightgame/controls/pad/pad.data";
-import { ease, inUse, lineHeight, padLabels, type PadLabel, padLayout, padLive, type Placed, shownPad, STICK_PIVOT, travelOf, wordLines, wordsWidth } from "../flightgame/controls/pad/padModel";
+import { AT_REST, dragged, ease, fitted, homeOf, inUse, isTurned, lineHeight, lineStart, padLabels, type PadLabel, padLayout, padLive, type Placed, shownPad, STICK_PIVOT, travelOf, turnToward, VIEW_TILT, wordLines, wordsWidth } from "../flightgame/controls/pad/padModel";
 
 const pad = (id: string, over: Partial<Pad> = {}): Pad => ({ id, standard: true, axes: [0, 0, 0, 0], buttons: Array<boolean>(18).fill(false), ...over });
 const PS5 = pad("DualSense");
@@ -140,5 +140,56 @@ describe("the labels", () => {
     for (const action of ACTIONS)
       for (let index = 0; index < 18; index++)
         for (const width of [335, 353, 680]) clear(labelsOf(assignButton(NO_SETUP, action, { pad: "DualSense", index })), width, `${action} on ${index}`);
+  });
+});
+
+describe("turned by a finger", () => {
+  const layout = padLayout(350, labelsOf());
+  const { scale } = layout;
+  it("as the page opens, every line starts on its control", () => {
+    for (const { part, line } of layout.labels) {
+      const { x, y, shown } = lineStart(layout, part, AT_REST);
+      assert.ok(Math.hypot(x - line[0][0], y - line[0][1]) < 1e-6 && shown === 1, `${part}`);
+    }
+  });
+  it("goes with the finger, across and down", () => {
+    const [was, across, down] = [AT_REST, dragged(AT_REST, 20, 0, scale), dragged(AT_REST, 0, 20, scale)].map((t) => lineStart(layout, 17, t));
+    assert.ok(across.x > was.x + 5, "to the right");
+    assert.ok(down.y > was.y + 5, "down");
+  });
+  it("round the back, a control's line goes, and a full turn brings it back", () => {
+    assert.equal(lineStart(layout, 0, { yaw: Math.PI, pitch: 0 }).shown, 0);
+    const round = lineStart(layout, 0, { yaw: 2 * Math.PI, pitch: 0 });
+    const was = lineStart(layout, 0, AT_REST);
+    assert.ok(Math.hypot(round.x - was.x, round.y - was.y) < 1e-6);
+  });
+  it("tilts so far and no further", () => {
+    assert.equal(dragged(AT_REST, 0, 1e5, scale).pitch, dragged(AT_REST, 0, 2e5, scale).pitch);
+    assert.equal(dragged(AT_REST, 0, -1e5, scale).pitch, dragged(AT_REST, 0, -2e5, scale).pitch);
+  });
+  it("stays within the page however it is turned", () => {
+    const { p } = PAD_PARTS.body;
+    const all = [p, PAD_PARTS.plates.p].flatMap((part) => {
+      const raw = Buffer.from(part, "base64");
+      return Array.from({ length: raw.length / 6 }, (_, i) => [0, 2, 4].map((o) => raw.readInt16LE(i * 6 + o) / 100));
+    });
+    assert.ok(fitted(AT_REST) > 0.99);
+    for (let yaw = 0; yaw < 6.3; yaw += 0.1) {
+      const near = ([, y, z]: number[]) => (y - 16) * Math.cos(VIEW_TILT) - z * Math.sin(VIEW_TILT);
+      const most = Math.max(...all.map((v) => Math.abs(v[0] * Math.cos(yaw) + near(v) * Math.sin(yaw))));
+      assert.ok(most * fitted({ yaw, pitch: 0.3 }) < 69.6, `${yaw.toFixed(1)}: ${most * fitted({ yaw, pitch: 0.3 })} mm`);
+    }
+  });
+  it("turns back the short way", () => {
+    assert.deepEqual(homeOf({ yaw: 6, pitch: 0.4 }), { yaw: 2 * Math.PI, pitch: 0 });
+    assert.ok(isTurned({ yaw: Math.PI, pitch: 0 }) && !isTurned(homeOf({ yaw: 6, pitch: 0.4 })));
+  });
+  it("gets where the finger has it, and stops there", () => {
+    const to = { yaw: 1, pitch: -0.5 };
+    for (const held of [true, false]) {
+      let at = AT_REST;
+      for (let i = 0; i < 90; i++) at = turnToward(at, to, held, 16);
+      assert.equal(at, to);
+    }
   });
 });

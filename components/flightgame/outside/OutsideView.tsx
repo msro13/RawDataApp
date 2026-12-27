@@ -21,7 +21,7 @@ import UnityWindshield from "./unity/UnityWindshield";
 
 // The game's windshield in a build with Unity (unity/, the iOS builds since
 // build 56, 9 Dec 2026, the user: "Unity scenery only"): Unity's airport,
-// mountains and storm; elsewhere, and in Setup's preview, the web view's.
+// valley and mountains; elsewhere, and in Setup's preview, the web view's.
 export default function OutsideView(props: OutsideViewProps) {
   if (props.game && unity) {
     const { width, height, live, weather, topInset = 0, sill, frameBottom } = props;

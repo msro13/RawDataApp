@@ -14,8 +14,8 @@
 // celebration.ts, Flourish.tsx): a Butter's burst of confetti and glints, a
 // Smooth landing's glints (confetti only for a new best or an award), a
 // Firm one's thud, a bounce's hop, a hard landing's jolt and amber flash,
-// a crash's shake; never confetti on a poor landing. Fly again is the first
-// choice. Its way out is the round glass cross at the top-left
+// a crash's shake; never confetti on a poor landing. Try again (Fly again until
+// 27 Dec 2026, the user) is the first choice. Its way out is the round glass cross at the top-left
 // (CloseButton; 13 Dec 2026, the user), Challenge a colleague the one
 // opposite, Replay at the foot in Exit's former place. The approaches' and
 // the drills' reports keep ReportCard.
@@ -31,7 +31,7 @@ import { SPACING } from "@/components/flightgame/theme";
 import { lookStyles, useLook } from "@/components/ui/scheme";
 import Confetti from "@/components/ui/Celebration";
 import { Dot, PillButton, TextLink } from "@/components/ui/Ink";
-import { FEEL } from "@/data/feel";
+import { FEEL, MAX_STARS } from "@/data/feel";
 import type { LandingReport, Touchdown } from "@/sim/game/landing";
 import type { ReplayTrack } from "@/sim/game/replay";
 
@@ -45,14 +45,15 @@ import { costsOf, glowOf, PICTURE_H, type Cost } from "./runwayTrace";
 
 export const TOP_BUTTON = 44; // the cross's and the share button's diameter
 const STAR_DELAY_MS = 260;
-const STAR_STEP_MS = 150;
+const STAR_STEP_MS = 90;
+const STAR = 22; // five across, beside the figure
 const COLUMN_MAX = 560; // one column, on an iPad
 const COLUMNS_MAX = 1000; // two
 const COLUMNS_MIN_W = 600; // a window this wide, and wider than high, has two
 const LEFT_SHARE = 0.54; // of the two, the picture's
 const HERO_MAX = 100;
 const HERO_EM = 2.4; // "1.17 g"'s width by its size
-const STARS_W = 108; // the stars' and the best's room beside it
+const STARS_W = MAX_STARS * STAR + 6; // the stars' and the best's room beside it
 const WORD_H = 30;
 const SHORT_BEST = 18; // characters: a longer line goes under the figure
 const COSTS_SHOWN = 4;
@@ -188,10 +189,10 @@ export default function ChallengeReport({
           </View>
         )}
         <View style={[styles.starCol, !(bestInRow && best) && styles.starsAlone]}>
-          <View style={styles.starRow} accessible accessibilityLabel={`${stars} of 3 stars`}>
-            {[0, 1, 2].map((k) => (
+          <View style={styles.starRow} accessible accessibilityLabel={`${stars} of ${MAX_STARS} stars`}>
+            {FEEL.stars.map((_, k) => (
               <Animated.View key={k} entering={ZoomIn.delay(STAR_DELAY_MS + k * STAR_STEP_MS).springify()}>
-                <MaterialIcons name={k < stars ? "star" : "star-border"} size={28} color={k < stars ? (sunset ? INK.sunlit : INK.text) : INK.text3} />
+                <MaterialIcons name={k < stars ? "star" : "star-border"} size={STAR} color={k < stars ? (sunset ? INK.sunlit : INK.text) : INK.text3} />
               </Animated.View>
             ))}
           </View>
@@ -219,7 +220,7 @@ export default function ChallengeReport({
   const reading = (
     <View style={!wide && styles.margins}>
       {contest && extra}
-      <Animated.View entering={FadeInDown.delay(STAR_DELAY_MS + 3 * STAR_STEP_MS).duration(260)} style={styles.coach}>
+      <Animated.View entering={FadeInDown.delay(STAR_DELAY_MS + MAX_STARS * STAR_STEP_MS).duration(260)} style={styles.coach}>
         <Text style={styles.headline}>{words.headline}</Text>
         <Text style={styles.tip}>{words.tip}</Text>
       </Animated.View>
