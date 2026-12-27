@@ -87,6 +87,8 @@ Agents alternate on this repo. Branches are `claude/*` (Claude Code) and `codex/
 | #227 | 27 Dec | `claude/project-thread-vq49vf` | **The PM's standard callouts in the engine failure practice** (the user: "add the standard callouts from the PM in each situation"), read on the strip and heard: 64 calls (`sim/efato/calls.ts`) in one voice, `assets/sound/crew.mp3`, cut by `scripts/sound/crew.py`, played one at a time by `components/efato/voice`. New: CHECKED to each FMA read-out, CLEAR ENGINE? and REMOVE STATUS? on the pilot flying's word, 1,000 to go, BANK and SINK RATE. CLAUDE.md's EFATO entry. Not yet heard on an iPhone. |
 | #228 | 27 Dec | `claude/project-thread-vq49vf` | **More outside in the 2D cockpit** (the user, 27 Dec, on a drawing over a screenshot): in a phone's portrait the rudder moves up to a strip under the PFD or the ND and everything else down, the windshield taking the height, about a third more in view on a 15 Pro (`phonePortrait.ts`, pure and tested; `RudderSlider`'s `beside`). The brake panel of LOSS OF BRAKING, whose PARK BRK was cut off on a phone, has an arrangement for a low pedestal. iPads and landscape unchanged. Tried in the web preview, not on an iPhone. Also the notes of 4.0's first iOS update, and the Unity pin of `scripts/unity/check.mjs` at `unity-46963259eb8e` (#225's tree). |
 
+**Runway 35 lake, 27 Dec 2026.** A lake runs down the pilot’s right, beyond the service road, in both 3D windshields and their replays. The new water also covers the pond under short final. WebGL views checked at several times of day and in rain. Unity and iPhone rendering still need verification.
+
 ### What #169 changed
 
 PR #169 rebuilt the iOS 3.2 (82) client from the 17 Dec TestFlight source and archive artwork. Build 82's own source commit was never recorded. The PR states that exact parity still needs a device comparison.
@@ -182,7 +184,7 @@ PR #168's own caveats: some panel pages and switches are illustrative only. Perf
 
 ## 5. Build, release and environments
 
-- **4.0 release preparation, 27 Dec 2026**. The app version and Expo runtime are 4.0. Git-based iOS builds use the verified Unity release `unity-46963259eb8e` for the current `unity/` tree. Check the pin in `scripts/unity/check.mjs` when that tree changes.
+- **4.0 release preparation, 27 Dec 2026**. The app version and Expo runtime are 4.0. The verified Unity release `unity-46963259eb8e` predates the lake. Git-based iOS builds need the new framework’s release tag and verified digest in `scripts/unity/check.mjs` once it is built.
 
 - **Latest release, 23 Dec 2026 (evening), newer than the API Worker entry below**: `main` at `1a7361a`, the live interview's quicker reply (#201).
   - API Worker version `20dcddd1-acde-4da5-aed5-1a48f41cee0b` (to roll back: `368aca21-63e8-472b-843d-c8ec1ffe3eb2`, #197's). No table changed.

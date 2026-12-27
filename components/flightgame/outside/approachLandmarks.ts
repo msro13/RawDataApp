@@ -232,7 +232,7 @@ export function layLandmarks(land: Countryside) {
       pts.push(rim(i, scale));
       tris.push(0, 1 + i, 1 + (i + 1) % n);
     }
-    land.flats.push({ kind, colour, pts, tris: faceUp(pts, tris), along: 0, lift });
+    land.flats.push({ kind, colour, pts, tris: faceUp(pts, tris), along: 0, lift, shore: kind === FLAT.water ? pts.slice(1) : undefined });
   }
   for (let i = 0; i < n; i++) {
     if (i % 7 < 2) continue;

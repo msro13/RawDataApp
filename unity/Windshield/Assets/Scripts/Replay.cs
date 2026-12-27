@@ -42,6 +42,7 @@ public class Replay : MonoBehaviour
 
     public bool On => aircraft != null;
     public Vector3 Eye { get; private set; }
+    public float Seconds { get; private set; }
     public ReplayClip Clip { get; private set; }
 
     GameObject aircraft, ghost, shade, smoke;
@@ -120,6 +121,7 @@ public class Replay : MonoBehaviour
         scene.MoveTraffic(v, at, jets);
         at += 3 * jets;
         int puffs = Mathf.Min((int)v[at++], (v.Length - at) / 6);
+        Seconds = v[(int)F.Time];
         Show(v);
         Smoke(v, at, Mathf.Min(puffs, MaxSmoke));
         if (Clip != null) Clip.Figures(v[(int)F.Time], v[(int)F.Height], v[(int)F.Speed], v[(int)F.Fpm]);

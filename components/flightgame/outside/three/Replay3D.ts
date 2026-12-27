@@ -159,7 +159,7 @@ export class Replay3D {
     const c = this.film.camera(f, look, this.aspect, camera);
     this.eye.set(c.eye.x, c.eye.y, -c.eye.z);
     this.at.set(c.at.x, c.at.y, -c.at.z);
-    this.view.renderFrom(this.eye, this.at, c.vFovDeg, this.film.taxiSeconds(t));
+    this.view.renderFrom(this.eye, this.at, c.vFovDeg, this.film.taxiSeconds(t), t);
     return f;
   }
 

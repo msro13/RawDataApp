@@ -23,7 +23,7 @@
 // "Windshield":
 //   OnView    "w,h,nose,bottom"   the view and visible pane in points
 //   OnPose    "x,y,z,hdg,pitch,bank,seconds,iasKt[,x,z,yaw per taxiing jet]"
-//   OnWeather "visM,cloudBaseFt[,lighting and rain]"  outside/unity/conditions.ts
+//   OnWeather "visM,cloudBaseFt[,wind or full weather]"  outside/unity/conditions.ts
 //   OnHead    "yaw,pitch,fov,x"   behind the 3D cockpit instead (below), until
 //             the next OnView; "" leaves it too
 // and gets JSON: {"event":"ready","replay":1,"cockpit":1} once started, the 1s
@@ -236,17 +236,18 @@ public class Windshield : MonoBehaviour
 
     public void OnWeather(string csv)
     {
-        var v = Floats(csv, 2, 16);
+        var v = Floats(csv, 2, 4, 16);
         if (v == null) return;
         visibilityM = Mathf.Max(50f, v[0]);
         cloudBaseM = v[1] < 0f ? -1f : v[1] * 0.3048f;
         customSky = v.Length == 16;
         rain = customSky ? v[2] : 0;
+        windFrom = v.Length >= 4 ? v[v.Length - 2] : 340f;
+        windKt = v.Length >= 4 ? v[v.Length - 1] : 0f;
         if (customSky)
         {
             stroke = v[3]; period = v[4];
             horizon = Rgb(v[9]); mid = Rgb(v[10]); zenith = Rgb(v[11]); cloudColour = Rgb(v[12]);
-            windFrom = v[14]; windKt = v[15];
         }
         weather = v;
         ApplyWeather();
@@ -291,6 +292,7 @@ public class Windshield : MonoBehaviour
         UpdatePapi();
         UpdateStrobe();
         UpdateCloud();
+        Shader.SetGlobalFloat("_WsWaterTime", replay.On ? replay.Seconds : simSeconds);
         if (rain > 0)
         {
             float cross = -windKt * Mathf.Sin((windFrom - heading) * Mathf.Deg2Rad) / 40f;
@@ -389,6 +391,10 @@ public class Windshield : MonoBehaviour
         rainGlass.SetActive(pane);
         cameraData.requiresColorTexture = pane;
         Shader.SetGlobalFloat("_WsRain", rain);
+        float from = windFrom * Mathf.Deg2Rad;
+        float waterSky = customSky ? 0f : cloudBaseM <= 0f && visibilityM >= 8000f ? 1f : -1f;
+        Shader.SetGlobalVector("_WsWaterWind", new Vector4(-Mathf.Sin(from), -Mathf.Cos(from),
+            Mathf.Clamp01(windKt / 22f), waterSky));
         // The airport's lights, by the sky's own light: none by day, some at
         // dawn, all of them at dusk and by night.
         Shader.SetGlobalFloat("_WsNight", customSky ? 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.45f, 1.1f, v[5])) : 0f);

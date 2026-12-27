@@ -731,7 +731,6 @@ public static class WindshieldBuild
         }));
         Save(Mats, "Hedge", scenery, Color.white);
         Save(Mats, "Canopy", scenery, Color.white);
-        Look(Save(Mats, "Water", scenery, new Color(0.11f, 0.17f, 0.19f)), 1f, 0.92f, 0.75f);
         // A road's asphalt by the metre along (40 m a repeat), its edge lines
         // and its centre dashed.
         Save(Mats, "Road", scenery, Color.white, Painted("Road", 128, (u, v) =>
@@ -866,6 +865,34 @@ public static class WindshieldBuild
         volume.sharedProfile = profile;
     }
 
+    // The lake shares its slopes, bank and trees with the web view.
+    // In the spare last row, the angle up to the skyline from mid-lake.
+    static void Water()
+    {
+        const int W = 256, H = 512;
+        var pixels = File.ReadAllBytes("Assets/Art/Water.bytes");
+        for (int i = 0; i < W; i++)
+        {
+            float theta = (i + 0.5f) * 2f * Mathf.PI / W, rise = 0f;
+            float dx = Mathf.Sin(theta), dz = Mathf.Cos(theta);
+            for (float d = 3000f; d < 24000f; d += 100f)
+                rise = Mathf.Max(rise, Relief.Height(950f + dx * d, 1250f + dz * d) / d);
+            pixels[4 * ((H - 1) * W + i) + 3] = (byte)Mathf.Min(255, Mathf.RoundToInt(1020f * rise));
+        }
+        var map = new Texture2D(W, H, TextureFormat.RGBA32, true, true)
+        {
+            filterMode = FilterMode.Trilinear, wrapMode = TextureWrapMode.Repeat, anisoLevel = 4,
+        };
+        map.SetPixelData(pixels, 0);
+        map.Apply();
+        AssetDatabase.CreateAsset(map, Gen + "/Textures/Water.asset");
+        var shader = Shader.Find("Windshield/Water") ?? throw new Exception("Missing shader Water");
+        var water = new Material(shader) { name = "Water", renderQueue = Ground + 7 };
+        water.SetTexture("_Water", map);
+        water.SetTexture("_Sky", RenderSettings.skybox.GetTexture("_MainTex"));
+        AssetDatabase.CreateAsset(water, Mats + "/Water.mat");
+    }
+
     static void Nature(bool urp, Shader lit)
     {
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -875,6 +902,7 @@ public static class WindshieldBuild
         // (Relief.cs), its meshes in cells 6.4 km square.
         File.Copy("Assets/Art/LandHeight.bytes", "Assets/Resources/LandHeight.bytes", true);
         AssetDatabase.ImportAsset("Assets/Resources/LandHeight.bytes");
+        Water();
         var landShader = Shader.Find("Windshield/Land");
         if (landShader == null) throw new Exception("Missing shader Land");
         var ground = new Material(landShader) { name = "Land" };

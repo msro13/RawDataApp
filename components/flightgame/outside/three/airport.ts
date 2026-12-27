@@ -43,7 +43,7 @@ import { airbridges, airliners, controlTower, lightPosts, navigationLights, rich
 import { box, flat, lambert, layer, LAYER, rect, repeat, standing, strip, type P } from "./shapes";
 import { WEB_ARRIVAL_STAND, WEB_DEPARTURE_STAND, WEB_NEAR_LINK, WEB_TAXI_R, webTraffic } from "../taxi";
 import { inCountryside } from "../countryside";
-import { countryside3d } from "./countryside3d";
+import { byLake } from "../lake";
 import { builtUp, surroundings, type Windsock } from "./surroundings";
 import {
   apronTexture,
@@ -200,7 +200,7 @@ function woods(): { trees: InstancedMesh[]; floors: P[][] } {
       const d = radius * (0.8 + 0.25 * edge());
       return [ca + Math.cos(t) * d, cr + Math.sin(t) * d];
     });
-    if (![[ca, cr] as P, ...round].some(([a, rr]) => clear(a, rr))) {
+    if (![[ca, cr] as P, ...round].some(([a, rr]) => clear(a, rr) || byLake(a, rr))) {
       round.forEach((corner, i) => floors.push([[ca, cr], corner, round[(i + 1) % round.length]]));
     }
     for (let i = 0; i < n; i++) {
@@ -210,7 +210,9 @@ function woods(): { trees: InstancedMesh[]; floors: P[][] } {
       const rr = cr + Math.sin(t) * d;
       if (clear(a, rr)) continue;
       const conifer = conifers ? r() < 0.85 : r() < 0.1;
-      spots.push({ a, r: rr, h: 9 + r() * 10, w: 3 + r() * 3, conifer, shade: r() });
+      // Keep using the same random draws for all the other woods.
+      const spot = { a, r: rr, h: 9 + r() * 10, w: 3 + r() * 3, conifer, shade: r() };
+      if (!byLake(a, rr)) spots.push(spot);
     }
   }
   const make = (conifer: boolean) => {
@@ -421,8 +423,6 @@ export function buildAirport(courseRad: number, { generic = true, ends = ["09", 
     holdingSigns: false,
   });
   group.add(around.group);
-  // The countryside under short final (countryside3d.ts).
-  group.add(countryside3d());
 
   const lights = [...LIGHTS, ...farEndLights(), ...(still ? taxiwayLights() : [])];
   return { group, lights, radar: around.radar, windsock: around.windsock, moveTraffic: still ? undefined : moveTraffic };

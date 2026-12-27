@@ -13,6 +13,7 @@ import { join } from "node:path";
 import { describe, it } from "node:test";
 
 import {
+  AIRPORT_ROAD,
   approachLimit,
   BUILT_OFF_M,
   FENCE_A,
@@ -26,6 +27,8 @@ import {
   TREE,
   type P,
 } from "../flightgame/outside/countryside";
+import { byLake, shore } from "../flightgame/outside/lake";
+import { WATER_W, WATER_H, waterMap } from "../flightgame/outside/waterMap";
 import { countrysideCs } from "../flightgame/outside/countrysideCs";
 
 const land = layCountryside();
@@ -48,6 +51,32 @@ describe("the countryside under short final", () => {
   it("is what the Unity windshield builds (rerun scripts/scenery/countryside.ts)", () => {
     const file = readFileSync(join(__dirname, "../../unity/Windshield/Assets/Scripts/CountrysideData.cs"), "utf8");
     assert.ok(file === countrysideCs(land), "CountrysideData.cs is out of date: npx tsx scripts/scenery/countryside.ts");
+  });
+
+  it("keeps the lake right of runway 35, clear of the service road, radar and towns", () => {
+    const lake = land.flats.find(f => f.kind === FLAT.water && f.shore === shore);
+    assert.ok(lake);
+    assert.ok(shore.some(([a]) => a < 0) && shore.some(([a]) => a > 2500));
+    // The airport road and the road to Unity's town are the closest to the water.
+    const roads: P[][] = [AIRPORT_ROAD, [[300, 415], [1700, 415]], [[-1050, 1500], [2450, 2250]]];
+    for (const [a, r] of shore) {
+      assert.ok(byLake(a, r) && r > 200 && a > FENCE_A);
+      assert.ok(Math.hypot(a - 2650, r - 400) > 60);
+      for (const road of roads) for (let i = 1; i < road.length; i++) {
+        assert.ok(toSegment([a, r], road[i - 1], road[i]) > 32, `bank at ${a}, ${r}`);
+      }
+    }
+  });
+
+  it("shares the wave slopes, shore and canopy with Unity", () => {
+    const bytes = waterMap(land);
+    const baked = readFileSync(join(__dirname, "../../unity/Windshield/Assets/Art/Water.bytes"));
+    assert.equal(bytes.length, WATER_W * WATER_H * 4);
+    assert.ok(baked.equals(bytes), "Water.bytes is out of date: npx tsx scripts/scenery/countryside.ts");
+    const distance = (a: number, r: number) => bytes[4 * (Math.floor((a + 1024) / 8) * WATER_W + Math.floor(r / 8)) + 2];
+    for (const [a, r] of shore) assert.ok(distance(a, r) < 10);
+    assert.equal(distance(1400, 1000), 255);
+    assert.ok(distance(-805, 234) > 60);
   });
 
   it("is laid out the same every time", () => {
