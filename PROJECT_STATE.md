@@ -123,8 +123,8 @@ Both share `CockpitView`, `CockpitCanvas`, `Glass.tsx`, `look.ts` and the statio
 | `scripts/aircraft/bake-a320-cockpit.py` | Bakes the user's USDZ (Sketchfab's "A320 Part Cockpit" by CloudHub, CC BY 4.0: credited in README and Settings; the file is not in the repository) into `cockpit/a320.data.json`: the geometry at life size, the lever groups, and every cutout of its 35 panels, measured. Run it with a Python that has `usd-core`, `numpy` and `scipy`. |
 | `scripts/aircraft/bake-a320-cabin.py` | Run it after the one above (needs `embreex` and `trimesh` too). Writes `cockpit/a320Cabin.data.json`: the parts of the A350's cabin the A320 borrows (windows, lining, ceiling, seats, pedals), drawn in to its narrower deck, the soft shade each vertex gets from what stands round it, and which of the model's triangles can be seen at all; the rest are dropped on loading. |
 | `cockpit/a320Panels.ts` | What fills each cutout, in the bake's order, and `EXTRAS`, what stands on bare panel. Checked against the user's three A320 panel posters (23 Dec 2026), which are reference only and not in the repository. The test fails if a panel's list and its cutouts differ. |
-| `cockpit/a320Kit.ts`, `a320Fittings.ts` | Knobs, pushbuttons, guards, keys, screws and legends, merged into one mesh and one sheet of text, each with a soft contact shadow. |
-| `cockpit/a320Markings.ts`, `a320Breakers.ts` | What is printed on the panels (headings, rules, the synoptics' lines, the levers' scales) and the circuit breaker panel. |
+| `cockpit/a320Kit.ts`, `a320Fittings.ts` | Distinct FCU grips, raised display bezels, knobs, pushbuttons, guards, keys, screws and legends, merged into one mesh and one sheet of text, each with a soft contact shadow. |
+| `cockpit/a320Markings.ts`, `a320Breakers.ts` | What is printed on the panels (headings, rules, the synoptics' lines, the levers' scales) and the circuit breaker panel. The A320 uses physical clearance for print and contact shadows. Negative polygon offset hid both at oblique Flight angles with reversed depth. Verified in Chromium with WebGPU and WebGL 2, pending iPhone verification. |
 | `cockpit/a320Materials.ts`, `a320Light.ts`, `a320Cabin.ts` | The paints, plastics and metals with their grain and reflections; the sun's shadow, drawn again only when a lever moves; the cabin's parts and the baked shade. |
 | `cockpit/a320Displays.ts` | The live screens and lights (E/WD, WHEEL page, ISIS, clock, DDRMI, FCU windows, gear panel, MCDU), painted in millimetres on three sheets, each face only when what it shows changes. |
 | `cockpit/a320Shell.ts` | What stands round the panels besides the cabin: the plates closing the gaps, the footrests and tables, the landing gear's panel and lever, the flap lever, the quadrant's detents, placards. The side consoles, sidesticks and tillers are the A350's (`sides.ts`, `stick.ts`). |
@@ -178,6 +178,8 @@ PR #168's own caveats: some panel pages and switches are illustrative only. Perf
 
 ## 5. Build, release and environments
 
+- **4.0 release preparation, 27 Dec 2026**. The app version and Expo runtime are 4.0. Git-based iOS builds use the verified Unity release `unity-0e8e3a2a149f` for the current `unity/` tree. Check the pin in `scripts/unity/check.mjs` when that tree changes.
+
 - **Latest release, 23 Dec 2026 (evening), newer than the API Worker entry below**: `main` at `1a7361a`, the live interview's quicker reply (#201).
   - API Worker version `20dcddd1-acde-4da5-aed5-1a48f41cee0b` (to roll back: `368aca21-63e8-472b-843d-c8ec1ffe3eb2`, #197's). No table changed.
   - iOS update on `production` (runtime 3.2), group `00770dbb-8cfd-415a-8dea-caa08e1cfa2a`. It reaches every 3.2 build, the external testers' included, with all of `main` since `abf34e1`. Shared links open the app only in builds from 93 on, and the new icon shows only in builds from 92 on: both are native.
@@ -199,7 +201,6 @@ PR #168's own caveats: some panel pages and switches are illustrative only. Perf
 - Before that, **3.2 (90)**, 22 Dec 2026, the live command interview (#183) and the engine on a phone's speaker (#173): the tree of `main` at `a95314d`, EAS build `cd065b6e-aac3-4c76-99b0-080f8471703d`, Unity framework `unity-460e586b1e49`, uploaded with `scripts/asc/upload.py` (App Store Connect build `8e734d69-0daa-4367-a8d9-50ef43713f45`). In beta testing for the internal groups and, sent with `scripts/asc/testflight.py` the same day at the user's word, for the external group **Testers**. The live interview had not been tried on an iPhone when it went out (section 6).
 - Before that, **3.2 (89)**, 22 Dec 2026, from `main` at `65b9c63`: EAS build `810cf33c-8fcd-4cfe-9af8-b8287784715c`, Unity framework `unity-460e586b1e49`, uploaded with `scripts/asc/upload.py` (App Store Connect build `fac71e51-6640-478c-ac1b-d4a9cc90f264`). In beta testing for the internal groups and for the external group **Testers** (`0e7ad5b5-799e-460f-91c5-80a577d51eaa`), whose public link is the one Get Runway 35 opens.
   - `scripts/asc/testflight.py` sends builds to Testers, and to the app's only external group if that one goes too (#177); this version sent build 89.
-  - `scripts/unity/check.mjs` on `main` still pins `unity-1ea27fd6f0c2` for builds sent without the framework: run `npm run unity:fetch` first, as CLAUDE.md says, or the build gets the older scenery or stops.
 
 ---
 

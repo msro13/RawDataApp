@@ -4,7 +4,7 @@
 // a320Displays.ts), and the cabin round it, the A350 deck's own drawn in to
 // fit (a320Cabin.ts, a320Shell.ts, sides.ts). It all lives in the DOM
 // renderer, bundled by Metro for an offline build.
-import { BufferAttribute, BufferGeometry, Color, Group, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Scene } from "three";
+import { BufferAttribute, BufferGeometry, Color, Group, Matrix4, Mesh, MeshStandardMaterial, Scene } from "three";
 
 import type { OutsideWeather } from "../outside/scene";
 import data from "./a320.data.json";
@@ -16,7 +16,7 @@ import { kit, softShadows } from "./a320Kit";
 import { a320Levers } from "./a320Layout";
 import { a320Light } from "./a320Light";
 import { a320Markings } from "./a320Markings";
-import { deckMaterials, FINISH, PAINT, sorted, texturePlanes } from "./a320Materials";
+import { deckMaterials, FINISH, PAINT, panelOverlay, sorted, texturePlanes } from "./a320Materials";
 import { A320_SIDE, a320Shell, flapLever, flapLeverAt, gearLever, gearLeverAt, lining } from "./a320Shell";
 import type { Readings } from "./instruments";
 import type { Hardware } from "./sideGeometry";
@@ -91,11 +91,11 @@ export async function a320Interior(weather: OutsideWeather) {
   geometry.push(legends, shadows);
   // Under the legends, the shadows of what stands on the panels.
   const soft = softShadows();
-  const dusk = new MeshBasicMaterial({ map: soft, transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -1 });
+  const dusk = panelOverlay(soft);
   const shade = new Mesh(shadows, dusk);
   shade.renderOrder = 1;
   cabin.add(shade);
-  const print = new MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2 });
+  const print = panelOverlay(map);
   const words = new Mesh(legends, print);
   words.renderOrder = 2;
   cabin.add(words);
