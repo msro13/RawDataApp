@@ -294,7 +294,7 @@ export class GameSound {
     this.crowdSrc = { src, gain };
   }
 
-  // Fly again: the cabin falls quiet, faded rather than cut.
+  // Try again: the cabin falls quiet, faded rather than cut.
   hushCrowd(): void {
     if (this.closed || !this.crowdSrc) return;
     const now = this.ctx.currentTime;

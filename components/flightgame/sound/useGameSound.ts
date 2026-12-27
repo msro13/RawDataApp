@@ -84,7 +84,7 @@ export function useGameSound(p: AircraftProfile, muted: boolean, ils?: RunwayILS
   }, []);
 
   // The cabin's reaction to the landing (landing/celebration.ts), and its
-  // end at Fly again.
+  // end at Try again.
   const crowd = useCallback((s: CrowdSound) => {
     const sound = soundRef.current;
     if (!sound) return;

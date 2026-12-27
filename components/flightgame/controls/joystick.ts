@@ -47,6 +47,13 @@ const WAKES = 0.3;
 export const awakePads = (was: readonly string[], pads: readonly Pad[]): Pad[] =>
   pads.filter((p) => was.includes(p.id) || p.buttons.some(Boolean) || p.axes.some((v) => Math.abs(v) > WAKES));
 
+// Which of those iOS lists are surely there. The simulator (iPhone 18 Pro, iOS
+// 27.3) lists one with only Apple's general name while none is connected, so
+// one of that name counts once used, as any does for flying.
+const NAMELESS = /^(gamepad|controller)( \(\d+\))?$/i;
+export const surePads = (awake: readonly string[], pads: readonly Pad[]): Pad[] =>
+  pads.filter((p) => !NAMELESS.test(p.id) || awake.includes(p.id));
+
 // Not a stick: its first two axes are levers or pedals.
 const NOT_A_STICK = /throttle|quadrant|q-eng|pedal|rudder/i;
 

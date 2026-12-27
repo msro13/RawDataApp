@@ -2,6 +2,10 @@
 // "Fun and progression" row: tuning in data, not in the screens, after the
 // game-developer skill). Read by components/flightgame/feel.ts.
 
+// Stars are out of five everywhere: a landing's, a Career level's.
+export const MAX_STARS = 5;
+export type StarScores = readonly [number, number, number, number, number];
+
 export type CrowdSound = "cheering_for_the_best" | "cheers" | "boo" | "hard" | "scream";
 
 export const FEEL = {
@@ -26,9 +30,10 @@ export const FEEL = {
     { maxG: 2.0, word: "Firm" },
     { maxG: Infinity, word: "Hard landing" },
   ],
-  // The report's stars: one from this score, two, three (gradeOf's Hard,
-  // Smooth and Butter).
-  stars: [40, 75, 90],
+  // The report's stars, the scores for one to five (27 Dec 2026, the user:
+  // "there should be a total of 5 stars"; 40, 75 and 90 for three before, so
+  // that no landing already flown has fewer than it had).
+  stars: [40, 60, 75, 85, 95] as StarScores,
   // The cabin's reaction by the touchdown's word, the landing's load (15 Dec
   // 2026, the user: "Depending on the landing load I need a different
   // sounds"): their recordings, shaped by scripts/sound/crowd.py into

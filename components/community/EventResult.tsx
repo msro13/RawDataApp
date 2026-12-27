@@ -30,7 +30,7 @@ export function EventResult({ round, result, stable, why, previous }: {
   const place = round.board === "public" ? "public" : "crew";
   return <View style={{ alignSelf: "stretch", gap: 9, paddingVertical: 10 }}>
     <Text style={{ color: HOME.sunlit, fontWeight: "600", textAlign: "center" }}>
-      {!result ? "No entry · " + (why ?? "try again") : points === null ? runs.length + "/3 · Fly again to continue" :
+      {!result ? "No entry · " + (why ?? "try again") : points === null ? runs.length + "/3 · Try again to continue" :
         "This week · " + eventValue(index, points)}
     </Text>
     {points !== null && !state.done && (account.signedIn && name ?

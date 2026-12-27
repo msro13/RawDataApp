@@ -119,6 +119,43 @@ const HALF = { width: 69, top: 40, bottom: 61 }; // what it covers, as seen
 export const seen = ([x, y, z]: readonly [number, number, number]): [number, number] =>
   [x, y * Math.sin(VIEW_TILT) + z * Math.cos(VIEW_TILT)];
 
+// A finger dragged over it turns it (27 Dec 2026, the user), as on a
+// turntable: across round its own upright as seen, `yaw`, up and down toward
+// the eye or away, `pitch` (rad), both 0 as the page opens.
+export type Turn = { yaw: number; pitch: number };
+export const AT_REST: Turn = { yaw: 0, pitch: 0 };
+export const TURN_CENTRE = [0, 16, 0] as const; // the middle of its body
+const PITCH = { min: -1.1, max: 0.9 }; // its words stay clear of it so far
+const GRIP = 32; // mm from the middle: what is there keeps up with the finger
+export const GLIDE_S = 0.16; // let go, it runs on, slowing down over this
+
+const pitched = (pitch: number) => Math.min(PITCH.max, Math.max(PITCH.min, pitch));
+export const dragged = (from: Turn, dx: number, dy: number, scale: number): Turn =>
+  ({ yaw: from.yaw + dx / (GRIP * scale), pitch: pitched(from.pitch + dy / (GRIP * scale)) });
+// Back as it was, the short way round.
+export const homeOf = ({ yaw }: Turn): Turn => ({ yaw: Math.round(yaw / (2 * Math.PI)) * 2 * Math.PI, pitch: 0 });
+export const isTurned = (t: Turn) => Math.hypot(t.yaw - homeOf(t).yaw, t.pitch) > 0.02;
+
+// Where it has got to on its way to where the finger has it.
+export function turnToward(at: Turn, to: Turn, held: boolean, dtMs: number): Turn {
+  if (Math.hypot(to.yaw - at.yaw, to.pitch - at.pitch) < 0.002) return to;
+  const k = 1 - Math.exp(-dtMs / (held ? 30 : GLIDE_S * 1000));
+  return { yaw: at.yaw + (to.yaw - at.yaw) * k, pitch: at.pitch + (to.pitch - at.pitch) * k };
+}
+
+// A direction on the model as the eye has it once turned: to the right, up
+// and toward the eye.
+function turnedBy([x, y, z]: readonly [number, number, number], { yaw, pitch }: Turn): [number, number, number] {
+  const [s, c] = [Math.sin(VIEW_TILT), Math.cos(VIEW_TILT)];
+  const [up, near] = [-y * s - z * c, y * c - z * s];
+  const round = near * Math.cos(yaw) - x * Math.sin(yaw);
+  return [
+    x * Math.cos(yaw) + near * Math.sin(yaw),
+    up * Math.cos(pitch) - round * Math.sin(pitch),
+    up * Math.sin(pitch) + round * Math.cos(pitch),
+  ];
+}
+
 // Each control: where its line starts (at a face button's rim, clear of its
 // mark), whether its label is over or under
 // the controller, and how far out its line has gone by there. The further
@@ -146,6 +183,29 @@ const EMPTY = -1; // a row with no label on its side
 // middle. `line`: from the control to them.
 export type Placed = PadLabel & { x: number; y: number; align: "left" | "right" | "center"; line: [number, number][] };
 export type PadLayout = { width: number; height: number; scale: number; cx: number; cy: number; font: number; labels: Placed[] };
+
+// Its corners from the middle, mm, on the right: a little turned, it is wider
+// than as the page opens, and drawn so much smaller that it stays in it.
+export const CORNERS: readonly (readonly [number, number, number])[] = [
+  [68.9, -8.7, 25.3], [68.3, 4, 14.3], [66.8, 5.3, 3.5], [62.7, 5.5, -13.7], [51.2, 10.1, -33.3], [45.1, 14.8, -29.5], [29.6, 11.6, -38.2],
+  [52.8, -16.4, 51.6], [61.9, -15, 50.2], [64.9, -15.2, 46.5], [66, -12.2, 46], [68.1, -10.5, 34.7],
+];
+export function fitted(turn: Turn): number {
+  let most = 0;
+  for (const [x, y, z] of CORNERS) for (const side of [-1, 1]) most = Math.max(most, Math.abs(turnedBy([side * x, y, z], turn)[0]));
+  return Math.min(1, HALF.width / most);
+}
+
+// A control's end of its line once the controller is turned, and how much of
+// it is seen: 0 where it is round the back.
+export function lineStart({ cx, cy, scale }: PadLayout, part: PadPart, turn: Turn): { x: number; y: number; shown: number } {
+  const { at } = typeof part === "number" ? SPOTS[part] : STICKS[part];
+  const [mx, my] = seen(TURN_CENTRE);
+  const [right, up] = turnedBy([at[0] - TURN_CENTRE[0], at[1] - TURN_CENTRE[1], at[2] - TURN_CENTRE[2]], turn);
+  const small = fitted(turn) * scale;
+  const near = turnedBy(typeof part === "number" && part >= 4 && part <= 7 ? [0, 0.35, -0.94] : [0, 1, 0], turn)[2];
+  return { x: cx + mx * scale + right * small, y: cy + my * scale - up * small, shown: Math.min(1, Math.max(0, (near - 0.05) / 0.25)) };
+}
 
 export const lineHeight = (font: number) => Math.round(font * 1.4);
 // A stick's words stand one under the other, a button's in a line.

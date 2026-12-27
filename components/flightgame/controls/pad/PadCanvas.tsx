@@ -2,19 +2,20 @@
 // The controller in 3D with a label on each control that does something (27
 // Dec 2026, the user; the model theirs, scripts/controller/bake.mjs). What
 // is pressed on the real one moves here and lights up, its label with it.
+// It turns as `turn` has it, the lines keeping to their controls.
 // Drawn only while something moves. WebGL 2 everywhere: it is a small scene.
 import type { DOMProps } from "expo/dom";
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Box3, BufferAttribute, BufferGeometry, CanvasTexture, Color, DirectionalLight, Group, HemisphereLight, Mesh, MeshBasicMaterial,
-  MeshStandardMaterial, OrthographicCamera, PlaneGeometry, Scene, SRGBColorSpace, WebGPURenderer,
+  MeshStandardMaterial, OrthographicCamera, PlaneGeometry, Quaternion, Scene, SRGBColorSpace, Vector3, WebGPURenderer,
 } from "three/webgpu";
 
 import { LOOKS } from "../../theme";
 import { PAD_PARTS } from "./pad.data";
 import {
-  ease, inUse, keyOf, type Keys, lineHeight, padLayout, type PadLabel, type PadLive, STICK_PIVOT, STICK_PRESS, STICK_TILT, travelOf, VIEW_TILT,
-  wordLines,
+  AT_REST, ease, fitted, inUse, keyOf, type Keys, lineHeight, lineStart, padLayout, type PadLabel, type PadLive, STICK_PIVOT, STICK_PRESS, STICK_TILT, travelOf,
+  type Turn, TURN_CENTRE, turnToward, VIEW_TILT, wordLines,
 } from "./padModel";
 
 type PartName = keyof typeof PAD_PARTS;
@@ -79,10 +80,15 @@ function mark(keys: Keys, button: number): CanvasTexture {
 }
 const TOPS = [[42.7, -5.7], [52.4, -15.7], [33.3, -15.7], [42.7, -25.4]] as const; // the face buttons' middles
 
+const CENTRE = new Vector3(...TURN_CENTRE);
+const ACROSS = new Vector3(1, 0, 0);
+const UPRIGHT = new Vector3(0, -Math.sin(VIEW_TILT), -Math.cos(VIEW_TILT)); // as seen
+
 type Moving = { at: number; to: number; lit: { material: MeshStandardMaterial; from: Color } | null; move: (at: number) => void };
 
 class PadScene {
   readonly scene = new Scene();
+  private model = new Group();
   private camera = new OrthographicCamera(-1, 1, 1, -1, 1, 1000);
   private key = new DirectionalLight("#fff7ee");
   private rim = new DirectionalLight("#a9c8ff");
@@ -91,17 +97,19 @@ class PadScene {
   private marks: MeshBasicMaterial[] = [];
   private bar: MeshStandardMaterial;
   private keys: Keys | null = null;
+  private at: Turn = AT_REST;
+  private to: Turn & { held: boolean } = { ...AT_REST, held: false };
   private frame = 0;
   private last = 0;
   private gone = false;
 
-  constructor(private renderer: WebGPURenderer, private fail: () => void) {
+  constructor(private renderer: WebGPURenderer, private fail: () => void, private turned: (at: Turn) => void) {
     this.camera.position.set(0, 300 * Math.cos(VIEW_TILT), -300 * Math.sin(VIEW_TILT));
     this.camera.up.set(0, 0, -1);
     this.camera.lookAt(0, 0, 0);
     this.key.position.set(-60, 160, -90);
     this.rim.position.set(90, 60, 120);
-    this.scene.add(this.key, this.rim, this.fill);
+    this.scene.add(this.key, this.rim, this.fill, this.model);
     const parts = {} as Record<PartName, { group: Group; material: MeshStandardMaterial }>;
     for (const name of Object.keys(PAD_PARTS) as PartName[]) {
       const button = /^b\d+$/.test(name) ? Number(name.slice(1)) : null;
@@ -110,7 +118,7 @@ class PadScene {
       const group = new Group();
       group.position.set(pivot[0], pivot[1], pivot[2]);
       group.add(new Mesh(geometry(name, pivot), material));
-      this.scene.add(group);
+      this.model.add(group);
       parts[name] = { group, material };
       if (button === null) continue;
       const { by, turn = 0 } = travelOf(button);
@@ -184,6 +192,21 @@ class PadScene {
     this.wake();
   }
 
+  // `at once`: a 3D view made again starts where the last one was.
+  turn(to: Turn & { held: boolean }, atOnce = false) {
+    this.to = to;
+    if (atOnce) this.face({ yaw: to.yaw, pitch: to.pitch });
+    this.wake();
+  }
+  private face(at: Turn) {
+    this.at = at;
+    const q = new Quaternion().setFromAxisAngle(ACROSS, at.pitch).multiply(new Quaternion().setFromAxisAngle(UPRIGHT, at.yaw));
+    this.model.quaternion.copy(q);
+    this.model.scale.setScalar(fitted(at));
+    this.model.position.copy(CENTRE).sub(CENTRE.clone().multiplyScalar(this.model.scale.x).applyQuaternion(q));
+    this.turned(at);
+  }
+
   private wake() {
     if (this.frame || this.gone) return;
     this.last = performance.now();
@@ -204,6 +227,11 @@ class PadScene {
         m.lit.material.emissive.copy(LIT).multiplyScalar(m.at * 0.25);
       }
       more ||= m.at !== m.to;
+    }
+    if (this.at.yaw !== this.to.yaw || this.at.pitch !== this.to.pitch) {
+      const { held, yaw, pitch } = this.to;
+      this.face(turnToward(this.at, { yaw, pitch }, held, dt));
+      more ||= this.at.yaw !== yaw || this.at.pitch !== pitch;
     }
     try {
       this.renderer.render(this.scene, this.camera);
@@ -227,12 +255,13 @@ class PadScene {
 }
 const LIT = new Color(LOOKS.dark.INK.sky);
 
-export default function PadCanvas({ width, labels, keys, live, paired, scheme, onReady, onFailed }: {
+export default function PadCanvas({ width, labels, keys, live, paired, turn, scheme, onReady, onFailed }: {
   width: number;
   labels: PadLabel[];
   keys: Keys;
   live: PadLive;
   paired: boolean;
+  turn: Turn & { held: boolean }; // where to turn it, a finger on it or not
   scheme: keyof typeof LOOKS; // the page it stands on
   onReady: () => Promise<void>;
   onFailed: () => Promise<void>; // no 3D here: the page's lists say it all
@@ -243,12 +272,14 @@ export default function PadCanvas({ width, labels, keys, live, paired, scheme, o
   // each has a rim of the other, the page's colour.
   const [ink, rim] = scheme === "light" ? ["#000", "#fff"] : ["#fff", "#000"];
   const rimOpacity = scheme === "light" ? 0.8 : 0.55;
+  const halo = Array<string>(4).fill(`0 0 3px ${INK.bg}`).join(", ");
   const canvas = useRef<HTMLCanvasElement>(null);
   const pad = useRef<PadScene | null>(null);
+  const [faced, setFaced] = useState<Turn>(turn); // as drawn, on its way to `turn`
   const layout = padLayout(width, labels);
   const { height, scale, cy, font } = layout;
-  const latest = useRef({ width, height, scale, cy, keys, live, paired, onReady, onFailed });
-  useEffect(() => { latest.current = { width, height, scale, cy, keys, live, paired, onReady, onFailed }; });
+  const latest = useRef({ width, height, scale, cy, keys, live, paired, turn, onReady, onFailed });
+  useEffect(() => { latest.current = { width, height, scale, cy, keys, live, paired, turn, onReady, onFailed }; });
 
   useEffect(() => {
     let gone = false;
@@ -258,11 +289,12 @@ export default function PadCanvas({ width, labels, keys, live, paired, scheme, o
       if (gone) return renderer.dispose();
       renderer.onDeviceLost = fail;
       renderer.setClearColor(0, 0);
-      const p = (pad.current = new PadScene(renderer, fail));
+      const p = (pad.current = new PadScene(renderer, fail, setFaced));
       const now = latest.current;
       p.size(now.width, now.height, now.scale, now.cy);
       p.dress(now.keys, now.paired);
       p.show(now.live);
+      p.turn(now.turn, true);
       requestAnimationFrame(() => { if (!gone) void latest.current.onReady(); });
     }).catch(fail);
     return () => {
@@ -275,6 +307,7 @@ export default function PadCanvas({ width, labels, keys, live, paired, scheme, o
   useEffect(() => { pad.current?.size(width, height, scale, cy); }, [width, height, scale, cy]);
   useEffect(() => { pad.current?.dress(keys, paired); }, [keys, paired]);
   useEffect(() => { pad.current?.show(live); }, [live]);
+  useEffect(() => { pad.current?.turn(turn); }, [turn]);
 
   return (
     <div style={{ position: "relative", width, height, margin: "0 auto", overflow: "hidden", pointerEvents: "none", userSelect: "none", fontFamily: "system-ui, -apple-system, sans-serif" }}>
@@ -282,13 +315,14 @@ export default function PadCanvas({ width, labels, keys, live, paired, scheme, o
       <svg aria-hidden width={width} height={height} style={{ position: "absolute", inset: 0 }}>
         {layout.labels.map(({ part, line }) => {
           const on = inUse(live, part);
-          const points = line.map((p) => p.join(",")).join(" ");
+          const { x, y, shown } = lineStart(layout, part, faced);
+          const points = [[x, y], ...line.slice(1)].map((p) => p.join(",")).join(" ");
           return (
-            <g key={part} fill="none" strokeLinejoin="round" strokeLinecap="round">
+            <g key={part} opacity={shown} fill="none" strokeLinejoin="round" strokeLinecap="round">
               <polyline points={points} stroke={rim} strokeOpacity={rimOpacity} strokeWidth={3.5} />
-              <circle cx={line[0][0]} cy={line[0][1]} r={3.5} fill={rim} fillOpacity={rimOpacity} />
+              <circle cx={x} cy={y} r={3.5} fill={rim} fillOpacity={rimOpacity} />
               <polyline points={points} stroke={on ? INK.sky : ink} strokeWidth={on ? 2 : 1.25} />
-              <circle cx={line[0][0]} cy={line[0][1]} r={2.25} fill={on ? INK.sky : ink} />
+              <circle cx={x} cy={y} r={2.25} fill={on ? INK.sky : ink} />
             </g>
           );
         })}
@@ -302,6 +336,7 @@ export default function PadCanvas({ width, labels, keys, live, paired, scheme, o
             position: "absolute", left: align === "right" ? undefined : x, right: align === "right" ? width - x : undefined, top: y - font * 0.7,
             transform: align === "center" ? "translateX(-50%)" : undefined, textAlign: align, whiteSpace: "nowrap",
             fontSize: font, lineHeight: `${lineHeight(font)}px`, fontWeight: 600, color: on ? INK.sky : INK.text,
+            textShadow: halo, // read over the controller turned under it
           }}>
             {stick
               ? wordLines({ part, key, text, press }).map((words) => (
