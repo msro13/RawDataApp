@@ -35,8 +35,10 @@ public class Replay : MonoBehaviour
     static readonly float[] FlapDeg = { 0f, 0f, 10f, 15f, 20f, 35f };
     const float SpoilerDeg = 50f, ReverserM = 0.55f;
     // The sun's shadows reach this far in the replay, not the windshield's
-    // 2.5 km: the aircraft is near, and its shadow the finer for it.
-    const float ShadowsM = 1200f;
+    // 2.5 km: a fifth of it (WindshieldBuild's cascades) still holds the
+    // aircraft, whose shadow is the finer for it.
+    const float ShadowsM = 700f;
+    const float LampsNearM = 500f; // Lamp.shader
 
     public bool On => aircraft != null;
     public Vector3 Eye { get; private set; }
@@ -99,6 +101,7 @@ public class Replay : MonoBehaviour
             shadowsBefore = urp.shadowDistance;
             urp.shadowDistance = ShadowsM;
         }
+        Shader.SetGlobalFloat("_WsLampsNear", LampsNearM);
         scene.ReplayChanged();
         announce = true;
     }
@@ -192,7 +195,7 @@ public class Replay : MonoBehaviour
         // sky is hidden too: all there is under a cloud.
         shade.transform.SetPositionAndRotation(new Vector3(Of(F.X), 0.06f, Of(F.Z)), Quaternion.Euler(0f, heading, 0f));
         float sunlit = RenderSettings.sun != null ? Mathf.Clamp01(RenderSettings.sun.intensity * 2f) : 0f;
-        shadeMaterial.SetColor("_BaseColor", new Color(0f, 0f, 0f, Mathf.Lerp(0.45f, 0.2f, sunlit) * Mathf.Max(0f, 1f - height / 22f)));
+        shadeMaterial.SetColor("_BaseColor", new Color(0f, 0f, 0f, Mathf.Lerp(0.6f, 0.45f, sunlit) * Mathf.Clamp01(1.15f - height / 22f)));
     }
 
     // Heading, pitch and bank in turn, as Windshield.OnPose has them.
@@ -233,6 +236,7 @@ public class Replay : MonoBehaviour
         foreach (var o in new Object[] { aircraft, ghost, shade, smoke, smokeMesh, shadeMaterial, smokeMaterial, ghostMaterial }) Remove(o);
         aircraft = null;
         if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp) urp.shadowDistance = shadowsBefore;
+        Shader.SetGlobalFloat("_WsLampsNear", 0f);
         scene.ReplayChanged();
         Resources.UnloadUnusedAssets();
     }

@@ -7,7 +7,9 @@ export function filmTime(start: number, elapsed: number) {
   return start + elapsed - 0.6 * inside;
 }
 
-export type Clip = { base64: string; mime: string };
+// A web view's film comes as its bytes, Unity's as a file on the device.
+export type Clip = { mime: string } & ({ base64: string; uri?: undefined } | { uri: string; base64?: undefined });
+export const CLIP_WORDS = { title: "RUNWAY 35", footer: "Your controls · runway35.com" };
 export function clipFormat() {
   if (typeof MediaRecorder === "undefined" || !HTMLCanvasElement.prototype.captureStream) return null;
   return ["video/mp4", "video/webm;codecs=vp8", "video/webm"].find(type => MediaRecorder.isTypeSupported(type)) ?? null;
@@ -56,7 +58,7 @@ export function recordClip(source: HTMLCanvasElement, score: string, technical: 
       ctx.fillStyle = "#fff";
       ctx.font = "700 23px system-ui";
       ctx.textAlign = "center";
-      ctx.fillText("RUNWAY 35", 270, 90);
+      ctx.fillText(CLIP_WORDS.title, 270, 90);
       if (technical) {
         ctx.font = "bold 20px monospace";
         ctx.fillText(f.raFt + " FT   " + f.kt + " KT   " + f.fpm + " FPM", 270, 710);
@@ -67,7 +69,7 @@ export function recordClip(source: HTMLCanvasElement, score: string, technical: 
       }
       ctx.fillStyle = "#ffc7a1";
       ctx.font = "600 22px system-ui";
-      ctx.fillText("Your controls · runway35.com", 270, 856);
+      ctx.fillText(CLIP_WORDS.footer, 270, 856);
     },
     stop(cancel = false) {
       cancelled ||= cancel;

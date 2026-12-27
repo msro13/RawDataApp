@@ -17,7 +17,8 @@ import { poseOf } from "../livePose";
 import { weatherCsv } from "./conditions";
 import { eyeHeightM, noseLine, type OutsideWeather } from "../scene";
 import type { Sill } from "../sill";
-import { NativeUnityView, toUnity, unity, type UnityMessageEvent } from "./native";
+import { NativeUnityView, readUnity, toUnity, type UnityMessageEvent } from "./native";
+import { useUnityRunning } from "./running";
 
 type Props = {
   width: number;
@@ -70,13 +71,10 @@ export default function UnityWindshield({ width, height, live, weather, topInset
   useEffect(() => toUnity("OnView", view), [view]);
   useEffect(() => toUnity("OnWeather", sky), [sky]);
 
-  // Back in the game: Unity was paused when its view went (the bridge
-  // pauses it as its view leaves the window; paused here too, in case the
-  // view is kept for reuse and never leaves).
+  // Back in the game, Unity runs again (running.ts) and is told all.
+  useUnityRunning();
   useEffect(() => {
-    unity?.pauseUnity(false);
     sendAll(); // it reads the ref: once on mount
-    return () => unity?.pauseUnity(true);
   }, []);
 
   // The pose on every frame it changes, and again after a restart (ready),
@@ -96,13 +94,7 @@ export default function UnityWindshield({ width, height, live, weather, topInset
   }, [live]);
 
   const onUnityMessage = (e: UnityMessageEvent) => {
-    let msg: { event?: string } | null = null;
-    try {
-      msg = JSON.parse(e.nativeEvent.message);
-    } catch {
-      return;
-    }
-    if (msg?.event === "ready") {
+    if (readUnity(e)?.event === "ready") {
       lastPose.current = "";
       sendAll();
     }

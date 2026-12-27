@@ -29,6 +29,26 @@ export const NativeUnityView: ComponentType<NativeUnityViewProps> | null = unity
   ? requireNativeView<NativeUnityViewProps>("ExpoUnity")
   : null;
 
-// Every message goes to the scene's GameObject "Windshield" (Windshield.cs).
-export const toUnity = (method: "OnView" | "OnPose" | "OnWeather", message: string) =>
+// Every message goes to the scene's GameObject "Windshield" (Windshield.cs,
+// and Replay.cs the last three).
+export const toUnity = (method: "OnView" | "OnPose" | "OnWeather" | "OnReplay" | "OnFilm" | "OnClip", message: string) =>
   unity?.postMessage("Windshield", method, message);
+
+// What Unity says: "ready" as its scene starts (`replay` where its framework
+// can draw one), "replay" once one can be shown, "clip" with its film.
+export type UnityMessage = { event?: string; replay?: number; error?: string; path?: string };
+
+let replays: boolean | null = null;
+// Whether this build's Unity draws the replay; null until it has started.
+export const replaysInUnity = () => replays;
+
+export function readUnity(e: UnityMessageEvent): UnityMessage | null {
+  let message: UnityMessage | null;
+  try {
+    message = JSON.parse(e.nativeEvent.message);
+  } catch {
+    return null;
+  }
+  if (message?.event === "ready") replays = !!message.replay;
+  return message;
+}

@@ -376,6 +376,7 @@ public class Windshield : MonoBehaviour
     // casts them (cast).
     GameObject MeshObject(string name, Mesh mesh, Material mat, Transform parent, bool cast)
     {
+        if (mat != null && mat.shader.name == "Windshield/Lamp") MeshBuilder.Lamps(mesh);
         var go = new GameObject(name);
         go.transform.SetParent(parent, false);
         go.AddComponent<MeshFilter>().sharedMesh = mesh;

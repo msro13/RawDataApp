@@ -2,6 +2,7 @@ import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import { captureRef, releaseCapture } from "react-native-view-shot";
 import type { View } from "react-native";
+import type { Clip } from "@/components/flightgame/replay/clip";
 import type { Invite } from "./invite";
 
 async function send(uri: string, mimeType: string) {
@@ -14,11 +15,12 @@ export async function shareCard(view: React.ComponentRef<typeof View>, _invite: 
   try { await send(uri, "image/png"); } finally { releaseCapture(uri); }
 }
 
-export async function shareClip(data: string, mime: string) {
+export async function shareClip({ base64, uri, mime }: Clip) {
+  if (uri) return send(uri, mime);
   const file = new File(Paths.cache, "runway35-" + Date.now() + (mime === "video/mp4" ? ".mp4" : ".webm"));
   try {
     file.create();
-    file.write(data, { encoding: "base64" });
+    file.write(base64!, { encoding: "base64" });
     await send(file.uri, mime);
   } finally { if (file.exists) file.delete(); }
 }

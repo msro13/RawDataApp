@@ -264,11 +264,10 @@ public static class WindshieldBuild
     }
 
     // A lamp's: drawn after the ground it is set in.
-    static void Lamp(string name, Shader unlit, Color color)
+    static void Lamp(string name, Color color, float near = 0.25f)
     {
-        var m = Save(Mats, name, unlit, color);
-        // URP works its own shaders' queue out from this one, whatever is set.
-        m.SetFloat("_QueueOffset", Lamps - Ground);
+        var m = Save(Mats, name, Shader.Find("Windshield/Lamp") ?? throw new Exception("Missing shader Lamp"), color);
+        m.SetFloat("_Near", near);
         m.renderQueue = Lamps;
         EditorUtility.SetDirty(m);
     }
@@ -582,6 +581,7 @@ public static class WindshieldBuild
         AssetDatabase.ImportAsset(path);
         var importer = (TextureImporter)AssetImporter.GetAtPath(path);
         importer.mipmapEnabled = false;
+        importer.anisoLevel = 0; // or a line down the sky where the two edges meet
         importer.wrapModeU = TextureWrapMode.Repeat;
         importer.wrapModeV = TextureWrapMode.Clamp;
         importer.maxTextureSize = w;
@@ -672,13 +672,13 @@ public static class WindshieldBuild
         Look(Save(Mats, "TerminalGlass", scenery, Color.white, Art("Glass", true)), 0.9f, 0.9f, 0.8f).EnableKeyword("_WS_GLASS");
         // The lights brighter than white (about 3 in linear light, the bloom
         // taking what is over 1.1), the strobe brighter still.
-        Lamp("LightWhite", unlit, Hdr(new Color(1f, 0.97f, 0.86f), Glow));
-        Lamp("LightGreen", unlit, Hdr(new Color(0.3f, 1f, 0.45f), Glow));
-        Lamp("LightRed", unlit, Hdr(new Color(1f, 0.18f, 0.12f), Glow));
-        Lamp("PapiRed", unlit, Hdr(new Color(1f, 0.12f, 0.08f), Glow));
-        Lamp("Strobe", unlit, Hdr(Color.white, 2.2f));
-        Lamp("LightBlue", unlit, Hdr(new Color(0.2f, 0.45f, 1f), Glow));
-        Lamp("PapiWhite", unlit, Hdr(Color.white, Glow));
+        Lamp("LightWhite", Hdr(new Color(1f, 0.97f, 0.86f), Glow));
+        Lamp("LightGreen", Hdr(new Color(0.3f, 1f, 0.45f), Glow));
+        Lamp("LightRed", Hdr(new Color(1f, 0.18f, 0.12f), Glow));
+        Lamp("PapiRed", Hdr(new Color(1f, 0.12f, 0.08f), Glow), 0.55f);
+        Lamp("Strobe", Hdr(Color.white, 2.2f));
+        Lamp("LightBlue", Hdr(new Color(0.2f, 0.45f, 1f), Glow));
+        Lamp("PapiWhite", Hdr(Color.white, Glow), 0.55f);
         // The airport's (Airport.cs): each takes its colours from the mesh.
         var concrete = Painted("Concrete", 256, (u, v) =>
         {

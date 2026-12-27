@@ -38,7 +38,7 @@ export function landing(): ReplayTrack {
 }
 
 export function lines(track: ReplayTrack): string[] {
-  const best = { ...track, frames: track.frames.map((f) => ({ ...f, n: f.n - 45, e: f.e + 6, h: f.h + 1.5 })) };
+  const best = { ...track, frames: track.frames.map((f) => ({ ...f, n: f.n + 22, e: f.e - 9, h: f.h + 1.5 })) };
   return SHOTS.map(({ name, livery, t, size, yaw = 0, pitch = 0, zoom = 1, mode = "follow", ghost, rain }) => {
     const weather = { visibilityM: 10_000, ...(rain && { rain: "steady" as const }) };
     const film = new Film(track, LIVERY_INFO[livery].aircraft, weather);

@@ -1,5 +1,5 @@
-// Keep the controls native. Only the 3D picture and video capture need a
-// web view. Its props stay fixed as the playback clock updates the readouts.
+// Keep the controls native. Only the 3D picture and video capture are Unity's
+// or a web view's (ReplayPicture.tsx). Its props stay fixed as the playback clock updates the readouts.
 import React, { memo, useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, BackHandler, Platform, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { Host, Slider } from "@expo/ui";
@@ -25,12 +25,13 @@ import CloseButton from "../landing/CloseButton";
 import type { OutsideWeather } from "../outside/scene";
 import { INK } from "../theme";
 import type { Clip } from "./clip";
-import ReplayCanvas, { type ReplayHandle } from "./ReplayCanvas";
+import type { ReplayHandle } from "./picture";
+import ReplayPicture from "./ReplayPicture";
 import { PlaybackButtons, ReplayMenu, ReplayMode } from "./ReplayTools";
 import type { Options } from "./ReplayTools.types";
 import { endOf, frameAt, startOf } from "./shot";
 
-const Picture = memo(ReplayCanvas);
+const Picture = memo(ReplayPicture);
 const dom = { scrollEnabled: false, style: { flex: 1, backgroundColor: INK.bg } };
 const signed = (n: number) => n < 0 ? "−" + Math.abs(n) : String(n);
 
@@ -95,7 +96,7 @@ export default function ReplayOverlay({ archived, aircraft: savedAircraft, liver
   const result = score === undefined ? "Touchdown" : score + "/100" + (invite ? " · " + invite.target.g.toFixed(2) + " g" : "");
   const makeOrShareClip = () => {
     if (clip) {
-      shareClip(clip.base64, clip.mime).catch(() => setNotice("Could not share clip. Try again."));
+      shareClip(clip).catch(() => setNotice("Could not share clip. Try again."));
     } else {
       setBusy(true);
       view.current?.record(technical);
