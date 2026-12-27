@@ -178,6 +178,8 @@ PR #168's own caveats: some panel pages and switches are illustrative only. Perf
 
 ## 5. Build, release and environments
 
+- **4.0 release preparation, 27 Dec 2026**. The app version and Expo runtime are 4.0. Git-based iOS builds use the verified Unity release `unity-0e8e3a2a149f` for the current `unity/` tree. Check the pin in `scripts/unity/check.mjs` when that tree changes.
+
 - **Latest release, 23 Dec 2026 (evening), newer than the API Worker entry below**: `main` at `1a7361a`, the live interview's quicker reply (#201).
   - API Worker version `20dcddd1-acde-4da5-aed5-1a48f41cee0b` (to roll back: `368aca21-63e8-472b-843d-c8ec1ffe3eb2`, #197's). No table changed.
   - iOS update on `production` (runtime 3.2), group `00770dbb-8cfd-415a-8dea-caa08e1cfa2a`. It reaches every 3.2 build, the external testers' included, with all of `main` since `abf34e1`. Shared links open the app only in builds from 93 on, and the new icon shows only in builds from 92 on: both are native.
@@ -199,7 +201,6 @@ PR #168's own caveats: some panel pages and switches are illustrative only. Perf
 - Before that, **3.2 (90)**, 22 Dec 2026, the live command interview (#183) and the engine on a phone's speaker (#173): the tree of `main` at `a95314d`, EAS build `cd065b6e-aac3-4c76-99b0-080f8471703d`, Unity framework `unity-460e586b1e49`, uploaded with `scripts/asc/upload.py` (App Store Connect build `8e734d69-0daa-4367-a8d9-50ef43713f45`). In beta testing for the internal groups and, sent with `scripts/asc/testflight.py` the same day at the user's word, for the external group **Testers**. The live interview had not been tried on an iPhone when it went out (section 6).
 - Before that, **3.2 (89)**, 22 Dec 2026, from `main` at `65b9c63`: EAS build `810cf33c-8fcd-4cfe-9af8-b8287784715c`, Unity framework `unity-460e586b1e49`, uploaded with `scripts/asc/upload.py` (App Store Connect build `fac71e51-6640-478c-ac1b-d4a9cc90f264`). In beta testing for the internal groups and for the external group **Testers** (`0e7ad5b5-799e-460f-91c5-80a577d51eaa`), whose public link is the one Get Runway 35 opens.
   - `scripts/asc/testflight.py` sends builds to Testers, and to the app's only external group if that one goes too (#177); this version sent build 89.
-  - `scripts/unity/check.mjs` on `main` still pins `unity-1ea27fd6f0c2` for builds sent without the framework: run `npm run unity:fetch` first, as CLAUDE.md says, or the build gets the older scenery or stops.
 
 ---
 

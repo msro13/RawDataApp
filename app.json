@@ -3,7 +3,7 @@
     "name": "Runway 35",
     "slug": "runway35",
     "owner": "final-approach",
-    "version": "3.2",
+    "version": "4.0",
     "runtimeVersion": {
       "policy": "appVersion"
     },
