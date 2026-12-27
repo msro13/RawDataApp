@@ -4,7 +4,7 @@
 // what was done, how it went, its page), then the procedure in its order.
 // A swipe or the arrows go through them; the actions stay at the foot.
 import React, { useCallback, useMemo, useState } from "react";
-import { Modal, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View, type LayoutChangeEvent } from "react-native";
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type LayoutChangeEvent } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MaterialIcons } from "@expo/vector-icons";
 import { BlurView } from "expo-blur";
@@ -30,8 +30,12 @@ const tap = () => {
   if (Platform.OS !== "web") Haptics.selectionAsync().catch(() => {});
 };
 
-// A phone's landscape: the summary on fewer lines, without its button.
+// A phone's landscape: the summary on fewer lines, without its button, and an
+// item's card with what was done beside what the QRH asks, not under it.
 const COMPACT_H = 340;
+// What was done in a sentence ("in 24 s, 1,310 m from the touchdown, …"), not
+// a figure: smaller, on as many lines as it takes, never cut.
+const LONG_VALUE = 24;
 
 export default function DebriefDeck({
   report,
@@ -122,7 +126,7 @@ export default function DebriefDeck({
                 const c = cards[i];
                 if (c.kind === "summary")
                   return <SummaryFace c={c} best={best} newBest={newBest} subtitle={subtitle} onNext={() => go(1)} count={items.length} compact={h < COMPACT_H} />;
-                if (c.kind === "item") return <ItemFace c={c} of={items.length} />;
+                if (c.kind === "item") return <ItemFace c={c} of={items.length} compact={h < COMPACT_H} />;
                 return <MemoryCardBack card={c.card} heading="The procedure, in order" />;
               }}
             />
@@ -220,14 +224,21 @@ function Tally({ n, label, tint }: { n: number; label: string; tint: string }) {
   );
 }
 
-function ItemFace({ c, of }: { c: DebriefItemCard; of: number }) {
+function ItemFace({ c, of, compact }: { c: DebriefItemCard; of: number; compact: boolean }) {
   const face = useFace();
   const styles = stylesOf(face);
   const tint = face.verdict[c.verdict];
+  const long = c.value.length > LONG_VALUE;
   return (
     <CardSurface style={styles.fill}>
-      <View style={styles.itemCard}>
-        <View style={styles.itemTop}>
+      {/* Scrolled only where it does not fit (large text on a short card). */}
+      <ScrollView
+        style={styles.fill}
+        contentContainerStyle={[styles.itemCard, compact && styles.itemCardCompact]}
+        alwaysBounceVertical={false}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={[styles.itemTop, compact && styles.itemTopCompact]}>
           <Text style={styles.cardKicker}>
             Item {c.n} of {of}
           </Text>
@@ -237,30 +248,36 @@ function ItemFace({ c, of }: { c: DebriefItemCard; of: number }) {
           </View>
         </View>
 
-        <Text style={styles.section}>{c.callout ? "The callout" : c.action ? "The QRH asks" : "The figure"}</Text>
-        <Text style={styles.itemName} adjustsFontSizeToFit numberOfLines={3}>
-          {c.callout ? `“${c.action}”` : c.item}
-        </Text>
-        {!c.callout && c.action ? <Text style={styles.itemAction}>{c.action}</Text> : null}
+        <View style={compact && styles.sideBySide}>
+          <View style={compact && styles.asked}>
+            <Text style={styles.section}>{c.callout ? "The callout" : c.action ? "The QRH asks" : "The figure"}</Text>
+            <Text style={[styles.itemName, compact && styles.itemNameCompact]} adjustsFontSizeToFit numberOfLines={3}>
+              {c.callout ? `“${c.action}”` : c.item}
+            </Text>
+            {!c.callout && c.action ? <Text style={[styles.itemAction, compact && styles.itemActionCompact]}>{c.action}</Text> : null}
+          </View>
 
-        <View style={styles.divider} />
+          <View style={compact ? styles.dividerCompact : styles.divider} />
 
-        <Text style={styles.section}>You</Text>
-        <View style={styles.youRow}>
-          <Dot color={tint} size={12} />
-          <Text style={styles.youValue} adjustsFontSizeToFit numberOfLines={2}>
-            {c.value}
-          </Text>
+          <View style={compact && (long ? styles.asked : styles.done)}>
+            <Text style={styles.section}>You</Text>
+            <View style={styles.youRow}>
+              <Dot color={tint} size={12} />
+              <Text style={[styles.youValue, compact && styles.youValueCompact, long && (compact ? styles.youValueLongCompact : styles.youValueLong)]}>
+                {c.value}
+              </Text>
+            </View>
+            {c.lost > 0 ? <Text style={styles.lost}>−{c.lost} points</Text> : null}
+          </View>
         </View>
-        {c.lost > 0 ? <Text style={styles.lost}>−{c.lost} points</Text> : null}
 
         {c.ref ? (
-          <View style={styles.refRow}>
+          <View style={[styles.refRow, compact && styles.refRowCompact]}>
             <MaterialIcons name="menu-book" size={14} color={face.text3} />
             <Text style={styles.ref}>{c.ref}</Text>
           </View>
         ) : null}
-      </View>
+      </ScrollView>
     </CardSurface>
   );
 }
@@ -427,8 +444,53 @@ const stylesOf = faceStyles((face) => StyleSheet.create({
     marginTop: SPACING.sm,
   },
   itemCard: {
-    flex: 1,
+    flexGrow: 1,
     padding: SPACING.xl,
+  },
+  itemCardCompact: {
+    padding: SPACING.lg,
+  },
+  itemTopCompact: {
+    marginBottom: SPACING.sm,
+  },
+  sideBySide: {
+    flexDirection: "row",
+  },
+  // Three parts to two; a sentence of what was done takes as much.
+  asked: {
+    flex: 3,
+  },
+  done: {
+    flex: 2,
+  },
+  itemNameCompact: {
+    fontSize: 21,
+    lineHeight: 25,
+    letterSpacing: -0.3,
+    marginTop: 4,
+  },
+  itemActionCompact: {
+    fontSize: 16,
+    marginTop: 4,
+  },
+  dividerCompact: {
+    width: StyleSheet.hairlineWidth,
+    backgroundColor: face.edge,
+    marginHorizontal: SPACING.lg,
+  },
+  youValueCompact: {
+    fontSize: 20,
+  },
+  youValueLong: {
+    fontSize: 20,
+    lineHeight: 26,
+  },
+  youValueLongCompact: {
+    fontSize: 15,
+    lineHeight: 19,
+  },
+  refRowCompact: {
+    paddingTop: SPACING.sm,
   },
   itemTop: {
     flexDirection: "row",

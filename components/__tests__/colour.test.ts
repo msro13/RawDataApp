@@ -132,6 +132,7 @@ describe("the memory items' cards", () => {
       };
       for (const c of [f.text, f.text2, f.text3, f.sky]) assert.ok(ratio(words(c), card) >= 4.5, `${c} on the ${name} card`);
       assert.ok(ratio(rgb(f.text), rgb(f.field)) >= 7, `an inset's words on the ${name} card`);
+      assert.ok(ratio(shown(f.text2, rgb(f.field)), rgb(f.field)) >= 4.5, `an inset's grey words on the ${name} card`);
       for (const c of [f.caution, ...Object.values(f.verdict)]) {
         assert.ok(ratio(rgb(c), card) >= 3, `${c} on the ${name} card`);
         assert.ok(ratio(rgb(c), rgb(f.field)) >= 3, `${c} on the ${name} card's inset`);
