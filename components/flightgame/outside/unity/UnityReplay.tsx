@@ -135,13 +135,15 @@ export default function UnityReplay({ ref, livery, track, ghost, weather, result
       onTouchEnd={(e) => touches(e, (c, time) => gestures.up(c.pointerId, time))}
       onTouchCancel={(e) => touches(e, (c) => gestures.up(c.pointerId))}
     >
-      <NativeUnityView
-        pointerEvents="none" style={StyleSheet.absoluteFill} autoUnloadOnUnmount={false}
-        onUnityMessage={(e: UnityMessageEvent) => {
-          const message = readUnity(e);
-          if (message) hear.current?.(message);
-        }}
-      />
+      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+        <NativeUnityView
+          style={StyleSheet.absoluteFill} autoUnloadOnUnmount={false}
+          onUnityMessage={(e: UnityMessageEvent) => {
+            const message = readUnity(e);
+            if (message) hear.current?.(message);
+          }}
+        />
+      </View>
     </View>
   );
 }
