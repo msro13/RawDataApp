@@ -8,7 +8,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { assignAxis, assignButton, NO_SETUP, type Pad } from "../flightgame/controls/joystick";
+import { ACTIONS, assignAxis, assignButton, NO_SETUP, type Pad } from "../flightgame/controls/joystick";
 import { PAD_PARTS } from "../flightgame/controls/pad/pad.data";
 import { ease, inUse, lineHeight, padLabels, type PadLabel, padLayout, padLive, type Placed, shownPad, STICK_PIVOT, travelOf, wordLines, wordsWidth } from "../flightgame/controls/pad/padModel";
 
@@ -115,26 +115,30 @@ describe("the labels", () => {
     // The longest words on the two that stand closest.
     ["long words", [6, 7, 15, 2].map((part): PadLabel => ({ part, key: "L2", text: "AP disconnect" }))],
   ];
-  for (const [name, labels] of sets)
-    for (const width of [335, 350, 680]) {
-      it(`${name} fits ${width} px, nothing over anything else`, () => {
-        const { labels: placed, height, font } = padLayout(width, labels);
-        assert.equal(placed.length, labels.length);
-        const boxes = placed.map((l) => box(l, font));
-        boxes.forEach((b, i) => {
-          const who = `${placed[i].text} (${placed[i].part})`;
-          assert.ok(b.left >= -1 && b.right <= width + 1 && b.top >= 0 && b.bottom <= height, `${who} is on the page`);
-          boxes.slice(i + 1).forEach((o, j) =>
-            assert.ok(b.right <= o.left || o.right <= b.left || b.bottom <= o.top || o.bottom <= b.top, `${who} and ${placed[i + 1 + j].part}`));
-          placed.forEach((o, j) => {
-            if (i === j) return;
-            for (const [p, q] of segments(o.line)) {
-              for (const [r, s] of segments(placed[i].line)) assert.ok(!cross(p, q, r, s), `the lines of ${who} and ${o.part}`);
-              const corners: [P, P][] = [[[b.left, b.top], [b.right, b.bottom]], [[b.left, b.bottom], [b.right, b.top]]];
-              for (const [r, s] of corners) assert.ok(!cross(p, q, r, s), `the line of ${o.part} over ${who}`);
-            }
-          });
-        });
+  const clear = (labels: PadLabel[], width: number, setup: string) => {
+    const { labels: placed, height, font } = padLayout(width, labels);
+    assert.equal(placed.length, labels.length);
+    const boxes = placed.map((l) => box(l, font));
+    boxes.forEach((b, i) => {
+      const who = `${setup}, ${width} px: ${placed[i].text} (${placed[i].part})`;
+      assert.ok(b.left >= -1 && b.right <= width + 1 && b.top >= 0 && b.bottom <= height, `${who} is on the page`);
+      boxes.slice(i + 1).forEach((o, j) =>
+        assert.ok(b.right <= o.left || o.right <= b.left || b.bottom <= o.top || o.bottom <= b.top, `${who} and ${placed[i + 1 + j].part}`));
+      placed.forEach((o, j) => {
+        if (i === j) return;
+        for (const [p, q] of segments(o.line)) {
+          for (const [r, s] of segments(placed[i].line)) assert.ok(!cross(p, q, r, s), `the lines of ${who} and ${o.part}`);
+          const corners: [P, P][] = [[[b.left, b.top], [b.right, b.bottom]], [[b.left, b.bottom], [b.right, b.top]]];
+          for (const [r, s] of corners) assert.ok(!cross(p, q, r, s), `the line of ${o.part} over ${who}`);
+        }
       });
-    }
+    });
+  };
+  for (const [name, labels] of sets)
+    it(`${name}: nothing over anything else`, () => { for (const width of [335, 350, 680]) clear(labels, width, name); });
+  it("any one control given to any one button", () => {
+    for (const action of ACTIONS)
+      for (let index = 0; index < 18; index++)
+        for (const width of [335, 353, 680]) clear(labelsOf(assignButton(NO_SETUP, action, { pad: "DualSense", index })), width, `${action} on ${index}`);
+  });
 });

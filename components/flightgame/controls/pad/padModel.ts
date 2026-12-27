@@ -140,6 +140,7 @@ const STICKS = { left: { at: [-20.9, 30, 15], x: -20 }, right: { at: [21.1, 30, 
 
 const MAX_SCALE = 3.1; // px a millimetre: no wider than this on a computer
 const EDGE = 4;
+const EMPTY = -1; // a row with no label on its side
 
 // `x`, `y`: where the words start, end or are centred, at their first line's
 // middle. `line`: from the control to them.
@@ -164,15 +165,18 @@ export function padLayout(width: number, labels: readonly PadLabel[]): PadLayout
       const s = typeof l.part === "number" ? SPOTS[l.part] : undefined;
       return !!s && s.over === over && Math.sign(s.out) === side;
     }).sort((a, b) => Math.abs(SPOTS[a.part].out) - Math.abs(SPOTS[b.part].out)).map((l) => l.part);
-  // The middle one (the touchpad, the PS button) goes beyond the others.
-  // Where a row's words would meet in the middle, the left ones go a row out.
+  // The middle one (the touchpad, the PS button) has the nearest row to itself.
+  // Where a row's words would meet in the middle, the left ones go out a row
+  // at a time until none do: past the right ones at the most.
   const rows = (over: boolean) => {
-    const [first, r, mid] = [rank(over, -1), rank(over, 1), rank(over, 0)];
+    const mid = rank(over, 0);
+    const [first, r] = [-1, 1].map((side) => [...mid.map(() => EMPTY), ...rank(over, side)]);
     const reach = (part: number) => Math.abs(SPOTS[part].out) * scale - 10 - wordsWidth(labels.find((l) => l.part === part)!, font);
-    const meet = (l: number[]) => l.some((p, i) => p >= 0 && r[i] !== undefined && reach(p) + reach(r[i]) < 8);
-    const l = meet(first) ? [-1, ...first] : first; // -1: an empty row
+    const meet = (l: number[]) => l.some((p, i) => p !== EMPTY && (r[i] ?? EMPTY) !== EMPTY && reach(p) + reach(r[i]) < 8);
+    let l = first;
+    while (meet(l)) l = [EMPTY, ...l];
     const most = Math.max(l.length, r.length);
-    return { of: new Map([...l.map((p, i) => [p, i] as const), ...r.map((p, i) => [p, i] as const), ...mid.map((p) => [p, most] as const)]), count: most + mid.length };
+    return { of: new Map([...l.map((p, i) => [p, i] as const), ...r.map((p, i) => [p, i] as const), ...mid.map((p) => [p, 0] as const)]), count: most };
   };
   const over = rows(true), under = rows(false);
   const top = over.count * row;
