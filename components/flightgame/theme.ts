@@ -220,6 +220,7 @@ export const INK = {
   cardPressed: "#2C2C2E",
   raised: "#2C2C2E", // round buttons, the field, an inset in a card
   raisedPressed: "#3A3A3C",
+  dot: "#3A3A3C", // a page not shown, among the page dots
   edge: "rgba(255, 255, 255, 0.12)", // hairlines, a card's rim
   text: "#FFFFFF",
   text2: "rgba(235, 235, 245, 0.62)", // white on black 12:1 or better, text2 7:1
@@ -406,6 +407,7 @@ const INK_LIGHT: Twin<typeof INK> = {
   cardPressed: "#E5E5EA",
   raised: "#E5E5EA",
   raisedPressed: "#D1D1D6",
+  dot: "#AEAEB2",
   edge: "rgba(0, 0, 0, 0.12)",
   text: "#000000",
   text2: "rgba(0, 0, 0, 0.62)", // on the page 5.2:1, an inset 4.9:1

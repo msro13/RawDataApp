@@ -194,7 +194,7 @@ const useStyles = lookStyles(({ INK }) => StyleSheet.create({
     width: 7,
     height: 7,
     borderRadius: 4,
-    backgroundColor: INK.raisedPressed,
+    backgroundColor: INK.dot,
   },
   dotOn: {
     width: 22,
