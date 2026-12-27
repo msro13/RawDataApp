@@ -30,11 +30,24 @@ export function startPads(): () => void {
   };
 }
 
+// Every controller iOS has paired and connected now, also one on which
+// nothing has been pressed yet; in a browser, which does not tell, those it
+// shows (27 Dec 2026, the user: "indicate when a controller is actually
+// paired").
+export function pairedPads(): Pad[] {
+  if (!paired) return readPads();
+  try {
+    return numberPads(paired.read().map(padOf));
+  } catch {
+    return NONE;
+  }
+}
+
 export function readPads(): Pad[] {
   if (!gamepadsHere) return NONE;
   try {
     if (paired) {
-      const pads = awakePads(awake, numberPads(paired.read().map(padOf)));
+      const pads = awakePads(awake, pairedPads());
       awake = pads.map((p) => p.id);
       return pads;
     }

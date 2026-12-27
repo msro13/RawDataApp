@@ -75,8 +75,8 @@ export default function SettingsScreen() {
           with the iPhone or iPad (25 Dec 2026, the user). */}
       {gamepadsHere && (
         <Card>
-          <Row first icon="sports-esports" title={pairedHere ? "Game controller" : "Joystick"}
-            detail={pairedHere ? "Fly with a PS4, PS5, Xbox or other controller paired by Bluetooth." : "Fly with a joystick, throttle or pedals plugged into this computer."}
+          <Row first icon="sports-esports" title={pairedHere ? "Game controller" : "Joystick or controller"}
+            detail={pairedHere ? "Fly with a PS4, PS5, Xbox or other controller paired by Bluetooth." : "Fly with a joystick, throttle, pedals or a game controller connected to this computer."}
             onPress={() => router.push("/joystick")} />
         </Card>
       )}
@@ -165,6 +165,12 @@ export default function SettingsScreen() {
           title="A320 cockpit"
           detail="A320 Part Cockpit by CloudHub. Its panels fitted with instruments, displays and controls for the 3D cockpit."
           onPress={() => void Linking.openURL("https://sketchfab.com/3d-models/a320-part-cockpit-a31a149df8f344ca9a688dbc07b9f4df")}
+        />
+        <Row
+          icon="sports-esports"
+          title="Game controller"
+          detail="ps5 controller by Fred Drabble. Its buttons made separate and marked, to move as you press them."
+          onPress={() => void Linking.openURL("https://sketchfab.com/3d-models/ps5-controller-f75caead1dc1474195eb32a7f4c71117")}
         />
         <Row icon="copyright" title="CC BY 4.0" onPress={() => void Linking.openURL("https://creativecommons.org/licenses/by/4.0/")} />
       </Card>

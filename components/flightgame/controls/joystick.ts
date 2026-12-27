@@ -306,7 +306,7 @@ export function joystickStep(m: JoyMemory, f: JoyFrame, now: JoyNow, d: Detents,
 
 // The two makes whose buttons carry names of their own.
 type Make = "playstation" | "xbox";
-const makeOf = (id: string): Make | null =>
+export const makeOf = (id: string): Make | null =>
   /dualshock|dualsense|playstation|\b054c\b/i.test(id) ? "playstation" : /xbox|xinput|\b045e\b/i.test(id) ? "xbox" : null;
 
 // The device's name: a PlayStation's as pilots say it, any other without the

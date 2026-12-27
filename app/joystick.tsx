@@ -3,11 +3,14 @@
 // Dec 2026, the user), a modal sheet from Settings and from the game's bar,
 // the game waiting under it: what each axis and button does, with its
 // reading live, each set by moving or pressing it (controls/gamepads.ts).
+// Over them, since 27 Dec 2026 (the user), whether one is paired and the
+// controller in 3D, each control labelled with what it does and moving as
+// the real one's does (controls/pad).
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 
-import { gamepadsHere, pairedHere, readPads, startPads } from "@/components/flightgame/controls/gamepads";
+import { gamepadsHere, pairedHere, pairedPads, readPads, startPads } from "@/components/flightgame/controls/gamepads";
 import {
   ACTIONS, assignAxis, assignButton, AXES, axisName, buttonName, learnAxis, learnButton, NO_SETUP, padName, readFrame, resolveSetup,
   type JoyAction, type JoyAxis, type Pad,
@@ -15,6 +18,7 @@ import {
 import { joystickStore } from "@/components/flightgame/controls/joystickStore";
 import { SPACING } from "@/components/flightgame/theme";
 import { lookStyles, useLook } from "@/components/ui/scheme";
+import PadView, { PairedLine } from "@/components/flightgame/controls/pad/PadView";
 import { Card, SectionLabel } from "@/components/tester/Cards";
 import Sheet from "@/components/tester/Sheet";
 import { TextLink } from "@/components/ui/Ink";
@@ -56,6 +60,7 @@ export default function JoystickScreen() {
   const router = useRouter();
   const own = joystickStore.use() ?? NO_SETUP;
   const [pads, setPads] = useState<Pad[]>(NO_PADS);
+  const [paired, setPaired] = useState<string[]>([]); // their names
   const [asking, setAsking] = useState<Asking | null>(null);
   // The devices as they were when it asked; one that wakes later, as it woke.
   const from = useRef<Pad[]>(NO_PADS);
@@ -65,6 +70,16 @@ export default function JoystickScreen() {
   };
 
   useEffect(() => startPads(), []);
+  useEffect(() => {
+    if (!gamepadsHere) return;
+    const look = () => {
+      const now = pairedPads().map((p) => padName(p.id));
+      setPaired((was) => (was.join() === now.join() ? was : now));
+    };
+    look();
+    const timer = setInterval(look, 400);
+    return () => clearInterval(timer);
+  }, []);
   useEffect(() => {
     if (!gamepadsHere) return;
     let frame = 0;
@@ -96,21 +111,26 @@ export default function JoystickScreen() {
   const close = () => (router.canGoBack() ? router.back() : router.replace("/home"));
 
   return (
-    <Sheet title={pairedHere ? "Game controller" : "Joystick"} modal onClose={close}>
-      <Text style={styles.lead} accessibilityLiveRegion="polite">
-        {!gamepadsHere
+    <Sheet title={pairedHere || pads.length === 0 || controller ? "Game controller" : "Joystick"} modal onClose={close}>
+      <PairedLine
+        paired={paired.length > 0}
+        title={paired.length > 0
+          ? `${paired.join(", ")} ${pairedHere ? "paired" : "connected"}`
+          : `No controller ${pairedHere ? "paired" : "connected"}`}
+        detail={!gamepadsHere
           ? "This works in a browser on a computer, at runway35.com."
-          : pads.length === 0
+          : paired.length === 0
             ? pairedHere
-              ? "Pair it in the Bluetooth settings, then press any button on it. On a PS4 controller, hold Share and the PS button until its light flashes to pair it."
-              : "Plug it in, then press any button on it. The browser shows it only after a press."
-            : `Connected: ${pads.map((p) => padName(p.id)).join(", ")}`}
-      </Text>
+              ? "Pair it in the Bluetooth settings. On a PS5 controller, hold Create and the PS button until its light flashes; on a PS4 controller, Share and the PS button."
+              : "Plug in a controller or a joystick, or pair it by Bluetooth, then press any button on it. The browser shows it only after a press."
+            : pads.length === 0 ? "Press any button on it to fly with it." : undefined}
+      />
+      {gamepadsHere && <PadView own={own} pads={pads} paired={paired.length > 0} />}
       {pads.length > 0 && (
         <>
           <Text style={styles.note}>
             {controller
-              ? "It is ready to fly as below. To change a control, choose Set and move or press the one you want. In flight, hold the thrust buttons to move the levers: they click into the detents as you let go."
+              ? "It is ready to fly as shown. To change a control, choose Set and move or press the one you want. In flight, hold the thrust buttons to move the levers: they click into the detents as you let go."
               : "Move each control and watch its bar. If one is wrong, choose Set and move it as asked. In flight, the thrust lever takes over once you move it."}
           </Text>
           <SectionLabel>Controls</SectionLabel>
@@ -185,7 +205,6 @@ function Bar({ value, fromLeft, ends }: { value: number | null; fromLeft: boolea
 }
 
 const useStyles = lookStyles(({ HOME, INK }) => StyleSheet.create({
-  lead: { color: HOME.text, fontSize: 17, lineHeight: 24 },
   note: { color: HOME.text2, fontSize: 15, lineHeight: 20 },
   row: { flexDirection: "row", alignItems: "center", gap: SPACING.lg, minHeight: 72, paddingHorizontal: SPACING.lg, paddingVertical: SPACING.md },
   separator: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: HOME.edge },
