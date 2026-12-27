@@ -103,6 +103,7 @@ import {
 import { lerpLive, unwrapDeg, type PfdLive } from "@/components/flightgame/pfd/live";
 import Isis from "@/components/flightgame/pfd/Isis";
 import { phoneLandscape } from "@/components/flightgame/phoneLandscape";
+import { phonePortrait, PORTRAIT } from "@/components/flightgame/phonePortrait";
 import { padLandscape } from "@/components/flightgame/padLandscape";
 import PFD, { PFD_BEZEL, PFD_FACE, PFD_SILL, pfdFrame, type PFDData } from "@/components/flightgame/pfd/PFD";
 import { useGameLoop } from "@/components/flightgame/useGameLoop";
@@ -313,34 +314,26 @@ function hudOf(
   };
 }
 
-// Portrait: the PFD's share of the screen height.
-const PFD_SHARE = 0.59;
-// Phone portrait (the Figma redesign): the PFD gives the ECAM strip the
-// bottom of its share, so the pedestal is all controls, in three columns
+// Phone portrait: the heights are phonePortrait.ts's (PORTRAIT). The
+// pedestal is all controls, in three columns
 // (decided 13 Dec 2026, the user, from a sketch on a screenshot; the stick
 // was over the three levers in a row from 16 Nov 2026): the thrust
 // quadrant full height on the left; in the middle the levers, the
 // speedbrake and the flaps side by side at one size (25 Dec 2026, the
 // user; the flaps over the gear on the right until then, the gear lever now
 // beside the PFD under AUTO BRK); the stick's panel full height on the right (PHONE_STICK_W, the
-// stick's full travel at least). The ECAM strip lies at the foot of the screen,
-// under the controls, and the cockpit is shorter by PHONE_VIEW_GAIN of the
-// height, which the windshield takes (decided 18 Nov 2026, the user, from
-// a screenshot).
-const PHONE_PFD_SHARE = 0.515;
-const PHONE_VIEW_GAIN = 0.05;
+// stick's full travel at least).
 const PHONE_THRUST_W = 0.28; // of the width (0.31 until 13 Dec 2026)
 const PHONE_THRUST_H = 0.92; // of the pedestal height, stretched to it
 const PHONE_STICK_W = 0.42; // the stick's column, of the width
 // The refined cockpit (decided 14 Dec 2026, the user, from a picture; COCKPIT
 // in theme.ts): in a phone's portrait the coaming round the FCU rises
 // COAMING_RISE over the panel's top with rounded corners, the displays sit
-// PANEL_GAP lower so the PFD's bezel shows whole under it, and each of the
+// PORTRAIT.panelGap lower so the PFD's bezel shows whole under it, and each of the
 // pedestal's columns is a rounded module (controls/Module.tsx), its
 // contents MODULE_PAD inside it.
 const COAMING_RISE = 6;
 const COAMING_RADIUS = 34;
-const PANEL_GAP = 10;
 const MODULE_PAD = 4;
 const MODULE_GAP = 3; // round each module, so 6 between two
 // The speedbrake's share of the levers' column on an iPad: its words are short, the
@@ -353,16 +346,18 @@ const LEVER_GAP = 4; // between the flaps and the gear
 // the gear and flaps beside the stick). A phone's landscape is its own
 // since 14 Dec 2026 (phoneLandscape.ts: the displays first).
 // The rudder slider (controls/RudderSlider.tsx; 7 Dec 2026, the user): in
-// portrait over the ECAM strip, in landscape at the foot of the thrust
-// levers' side (phoneLandscape.ts, padLandscape.ts); its height, pt.
+// an iPad's portrait over the ECAM strip, in landscape at the foot of the
+// thrust levers' side (phoneLandscape.ts, padLandscape.ts); its height, pt.
+// In a phone's portrait it is in a module of its own under the display,
+// over the levers (phonePortrait.ts; 27 Dec 2026, the user), RUDDER_PAD
+// inside it either side.
 const RUDDER_H = 38;
 const RUDDER_MAX_W = 420;
-// A phone's portrait (21 Dec 2026, the user, on a picture of it): the rudder
-// in the left half of its row, its knob bigger, so the row a little taller.
-const PORTRAIT_RUDDER_H = 50;
+const RUDDER_PAD = 6;
 // With a LOSS OF BRAKING's panel the BRAKES pad takes this share of the
-// rudder's row, on its left.
+// rudder's row, on its left; more of a phone's shorter one.
 const TOE_SHARE = 0.4;
+const TOE_SHARE_PHONE = 0.46;
 const PEDALS_GAP = 12;
 // A phone's landscape: the gear lever's share of its column at most, where
 // the gear and the flaps cannot both have their own height.
@@ -395,11 +390,8 @@ const PAD = 4;
 const LOOK_KNOB_GAP = 8; // the rudder knob over the levers, in landscape
 const BEZEL = 5; // margin round the ECAM strip
 // A phone's portrait: the ECAM strip's columns either side of the PFD
-// (EcamColumn): their width at least, the room they take from the PFD's
-// side margin besides it (the bezel's), their gap from the screen's edge
-// and the PFD's, and from the row's foot.
-const PANEL_SIDE_W = 62;
-const PANEL_SIDE_INSET = 2;
+// (EcamColumn; their width, phonePortrait.ts): their gap from the screen's
+// edge and the PFD's, and from the row's foot.
 const PANEL_SIDE_PAD = 6;
 const PANEL_SIDE_FOOT = 2;
 const PANEL_SIDE_GAP = 6; // AUTO BRK to the landing gear lever's module
@@ -434,12 +426,12 @@ const SLIDE_MS = 220;
 // to the glareshield's edge over the displays (PFD_SILL, outside/sill.ts).
 // It is one canvas lying over the top of the displays' row, clear below
 // that edge, so the PFD and the ND both slide under it. The instruments and
-// the controls sit lower by the home indicator's inset, less HOME_RESERVE.
+// the controls sit lower by the home indicator's inset, less HOME_RESERVE
+// (a phone's: PORTRAIT.reserve).
 // In landscape the view runs across the whole top of the screen.
-const WINDSHIELD_SHARE = 0.2;
-// The strip the home indicator lies in stays clear of the controls (on a
-// phone the black under the ECAM strip, on an iPad pedestal plate): a thumb
-// landing there would start the system's swipe home.
+// The strip the home indicator lies in stays clear of the controls (the
+// pedestal's plate): a thumb landing there would start the system's swipe
+// home.
 const HOME_RESERVE = 14;
 // The ND's first line of text starts this far (its design units) inside
 // its left and right edges: kept below the glareshield's fall.
@@ -460,11 +452,10 @@ const NOTICE_GAP = 6; // under the bar
 // The FCU on the glareshield (fcu/glareshield.ts; decided 21 Nov 2026, the
 // user, from three sketches: "A, Airbus glareshield"), never over the
 // windshield. Portrait: whole, on a strip under the windshield's edge, the
-// displays lower by the strip and the pedestal shorter by it; it keeps
-// GS_SIDE clear of the screen's sides. Landscape: its halves either side of
+// displays lower by the strip and the pedestal shorter by it; a phone's
+// keeps PORTRAIT.gsSide clear of the screen's sides. Landscape: its halves either side of
 // the PFD, GS_GAP from it and the screen's sides, on the strip across the
 // top of the side plates, the controls lower by it.
-const GS_SIDE = 12;
 const GS_GAP = 8;
 // Reset and close end the approach. In flight each asks first (decided 14
 // Nov 2026, from the design critique: the two sit side by side and a slip
@@ -1116,7 +1107,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   // iPad's, to check it and take its picture (the web only).
   const tablet = (Platform.OS === "ios" || (Platform.OS === "web" && ipad === "1")) && Math.min(W, safeH) >= TABLET_MIN;
   const wideL = isLandscape && !tablet; // phone landscape: phoneLandscape.ts
-  const phone = !isLandscape && !tablet; // phone portrait: PHONE_PFD_SHARE
+  const phone = !isLandscape && !tablet; // phone portrait: phonePortrait.ts
   // Tilt in landscape, on a phone or an iPad, unless the stick was chosen
   // (the choice kept for the next flight: landscapeControl.ts); until
   // readings come (a computer's browser has none), the stick.
@@ -1820,7 +1811,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
     setLayout({ w: width, h: height });
   };
 
-  // The layouts. Portrait (a phone: PHONE_PFD_SHARE): the windshield from
+  // The layouts. Portrait (a phone: phonePortrait.ts): the windshield from
   // the top of the screen down to the glareshield's edge over the displays,
   // the pedestal under them (the thrust quadrant on the left, the stick's
   // panel over the speedbrake, flaps and gear levers on the right), the
@@ -1831,7 +1822,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   // consoles either side). An iPad shows the PFD and the ND side by side in
   // both (PAD_*); a phone one at a time in portrait, a swipe apart.
   // Portrait keeps clear of the safe area's sides only and runs to the top
-  // and bottom edges of the screen (WINDSHIELD_SHARE): `top` and `bottom`
+  // and bottom edges of the screen: `top` and `bottom`
   // are the insets it runs into. Landscape runs to every edge.
   const top = isLandscape ? 0 : insets.top;
   const bottom = isLandscape ? 0 : insets.bottom;
@@ -1840,40 +1831,32 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   // the safe area's less the bar.
   const H = safeH - barH;
   const pair = tablet || isLandscape; // the PFD and the ND side by side
-  // (A phone's portrait ends on the rudder since the ECAM strip went
-  // beside the PFD, 21 Dec 2026: it keeps out of the home indicator's
-  // inset, whose sideways swipe changes apps.)
-  const reserve = !isLandscape && !tablet ? bottom : Math.min(bottom, HOME_RESERVE);
+  const reserve = Math.min(bottom, HOME_RESERVE);
 
-  // Phone portrait: the windshield's extra height, and the height left for
-  // the cockpit, which the shares below are of; the PFD's share before the
-  // windshield takes its part of it.
-  const gain = phone ? Math.round(H * PHONE_VIEW_GAIN) : 0;
-  const cockpitH = H - gain;
-  const baseH = Math.round(cockpitH * PHONE_PFD_SHARE);
-  const winPart = Math.round(baseH * WINDSHIELD_SHARE);
+  // A phone's portrait (phonePortrait.ts): the windshield, the FCU, the
+  // display between the ECAM strip's columns with the rudder under it, and
+  // the pedestal.
+  const pp = useMemo(
+    () => (phone ? phonePortrait({ width: W, height: layout.h, top, bottom, barH, keepBottom: Platform.OS === "android" }) : null),
+    [phone, W, layout.h, top, bottom, barH]
+  );
   // iPad portrait: the strip, the view, and the displays, squares of half
   // the width (smaller in a short window).
-  const pStripH = Math.round(clamp(H * PAD_STRIP_SHARE, 64, 84));
+  const pStripH = Math.round(clamp(H * PAD_STRIP_SHARE, 64, 84)); // the ECAM strip's
   const pWin = Math.round(H * PAD_VIEW_SHARE);
-  const winH = phone ? winPart + gain : pWin;
-  const bandH = phone ? Math.round(cockpitH * PFD_SHARE) - baseH : pStripH; // the ECAM strip's
   // The FCU's scale (points a design unit) and its strip's height. In a
   // phone's portrait the coaming runs the whole width (see `see`), the
   // panel as wide; on an iPad's, the glareshield's edge runs level nearly
   // across the pair.
-  const gsCap = tablet ? GS_CAP.tablet : GS_CAP.phone;
   const gsPadH = STRIP_PAD.top + STRIP_PAD.bottom;
-  const pGsW = phone ? W - 2 * GS_SIDE : W * 0.62;
-  const pGsS = isLandscape ? 0 : gsScale("all", pGsW, H * GS_MAX_SHARE.portrait - gsPadH, gsCap);
-  const pGsH = stripHeight(pGsS);
+  const pGsS = isLandscape ? 0 : (pp?.gsS ?? gsScale("all", W * 0.62, H * GS_MAX_SHARE.portrait - gsPadH, GS_CAP.tablet));
+  const pGsH = pp?.gsH ?? stripHeight(pGsS);
   const pD = Math.max(0, Math.floor(Math.min(W / 2, H - pWin - pStripH - pGsH - H * PAD_PED_MIN)));
-  const panelGap = phone ? PANEL_GAP : 0; // under the coaming, over the displays
-  const rudderH = phone ? PORTRAIT_RUDDER_H : RUDDER_H;
-  const pedH = (phone ? cockpitH - baseH - bandH - pGsH - panelGap : H - pWin - pD - pStripH - pGsH) - rudderH;
+  const panelGap = pp ? PORTRAIT.panelGap : 0; // under the coaming, over the displays
+  const pedH = pp?.pedH ?? H - pWin - pD - pStripH - pGsH - RUDDER_H;
   // The view above the displays' row, which sits lower by the home
   // indicator's inset less its reserve.
-  const viewH = top + barH + winH + bottom - reserve;
+  const viewH = pp?.viewH ?? top + barH + pWin + bottom - reserve;
 
   // A phone's landscape (phoneLandscape.ts, decided 14 Dec 2026): the
   // displays first, as large as the screen lets them be, the FCU's band
@@ -1915,14 +1898,11 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   // The displays, each pfdW × pfdH (a phone's PFD laid out taller, pfdLayoutH),
   // in a row rowW wide.
   // A phone's portrait (21 Dec 2026, the user): the ECAM strip's
-  // instruments in a column either side of the PFD (EcamColumn), the PFD
-  // down to the pedestal in the strip's place; each column as wide as the
-  // room the PFD leaves, PANEL_SIDE_W at least (the PFD a little narrower
-  // where it leaves less).
-  const phoneBoxH = baseH - winPart + bandH;
-  const sideW = phone ? Math.max(PANEL_SIDE_W, Math.floor((W - phoneBoxH) / 2) + PANEL_SIDE_INSET) : 0;
-  const pfdW = isLandscape ? lS : phone ? W - 2 * sideW : pD;
-  const pfdH = isLandscape ? lPfdH : phone ? phoneBoxH : pD;
+  // instruments in a column either side of the PFD (EcamColumn), each as
+  // wide as the room the PFD leaves.
+  const sideW = pp?.sideW ?? 0;
+  const pfdW = isLandscape ? lS : (pp?.displayW ?? pD);
+  const pfdH = isLandscape ? lPfdH : (pp?.displayH ?? pD);
   const rowW = (pair ? 2 : 1) * pfdW;
   const pfdLayoutH = phone ? pfdH : wideL ? lS : undefined;
   const frame = pfdFrame(pfdW, pfdH, pfdLayoutH);
@@ -2163,22 +2143,23 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   // The rudder row: the rudder slider; with a LOSS OF BRAKING's panel, the
   // BRAKES pad on its left (the toe brakes, ToeBrakes.tsx).
   const brakesShown = brakeReadings !== null;
+  const toeShare = phone ? TOE_SHARE_PHONE : TOE_SHARE;
   const pedals = (w: number, h: number = RUDDER_H, half = !a350) =>
     brakesShown ? (
       <View style={[styles.row, { width: w, gap: PEDALS_GAP }]}>
-        <ToeBrakes width={Math.round((w - PEDALS_GAP) * TOE_SHARE)} height={h} onChange={onPedals} />
-        <RudderSlider width={w - PEDALS_GAP - Math.round((w - PEDALS_GAP) * TOE_SHARE)} height={h} onChange={onRudderChange} joystick={joystick.rudder} />
+        <ToeBrakes width={Math.round((w - PEDALS_GAP) * toeShare)} height={h} onChange={onPedals} />
+        <RudderSlider width={w - PEDALS_GAP - Math.round((w - PEDALS_GAP) * toeShare)} height={h} onChange={onRudderChange} joystick={joystick.rudder} beside={phone} />
       </View>
     ) : (
       <View style={{ width: w }}>
-        <RudderSlider width={half ? Math.floor(w / 2) : w} height={h} onChange={onRudderChange} joystick={joystick.rudder} tactile={!a350} />
+        <RudderSlider width={half ? Math.floor(w / 2) : w} height={h} onChange={onRudderChange} joystick={joystick.rudder} tactile={!a350} beside={phone} />
       </View>
     );
 
-  // Portrait: the controls under the displays, the ECAM strip under them at
-  // the foot of the screen; its black runs on down the home indicator's
-  // reserve, so the strip, which takes no touches, lies between the
-  // controls and the system's swipe home.
+  // Portrait: the controls under the displays; on an iPad the rudder under
+  // them and the ECAM strip at the foot of the screen, its black down the
+  // home indicator's reserve, so the strip, which takes no touches, lies
+  // between the controls and the system's swipe home.
   const thrW = Math.round(W * PHONE_THRUST_W);
   // The stick's column on the right, the levers' in the middle (between
   // the thrust quadrant and the stick): the speedbrake full height on its
@@ -2286,17 +2267,15 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
         </Module>
         <View pointerEvents="none" style={[styles.shade, SHADE]} />
       </View>
-      {/* The rudder in the row's left half on a phone (with a LOSS OF
-          BRAKING's BRAKES pad, the whole row). */}
-      <View style={[styles.plateRow, styles.rudderRow, phone && !brakesShown && styles.rudderLeft, { height: rudderH }]}>
-        {pedals(phone && !brakesShown ? Math.round(W / 2) - GS_SIDE : Math.min(W - 2 * GS_SIDE, RUDDER_MAX_W), rudderH, !phone && !a350)}
-      </View>
       {phone ? (
         <View style={[styles.foot, styles.plateRow]} />
       ) : (
-        <View style={[styles.band, styles.foot, see && styles.plateRow]}>
-          <EcamStrip width={W - 2 * BEZEL} height={bandH - 2 * BEZEL} data={hud.panel} gearLights onAutobrake={onAutobrake} />
-        </View>
+        <>
+          <View style={[styles.plateRow, styles.rudderRow, { height: RUDDER_H }]}>{pedals(Math.min(W - 2 * PORTRAIT.gsSide, RUDDER_MAX_W))}</View>
+          <View style={[styles.band, styles.foot]}>
+            <EcamStrip width={W - 2 * BEZEL} height={pStripH - 2 * BEZEL} data={hud.panel} gearLights onAutobrake={onAutobrake} />
+          </View>
+        </>
       )}
     </>
   );
@@ -2322,7 +2301,9 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   // Slimmer on a phone in landscape, where the ND is short (7 Dec 2026).
   // On an iPad in landscape the knobs are left of the displays and the ND
   // as large as the PFD (14 Dec 2026, the user).
-  const efisH = pad ? 0 : Math.round(clamp(pfdH * 0.2, wideL ? 50 : 70, 92));
+  // A little slimmer in a phone's portrait too, whose rudder is under it (27
+  // Dec 2026).
+  const efisH = pad ? 0 : Math.round(clamp(pfdH * 0.2, wideL ? 50 : phone ? 62 : 70, 92));
   // The lower it starts, the smaller and narrower it is, and the less the
   // edge's fall over its narrower top lines: a few rounds settle it, either
   // side of where it settles; the lower of the last two is kept.
@@ -2372,7 +2353,8 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   // landing gear lever in its own module under the AUTO BRK pushbuttons.
   const sideTop = Math.max(0, Math.round(PFD_FACE.top * frame.k) - PFD_BEZEL.width - 1);
   const colW = sideW - PANEL_SIDE_PAD;
-  const colH = pfdH - sideTop - PANEL_SIDE_FOOT;
+  const rowH = pp?.rowH ?? pfdH;
+  const colH = rowH - sideTop - PANEL_SIDE_FOOT;
   const brkH = Math.ceil(autobrakeColumnHeight(colW));
   const gearModH = colH - brkH - PANEL_SIDE_GAP;
   const gearW = colW - 2 * GEAR_MODULE_PAD - 2;
@@ -2406,6 +2388,17 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
         </Animated.View>
       </View>
     </GestureDetector>
+  );
+
+  // A phone's portrait: the rudder in its module under the display, out of
+  // the swipe between the PFD and the ND (with a LOSS OF BRAKING's panel,
+  // the BRAKES pad beside it).
+  const rudderModW = pfdW - 2 * MODULE_GAP;
+  const rudderModH = pp ? pp.rudderH - 2 * MODULE_GAP : 0;
+  const rudderModule = pp && (
+    <Module width={rudderModW} height={rudderModH} style={[styles.moduleAt, styles.rudderModule]}>
+      {pedals(rudderModW - 2 * RUDDER_PAD, rudderModH - 2, false)}
+    </Module>
   );
 
   // The windshield from the top of the screen, lying over the top of the
@@ -2470,9 +2463,12 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
     <View style={styles.column}>
       {see && view}
       <View style={{ height: viewH + pGsH + panelGap }} />
-      <View style={[styles.rowCentre, see && styles.instrumentPanel, see && PANEL_SHADE, { height: pfdH }]}>
+      <View style={[styles.rowCentre, see && styles.instrumentPanel, see && PANEL_SHADE, { height: rowH }]}>
         {sideW > 0 && ecamSide("left")}
-        {displays}
+        <View>
+          {displays}
+          {rudderModule}
+        </View>
         {sideW > 0 && ecamSide("right")}
       </View>
       {pedestal}
@@ -3085,12 +3081,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  rudderLeft: {
-    alignItems: "flex-start",
-    paddingLeft: GS_SIDE,
+  rudderModule: {
+    alignItems: "center",
+    justifyContent: "center",
   },
   foot: {
-    flex: 1, // the ECAM strip, then black down the home indicator's reserve
+    flex: 1, // down the home indicator's reserve
   },
   ecamSide: {
     height: "100%",
