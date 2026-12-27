@@ -1,7 +1,8 @@
 // The game's A350 against its A320 (27 Dec 2026, the user: "slightly slower
 // to manoeuvre and as it is heavier and has more inertia, the flare should
-// be initiated about 15 feet earlier"): slower to roll and to pitch, and
-// landed by the same pull begun 15 ft higher.
+// be initiated about 15 feet earlier"; then, from an iPhone, "very slow and
+// heavy … only 20% heavier"): a fifth slower to roll and to pitch, no more,
+// and landed softly from 15 ft higher.
 //
 // Run with: npm run test:sim
 //
@@ -24,22 +25,31 @@ import { at, deg, DT, fly, pitchDeg } from "./sim";
 
 const approach = (p: AircraftProfile) => trimState(p, { altFt: 1500, casKt: 136, gammaDeg: -3, conf: "FULL", gearDown: true }).state;
 
-// The Challenge flown with one steady pull from a height: reached in 0.6 s
-// and held, the levers to idle at RETARD. Its touchdown, 2 s of load factor.
-function landed(p: AircraftProfile, flareFt: number, pull = 0.3) {
+// The Challenge flown with a pull that grows as a pilot's does, from one
+// stick at the flare's height to another at 10 ft, the levers to idle at
+// RETARD. Its touchdown, 2 s of load factor, and how far the nose had risen
+// 1 s into the flare.
+function landed(p: AircraftProfile, flareFt: number, from = 0.15, to = 0.35) {
   const { af, ctx } = landingGameAutoflight();
   const setup = { p, wind: CALM, ctx, vappKt: ctx.perf.vappKt };
   let w: GameWorld = { s: landingGameStart(p), af: { af }, weather: windInit(1), record: RECORD_INIT, failure: null };
   let stickY = 0;
+  let low = Infinity; // the lowest it has been, ft: the pull never eases
+  let began: { t: number; pitch: number } | null = null;
+  let noseUp = 0;
   for (let t = 0; t < 60 && !(w.record.tdT !== null && w.record.t - w.record.tdT > 2); t += DT) {
     const ra = radioHeightOr(p, w.s, groundElevAt(GAME_ILS, w.s.x, w.s.y));
-    const want = !w.s.onGround && ra < flareFt ? pull : 0;
+    low = Math.min(low, ra);
+    if (low < flareFt) began ??= { t, pitch: pitchDeg(w.s) };
+    if (began && t - began.t <= 1) noseUp = pitchDeg(w.s) - began.pitch;
+    const grown = Math.min(1, (flareFt - low) / (flareFt - 10));
+    const want = began && !w.s.onGround ? from + (to - from) * grown : 0;
     stickY += Math.max(-DT / 0.6, Math.min(DT / 0.6, want - stickY));
     const thrust = ra < 20 || w.s.onGround ? 0 : p.leverCl;
     w = gameTick(w, { stickX: 0, stickY, thrust, flapsLever: 4, gearDown: true, speedbrakeLever: 0, spoilersArmed: true }, [], [], setup, DT).world;
   }
   assert.ok(w.record.touchdown, `from ${flareFt} ft it never landed`);
-  return { g: w.record.peakG, sinkFpm: w.record.touchdown.sinkFpm, distM: w.record.touchdown.distM };
+  return { g: w.record.peakG, sinkFpm: w.record.touchdown.sinkFpm, distM: w.record.touchdown.distM, noseUp };
 }
 
 describe("the game's A350 against its A320", () => {
@@ -53,15 +63,15 @@ describe("the game's A350 against its A320", () => {
     assert.deepEqual(characteristicSpeeds(A350, approach(A350)), characteristicSpeeds(A320, approach(A320)));
   });
 
-  it("rolls more slowly: a second of full stick banks it well short of the A320, and it rolls on longer", () => {
+  it("rolls more slowly: a second of full stick banks it about a fifth short of the A320, and it rolls on longer", () => {
     const bank = (p: AircraftProfile) => {
       const trace = fly(p, approach(p), (t) => ({ stickX: t < 1 ? 1 : 0, stickY: 0, thrust: 0.4 }), 4);
       return { at1: deg(at(trace, 1).s.phi), after: deg(at(trace, 4).s.phi) - deg(at(trace, 1).s.phi), rate: deg(at(trace, 1).s.rollRate) };
     };
     const a = bank(A320);
     const b = bank(A350);
-    assert.ok(b.at1 < 0.75 * a.at1 && b.at1 > 0.4 * a.at1, `${b.at1.toFixed(1)}° against ${a.at1.toFixed(1)}°`);
-    assert.ok(b.after / b.rate > 1.3 * (a.after / a.rate), "longer to stop, for its rate");
+    assert.ok(b.at1 < 0.9 * a.at1 && b.at1 > 0.7 * a.at1, `${b.at1.toFixed(1)}° against ${a.at1.toFixed(1)}°`);
+    assert.ok(b.after / b.rate > 1.1 * (a.after / a.rate), "longer to stop, for its rate");
   });
 
   it("pitches more slowly, to the same attitude in the end", () => {
@@ -71,7 +81,7 @@ describe("the game's A350 against its A320", () => {
     };
     const a = pull(A320);
     const b = pull(A350);
-    assert.ok(b.early < 0.85 * a.early && b.early > 0.4 * a.early, `${b.early.toFixed(2)}° against ${a.early.toFixed(2)}° after half a second`);
+    assert.ok(b.early < 0.95 * a.early && b.early > 0.75 * a.early, `${b.early.toFixed(2)}° against ${a.early.toFixed(2)}° after half a second`);
     assert.ok(Math.abs(b.end - a.end) < 0.35 * a.end, `${b.end.toFixed(1)}° against ${a.end.toFixed(1)}°`);
   });
 
@@ -87,19 +97,23 @@ describe("the game's A350 against its A320", () => {
     assert.equal(flareFtOf("A350"), 45);
   });
 
-  it("the pull that lands the A320 from a height lands it as softly from 15 ft higher", () => {
-    for (const ft of [20, 25, 30, 35]) {
-      const a = landed(A320, ft);
-      const b = landed(A350, ft + 15);
-      assert.ok(Math.abs(a.g - b.g) < 0.15, `${ft} ft ${a.g.toFixed(2)} g, ${ft + 15} ft ${b.g.toFixed(2)} g`);
+  it("the pull that lands the A320 from 30 ft lands it as softly from 45 ft, in the touchdown zone", () => {
+    for (const [from, to] of [[0.15, 0.35], [0.2, 0.35]]) {
+      const a = landed(A320, 30, from, to);
+      const b = landed(A350, 45, from, to);
+      assert.ok(b.g < 1.25 && b.g < a.g + 0.1, `${from} to ${to}: ${b.g.toFixed(2)} g, the A320 ${a.g.toFixed(2)} g`);
+      assert.ok(b.distM > 300 && b.distM < 500, `${b.distM.toFixed(0)} m`);
     }
   });
 
-  it("flared as late as the A320 it lands hard; from 45 ft softly, in the touchdown zone", () => {
+  it("flared as late as the A320 it lands hard", () => {
     const late = landed(A350, 30);
-    const right = landed(A350, 45, 0.35);
     assert.ok(late.g > 1.6, `${late.g.toFixed(2)} g from 30 ft`);
-    assert.ok(right.g < 1.3, `${right.g.toFixed(2)} g from 45 ft`);
-    assert.ok(right.distM > 250 && right.distM < 450, `${right.distM.toFixed(0)} m`);
+  });
+
+  it("the nose answers the flare's pull at most a third more slowly", () => {
+    const a = landed(A320, 45, 0.3, 0.3).noseUp;
+    const b = landed(A350, 45, 0.3, 0.3).noseUp;
+    assert.ok(b > 0.67 * a && b < 0.9 * a, `${b.toFixed(2)}° against ${a.toFixed(2)}° after a second`);
   });
 });
