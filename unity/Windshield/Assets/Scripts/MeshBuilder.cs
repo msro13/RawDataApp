@@ -314,6 +314,28 @@ public class MeshBuilder
         t.Add(i); t.Add(i + 1); t.Add(i + 2);
     }
 
+    // For Lamp.shader: a mesh of boxes, each corner's normal its place from
+    // its box's foot (the ground, or the centre of one on a stand).
+    public static void Lamps(Mesh boxes)
+    {
+        const int Corners = 24; // Box's six faces
+        var at = boxes.vertices;
+        var from = new Vector3[at.Length];
+        for (int i = 0; i + Corners <= at.Length; i += Corners)
+        {
+            Vector3 min = at[i], max = at[i];
+            for (int k = 1; k < Corners; k++)
+            {
+                min = Vector3.Min(min, at[i + k]);
+                max = Vector3.Max(max, at[i + k]);
+            }
+            var foot = (min + max) / 2f;
+            if (foot.y < 0.6f) foot.y = 0f;
+            for (int k = 0; k < Corners; k++) from[i + k] = at[i + k] - foot;
+        }
+        boxes.normals = from;
+    }
+
     public Mesh Build()
     {
         var m = new Mesh();

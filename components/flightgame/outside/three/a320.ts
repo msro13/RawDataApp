@@ -26,13 +26,21 @@ function hinged(part: PackedMesh, material: MeshLambertMaterial, a: Vector3, b: 
   return { hinge, panel };
 }
 
-const PAINTS = {
+// The moving surfaces' leading corners on the right wing; the left's mirror them.
+export const HINGES = {
+  flapI: [[1.93, -0.03, 1.42], [6.38, 0.66, 1.55]],
+  flapO: [[6.38, 0.66, 1.55], [13.17, 1.32, 3.92]],
+  spoilerI: [[4.47, 0.49, 1.29], [6.18, 0.73, 1.29]],
+  spoilerO: [[6.66, 0.82, 1.51], [13.04, 1.39, 3.67]],
+};
+
+export const A320_PAINTS = {
   lufthansa: maps,
   vueling: { ...maps, body: vueling.BODY, engine: vueling.ENGINE },
 };
 
-export async function createA320(livery: keyof typeof PAINTS = "lufthansa") {
-  const maps = PAINTS[livery];
+export async function createA320(livery: keyof typeof A320_PAINTS = "lufthansa") {
+  const maps = A320_PAINTS[livery];
   const loader = new TextureLoader();
   const paint = async (url: string) => {
     const map = await loader.loadAsync(url);
@@ -66,11 +74,11 @@ export async function createA320(livery: keyof typeof PAINTS = "lufthansa") {
   const slats: Mesh[] = [];
   for (const side of [-1, 1]) {
     const left = side < 0;
-    const point = (x: number, y: number, z: number) => new Vector3(side * x, y, z);
-    const inner = hinged(left ? parts.flapLI : parts.flapRI, skin, point(1.93, -0.03, 1.42), point(6.38, 0.66, 1.55));
-    const outer = hinged(left ? parts.flapLO : parts.flapRO, skin, point(6.38, 0.66, 1.55), point(13.17, 1.32, 3.92));
-    const inboard = hinged(left ? parts.spoilerLI : parts.spoilerRI, skin, point(4.47, 0.49, 1.29), point(6.18, 0.73, 1.29));
-    const outboard = hinged(left ? parts.spoilerLO : parts.spoilerRO, skin, point(6.66, 0.82, 1.51), point(13.04, 1.39, 3.67));
+    const line = (ends: number[][]) => ends.map(([x, y, z]) => new Vector3(side * x, y, z)) as [Vector3, Vector3];
+    const inner = hinged(left ? parts.flapLI : parts.flapRI, skin, ...line(HINGES.flapI));
+    const outer = hinged(left ? parts.flapLO : parts.flapRO, skin, ...line(HINGES.flapO));
+    const inboard = hinged(left ? parts.spoilerLI : parts.spoilerRI, skin, ...line(HINGES.spoilerI));
+    const outboard = hinged(left ? parts.spoilerLO : parts.spoilerRO, skin, ...line(HINGES.spoilerO));
     object.add(inner.hinge, outer.hinge, inboard.hinge, outboard.hinge);
     flaps.push(inner.panel, outer.panel);
     spoilers.push(inboard.panel, outboard.panel);

@@ -24,7 +24,9 @@
 //   OnView    "w,h,nose,bottom"   the view and visible pane in points
 //   OnPose    "x,y,z,hdg,pitch,bank,seconds,iasKt[,x,z,yaw per taxiing jet]"
 //   OnWeather "visM,cloudBaseFt[,lighting and rain]"  outside/unity/conditions.ts
-// and gets JSON: {"event":"ready"} once started.
+// and gets JSON: {"event":"ready","replay":1} once started, the 1 saying that
+// it draws the landing's replay too (Replay.cs, on the same GameObject, with
+// messages of its own).
 using System.Globalization;
 using System.Collections.Generic;
 using UnityEngine;
@@ -82,6 +84,7 @@ public class Windshield : MonoBehaviour
     GameObject rainGlass;
     UniversalAdditionalCameraData cameraData;
     Material clearSky;
+    Replay replay;
     // The Three.js view's colours (theme.ts: skyHorizon, fog, overcast).
     static readonly Color SkyHorizon = new Color32(0xb7, 0xca, 0xdb, 0xff);
     static readonly Color FogGrey = new Color32(0xb3, 0xb9, 0xbf, 0xff);
@@ -108,7 +111,7 @@ public class Windshield : MonoBehaviour
     {
         Setup();
         SceneManager.LoadSceneAsync("Nature", LoadSceneMode.Additive);
-        RNBridge.Send("{\"event\":\"ready\"}");
+        RNBridge.Send("{\"event\":\"ready\",\"replay\":1}");
     }
 
     // Everything but the nature scene; also run in the editor by
@@ -117,6 +120,8 @@ public class Windshield : MonoBehaviour
     {
         if (runway != null) return;
         cam = Camera.main;
+        replay = gameObject.AddComponent<Replay>();
+        replay.Attach(this);
         cam.nearClipPlane = NearM;
         cam.farClipPlane = FarM;
         // HDR, so the lights can be brighter than white and glow (bloom).
@@ -171,22 +176,27 @@ public class Windshield : MonoBehaviour
         heading = v[3];
         simSeconds = v.Length > 6 ? v[6] : 0;
         speedKt = v.Length > 7 ? v[7] : 140;
-        if (traffic != null)
-        {
-            for (int i = 0; i < traffic.Length; i++)
-            {
-                int k = 8 + 3 * i;
-                var jet = traffic[i];
-                bool shown = v.Length >= k + 3;
-                if (shown) jet.SetLocalPositionAndRotation(new Vector3(v[k], 0f, v[k + 1]), Quaternion.Euler(0f, v[k + 2], 0f));
-                if (jet.gameObject.activeSelf != shown) jet.gameObject.SetActive(shown);
-            }
-        }
+        MoveTraffic(v, 8, (v.Length - 8) / 3);
         // Heading, pitch and bank in turn (Unity's Euler: yaw about y, then
         // pitch about x, then bank about z), then the look down. Unity's
         // axes are left-handed: pitch up and bank right are negative.
         attitude = Quaternion.Euler(-v[4], v[3], -v[5]) * Quaternion.Euler(LookDownDeg, 0f, 0f);
     }
+
+    // The taxiing jets, three numbers each from v[k]: x, z and heading.
+    public void MoveTraffic(float[] v, int k, int count)
+    {
+        for (int i = 0; traffic != null && i < traffic.Length; i++, k += 3)
+        {
+            var jet = traffic[i];
+            bool shown = i < count;
+            if (shown) jet.SetLocalPositionAndRotation(new Vector3(v[k], 0f, v[k + 1]), Quaternion.Euler(0f, v[k + 2], 0f));
+            if (jet.gameObject.activeSelf != shown) jet.gameObject.SetActive(shown);
+        }
+    }
+
+    // A replay has started or ended: no rain on the glass outside.
+    public void ReplayChanged() => ApplyWeather();
 
     public void OnWeather(string csv)
     {
@@ -218,8 +228,16 @@ public class Windshield : MonoBehaviour
 
     public void Refresh()
     {
-        cam.transform.SetPositionAndRotation(eye, attitude);
-        cam.projectionMatrix = Projection();
+        if (replay.On)
+        {
+            replay.Place(cam);
+            eye = replay.Eye;
+        }
+        else
+        {
+            cam.transform.SetPositionAndRotation(eye, attitude);
+            cam.projectionMatrix = Projection();
+        }
         UpdatePapi();
         UpdateStrobe();
         UpdateCloud();
@@ -315,8 +333,9 @@ public class Windshield : MonoBehaviour
         RenderSettings.fogMode = FogMode.Exponential;
         if (rainGlass == null) return;
         var v = weather;
-        rainGlass.SetActive(rain > 0);
-        cameraData.requiresColorTexture = rain > 0;
+        bool pane = rain > 0 && !replay.On;
+        rainGlass.SetActive(pane);
+        cameraData.requiresColorTexture = pane;
         Shader.SetGlobalFloat("_WsRain", rain);
         // The airport's lights, by the sky's own light: none by day, some at
         // dawn, all of them at dusk and by night.
@@ -357,6 +376,7 @@ public class Windshield : MonoBehaviour
     // casts them (cast).
     GameObject MeshObject(string name, Mesh mesh, Material mat, Transform parent, bool cast)
     {
+        if (mat != null && mat.shader.name == "Windshield/Lamp") MeshBuilder.Lamps(mesh);
         var go = new GameObject(name);
         go.transform.SetParent(parent, false);
         go.AddComponent<MeshFilter>().sharedMesh = mesh;

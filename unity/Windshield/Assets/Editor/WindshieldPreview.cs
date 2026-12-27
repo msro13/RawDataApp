@@ -7,7 +7,9 @@
 // (not -nographics: it draws). The pictures go to unity/builds/preview, or
 // WINDSHIELD_PREVIEW_OUT; WINDSHIELD_PREVIEW_SHOTS picks shots by name
 // (comma separated) and WINDSHIELD_PREVIEW_TIMES the light: day, dusk, night, rain
-// (a dusk picture's name ends in -dusk, and so on). Every shot is in the game's frame: x east, y up, z north
+// (a dusk picture's name ends in -dusk, and so on). The replay's shots
+// (replay-…, Replay.cs) are the app's own messages, ReplayShots.txt from
+// scripts/scenery/replay-shots.ts. Every other shot is in the game's frame: x east, y up, z north
 // of the threshold, m; the view 800 points wide as a phone's landscape.
 using System;
 using System.Collections.Generic;
@@ -135,38 +137,64 @@ public static class WindshieldPreview
                 cam.Render();
                 cam.targetTexture = null;
             }
-            foreach (string time in times)
-            foreach (var s in Shots)
+            // The weather in effect, the picture taken and named.
+            void Sky(string time, string other) => ws.OnWeather(Environment.GetEnvironmentVariable("WINDSHIELD_PREVIEW_WEATHER") ?? (Times.TryGetValue(time, out string sky) ? sky : null) ?? other);
+            void Take(string name, string time)
             {
-                if (only.Length > 0 && !only.Contains(s.name)) continue;
-                View(s.viewH);
-                if (rt.height != s.viewH * Scale)
-                {
-                    rt.Release();
-                    rt.height = s.viewH * Scale;
-                }
-                // An optional app bridge message for a specific view, as sent
-                // by outside/unity/conditions.ts. Freeze the wiper mid-stroke.
-                ws.OnWeather(Environment.GetEnvironmentVariable("WINDSHIELD_PREVIEW_WEATHER") ?? (Times.TryGetValue(time, out string sky) ? sky : null) ?? Csv(s.visM, s.baseFt));
-                // Sample the three routes in outside/taxi.ts at 22 s, mid-turn.
-                ws.OnPose(Csv(s.x, s.y, s.z, s.hdg, s.pitch, s.bank, 1.86f, 140f,
-                    -183.22f, -19f, 140.71f, -293.26f, 1037.78f, 146.26f, -300f, 2101.33f, 180f));
                 ws.Refresh();
                 if (scatter != null) scatter.Draw(cam);
                 if (clouds != null) clouds.Sort(cam);
-                Debug.Log($"[WindshieldPreview] {s.name}: {InView(cam)} triangles in view, Scatter {(scatter != null ? scatter.DrawnTriangles : 0)}");
+                Debug.Log($"[WindshieldPreview] {name}: {InView(cam)} triangles in view, Scatter {(scatter != null ? scatter.DrawnTriangles : 0)}");
                 cam.targetTexture = rt;
                 cam.Render();
-                cam.targetTexture = null;
                 RenderTexture.active = rt;
                 var tex = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
                 tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
                 tex.Apply();
                 RenderTexture.active = null;
-                string file = Path.Combine(outDir, s.name + (time == "day" ? "" : "-" + time) + ".png");
+                cam.targetTexture = null;
+                string file = Path.Combine(outDir, name + (time == "day" ? "" : "-" + time) + ".png");
                 File.WriteAllBytes(file, tex.EncodeToPNG());
                 UnityEngine.Object.DestroyImmediate(tex);
                 Debug.Log("[WindshieldPreview] " + file);
+            }
+            void Size(int w, int h)
+            {
+                if (rt.width == w * Scale && rt.height == h * Scale) return;
+                rt.Release();
+                rt.width = w * Scale;
+                rt.height = h * Scale;
+            }
+            foreach (string time in times)
+            foreach (var s in Shots)
+            {
+                if (only.Length > 0 && !only.Contains(s.name)) continue;
+                View(s.viewH);
+                Size(ViewW, s.viewH);
+                // An optional app bridge message for a specific view, as sent
+                // by outside/unity/conditions.ts. Freeze the wiper mid-stroke.
+                Sky(time, Csv(s.visM, s.baseFt));
+                // Sample the three routes in outside/taxi.ts at 22 s, mid-turn.
+                ws.OnPose(Csv(s.x, s.y, s.z, s.hdg, s.pitch, s.bank, 1.86f, 140f,
+                    -183.22f, -19f, 140.71f, -293.26f, 1037.78f, 146.26f, -300f, 2101.33f, 180f));
+                Take(s.name, time);
+            }
+            var replay = ws.GetComponent<Replay>();
+            foreach (string time in times)
+            foreach (string line in File.ReadAllLines("Assets/Editor/ReplayShots.txt"))
+            {
+                var part = line.Split('|');
+                if (part.Length < 4 || (only.Length > 0 && !only.Contains(part[0]))) continue;
+                var size = part[2].Split(',').Select(int.Parse).ToArray();
+                Sky(part[0] == "replay-spray" ? "rain" : time, Csv(10000f, -1f));
+                replay.OnReplay(part[1]);
+                replay.OnFilm(part[3]);
+                Size(size[0], size[1]);
+                // Its shape is the picture's, as the screen's on a phone.
+                cam.targetTexture = rt;
+                Take(part[0], time);
+                if (part[0] == "replay-touchdown") ClipPicture(cam, Path.Combine(outDir, "replay-clip" + (time == "day" ? "" : "-" + time) + ".png"));
+                replay.OnReplay("");
             }
         }
         catch (Exception e)
@@ -175,6 +203,26 @@ public static class WindshieldPreview
             code = 1;
         }
         EditorApplication.Exit(code);
+    }
+
+    // The clip's picture as its film's writer gets it (ReplayClip.cs): read
+    // back from the GPU, its first row the lowest, as a Texture2D's is; upside
+    // down here, it would be in the film.
+    static void ClipPicture(Camera cam, string file)
+    {
+        var picture = ReplayClip.Picture();
+        var camera = new GameObject("Clip camera").AddComponent<Camera>();
+        ReplayClip.Draw(cam, camera, picture);
+        var read = UnityEngine.Rendering.AsyncGPUReadback.Request(picture, 0, TextureFormat.BGRA32);
+        read.WaitForCompletion();
+        var tex = new Texture2D(picture.width, picture.height, TextureFormat.BGRA32, false);
+        tex.LoadRawTextureData(read.GetData<byte>());
+        tex.Apply();
+        File.WriteAllBytes(file, tex.EncodeToPNG());
+        UnityEngine.Object.DestroyImmediate(tex);
+        UnityEngine.Object.DestroyImmediate(camera.gameObject);
+        UnityEngine.Object.DestroyImmediate(picture);
+        Debug.Log("[WindshieldPreview] " + file);
     }
 
     // The triangles each part of the scenery draws (all of it, before the

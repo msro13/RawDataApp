@@ -1,4 +1,5 @@
 import type { View } from "react-native";
+import type { Clip } from "@/components/flightgame/replay/clip";
 import { describe, runwayText, type Invite } from "./invite";
 
 async function save(blob: Blob, name: string) {
@@ -46,7 +47,8 @@ export async function shareCard(_view: React.ComponentRef<typeof View>, invite: 
   await save(png, "runway35.png");
 }
 
-export async function shareClip(data: string, mime: string) {
-  const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+export async function shareClip({ base64, mime }: Clip) {
+  if (!base64) throw Error("No clip");
+  const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
   await save(new Blob([bytes], { type: mime }), mime === "video/mp4" ? "runway35.mp4" : "runway35.webm");
 }
