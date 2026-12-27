@@ -9,7 +9,8 @@
 // (comma separated) and WINDSHIELD_PREVIEW_TIMES the light: day, dusk, night, rain
 // (a dusk picture's name ends in -dusk, and so on). The replay's shots
 // (replay-…, Replay.cs) are the app's own messages, ReplayShots.txt from
-// scripts/scenery/replay-shots.ts. Every other shot is in the game's frame: x east, y up, z north
+// scripts/scenery/replay-shots.ts. What is outside the 3D cockpit (cockpit-…)
+// is the app's messages too, as a phone sent them. Every other shot is in the game's frame: x east, y up, z north
 // of the threshold, m; the view 800 points wide as a phone's landscape.
 using System;
 using System.Collections.Generic;
@@ -77,6 +78,16 @@ public static class WindshieldPreview
         new Shot("look-runway", 120f, 78f, -150f, 322f, -13f) { viewH = 450 },
         new Shot("look-apron", -205f, 46f, 930f, 326f, -4f) { viewH = 450 },
         new Shot("look-terminal", -345f, 11f, 1205f, 312f, 4f) { viewH = 450 },
+    };
+
+    // Outside the 3D cockpit: the screen in points, OnPose's flight and
+    // OnHead's look (the A350 and the A320 ahead, then to each side).
+    static readonly (string name, int w, int h, string pose, string head)[] Cockpits =
+    {
+        ("cockpit-a350", 393, 852, "5.82,308.18,-5556,359.94,3.046,0,0,136", "0,-31.433,70.923,0.58"),
+        ("cockpit-a320", 393, 852, "5.7,302.24,-5442.57,359.94,3.041,0,1.6,136", "0,-31.433,70.923,0.555"),
+        ("cockpit-left", 852, 393, "5.66,300.38,-5407.12,359.94,3.039,0,2.1,136.1", "-30.254,-17.466,50.5,0.555"),
+        ("cockpit-right", 852, 393, "5.82,308.18,-5556,359.94,3.046,0,0,136", "22.003,-18.842,50.5,0.58"),
     };
 
     const int ViewW = 800, Scale = 2;
@@ -178,6 +189,18 @@ public static class WindshieldPreview
                 ws.OnPose(Csv(s.x, s.y, s.z, s.hdg, s.pitch, s.bank, 1.86f, 140f,
                     -183.22f, -19f, 140.71f, -293.26f, 1037.78f, 146.26f, -300f, 2101.33f, 180f));
                 Take(s.name, time);
+            }
+            foreach (string time in times)
+            foreach (var c in Cockpits)
+            {
+                if (only.Length > 0 && !only.Contains(c.name)) continue;
+                Sky(time, Csv(10000f, -1f));
+                ws.OnPose(c.pose);
+                ws.OnHead(c.head);
+                Size(c.w, c.h);
+                cam.targetTexture = rt; // its shape is the picture's
+                Take(c.name, time);
+                ws.OnHead("");
             }
             var replay = ws.GetComponent<Replay>();
             foreach (string time in times)

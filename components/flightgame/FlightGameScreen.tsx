@@ -2421,7 +2421,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
       : viewCanvasH;
   const view = (
     <View pointerEvents="none" style={[styles.view, { height: windshieldH }]}>
-      {/* Away while the replay or 3D cockpit draws the airport: one at a time on the GPU. */}
+      {/* Away while the replay or the 3D cockpit shows the airport, each with a view of its own. */}
       {!replaying && !looking && (
         <OutsideView
           width={viewW}

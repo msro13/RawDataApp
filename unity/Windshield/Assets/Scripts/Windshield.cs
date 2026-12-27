@@ -24,9 +24,13 @@
 //   OnView    "w,h,nose,bottom"   the view and visible pane in points
 //   OnPose    "x,y,z,hdg,pitch,bank,seconds,iasKt[,x,z,yaw per taxiing jet]"
 //   OnWeather "visM,cloudBaseFt[,lighting and rain]"  outside/unity/conditions.ts
-// and gets JSON: {"event":"ready","replay":1} once started, the 1 saying that
-// it draws the landing's replay too (Replay.cs, on the same GameObject, with
-// messages of its own).
+//   OnHead    "yaw,pitch,fov,x"   behind the 3D cockpit instead (below), until
+//             the next OnView; "" leaves it too
+// and gets JSON: {"event":"ready","replay":1,"cockpit":1} once started, the 1s
+// saying that it draws the landing's replay too (Replay.cs, on the same
+// GameObject, with messages of its own) and what is outside the 3D cockpit
+// (27 Dec 2026, the user: the new scenery there as well), {"event":"cockpit"}
+// once that can be shown.
 using System.Globalization;
 using System.Collections.Generic;
 using UnityEngine;
@@ -72,7 +76,11 @@ public class Windshield : MonoBehaviour
 
     float viewW = 390f, viewH = 300f, nose = 40f;
     Vector3 eye = new Vector3(0f, 300f, -5700f);
-    Quaternion attitude = Quaternion.identity;
+    Quaternion aircraft = Quaternion.identity;
+    // The 3D cockpit's camera: where the pilot looks from the nose, deg right
+    // and up, the lens top to bottom, and the eye's place right of the middle, m.
+    bool inCockpit, answer;
+    float headYaw, headPitch, headFov = 50f, headX;
     float visibilityM = 10000f;
     float cloudBaseM = -1f;
     float paneBottom = 300f, simSeconds, speedKt, heading, windFrom, windKt;
@@ -111,7 +119,7 @@ public class Windshield : MonoBehaviour
     {
         Setup();
         SceneManager.LoadSceneAsync("Nature", LoadSceneMode.Additive);
-        RNBridge.Send("{\"event\":\"ready\",\"replay\":1}");
+        RNBridge.Send("{\"event\":\"ready\",\"replay\":1,\"cockpit\":1}");
     }
 
     // Everything but the nature scene; also run in the editor by
@@ -165,6 +173,34 @@ public class Windshield : MonoBehaviour
         viewH = Mathf.Max(1f, v[1]);
         nose = v[2];
         paneBottom = v.Length > 3 ? v[3] : viewH;
+        LeaveCockpit();
+    }
+
+    // The view from the 3D cockpit, which the app draws over this one with
+    // its windows clear (cockpit/CockpitCanvas.tsx, renderCockpit's camera).
+    public void OnHead(string csv)
+    {
+        if (string.IsNullOrEmpty(csv))
+        {
+            LeaveCockpit();
+            return;
+        }
+        var v = Floats(csv, 4, 4);
+        if (v == null) return;
+        headYaw = v[0];
+        headPitch = v[1];
+        headFov = Mathf.Clamp(v[2], 1f, 170f);
+        headX = v[3];
+        if (inCockpit) return;
+        inCockpit = answer = true;
+        ApplyWeather();
+    }
+
+    void LeaveCockpit()
+    {
+        if (!inCockpit) return;
+        inCockpit = answer = false;
+        ApplyWeather();
     }
 
     public void OnPose(string csv)
@@ -178,9 +214,9 @@ public class Windshield : MonoBehaviour
         speedKt = v.Length > 7 ? v[7] : 140;
         MoveTraffic(v, 8, (v.Length - 8) / 3);
         // Heading, pitch and bank in turn (Unity's Euler: yaw about y, then
-        // pitch about x, then bank about z), then the look down. Unity's
-        // axes are left-handed: pitch up and bank right are negative.
-        attitude = Quaternion.Euler(-v[4], v[3], -v[5]) * Quaternion.Euler(LookDownDeg, 0f, 0f);
+        // pitch about x, then bank about z). Unity's axes are left-handed:
+        // pitch up and bank right are negative.
+        aircraft = Quaternion.Euler(-v[4], v[3], -v[5]);
     }
 
     // The taxiing jets, three numbers each from v[k]: x, z and heading.
@@ -224,7 +260,14 @@ public class Windshield : MonoBehaviour
 
     // ---- Each frame ----
 
-    void Update() => Refresh();
+    void Update()
+    {
+        Refresh();
+        // The 3D cockpit's loading screen waits for the valley too.
+        if (!answer || !SceneManager.GetSceneByName("Nature").isLoaded) return;
+        answer = false;
+        RNBridge.Send("{\"event\":\"cockpit\"}");
+    }
 
     public void Refresh()
     {
@@ -233,9 +276,16 @@ public class Windshield : MonoBehaviour
             replay.Place(cam);
             eye = replay.Eye;
         }
+        else if (inCockpit)
+        {
+            cam.ResetProjectionMatrix();
+            cam.ResetAspect();
+            cam.fieldOfView = headFov;
+            cam.transform.SetPositionAndRotation(eye + aircraft * new Vector3(headX, 0f, 0f), aircraft * Quaternion.Euler(-headPitch, headYaw, 0f));
+        }
         else
         {
-            cam.transform.SetPositionAndRotation(eye, attitude);
+            cam.transform.SetPositionAndRotation(eye, aircraft * Quaternion.Euler(LookDownDeg, 0f, 0f));
             cam.projectionMatrix = Projection();
         }
         UpdatePapi();
@@ -333,7 +383,9 @@ public class Windshield : MonoBehaviour
         RenderSettings.fogMode = FogMode.Exponential;
         if (rainGlass == null) return;
         var v = weather;
-        bool pane = rain > 0 && !replay.On;
+        // The drops are drawn on the windshield's picture, so not on one that
+        // turns with the pilot's head.
+        bool pane = rain > 0 && !replay.On && !inCockpit;
         rainGlass.SetActive(pane);
         cameraData.requiresColorTexture = pane;
         Shader.SetGlobalFloat("_WsRain", rain);

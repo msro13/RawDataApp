@@ -8,14 +8,19 @@
 // again (look.ts); a mouse's wheel zooms on the web. In the Flight view the
 // PFD and the ND float forward, to be read on a phone; a tap on either
 // sends both back to their places on the panel, a tap there brings them
-// forward again (23 Dec 2026, the user).
+// forward again (23 Dec 2026, the user). On an iPhone what is outside is
+// Unity's (27 Dec 2026, the user), behind this view: with `onAim` the deck
+// alone is drawn, its windows clear (DeckView.ts), and onAim says where the
+// pilot looks (aim.ts); elsewhere the web view's own scenery.
 import React, { useEffect, useRef, useState } from "react";
 import type { DOMProps } from "expo/dom";
 import { type Matrix4, PerspectiveCamera } from "three";
 
 import { type FlightFrame, type Station, stationFocal, stationLook, views } from "./a350Layout";
+import { type Aim, AimTrack, headCsv } from "./aim";
 import { deckSettled } from "./deckReady";
 import { type Aircraft3D, type DeckModel, DECKS } from "./decks";
+import { DeckView } from "./DeckView";
 import { Glass, type GlassData } from "./Glass";
 import { between, dockedPair, floatingPair, glassTransform, projectGlass, SIDE, tapsPair } from "./glassProjection";
 import type { PfdLive } from "../pfd/liveData";
@@ -41,13 +46,14 @@ type Props = {
   // no 3D here, for the 2D panel to take over.
   onReady: () => Promise<void>;
   onFailed: () => Promise<void>;
+  onAim?: (head: string) => Promise<void>;
   dom?: DOMProps;
 };
 
 const PAINT_MS = 66; // the screens' repaints: about 15 a second
 const AHEAD: Station = "Flight"; // the view it opens on and a double tap goes back to
 
-export default function CockpitCanvas({ aircraft, glass, sample, cameraButton, pose, poseT, altFt, vsFpm, gauges, weather, framing, onReady, onFailed }: Props) {
+export default function CockpitCanvas({ aircraft, glass, sample, cameraButton, pose, poseT, altFt, vsFpm, gauges, weather, framing, onReady, onFailed, onAim }: Props) {
   const faces = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [station, setStation] = useState<Station>(AHEAD);
@@ -56,11 +62,12 @@ export default function CockpitCanvas({ aircraft, glass, sample, cameraButton, p
   const bounds = useRef(framing);
   useEffect(() => { bounds.current = framing; }, [framing]);
   const [loaded, setLoaded] = useState(false);
-  const tell = useRef({ onReady, onFailed });
-  useEffect(() => { tell.current = { onReady, onFailed }; }, [onReady, onFailed]);
+  const tell = useRef({ onReady, onFailed, onAim });
+  useEffect(() => { tell.current = { onReady, onFailed, onAim }; }, [onReady, onFailed, onAim]);
+  const clear = !!onAim;
   const track = useRef<PoseTrack | null>(null);
   const latest = useRef<Readings>({ pose, altFt, vsFpm, ...gauges });
-  const sky = useRef<Windshield3D | undefined>(undefined);
+  const sky = useRef<Windshield3D | DeckView | undefined>(undefined);
 
   useEffect(() => {
     (track.current ??= new PoseTrack()).push(pose, poseT, performance.now());
@@ -77,7 +84,7 @@ export default function CockpitCanvas({ aircraft, glass, sample, cameraButton, p
     const c = canvas.current;
     if (!c) return;
     let gone = false;
-    let world: Windshield3D | undefined;
+    let world: Windshield3D | DeckView | undefined;
     let model: DeckModel | undefined;
     const deck = DECKS[aircraft];
     const head = new PerspectiveCamera(60, 1, 0.02, 10);
@@ -86,12 +93,13 @@ export default function CockpitCanvas({ aircraft, glass, sample, cameraButton, p
     let forward = stationLook(AHEAD, layout, deck.stations);
     let look = forward;
     const lens = () => stationFocal(view, c.clientWidth, c.clientHeight, look.zoom, layout);
-    head.position.set(...deck.stations[view].eye);
+    // What is drawn: the look, or Unity's with it behind.
+    const aims = clear ? new AimTrack() : null;
+    let seen: Aim = { view, yaw: 0, pitch: 0, fov: 60 };
     let easing: { from: typeof look; t0: number } | null = null;
     select.current = (next) => {
       view = next;
       setStation(next);
-      head.position.set(...deck.stations[next].eye);
       look = stationLook(next, layout, deck.stations);
       easing = null;
     };
@@ -107,7 +115,7 @@ export default function CockpitCanvas({ aircraft, glass, sample, cameraButton, p
       if (to) setFloating(true);
     };
     const place = (w: number, h: number) => {
-      const out = view === AHEAD ? share : 0;
+      const out = seen.view === AHEAD ? share : 0;
       const at = (plane: Matrix4) => projectGlass(head, w, h, plane);
       const pair = {
         housing: out ? at(between(docked.housing, afloat.housing, out)) : null,
@@ -171,8 +179,17 @@ export default function CockpitCanvas({ aircraft, glass, sample, cameraButton, p
         forward = next;
       }
       head.aspect = w / h;
-      head.fov = Math.atan(h / (2 * lens())) * 360 / Math.PI;
-      head.rotation.set(look.pitch * Math.PI / 180, -look.yaw * Math.PI / 180, 0, "YXZ");
+      seen = { view, yaw: look.yaw, pitch: look.pitch, fov: Math.atan(h / (2 * lens())) * 360 / Math.PI };
+      if (aims) {
+        if (aims.push(seen, now)) {
+          const t = performance.now();
+          void tell.current.onAim?.(headCsv(seen, deck.stations[view].eye[0])).then(() => aims.timed(performance.now() - t));
+        }
+        seen = aims.at(now);
+      }
+      head.position.set(...deck.stations[seen.view].eye);
+      head.fov = seen.fov;
+      head.rotation.set(seen.pitch * Math.PI / 180, -seen.yaw * Math.PI / 180, 0, "YXZ");
       head.updateProjectionMatrix();
       try {
         world.renderCockpit(at, model.cabin, head);
@@ -191,7 +208,7 @@ export default function CockpitCanvas({ aircraft, glass, sample, cameraButton, p
     };
     const observer = new ResizeObserver(resize);
     observer.observe(c);
-    Windshield3D.create(c, { onLost: fail }).then(async (renderer) => {
+    (clear ? DeckView : Windshield3D).create(c, { onLost: fail }).then(async (renderer: Windshield3D | DeckView) => {
       if (gone) return renderer.dispose();
       world = renderer;
       sky.current = renderer;
@@ -278,10 +295,10 @@ export default function CockpitCanvas({ aircraft, glass, sample, cameraButton, p
     };
     // Made once: the readings and the weather reach it through refs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [aircraft]);
+  }, [aircraft, clear]);
 
   return (
-    <div style={{ position: "fixed", inset: 0, background: "#0c141c", color: "white", userSelect: "none", touchAction: "none" }}>
+    <div style={{ position: "fixed", inset: 0, background: clear ? "transparent" : "#0c141c", color: "white", userSelect: "none", touchAction: "none" }}>
       <canvas ref={canvas} style={{ width: "100%", height: "100%", display: "block", touchAction: "none", cursor: "grab" }} />
       {loaded && glass && sample && (
         <div ref={faces} style={{ position: "absolute", inset: 0, overflow: "hidden", pointerEvents: "none" }}>
