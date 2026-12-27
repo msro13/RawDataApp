@@ -1,7 +1,7 @@
 import { Platform } from "react-native";
 import { NativeTabs } from "expo-router/unstable-native-tabs";
 
-import { HOME } from "@/components/flightgame/theme";
+import { useLook } from "@/components/ui/scheme";
 import FloatingTabs from "@/components/tabs/FloatingTabs";
 import { drawsTabPill } from "@/components/tabs/pill";
 import { TABS } from "@/components/tabs/tabs";
@@ -23,6 +23,7 @@ const PILL = drawsTabPill(Platform.OS, Platform.OS === "ios" && Platform.isPad);
 // Settings, Feedback). The tabs are listed once, in tabs.ts, for the pill
 // too. The approach setup, the game and Task Sharing open over the tabs.
 export default function TabsLayout() {
+  const { HOME } = useLook();
   if (PILL) return <FloatingTabs />;
   return (
     <NativeTabs

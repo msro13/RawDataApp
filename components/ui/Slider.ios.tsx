@@ -4,13 +4,15 @@ import React from "react";
 import { Host, Slider as SwiftSlider } from "@expo/ui/swift-ui";
 import { tint } from "@expo/ui/swift-ui/modifiers";
 
-import { HOME } from "@/components/flightgame/theme";
+import { useColorScheme, useLook } from "@/components/ui/scheme";
 
 import { valueAt, type SliderProps } from "./Slider.types";
 
 export default function Slider({ value, min, max, step, onChange }: SliderProps) {
+  const { HOME } = useLook();
+  const scheme = useColorScheme();
   return (
-    <Host colorScheme="dark" matchContents={{ vertical: true }} style={{ minHeight: 44 }}>
+    <Host colorScheme={scheme} matchContents={{ vertical: true }} style={{ minHeight: 44 }}>
       <SwiftSlider
         value={value}
         min={min}

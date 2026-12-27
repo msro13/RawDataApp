@@ -11,7 +11,8 @@
 import React, { useState } from "react";
 import { Animated, Keyboard, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
-import { INK, SPACING } from "@/components/flightgame/theme";
+import { alpha, SPACING } from "@/components/flightgame/theme";
+import { lookStyles, useColorScheme, useLook } from "@/components/ui/scheme";
 import { RoundButton } from "@/components/ui/Ink";
 
 import MoreMenu from "./MoreMenu";
@@ -41,6 +42,9 @@ export type ComposerProps = {
 };
 
 export default function Composer({ draft, onChangeDraft, waiting, waitingLabel, maxLength, canSend, busy, onSend, dictation, onHear, hint }: ComposerProps) {
+  const { INK } = useLook();
+  const scheme = useColorScheme();
+  const styles = useStyles();
   const [menu, setMenu] = useState(false);
   const [webHeight, setWebHeight] = useState<number | null>(null);
   const listening = dictation.phase !== "off";
@@ -85,7 +89,7 @@ export default function Composer({ draft, onChangeDraft, waiting, waitingLabel, 
           placeholderTextColor={INK.text3}
           selectionColor={INK.sky}
           cursorColor={INK.sky}
-          keyboardAppearance="dark"
+          keyboardAppearance={scheme}
           style={[styles.field, WEB && webHeight !== null && { height: Math.min(160, Math.max(BUTTON, webHeight)) }]}
           onContentSizeChange={WEB ? (e) => setWebHeight(e.nativeEvent.contentSize.height) : undefined}
           autoCapitalize="sentences"
@@ -110,7 +114,7 @@ export default function Composer({ draft, onChangeDraft, waiting, waitingLabel, 
         ) : null}
 
         {speakFirst ? (
-          <RoundButton icon="graphic-eq" label="Speak your answer" onPress={toggleMic} size={BUTTON} iconSize={20} fill={INK.voice} style={styles.round} />
+          <RoundButton icon="graphic-eq" label="Speak your answer" onPress={toggleMic} size={BUTTON} iconSize={20} fill={INK.voice} tint={INK.onVoice} style={styles.round} />
         ) : (
           <RoundButton icon="arrow-upward" label="Send the answer" onPress={onSend} disabled={!canSend} size={BUTTON} iconSize={20} fill={INK.button} tint={INK.onButton} busy={busy} style={styles.round} />
         )}
@@ -120,7 +124,7 @@ export default function Composer({ draft, onChangeDraft, waiting, waitingLabel, 
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = lookStyles(({ INK }) => StyleSheet.create({
   composer: {
     paddingHorizontal: SPACING.md,
     paddingTop: SPACING.sm,
@@ -169,7 +173,7 @@ const styles = StyleSheet.create({
     width: BUTTON - 6,
     height: BUTTON - 6,
     borderRadius: (BUTTON - 6) / 2,
-    backgroundColor: "rgba(255, 255, 255, 0.22)",
+    backgroundColor: alpha(INK.text, 0.22),
   },
   problem: {
     paddingHorizontal: SPACING.lg,
@@ -179,4 +183,4 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 19,
   },
-});
+}));

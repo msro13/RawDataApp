@@ -9,7 +9,8 @@ import { Linking, Platform, Share, StyleSheet, Text, TextInput, View } from "rea
 import Constants from "expo-constants";
 import { MaterialIcons } from "@expo/vector-icons";
 
-import { HOME, SPACING } from "@/components/flightgame/theme";
+import { SPACING } from "@/components/flightgame/theme";
+import { lookStyles, useLook } from "@/components/ui/scheme";
 import { createStore } from "@/components/storage/store";
 import { flagsStore } from "@/components/tasksharing/stores";
 import { Card, FieldLabel, SectionLabel } from "@/components/tester/Cards";
@@ -38,6 +39,8 @@ import {
 const sentStore = createStore<SentFeedback[]>("feedback-sent.json", parseSent, [], serializeSent);
 
 export default function FeedbackForm() {
+  const { HOME } = useLook();
+  const styles = useStyles();
   const profile = useTesterProfile();
   const sent = sentStore.use() ?? [];
   const flags = flagsStore.use() ?? [];
@@ -194,6 +197,7 @@ export default function FeedbackForm() {
 }
 
 function Chips({ options, selected, onToggle }: { options: Option[]; selected: string[]; onToggle: (id: string) => void }) {
+  const styles = useStyles();
   return (
     <View style={styles.chips}>
       {options.map((o) => (
@@ -203,7 +207,7 @@ function Chips({ options, selected, onToggle }: { options: Option[]; selected: s
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = lookStyles(({ HOME }) => StyleSheet.create({
   form: {
     gap: SPACING.md,
   },
@@ -308,4 +312,4 @@ const styles = StyleSheet.create({
     lineHeight: 23,
     textAlign: "center",
   },
-});
+}));

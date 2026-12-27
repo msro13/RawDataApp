@@ -21,7 +21,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 
-import { INK } from "@/components/flightgame/theme";
+import { lookStyles, useColorScheme } from "@/components/ui/scheme";
 
 import { FaceContext, faceOf } from "./face";
 import { CARD } from "./look";
@@ -46,6 +46,8 @@ export default function Deck({
   height: number;
   renderCard: (i: number, top: boolean) => React.ReactNode;
 }) {
+  const styles = useStyles();
+  const scheme = useColorScheme();
   const reduce = useReducedMotion();
   const pos = useSharedValue(index);
   const start = useSharedValue(index);
@@ -103,7 +105,7 @@ export default function Deck({
       <View style={[styles.deck, { width, height }]} accessibilityRole="adjustable">
         {shown.map((i) => (
           <DeckCard key={i} i={i} pos={pos} width={width} height={height} top={i === index}>
-            <FaceContext.Provider value={faceOf(i)}>{renderCard(i, i === index)}</FaceContext.Provider>
+            <FaceContext.Provider value={faceOf(i, scheme)}>{renderCard(i, i === index)}</FaceContext.Provider>
           </DeckCard>
         ))}
       </View>
@@ -126,6 +128,7 @@ function DeckCard({
   top: boolean;
   children: React.ReactNode;
 }) {
+  const styles = useStyles();
   const style = useAnimatedStyle(() => {
     const d = i - pos.get();
     if (d < 0) {
@@ -161,7 +164,7 @@ function DeckCard({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = lookStyles(({ INK }) => StyleSheet.create({
   deck: {
     alignSelf: "center",
   },
@@ -176,4 +179,4 @@ const styles = StyleSheet.create({
     borderCurve: "continuous",
     backgroundColor: INK.bg,
   },
-});
+}));

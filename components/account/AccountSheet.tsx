@@ -3,12 +3,14 @@
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 
-import { HOME, SPACING } from "@/components/flightgame/theme";
+import { SPACING } from "@/components/flightgame/theme";
+import { lookStyles } from "@/components/ui/scheme";
 import { PillButton } from "@/components/ui/Ink";
 
 import type { AccountSheetProps } from "./AccountSheet.types";
 
 export default function AccountSheet({ onDone, skipLabel }: AccountSheetProps) {
+  const styles = useStyles();
   return (
     <View style={styles.root}>
       <Text style={styles.lead}>Accounts are on iPhone and iPad for now. Everything you do here stays on this device.</Text>
@@ -17,7 +19,7 @@ export default function AccountSheet({ onDone, skipLabel }: AccountSheetProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = lookStyles(({ HOME }) => StyleSheet.create({
   root: { gap: SPACING.xl },
   lead: { color: HOME.text2, fontSize: 17, lineHeight: 23 },
-});
+}));

@@ -7,7 +7,8 @@ import { gameLiveryStore, setGameLivery, useGameAircraft } from "@/components/ai
 import { paramsOf, SETUP_DEFAULT, SKIES, SKY_LABEL, WHAT_LABEL, WHAT_NOTE, WHATS, WHEN_LABEL, WHEN_NOTE, type EfatoSetup } from "@/components/efato/choices";
 import { recordOf } from "@/components/efato/history";
 import { efatoHistoryStore, efatoSetupStore } from "@/components/efato/store";
-import { HOME, SPACING } from "@/components/flightgame/theme";
+import { SPACING } from "@/components/flightgame/theme";
+import { lookStyles } from "@/components/ui/scheme";
 import { Card, FieldLabel, Row, SectionLabel } from "@/components/tester/Cards";
 import { Segmented } from "@/components/tester/Segmented";
 import Sheet from "@/components/tester/Sheet";
@@ -23,6 +24,7 @@ const COACH = ["COACHED", "CHECK"] as const;
 // record so far, and under it the procedure step by step with the pages it
 // comes from (data/efato.ts), for the aircraft chosen, and the controls.
 export default function EfatoPage() {
+  const styles = useStyles();
   const router = useRouter();
   // Home's aircraft: changed here and back, it keeps the livery it came with.
   const aircraft = useGameAircraft() ?? "A320";
@@ -106,6 +108,7 @@ export default function EfatoPage() {
 }
 
 function Steps({ steps, numbered }: { steps: readonly EfatoStep[]; numbered?: boolean }) {
+  const styles = useStyles();
   return (
     <Card>
       {steps.map((s, i) => (
@@ -122,7 +125,7 @@ function Steps({ steps, numbered }: { steps: readonly EfatoStep[]; numbered?: bo
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = lookStyles(({ HOME }) => StyleSheet.create({
   fill: {
     flex: 1,
   },
@@ -173,4 +176,4 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     marginTop: 4,
   },
-});
+}));

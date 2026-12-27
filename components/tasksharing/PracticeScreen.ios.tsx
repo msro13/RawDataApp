@@ -14,12 +14,15 @@ import { Glass, HoverPressable, InkPanel, backdrop, usePalette } from "@/compone
 import { NativeButton } from "@/components/ios/NativeButton";
 
 import { recordPractice, useProcedures } from "./stores";
-import { alpha, HOME, INK } from "@/components/flightgame/theme";
+import { alpha } from "@/components/flightgame/theme";
+import { lookStyles, useLook } from "@/components/ui/scheme";
 import { PillButton } from "@/components/ui/Ink";
 
 type Grade = "correct" | "incorrect";
 
 export default function PracticeScreen({ initialPhaseId }: { initialPhaseId?: string }) {
+  const { HOME } = useLook();
+  const styles = useStyles();
   const p = usePalette();
   const insets = useSafeAreaInsets();
   const graded = { correct: alpha(p.green, 0.15), incorrect: alpha(p.red, 0.15) };
@@ -184,7 +187,7 @@ export default function PracticeScreen({ initialPhaseId }: { initialPhaseId?: st
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = lookStyles(({ HOME, INK }) => StyleSheet.create({
   reset: {
     height: 40,
     paddingHorizontal: 16,
@@ -326,4 +329,4 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     fontVariant: ["tabular-nums"],
   },
-});
+}));

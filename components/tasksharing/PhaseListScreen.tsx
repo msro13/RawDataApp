@@ -6,7 +6,6 @@
 // PhaseListScreen.ios.tsx.
 import React from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { useColorScheme } from "@/components/ui/scheme";
 import { useRouter } from "expo-router";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 
@@ -16,14 +15,15 @@ import { confirmAction } from "./confirm";
 import { summarize } from "./history";
 import { changeCount, EMPTY_OVERRIDES, isDefault, withPhaseRestored } from "./procedures";
 import { useHistory, useProcedures } from "./stores";
-import { HOME, INK } from "@/components/flightgame/theme";
+import { lookStyles, useLook } from "@/components/ui/scheme";
 import { Card } from "@/components/tester/Cards";
 import { Dot } from "@/components/ui/Ink";
 
 export default function PhaseListScreen() {
+  const { HOME, INK } = useLook();
+  const styles = useStyles();
+  const colors = useColors();
   const router = useRouter();
-  const theme = useColorScheme() === "dark" ? "dark" : "light";
-  const colors = theme === "dark" ? darkColors : lightColors;
   const { phases, deleted, overrides, update } = useProcedures();
   const runs = useHistory();
 
@@ -134,20 +134,7 @@ export default function PhaseListScreen() {
   );
 }
 
-const lightColors = {
-  bg: "#f2f2f7",
-  card: "#ffffff",
-  text: "#000000",
-  secondaryText: "#8e8e93",
-  separator: "#c6c6c8",
-  pressed: "#e5e5ea",
-  iconBg: "#e8e8ed",
-  good: "#34C759",
-  fair: "#FF9500",
-  poor: "#FF3B30",
-};
-
-const darkColors: typeof lightColors = {
+const useColors = lookStyles(({ HOME }) => ({
   bg: HOME.backdrop,
   card: HOME.card,
   text: HOME.text,
@@ -158,9 +145,9 @@ const darkColors: typeof lightColors = {
   good: HOME.green,
   fair: HOME.orange,
   poor: HOME.red,
-};
+}));
 
-const styles = StyleSheet.create({
+const useStyles = lookStyles(({ HOME, INK }) => StyleSheet.create({
   container: {
     flex: 1,
   },
@@ -274,4 +261,4 @@ const styles = StyleSheet.create({
     fontSize: 13,
     textAlign: "center",
   },
-});
+}));

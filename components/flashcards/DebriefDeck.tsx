@@ -19,6 +19,8 @@ import { Dot, PillButton, RoundButton } from "@/components/ui/Ink";
 
 import CardSurface from "./CardSurface";
 import Deck from "./Deck";
+import { AlwaysDark } from "@/components/ui/scheme";
+
 import { faceStyles, useFace } from "./face";
 import { debriefCards, scoreTone, type DebriefCard, type DebriefItemCard, type DebriefReport, type DebriefSummaryCard } from "./debriefCards";
 import { CARD, VERDICT_ICON, VERDICT_TINT } from "./look";
@@ -75,7 +77,9 @@ export default function DebriefDeck({
   const onArea = (e: LayoutChangeEvent) => setArea({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height });
   const items = cards.filter((c): c is DebriefItemCard => c.kind === "item");
 
+  // Over the cockpit, or the page dimmed: dark on any device.
   const deck = (
+    <AlwaysDark>
     <Animated.View entering={FadeIn.duration(260)} style={styles.overlay} accessibilityViewIsModal>
       {solid || Platform.OS === "android" ? (
         <View style={[StyleSheet.absoluteFill, { backgroundColor: HOME.scrim }]} />
@@ -133,6 +137,7 @@ export default function DebriefDeck({
         </View>
       </View>
     </Animated.View>
+    </AlwaysDark>
   );
   if (!modal) return deck;
   return (

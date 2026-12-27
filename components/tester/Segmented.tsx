@@ -8,7 +8,7 @@ import React from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import * as Haptics from "expo-haptics";
 
-import { INK } from "@/components/flightgame/theme";
+import { lookStyles } from "@/components/ui/scheme";
 
 import type { ChoiceProps } from "./Choice.types";
 
@@ -20,6 +20,7 @@ export function Segmented<T extends string>({
   labelOf = (v) => v,
   compact = false,
 }: ChoiceProps<T> & { compact?: boolean }) {
+  const styles = useStyles();
   return (
     <View style={[styles.track, compact && styles.trackCompact]} accessibilityRole="radiogroup" accessibilityLabel={label}>
       {options.map((o) => {
@@ -47,7 +48,7 @@ export function Segmented<T extends string>({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = lookStyles(({ INK }) => StyleSheet.create({
   track: {
     flexDirection: "row",
     padding: 4,
@@ -93,4 +94,4 @@ const styles = StyleSheet.create({
     color: INK.onButton,
     fontWeight: "600",
   },
-});
+}));

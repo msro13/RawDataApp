@@ -44,4 +44,7 @@ export const CARD = {
 } as const;
 
 // Its shadow, soft and deep, over the card behind.
-export const cardShadow = "0px 28px 56px rgba(0, 0, 0, 0.5), 0px 2px 8px rgba(0, 0, 0, 0.3)";
+export const cardShadow = {
+  dark: "0px 28px 56px rgba(0, 0, 0, 0.5), 0px 2px 8px rgba(0, 0, 0, 0.3)",
+  light: "0px 24px 48px rgba(0, 0, 0, 0.16), 0px 2px 8px rgba(0, 0, 0, 0.1)",
+};

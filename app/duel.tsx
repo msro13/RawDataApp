@@ -17,7 +17,8 @@ import OpenInApp from "@/components/community/OpenInApp";
 import { reportOf, scoredToday, type SharedLanding } from "@/components/community/sharedLanding";
 import ChallengeReport from "@/components/flightgame/landing/ChallengeReport";
 import ReplayOverlay from "@/components/flightgame/replay/ReplayOverlay";
-import { HOME, LIGHT } from "@/components/flightgame/theme";
+import { LIGHT } from "@/components/flightgame/theme";
+import { AlwaysDark, lookStyles, useLook } from "@/components/ui/scheme";
 import { gradient } from "@/components/ui/gradient";
 import { PillButton } from "@/components/ui/Ink";
 import PageHead from "@/components/PageHead";
@@ -27,6 +28,7 @@ import { useHydrated } from "@/components/ui/useHydrated";
 type Params = { flight: string; pass?: string; from?: string; landing?: string; view?: string };
 
 export default function Duel() {
+  const s = useStyles();
   const params = useLocalSearchParams<Params>();
   const ready = useHydrated();
   return <View style={s.fill}>
@@ -37,6 +39,8 @@ export default function Duel() {
 }
 
 function Shared({ flight, pass, from: sender, landing: kept, view }: Params) {
+  const { HOME } = useLook();
+  const s = useStyles();
   const router = useRouter();
   const invite = decodeInvite(flight);
   const from = senderName(sender);
@@ -100,17 +104,20 @@ function Shared({ flight, pass, from: sender, landing: kept, view }: Params) {
 function Landing({ invite, landing, from, watch, onFly, onClose, onSeen }: {
   invite: Invite; landing: SharedLanding; from: string | null; watch: boolean; onFly: () => void; onClose: () => void; onSeen: () => void;
 }) {
+  const s = useStyles();
   const insets = useSafeAreaInsets();
   const { facts, track, weather, aircraft, livery } = landing;
   const [watching, setWatching] = useState(watch);
   const { target } = invite;
   const watched = () => facts ? setWatching(false) : onSeen();
   if (!facts || watching) return <Modal visible supportedOrientations={["portrait", "landscape"]} onRequestClose={watched}>
+    <AlwaysDark>
     <ReplayOverlay archived track={track} weather={weather} aircraft={aircraft} livery={livery} score={target.score}
       insets={{ ...insets, bottom: insets.bottom + 56 }} onClose={watched} />
     <View style={[s.fly, { bottom: insets.bottom + 5 }]}>
       <PillButton small title={"Fly this challenge · Beat " + target.score + "/100"} onPress={() => { watched(); onFly(); }} />
     </View>
+    </AlwaysDark>
   </Modal>;
   return <ChallengeReport
     kicker={from ? from + "’s landing" : "A shared landing"}
@@ -137,7 +144,7 @@ function Landing({ invite, landing, from, watch, onFly, onClose, onSeen }: {
   />;
 }
 
-const s = StyleSheet.create({
+const useStyles = lookStyles(({ HOME }) => StyleSheet.create({
   fill: { flex: 1, backgroundColor: HOME.backdrop },
   wrap: { flexGrow: 1, justifyContent: "center", padding: 18 },
   card: { borderRadius: HOME.cardRadius, backgroundColor: HOME.card, alignSelf: "center", maxWidth: 440, width: "100%", padding: 22, gap: 18 },
@@ -148,4 +155,4 @@ const s = StyleSheet.create({
   small: { color: HOME.text2, textAlign: "center" },
   loading: { gap: 8 },
   fly: { position: "absolute", alignSelf: "center", zIndex: 11 },
-});
+}));

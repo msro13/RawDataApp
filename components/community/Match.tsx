@@ -2,7 +2,8 @@ import React, { useRef, useState } from "react";
 import { Modal, Platform, ScrollView, StyleSheet, Text, View, type ModalProps } from "react-native";
 import { useRouter } from "expo-router";
 import GlassButton from "@/components/flightgame/landing/CloseButton";
-import { HOME, LIGHT } from "@/components/flightgame/theme";
+import { alpha, HOME, LIGHT } from "@/components/flightgame/theme";
+import { lookStyles } from "@/components/ui/scheme";
 import { PillButton, RoundButton } from "@/components/ui/Ink";
 import Toggle from "@/components/ui/Toggle";
 import { gradient } from "@/components/ui/gradient";
@@ -24,6 +25,7 @@ const SHEET: Partial<ModalProps> = IOS
 
 // `from`: whose landing the target is, when their link said so.
 export function Comparison({ target, current, why, from }: { target: Result; current?: Result; why?: string | null; from?: string | null }) {
+  const s = useStyles();
   const lines: [string, (r: Result) => string][] = [
     ["Landing score", r => r.score + "/100"], ["Touchdown", r => r.g.toFixed(2) + " g"],
     ["Centreline", r => (Math.abs(r.centre) / 100).toFixed(2) + " m"], ["Distance", r => r.distance + " m"],
@@ -44,6 +46,7 @@ export function Comparison({ target, current, why, from }: { target: Result; cur
 // `icon`: the round glass button at the landing report's top right (23 Dec
 // 2026), in the pill's place.
 export function ShareResult({ invite, replyTo, landing, icon }: { invite: Invite; replyTo?: Invite; landing?: SharedLanding; icon?: number }) {
+  const s = useStyles();
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -76,13 +79,13 @@ export function ShareResult({ invite, replyTo, landing, icon }: { invite: Invite
       <View style={IOS ? s.page : s.dim}>
         <ScrollView style={IOS ? s.fill : s.sheet} contentContainerStyle={s.content} bounces={false}>
           <RoundButton icon="close" label="Close sharing" size={36} onPress={close} />
-          <View ref={ref} collapsable={false} style={[s.card, gradient(LIGHT.sunset)]}>
-            <Text style={s.brand}>RUNWAY 35   /   A320</Text>
-            <Text style={s.score}>{invite.target.g.toFixed(2)} g</Text>
-            <Text style={s.title}>{invite.target.score}/100</Text>
-            <Text style={s.runway}>{runwayText(invite.target, height)}</Text>
-            <Text style={s.hint}>{describe(invite)}</Text>
-            <Text style={s.brand}>{from ? "Beat " + from : "Your controls"} · runway35.com</Text>
+          <View ref={ref} collapsable={false} style={[card.card, gradient(LIGHT.sunset)]}>
+            <Text style={card.brand}>RUNWAY 35   /   A320</Text>
+            <Text style={card.score}>{invite.target.g.toFixed(2)} g</Text>
+            <Text style={card.title}>{invite.target.score}/100</Text>
+            <Text style={card.runway}>{runwayText(invite.target, height)}</Text>
+            <Text style={card.hint}>{describe(invite)}</Text>
+            <Text style={card.brand}>{from ? "Beat " + from : "Your controls"} · runway35.com</Text>
           </View>
           <Text style={s.hint}>{landing
             ? "The link opens your landing’s report and replay in Runway 35, or in a browser without the app. It carries these conditions" + (from ? " and your name" : "") + "."
@@ -105,8 +108,8 @@ export function ShareResult({ invite, replyTo, landing, icon }: { invite: Invite
   </>;
 }
 
-const s = StyleSheet.create({
-  panel: { backgroundColor: "#ffffff0d", padding: 14, borderRadius: 18, gap: 7, alignSelf: "stretch", marginVertical: 12 },
+const useStyles = lookStyles(({ HOME, INK }) => StyleSheet.create({
+  panel: { backgroundColor: alpha(INK.text, 0.05), padding: 14, borderRadius: 18, gap: 7, alignSelf: "stretch", marginVertical: 12 },
   row: { flexDirection: "row", alignItems: "center" },
   label: { color: HOME.text2, flex: 1.35, fontSize: 13 },
   value: { color: HOME.text, flex: 1, textAlign: "right", fontWeight: "600", fontVariant: ["tabular-nums"] },
@@ -118,10 +121,16 @@ const s = StyleSheet.create({
   dim: { flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: "rgba(0,0,0,.78)", padding: 16 },
   sheet: { flexGrow: 0, maxWidth: 408, width: "100%", maxHeight: "90%", borderRadius: HOME.cardRadius, backgroundColor: HOME.sheet },
   content: { padding: 18, gap: 12 },
+  hint: { color: HOME.text2, fontSize: 15, lineHeight: 21, textAlign: "center" },
+  url: { color: HOME.text2, fontSize: 12, textAlign: "center" },
+}));
+
+// The scorecard is shared as a picture: the same from every device.
+const card = StyleSheet.create({
   card: { paddingVertical: 30, paddingHorizontal: 16, borderRadius: 22, backgroundColor: "#161315", alignItems: "center", gap: 10 },
   brand: { color: HOME.sunlit, fontWeight: "700", letterSpacing: 1, textAlign: "center" },
   score: { fontSize: 52, fontWeight: "800", color: HOME.text, letterSpacing: -2 },
+  title: { color: HOME.text, fontSize: 19, fontWeight: "700", textAlign: "center" },
   runway: { color: HOME.text, fontSize: 15, textAlign: "center" },
   hint: { color: HOME.text2, fontSize: 15, lineHeight: 21, textAlign: "center" },
-  url: { color: HOME.text2, fontSize: 12, textAlign: "center" },
 });

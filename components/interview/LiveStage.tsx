@@ -7,7 +7,8 @@
 import React, { useEffect, useState } from "react";
 import { Animated, Easing, ScrollView, StyleSheet, Text, View, type ViewStyle } from "react-native";
 
-import { INK, SPACING } from "@/components/flightgame/theme";
+import { SPACING } from "@/components/flightgame/theme";
+import { lookStyles } from "@/components/ui/scheme";
 
 import { InterviewerAvatar } from "./ChatBits";
 import { INTERVIEWER } from "./interview";
@@ -37,6 +38,7 @@ function signOf({ phase, entry, problem }: LiveState): string {
 }
 
 export default function LiveStage({ state, level }: { state: LiveState; level: Animated.Value }) {
+  const styles = useStyles();
   const speaking = state.phase === "speaking";
   const listening = state.phase === "listening";
   const size = state.shown ? RING_SMALL : RING;
@@ -70,6 +72,7 @@ export default function LiveStage({ state, level }: { state: LiveState; level: A
 }
 
 function Breathing({ ring }: { ring: ViewStyle }) {
+  const styles = useStyles();
   const [t] = useState(() => new Animated.Value(0));
   useEffect(() => {
     const half = (toValue: number) => Animated.timing(t, { toValue, duration: 900, easing: Easing.inOut(Easing.quad), useNativeDriver: true });
@@ -80,7 +83,7 @@ function Breathing({ ring }: { ring: ViewStyle }) {
   return <Animated.View style={[styles.theirs, ring, { transform: [{ scale: t.interpolate({ inputRange: [0, 1], outputRange: [0.72, 0.9] }) }] }]} />;
 }
 
-const styles = StyleSheet.create({
+const useStyles = lookStyles(({ INK }) => StyleSheet.create({
   stage: {
     flex: 1,
     alignItems: "center",
@@ -136,4 +139,4 @@ const styles = StyleSheet.create({
     fontSize: 19,
     lineHeight: 26,
   },
-});
+}));

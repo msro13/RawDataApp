@@ -5,13 +5,16 @@ import React from "react";
 import { Host, Picker, Text } from "@expo/ui/swift-ui";
 import { labelsHidden, pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
 
+import { useColorScheme } from "@/components/ui/scheme";
+
 import type { ChoiceProps } from "./Choice.types";
 
 const NONE = ""; // no segment lit while nothing is chosen
 
 export function Segmented<T extends string>({ value, options, label, onChange, labelOf = (v) => v, compact = false }: ChoiceProps<T> & { compact?: boolean }) {
+  const scheme = useColorScheme();
   return (
-    <Host colorScheme="dark" alignment="center" ignoreSafeArea="all" {...(compact ? { matchContents: true } : { style: { height: 44 } })}>
+    <Host colorScheme={scheme} alignment="center" ignoreSafeArea="all" {...(compact ? { matchContents: true } : { style: { height: 44 } })}>
       <Picker<string>
         label={label}
         selection={value ?? NONE}

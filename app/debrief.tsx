@@ -6,7 +6,8 @@ import { DebriefBody } from "@/components/flightgame/debrief/DebriefCard";
 import { flyAgainParams } from "@/components/flightgame/debrief/flyAgain";
 import { debriefOfEntry, setupText, whenFlown } from "@/components/flightgame/debrief/log";
 import { useApproachLog } from "@/components/flightgame/debrief/logStore";
-import { HOME, SPACING } from "@/components/flightgame/theme";
+import { SPACING } from "@/components/flightgame/theme";
+import { lookStyles } from "@/components/ui/scheme";
 import Sheet from "@/components/tester/Sheet";
 import { PillButton } from "@/components/ui/Ink";
 
@@ -15,6 +16,7 @@ import { PillButton } from "@/components/ui/Ink";
 // Fly it again, which flies that setup (the game takes the sheet's place,
 // so leaving it returns to the tabs).
 export default function DebriefRoute() {
+  const styles = useStyles();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const entry = useApproachLog().find((e) => e.id === id);
@@ -38,7 +40,7 @@ export default function DebriefRoute() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = lookStyles(({ HOME }) => StyleSheet.create({
   again: {
     marginTop: SPACING.sm,
   },
@@ -46,4 +48,4 @@ const styles = StyleSheet.create({
     color: HOME.text2,
     fontSize: 17,
   },
-});
+}));

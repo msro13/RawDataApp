@@ -6,7 +6,8 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { AccessibilityInfo, ScrollView, StyleSheet, Text, View } from "react-native";
 
-import { HOME, INK, SPACING, VERDICT_TINT } from "@/components/flightgame/theme";
+import { SPACING } from "@/components/flightgame/theme";
+import { lookStyles, useLook } from "@/components/ui/scheme";
 import { Dot, PillButton } from "@/components/ui/Ink";
 import type { EfatoWorld } from "@/sim/efato/game";
 import type { EfatoScore } from "@/sim/efato/score";
@@ -34,6 +35,8 @@ type Props = {
 };
 
 export default function Debrief({ world, score, insets, wide, onAgain, onExit }: Props) {
+  const { VERDICT_TINT } = useLook();
+  const styles = useStyles();
   const { plan } = world;
   const [width, setWidth] = useState(0);
   const moments = useMemo(() => momentsOf(world, score), [world, score]);
@@ -142,7 +145,7 @@ export default function Debrief({ world, score, insets, wide, onAgain, onExit }:
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = lookStyles(({ HOME, INK }) => StyleSheet.create({
   dim: {
     ...StyleSheet.absoluteFill,
     alignItems: "center",
@@ -319,4 +322,4 @@ const styles = StyleSheet.create({
   button: {
     flex: 1,
   },
-});
+}));

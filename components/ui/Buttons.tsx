@@ -6,7 +6,8 @@ import React from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
 
-import { INK, SPACING, UI } from "@/components/flightgame/theme";
+import { SPACING, UI } from "@/components/flightgame/theme";
+import { lookStyles, useLook } from "@/components/ui/scheme";
 
 import { TEXT, type ChipProps, type ChipsProps, type PillButtonProps, type RoundButtonProps, type TextLinkProps } from "./Buttons.types";
 
@@ -14,6 +15,8 @@ import { TEXT, type ChipProps, type ChipsProps, type PillButtonProps, type Round
 // choice beside or under it; `small`: on a card over the cockpit, or
 // inside a page's card; `glass`: on the windshield.
 export function PillButton({ title, onPress, disabled, dark, small, glass, icon, busy, text, style, accessibilityLabel }: PillButtonProps) {
+  const { INK } = useLook();
+  const styles = useStyles();
   const color = dark || glass ? INK.text : INK.onButton;
   return (
     <Pressable
@@ -40,7 +43,10 @@ export function PillButton({ title, onPress, disabled, dark, small, glass, icon,
   );
 }
 
-export function RoundButton({ icon, label, onPress, size = 46, disabled, bare, fill, tint = INK.text, iconSize, busy, style }: RoundButtonProps) {
+export function RoundButton({ icon, label, onPress, size = 46, disabled, bare, fill, tint: own, iconSize, busy, style }: RoundButtonProps) {
+  const { INK } = useLook();
+  const tint = own ?? INK.text;
+  const styles = useStyles();
   return (
     <Pressable
       onPress={onPress}
@@ -62,7 +68,10 @@ export function RoundButton({ icon, label, onPress, size = 46, disabled, bare, f
   );
 }
 
-export function TextLink({ title, onPress, tint = INK.text2, disabled, icon, strong, text = "body", style, accessibilityLabel }: TextLinkProps) {
+export function TextLink({ title, onPress, tint: own, disabled, icon, strong, text = "body", style, accessibilityLabel }: TextLinkProps) {
+  const { INK } = useLook();
+  const tint = own ?? INK.text2;
+  const styles = useStyles();
   return (
     <Pressable
       onPress={onPress}
@@ -80,6 +89,8 @@ export function TextLink({ title, onPress, tint = INK.text2, disabled, icon, str
 
 // A choice switched on and off: on, it is white with black text.
 export function Chip({ title, on, onPress, many }: ChipProps) {
+  const { INK } = useLook();
+  const styles = useStyles();
   return (
     <Pressable
       onPress={onPress}
@@ -94,6 +105,7 @@ export function Chip({ title, on, onPress, many }: ChipProps) {
 
 // One choice of a few, all in sight (iOS: the system's segments).
 export function Chips<T extends string>({ value, options, labelOf, onChange, label }: ChipsProps<T>) {
+  const styles = useStyles();
   return (
     <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel={label}>
       {options.map((o) => (
@@ -103,7 +115,7 @@ export function Chips<T extends string>({ value, options, labelOf, onChange, lab
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = lookStyles(({ INK }) => StyleSheet.create({
   chips: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -202,4 +214,4 @@ const styles = StyleSheet.create({
     color: INK.onButton,
     fontWeight: "600",
   },
-});
+}));

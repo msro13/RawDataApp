@@ -5,19 +5,18 @@
 // ProgressScreen.ios.tsx.
 import React from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { useColorScheme } from "@/components/ui/scheme";
 
 import { confirmAction } from "./confirm";
 import { pct, summarize, untouched, whenText, type Run, type Summary } from "./history";
 import { clearHistory, useHistory, useProcedures } from "./stores";
-import { HOME, INK } from "@/components/flightgame/theme";
+import { lookStyles } from "@/components/ui/scheme";
 import { Dot } from "@/components/ui/Ink";
 
 const CHART_RUNS = 20; // the latest quizzes over every phase
 
 export default function ProgressScreen() {
-  const theme = useColorScheme() === "dark" ? "dark" : "light";
-  const colors = theme === "dark" ? darkColors : lightColors;
+  const colors = useColors();
+  const styles = useStyles();
   const runs = useHistory();
   const { phases } = useProcedures();
   const allQuiz = runs.filter((r) => r.kind === "quiz" && r.phaseId === null).slice(-CHART_RUNS);
@@ -109,7 +108,8 @@ export default function ProgressScreen() {
 }
 
 // The latest quizzes as bars, oldest left; the last one labelled.
-function Chart({ runs, colors, level }: { runs: Run[]; colors: typeof lightColors; level: (p: number) => string }) {
+function Chart({ runs, colors, level }: { runs: Run[]; colors: ReturnType<typeof useColors>; level: (p: number) => string }) {
+  const styles = useStyles();
   if (runs.length < 2) return null;
   return (
     <View style={styles.chart}>
@@ -130,19 +130,7 @@ function Chart({ runs, colors, level }: { runs: Run[]; colors: typeof lightColor
 
 const CHART_H = 72;
 
-const lightColors = {
-  bg: "#f2f2f7",
-  card: "#ffffff",
-  text: "#000000",
-  secondaryText: "#8e8e93",
-  separator: "#c6c6c8",
-  good: "#34C759",
-  fair: "#FF9500",
-  poor: "#FF3B30",
-  destructive: "#FF3B30",
-};
-
-const darkColors: typeof lightColors = {
+const useColors = lookStyles(({ HOME }) => ({
   bg: HOME.backdrop,
   card: HOME.card,
   text: HOME.text,
@@ -152,9 +140,9 @@ const darkColors: typeof lightColors = {
   fair: HOME.orange,
   poor: HOME.red,
   destructive: HOME.red,
-};
+}));
 
-const styles = StyleSheet.create({
+const useStyles = lookStyles(({ HOME, INK }) => StyleSheet.create({
   container: {
     flex: 1,
   },
@@ -293,4 +281,4 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 6,
   },
-});
+}));

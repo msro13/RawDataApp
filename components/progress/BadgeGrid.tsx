@@ -6,12 +6,15 @@ import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
 
-import { HOME, INK, SPACING } from "@/components/flightgame/theme";
+import { SPACING } from "@/components/flightgame/theme";
+import { lookStyles, useLook } from "@/components/ui/scheme";
 import type { BadgeId } from "@/data/badges";
 
 import { badgeList } from "./badges";
 
 export default function BadgeGrid({ earned, fresh }: { earned: ReadonlySet<BadgeId>; fresh: readonly BadgeId[] }) {
+  const { HOME, INK } = useLook();
+  const styles = useStyles();
   return (
     <View style={styles.grid}>
       {badgeList(earned).map(({ badge, earned: on }) => (
@@ -39,7 +42,7 @@ export default function BadgeGrid({ earned, fresh }: { earned: ReadonlySet<Badge
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = lookStyles(({ HOME, INK }) => StyleSheet.create({
   grid: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -91,4 +94,4 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     backgroundColor: HOME.sky,
   },
-});
+}));

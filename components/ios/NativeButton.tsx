@@ -33,7 +33,7 @@ import {
 import * as Haptics from "expo-haptics";
 import type { SFSymbol } from "expo-symbols";
 
-import { INK } from "@/components/flightgame/theme";
+import { useColorScheme, useLook } from "@/components/ui/scheme";
 import { TEXT, type TextSize } from "@/components/ui/Buttons.types";
 import { liquidGlass } from "@/components/ios/Glass";
 
@@ -95,7 +95,7 @@ const Face = memo(function Face({
   trailing,
   look = "bordered",
   fill,
-  color = INK.text,
+  color: own,
   text = "body",
   weight = "semibold",
   symbolSize = TEXT[text],
@@ -110,6 +110,9 @@ const Face = memo(function Face({
   label,
   onPress,
 }: FaceProps) {
+  const { INK } = useLook();
+  const scheme = useColorScheme();
+  const color = own ?? INK.text;
   const shape = round ? shapes.circle() : shapes.capsule();
   const glass = look === "glass";
   const content = [
@@ -130,7 +133,7 @@ const Face = memo(function Face({
   ];
   return (
     <Host
-      colorScheme="dark"
+      colorScheme={scheme}
       alignment="center"
       ignoreSafeArea="all"
       style={{ position: "absolute", top: -slopY, bottom: -slopY, left: -slopX, right: -slopX }}

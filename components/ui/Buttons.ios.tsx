@@ -4,12 +4,14 @@ import React from "react";
 import { StyleSheet } from "react-native";
 
 import { INK, SPACING } from "@/components/flightgame/theme";
+import { useLook } from "@/components/ui/scheme";
 import { NativeButton } from "@/components/ios/NativeButton";
 import { Segmented } from "@/components/tester/Segmented";
 
 import { SYMBOL, type ChipProps, type ChipsProps, type PillButtonProps, type RoundButtonProps, type TextLinkProps } from "./Buttons.types";
 
 export function PillButton({ title, onPress, disabled, dark, small, glass, icon, busy, text, style, accessibilityLabel }: PillButtonProps) {
+  const { INK } = useLook();
   return (
     <NativeButton
       title={title}
@@ -45,13 +47,14 @@ export function RoundButton({ icon, label, onPress, size = 46, disabled, bare, f
   );
 }
 
-export function TextLink({ title, onPress, tint = INK.text2, disabled, icon, strong, text = "body", style, accessibilityLabel }: TextLinkProps) {
+export function TextLink({ title, onPress, tint, disabled, icon, strong, text = "body", style, accessibilityLabel }: TextLinkProps) {
+  const { INK } = useLook();
   return (
     <NativeButton
       title={title}
       trailing={icon && SYMBOL[icon]}
       look="borderless"
-      color={tint}
+      color={tint ?? INK.text2}
       text={text}
       weight={strong ? "semibold" : "regular"}
       wrap
@@ -64,6 +67,7 @@ export function TextLink({ title, onPress, tint = INK.text2, disabled, icon, str
 }
 
 export function Chip({ title, on, onPress, many }: ChipProps) {
+  const { INK } = useLook();
   return (
     <NativeButton
       title={title}

@@ -9,7 +9,8 @@ import { StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { MaterialIcons } from "@expo/vector-icons";
 
-import { HOME, INK, SPACING } from "@/components/flightgame/theme";
+import { SPACING } from "@/components/flightgame/theme";
+import { lookStyles, useLook } from "@/components/ui/scheme";
 import { levelConditions, levelRoute, starText, type ChapterState, type LevelState } from "@/components/progress/career";
 import { useCareer } from "@/components/progress/useProgress";
 import { Card, Row, SectionLabel } from "@/components/tester/Cards";
@@ -18,6 +19,8 @@ import PageHead from "@/components/PageHead";
 import { PillButton } from "@/components/ui/Ink";
 
 function LevelBrief({ s, onFly }: { s: LevelState; onFly: () => void }) {
+  const { HOME } = useLook();
+  const styles = useStyles();
   const l = s.level;
   return (
     <Card style={styles.brief}>
@@ -46,6 +49,8 @@ function Chapter({ c, selected, onSelect, onFly, prevTitle }: {
   onFly: (s: LevelState) => void;
   prevTitle: string | null;
 }) {
+  const { HOME } = useLook();
+  const styles = useStyles();
   const chosen = c.levels.find((s) => s.level.id === selected) ?? null;
   return (
     <View style={styles.chapter}>
@@ -78,6 +83,7 @@ function Chapter({ c, selected, onSelect, onFly, prevTitle }: {
 }
 
 export default function CareerScreen() {
+  const styles = useStyles();
   const router = useRouter();
   const career = useCareer();
   const [selected, setSelected] = useState<string | null>(career.next?.level.id ?? null);
@@ -104,7 +110,7 @@ export default function CareerScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = lookStyles(({ HOME, INK }) => StyleSheet.create({
   fill: {
     flex: 1,
   },
@@ -180,4 +186,4 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 18,
   },
-});
+}));

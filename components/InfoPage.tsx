@@ -10,7 +10,8 @@ import React from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { HOME, INK, SPACING, TYPE } from "@/components/flightgame/theme";
+import { SPACING, TYPE } from "@/components/flightgame/theme";
+import { lookStyles } from "@/components/ui/scheme";
 import PageHead from "@/components/PageHead";
 import { RoundButton } from "@/components/ui/Ink";
 import { useHydrated } from "@/components/ui/useHydrated";
@@ -45,6 +46,7 @@ export default function InfoPage({
   updated?: string; // "Last updated …"
   sections: Section[];
 }) {
+  const styles = useStyles();
   const router = useRouter();
   // Only once the page is live: the web's static render knows no history
   // (and has no icon font: see useHydrated).
@@ -100,7 +102,7 @@ export default function InfoPage({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = lookStyles(({ HOME, INK }) => StyleSheet.create({
   safe: {
     flex: 1,
     backgroundColor: HOME.sheet,
@@ -163,4 +165,4 @@ const styles = StyleSheet.create({
     lineHeight: 44, // a thumb's height each
     color: HOME.sky,
   },
-});
+}));

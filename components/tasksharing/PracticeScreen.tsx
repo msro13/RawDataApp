@@ -6,18 +6,19 @@
 import React, { useCallback, useState, useMemo, useRef } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useColorScheme } from "@/components/ui/scheme";
 
 import { recordPractice, useProcedures } from "./stores";
-import { alpha, HOME, INK, MONO, ROLE_TINT } from "@/components/flightgame/theme";
+import { alpha, MONO } from "@/components/flightgame/theme";
+import { lookStyles, useLook } from "@/components/ui/scheme";
 import { Card } from "@/components/tester/Cards";
 import { PillButton, RoundButton } from "@/components/ui/Ink";
 
 type Grade = "correct" | "incorrect";
 
 export default function PracticeScreen({ initialPhaseId }: { initialPhaseId?: string }) {
-  const theme = useColorScheme() === "dark" ? "dark" : "light";
-  const colors = theme === "dark" ? darkColors : lightColors;
+  const { HOME, INK } = useLook();
+  const styles = useStyles();
+  const colors = useColors();
   const insets = useSafeAreaInsets();
   const { phases } = useProcedures();
 
@@ -174,26 +175,7 @@ export default function PracticeScreen({ initialPhaseId }: { initialPhaseId?: st
   );
 }
 
-const lightColors = {
-  bg: "#f2f2f7",
-  text: "#000000",
-  secondaryText: "#8e8e93",
-  separator: "#c6c6c8",
-  leftBadge: "#007AFF",
-  rightBadge: "#FF9500",
-  bothBadge: "#34C759",
-  valueText: "#007AFF",
-  correctBg: "rgba(52, 199, 89, 0.1)",
-  incorrectBg: "rgba(255, 59, 48, 0.1)",
-  conditionBg: "#fff3cd",
-  conditionText: "#856404",
-  scorePending: "#e0e0e0",
-  scoreRevealed: "#c7c7cc",
-  scoreCorrect: "#34C759",
-  scoreIncorrect: "#FF3B30",
-};
-
-const darkColors: typeof lightColors = {
+const useColors = lookStyles(({ HOME, ROLE_TINT }) => ({
   bg: HOME.backdrop,
   text: HOME.text,
   secondaryText: HOME.text2,
@@ -210,9 +192,9 @@ const darkColors: typeof lightColors = {
   scoreRevealed: HOME.text2,
   scoreCorrect: HOME.green,
   scoreIncorrect: HOME.red,
-};
+}));
 
-const styles = StyleSheet.create({
+const useStyles = lookStyles(({ HOME, INK }) => StyleSheet.create({
   container: {
     flex: 1,
   },
@@ -346,4 +328,4 @@ const styles = StyleSheet.create({
     opacity: 0.35,
     pointerEvents: "none",
   },
-});
+}));

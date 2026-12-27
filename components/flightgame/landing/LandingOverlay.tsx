@@ -11,19 +11,19 @@ import { ScrollView, StyleSheet, Text, View } from "react-native";
 import Animated, { BounceIn, FadeOut, Keyframe, ZoomIn } from "react-native-reanimated";
 
 import ReplayBubble from "@/components/flightgame/replay/ReplayBubble";
-import { HOME, INK, SPACING, UI, VERDICT_TINT } from "@/components/flightgame/theme";
+import { SPACING, UI } from "@/components/flightgame/theme";
+import { lookStyles, useLook } from "@/components/ui/scheme";
 import type { ButtonIcon } from "@/components/ui/Buttons.types";
 import { Dot, PillButton, TextLink } from "@/components/ui/Ink";
 import { touchdownWord } from "@/components/flightgame/feel";
 import type { Stamp } from "@/sim/game/challengeFlow";
 
 import type { FlareCue } from "./cue";
-import type { ReportItem, Verdict } from "@/sim/game/score";
+import type { ReportItem } from "@/sim/game/score";
 
 const STAMP_H = 112;
 const CUE_H = 64;
 // "info": shown, not judged (a memory item that does not apply).
-const VERDICT_COLOUR: Record<Verdict, string> = VERDICT_TINT;
 
 // How the stamp comes, by the touchdown (15 Dec 2026, the user: a
 // different animation for each landing): a soft one springs in, a firm one
@@ -60,6 +60,7 @@ function stampEntering(word: string) {
 // (sim/game/challengeFlow.ts). centreY: where its middle goes, from the
 // top (default: the middle).
 export function TouchdownStamp({ stamp, centreY }: { stamp: Stamp; centreY?: number }) {
+  const styles = useStyles();
   const word = touchdownWord(stamp);
   return (
     <View pointerEvents="none" style={[styles.fill, centreY !== undefined && { justifyContent: "flex-start" }]}>
@@ -79,6 +80,7 @@ export function TouchdownStamp({ stamp, centreY }: { stamp: Stamp; centreY?: num
 // The flare cue (cue.ts), Base training's only help: FLARE, then RETARD,
 // a word over the windshield where the stamp comes, never on the PFD.
 export function FlareCueChip({ cue, centreY }: { cue: Exclude<FlareCue, null>; centreY?: number }) {
+  const styles = useStyles();
   return (
     <View pointerEvents="none" style={[styles.fill, centreY !== undefined && { justifyContent: "flex-start" }]}>
       <Animated.View
@@ -121,6 +123,8 @@ export function ReportCard({
   onReplay?: () => void; // the landing just flown, seen from outside
   actions: ReportAction[];
 }) {
+  const { HOME } = useLook();
+  const styles = useStyles();
   const accent = report.crashed ? HOME.red : report.score >= 75 ? HOME.green : report.score >= 40 ? HOME.orange : HOME.red;
   return (
     <View style={[styles.fill, styles.dim]}>
@@ -157,11 +161,13 @@ export function ReportCard({
 // A report's figures, each with its verdict's dot: the landing's, or a
 // memory item's with its reference.
 export function ReportItems({ items }: { items: ReportItem[] }) {
+  const { VERDICT_TINT } = useLook();
+  const styles = useStyles();
   return (
     <View style={styles.items}>
       {items.map((i, k) => (
         <View key={i.label} style={[styles.item, k > 0 && styles.itemEdge]}>
-          <Dot color={VERDICT_COLOUR[i.verdict]} />
+          <Dot color={VERDICT_TINT[i.verdict]} />
           {i.ref ? (
             <View style={styles.labelCol}>
               <Text style={styles.label}>{i.label}</Text>
@@ -182,6 +188,7 @@ export function ReportItems({ items }: { items: ReportItem[] }) {
 }
 
 export function Buttons({ actions }: { actions: ReportAction[] }) {
+  const styles = useStyles();
   return (
     <View style={styles.buttons}>
       {actions.map((a) => (
@@ -191,7 +198,7 @@ export function Buttons({ actions }: { actions: ReportAction[] }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = lookStyles(({ HOME, INK }) => StyleSheet.create({
   fill: {
     position: "absolute",
     left: 0,
@@ -373,4 +380,4 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingHorizontal: SPACING.sm,
   },
-});
+}));

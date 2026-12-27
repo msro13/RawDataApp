@@ -3,7 +3,6 @@ import { StyleSheet, Text, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import type { MaterialIcons } from "@expo/vector-icons";
 
-import { TONE_COLOUR } from "@/components/flightgame/debrief/DebriefCard";
 import {
   debriefOfEntry,
   logSummary,
@@ -21,7 +20,8 @@ import { landingHistoryStore } from "@/components/flightgame/landing/historyStor
 import { ReportCard } from "@/components/flightgame/landing/LandingOverlay";
 import DebriefDeck from "@/components/flashcards/DebriefDeck";
 import { isLogFilter, LOG_FILTERS, logBest, logCounts, logRows, type LogFilter, type LogSources } from "@/components/flightgame/logbook/logbook";
-import { HOME, SPACING } from "@/components/flightgame/theme";
+import { SPACING, type Look } from "@/components/flightgame/theme";
+import { lookStyles, useLook } from "@/components/ui/scheme";
 import { confirmAction } from "@/components/tasksharing/confirm";
 import { ActionCard, Card, Row, SectionLabel } from "@/components/tester/Cards";
 import CircleButton from "@/components/tester/CircleButton";
@@ -34,11 +34,11 @@ const OUTCOME_ICON: Record<Outcome, keyof typeof MaterialIcons.glyphMap> = {
   "go-around": "flight-takeoff",
   crash: "report",
 };
-const ROW_TINT: Record<Tone, string> = { ...TONE_COLOUR, info: HOME.text };
+const useRowTint = lookStyles<Record<Tone, string>>(({ HOME, VERDICT_TINT }) => ({ ...VERDICT_TINT, info: HOME.text }));
 const PAGE = 20; // approaches shown, then "Show more"
 
 // The score's colour, as the report card's verdicts.
-const scoreTint = (e: LandingEntry | FailureEntry) =>
+const scoreTint = (e: LandingEntry | FailureEntry, { HOME }: Look) =>
   e.report.crashed || e.report.score < 40 ? HOME.red : e.report.score >= 75 ? HOME.green : HOME.orange;
 
 // The Approach tab (13 Nov 2026; the approaches flown, 18 Nov 2026, the
@@ -53,6 +53,7 @@ const scoreTint = (e: LandingEntry | FailureEntry) =>
 // (the user: the Logbook was not intuitive as a tab; `filter` opens it on
 // one of its three lists).
 export default function LogbookScreen() {
+  const styles = useStyles();
   const router = useRouter();
   const params = useLocalSearchParams<{ filter?: string }>();
   const log = useApproachLog();
@@ -167,6 +168,8 @@ function OtherLog({
   onMore: () => void;
   onOpen: (e: LandingEntry | FailureEntry) => void;
 }) {
+  const styles = useStyles();
+  const look = useLook();
   const rows = logRows(src, filter);
   const best = logBest(src, filter);
   if (rows.length === 0) {
@@ -208,7 +211,7 @@ function OtherLog({
               key={e.id}
               first={i === 0}
               icon={memory ? "warning" : "emoji-events"}
-              tint={scoreTint(e)}
+              tint={scoreTint(e, look)}
               title={memory ? (e as FailureEntry).report.title : (e as LandingEntry).title || "Challenge"}
               detail={detail.filter(Boolean).join(" · ")}
               value={`${e.report.score} · ${e.report.grade}`}
@@ -226,12 +229,13 @@ function OtherLog({
 
 // An approach flown: how it went, where from and when; its landing's score.
 function FlownRow({ entry, first, onPress }: { entry: LoggedApproach; first: boolean; onPress: () => void }) {
+  const rowTint = useRowTint();
   const d = debriefOfEntry(entry);
   return (
     <Row
       first={first}
       icon={OUTCOME_ICON[entry.facts.outcome]}
-      tint={ROW_TINT[d.tone]}
+      tint={rowTint[d.tone]}
       title={d.headline}
       detail={`${setupLine(entry.setup)}\n${whenFlown(entry.at)}`}
       value={entry.facts.outcome === "landed" && d.landing ? String(d.landing.score) : undefined}
@@ -242,6 +246,7 @@ function FlownRow({ entry, first, onPress }: { entry: LoggedApproach; first: boo
 
 // The log in three figures, then how the approaches ended.
 function Stats({ summary: s }: { summary: LogSummary }) {
+  const styles = useStyles();
   const pct = s.checked > 0 ? `${Math.round((100 * s.stable) / s.checked)}%` : "–";
   const ended = [
     `${s.landed} landed`,
@@ -261,6 +266,7 @@ function Stats({ summary: s }: { summary: LogSummary }) {
 }
 
 function Figure({ value, label }: { value: string; label: string }) {
+  const styles = useStyles();
   return (
     <View style={styles.figure} accessible accessibilityLabel={`${value} ${label}`}>
       <Text style={styles.figureValue}>{value}</Text>
@@ -269,7 +275,7 @@ function Figure({ value, label }: { value: string; label: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = lookStyles(({ HOME }) => StyleSheet.create({
   fill: {
     flex: 1,
   },
@@ -308,4 +314,4 @@ const styles = StyleSheet.create({
     color: HOME.text3,
     fontSize: 13,
   },
-});
+}));
