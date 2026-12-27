@@ -10,15 +10,14 @@ import React from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { SUPPORT_EMAIL } from "@/constants/contact";
 import { SPACING, TYPE } from "@/components/flightgame/theme";
 import { lookStyles } from "@/components/ui/scheme";
 import PageHead from "@/components/PageHead";
 import { RoundButton } from "@/components/ui/Ink";
 import { useHydrated } from "@/components/ui/useHydrated";
 
-// Where people reach the developer (decided 10 Nov 2026, the user, the
-// developer not named; the app's own address since 7 Dec 2026).
-export const SUPPORT_EMAIL = "support@flyairbus.app";
+export { SUPPORT_EMAIL };
 export const SUPPORT_MAILTO = `mailto:${SUPPORT_EMAIL}` as Href;
 
 // A paragraph: text, with links as { text, href } parts (a route, or a

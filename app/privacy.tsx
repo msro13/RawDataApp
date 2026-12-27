@@ -38,7 +38,7 @@ const SECTIONS: Section[] = [
   {
     paragraphs: [
       [
-        "Runway 35 is a flight training game. This policy explains what data the app uses, where it goes and what you can do about it, whether you use the app on iPhone or iPad, on Android, or in a web browser. It is published by the developer of Runway 35, the seller named on its App Store page (\"we\").",
+        "Runway 35 is a game where you fly an approach by hand, replay your landing and challenge a colleague. This policy explains how the developer of Runway 35 handles your data on iPhone, iPad, Android and the web.",
       ],
     ],
   },
@@ -46,10 +46,18 @@ const SECTIONS: Section[] = [
     heading: "In short",
     paragraphs: [
       [
-        "Runway 35 has no ads, no analytics tools and no tracking, and we do not sell or share your personal data for advertising.",
+        "Runway 35 has no ads. We do not track you across apps or websites, sell your personal data or share it for advertising. We count how often people use challenge links, and Expo counts installations of each update.",
       ],
       [
-        "Most of what you do stays on your device. Signing in is optional: if you sign in with Apple or Google, we keep a small account so your best landings can go on the ranking and your name and photo follow you to your other devices. The command upgrade interview, which needs an account, sends your answers to Anthropic's AI to write each reply; with your permission, ElevenLabs reads the fleet manager's words aloud.",
+        "You can fly without an account. If you share a challenge, anyone with the link can see your landing report and replay until the link expires. If you have a username, turn off “Send it as” before sharing to leave it out of the link.",
+      ],
+      [
+        "Signing in lets you post scores, join crews and save replays to your account. The optional command upgrade interview sends your answers to Anthropic to generate replies. With your permission, ElevenLabs reads those replies aloud.",
+      ],
+      [
+        "For privacy questions or requests, email ",
+        { text: SUPPORT_EMAIL, href: SUPPORT_MAILTO },
+        ".",
       ],
     ],
   },
@@ -92,7 +100,7 @@ const SECTIONS: Section[] = [
   {
     heading: "Challenges, crews and replays",
     paragraphs: [
-      ["When you choose to share a challenge, anyone with the link can read its settings, weather seed, expiry, landing score, g figure, centreline offset and touchdown distance. It also carries your username, if you have chosen one, unless you turn off Send it as on the sharing sheet. The link carries no account or device identifier. It works through its expiry date, at most 30 days. So that the link can show your landing’s report and replay, sharing also sends our server the touchdown’s figures, the flight path, the aircraft’s movements, the aircraft shown and the weather. Anyone with the link can watch them. They are kept without your name, account or device, so we cannot tell whose they are, and are not available after the expiry date. Deleting an account cannot recall links, images or clips others have received."],
+      ["When you choose to share a challenge, anyone with the link can read its settings, weather seed, expiry, landing score, g figure, centreline offset and touchdown distance. It also carries your username, if you have chosen one, unless you turn off “Send it as” on the sharing sheet. The link carries no account or device identifier. It works through its expiry date, at most 30 days. So that the link can show your landing’s report and replay, sharing also sends our server the touchdown’s figures, the flight path, the aircraft’s movements, the aircraft shown and the weather. Anyone with the link can watch them. They are kept without your name, account or device, so we cannot tell whose they are, and are not available after the expiry date. Deleting an account cannot recall links, images or clips others have received."],
       ["To see whether challenges are used, our server keeps a daily total of how many were sent, opened, flown and answered, how many pilots sent their first, and how many people tapped Get Runway 35. Each adds one to that day’s total. The totals hold nothing about you, your device or your landing, and cannot be traced back to you. Your device remembers which links it has counted, so that none is counted twice."],
       ["Your automatic personal best and the replays saved on this device, as a guest or without a connection, stay on it. Anyone using this device profile can watch them. When you export an image or video, you choose where it goes. The optional Daily reminder is scheduled locally."],
       ["When you save a replay while signed in, we store its flight path, aircraft movements, the aircraft shown, weather, score, time and any playable challenge with your account. Saved replays start private. Friends lets everyone who currently shares a crew with you watch, including new members. Public lets anyone with the link watch. Viewers can export clips and share challenge links. Your device keeps a copy of them, so that you can watch without a connection, until you sign out. You can change access or delete recordings in Profile → Replays. Deleting your account removes your saved recordings. These changes cannot recall copies already shared."],
@@ -254,8 +262,8 @@ export default function PrivacyScreen() {
   return (
     <InfoPage
       title="Privacy policy"
-      description="What Runway 35 keeps on your device, what an optional account keeps, and which services the interview uses: no ads, analytics or tracking."
-      updated="Last updated 25 December 2026"
+      description="How Runway 35 handles your data, who can see your landings and replays, and how to delete your account or contact us."
+      updated="Last updated 27 December 2026"
       sections={SECTIONS}
     />
   );

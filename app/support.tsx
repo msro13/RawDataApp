@@ -11,7 +11,7 @@ const SECTIONS: Section[] = [
   {
     paragraphs: [
       [
-        "Runway 35 is a hand-flying trainer for raw-data ILS approaches in an A320-type airliner. Set up the approach (distance, intercept angle, wind, turbulence and ceiling), then fly it with the sidestick, thrust levers, flaps, gear and speedbrake, on a primary flight display and a navigation display with the view ahead.",
+        "Fly an ILS approach by hand, replay your landing and challenge a colleague to see who lands it better.",
       ],
     ],
   },
@@ -21,7 +21,7 @@ const SECTIONS: Section[] = [
       [
         "Email the developer at ",
         { text: SUPPORT_EMAIL, href: SUPPORT_MAILTO },
-        ". Please include your device, its iOS or iPadOS version, and what happened. You will get a reply as soon as possible.",
+        ". Please include your device, its operating system or browser version, and what happened. You will get a reply as soon as possible.",
       ],
       [
         "For ideas and opinions, use Feedback in Profile: it writes your answers into an email to the developer, which you send from your own mail app.",
@@ -61,7 +61,7 @@ const SECTIONS: Section[] = [
     heading: "Privacy",
     paragraphs: [
       [
-        "Runway 35 has no ads, analytics or tracking. Your profile and results stay on your device; optional sign-in adds your best landings to the ranking. You choose when to share invitations, join crews or post event results. The interview sends your answers to Anthropic’s AI. Read the ",
+        "You can fly without signing in. If you sign in, your best Challenge landings appear in the public rankings. You choose when to share invitations, join crews or post event results. The interview sends your answers to Anthropic’s AI. Read the ",
         { text: "privacy policy", href: "/privacy" as Href },
         ".",
       ],
@@ -81,7 +81,7 @@ export default function SupportScreen() {
   return (
     <InfoPage
       title="Support"
-      description="Help with Runway 35, the hand-flying trainer for raw-data ILS approaches."
+      description="Get help with Runway 35, landing replays, challenges and your account."
       sections={SECTIONS}
     />
   );
