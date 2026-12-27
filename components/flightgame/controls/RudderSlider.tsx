@@ -28,6 +28,9 @@ type Props = {
   height: number; // the caption and the track
   onChange: (v: number) => void;
   joystick?: SharedValue<number>; // a computer's joystick: the knob follows it, let go
+  // The caption right of the track, where there is room for both, rather
+  // than over it: a low strip (a phone's portrait since 27 Dec 2026).
+  beside?: boolean;
 };
 
 // The knob: wide and tall enough to grab at a glance (21 Dec 2026, the
@@ -39,6 +42,8 @@ const KNOB_SHARE = 0.3; // of the track, at most
 const KNOB_H = { min: 22, max: 30 };
 const TRACK_H = 14;
 const SIDE = 18; // the L and R either side
+const BESIDE_W = 58; // the caption right of them,
+const BESIDE_TRACK_MIN = 110; // where it leaves the track this
 const CENTRE_MS = 120;
 
 function knobWidth(w: number): number {
@@ -53,8 +58,9 @@ function deflection(x: number, w: number): number {
   return Math.max(-1, Math.min(1, (x - w / 2) / half));
 }
 
-export default function RudderSlider({ width, height, onChange, tactile = false, joystick }: Props) {
-  const trackW = Math.max(60, width - 2 * SIDE);
+export default function RudderSlider({ width, height, onChange, tactile = false, joystick, beside = false }: Props) {
+  const besideW = beside && width - 2 * SIDE - BESIDE_W >= BESIDE_TRACK_MIN ? BESIDE_W : 0;
+  const trackW = Math.max(60, width - 2 * SIDE - besideW);
   const v = useSharedValue(0);
   const emit = useCallback((d: number) => onChange(d), [onChange]);
 
@@ -89,16 +95,16 @@ export default function RudderSlider({ width, height, onChange, tactile = false,
   const reach = (trackW - knobW) / 2;
   const grips = knobW >= 30 ? 4 : 2;
   const knob = useAnimatedStyle(() => ({ transform: [{ translateX: (v.get() || (joystick?.get() ?? 0)) * reach }] }));
-  const knobH = Math.max(KNOB_H.min, Math.min(KNOB_H.max, height - 20));
-  const touchH = knobH + 4;
-  const captionH = Math.max(0, height - touchH + 6);
+  const knobH = Math.max(KNOB_H.min, Math.min(KNOB_H.max, height - (beside ? 4 : 20)));
+  const touchH = beside ? height : knobH + 4;
+  const captionH = beside ? 0 : Math.max(0, height - touchH + 6);
 
   return (
     <View style={{ width, height }} accessible accessibilityLabel="Rudder pedals: slide left or right, let go to centre">
       {captionH >= 10 && (
         <Text style={[styles.caption, { height: captionH, fontSize: Math.min(13, captionH - 1) }]}>RUDDER</Text>
       )}
-      <View style={styles.row}>
+      <View style={[styles.row, beside && styles.rowAlone]}>
         <Text style={styles.side}>L</Text>
         <GestureDetector gesture={pan}>
           {/* A taller touch area than the track, easy to catch. */}
@@ -114,6 +120,7 @@ export default function RudderSlider({ width, height, onChange, tactile = false,
           </View>
         </GestureDetector>
         <Text style={styles.side}>R</Text>
+        {besideW > 0 && <Text style={[styles.caption, styles.beside]} numberOfLines={1}>RUDDER</Text>}
       </View>
     </View>
   );
@@ -135,6 +142,14 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     marginTop: -6,
+  },
+  rowAlone: {
+    marginTop: 0,
+  },
+  beside: {
+    width: BESIDE_W,
+    fontSize: 12,
+    letterSpacing: 0.5,
   },
   side: {
     width: SIDE,

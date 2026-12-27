@@ -19,7 +19,7 @@ import { COLORS, PFD_FONT, UI } from "@/components/flightgame/theme";
 
 type Props = {
   width: number;
-  height: number; // the caption and the pad
+  height: number; // the caption and the pad; in a low strip the caption on the pad
   onChange: (v: number) => void;
 };
 
@@ -63,16 +63,19 @@ export default function ToeBrakes({ width, height, onChange }: Props) {
 
   const fill = useAnimatedStyle(() => ({ transform: [{ scaleX: Math.max(0.001, v.get()) }] }));
   const captionH = Math.max(0, height - PAD_H - 6);
+  const low = captionH < 10;
+  const padH = low ? height - 4 : PAD_H;
 
   return (
     <View style={{ width, height }} accessible accessibilityLabel="Toe brakes: slide right to press harder, let go to release">
-      {captionH >= 10 && (
+      {!low && (
         <Text style={[styles.caption, { height: captionH, fontSize: Math.min(13, captionH - 1) }]}>BRAKES</Text>
       )}
       <GestureDetector gesture={pan}>
-        <View style={[styles.touch, { width }]}>
-          <View style={[styles.pad, { width }]}>
+        <View style={[styles.touch, { width }, low && { height, marginTop: 0 }]}>
+          <View style={[styles.pad, { width, height: padH }]}>
             <Animated.View style={[MOVING, styles.fill, { width }, fill]} />
+            {low && <Text style={[styles.caption, { fontSize: 12, lineHeight: padH - 2 }]}>BRAKES</Text>}
           </View>
         </View>
       </GestureDetector>
@@ -93,7 +96,6 @@ const styles = StyleSheet.create({
     marginTop: -6,
   },
   pad: {
-    height: PAD_H,
     borderRadius: 4,
     backgroundColor: UI.barGlass,
     borderWidth: StyleSheet.hairlineWidth,

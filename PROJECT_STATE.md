@@ -85,6 +85,7 @@ Agents alternate on this repo. Branches are `claude/*` (Claude Code) and `codex/
 | #225 | 27 Dec | `claude/project-thread-k6e02f` | **The new scenery outside the 3D cockpit** (the user: "I can see the new scenery from the 2d cockpit view but not from the 3d"): on an iPhone Unity draws the valley and the scanned airport behind the deck, both aircraft's (section 3; CLAUDE.md's "Outside the 3D cockpit"). The web and Android keep their own windshield's scenery. Needs a new iOS build; not yet seen on an iPhone. |
 | #226 | 27 Dec | `claude/project-thread-vq49vf` | **The engine failure practice looks at each control** (the user: "The view should point automatically towards the item and then expect an action from the user"): the 3D deck over the windshield, a pointing hand on the lever, master, FIRE pushbutton, agent, FCU key or flaps, the pilot monitoring's waiting for the word, the pilot's own pressed, pulled or dragged there; a small PFD and E/WD stay in sight. The decks' readings gained each engine's own (`engines`) and the gear lever's place (`gearLever`). CLAUDE.md's EFATO entry. Not yet seen on an iPhone. |
 | #227 | 27 Dec | `claude/project-thread-vq49vf` | **The PM's standard callouts in the engine failure practice** (the user: "add the standard callouts from the PM in each situation"), read on the strip and heard: 64 calls (`sim/efato/calls.ts`) in one voice, `assets/sound/crew.mp3`, cut by `scripts/sound/crew.py`, played one at a time by `components/efato/voice`. New: CHECKED to each FMA read-out, CLEAR ENGINE? and REMOVE STATUS? on the pilot flying's word, 1,000 to go, BANK and SINK RATE. CLAUDE.md's EFATO entry. Not yet heard on an iPhone. |
+| #228 | not yet | `claude/project-thread-vq49vf` | **More outside in the 2D cockpit** (the user, 27 Dec, on a drawing over a screenshot): in a phone's portrait the rudder moves up to a strip under the PFD or the ND and everything else down, the windshield taking the height, about a third more in view on a 15 Pro (`phonePortrait.ts`, pure and tested; `RudderSlider`'s `beside`). The brake panel of LOSS OF BRAKING, whose PARK BRK was cut off on a phone, has an arrangement for a low pedestal. iPads and landscape unchanged. Tried in the web preview, not on an iPhone. Also the notes of 4.0's first iOS update, and the Unity pin of `scripts/unity/check.mjs` at `unity-46963259eb8e` (#225's tree). |
 
 ### What #169 changed
 
@@ -181,7 +182,7 @@ PR #168's own caveats: some panel pages and switches are illustrative only. Perf
 
 ## 5. Build, release and environments
 
-- **4.0 release preparation, 27 Dec 2026**. The app version and Expo runtime are 4.0. Git-based iOS builds use the verified Unity release `unity-0e8e3a2a149f` for the current `unity/` tree. Check the pin in `scripts/unity/check.mjs` when that tree changes.
+- **4.0 release preparation, 27 Dec 2026**. The app version and Expo runtime are 4.0. Git-based iOS builds use the verified Unity release `unity-46963259eb8e` for the current `unity/` tree. Check the pin in `scripts/unity/check.mjs` when that tree changes.
 
 - **Latest release, 23 Dec 2026 (evening), newer than the API Worker entry below**: `main` at `1a7361a`, the live interview's quicker reply (#201).
   - API Worker version `20dcddd1-acde-4da5-aed5-1a48f41cee0b` (to roll back: `368aca21-63e8-472b-843d-c8ec1ffe3eb2`, #197's). No table changed.
