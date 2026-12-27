@@ -192,7 +192,7 @@ function a350Shot(control: Control, side: Side | null): Shot {
       return { eye: [0.1, 1.33, 0.72], at: [0, 1.113, 0.09], span: [120, 90] };
     case "LEVEL":
     case "ALT":
-      return { eye: [0.14, 1.33, 0.72], at: [0.06, 1.11, 0.095], span: [130, 90] };
+      return { eye: [0.14, 1.33, 0.72], at: [0.06, 1.118, 0.095], span: [130, 90] };
   }
 }
 
