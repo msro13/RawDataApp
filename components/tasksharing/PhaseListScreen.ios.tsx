@@ -20,13 +20,15 @@ import { confirmAction } from "./confirm";
 import { summarize } from "./history";
 import { changeCount, EMPTY_OVERRIDES, isDefault, withPhaseRestored } from "./procedures";
 import { useHistory, useProcedures } from "./stores";
-import { HOME, INK } from "@/components/flightgame/theme";
+import { lookStyles, useLook } from "@/components/ui/scheme";
 import { Dot } from "@/components/ui/Ink";
 
 const SPLIT_MIN = 760;
 const SIDEBAR_W = 360;
 
 export default function PhaseListScreen() {
+  const { HOME, INK } = useLook();
+  const styles = useStyles();
   const router = useRouter();
   const p = usePalette();
   const { width } = useWindowDimensions();
@@ -174,7 +176,7 @@ export default function PhaseListScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = lookStyles(({ HOME, INK }) => StyleSheet.create({
   restore: {
     height: 40,
     paddingHorizontal: 16,
@@ -285,4 +287,4 @@ const styles = StyleSheet.create({
     bottom: 0,
     height: StyleSheet.hairlineWidth,
   },
-});
+}));

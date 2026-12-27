@@ -6,15 +6,18 @@ import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } fro
 import Animated, { useReducedMotion } from "react-native-reanimated";
 import { MaterialIcons } from "@expo/vector-icons";
 
-import { HOME, HOME_SHEET, INK, SPACING } from "@/components/flightgame/theme";
+import { SPACING } from "@/components/flightgame/theme";
+import { lookStyles, useLook } from "@/components/ui/scheme";
 
 type Icon = keyof typeof MaterialIcons.glyphMap;
 
 export function Card({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
+  const styles = useStyles();
   return <View style={[styles.card, style]}>{children}</View>;
 }
 
 export function SectionLabel({ children }: { children: string }) {
+  const styles = useStyles();
   return (
     <Text style={styles.section} accessibilityRole="header">
       {children}
@@ -24,6 +27,7 @@ export function SectionLabel({ children }: { children: string }) {
 
 // Over one control or a question: smaller than a section's heading.
 export function FieldLabel({ children }: { children: string }) {
+  const styles = useStyles();
   return <Text style={styles.fieldLabel}>{children}</Text>;
 }
 
@@ -33,9 +37,9 @@ export function FieldLabel({ children }: { children: string }) {
 // `titleTint`: the title's, for the pilot's own place.
 export function Row({
   icon,
-  tint = HOME.text,
+  tint,
   title,
-  titleTint = HOME.text,
+  titleTint,
   detail,
   value,
   onPress,
@@ -52,6 +56,8 @@ export function Row({
   first?: boolean; // no separator above
   destructive?: boolean;
 }) {
+  const { HOME } = useLook();
+  const styles = useStyles();
   return (
     <Pressable
       onPress={onPress}
@@ -61,7 +67,7 @@ export function Row({
     >
       <IconWell icon={icon} tint={destructive ? HOME.red : tint} />
       <View style={styles.rowText}>
-        <Text style={[styles.rowTitle, { color: destructive ? HOME.red : titleTint }]}>{title}</Text>
+        <Text style={[styles.rowTitle, { color: destructive ? HOME.red : titleTint ?? HOME.text }]}>{title}</Text>
         {detail ? <Text style={styles.rowDetail}>{detail}</Text> : null}
       </View>
       {value ? <Text style={styles.value}>{value}</Text> : null}
@@ -71,10 +77,12 @@ export function Row({
 }
 
 // An icon on a round dark well, as the round buttons.
-function IconWell({ icon, tint = HOME.text }: { icon: Icon; tint?: string }) {
+function IconWell({ icon, tint }: { icon: Icon; tint?: string }) {
+  const { HOME } = useLook();
+  const styles = useStyles();
   return (
     <View style={styles.icon}>
-      <MaterialIcons name={icon} size={20} color={tint} />
+      <MaterialIcons name={icon} size={20} color={tint ?? HOME.text} />
     </View>
   );
 }
@@ -82,6 +90,8 @@ function IconWell({ icon, tint = HOME.text }: { icon: Icon; tint?: string }) {
 // The page's main action: a tall white card, black on it, its icon in the
 // app's blue.
 export function ActionCard({ icon, title, detail, onPress }: { icon: Icon; title: string; detail: string; onPress: () => void }) {
+  const { HOME } = useLook();
+  const styles = useStyles();
   return (
     <Pressable
       onPress={onPress}
@@ -89,7 +99,7 @@ export function ActionCard({ icon, title, detail, onPress }: { icon: Icon; title
       accessibilityLabel={title}
       style={({ pressed }) => [styles.action, pressed && { backgroundColor: HOME.accentPressed }]}
     >
-      <MaterialIcons name={icon} size={32} color={HOME.skyOnWhite} />
+      <MaterialIcons name={icon} size={32} color={HOME.skyOnButton} />
       <View style={styles.actionText}>
         <Text style={styles.actionTitle}>{title}</Text>
         <Text style={styles.actionDetail}>{detail}</Text>
@@ -103,6 +113,8 @@ export function ActionCard({ icon, title, detail, onPress }: { icon: Icon; title
 // about it, its icon in the app's blue (Home's Train and Your record). Two
 // go in a `Tiles` row, four on an iPad. It gives a little under the finger.
 export function Tile({ icon, title, detail, onPress }: { icon: Icon; title: string; detail: string; onPress: () => void }) {
+  const { HOME } = useLook();
+  const styles = useStyles();
   const [pressed, setPressed] = useState(false);
   const still = useReducedMotion();
   return (
@@ -127,6 +139,7 @@ export function Tile({ icon, title, detail, onPress }: { icon: Icon; title: stri
 }
 
 export function Tiles({ children }: { children: React.ReactNode }) {
+  const styles = useStyles();
   return <View style={styles.tiles}>{children}</View>;
 }
 
@@ -134,7 +147,7 @@ export function Tiles({ children }: { children: React.ReactNode }) {
 // whose types take no transition.
 const GIVE = { transitionProperty: "transform", transitionDuration: 120, transitionTimingFunction: "ease-out" } as const;
 
-const styles = StyleSheet.create({
+const useStyles = lookStyles(({ HOME, HOME_SHEET, INK }) => StyleSheet.create({
   card: {
     borderRadius: INK.cardRadius,
     borderCurve: "continuous",
@@ -255,4 +268,4 @@ const styles = StyleSheet.create({
     fontSize: 15,
     lineHeight: 20,
   },
-});
+}));

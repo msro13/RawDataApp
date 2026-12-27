@@ -27,7 +27,8 @@ import type { EdgeInsets } from "react-native-safe-area-context";
 
 import { starsOf, touchdownWord } from "@/components/flightgame/feel";
 import { reportFeel } from "@/components/flightgame/haptics";
-import { HOME, INK, SPACING, VERDICT_TINT } from "@/components/flightgame/theme";
+import { SPACING } from "@/components/flightgame/theme";
+import { lookStyles, useLook } from "@/components/ui/scheme";
 import Confetti from "@/components/ui/Celebration";
 import { Dot, PillButton, TextLink } from "@/components/ui/Ink";
 import { FEEL } from "@/data/feel";
@@ -122,6 +123,8 @@ export default function ChallengeReport({
   detailed?: boolean; // every figure shown from the start
   insets: EdgeInsets;
 }) {
+  const { INK } = useLook();
+  const styles = useStyles();
   const [all, setAll] = useState(detailed);
   const { width, height } = useWindowDimensions();
   const [figure, setFigure] = useState({ x: 0, y: 0, w: 0, h: 0 }); // on the screen
@@ -324,6 +327,8 @@ export default function ChallengeReport({
 
 // What a figure cost, in whole points: the costliest in white.
 function CostRow({ cost, first }: { cost: Cost; first: boolean }) {
+  const { VERDICT_TINT } = useLook();
+  const styles = useStyles();
   return (
     <View style={styles.cost} accessible accessibilityLabel={`${cost.label}, ${cost.value}: ${cost.lost} ${cost.lost === 1 ? "point" : "points"} lost`}>
       <Dot color={VERDICT_TINT[cost.verdict]} />
@@ -336,7 +341,7 @@ function CostRow({ cost, first }: { cost: Cost; first: boolean }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = lookStyles(({ HOME, INK }) => StyleSheet.create({
   page: {
     ...StyleSheet.absoluteFill,
     backgroundColor: HOME.backdrop,
@@ -556,4 +561,4 @@ const styles = StyleSheet.create({
   wideButton: {
     flex: 1,
   },
-});
+}));

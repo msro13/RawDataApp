@@ -11,12 +11,13 @@ import { NativeButton } from "@/components/ios/NativeButton";
 import { confirmAction } from "./confirm";
 import { pct, summarize, untouched, whenText, type Run, type Summary } from "./history";
 import { clearHistory, useHistory, useProcedures } from "./stores";
-import { HOME, INK } from "@/components/flightgame/theme";
+import { lookStyles } from "@/components/ui/scheme";
 import { Dot } from "@/components/ui/Ink";
 
 const CHART_RUNS = 20; // the latest quizzes over every phase
 
 export default function ProgressScreen() {
+  const styles = useStyles();
   const p = usePalette();
   const colors = { text: p.text, secondaryText: p.secondary, separator: p.separator, good: p.green, fair: p.orange, poor: p.red, destructive: p.red };
   const runs = useHistory();
@@ -112,6 +113,7 @@ export default function ProgressScreen() {
 
 // The latest quizzes as bars, oldest left; the last one labelled.
 function Chart({ runs, colors, level }: { runs: Run[]; colors: { separator: Palette["separator"]; secondaryText: string }; level: (p: number) => string }) {
+  const styles = useStyles();
   if (runs.length < 2) return null;
   return (
     <View style={styles.chart}>
@@ -132,7 +134,7 @@ function Chart({ runs, colors, level }: { runs: Run[]; colors: { separator: Pale
 
 const CHART_H = 72;
 
-const styles = StyleSheet.create({
+const useStyles = lookStyles(({ HOME, INK }) => StyleSheet.create({
   clear: {
     minHeight: 44,
     marginTop: 20,
@@ -261,4 +263,4 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 6,
   },
-});
+}));

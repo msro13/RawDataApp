@@ -3,12 +3,15 @@
 import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { INK, SPACING } from "@/components/flightgame/theme";
+import { SPACING } from "@/components/flightgame/theme";
+import { lookStyles, useLook } from "@/components/ui/scheme";
 import { IconSymbol } from "@/components/ui/IconSymbol";
 
 import type { MoreMenuProps } from "./MoreMenu.types";
 
 export default function MoreMenu({ items, size, open, onOpen }: MoreMenuProps) {
+  const { INK } = useLook();
+  const styles = useStyles();
   return (
     <View>
       {open ? (
@@ -43,7 +46,7 @@ export default function MoreMenu({ items, size, open, onOpen }: MoreMenuProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = lookStyles(({ INK }) => StyleSheet.create({
   button: {
     alignItems: "center",
     justifyContent: "center",
@@ -76,4 +79,4 @@ const styles = StyleSheet.create({
     color: INK.text,
     fontSize: 17,
   },
-});
+}));

@@ -8,11 +8,11 @@ import React, { useEffect } from "react";
 import { AccessibilityInfo, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import ReplayBubble from "@/components/flightgame/replay/ReplayBubble";
-import { HOME, INK, SPACING, VERDICT_TINT } from "@/components/flightgame/theme";
+import { SPACING } from "@/components/flightgame/theme";
+import { lookStyles, useLook } from "@/components/ui/scheme";
 import { Dot, PillButton } from "@/components/ui/Ink";
 import type { Debrief, Tone } from "@/sim/game/approach";
 
-export const TONE_COLOUR: Record<Tone, string> = VERDICT_TINT;
 
 // The limits the rows are judged on, in one line under them.
 export const LIMITS_NOTE =
@@ -23,12 +23,14 @@ export const LIMITS_NOTE =
 // under the kicker. `extra`: a match's comparison and the invitation, under
 // the headline, clear of the replay's bubble at the top.
 export function DebriefBody({ debrief, kicker = "Approach debrief", setup, extra }: { debrief: Debrief; kicker?: string; setup?: string; extra?: React.ReactNode }) {
+  const { VERDICT_TINT } = useLook();
+  const styles = useStyles();
   return (
     <>
       <Text style={styles.kicker}>{kicker}</Text>
       {setup ? <Text style={styles.setup}>{setup}</Text> : null}
       <View style={styles.headlineRow}>
-        {debrief.tone === "info" ? null : <Dot color={TONE_COLOUR[debrief.tone]} size={14} />}
+        {debrief.tone === "info" ? null : <Dot color={VERDICT_TINT[debrief.tone]} size={14} />}
         <Text style={styles.headline} accessibilityRole="header">
           {debrief.headline}
         </Text>
@@ -46,7 +48,7 @@ export function DebriefBody({ debrief, kicker = "Approach debrief", setup, extra
                 accessible
                 accessibilityLabel={`${r.label}: ${r.value}. ${TONE_WORD[r.tone]}`}
               >
-                <Dot color={TONE_COLOUR[r.tone]} />
+                <Dot color={VERDICT_TINT[r.tone]} />
                 <Text style={styles.label} numberOfLines={1}>
                   {r.label}
                 </Text>
@@ -68,6 +70,7 @@ const TONE_WORD: Record<Tone, string> = { good: "Good", fair: "Watch it", poor: 
 // Over the cockpit when the approach has ended: the debrief scrolls, the
 // two buttons stay at the card's foot.
 export function DebriefOverlay({ debrief, onReplay, onAgain, onExit, extra }: { extra?: React.ReactNode; debrief: Debrief; onReplay?: () => void; onAgain: () => void; onExit: () => void }) {
+  const styles = useStyles();
   useEffect(() => {
     AccessibilityInfo.announceForAccessibility(`${debrief.headline}. ${debrief.line}`);
   }, [debrief]);
@@ -87,7 +90,7 @@ export function DebriefOverlay({ debrief, onReplay, onAgain, onExit, extra }: { 
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = lookStyles(({ HOME, INK }) => StyleSheet.create({
   dim: {
     position: "absolute",
     left: 0,
@@ -205,4 +208,4 @@ const styles = StyleSheet.create({
   button: {
     flex: 1,
   },
-});
+}));

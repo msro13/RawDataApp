@@ -43,6 +43,8 @@ import { R2D } from "@/sim/units";
 
 import { setupOf, weatherOf } from "./choices";
 import CrewStrip from "./CrewStrip";
+import { DeviceLook } from "@/components/ui/scheme";
+
 import Debrief from "./Debrief";
 import { efatoLive, paceInit, paceStep, rateOf, type Pace } from "./display";
 import EngineDisplay from "./EngineDisplay";
@@ -439,7 +441,7 @@ export default function EfatoScreen() {
         </View>
       </View>
 
-      {phase === "OVER" && over && <Debrief {...over} insets={insets} wide={l.landscape} onAgain={onAgain} onExit={onExit} />}
+      {phase === "OVER" && over && <DeviceLook><Debrief {...over} insets={insets} wide={l.landscape} onAgain={onAgain} onExit={onExit} /></DeviceLook>}
     </View>
   );
 }

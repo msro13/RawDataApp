@@ -10,7 +10,8 @@ import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 
 import { Stroke } from "@/components/flightgame/landing/RunwayPicture";
 import { dashesOf, type Label } from "@/components/flightgame/landing/runwayTrace";
-import { alpha, HOME, INK, SPACING, VERDICT_TINT } from "@/components/flightgame/theme";
+import { alpha, SPACING } from "@/components/flightgame/theme";
+import { lookStyles, useLook } from "@/components/ui/scheme";
 import type { Sample } from "@/sim/efato/game";
 
 import { AXIS_H, PLOT_H, profileLabel, profileOf, readingAt, type FlightMoment, type Profile } from "./trace";
@@ -21,6 +22,7 @@ const RING = 2;
 const DASH = { on: 6, off: 4, w: 1.2 };
 
 export default function ProfileChart({ width, trace, moments }: { width: number; trace: readonly Sample[]; moments: readonly FlightMoment[] }) {
+  const styles = useStyles();
   const profile = useMemo(() => profileOf(trace, moments, width), [trace, moments, width]);
   const [px, setPx] = useState<number | null>(null);
   const read = useCallback((e: { x: number }) => setPx(Math.max(0, Math.min(width, e.x))), [width]);
@@ -54,6 +56,9 @@ export default function ProfileChart({ width, trace, moments }: { width: number;
 }
 
 const Drawing = memo(function Drawing({ profile, width }: { profile: Profile; width: number }) {
+  const { INK, VERDICT_TINT } = useLook();
+  const styles = useStyles();
+  const level = useLevel();
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
       <View style={styles.ground} />
@@ -74,7 +79,7 @@ const Drawing = memo(function Drawing({ profile, width }: { profile: Profile; wi
       {profile.levels.map((l) => (
         <React.Fragment key={l.key}>
           {dashesOf([{ x: 0, y: l.y }, { x: width, y: l.y }], DASH.on, DASH.off).map(([a, b], i) => (
-            <Stroke key={i} a={a} b={b} w={DASH.w} color={LEVEL} />
+            <Stroke key={i} a={a} b={b} w={DASH.w} color={level} />
           ))}
           <Words at={l.at} text={l.text} quiet />
         </React.Fragment>
@@ -96,6 +101,7 @@ const Drawing = memo(function Drawing({ profile, width }: { profile: Profile; wi
 });
 
 function Words({ at, text, quiet }: { at: Label; text: string; quiet?: boolean }) {
+  const styles = useStyles();
   return (
     <Text
       numberOfLines={1}
@@ -107,9 +113,9 @@ function Words({ at, text, quiet }: { at: Label; text: string; quiet?: boolean }
   );
 }
 
-const LEVEL = alpha(INK.text, 0.4);
+const useLevel = lookStyles(({ INK }) => alpha(INK.text, 0.4));
 
-const styles = StyleSheet.create({
+const useStyles = lookStyles(({ HOME, INK }) => StyleSheet.create({
   reading: {
     flexDirection: "row",
     alignItems: "baseline",
@@ -199,4 +205,4 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: INK.text,
   },
-});
+}));

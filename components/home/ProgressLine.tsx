@@ -8,10 +8,13 @@ import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
 
-import { HOME, SPACING } from "@/components/flightgame/theme";
+import { SPACING } from "@/components/flightgame/theme";
+import { lookStyles, useLook } from "@/components/ui/scheme";
 import type { RankState } from "@/components/progress/xp";
 
 export default function ProgressLine({ rank, run, onPress }: { rank: RankState; run: string; onPress: () => void }) {
+  const { HOME } = useLook();
+  const styles = useStyles();
   return (
     <Pressable
       onPress={onPress}
@@ -34,7 +37,7 @@ export default function ProgressLine({ rank, run, onPress }: { rank: RankState; 
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = lookStyles(({ HOME }) => StyleSheet.create({
   row: {
     flexDirection: "row",
     alignItems: "center",
@@ -69,4 +72,4 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontVariant: ["tabular-nums"],
   },
-});
+}));

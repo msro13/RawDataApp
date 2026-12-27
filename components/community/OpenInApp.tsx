@@ -3,7 +3,7 @@
 import React from "react";
 import { Linking, Platform, Text, View } from "react-native";
 
-import { HOME } from "@/components/flightgame/theme";
+import { useLook } from "@/components/ui/scheme";
 import { PillButton } from "@/components/ui/Ink";
 import { useHydrated } from "@/components/ui/useHydrated";
 
@@ -11,6 +11,7 @@ import { appLink, appLinkOffered } from "./appLinks";
 import { INSTALL_URL } from "./install";
 
 export default function OpenInApp() {
+  const { HOME } = useLook();
   const ready = useHydrated();
   if (!ready || Platform.OS !== "web" || !appLinkOffered({ os: "web", agent: navigator.userAgent, touches: navigator.maxTouchPoints })) return null;
   const link = appLink(location.pathname, location.search);

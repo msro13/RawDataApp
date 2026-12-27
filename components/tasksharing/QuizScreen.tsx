@@ -21,7 +21,6 @@ import {
 import { useRouter } from "expo-router";
 import { MaterialIcons } from "@expo/vector-icons";
 
-import { useColorScheme } from "@/components/ui/scheme";
 import type { CrewRole, RoleLabeling } from "@/data/tasksharing";
 
 import { pickQuiz } from "./deck";
@@ -29,7 +28,8 @@ import { airlineChoices, flagStatus, NOTE_MAX, ROLE_CHOICE, type QuizFlag } from
 import { summarize } from "./history";
 import { quizItems } from "./procedures";
 import { flagIncorrect, quizMemoryStore, recordAnswer, recordQuiz, setAirlineRole, useHistory, useProcedures } from "./stores";
-import { alpha, HOME, INK, MONO } from "@/components/flightgame/theme";
+import { alpha, INK, MONO } from "@/components/flightgame/theme";
+import { lookStyles, useLook } from "@/components/ui/scheme";
 import { PillButton } from "@/components/ui/Ink";
 
 type QuizItem = ReturnType<typeof quizItems>[number];
@@ -38,8 +38,7 @@ type Missed = { item: QuizItem; answer: CrewRole };
 const noUpdates = () => () => {};
 
 export default function QuizScreen({ phaseId }: { phaseId?: string }) {
-  const theme = useColorScheme() === "dark" ? "dark" : "light";
-  const colors = theme === "dark" ? darkColors : lightColors;
+  const colors = useColors();
   const { phases } = useProcedures();
   const pool = useMemo(() => quizItems(phaseId ? phases.filter((p) => p.id === phaseId) : phases), [phases, phaseId]);
   // The questions are drawn at random from what is saved on the device, so
@@ -52,8 +51,8 @@ export default function QuizScreen({ phaseId }: { phaseId?: string }) {
 // One quiz: drawn when it starts (and for the next one); a change to the
 // procedures meanwhile leaves it be.
 function QuizRun({ phaseId, pool }: { phaseId?: string; pool: QuizItem[] }) {
-  const theme = useColorScheme() === "dark" ? "dark" : "light";
-  const colors = theme === "dark" ? darkColors : lightColors;
+  const { HOME } = useLook();
+  const colors = useColors();
   const router = useRouter();
   const history = useHistory();
   const [quiz, setQuiz] = useState(() => pickQuiz(pool, quizMemoryStore.get()));
@@ -457,26 +456,7 @@ function FlagChoice({ label, strong, onPress }: { label: string; strong?: boolea
   return <PillButton small dark={!strong} title={label} onPress={onPress} />;
 }
 
-const lightColors = {
-  bg: "#f2f2f7",
-  card: "#ffffff",
-  text: "#000000",
-  secondaryText: "#8e8e93",
-  accent: "#007AFF",
-  sky: "#007AFF",
-  valueText: "#007AFF",
-  correctBg: "rgba(52, 199, 89, 0.15)",
-  incorrectBg: "rgba(255, 59, 48, 0.15)",
-  correctBtn: "#34C759",
-  incorrectBtn: "#FF3B30",
-  optionBg: "#f2f2f7",
-  optionBorder: "#c6c6c8",
-  progressBg: "#e0e0e0",
-  conditionBg: "#fff3cd",
-  conditionText: "#856404",
-};
-
-const darkColors: typeof lightColors = {
+const useColors = lookStyles(({ HOME }) => ({
   bg: HOME.backdrop,
   card: HOME.card,
   text: HOME.text,
@@ -493,7 +473,7 @@ const darkColors: typeof lightColors = {
   progressBg: HOME.fieldEdge,
   conditionBg: alpha(HOME.orange, 0.14),
   conditionText: HOME.orange,
-};
+}));
 
 const styles = StyleSheet.create({
   container: {

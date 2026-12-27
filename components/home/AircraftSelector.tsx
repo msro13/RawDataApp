@@ -9,22 +9,26 @@ import { DEFAULT_GAME_LIVERY, GAME_LIVERIES, LIVERY_INFO, type GameLivery } from
 import { LIVERY_STILLS } from "../aircraft/stills";
 import { setGameLivery, useGameLivery } from "../aircraft/store";
 import { RoundButton } from "../ui/Ink";
+import { lookStyles, useColorScheme } from "../ui/scheme";
 import AircraftCanvas from "./AircraftCanvas";
 
 function Preview({ livery }: { livery: GameLivery }) {
+  const styles = useStyles();
+  const light = useColorScheme() === "light";
   const [shown, setShown] = useState<GameLivery | null>(null);
   const onFrame = useCallback(async (value: GameLivery | null) => setShown(value), []);
   return (
     <>
       {shown !== livery && <Image source={LIVERY_STILLS[livery]} resizeMode="contain" style={styles.image} />}
       <View style={[StyleSheet.absoluteFill, { opacity: shown === livery ? 1 : 0 }]}>
-        <AircraftCanvas livery={livery} onFrame={onFrame} dom={{ scrollEnabled: false, style: styles.clear }} />
+        <AircraftCanvas livery={livery} onFrame={onFrame} light={light} dom={{ scrollEnabled: false, style: styles.clear }} />
       </View>
     </>
   );
 }
 
 export default function AircraftSelector({ height, covered }: { height: number; covered: boolean }) {
+  const styles = useStyles();
   const livery = useGameLivery() ?? DEFAULT_GAME_LIVERY;
   const { aircraft, name } = LIVERY_INFO[livery];
   const [focused, setFocused] = useState(false);
@@ -76,7 +80,7 @@ export default function AircraftSelector({ height, covered }: { height: number; 
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = lookStyles(({ INK }) => StyleSheet.create({
   selector: { position: "absolute", left: 0, right: 0, alignItems: "center" },
   model: { width: "100%", maxWidth: 720, flex: 1, minHeight: 0 },
   clear: { flex: 1, backgroundColor: "transparent" },
@@ -84,9 +88,9 @@ const styles = StyleSheet.create({
   controls: { flexDirection: "row", alignItems: "center", height: 44, marginBottom: 6 },
   arrow: { marginHorizontal: 3 },
   label: { alignItems: "center", gap: 7, width: 204 },
-  name: { color: "white", fontSize: 19, fontWeight: "600" },
-  airline: { color: "#ffffffa6", fontWeight: "400" },
+  name: { color: INK.text, fontSize: 19, fontWeight: "600" },
+  airline: { color: INK.text2, fontWeight: "400" },
   pages: { flexDirection: "row", gap: 5 },
-  dot: { height: 5, width: 5, borderRadius: 3, backgroundColor: "#ffffff66" },
-  active: { width: 15, backgroundColor: "white" },
-});
+  dot: { height: 5, width: 5, borderRadius: 3, backgroundColor: INK.text3 },
+  active: { width: 15, backgroundColor: INK.text },
+}));

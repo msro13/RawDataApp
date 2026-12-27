@@ -71,7 +71,6 @@ export function photoMenu({ hasPhoto, onPhoto, onRemove }: { hasPhoto: boolean; 
         options,
         cancelButtonIndex: options.length - 1,
         destructiveButtonIndex: hasPhoto ? 2 : undefined,
-        userInterfaceStyle: "dark",
       },
       (i) => {
         if (i === 0) pick("camera");

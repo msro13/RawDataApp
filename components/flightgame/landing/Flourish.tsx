@@ -16,7 +16,8 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 
-import { alpha, INK } from "@/components/flightgame/theme";
+import { alpha } from "@/components/flightgame/theme";
+import { useColorScheme, useLook } from "@/components/ui/scheme";
 import { gradient } from "@/components/ui/gradient";
 import { glintPieces, type Glint } from "@/components/ui/confetti";
 
@@ -46,7 +47,8 @@ function Sparkle({ glint, w, h }: { glint: Glint; w: number; h: number }) {
 // Sparkles rising round the point (x, y) of the card, over a w × h figure.
 export function Glints({ count, x, y, w, h }: { count: number; x: number; y: number; w: number; h: number }) {
   const reduced = useReducedMotion();
-  const glints = useMemo(() => glintPieces(count), [count]);
+  const scheme = useColorScheme();
+  const glints = useMemo(() => glintPieces(count, scheme), [count, scheme]);
   if (reduced || count <= 0 || w <= 0) return null;
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, { transform: [{ translateX: x }, { translateY: y }] }]}>
@@ -59,10 +61,9 @@ export function Glints({ count, x, y, w, h }: { count: number; x: number; y: num
 
 // The screen's edges flashing: amber once for a hard landing, red twice
 // for a crash (the verdict's colours, INK.fair and INK.weak).
-const FLASH = { caution: INK.fair, warning: INK.weak } as const;
-
 export function EdgeFlash({ kind }: { kind: NonNullable<Celebration["flash"]> }) {
   const reduced = useReducedMotion();
+  const { INK } = useLook();
   const o = useSharedValue(0);
   useEffect(() => {
     if (reduced) return;
@@ -71,7 +72,7 @@ export function EdgeFlash({ kind }: { kind: NonNullable<Celebration["flash"]> })
   }, [o, reduced, kind]);
   const style = useAnimatedStyle(() => ({ opacity: o.value }));
   if (reduced) return null;
-  const hex = FLASH[kind];
+  const hex = kind === "warning" ? INK.weak : INK.fair;
   return (
     <Animated.View
       pointerEvents="none"

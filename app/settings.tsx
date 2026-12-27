@@ -8,7 +8,8 @@ import { gamepadsHere, pairedHere } from "@/components/flightgame/controls/gamep
 import { STICK_SENSITIVITIES, type StickSensitivity } from "@/components/flightgame/controls/sensitivity";
 import { DEFAULT_CHOICES } from "@/components/flightgame/setup/choices";
 import { savedChoices, saveChoices } from "@/components/flightgame/setup/saved";
-import { HOME, INK, SPACING } from "@/components/flightgame/theme";
+import { SPACING } from "@/components/flightgame/theme";
+import { lookStyles, useLook } from "@/components/ui/scheme";
 import { askVoiceConsent } from "@/components/interview/askVoiceConsent";
 import { AI_PROVIDERS, interviewAllowed, voiceAllowed } from "@/components/interview/consent";
 import { consentStore, setInterviewConsent, setVoiceConsent } from "@/components/interview/consentStore";
@@ -27,6 +28,7 @@ import { resetProfile, saveProfile, useTesterProfile } from "@/components/tester
 // sensitivity, the account, the command interview's permissions, and a
 // reset back to the onboarding.
 export default function SettingsScreen() {
+  const { HOME } = useLook();
   const router = useRouter();
   const profile = useTesterProfile();
   const account = useAccount();
@@ -205,6 +207,7 @@ export default function SettingsScreen() {
 // cannot be used goes back to the saved one. While typing, the rule; what
 // is wrong once it is more than too short (as in the onboarding).
 function UsernameField({ profile }: { profile: TesterProfile }) {
+  const styles = useStyles();
   const [name, setName] = useState(profile.username);
   const [editing, setEditing] = useState(false);
   const problem = usernameProblem(name);
@@ -243,7 +246,7 @@ function UsernameField({ profile }: { profile: TesterProfile }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = lookStyles(({ HOME, INK }) => StyleSheet.create({
   usernameBox: {
     gap: SPACING.sm,
   },
@@ -265,4 +268,4 @@ const styles = StyleSheet.create({
   problem: {
     color: HOME.red,
   },
-});
+}));

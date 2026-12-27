@@ -11,7 +11,8 @@ import React from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { HOME, INK, SPACING } from "@/components/flightgame/theme";
+import { INK, SPACING } from "@/components/flightgame/theme";
+import { lookStyles } from "@/components/ui/scheme";
 import { TAB_BAR_ROOM } from "@/components/tabs/pill";
 import { InkScreen, RoundButton } from "@/components/ui/Ink";
 import { useHydrated } from "@/components/ui/useHydrated";
@@ -29,6 +30,7 @@ type SheetProps = {
 } & ({ modal: true; onClose: () => void } | { modal?: false; onClose?: undefined });
 
 export default function Sheet({ title, right, modal, onClose, fill, scrollRef, children }: SheetProps) {
+  const styles = useStyles();
   const insets = useSafeAreaInsets();
   const hydrated = useHydrated(); // the content has icons: see useHydrated
   const page = (
@@ -54,6 +56,7 @@ export default function Sheet({ title, right, modal, onClose, fill, scrollRef, c
 // A page's first line: its large title and round buttons (also Home's
 // draggable sheet, components/home/DetentSheet.tsx).
 export function SheetHeader({ title, right }: { title: string; right?: React.ReactNode }) {
+  const styles = useStyles();
   return (
     <View style={styles.header}>
       <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} accessibilityRole="header">
@@ -73,7 +76,7 @@ export const SHEET_CONTENT = {
   tabBarRoom: TAB_BAR_ROOM,
 } as const;
 
-const styles = StyleSheet.create({
+const useStyles = lookStyles(({ HOME, INK }) => StyleSheet.create({
   page: {
     flex: 1,
     backgroundColor: HOME.backdrop,
@@ -109,4 +112,4 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: SPACING.md,
   },
-});
+}));

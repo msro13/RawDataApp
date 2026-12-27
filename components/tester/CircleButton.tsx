@@ -9,7 +9,7 @@ import { Pressable, StyleSheet, Text } from "react-native";
 import { Image } from "expo-image";
 import { MaterialIcons } from "@expo/vector-icons";
 
-import { HOME } from "@/components/flightgame/theme";
+import { lookStyles, useLook } from "@/components/ui/scheme";
 
 import type { CircleButtonProps } from "./CircleButton.types";
 
@@ -20,6 +20,8 @@ export const MATERIAL: Record<CircleButtonProps["icon"] & string, keyof typeof M
 };
 
 export default function CircleButton({ icon, initials, photo, label, onPress, size = 46 }: CircleButtonProps) {
+  const { HOME } = useLook();
+  const styles = useStyles();
   return (
     <Pressable
       onPress={onPress}
@@ -48,7 +50,7 @@ export default function CircleButton({ icon, initials, photo, label, onPress, si
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = lookStyles(({ HOME }) => StyleSheet.create({
   button: {
     alignItems: "center",
     justifyContent: "center",
@@ -71,4 +73,4 @@ const styles = StyleSheet.create({
     width: "100%",
     height: "100%",
   },
-});
+}));

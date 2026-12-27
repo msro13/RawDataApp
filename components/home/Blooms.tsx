@@ -18,7 +18,8 @@ import Animated, {
   type SharedValue,
 } from "react-native-reanimated";
 
-import { BLOOM, HOME } from "@/components/flightgame/theme";
+import { BLOOM } from "@/components/flightgame/theme";
+import { useColorScheme, useLook } from "@/components/ui/scheme";
 import { gradient } from "@/components/ui/gradient";
 
 import { BLOOMS, bloomSize, energyOf, LIGHTS, placeBloom, placeLight, travelOf, type BloomSpec, type LightSpec, type Placed } from "./bloomField";
@@ -51,6 +52,7 @@ function Bloom({ spec, travel, lag, w, h }: { spec: BloomSpec } & Motion) {
 }
 
 function Light({ spec, travel, lag, w, h }: { spec: LightSpec } & Motion) {
+  const { HOME } = useLook();
   const d = spec.size;
   const style = useAnimatedStyle(() => moved(placeLight(spec, travel.get(), lag.get(), w, h)));
   return (
@@ -83,11 +85,13 @@ export default function Blooms({
   const behind = useDerivedValue(() => withSpring(travel.get(), FOLLOW));
   const lag = useDerivedValue(() => (still ? 0 : travel.get() - behind.get()));
 
-  // The light comes up once, as Home first shows.
+  // The light comes up once, as Home first shows; softer on the light look's
+  // pale page, where the same colours would be the strongest thing on it.
+  const full = useColorScheme() === "light" ? 0.55 : 1;
   const lit = useSharedValue(0);
   useEffect(() => {
-    lit.set(withTiming(1, { duration: 700, easing: Easing.bezier(0.23, 1, 0.32, 1) }));
-  }, [lit]);
+    lit.set(withTiming(full, { duration: 700, easing: Easing.bezier(0.23, 1, 0.32, 1) }));
+  }, [lit, full]);
   const litStyle = useAnimatedStyle(() => ({ opacity: lit.get() }));
 
   // The light the sheet's edge catches: with the sheet, brighter in a flick,

@@ -10,7 +10,7 @@ import {
   MeshStandardMaterial, OrthographicCamera, PlaneGeometry, Scene, SRGBColorSpace, WebGPURenderer,
 } from "three/webgpu";
 
-import { INK } from "../../theme";
+import { LOOKS } from "../../theme";
 import { PAD_PARTS } from "./pad.data";
 import {
   ease, inUse, keyOf, type Keys, lineHeight, padLayout, type PadLabel, type PadLive, STICK_PIVOT, STICK_PRESS, STICK_TILT, travelOf, VIEW_TILT,
@@ -225,18 +225,24 @@ class PadScene {
     });
   }
 }
-const LIT = new Color(INK.sky);
+const LIT = new Color(LOOKS.dark.INK.sky);
 
-export default function PadCanvas({ width, labels, keys, live, paired, onReady, onFailed }: {
+export default function PadCanvas({ width, labels, keys, live, paired, scheme, onReady, onFailed }: {
   width: number;
   labels: PadLabel[];
   keys: Keys;
   live: PadLive;
   paired: boolean;
+  scheme: keyof typeof LOOKS; // the page it stands on
   onReady: () => Promise<void>;
   onFailed: () => Promise<void>; // no 3D here: the page's lists say it all
   dom?: DOMProps;
 }) {
+  const { INK } = LOOKS[scheme];
+  // The lines run over the page and the controller, black and white itself:
+  // each has a rim of the other, the page's colour.
+  const [ink, rim] = scheme === "light" ? ["#000", "#fff"] : ["#fff", "#000"];
+  const rimOpacity = scheme === "light" ? 0.8 : 0.55;
   const canvas = useRef<HTMLCanvasElement>(null);
   const pad = useRef<PadScene | null>(null);
   const layout = padLayout(width, labels);
@@ -279,10 +285,10 @@ export default function PadCanvas({ width, labels, keys, live, paired, onReady, 
           const points = line.map((p) => p.join(",")).join(" ");
           return (
             <g key={part} fill="none" strokeLinejoin="round" strokeLinecap="round">
-              <polyline points={points} stroke="#000" strokeOpacity={0.55} strokeWidth={3.5} />
-              <circle cx={line[0][0]} cy={line[0][1]} r={3.5} fill="#000" fillOpacity={0.55} />
-              <polyline points={points} stroke={on ? INK.sky : "#fff"} strokeWidth={on ? 2 : 1.25} />
-              <circle cx={line[0][0]} cy={line[0][1]} r={2.25} fill={on ? INK.sky : "#fff"} />
+              <polyline points={points} stroke={rim} strokeOpacity={rimOpacity} strokeWidth={3.5} />
+              <circle cx={line[0][0]} cy={line[0][1]} r={3.5} fill={rim} fillOpacity={rimOpacity} />
+              <polyline points={points} stroke={on ? INK.sky : ink} strokeWidth={on ? 2 : 1.25} />
+              <circle cx={line[0][0]} cy={line[0][1]} r={2.25} fill={on ? INK.sky : ink} />
             </g>
           );
         })}

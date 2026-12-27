@@ -4,7 +4,7 @@ import { useRouter } from "expo-router";
 import { efatoLine, recordOf } from "@/components/efato/history";
 import { efatoHistoryStore } from "@/components/efato/store";
 import { failureHistoryStore } from "@/components/flightgame/failures/historyStore";
-import { HOME } from "@/components/flightgame/theme";
+import { useLook } from "@/components/ui/scheme";
 import { interviewStore } from "@/components/interview/historyStore";
 import { tileLine } from "@/components/interview/interview";
 import { QUIZ_LENGTH } from "@/components/tasksharing/deck";
@@ -28,6 +28,7 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
 // yourself (the quiz, the command upgrade interview, the A320 Systems
 // Quiz), then the record of the practice and the quizzes.
 export default function TrainTab() {
+  const { HOME } = useLook();
   const router = useRouter();
   const { phases, overrides } = useProcedures();
   const changes = changeCount(overrides);

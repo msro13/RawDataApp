@@ -4,7 +4,8 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useAccount } from "@/components/account/useAccount";
-import { INK, SPACING } from "@/components/flightgame/theme";
+import { SPACING } from "@/components/flightgame/theme";
+import { lookStyles, useLook } from "@/components/ui/scheme";
 import { askFeedback, askVerdict, InterviewError } from "@/components/interview/api";
 import { OverallCard } from "@/components/interview/ChatBits";
 import Conversation from "@/components/interview/Conversation";
@@ -23,6 +24,8 @@ const dateOf = (iso: string) => new Date(iso).toLocaleDateString(undefined, { we
 // the coach was silent until now; what the coach still owes (no connection,
 // the day's turns spent) is asked for again with a tap.
 export default function InterviewReview() {
+  const { INK } = useLook();
+  const styles = useStyles();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { id, demo } = useLocalSearchParams<{ id?: string; demo?: string }>();
@@ -99,7 +102,7 @@ export default function InterviewReview() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = lookStyles(({ INK }) => StyleSheet.create({
   flex: {
     flex: 1,
   },
@@ -144,4 +147,4 @@ const styles = StyleSheet.create({
     marginTop: SPACING.xl,
     marginBottom: SPACING.lg,
   },
-});
+}));

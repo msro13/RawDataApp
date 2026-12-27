@@ -19,7 +19,8 @@ import * as AppleAuthentication from "expo-apple-authentication";
 import { isClerkAPIResponseError, useAuth, useClerk, useSSO } from "@clerk/expo";
 import { useSignInWithApple } from "@clerk/expo/apple";
 
-import { HOME, INK, SPACING } from "@/components/flightgame/theme";
+import { SPACING } from "@/components/flightgame/theme";
+import { lookStyles, useLook } from "@/components/ui/scheme";
 import { PillButton, TextLink } from "@/components/ui/Ink";
 import {
   ACCOUNT_NAME_KEY,
@@ -40,6 +41,8 @@ const messageOf = (e: unknown) =>
 const cancelled = (e: unknown) => (e as { code?: string })?.code === "ERR_REQUEST_CANCELED";
 
 export default function AccountSheet({ onDone, skipLabel, currentName, title, lead }: AccountSheetProps) {
+  const { HOME, INK } = useLook();
+  const styles = useStyles();
   const { getToken } = useAuth();
   const clerk = useClerk();
   const { startAppleAuthenticationFlow } = useSignInWithApple();
@@ -176,6 +179,7 @@ export default function AccountSheet({ onDone, skipLabel, currentName, title, le
 // its parent, wrong in a sheet). `gap`: from this page's foot to the
 // screen's, measured.
 function KeyboardRoom({ children }: { children: React.ReactNode }) {
+  const styles = useStyles();
   const keyboard = useAnimatedKeyboard();
   const { height } = useWindowDimensions();
   const gap = useSharedValue(0);
@@ -193,7 +197,7 @@ function KeyboardRoom({ children }: { children: React.ReactNode }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = lookStyles(({ HOME, INK }) => StyleSheet.create({
   root: { flex: 1, gap: SPACING.md },
   big: { color: HOME.text, fontSize: 30, fontWeight: "700", letterSpacing: -0.4 },
   lead: { color: HOME.text2, fontSize: 17, lineHeight: 23 },
@@ -212,4 +216,4 @@ const styles = StyleSheet.create({
   },
   rule: { color: HOME.text2, fontSize: 14, lineHeight: 19, paddingHorizontal: SPACING.xs },
   room: { marginTop: -SPACING.md }, // no gap of its own under the buttons
-});
+}));

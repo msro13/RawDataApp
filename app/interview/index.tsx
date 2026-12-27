@@ -5,8 +5,9 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { MaterialIcons } from "@expo/vector-icons";
 
 import { useAccount } from "@/components/account/useAccount";
-import { INK, SPACING } from "@/components/flightgame/theme";
-import { VERDICT_TINT } from "@/components/interview/ChatBits";
+import { SPACING } from "@/components/flightgame/theme";
+import { lookStyles, useLook } from "@/components/ui/scheme";
+import { useVerdictTint } from "@/components/interview/ChatBits";
 import { guestsAllowed, interviewAvailable } from "@/components/interview/api";
 import { askVoiceConsent } from "@/components/interview/askVoiceConsent";
 import { AI_PROVIDERS, interviewAllowed, voiceAllowed } from "@/components/interview/consent";
@@ -58,6 +59,9 @@ const PICTURE = require("@/assets/images/home-backdrop.jpg");
 // share their answers with the outside AI (consent.ts), Start and Carry on
 // go through the consent screen first (13 Dec 2026, guideline 5.1.2(i)).
 export default function InterviewHome() {
+  const { INK } = useLook();
+  const styles = useStyles();
+  const verdictTint = useVerdictTint();
   const router = useRouter();
   const account = useAccount();
   const profile = useTesterProfile();
@@ -142,7 +146,7 @@ export default function InterviewHome() {
                     <View style={styles.flex}>
                       <Text style={styles.rowTitle}>{`${FOCUS_INFO[e.setup.focus].label} · ${e.setup.aircraft}${isLive(e) ? ` · ${MODE_INFO.live.label}` : ""}`}</Text>
                       <View style={styles.verdict}>
-                        {overall ? <View style={[styles.verdictDot, { backgroundColor: VERDICT_TINT[overall.verdict] }]} /> : null}
+                        {overall ? <View style={[styles.verdictDot, { backgroundColor: verdictTint[overall.verdict] }]} /> : null}
                         <Text style={styles.verdictText}>{overall ? `${VERDICT_INFO[overall.verdict].short} · ${dateOf(e.at)}` : dateOf(e.at)}</Text>
                       </View>
                       <Text style={styles.rowDetail}>{ratingsLine(e)}</Text>
@@ -183,7 +187,7 @@ export default function InterviewHome() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = lookStyles(({ INK }) => StyleSheet.create({
   flex: {
     flex: 1,
   },
@@ -309,4 +313,4 @@ const styles = StyleSheet.create({
     fontSize: 15,
     textAlign: "center",
   },
-});
+}));
