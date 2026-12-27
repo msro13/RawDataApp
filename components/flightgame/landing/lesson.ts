@@ -12,7 +12,7 @@ export const PULL_TARGET = 0.30;
 const inTarget = (y: number) => Math.abs(y - PULL_TARGET) <= 0.06;
 const afterIdle = (y: number) => inTarget(y) ? "done" : "hold";
 
-export function advanceLesson(step: Lesson, event: LessonEvent): Lesson {
+export function advanceLesson(step: Lesson, event: LessonEvent, flareFt = CUE_FLARE_FT): Lesson {
   switch (event.type) {
     case "finish":
       return "done";
@@ -25,7 +25,7 @@ export function advanceLesson(step: Lesson, event: LessonEvent): Lesson {
     case "height":
       if ((step === "approach" || step === "raised") && event.feet <= CUE_RETARD_FT)
         return event.idle ? afterIdle(event.pull) : "idle";
-      if (step === "approach" && event.feet <= CUE_FLARE_FT)
+      if (step === "approach" && event.feet <= flareFt)
         return inTarget(event.pull) ? "raised" : "flare";
       return step;
     case "idle":

@@ -20,6 +20,7 @@ import { currencyOf, localDay } from "@/components/progress/streak";
 import { landingXp, NO_SOURCES, rankOf, xpOf } from "@/components/progress/xp";
 import { FAILURE_IDS } from "@/sim/failures/types";
 import { WIND_LIMITS } from "@/components/flightgame/setup/weather";
+import { flareFtOf } from "@/sim/aircraft/profiles/game";
 
 let n = 0;
 const landing = (o: Partial<LandingEntry> & { score?: number; crashed?: boolean } = {}): LandingEntry => {
@@ -177,6 +178,14 @@ describe("the flare cue", () => {
     assert.equal(flareCue(3, true, false), null);
     assert.equal(flareCue(undefined, false, false), null);
     assert.equal(flareCue(null, false, false), null);
+  });
+
+  it("comes 15 ft higher in the A350", () => {
+    const ft = flareFtOf("A350");
+    assert.equal(ft, flareFtOf("A320") + 15);
+    assert.equal(flareCue(46, false, false, ft), null);
+    assert.equal(flareCue(45, false, false, ft), "FLARE");
+    assert.equal(flareCue(20, false, false, ft), "RETARD");
   });
 });
 

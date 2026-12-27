@@ -1,5 +1,5 @@
-// The take-off with an engine failure, stepped on the A320's flight model
-// (sim/aircraft) without changing it: the model has both engines as one, so
+// The take-off with an engine failure, stepped on the game's flight model of
+// the aircraft chosen (sim/aircraft) without changing it: the model has both engines as one, so
 // here the dead engine's share comes off the thrust, and its yaw is a
 // rudder the pilot did not ask for, the rudder needed to cancel it. The
 // rest follows from the model's own rudder: the nose swings, the side force
@@ -9,6 +9,7 @@ import { radioHeightOr } from "../aircraft/gear";
 import { groundState, step } from "../aircraft/integrator";
 import type { AircraftProfile } from "../aircraft/profile";
 import { A320CEO_CFM56 } from "../aircraft/profiles/a320ceo-cfm56";
+import { gameProfile } from "../aircraft/profiles/game";
 import { characteristicSpeeds } from "../aircraft/speeds";
 import type { AircraftState } from "../aircraft/state";
 import { applyCommand, autoflightStep, initialAutoflight, type AutoflightContext, type AutoflightOutput } from "../autoflight/autoflight";
@@ -22,6 +23,8 @@ import { TAKEOFF, TECHNIQUE, type EfatoAircraft, type EfatoKind, type Side } fro
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const lag = (v: number, target: number, tau: number, dt: number) => v + (target - v) * (1 - Math.exp(-dt / tau));
 
+// The speeds, weights and levers, the A320's for both; how each answers is
+// its own (gameProfile, in flightStep).
 export const P = A320CEO_CFM56;
 // The game's runway, flat: its terrain ends with the island, and the climb
 // out over the sea would lose the radio height it is judged on.
@@ -257,7 +260,8 @@ export function flightStep(
   // --- The autoflight ---
   const ctx = dead ? CTX_OUT : CTX;
   for (const cmd of commands) af0 = applyCommand(P, af0, s0, cmd, ctx);
-  const af = autoflightStep(P, af0, s0, { lever: c.lever, stickX: c.stickX, stickY: c.stickY }, ctx, dt);
+  const flown = gameProfile(plan.aircraft);
+  const af = autoflightStep(flown, af0, s0, { lever: c.lever, stickX: c.stickX, stickY: c.stickY }, ctx, dt);
   const ap = af.af.ap1 || af.af.ap2;
 
   // --- The rudder: the trim, and the pedals over it ---
@@ -280,7 +284,7 @@ export function flightStep(
   const drag = q * P.S * (SLIP_CD * beta * beta + (dead ? DEAD_ENGINE_CD * (1 - share) : 0));
   const full = Math.max(1, thrustFraction(P, s0.n1) * 2 * toga);
   const factor = liveDead ? 0.001 : clamp((1 + share) / 2 - drag / full, 0.05, 1);
-  const p: AircraftProfile = factor === 1 ? P : { ...P, thrustStatic: P.thrustStatic * factor };
+  const p: AircraftProfile = factor === 1 ? flown : { ...flown, thrustStatic: flown.thrustStatic * factor };
 
   // --- The bank it settles at, hands off ---
   const lean = -Math.sign(need) * HANDS_OFF_BANK_DEG * D2R * clamp(Math.abs(net) / ASYM_AT_V2, 0, 1);

@@ -94,6 +94,10 @@ describe("its scale", () => {
     }
   });
 
+  it("keeps the height the flare begins at under the picture's top, the A350's too", () => {
+    for (const ft of [30, 45]) assert.ok(scaleOf(393, 400, [], ft).y(ft * 0.3048) > 25, `${ft} ft`);
+  });
+
   it("keeps a touchdown far off the centreline on the strip", () => {
     const s = scaleOf(393, 400, []);
     assert.ok(s.across(60) < STRIP_Y + STRIP_HALF && s.across(-60) > STRIP_Y - STRIP_HALF);

@@ -79,7 +79,7 @@ export const LEVELS: readonly CareerLevel[] = [
     id: "base-4",
     chapter: "base",
     title: "Solo",
-    brief: "No cue this time. Flare at about 30 ft, retard at 20.",
+    brief: "No cue this time. Flare at about 30 ft (45 in the A350), retard at 20.",
     stars: NORMAL,
   },
   {

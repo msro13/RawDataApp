@@ -177,6 +177,7 @@ import Module from "@/components/flightgame/controls/Module";
 import { flightPathAngle, groundSpeed, noseHeading, verticalSpeed } from "@/sim/aircraft/kinematics";
 import type { AutobrakeMode } from "@/sim/aircraft/profile";
 import { A320CEO_CFM56 } from "@/sim/aircraft/profiles/a320ceo-cfm56";
+import { flareFtOf, gameProfile } from "@/sim/aircraft/profiles/game";
 import type { AircraftState } from "@/sim/aircraft/state";
 import { overspeedWarning, type OverspeedLimit } from "@/sim/aircraft/warnings";
 import { AF_CONTROLS, type AutoflightContext, type AutoflightOutput } from "@/sim/autoflight/autoflight";
@@ -210,8 +211,10 @@ import { isa, tasToCas } from "@/sim/world/atmosphere";
 import { GAME_ILS, GAME_RUNWAY_ID, TURN_DEG, turnWind } from "@/sim/world/runways";
 import { CALM, windFrom, windInit, type Turbulence, type WindState } from "@/sim/world/wind";
 
-// The free-flight game flies the A320 of the training session: slats and
-// flaps, gear, speedbrakes, reversers and autobrake.
+// The A320 of the training session: slats and flaps, gear, speedbrakes,
+// reversers and autobrake. The A350 has the same speeds, levers and limits,
+// which are what is read from here, and answers more slowly: `model` in the
+// screen is the chosen aircraft's own (sim/aircraft/profiles/game.ts).
 const AIRCRAFT = A320CEO_CFM56;
 const JOY_DETENTS = { cl: AIRCRAFT.leverCl, mct: AIRCRAFT.leverMct };
 
@@ -646,12 +649,16 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   // A drill that starts descending on vectors (UNRELIABLE SPEED): in
   // cloud, AP1 in V/S and the A/THR in SPEED, CONF 1, the speedbrakes out.
   const speedDrill = drillId !== null && DRILLS[drillId].speedStart === true;
+  // The aircraft chosen on Home, its flight model and where its flare begins.
+  const aircraft = useGameAircraft();
+  const model = gameProfile(aircraft);
+  const flareFt = flareFtOf(aircraft);
   const startState = useCallback(
     () =>
       gpwsStart
         ? gpwsStart.state
         : challengeStart
-        ? landingGameStart(AIRCRAFT, start ?? LANDING_GAME)
+        ? landingGameStart(model, start ?? LANDING_GAME)
         : speedDrill
           ? speedStartState()
           : stall
@@ -661,7 +668,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
             : coupled && start
               ? gameCoupledStart(start)
               : flightGameStart(start),
-    [gpwsStart, challengeStart, speedDrill, stall, vectors, coupled, start]
+    [gpwsStart, challengeStart, speedDrill, stall, vectors, coupled, start, model]
   );
   // What Statistics calls this flight's landing (landing/history.ts).
   const historyLabel = useMemo((): { kind: LandingKind; title: string; detail: string; level?: string; day?: string } => {
@@ -719,11 +726,11 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   const lessonRef = useRef(lesson);
   // Keep the gesture callbacks stable as the prompt changes mid-drag.
   const teach = useCallback((e: LessonEvent) => {
-    const next = advanceLesson(lessonRef.current, e);
+    const next = advanceLesson(lessonRef.current, e, flareFt);
     if (lessonRef.current === next) return;
     lessonRef.current = next;
     setLesson(next);
-  }, []);
+  }, [flareFt]);
   const [flow, setFlow] = useState<ChallengeFlow>(() => flowInit(guided));
   const flowRef = useRef(flow);
   const send = useCallback((e: FlowEvent) => {
@@ -773,8 +780,8 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   // Approach tab's log.
   const ceilingFt = outsideWeather.cloudBaseFt ?? null;
   const approachContext = useMemo(
-    () => ({ p: AIRCRAFT, vappKt: autoflight.ctx.perf.vappKt, approachWind: autoflight.ctx.perf.approachWind }),
-    [autoflight]
+    () => ({ p: model, vappKt: autoflight.ctx.perf.vappKt, approachWind: autoflight.ctx.perf.approachWind }),
+    [autoflight, model]
   );
   const [firstApproach] = useState(() => approachInit(approachContext, first, { ceilingFt }));
   const approachRef = useRef<ApproachRecord>(firstApproach);
@@ -831,8 +838,8 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   } | null>(null);
   const failureMode: FailureMode = drillId ? "drill" : "surprise";
   const gameSetup = useMemo(
-    (): GameSetup => ({ p: AIRCRAFT, wind: start?.wind ?? CALM, ctx: autoflight.ctx, vappKt: autoflight.ctx.perf.vappKt }),
-    [start, autoflight]
+    (): GameSetup => ({ p: model, wind: start?.wind ?? CALM, ctx: autoflight.ctx, vappKt: autoflight.ctx.perf.vappKt }),
+    [start, autoflight, model]
   );
   const flying = (landing ? flowFlying(flow) && report === null : debrief === null) && failureDebrief === null;
   // The presses, for the next step: the FD pushbuttons at the FCU's ends
@@ -986,7 +993,6 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   // flight goes on, the thrust lever and the stick laid over it. The A350
   // opens on it; the A320, whose deck is the user's own model (23 Dec
   // 2026), on its 2D panel, the 3D button beside it.
-  const aircraft = useGameAircraft();
   const livery = useGameLivery();
   const a350 = aircraft === "A350";
   const [looking, setLooking] = useState(a350);
@@ -1036,7 +1042,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
     const t = setTimeout(() => setDeckFailed(false), CONFIRM_MS);
     return () => clearTimeout(t);
   }, [deckFailed]);
-  const { update: updateSound, say: sayFailure, reset: resetSound, crowd, hushCrowd } = useGameSound(AIRCRAFT, muted || paused, autoflight.ctx.ils, conditions.rain);
+  const { update: updateSound, say: sayFailure, reset: resetSound, crowd, hushCrowd } = useGameSound(model, muted || paused, autoflight.ctx.ils, conditions.rain);
   // Once a report or a debrief has stopped the flight: no sound updates
   // from the steps the loop still runs before it stops (they started the
   // engines again under the report), until the next flight.
@@ -1442,7 +1448,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
           if (lessonRef.current !== "done" && h.hud.pfd.raFt != null && !s.onGround) {
             teach({ type: "height", feet: h.hud.pfd.raFt, idle: thrustRef.current <= AIRCRAFT.idleLeverMax, pull: stickRef.current.y });
           }
-          const c = flareCue(h.hud.pfd.raFt, s.onGround, s.thrustCmd <= AIRCRAFT.idleLeverMax);
+          const c = flareCue(h.hud.pfd.raFt, s.onGround, s.thrustCmd <= AIRCRAFT.idleLeverMax, flareFt);
           if (c !== cueRef.current) {
             cueRef.current = c;
             setCue(c);
@@ -1513,7 +1519,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
       }
     }, [
       game,
-      teach, round, scenario, start, ceilingFt, drillId, surprise, conditions,
+      flareFt, teach, round, scenario, start, ceilingFt, drillId, surprise, conditions,
       drillLevel,
       autoflight,
       route,
@@ -2872,7 +2878,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
           />
         )}
         {lesson !== "done" && !deckLoading && (flow.phase === "brief" || flow.phase === "flying") && (
-          <LandingCoach step={lesson} tilt={tiltOn} feet={hud.pfd.raFt ?? LANDING_START_RA_FT}
+          <LandingCoach step={lesson} tilt={tiltOn} feet={hud.pfd.raFt ?? LANDING_START_RA_FT} flareFt={flareFt}
             top={Math.max(insets.top + barH, sillY - 10)} skip={() => teach({ type: "finish" })} />
         )}
         {game && report && (
@@ -2885,6 +2891,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
             share={result && !round?.invite && <ShareResult invite={result} landing={sharedLanding} icon={TOP_BUTTON} />}
             insets={insets}
             track={replay}
+            flareFt={flareFt}
             ghost={!round && game.kind === "challenge" ? ghost : null}
             earlier={report.earlier}
             onRanking={round || game.kind === "career" ? undefined : onRanking}

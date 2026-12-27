@@ -286,6 +286,8 @@ export const A320CEO_CFM56: AircraftProfile = {
   // pull held at 0.2, 0.3 or 0.4 touches down at about 550, 420 or 220 fpm
   // after a 4.5–5 s float (headless, sim/aircraft/__tests__).
   flare: {
+    beginFt: 30, // FCTM NO-170
+    autoland: { raFt: [40, 50], tauS: 3.75, sinkFps: 2 }, // heights: FCOM PRO-NOR-SRP-01-70 p.678; the rest estimates
     memAltFt: 50,
     rampAltFt: 30,
     targetDeg: -2,
