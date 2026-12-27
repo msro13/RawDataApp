@@ -116,16 +116,15 @@ const AP_MIN_HEIGHT_FT = 100;
 const GS_ON_BEAM_DEG = 0.1;
 // The autoland (FCOM PRO-NOR-SRP-01-70 p.678-681, docs/extracts/systems/
 // fmgs-inflight.md): LAND at 400 ft RA with LOC and G/S engaged; FLARE
-// between 50 and 40 ft, its height the sink rate's over FLARE_TAU_S (an
+// between 50 and 40 ft (the profile's FlareSpec.autoland; the A350 of the
+// game 15 ft higher), its height the sink rate's over tauS (an
 // exponential flare: the sink rate eased in proportion to the height, to
-// FLARE_SINK_FPS at the touchdown; estimates, tuned on the headless runs);
+// sinkFps at the touchdown; estimates, tuned on the headless runs);
 // the A/THR's IDLE about 30 ft; ROLL OUT on the runway, the AP steering the
 // nose wheel to the centreline until it is disconnected, or the heading
 // is 20° off the runway's.
 export const LAND_RA_FT = 400;
-const FLARE_RA_FT: [number, number] = [40, 50];
-const FLARE_TAU_S = 3.75;
-const FLARE_SINK_FPS = 2;
+const AUTOLAND = { raFt: [40, 50], tauS: 3.75, sinkFps: 2 } as const; // a profile without a flare law
 export const IDLE_RA_FT = 30;
 const ROLLOUT_MAX_OFF_DEG = 20;
 // Nose-wheel steering in ROLL OUT, as the stick's left and right: per
@@ -625,7 +624,8 @@ export function autoflightStep(
   }
   if (af.vertical === "LAND" && !s.onGround) {
     const sinkFps = Math.max(0, -d.vsFpm / 60);
-    const flareFt = Math.min(FLARE_RA_FT[1], Math.max(FLARE_RA_FT[0], sinkFps * FLARE_TAU_S));
+    const { raFt, tauS } = p.flare?.autoland ?? AUTOLAND;
+    const flareFt = Math.min(raFt[1], Math.max(raFt[0], sinkFps * tauS));
     if (d.raFt <= flareFt) {
       af.vertical = "FLARE";
       af.lateral = "FLARE";
@@ -647,7 +647,7 @@ export function autoflightStep(
   if (cap.click) af.clickN = (af.clickN ?? 0) + 1;
 
   // --- Guidance ---
-  const gammaT = verticalLaw(af, s, d, target.kt, ctx);
+  const gammaT = verticalLaw(p, af, s, d, target.kt, ctx);
   const bankLaw = lateralLaw(af, s, d);
   // Decrabbed in FLARE, the bank into the wind that holds the path.
   const bankT = bankLaw !== null && af.lateral === "FLARE" && p.rudder ? bankLaw + sideslipBank(p.rudder, s) : bankLaw;
@@ -757,6 +757,7 @@ function athrLogic(
 }
 
 function verticalLaw(
+  p: AircraftProfile,
   af: AutoflightState,
   s: AircraftState,
   d: Derived,
@@ -791,9 +792,11 @@ function verticalLaw(
     case "G/S":
     case "LAND":
       return d.ils && ctx.ils ? gammaForGlideslope(s, d.ils, ctx.ils.glidePathDeg) : s.gamma;
-    case "FLARE":
+    case "FLARE": {
       // The sink rate eased in proportion to the height.
-      return gammaForVs(s, -(d.raFt / FLARE_TAU_S + FLARE_SINK_FPS) * 60);
+      const { tauS, sinkFps } = p.flare?.autoland ?? AUTOLAND;
+      return gammaForVs(s, -(d.raFt / tauS + sinkFps) * 60);
+    }
     case "ROLL OUT":
       return null;
   }

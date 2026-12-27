@@ -3,7 +3,7 @@
 // figure that cost the most points, keyed by the report's labels
 // (sim/game/landing.ts, landingReport). Chosen by
 // components/flightgame/landing/coach.ts. The advice follows the FCTM's
-// landing technique (NO-170: the flare at about 30 ft, RETARD, the decrab
+// landing technique (NO-170: the flare at about 30 ft, 45 ft in the A350, RETARD, the decrab
 // with the rudder) in a training captain's words.
 import { TOUCHDOWN_ZONE_M, type Touchdown } from "@/sim/game/landing";
 
@@ -18,10 +18,10 @@ export const HEADLINES: Record<string, string> = {
 
 const fmt = (n: number) => Math.round(n).toLocaleString("en-GB");
 
-// Each tip from the touchdown's facts; null when it has nothing to say.
-export const TIPS: Record<string, (td: Touchdown) => string | null> = {
-  "Load factor": (td) =>
-    `You met the runway at ${fmt(td.sinkFpm)} fpm. Start the flare at 30 ft and keep easing the stick back until the wheels touch.`,
+// Each tip from the touchdown's facts and where the aircraft's flare begins; null when it has nothing to say.
+export const TIPS: Record<string, (td: Touchdown, flareFt: number) => string | null> = {
+  "Load factor": (td, flareFt) =>
+    `You met the runway at ${fmt(td.sinkFpm)} fpm. Start the flare at ${flareFt} ft and keep easing the stick back until the wheels touch.`,
   Touchdown: (td) =>
     td.distM < TOUCHDOWN_ZONE_M[0]
       ? `You touched down ${td.distM < 0 ? `${fmt(-td.distM)} m short of the runway` : `only ${fmt(td.distM)} m in`}. Stay on the glideslope down to the flare: the aiming point is about 300 m in.`
@@ -39,8 +39,8 @@ export const TIPS: Record<string, (td: Touchdown) => string | null> = {
       ? `The nose was only ${td.pitchDeg.toFixed(1)}° up. Raise it a few degrees in the flare so the main wheels touch first.`
       : `The nose was ${td.pitchDeg.toFixed(1)}° up, close to the tail. Flare less, and touch down sooner.`,
   Bank: (td) => `${Math.abs(td.bankDeg).toFixed(1)}° of bank at the touchdown. Level the wings before the wheels touch.`,
-  "Flare (50 ft to touchdown)": (td) =>
-    td.floatS === null ? null : `${td.floatS.toFixed(1)} s from 50 ft to the runway: a float. Begin the flare at 30 ft, not higher, and keep it short.`,
+  "Flare (50 ft to touchdown)": (td, flareFt) =>
+    td.floatS === null ? null : `${td.floatS.toFixed(1)} s from 50 ft to the runway: a float. Begin the flare at ${flareFt} ft, not higher, and keep it short.`,
   "Thrust levers": () => `The levers were not at IDLE. At "RETARD", pull both thrust levers fully back.`,
   "Ground spoilers": () =>
     `NO SPOILER: the ground spoilers deploy only with the levers at IDLE (or in reverse), and the autobrake needs them.`,

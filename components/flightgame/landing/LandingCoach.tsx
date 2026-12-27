@@ -4,8 +4,8 @@ import { TextLink } from "@/components/ui/Ink";
 import { LANDING_START_RA_FT } from "@/sim/game/landing";
 import type { Lesson } from "./lesson";
 
-export function LandingCoach({ step, tilt, feet, top, skip }: {
-  step: Lesson; tilt: boolean; feet: number; top: number; skip: () => void;
+export function LandingCoach({ step, tilt, feet, flareFt, top, skip }: {
+  step: Lesson; tilt: boolean; feet: number; flareFt: number; top: number; skip: () => void;
 }) {
   const pull = tilt ? "Tilt the device gently towards you." : "Drag the stick down to the blue line.";
   const tip = () => {
@@ -14,7 +14,7 @@ export function LandingCoach({ step, tilt, feet, top, skip }: {
       case "centre": return ["Now centre the stick", tilt ? "Return to your starting angle to begin." : "Let go of the stick to start the approach."];
       case "approach":
         if (feet > LANDING_START_RA_FT - 75) return ["Keep the runway centred", "Use small movements. Speed is automatic."];
-        if (feet <= 110 && feet > 45) return ["Get ready to flare", "At 30 feet, gently raise the nose to slow your descent."];
+        if (feet <= 110 && feet > flareFt + 15) return ["Get ready to flare", `At ${flareFt} feet, gently raise the nose to slow your descent.`];
         return null;
       case "flare": return ["Flare now", pull + " Hold it there."];
       case "hold": return ["Hold the flare", tilt ? "Tilt gently towards you and hold until touchdown." : "Pull back to the blue line and hold until touchdown."];

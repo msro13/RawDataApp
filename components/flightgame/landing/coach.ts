@@ -8,7 +8,8 @@ import type { LandingReport, Touchdown } from "@/sim/game/landing";
 
 export type Coaching = { headline: string; tip: string; about: string | null };
 
-export function coach(report: LandingReport, td: Touchdown): Coaching {
+// flareFt: where the aircraft flown begins its flare (FlareSpec.beginFt).
+export function coach(report: LandingReport, td: Touchdown, flareFt = 30): Coaching {
   const headline = HEADLINES[report.grade] ?? "";
   const costly = report.items
     .map((item, k) => ({ item, k }))
@@ -16,7 +17,7 @@ export function coach(report: LandingReport, td: Touchdown): Coaching {
     // The costliest first; of two the same, the report's order.
     .sort((a, b) => b.item.lost - a.item.lost || a.k - b.k);
   for (const { item } of costly) {
-    const tip = TIPS[item.label]?.(td);
+    const tip = TIPS[item.label]?.(td, flareFt);
     if (tip) return { headline, tip, about: item.label };
   }
   return { headline, tip: PRAISE, about: null };

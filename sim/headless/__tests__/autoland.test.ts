@@ -26,11 +26,14 @@ const event = (events: readonly ScenarioEvent[], type: string, f: (e: ScenarioEv
   events.find((e) => e.type === type && f(e));
 const mode = (events: readonly ScenarioEvent[], m: string) => event(events, "modes", (e) => e.data?.vertical === m);
 
-for (const id of ["a320-game-autoland", "a320-game-autoland-crosswind"]) {
+// The game's A350 begins it 15 ft higher (a350-game.ts).
+const FLARE_FT = { a320: [40, 50], a350: [55, 65] } as const;
+for (const id of ["a320-game-autoland", "a320-game-autoland-crosswind", "a350-game-autoland", "a350-game-autoland-crosswind"]) {
+  const [from, to] = FLARE_FT[id.startsWith("a350") ? "a350" : "a320"];
   describe(`autoland: ${id}`, () => {
     const events = fly(id);
 
-    it("LAND at 400 ft RA, FLARE between 50 and 40 ft, IDLE about 30 ft, ROLL OUT at the touchdown", () => {
+    it(`LAND at 400 ft RA, FLARE between ${to} and ${from} ft, IDLE about 30 ft, ROLL OUT at the touchdown`, () => {
       const land = mode(events, "LAND")!;
       const flare = mode(events, "FLARE")!;
       const idle = event(events, "thrust", (e) => e.data?.mode === "IDLE")!;
@@ -38,7 +41,7 @@ for (const id of ["a320-game-autoland", "a320-game-autoland-crosswind"]) {
       const ra = (e: ScenarioEvent) => e.data!.raFt as number;
       assert.ok(ra(land) <= 400 && ra(land) > 395, `LAND at ${ra(land)} ft`);
       assert.equal(land.data!.lateral, "LAND");
-      assert.ok(ra(flare) <= 50 && ra(flare) >= 40, `FLARE at ${ra(flare)} ft`);
+      assert.ok(ra(flare) <= to && ra(flare) > from - 0.5, `FLARE at ${ra(flare)} ft`);
       assert.ok(ra(idle) <= 30 && ra(idle) > 25, `IDLE at ${ra(idle)} ft`);
       assert.ok(rollout.t >= event(events, "touchdown")!.t, "ROLL OUT on the runway");
       assert.equal(rollout.data!.ap, true, "the AP still engaged");

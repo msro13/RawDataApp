@@ -22,6 +22,7 @@ import { AlwaysDark, lookStyles, useLook } from "@/components/ui/scheme";
 import { gradient } from "@/components/ui/gradient";
 import { PillButton } from "@/components/ui/Ink";
 import PageHead from "@/components/PageHead";
+import { flareFtOf } from "@/sim/aircraft/profiles/game";
 import { useHydrated } from "@/components/ui/useHydrated";
 
 type Params = { flight: string; pass?: string; from?: string; landing?: string; view?: string };
@@ -127,6 +128,7 @@ function Landing({ invite, landing, from, watch, onFly, onClose, onSeen }: {
     subtitle={describe(invite)}
     newBest={false}
     track={track}
+    flareFt={flareFtOf(aircraft)}
     words={{
       headline: from ? "Can you beat " + from + "?" : "Can you beat it?",
       tip: "Fly it in the same conditions, by hand, as often as you like. The highest landing score wins.",
