@@ -78,6 +78,10 @@ describe("approach log", () => {
     const text = serializeLog(log);
     assert.match(text, /"wind":"130\/15G25"/);
     assert.deepEqual(parseLog(text), log);
+    // One kept before runway 35: its wind turns with the runway.
+    const { rwy, ...before } = JSON.parse(text);
+    assert.equal(rwy, "35");
+    assert.equal(parseLog(JSON.stringify(before))![0].setup.wind.fromDeg, log[0].setup.wind.fromDeg - 10);
   });
 
   it("leaves out an entry that does not read, and a log of another version", () => {

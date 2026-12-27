@@ -192,7 +192,7 @@ export const brakeRunInit = (seed: number): BrakeRun => ({
 export const PEDALS_PRESSED = 0.05;
 export const REV_MAX_LEVER = -0.95;
 export const STOPPED_KT = 1;
-// The runway past the threshold (Malé's 36: its LDA), and how far off the
+// The runway past the threshold (Malé's: its LDA), and how far off the
 // centreline the wheels leave it (45 m wide, and its shoulders).
 export const RUNWAY_SIDE_M = 30;
 

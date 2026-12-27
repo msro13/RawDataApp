@@ -3,6 +3,7 @@ import { isDay, utcDay } from "@/sim/game/daily";
 import { weeklyEvent, weekOf } from "@/sim/game/events";
 import { LANDING_START_RA_FT } from "@/sim/game/landing";
 import type { GameStart } from "@/sim/headless/scenarios";
+import { TURN_DEG, turnWind } from "@/sim/world/runways";
 import { CALM, windText } from "@/sim/world/wind";
 import { parseChoices, parseStartParams, startParams } from "../flightgame/setup/choices";
 import { conditionsOf, conditionsSuffix, customConditions, type Conditions } from "../flightgame/setup/conditions";
@@ -26,13 +27,14 @@ export function invitation(scenario: Scenario, target: Result, now = new Date())
 }
 
 // Only simulator settings and four rounded results travel in a link. No account or device data; the landing's
-// report and replay are on our server, under the link's `landing` (sharedLanding.ts).
+// report and replay are on our server, under the link's `landing` (sharedLanding.ts). The wind is runway 36's, as
+// in the links sent before runway 35 (choices.ts reads it back).
 export function encodeInvite(i: Invite) {
   const { score, g, centre, distance } = i.target;
   const a = i.approach;
   const w = a?.wind;
   const mode = i.week ? "w" + i.week : i.day ? "d" + i.day : a ? "a" : "c";
-  const extra = a && !i.week ? [a.distNm, a.angleDeg, a.side, windText(w ?? CALM).replace("/", "-"), w?.turbulence ?? "NONE", i.ceiling ?? "none"] : [];
+  const extra = a && !i.week ? [a.distNm, a.angleDeg, a.side, windText(turnWind(w ?? CALM, -TURN_DEG)).replace("/", "-"), w?.turbulence ?? "NONE", i.ceiling ?? "none"] : [];
   const { timeOfDay, rain } = conditionsOf(i);
   if (mode === "a" && (timeOfDay !== "day" || rain !== "off")) extra.push(timeOfDay, rain);
   return ["1", i.expires, mode, i.seed, score, Math.round(g * 100), centre, distance, ...extra].join(".");

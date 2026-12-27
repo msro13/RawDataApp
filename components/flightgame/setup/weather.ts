@@ -24,8 +24,9 @@ export const DEFAULT_WIND = 2; // a typical day: 060/12
 // 20 kt above the wind.
 export const WIND_LIMITS = { dirStep: 10, maxKt: 40, maxGustKt: 20 } as const;
 // Calm by default (decided 18 Nov 2026, the user; it was 060/12), in the
-// form the sliders read it back (clampWind: no direction 000).
-export const DEFAULT_WIND_SETTING: WindSetting = { fromDeg: 360, speedKt: 0 };
+// form the sliders read it back (clampWind: no direction 000): down runway
+// 35, so a first wind is a headwind.
+export const DEFAULT_WIND_SETTING: WindSetting = { fromDeg: 350, speedKt: 0 };
 // The A320's limits the setup warns about (FCOM LIM): a 10 kt tailwind at
 // landing, 38 kt of demonstrated crosswind (gusts included).
 export const TAILWIND_LIMIT_KT = 10;

@@ -9,7 +9,7 @@ import type { ReplayTrack } from "@/sim/game/replay";
 import type { Verdict } from "@/sim/game/score";
 import { FT_TO_M } from "@/sim/units";
 import { runwayFrame, type RunwayILS } from "@/sim/world/ils";
-import { GAME_ILS } from "@/sim/world/runways";
+import { SCENERY_ILS } from "@/sim/world/runways";
 
 import type { CelebrationKind } from "./celebration";
 import { isGameLanding, type LandingEntry } from "./history";
@@ -21,7 +21,7 @@ const EVERY = 6; // of the replay's frames, 30 a second
 
 // The wheels' path, from the film's start to where they stay down: past the
 // touchdown only while a bounce lasts.
-export function traceOf(track: ReplayTrack | null, ils: RunwayILS = GAME_ILS): TracePoint[] {
+export function traceOf(track: ReplayTrack | null, ils: RunwayILS = SCENERY_ILS): TracePoint[] {
   if (!track) return [];
   const td = track.frames.findIndex((f) => f.t >= 0);
   if (td < 1) return [];

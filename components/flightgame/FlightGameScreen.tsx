@@ -206,7 +206,7 @@ import {
 import type { RaSectors, TrafficPlot } from "@/sim/world/traffic";
 import { KT_TO_MS, MS_TO_FPM, MS_TO_KT, R2D } from "@/sim/units";
 import { isa, tasToCas } from "@/sim/world/atmosphere";
-import { GAME_ILS, GAME_RUNWAY_ID } from "@/sim/world/runways";
+import { GAME_ILS, GAME_RUNWAY_ID, TURN_DEG, turnWind } from "@/sim/world/runways";
 import { CALM, windFrom, windInit, type Turbulence, type WindState } from "@/sim/world/wind";
 
 // The free-flight game flies the A320 of the training session: slats and
@@ -618,10 +618,15 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
     [game, drillId, dist, angle, side, wind, turb, scenario]
   );
   // The windshield's weather with the tower's wind, for its windsock.
-  const windshieldWeather = useMemo(() => {
+  const windshieldWeather = useMemo((): typeof outsideWeather & { wind?: { fromDeg: number; speedKt: number } } => {
     const w = start?.wind;
     return w ? { ...outsideWeather, wind: { fromDeg: w.fromDeg, speedKt: w.speedKt } } : outsideWeather;
   }, [outsideWeather, start]);
+  // The same for the landing's film, whose frame is the scenery's (sim/game/replay.ts).
+  const filmWeather = useMemo(
+    () => windshieldWeather.wind ? { ...windshieldWeather, wind: turnWind(windshieldWeather.wind, -TURN_DEG) } : windshieldWeather,
+    [windshieldWeather]
+  );
   // A drill that starts coupled on the ILS (the TCAS drill): AP1, the FDs
   // and the A/THR on, the levers in CL.
   const coupled = drillId !== null && DRILLS[drillId].coupled === true;
@@ -1685,8 +1690,8 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   const result = debrief && debrief.outcome !== "landed" ? undefined : shared?.invite;
   // What its link shows: the report and the replay (community/sharedLanding.ts).
   const sharedLanding = useMemo((): SharedLanding | undefined => result && shared && replay
-    ? { flight: encodeInvite(result), track: replay, weather: windshieldWeather, aircraft, livery, facts: shared.facts } : undefined,
-    [result, shared, replay, windshieldWeather, aircraft, livery]);
+    ? { flight: encodeInvite(result), track: replay, weather: filmWeather, aircraft, livery, facts: shared.facts } : undefined,
+    [result, shared, replay, filmWeather, aircraft, livery]);
   // A colleague's link flown to its end, whatever the end (a crew's
   // challenge and a device handed over are not links).
   const flown = round?.invite && !round.board && !round.passed && (report || debrief) ? round.invite : null;
@@ -2911,7 +2916,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
           />
         )}
         {!landing && debriefShown && <DebriefOverlay extra={extra} debrief={debriefShown} onReplay={replay ? onReplay : undefined} onAgain={onReset} onExit={onClose} />}
-        {replaying && replay && <ReplayOverlay ghost={ghost} invite={result} replyTo={round?.invite} landing={sharedLanding} score={report?.report.score ?? debriefShown?.landing?.score} track={replay} weather={windshieldWeather} insets={insets} onClose={onReplayDone} />}
+        {replaying && replay && <ReplayOverlay ghost={ghost} invite={result} replyTo={round?.invite} landing={sharedLanding} score={report?.report.score ?? debriefShown?.landing?.score} track={replay} weather={filmWeather} insets={insets} onClose={onReplayDone} />}
       </View>
     </View>
   );

@@ -10,7 +10,7 @@ import React, { useEffect, useRef } from "react";
 import { View } from "react-native";
 
 import type { PfdLiveValue } from "@/components/flightgame/pfd/live";
-import { GAME_ILS } from "@/sim/world/runways";
+import { sceneryHeading, toScenery } from "@/sim/world/runways";
 
 import { unityTraffic } from "../taxi";
 import { poseOf } from "../livePose";
@@ -31,12 +31,12 @@ type Props = {
 
 const f = (n: number, d: number) => n.toFixed(d);
 
-// Unity's frame: x east, y up, z north of the threshold, m.
+// Unity's frame: x east, y up, z north of the threshold, m, with its runway,
+// airport and land on the scenery's course (runways.ts), 36's.
 function poseCsv(live: PfdLiveValue): string {
   const p = poseOf(live.get());
-  const x = p.eastM - GAME_ILS.thresholdY_m;
-  const z = p.northM - GAME_ILS.thresholdX_m;
-  const fields = [f(x, 2), f(eyeHeightM(p), 2), f(z, 2), f(p.headingDeg, 3), f(p.pitchDeg, 3), f(p.bankDeg, 3),
+  const { n: z, e: x } = toScenery(p.northM, p.eastM);
+  const fields = [f(x, 2), f(eyeHeightM(p), 2), f(z, 2), f(sceneryHeading(p.headingDeg), 3), f(p.pitchDeg, 3), f(p.bankDeg, 3),
     f(p.simSeconds ?? 0, 3), f(p.iasKt ?? 140, 1)];
   // Append local runway poses. Older frameworks read just the first eight fields.
   for (const route of unityTraffic) {

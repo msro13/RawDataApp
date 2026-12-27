@@ -24,7 +24,7 @@ const plan = (distNm: number, angleDeg = 0, side: GameStart["side"] = "R", wind?
   gameStartPlan({ distNm, angleDeg, side, wind });
 const near = (actual: number, expected: number, tol: number, what = "") =>
   assert.ok(Math.abs(actual - expected) <= tol, `${what} ${actual} vs ${expected} (±${tol})`);
-// The game's runway, Malé's 36: its course (true), its threshold's
+// The game's runway, runway 35: its course (true), its threshold's
 // height (ft), and a wind from `rel`° right of the course.
 const RWY = GAME_ILS.runwayCourseRad * R2D;
 const THR_FT = GAME_ILS.thresholdElevation_m / 0.3048;

@@ -1,14 +1,14 @@
 // The landing's replay in 3D: the windshield's own airport and weather
 // (Windshield3D) with the aircraft in it, its shadow on the
 // runway, the tyres' smoke where they touched, and the camera beside it
-// (replay/shot.ts). Everything it draws follows from the moment alone, so
+// (replay/shot.ts), all in the films' frame (SCENERY_ILS). Everything it draws follows from the moment alone, so
 // it can be played again, or from anywhere.
 import { CanvasTexture, Mesh, MeshBasicMaterial, PlaneGeometry, Sprite, SpriteMaterial, Vector3, type BufferGeometry } from "three";
 
 import { DEFAULT_GAME_LIVERY, LIVERY_INFO, type GameAircraft, type GameLivery } from "@/components/aircraft/choice";
 import { A320CEO_CFM56 } from "@/sim/aircraft/profiles/a320ceo-cfm56";
 import type { ReplayFrame, ReplayTrack } from "@/sim/game/replay";
-import { GAME_ILS } from "@/sim/world/runways";
+import { SCENERY_ILS } from "@/sim/world/runways";
 
 import { frameAt, NO_LOOK, orbit, runwayShot, shotAt, startOf, touchdowns, zoomFov, type CameraMode, type Look } from "../../replay/shot";
 import type { OutsideWeather } from "../scene";
@@ -81,7 +81,7 @@ export class Replay3D {
   static async create(canvas: HTMLCanvasElement, track: ReplayTrack, weather: OutsideWeather, options: Windshield3DOptions & { livery?: GameLivery } = {}): Promise<Replay3D> {
     const livery = options.livery ?? DEFAULT_GAME_LIVERY;
     const model = MODELS[LIVERY_INFO[livery].aircraft];
-    const [view, aircraft] = await Promise.all([Windshield3D.create(canvas, options), EXTERIORS[livery]()]);
+    const [view, aircraft] = await Promise.all([Windshield3D.create(canvas, { ...options, ils: SCENERY_ILS }), EXTERIORS[livery]()]);
     view.setWeather(weather);
     return new Replay3D(view, aircraft, model, track, weather);
   }
@@ -120,11 +120,11 @@ export class Replay3D {
   ) {
     const light = skyFor(weather);
     this.sunny = !light.overcast && !light.night && weather.visibilityM >= 5000;
-    this.sun = sunDirection(light);
+    this.sun = sunDirection(light, SCENERY_ILS);
     this.fans = fanSpin(track);
     // Time zero is the first contact, including replays with a bounce or crash.
     const td = frameAt(track, 0);
-    this.touchdown = toFrame(td.n, td.e, 0);
+    this.touchdown = toFrame(td.n, td.e, 0, SCENERY_ILS);
     this.aircraft.object.rotation.order = "YXZ";
     view.add(this.aircraft.object);
 
@@ -148,7 +148,7 @@ export class Replay3D {
     }
     for (const f of touchdowns(track)) {
       const h = f.hdg * D2R;
-      const wheels = toFrame(f.n, f.e, 0.3);
+      const wheels = toFrame(f.n, f.e, 0.3, SCENERY_ILS);
       for (const s of [-1, 1]) {
         for (let k = 0; k < PUFFS; k++) {
           // Along the first metres the wheels spin up in.
@@ -178,13 +178,13 @@ export class Replay3D {
       body.visible = showGhost && t >= startOf(track) && t <= track.frames[track.frames.length - 1].t;
       if (body.visible) {
         const prior = frameAt(track, t);
-        toFrame(prior.n, prior.e, prior.h, GAME_ILS, body.position);
+        toFrame(prior.n, prior.e, prior.h, SCENERY_ILS, body.position);
         body.rotation.set(prior.pitch * D2R, -prior.hdg * D2R, -prior.bank * D2R);
       }
     }
     const f = frameAt(this.track, t);
     const o = this.aircraft.object;
-    toFrame(f.n, f.e, f.h, GAME_ILS, o.position);
+    toFrame(f.n, f.e, f.h, SCENERY_ILS, o.position);
     o.rotation.set(f.pitch * D2R, -f.hdg * D2R, -f.bank * D2R);
     this.aircraft.set(f, this.fans(t));
 
@@ -216,7 +216,7 @@ export class Replay3D {
         plume.visible = old.wheels && old.gear > 0.9 && old.kt > 12;
         if (!plume.visible) continue;
         const side = (j * 2 - 1) * (MAIN.halfTrackM + age * 1.7);
-        toFrame(old.n, old.e, 0.25 + age * 1.3 * speed, GAME_ILS, plume.position);
+        toFrame(old.n, old.e, 0.25 + age * 1.3 * speed, SCENERY_ILS, plume.position);
         plume.position.x += side * Math.cos(h) - MAIN.aftM * Math.sin(h);
         plume.position.z += side * Math.sin(h) + MAIN.aftM * Math.cos(h);
         plume.scale.set(4 + 10 * age, 1.5 + 6 * age * speed, 1);
@@ -228,7 +228,7 @@ export class Replay3D {
     const s = fixed
       ? runwayShot(f, this.aspect, this.model.scale)
       : orbit(shotAt(f, this.aspect, startOf(this.track), this.model.scale), look);
-    const c = GAME_ILS.runwayCourseRad;
+    const c = SCENERY_ILS.runwayCourseRad;
     this.at.set(o.position.x - this.model.middle * Math.sin(c), s.lookUp, o.position.z + this.model.middle * Math.cos(c));
     const origin = fixed ? this.touchdown : this.at;
     this.eye.set(

@@ -8,7 +8,6 @@ import Toggle from "@/components/ui/Toggle";
 import { gradient } from "@/components/ui/gradient";
 import { useTesterProfile } from "@/components/tester/store";
 import { thresholdFt } from "@/sim/game/replay";
-import { GAME_ILS } from "@/sim/world/runways";
 import { describe, encodeInvite, inviteUrl, outcome, runwayText, senderName, type Invite, type Result } from "./invite";
 import { nameShownStore } from "./nameShown";
 import { sendLanding } from "./landings";
@@ -55,7 +54,7 @@ export function ShareResult({ invite, replyTo, landing, icon }: { invite: Invite
   const name = senderName(useTesterProfile()?.username);
   const shown = nameShownStore.use() !== false;
   const from = shown ? name : null;
-  const height = landing ? thresholdFt(landing.track, GAME_ILS) : null;
+  const height = landing ? thresholdFt(landing.track) : null;
   const close = () => { setOpen(false); setMessage(""); };
   const send = async () => {
     setBusy(true);

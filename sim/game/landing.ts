@@ -1,5 +1,5 @@
 // The landing game (decided 15 Nov 2026, the user: a purely entertaining
-// mode, just a game): 340 ft on the game's ILS (Malé's runway 36 since 21
+// mode, just a game): 340 ft on the game's ILS (Malé's runway, 35, since 21
 // Nov 2026; 2 NM until 17 Nov 2026, when
 // the user chose 400 ft; 340 ft since 21 Dec 2026, the user: just before
 // HUNDRED ABOVE), calm and clear, in CONF FULL
