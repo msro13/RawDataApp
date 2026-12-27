@@ -99,7 +99,7 @@ export default function TermsScreen() {
     <InfoPage
       title="Terms of use"
       description="The rules for using Runway 35: a game, not training; the public ranking; the AI interview."
-      updated="Last updated 13 December 2026"
+      updated="Last updated 27 December 2026"
       sections={SECTIONS}
     />
   );

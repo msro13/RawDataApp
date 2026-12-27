@@ -6,6 +6,8 @@ this file and the policy together.
 
 ## Privacy Policy URL
 
+Use `support@runway35.com` for privacy, support and feedback (confirmed 27 Dec 2026). The app and site share `constants/contact.ts`.
+
 `https://runway35.com/privacy`. Support URL (on the version's page, not App
 Privacy): `https://runway35.com/support`. Terms of use, for the App
 Description or a custom EULA if wanted: `https://runway35.com/terms`. Marketing
@@ -54,7 +56,6 @@ Notes on the choices:
 
 - Clerk must be on its **production** instance (the app still ships `pk_test_…`, see the plan's "App Store release" row).
 - **Guideline 1.2 (user-generated content):** the usernames on the public rankings are user content. The terms (`/terms`) set the rules and give an email to report a name, but there is no in-app report or block and no filter for offensive names. App Review may ask for one; a word filter in `usernameProblem` and a Report action on the Ranking would answer it.
-- The support address `support@flyairbus.app` puts "airbus" in a contact the listing shows. `runway35.com` already has Cloudflare Email Routing (only `me@` forwards today); a `support@runway35.com` rule would give a neutral address.
 
 ## Hosting the pages
 

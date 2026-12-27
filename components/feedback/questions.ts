@@ -5,8 +5,7 @@
 // it), and kept on the device for the database once the server is online.
 import { flagLines, type QuestionFlag } from "@/components/tasksharing/flags";
 
-// The app's support address since 7 Dec 2026 (the user's own before).
-export const FEEDBACK_EMAIL = "support@flyairbus.app";
+export { SUPPORT_EMAIL as FEEDBACK_EMAIL } from "../../constants/contact";
 
 export type Option = { id: string; label: string };
 
