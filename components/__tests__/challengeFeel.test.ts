@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { FEEL } from "@/data/feel";
+import { FEEL, MAX_STARS } from "@/data/feel";
 import { HEADLINES, PRAISE, TIPS } from "@/data/coachTips";
 import { crowdOf, joltFt, starsOf, touchdownWord } from "@/components/flightgame/feel";
 import { coach } from "@/components/flightgame/landing/coach";
@@ -69,11 +69,14 @@ describe("the touchdown's word and the stars", () => {
     assert.equal(touchdownWord({ g: 1.04, bounced: false, crashed: true }), "Crash");
   });
 
-  it("gives up to three stars, none for a crash", () => {
+  it("gives up to five stars, none for a crash", () => {
     assert.equal(starsOf(39, false), 0);
     assert.equal(starsOf(40, false), 1);
-    assert.equal(starsOf(75, false), 2);
-    assert.equal(starsOf(90, false), 3);
+    assert.equal(starsOf(60, false), 2);
+    assert.equal(starsOf(75, false), 3);
+    assert.equal(starsOf(94, false), 4);
+    assert.equal(starsOf(95, false), 5);
+    assert.equal(FEEL.stars.length, MAX_STARS);
     assert.equal(starsOf(100, true), 0);
   });
 

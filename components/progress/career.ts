@@ -5,6 +5,7 @@
 // nothing new is stored. The levels in data/career.ts. Pure: tested in
 // components/__tests__/progress.test.ts.
 import { CHAPTERS, LEVELS, type CareerLevel, type Chapter } from "@/data/career";
+import { MAX_STARS, type StarScores } from "@/data/feel";
 import type { WindSetting } from "@/sim/world/wind";
 
 export type CareerResult = { level: string; score: number; crashed: boolean; scoring?: number };
@@ -12,9 +13,9 @@ export type CareerResult = { level: string; score: number; crashed: boolean; sco
 export const levelById = (id: string | null | undefined): CareerLevel | null => LEVELS.find((l) => l.id === id) ?? null;
 export const chapterOf = (l: CareerLevel): Chapter => CHAPTERS.find((c) => c.id === l.chapter)!;
 
-// The stars a score wins against thresholds (one, two, three); a crash
+// The stars a score wins against thresholds (one to five); a crash
 // wins none.
-export function starsAt(score: number, crashed: boolean, thresholds: readonly [number, number, number]): number {
+export function starsAt(score: number, crashed: boolean, thresholds: StarScores): number {
   if (crashed) return 0;
   return thresholds.filter((t) => score >= t).length;
 }
@@ -74,15 +75,15 @@ export function careerProgress(results: readonly CareerResult[]): CareerProgress
       prevStarred = stars > 0;
     }
     const stars = levels.reduce((n, l) => n + l.stars, 0);
-    chapters.push({ chapter, levels, stars, max: 3 * levels.length, open });
+    chapters.push({ chapter, levels, stars, max: MAX_STARS * levels.length, open });
     prevChapterStars = stars;
   }
   const all = chapters.flatMap((c) => c.levels);
-  const next = all.find((l) => l.open && l.stars === 0) ?? all.find((l) => l.open && l.stars < 3) ?? null;
+  const next = all.find((l) => l.open && l.stars === 0) ?? all.find((l) => l.open && l.stars < MAX_STARS) ?? null;
   return {
     chapters,
     stars: all.reduce((n, l) => n + l.stars, 0),
-    max: 3 * all.length,
+    max: MAX_STARS * all.length,
     next,
   };
 }
@@ -93,8 +94,8 @@ export function levelAfter(id: string): CareerLevel | null {
   return i >= 0 && i + 1 < LEVELS.length ? LEVELS[i + 1] : null;
 }
 
-// Stars as a line: "★★☆".
-export const starText = (n: number) => "★★★".slice(0, n) + "☆☆☆".slice(0, 3 - n);
+// Stars as a line: "★★★☆☆".
+export const starText = (n: number) => "★".repeat(n) + "☆".repeat(MAX_STARS - n);
 
 // The level's open state in a progress.
 export const levelState = (p: CareerProgress, id: string): LevelState | null =>

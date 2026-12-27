@@ -188,7 +188,7 @@ import { DRILLS, drillPlan, surprisePlan } from "@/sim/failures/catalog";
 import { failureAlerted, failureInit, type FailureRun } from "@/sim/failures/engine";
 import { gpwsDrillStart } from "@/sim/failures/gpwsStarts";
 import { profileStore } from "@/components/tester/store";
-import { PillButton, TextLink } from "@/components/ui/Ink";
+import { PillButton } from "@/components/ui/Ink";
 import { adrTasKt, airDataEcam, pfKtOf, speedAutoflight, speedStartState, type AirDataOut, type Side } from "@/sim/failures/airdata";
 import { stallAutoflight, stallBuffet, stallStartState, vswKt } from "@/sim/failures/stall";
 import { egpwsAutoflight, egpwsStartState, type TerrainAlert } from "@/sim/failures/terrain";
@@ -1708,9 +1708,6 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
     {round?.board && <EventResult previous={previous} key={attemptNumber} round={round} result={result?.target} stable={debriefShown?.stable === true} why={matchReason} />}
     {result && (debrief || round?.invite) && <ShareResult invite={result} replyTo={round?.invite} landing={sharedLanding} />}
     {round?.invite && !round.passed && <GetApp />}
-    {game?.level?.id === "base-1" && report && !report.report.crashed &&
-      <TextLink strong tint={INK.sky} title="Fly the unassisted Challenge"
-        onPress={() => router.replace({ pathname: "/flightgame/play", params: { mode: "landing" } })} />}
   </>;
   const onRanking = useCallback(
     () => router.push(game?.kind === "daily" ? { pathname: "/ranking", params: { board: "daily" } } : "/ranking"),
@@ -2915,11 +2912,11 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
               ...(replay ? [{ label: "Replay", icon: "play-arrow" as const, onPress: onReplay, primary: replayTip }] : []),
               ...(game.kind === "career"
                 ? [
-                    { label: "Fly again", onPress: onReset, primary: !nextLevel && !replayTip },
+                    { label: "Try again", onPress: onReset, primary: !nextLevel && !replayTip },
                     ...(nextLevel ? [{ label: "Next level", onPress: () => onLevel(nextLevel), primary: true }] : []),
                   ]
                 : [
-                    { label: "Fly again", onPress: onReset, primary: !replayTip },
+                    { label: "Try again", onPress: onReset, primary: !replayTip },
                   ]),
             ]}
           />

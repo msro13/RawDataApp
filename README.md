@@ -57,7 +57,7 @@
 
 Pilots already have plenty of serious training material. What they don't have is something they *want* to open on a layover, in the crew room or on the train home. So Runway 35 is built as a funnel:
 
-1. **The hook: a short, fun landing game.** One tap from Home puts you on short final at 340 ft, fully configured, cleared to land. About 30 seconds later you know your touchdown in *g*, with a word for it (Greaser, Soft, Positive, Firm, Hard landing), a score and stars. Fly again is one tap. Pilots love arguing about who lands softest, so the number that matters is the one everyone in the crew room understands: the load factor.
+1. **The hook: a short, fun landing game.** One tap from Home puts you on short final at 340 ft, fully configured, cleared to land. About 30 seconds later you know your touchdown in *g*, with a word for it (Greaser, Soft, Positive, Firm, Hard landing), a score and stars. Try again is one tap. Pilots love arguing about who lands softest, so the number that matters is the one everyone in the crew room understands: the load factor.
 2. **The pull: competing with colleagues.** Every signed-in pilot's best Challenge touchdown goes on a shared ranking, softest first. A Daily Challenge gives everyone the same wind and cloud each day, with its own board. Your place on the ranking sits on Home, so there is always someone just above you to beat.
 3. **The habit: reasons to come back.** A Career of 18 levels, XP and ranks from Cadet to Training Captain, a currency streak, badges. Everything is earned by flying well; nothing is bought.
 4. **The depth: a tool that keeps you sharp.** Once pilots are hooked, the app reveals what is underneath: full customised ILS approaches with a stabilisation debrief, memory-item drills flown in the cockpit with the items scored in order, flashcards, crew task sharing by flight phase with a quiz, and an AI command upgrade interview. The same cockpit that makes the game feel real is what makes the training credible.
@@ -140,9 +140,9 @@ Home selects the aircraft for each flight. Use **Panel** or **2D** for the full 
 - **The setup.** 340 ft above the runway on the ILS, calm and clear, flaps FULL, gear down, autothrust holding the approach speed. You fly the stick, pull the levers to idle at RETARD and land.
 - **The flow.** One state machine: *How to land* the first time, the flight (it starts at once, no countdown), the touchdown, the report.
 - **The touchdown moment.** The word and the *g* are stamped over the windshield as the wheels settle: **Greaser** (to 1.10 g), **Soft** (1.30), **Positive** (1.60), **Firm** (2.0), **Hard landing**, or Bounced / Crash.
-- **The report** (8 s after touchdown, once the rollout has begun). Led by the *g* figure, with up to three stars, one headline and *one* tip for the figure that cost the most points (`landing/coach.ts`). Under **Details**: sink rate, load factor, touchdown point, distance from centreline, speed against VAPP, pitch, bank, flare time and more, each with its verdict. Confetti for a new best; the cabin reacts to the load: cheering for a Greaser, cheers for a Soft touchdown, boos for a Firm one or a bounce, a groan for a hard landing, screams for a crash.
+- **The report** (8 s after touchdown, once the rollout has begun). Led by the *g* figure, with up to five stars, one headline and *one* tip for the figure that cost the most points (`landing/coach.ts`). Under **Details**: sink rate, load factor, touchdown point, distance from centreline, speed against VAPP, pitch, bank, flare time and more, each with its verdict. Confetti for a new best; the cabin reacts to the load: cheering for a Greaser, cheers for a Soft touchdown, boos for a Firm one or a bounce, a groan for a hard landing, screams for a crash.
 - **What counts for the ranking** (`rankingCheck`). Only a clean, hand-flown landing on the runway: no crash, no autoland, no bounce, no tail strike, not short or off the side, and not abandoned before its report.
-- **Fly again** is one tap. **Replay** sits at the foot of the report; a round glass cross closes it.
+- **Try again** is one tap. **Replay** sits at the foot of the report; a round glass cross closes it.
 
 ### Landing replay
 
@@ -322,7 +322,7 @@ All of it is worked out from the flights and training already kept on the device
 - **XP.** Every landing (a base, plus points for the score and each star), a Career level's first star, every memory-item drill (by its score), every correct Tasksharing answer, every interview carried to its verdict.
 - **Ranks.** Cadet → Second Officer (300 XP) → First Officer (1,000) → Senior First Officer (2,500) → Captain (5,000) → Training Captain (10,000).
 - **Currency.** Your run of days with a landing or a drill, with one missed day a week forgiven (the standby day). "Recent" means three landings in 90 days, like the rule for carrying passengers.
-- **Stars.** One to three per landing, from the score (40, 75, 90 on the Challenge; each Career level has its own thresholds).
+- **Stars.** One to five per landing, from the score (40, 60, 75, 85 and 95 on the Challenge; each Career level has its own thresholds).
 - **Badges (13).** Landing: First landing, Greaser (≤ 1.05 g), Kiss (≤ 60 fpm), On the line (within 0.5 m), Crosswind 25, CAT I. Training: Windshear escape, Brakes recovered, Ten out of ten, Command ready. Habit: Current (seven days in a row), Hundred landings, Type rated (a star on every Career level).
 
 ---

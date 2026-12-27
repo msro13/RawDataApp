@@ -13,7 +13,7 @@ import { MaterialIcons } from "@expo/vector-icons";
 
 import { SPACING } from "@/components/flightgame/theme";
 import { lookStyles, useLook } from "@/components/ui/scheme";
-import { chapterOf, levelConditions, starText, type CareerProgress, type LevelState } from "@/components/progress/career";
+import { chapterOf, levelConditions, type CareerProgress, type LevelState } from "@/components/progress/career";
 import { PillButton, TextLink } from "@/components/ui/Ink";
 
 export default function CareerCard({
@@ -86,7 +86,7 @@ function Steps({ levels, next }: { levels: LevelState[]; next: string }) {
         return (
           <View key={l.level.id} style={[styles.step, here && styles.stepHere, !l.open && styles.stepShut]}>
             {l.open ? (
-              <Text style={[styles.stepStars, l.stars === 0 && styles.stepNone]}>{starText(l.stars)}</Text>
+              <Text style={[styles.stepStars, l.stars === 0 && styles.stepNone]}>{l.stars} ★</Text>
             ) : (
               <MaterialIcons name="lock" size={14} color={INK.text3} />
             )}

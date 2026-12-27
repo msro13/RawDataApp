@@ -14,7 +14,7 @@ import { flareCue } from "@/components/flightgame/landing/cue";
 import { CHALLENGE_GAME, dailyGame, landingGameOf } from "@/components/flightgame/landing/games";
 import { parseHistory, type LandingEntry } from "@/components/flightgame/landing/history";
 import { earnedBadges } from "@/components/progress/badges";
-import { careerOutcome, careerProgress, levelById, levelRoute, starsAt, type CareerResult } from "@/components/progress/career";
+import { careerOutcome, careerProgress, levelById, levelRoute, starsAt, starText, type CareerResult } from "@/components/progress/career";
 import { awardsOf, progressOf } from "@/components/progress/progress";
 import { currencyOf, localDay } from "@/components/progress/streak";
 import { landingXp, NO_SOURCES, rankOf, xpOf } from "@/components/progress/xp";
@@ -59,7 +59,7 @@ describe("the Career's levels", () => {
         assert.equal(l.wind.fromDeg % WIND_LIMITS.dirStep, 0, l.id);
       }
       if (l.ceilingFt !== undefined) assert.ok(l.ceilingFt >= 205, `${l.id}: cloud above the DA`);
-      assert.ok(l.stars[0] < l.stars[1] && l.stars[1] < l.stars[2], l.id);
+      assert.ok(l.stars.every((s, i) => i === 0 || l.stars[i - 1] < s), l.id);
     }
     // The flare cue only in Base training.
     assert.ok(LEVELS.filter((l) => l.flareCue).every((l) => l.chapter === "base"));
@@ -73,11 +73,13 @@ describe("the Career's levels", () => {
   });
 
   it("wins stars on the level's thresholds, none for a crash", () => {
-    assert.equal(starsAt(39, false, [40, 75, 90]), 0);
-    assert.equal(starsAt(40, false, [40, 75, 90]), 1);
-    assert.equal(starsAt(89, false, [40, 75, 90]), 2);
-    assert.equal(starsAt(95, false, [40, 75, 90]), 3);
-    assert.equal(starsAt(95, true, [40, 75, 90]), 0);
+    const at = [40, 60, 75, 85, 95] as const;
+    assert.equal(starsAt(39, false, at), 0);
+    assert.equal(starsAt(40, false, at), 1);
+    assert.equal(starsAt(84, false, at), 3);
+    assert.equal(starsAt(95, false, at), 5);
+    assert.equal(starsAt(95, true, at), 0);
+    assert.equal(starText(3), "★★★☆☆");
   });
 
   it("opens the first level only, then each after a star", () => {
@@ -92,20 +94,39 @@ describe("the Career's levels", () => {
   });
 
   it("keeps a chapter shut until its gate is met", () => {
-    // Base training at one star a level: 4, short of Crosswind's 5.
+    // Base training at one star a level: 4, short of Crosswind's 6.
     const base = LEVELS.filter((l) => l.chapter === "base").map((l) => l.id);
-    const shut = careerProgress(won(base, 45));
+    const shut = careerProgress(won(base, 30));
     assert.equal(shut.chapters[1].open, false);
     assert.equal(shut.chapters[1].levels[0].open, false);
-    // One more star anywhere in it opens it.
-    const open = careerProgress([...won(base, 45), ...won(["base-1"], 80)]);
+    // Two more stars anywhere in it open it.
+    const open = careerProgress([...won(base, 30), ...won(["base-1"], 55)]);
     assert.equal(open.chapters[1].open, true);
     assert.equal(open.chapters[1].levels[0].open, true);
   });
 
+  it("takes no star and shuts no chapter that three stars a level had given (27 Dec 2026)", () => {
+    const old: Record<string, readonly number[]> = { 25: [25, 55, 75], 30: [30, 60, 80], 20: [20, 50, 70], 40: [40, 75, 90] };
+    const gates = [0, 5, 7, 5, 4];
+    const count = (at: readonly number[], score: number) => at.filter((t) => score >= t).length;
+    const scores = [0, 20, 25, 30, 40, 50, 55, 60, 70, 75, 80, 90, 100];
+    for (const l of LEVELS) for (const s of scores) assert.ok(starsAt(s, false, l.stars) >= count(old[l.stars[0]], s), `${l.id} at ${s}`);
+    CHAPTERS.forEach((c, i) => {
+      if (i === 0) return;
+      // Every level before it starred, by every mix of the old one, two and three.
+      const levels = LEVELS.filter((l) => l.chapter === CHAPTERS[i - 1].id);
+      for (let mix = 0; mix < 3 ** levels.length; mix++) {
+        const at = levels.map((l, k) => old[l.stars[0]][Math.floor(mix / 3 ** k) % 3]);
+        const was = levels.reduce((n, l, k) => n + count(old[l.stars[0]], at[k]), 0);
+        const is = levels.reduce((n, l, k) => n + starsAt(at[k], false, l.stars), 0);
+        if (was >= gates[i]) assert.ok(is >= c.gate, `${c.id}: ${was} stars were enough, now ${is}`);
+      }
+    });
+  });
+
   it("takes each level's best, from landings and drills", () => {
     const p = careerProgress([...won(["base-1"], 45), ...won(["base-1"], 92), { level: "base-1", score: 99, crashed: true }]);
-    assert.equal(p.chapters[0].levels[0].stars, 3);
+    assert.equal(p.chapters[0].levels[0].stars, 5);
     assert.equal(p.chapters[0].levels[0].best, 92);
     assert.equal(p.next?.level.id, "base-2");
   });
@@ -117,7 +138,7 @@ describe("the Career's levels", () => {
     for (const flown of [[...old, now], [now, ...old]]) {
       const l = careerProgress(flown).chapters[0].levels[0];
       assert.equal(l.best, 64);
-      assert.equal(l.stars, 3);
+      assert.equal(l.stars, 5);
     }
   });
 
@@ -126,16 +147,16 @@ describe("the Career's levels", () => {
     const before = careerProgress([]);
     const after = careerProgress(won(["base-1"], 50));
     const o = careerOutcome(l1, 50, false, before, after);
-    assert.equal(o.stars, 1);
+    assert.equal(o.stars, 2);
     assert.equal(o.opened?.id, "base-2");
     assert.equal(o.celebrate, true);
     const none = careerOutcome(l1, 20, false, before, careerProgress([{ level: "base-1", score: 20, crashed: false }]));
     assert.equal(none.stars, 0);
     assert.match(none.subtitle, /Score 25 for a star/);
     const base = LEVELS.filter((l) => l.chapter === "base").map((l) => l.id);
-    const gated = careerProgress(won(base, 45));
-    const g = careerOutcome(levelById("base-4")!, 45, false, gated, gated);
-    assert.match(g.subtitle, /1 more star here to open Crosswind/);
+    const gated = careerProgress(won(base, 30));
+    const g = careerOutcome(levelById("base-4")!, 30, false, gated, gated);
+    assert.match(g.subtitle, /2 more stars here to open Crosswind/);
   });
 
   it("sends a landing level to the landing game and a drill level to its drill", () => {
@@ -191,11 +212,11 @@ describe("the flare cue", () => {
 
 describe("points and ranks", () => {
   it("pays a landing by its score and stars, nothing for a crash", () => {
-    assert.equal(landingXp(landing({ score: 92 })), 10 + 9 + 15);
+    assert.equal(landingXp(landing({ score: 92 })), 10 + 9 + 20);
     assert.equal(landingXp(landing({ score: 50 })), 10 + 5 + 5);
     assert.equal(landingXp(landing({ score: 92, crashed: true })), 0);
-    // A Career level's own thresholds: lc-1's 35/65/85.
-    assert.equal(landingXp(landing({ kind: "career", level: "lc-1", score: 86 })), 10 + 8 + 15);
+    // A Career level's own thresholds: lc-1's, 80 for five.
+    assert.equal(landingXp(landing({ kind: "career", level: "lc-1", score: 86 })), 10 + 8 + 25);
   });
 
   it("counts drills, answers, interviews and each level's first star", () => {
@@ -206,8 +227,8 @@ describe("points and ranks", () => {
       drills: [drill("WINDSHEAR", 80), drill("STALL", 30)],
       runs: [{ id: "r", at: "2026-12-10T10:00:00Z", kind: "quiz" as const, phaseId: null, correct: 7, answered: 10, total: 10, durationS: 60 }],
     };
-    // Two landings of 20, one first star of 30, drills 50 + 20, 7 answers.
-    assert.equal(xpOf(src), 20 + 20 + 30 + 50 + 20 + 14);
+    // Two landings of 25, one first star of 30, drills 50 + 20, 7 answers.
+    assert.equal(xpOf(src), 25 + 25 + 30 + 50 + 20 + 14);
   });
 
   it("ranks by the table, with the way to the next", () => {
@@ -308,12 +329,12 @@ describe("badges", () => {
 describe("what a landing earned", () => {
   it("is the points, a promotion and the new badges", () => {
     const now = new Date("2026-12-13T18:00:00");
-    const many = Array.from({ length: 8 }, () => landing({ score: 95, td: { g: 1.2, sinkFpm: 150, centreM: 1.5, bounced: false } }));
+    const many = Array.from({ length: 6 }, () => landing({ score: 95, td: { g: 1.2, sinkFpm: 150, centreM: 1.5, bounced: false } }));
     const before = progressOf({ ...NO_SOURCES, landings: many }, now);
     assert.equal(before.rank.rank.title, "Cadet");
     const after = progressOf({ ...NO_SOURCES, landings: [...many, landing({ score: 95, td: { g: 1.03, sinkFpm: 80, centreM: 0.1, bounced: false } })] }, now);
     const a = awardsOf(before, after);
-    assert.equal(a.xp, 34);
+    assert.equal(a.xp, 44);
     assert.equal(a.rankUp?.rank.title, "Second Officer");
     assert.deepEqual(
       a.badges.map((b) => b.id),
