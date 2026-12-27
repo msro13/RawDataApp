@@ -34,7 +34,8 @@ using UnityEngine.SceneManagement;
 
 public class Windshield : MonoBehaviour
 {
-    // The game's runway (sim/world/runways.ts MALE_36, outside/scene.ts and
+    // The game's runway (sim/world/runways.ts, on SCENERY_ILS's course: the app
+    // turns runway 35's pose and wind onto it; outside/scene.ts and
     // three/airport.ts): 3,000 m drawn, everything across it twice a 45 m
     // runway's (WIDE, the user's choice of 15 Nov 2026).
     const float CourseDeg = 359.94f;
@@ -394,10 +395,10 @@ public class Windshield : MonoBehaviour
             Mark(6f, 36f, r - 0.9f, r + 0.9f);
             Mark(6f, 36f, -r - 0.9f, -r + 0.9f);
         }
-        // The runway's number, 36, after the stripes: 18 m long, as wide as
+        // The runway's number, 35, after the stripes: 18 m long, as wide as
         // the rest (WIDE).
         Digit(m, '3', -5.5f, 48f);
-        Digit(m, '6', 5.5f, 48f);
+        Digit(m, '5', 5.5f, 48f);
         // The centreline's 30 m dashes, 20 m apart, from beyond the number.
         for (float a = 80f; a + 30f < RunwayLength - 60f; a += 50f) Mark(a, a + 30f, -0.45f, 0.45f);
         // The aiming point.

@@ -4,14 +4,14 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { groundElevAt, defaultILS } from "../ils";
-import { MALE_36 } from "../runways";
+import { MALE_35 } from "../runways";
 import { base64Bytes, gridTerrain } from "../terrain";
 
 const FT = 0.3048;
-// A point a m along 36's course from its threshold (negative: before it,
+// A point a m along the runway's course from its threshold (negative: before it,
 // on the approach) and r m right of the centreline, north and east.
 function onCourse(a: number, r = 0): [number, number] {
-  const c = MALE_36.runwayCourseRad;
+  const c = MALE_35.runwayCourseRad;
   return [a * Math.cos(c) - r * Math.sin(c), a * Math.sin(c) + r * Math.cos(c)];
 }
 
@@ -33,8 +33,8 @@ describe("terrain grids", () => {
   });
 });
 
-describe("Malé 36", () => {
-  const ground = (a: number, r = 0) => groundElevAt(MALE_36, ...onCourse(a, r));
+describe("Malé, runway 35", () => {
+  const ground = (a: number, r = 0) => groundElevAt(MALE_35, ...onCourse(a, r));
 
   it("is flat at the threshold's 5 ft along the runway and the last 850 m of its approach", () => {
     for (const a of [-850, -500, 0, 500, 1500, 3000]) {
@@ -46,7 +46,7 @@ describe("Malé 36", () => {
 
   it("has the sea round it and the islands above it: Malé's buildings up to some tens of metres", () => {
     const hs: number[] = [];
-    for (let n = -28_000; n <= 8_000; n += 500) for (let e = -28_000; e <= 18_000; e += 500) hs.push(groundElevAt(MALE_36, n, e));
+    for (let n = -28_000; n <= 8_000; n += 500) for (let e = -28_000; e <= 18_000; e += 500) hs.push(groundElevAt(MALE_35, n, e));
     const sea = hs.filter((h) => Math.abs(h) < 0.5).length / hs.length;
     assert.ok(sea > 0.8, `${(sea * 100).toFixed(0)} % sea`);
     const hi = Math.max(...hs);
@@ -55,7 +55,7 @@ describe("Malé 36", () => {
   });
 
   it("is the sea beyond the grids", () => {
-    assert.equal(groundElevAt(MALE_36, 200_000, 0), 0);
+    assert.equal(groundElevAt(MALE_35, 200_000, 0), 0);
   });
 
   it("leaves the default runway flat, at its threshold", () => {

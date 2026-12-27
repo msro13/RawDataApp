@@ -23,7 +23,7 @@ import {
 } from "@/components/flightgame/landing/runwayTrace";
 import { landingReport, RECORD_INIT, type LandingRecord, type Touchdown } from "@/sim/game/landing";
 import type { ReplayFrame, ReplayTrack } from "@/sim/game/replay";
-import { GAME_ILS } from "@/sim/world/runways";
+import { SCENERY_ILS } from "@/sim/world/runways";
 
 const TD: Touchdown = {
   sinkFpm: 80,
@@ -45,11 +45,11 @@ const reportOf = (td: Partial<Touchdown> = {}, r: Partial<LandingRecord> = {}) =
 // A film along the runway's course: d m past the threshold, h m up.
 const course = (() => {
   // Two points along the runway, from the ILS itself.
-  const c = GAME_ILS.runwayCourseRad;
+  const c = SCENERY_ILS.runwayCourseRad;
   return { n: Math.cos(c), e: Math.sin(c) };
 })();
 const frame = (t: number, d: number, h: number, wheels = false) =>
-  ({ t, n: GAME_ILS.thresholdX_m + d * course.n, e: GAME_ILS.thresholdY_m + d * course.e, h, wheels }) as ReplayFrame;
+  ({ t, n: SCENERY_ILS.thresholdX_m + d * course.n, e: SCENERY_ILS.thresholdY_m + d * course.e, h, wheels }) as ReplayFrame;
 const film = (frames: ReplayFrame[], crashed = false): ReplayTrack => ({ frames, sinkFpm: 110, crashed });
 const REST = 3.4; // the CG over the ground, on the wheels
 const flare = Array.from({ length: 151 }, (_, k) => {

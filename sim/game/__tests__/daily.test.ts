@@ -35,16 +35,25 @@ describe("the Daily Challenge", () => {
   });
 
   it("keeps a tail of exactly the limit, whatever the last bit of the cosine", () => {
-    // 20 kt from 120° or 240° and 10 kt from 180° are 10 kt tails, which a
+    // 20 kt from 110° or 230° and 10 kt from 170° are 10 kt tails, which a
     // cosine can put an ulp either side of 10 on one engine or another.
-    assert.equal(tailwindKt(20, 120), DAILY.tailwindMaxKt);
-    assert.equal(tailwindKt(20, 240), DAILY.tailwindMaxKt);
-    assert.equal(tailwindKt(10, 180), DAILY.tailwindMaxKt);
-    assert.equal(tailwindKt(25, 180), 25);
-    assert.equal(tailwindKt(20, 360), -20); // a headwind
+    assert.equal(tailwindKt(20, 110), DAILY.tailwindMaxKt);
+    assert.equal(tailwindKt(20, 230), DAILY.tailwindMaxKt);
+    assert.equal(tailwindKt(10, 170), DAILY.tailwindMaxKt);
+    assert.equal(tailwindKt(25, 170), 25);
+    assert.equal(tailwindKt(20, 350), -20); // a headwind
     // An ulp's difference either side of the limit rounds alike.
     const ulp = 2 ** -49; // about 10's last bit
     for (const tail of [10 - ulp, 10, 10 + ulp]) assert.equal(Math.round(tail * 100) / 100, 10);
+  });
+
+  it("blows across runway 35 as it did across runway 36 (versions before 27 Dec 2026)", () => {
+    // What build 96 gives on these days, on runway 36.
+    const before = { "2026-12-26": [50, 24, 0], "2026-12-28": [240, 15, 21], "2026-12-29": [360, 11, 0], "2027-01-04": [260, 18, 23] };
+    for (const [day, [fromDeg, speedKt, gustKt]] of Object.entries(before)) {
+      const { wind } = dailyOf(day);
+      assert.deepEqual([(wind.fromDeg + 10) % 360 || 360, wind.speedKt, wind.gustKt ?? 0], [fromDeg, speedKt, gustKt], day);
+    }
   });
 
   it("varies over a year", () => {

@@ -19,6 +19,7 @@ import type { AircraftState } from "../aircraft/state";
 import { MS_TO_FPM, MS_TO_KT, R2D } from "../units";
 import { tasToCas } from "../world/atmosphere";
 import { groundElevAt, runwayFrame, type RunwayILS } from "../world/ils";
+import { SCENERY_ILS, sceneryHeading, toScenery } from "../world/runways";
 import { REPORT_AFTER_S } from "./landing";
 
 export const REPLAY_LOOKBACK_S = 15; // the longest float kept, the threshold to the touchdown
@@ -28,10 +29,14 @@ const EVERY_S = 1 / 30;
 
 export type ReplayFrame = {
   t: number; // s from the touchdown (until it: from the start)
-  n: number; // m north and east, as the state's x and y
+  // m north and east of the threshold and the nose's heading, in the
+  // scenery's frame (runways.ts, SCENERY_ILS), not the state's: the films
+  // kept and shared before runway 35 play as they did, and the ones made
+  // since play in an older version.
+  n: number;
   e: number;
   h: number; // m, the centre of gravity over the ground
-  hdg: number; // °, where the nose points
+  hdg: number; // °
   pitch: number;
   bank: number;
   strut: number; // m, the main gear's compression
@@ -68,12 +73,13 @@ const round = (v: number, k: number) => Math.round(v * k) / k;
 
 function frameOf(p: AircraftProfile, s: AircraftState, ils: RunwayILS, t: number): ReplayFrame {
   const ground = groundElevAt(ils, s.x, s.y);
+  const at = toScenery(s.x, s.y);
   return {
     t: round(t, 1000),
-    n: round(s.x, 1000),
-    e: round(s.y, 1000),
+    n: round(at.n, 1000),
+    e: round(at.e, 1000),
     h: round(-s.z - ground, 1000),
-    hdg: round(noseHeading(s) * R2D, 1000),
+    hdg: round(sceneryHeading(noseHeading(s) * R2D), 1000),
     pitch: round(s.theta * R2D, 1000),
     bank: round(s.phi * R2D, 1000),
     strut: round(s.gear?.strut ?? 0, 1000),
@@ -115,8 +121,8 @@ export function replayStep(
 // The radio height over the threshold, ft: the film starts there, on the
 // crossing's own step. Null when it does not (a touchdown short of it, or a
 // float longer than the film keeps).
-export function thresholdFt({ frames: [first] }: ReplayTrack, ils: RunwayILS): number | null {
-  return !first.wheels && Math.abs(runwayFrame({ x: first.n, y: first.e }, ils).along_m) < 5 ? first.raFt : null;
+export function thresholdFt({ frames: [first] }: ReplayTrack): number | null {
+  return !first.wheels && Math.abs(runwayFrame({ x: first.n, y: first.e }, SCENERY_ILS).along_m) < 5 ? first.raFt : null;
 }
 
 // The replay, once the wheels have touched; null before.

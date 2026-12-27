@@ -283,7 +283,9 @@ export function designatorTexture(text: string): Texture {
   ctx.scale(0.42, 1.65);
   ctx.fillText(text, 0, 0);
   ctx.restore();
-  return texture(c);
+  const t = texture(c);
+  t.anisotropy = 8; // read from short final, at a grazing angle
+  return t;
 }
 
 // A terminal's front, 40 m a tile across, its height top to bottom: two

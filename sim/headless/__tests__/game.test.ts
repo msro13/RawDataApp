@@ -28,7 +28,7 @@ const firstOf = (evs: readonly ScenarioEvent[]) => (type: string) => {
 };
 const first = firstOf(events);
 const num = (v: unknown) => v as number;
-// The game's runway, Malé's 36: its course (true), its threshold's
+// The game's runway, runway 35: its course (true), its threshold's
 // height (ft), and a wind from `rel`° right of the course.
 const RWY = GAME_ILS.runwayCourseRad * R2D;
 const THR_FT = GAME_ILS.thresholdElevation_m * M_TO_FT;

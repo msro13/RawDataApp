@@ -16,7 +16,7 @@ import type { Command } from "../content/schema";
 import { D2R, KT_TO_MS, M_TO_FT, MS_TO_KT, R2D } from "../units";
 import { isa, tasToCas } from "../world/atmosphere";
 import { runwayFrame, type RunwayILS } from "../world/ils";
-import { GAME_ILS, MALE_36_LDA_M } from "../world/runways";
+import { GAME_ILS, MALE_35_LDA_M } from "../world/runways";
 import { TAKEOFF, TECHNIQUE, type EfatoAircraft, type EfatoKind, type Side } from "./technique";
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -312,4 +312,4 @@ export function flightStep(
   return { t, s, af, dead, trim, trimHeldS, rudder, need, liveDead };
 }
 
-export const runwayLeftM = (r: Readings) => MALE_36_LDA_M - r.alongM;
+export const runwayLeftM = (r: Readings) => MALE_35_LDA_M - r.alongM;

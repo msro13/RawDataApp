@@ -1,8 +1,9 @@
 import type { Conditions, TimeOfDay } from "../setup/conditions";
 import { OUTSIDE as C } from "../theme";
 
-// Artistic lighting presets in sRGB. Azimuth clockwise from north, elevation
-// above the horizon. The low sun changes sides between dawn and dusk.
+// Artistic lighting presets in sRGB. Azimuth clockwise from north for a
+// runway on the scenery's course (SCENERY_ILS in sim/world/runways.ts),
+// elevation above the horizon. The low sun changes sides between dawn and dusk.
 export const SKY = {
   dawn:    { horizon: "#ffbd91", mid: "#998bb0", top: "#384e82", sun: "#ffad76", az: 74, el: 3, direct: 0.85, ambient: 0.75, glow: 0.34 },
   morning: { horizon: "#ffe0b5", mid: "#89b5dc", top: "#4279b3", sun: "#ffdbad", az: 92, el: 19, direct: 2.3, ambient: 1.38, glow: 0.08 },

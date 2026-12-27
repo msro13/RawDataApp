@@ -38,6 +38,13 @@ describe("Setup's choices", () => {
     assert.deepEqual(parseChoices(serializeChoices(DEFAULT_CHOICES)), DEFAULT_CHOICES);
   });
 
+  it("turn a wind saved before runway 35 with the runway", () => {
+    const old = (wind: string) => parseChoices(JSON.stringify({ v: 2, dist: 7, angle: 0, side: "R", wind }))!.wind;
+    assert.deepEqual(old("090/15G25"), { fromDeg: 80, speedKt: 15, gustKt: 25 });
+    assert.deepEqual(old("010/8"), { fromDeg: 360, speedKt: 8 });
+    assert.deepEqual(old("CALM"), DEFAULT_CHOICES.wind);
+  });
+
   it("start a first approach 3 NM straight in, calm and clear (Home's Fly now)", () => {
     assert.equal(whereShort(DEFAULT_CHOICES), "3 NM, straight in");
     assert.equal(DEFAULT_CHOICES.wind.speedKt, 0);

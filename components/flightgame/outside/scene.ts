@@ -102,7 +102,7 @@ export const lightShown = (left: number) => Math.max(0, (left ** (1 / DISPLAY_GA
 // The runway's pieces, in metres along it from the threshold (a) and right
 // of the centreline (r): the surface in SEGMENT_M lengths, then the
 // markings (threshold stripes, touchdown zone bars, the aiming point, the
-// centreline's 30 m dashes 20 m apart).
+// centreline's 30 m dashes 20 m apart, clear of the numbers).
 type Kind = "runway" | "marking";
 export const RUNWAY_QUADS: [a0: number, a1: number, r0: number, r1: number, kind: Kind][] = (() => {
   const q: [number, number, number, number, Kind][] = [];
@@ -129,7 +129,7 @@ export const RUNWAY_QUADS: [a0: number, a1: number, r0: number, r1: number, kind
   }
   add(400, 460, 6, 12);
   add(400, 460, -12, -6);
-  for (let a = 120; a < RWY_LEN - 60; a += 50) add(a, a + 30, -0.45, 0.45);
+  for (let a = 120; a < RWY_LEN - 110; a += 50) add(a, a + 30, -0.45, 0.45);
   return q;
 })();
 

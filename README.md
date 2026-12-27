@@ -335,7 +335,7 @@ The game is fun *because* the aircraft behaves like one. Under the screens is a 
 - **Wind and weather.** Surface wind with a height gradient and veer, gusts, Dryden turbulence, microbursts, cloud base and visibility.
 - **Autoflight.** AP/FD and A/THR with their modes on the FMA, LOC and G/S capture, autoland, go-around in SRS, landing capability (CAT 1 to CAT 3 DUAL), the flight path director in TRK-FPA.
 - **Warnings.** A flight warning computer lights MASTER WARN and CAUT and sounds the chimes and the cavalry charge; GPWS modes, TCAS and windshear are modelled.
-- **The runway.** A real runway's geometry and ILS (Malé Velana, runway 36), with the surrounding airport made up for the game.
+- **The runway.** A real runway's geometry and ILS (Malé Velana's, flown as runway 35), with the surrounding airport made up for the game.
 
 ---
 

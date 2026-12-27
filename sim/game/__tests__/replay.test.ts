@@ -8,7 +8,7 @@ import { before, describe, it } from "node:test";
 
 import { A320CEO_CFM56 as P } from "../../aircraft/profiles/a320ceo-cfm56";
 import type { AircraftState } from "../../aircraft/state";
-import { GAME_ILS } from "../../world/runways";
+import { GAME_ILS, SCENERY_ILS } from "../../world/runways";
 import { CALM, windInit } from "../../world/wind";
 import { landingGameAutoflight, landingGameStart, RECORD_INIT, REPORT_AFTER_S } from "../landing";
 import { runwayFrame } from "../../world/ils";
@@ -68,7 +68,7 @@ describe("the landing's replay", () => {
     assert.ok(thrT !== null && thrT < -1, `crossed the threshold at ${thrT} s`);
     assert.ok(Math.abs(frames[0].t - thrT) < 0.002, `the first frame is the crossing's: ${frames[0].t}`);
     // That frame is over the threshold: at most a step's travel past it.
-    const at = runwayFrame({ ...landingGameStart(P), x: frames[0].n, y: frames[0].e }, GAME_ILS).along_m;
+    const at = runwayFrame({ ...landingGameStart(P), x: frames[0].n, y: frames[0].e }, SCENERY_ILS).along_m;
     assert.ok(at <= 0 && at > -2, `${at} m from the threshold`);
     assert.equal(REPLAY_AFTER_S, REPORT_AFTER_S, "it ends as the report comes");
     assert.ok(Math.abs(frames[frames.length - 1].t - REPLAY_AFTER_S) < 0.1, `to ${frames[frames.length - 1].t}`);
@@ -87,11 +87,11 @@ describe("the landing's replay", () => {
   });
 
   it("gives the radio height over the threshold, and none when the film starts elsewhere", () => {
-    const over = thresholdFt(track, GAME_ILS);
+    const over = thresholdFt(track);
     assert.ok(over !== null && over > 20 && over < 80, `${over} ft over the threshold`);
     assert.equal(over, track.frames[0].raFt);
-    assert.equal(thresholdFt({ ...track, frames: track.frames.slice(30) }, GAME_ILS), null, "well past it");
-    assert.equal(thresholdFt({ ...track, frames: [{ ...track.frames[0], wheels: true }] }, GAME_ILS), null, "on the wheels");
+    assert.equal(thresholdFt({ ...track, frames: track.frames.slice(30) }), null, "well past it");
+    assert.equal(thresholdFt({ ...track, frames: [{ ...track.frames[0], wheels: true }] }), null, "on the wheels");
   });
 
   it("starts over the threshold, or just before a touchdown short of it, and keeps a float within bounds", () => {
