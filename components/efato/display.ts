@@ -45,6 +45,8 @@ export function ecamPage(w: EfatoWorld): EcamPage {
   };
   const todo = (l: { step: EcamStep }) => !e.done.includes(l.step);
 
+  // Removed: nothing left but LAND ASAP.
+  if (e.done.includes("REMOVE")) return { rows: [], landAsap };
   if (e.status !== null) return { rows: statusRows(w), landAsap };
   if (e.secured) {
     return {
@@ -152,7 +154,8 @@ export function deckOf(w: EfatoWorld): DeckButton[] {
   return [lever, { tap: "AP", title: "AP 1", on: apOn(w) }, { tap: "MAYDAY", title: "Mayday", off: m.mayday !== null }, ecam, vertical];
 }
 
-// The answers to the pilot monitoring's question; none for the thrust
+// The answers to the pilot monitoring's question, one where there is only
+// the word to give; none for the thrust
 // lever, which is the pilot flying's to move.
 export function answersOf(w: EfatoWorld): DeckButton[] | null {
   const q = questionOf(w);
@@ -168,6 +171,8 @@ export function answersOf(w: EfatoWorld): DeckButton[] | null {
       { tap: "CONFIRM", title: "Confirm" },
     ];
   }
+  if (q?.ask === "CLEAR") return [{ tap: "CLEAR_ENG", title: "Clear engine" }];
+  if (q?.ask === "REMOVE") return [{ tap: "REMOVE_STATUS", title: "Remove status" }];
   return null;
 }
 

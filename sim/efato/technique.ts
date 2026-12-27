@@ -26,7 +26,9 @@ export type Technique = {
   // Rudder trim, as a share of full rudder a second: slow, then fast once
   // the switch has been held for `fastAfterS`.
   trim: { slow: number; fast: number; fastAfterS: number };
-  levelOff: { button: string; how: string };
+  levelOff: { button: string; how: string; fma: string }; // and the mode it gives, read out
+  bankCallDeg: number; // the pilot monitoring's BANK, over this
+  autoV1: boolean; // the aircraft calls V1 itself
   ref: {
     ground: string; // the centreline, and the take-off continued
     pitch: string;
@@ -42,6 +44,7 @@ export type Technique = {
     flaps: string;
     climb: string;
     status: string;
+    calls: string; // the standard callouts
   };
 };
 
@@ -50,7 +53,9 @@ export const TECHNIQUE: Record<EfatoAircraft, Technique> = {
     pitchDeg: 12.5,
     pull: "slower than with both engines",
     trim: { slow: 0.09, fast: 0.09, fastAfterS: 0 },
-    levelOff: { button: "Push V/S", how: "push the V/S knob to level off" },
+    levelOff: { button: "Push V/S", how: "push the V/S knob to level off", fma: "V/S 0" },
+    bankCallDeg: 7,
+    autoV1: false,
     ref: {
       ground: "FCOM PRO-ABN-10",
       pitch: "FCOM PRO-ABN-10, FCTM AO-020",
@@ -66,13 +71,16 @@ export const TECHNIQUE: Record<EfatoAircraft, Technique> = {
       flaps: "FCOM PRO-ABN-10",
       climb: "FCOM PRO-ABN-10, FCTM AO-020",
       status: "FCTM AO-020",
+      calls: "FCOM PRO-NOR-SOP-90, FCTM AO-020",
     },
   },
   A350: {
     pitchDeg: 10,
     pull: "about 3° a second",
     trim: { slow: 0.08, fast: 0.16, fastAfterS: 1.5 },
-    levelOff: { button: "Press ALT", how: "press the ALT pushbutton to level off" },
+    levelOff: { button: "Press ALT", how: "press the ALT pushbutton to level off", fma: "ALT" },
+    bankCallDeg: 6,
+    autoV1: true,
     ref: {
       ground: "A350 FCTM PR-AEP-ENG",
       pitch: "A350 FCTM PR-AEP-ENG",
@@ -88,6 +96,7 @@ export const TECHNIQUE: Record<EfatoAircraft, Technique> = {
       flaps: "A350 FCTM PR-AEP-ENG",
       climb: "A350 FCTM PR-AEP-ENG",
       status: "A350 FCTM PR-AEP-ENG, AOP-30-30",
+      calls: "A350 FCOM PRO-NOR-SCO, FCTM AOP-30-30",
     },
   },
 };
@@ -128,7 +137,9 @@ export type EcamStep =
   | "SD_IGN"
   | "SD_FUEL"
   | "SD_TCAS"
-  | "STATUS";
+  | "CLEAR" // the system page cleared, on the pilot flying's word
+  | "STATUS"
+  | "REMOVE"; // the status page reviewed and removed, on their word too
 
 export const RELIGHT_S = 30; // no relight after 30 s: the master off
 export const AGENT1_AFTER_S = 10; // from the FIRE pushbutton

@@ -141,6 +141,7 @@ export class GameSound {
   private crc: AudioBufferSourceNode | null = null;
   private cavalrySrc: AudioBufferSourceNode | null = null;
   private crowdSrc: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
+  private pieceSrc: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
   private closed = false;
   private muted = false;
   private loaded = false;
@@ -183,13 +184,55 @@ export class GameSound {
     ];
     await Promise.all(
       all.map(async (mod) => {
-        // The phone's decoder reads the bundled asset; the browser fetches its URL.
-        this.buffers.set(mod, await this.ctx.decodeAudioData(Platform.OS === "web" ? Asset.fromModule(mod).uri : mod));
+        this.buffers.set(mod, await this.decode(mod));
       })
     );
     if (this.closed) return;
     this.loaded = true;
     this.startLoops();
+  }
+
+  // A recording of many pieces, one after the other (the engine failure
+  // practice's crew), decoded apart from the rest: one that will not decode
+  // leaves the others.
+  async add(mod: number): Promise<void> {
+    const buffer = await this.decode(mod);
+    if (!this.closed) this.buffers.set(mod, buffer);
+  }
+
+  // The phone's decoder reads the bundled asset; the browser fetches its URL.
+  private decode(mod: number): Promise<AudioBuffer> {
+    return this.ctx.decodeAudioData(Platform.OS === "web" ? Asset.fromModule(mod).uri : mod);
+  }
+
+  // One piece of it, now, from `from` for `length` seconds; the one before
+  // it, if still heard, fades out.
+  piece(mod: number, from: number, length: number): void {
+    if (this.closed) return;
+    this.hushPiece();
+    const buffer = this.buffers.get(mod);
+    if (!buffer) return;
+    const gain = this.bus(1, this.master);
+    const src = this.ctx.createBufferSource();
+    src.buffer = buffer;
+    src.connect(gain);
+    src.onEnded = () => gain.disconnect();
+    src.start(this.ctx.currentTime, from, length);
+    this.pieceSrc = { src, gain };
+  }
+
+  hushPiece(): void {
+    if (this.closed || !this.pieceSrc) return;
+    const now = this.ctx.currentTime;
+    this.pieceSrc.gain.gain.setTargetAtTime(0, now, 0.02);
+    this.pieceSrc.src.stop(now + 0.1);
+    this.pieceSrc = null;
+  }
+
+  // The player's clock, s; null while it stands still (the app away, or a
+  // page that has not been tapped yet).
+  get clock(): number | null {
+    return this.closed || this.ctx.state !== "running" ? null : this.ctx.currentTime;
   }
 
   // A continuous wash with individual impacts. Start each swish at its
@@ -338,6 +381,7 @@ export class GameSound {
     if (this.closed) return;
     const now = this.ctx.currentTime;
     this.queue = [];
+    this.hushPiece();
     this.stopRain(now);
     this.setChime(false, now);
     this.cavalrySrc?.stop(now);

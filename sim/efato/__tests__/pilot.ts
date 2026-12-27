@@ -59,6 +59,8 @@ export function goodTaps(w: EfatoWorld): Tap[] {
     const no = w.plan.side === "L" ? 1 : 2;
     if (q.ask === "LEVER") return [no === 1 ? "LEVER_1" : "LEVER_2"];
     if (q.ask === "DAMAGE") return [w.plan.kind === "DAMAGE" ? "DAMAGE" : "NO_DAMAGE"];
+    if (q.ask === "CLEAR") return ["CLEAR_ENG"];
+    if (q.ask === "REMOVE") return ["REMOVE_STATUS"];
     return [q.side === w.plan.side ? "CONFIRM" : "NEGATIVE"];
   }
   if (m.positiveT !== null && w.gearDown && w.f.t - m.positiveT > 1) return ["GEAR_UP"];
