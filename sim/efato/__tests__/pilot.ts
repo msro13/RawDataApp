@@ -27,6 +27,7 @@ export type Habits = {
   hands?: (w: EfatoWorld, h: Hands) => Hands;
   // Each order, by the world: null, or not listed, leaves the usual moment.
   taps?: (w: EfatoWorld, usual: Tap[]) => Tap[];
+  from?: (w: EfatoWorld) => EfatoWorld; // what else is done, before each step
   maxS?: number;
   each?: (w: EfatoWorld) => void;
 };
@@ -49,8 +50,8 @@ export function goodHands(w: EfatoWorld): Hands {
     h.pedals = f.need;
     if (m.gear && Math.abs(trimOff(w)) > 0.02) h.trim = trimOff(w) > 0 ? 1 : -1;
   }
-  if (w.lvrMct && w.climbing) {
-    // CL, then back to MCT.
+  if (w.lvrMct && w.climbing && f.t - (m.climb?.t ?? 0) > 3) {
+    // The mode read, then CL, then back to MCT.
     h.lever = f.s.flexFrac > 0 ? P.leverCl : P.leverMct;
   }
   return h;
@@ -81,15 +82,18 @@ export function goodTaps(w: EfatoWorld): Tap[] {
     w.f.t - m.fail.t > 4
   )
     return ["AP"];
-  if (apOn(w) && !w.handling.verified) return ["VERIFY"];
-  if (m.ap && !m.mayday && w.f.t - m.ap.t > 2) return ["MAYDAY"];
+  // Each once the one before has been said and answered.
+  if (apOn(w) && !w.handling.verified && w.f.t - (m.ap?.t ?? 0) > 2) return ["VERIFY"];
+  // The radio waits for the confirmations: never in the middle of them.
+  const quiet = !e.on || e.step === "RELIGHT" || e.step === "AGENT1" || e.step === "FIRE_OUT";
+  if (m.ap && !m.mayday && quiet && w.f.t - m.ap.t > 6) return ["MAYDAY"];
   if (stable(w) && !m.ecam && r.heightFt > TAKEOFF.ecamMinFt + 10 && m.alertT !== null && e.title) return ["ECAM"];
   if (e.secured && !m.stop && w.f.t - e.secured.t > 1) return ["STOP_ECAM"];
-  if (!w.levelled && e.secured && r.heightFt >= TAKEOFF.eoAccFt) return ["LEVEL_OFF"];
+  if (!w.levelled && e.secured && !e.on && r.heightFt >= TAKEOFF.eoAccFt) return ["LEVEL_OFF"];
   if (w.levelled && !m.flaps1 && r.casKt >= r.fKt) return ["FLAPS_1"];
   if (w.flapsLever === 1 && !m.flaps0 && r.casKt >= r.sKt) return ["FLAPS_0"];
   if (w.levelled && w.flapsLever === 0 && !w.climbing && r.casKt >= r.greenDotKt - 1) return ["OP_CLB"];
-  if (m.mct && !m.resume) return ["CONTINUE_ECAM"];
+  if (m.mct && !m.resume && w.f.t - m.mct.t > 4) return ["CONTINUE_ECAM"];
   if (e.status !== null && w.f.t - e.status > 2) return ["AFTER_TO"];
   return [];
 }
@@ -99,6 +103,7 @@ export function fly(plan: Partial<EfatoPlan> = {}, habits: Habits = {}): EfatoWo
   const end = habits.maxS ?? 420;
   let last = -1;
   while (!w.ended && w.f.t < end) {
+    if (habits.from) w = habits.from(w);
     const good = goodHands(w);
     const hands = habits.hands ? habits.hands(w, good) : good;
     // One order a moment, as a thumb gives them.

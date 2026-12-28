@@ -39,7 +39,7 @@ const DEVICES = {
   "iPad mini": { w: 744, h: 1133, up: [24, 20], side: [20, 0, 0] },
   "iPad Pro 13": { w: 1032, h: 1376, up: [24, 20], side: [20, 0, 0] },
 } as const;
-const PANELS = ["pfd", "ewd", "strip", "deck", "levers", "trim", "stick", "rudder"] as const;
+const PANELS = ["pfd", "ewd", "strip", "speed", "deck", "levers", "config", "trim", "stick", "rudder"] as const;
 
 const apart = (a: Rect, b: Rect) => a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y;
 
@@ -56,6 +56,16 @@ function check(l: EfatoLayout, win: { w: number; h: number }, inset: { left: num
   assert.ok(Math.min(l.stick.w, l.stick.h) >= 110, `${name}: and on the stick`);
   assert.ok(l.levers.w >= 88 && l.levers.h >= 100, `${name}: and on the levers, ${l.levers.w} by ${l.levers.h}`);
   assert.ok(l.deck.h >= 78, `${name}: two rows of orders`);
+  assert.ok(Math.min(l.speed.w, l.speed.h) >= 70, `${name}: the speed knob under its window`);
+  assert.ok(l.config.w >= 84 && l.config.h >= 100, `${name}: the gear and the flaps side by side, ${l.config.w} by ${l.config.h}`);
+  assert.ok(l.trim.w >= 160 && l.trim.h >= 42, `${name}: the trim's two switches, its window and RESET`);
+  // The left thumb's half and the right one's (28 Dec 2026, the user's
+  // drawing): the levers over the rudder, the trim over the stick.
+  const middle = win.w / 2 + (inset.left - inset.right) / 2;
+  for (const k of ["rudder", "levers", "config"] as const) assert.ok(l[k].x + l[k].w <= middle, `${name}: the ${k} under the left thumb`);
+  for (const k of ["trim", "stick"] as const) assert.ok(l[k].x >= middle, `${name}: the ${k} under the right one`);
+  assert.ok(l.levers.y + l.levers.h <= l.rudder.y && l.config.y + l.config.h <= l.rudder.y);
+  assert.ok(l.trim.y + l.trim.h <= l.stick.y && l.trim.x === l.stick.x && l.trim.w === l.stick.w);
   assert.ok(l.strip.h >= STRIP_H, `${name}: the strip holds what was said, the cue and two lines of why, ${l.strip.h}`);
 }
 
@@ -212,11 +222,11 @@ describe("the displays, as the flight goes", () => {
 
   it("the orders: each place moves on to its next", () => {
     const titles = (s: Shot) => s.hud.deck.map((b) => b.title);
-    assert.deepEqual(titles(damage.shots.roll), ["Gear up", "AP 1", "Mayday", "ECAM actions", "Push V/S"]);
-    assert.deepEqual(titles(damage.shots.LEVER), ["Flaps 1", "AP 1", "Mayday", "Stop ECAM", "Push V/S"]);
+    assert.deepEqual(titles(damage.shots.roll), ["Gear up", "AP 1", "Mayday", "ECAM actions", "V/S 0"]);
+    assert.deepEqual(titles(damage.shots.LEVER), ["Flaps 1", "AP 1", "Mayday", "Stop ECAM", "V/S 0"]);
     assert.deepEqual(titles(damage.shots.lvr), ["Flaps 0", "AP 1", "Mayday", "Continue ECAM", "Pull ALT"]);
     assert.deepEqual(titles(damage.shots.status).slice(3), ["After T/O C/L", "Pull ALT"]);
-    assert.notEqual(titles(fire.shots.roll)[4], "Push V/S"); // the A350's ALT pushbutton
+    assert.notEqual(titles(fire.shots.roll)[4], "V/S 0"); // the A350's ALT pushbutton
     // Done is off; the AP lit.
     const off = damage.shots.mct.hud.deck.filter((b) => b.off).map((b) => b.title);
     assert.deepEqual(off, ["Flaps 0", "Mayday", "Pull ALT"]);

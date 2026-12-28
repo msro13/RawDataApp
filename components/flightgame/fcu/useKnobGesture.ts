@@ -19,6 +19,7 @@ type Handlers = {
   onTurn: (clicks: number) => void;
   onPush: () => void;
   onPull: () => void;
+  onTap?: () => void; // where a tap is not a push
 };
 
 export type Slop = { top: number; bottom: number; left: number; right: number };
@@ -64,7 +65,7 @@ export function useKnobGesture(handlers: Handlers, slop: Slop) {
           const g = gesture.current;
           if (g.mode === null) {
             detent(true);
-            latest.current.onPush();
+            (latest.current.onTap ?? latest.current.onPush)();
           } else if (g.mode === "axial") {
             if (e.translationY >= PULL_PT) {
               detent(true);

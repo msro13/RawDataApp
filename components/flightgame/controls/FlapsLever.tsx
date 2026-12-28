@@ -29,16 +29,19 @@ type Props = {
 // mark, small enough to leave the marks beside the slot readable. The frame
 // keeps the gate and the handle at FULL, nothing more, so the lever is as
 // large as its box allows.
-const SLOT_X = 116;
+export const SLOT_X = 116;
 const LEFT_X = 88; // the gate's white brackets either side of the slot
 const RIGHT_X = 143.5;
-const HANDLE_W = 146 * 0.5;
-const HANDLE_H = 143 * 0.5;
+export const HANDLE_W = 146 * 0.5;
+export const HANDLE_H = 143 * 0.5;
 const LAST = 4;
 const LABELS = ["0", "1", "2", "3", "FULL"];
 const TAP_PX = 6; // a touch that moves less than this is a tap
-const plate = require("@/assets/pedestal/slate/flaps_plate.png");
-const handle = require("@/assets/pedestal/flaps_handle.png");
+export const FLAPS_PICTURES = {
+  plate: require("@/assets/pedestal/slate/flaps_plate.png"),
+  handle: require("@/assets/pedestal/flaps_handle.png"),
+};
+const { plate, handle } = FLAPS_PICTURES;
 
 function FlapsLever({ width, height, onChange, initial = 0, caption = false, tall = false }: Props) {
   const artH = caption ? height - CAPTION_H : height;
@@ -127,7 +130,7 @@ function FlapsLever({ width, height, onChange, initial = 0, caption = false, tal
 // left FULL mark (cut in half by the panel's edge, taken out of the plate by
 // scripts/poster/flaps_extra.py) and the foot of the right-hand bracket,
 // hidden there by the poster's shadow of the knob.
-function Gate({ fit, shape }: { fit: ArtFit; shape: FlapsArt }) {
+export function Gate({ fit, shape }: { fit: ArtFit; shape: FlapsArt }) {
   const { s, left, top } = fit;
   const { gateY, at } = shape;
   const line = (x: number, y: number, w: number, h: number) => (

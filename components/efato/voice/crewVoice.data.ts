@@ -1,8 +1,10 @@
-// Written by scripts/sound/crew.py: where each of the pilot monitoring's
-// calls is in assets/sound/crew.mp3, and how long it lasts, s.
-import type { PmCall } from "@/sim/efato/calls";
+// Written by scripts/sound/crew.py: where each of the two pilots' calls is
+// in its voice's recording, assets/sound/crew.mp3 (the pilot monitoring's)
+// and pf.mp3 (the pilot flying's), and how long it lasts, s.
+import type { PfCall, PmCall } from "@/sim/efato/calls";
 
-export const CREW_CLIPS: Record<PmCall, readonly [from: number, length: number]> = {
+type Clip = readonly [from: number, length: number];
+export const CREW_CLIPS: Record<PmCall, Clip> = {
   THRUST_SET: [0.28, 0.75],
   KNOTS_100: [1.19, 1.15],
   V1: [2.5, 0.87],
@@ -70,4 +72,42 @@ export const CREW_CLIPS: Record<PmCall, readonly [from: number, length: number]>
   CHECK_GEAR: [93.11, 0.89],
   CHECK_FLAPS: [94.16, 0.74],
   DOWN_LINE: [95.06, 0.98],
+};
+
+export const PF_CLIPS: Record<PfCall, Clip> = {
+  PF_CHECKED: [0.28, 0.65],
+  PF_GEAR_UP: [1.09, 0.71],
+  PF_RWY_TRK: [1.96, 0.86],
+  PF_AP_ON: [2.98, 1.06],
+  PF_AP_OFF: [4.2, 0.95],
+  PF_ATHR: [5.31, 0.83],
+  PF_CLEARANCE: [6.3, 2.68],
+  PF_CLEARANCE_HDG: [9.14, 2.31],
+  PF_HDG: [11.61, 0.48],
+  PF_PULL_SPEED: [12.25, 0.72],
+  PF_MANAGE_SPEED: [13.13, 0.88],
+  PF_LEVEL_OFF: [14.17, 1.05],
+  PF_VS_0: [15.38, 1.16],
+  PF_ALT: [16.7, 0.53],
+  PF_FLAPS_1: [17.39, 0.83],
+  PF_FLAPS_0: [18.38, 0.91],
+  PF_OP_CLB: [19.45, 0.78],
+  PF_UP: [20.39, 0.46],
+  PF_ZERO: [21.01, 0.61],
+  PF_CONFIRM: [21.78, 0.72],
+  PF_NEGATIVE: [22.66, 0.77],
+  PF_ECAM: [23.59, 1.14],
+  PF_STOP_ECAM: [24.89, 1.08],
+  PF_CONTINUE_ECAM: [26.13, 1.08],
+  PF_LEVER_1: [27.37, 1.49],
+  PF_LEVER_2: [29.02, 1.57],
+  PF_DAMAGE: [30.75, 1],
+  PF_NO_DAMAGE: [31.91, 0.86],
+  PF_CLEAR_ENG: [32.93, 0.84],
+  PF_REMOVE_STATUS: [33.93, 1.12],
+  PF_AFTER_TO: [35.21, 1.68],
+  PF_MCT: [37.05, 2.75],
+  PF_MAYDAY_FAILURE: [39.96, 3.24],
+  PF_MAYDAY_FIRE: [43.36, 3.22],
+  PF_DEPARTURE: [46.74, 1.84],
 };

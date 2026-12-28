@@ -36,6 +36,11 @@
   the calls and shapes them like a headset. The words are the app's own list,
   `sim/efato/calls.ts`. The flight game shares six of the engine failure
   exercise’s calls for final approach and go-around.
+- **The pilot flying** (`pf.mp3`, the engine failure exercise's orders and
+  read-outs): made the same way, by the same script and on the same plan, on
+  28 Dec 2026, in ElevenLabs' library voice "Jonathan - Calm & Precise
+  Instructor", chosen higher than the pilot monitoring's so that the two are
+  told apart by ear.
 - **Engines and airflow** (`engine.wav`): the app owner's own recording, sent on
   23 Dec 2026 as `engine.m4a` (`scripts/sound/recordings/a320_cockpit.m4a`),
   cut, spliced into a loop and mastered by `scripts/sound/engine.py`. It

@@ -525,8 +525,9 @@ function KnobZone({
 // the speed and V/S knobs a light grey cap with a knurled rim; the heading
 // knob's cap scalloped, its blue triangle pointing down; the altitude knob
 // dark and serrated with a small light cap, ticks toward 100 and 1000. The
-// ring brighter while a finger turns it.
-function Knob({ kind, s, active }: { kind: GsKnob; s: number; active: boolean }) {
+// ring brighter while a finger turns it. The engine failure practice draws
+// its speed knob with it too (components/efato/SpeedKnob.tsx).
+export function Knob({ kind, s, active }: { kind: GsKnob; s: number; active: boolean }) {
   const c = RING_R; // the square's centre, in units from its corner
   const disc = (key: string, rad: number, color: string, extra?: ViewStyle) => (
     <View

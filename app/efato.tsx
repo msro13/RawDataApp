@@ -121,12 +121,27 @@ export default function EfatoPage() {
             first
             icon="swap-horiz"
             title="Rudder"
-            detail="Slide left or right and hold. Lift your thumb to unload toward trim. At positive climb, slide up without lifting to order gear up. Slide back down to keep steering."
+            detail="For your left thumb. Slide left or right and hold. Lift your thumb to unload toward trim. At positive climb, slide up without lifting to order gear up. Slide back down to keep steering."
           />
           <Row
             icon="tune"
             title="Rudder trim"
-            detail="Once gear is selected up and β centred, slide up again and hold to trim toward the held pedal. Come back down to stop. Or hold L or R. Release at zero load and check β."
+            detail="Over the sidestick, for your right thumb. Once gear is selected up and β centred, hold L or R toward the held pedal. Or slide up again on the rudder and hold. Release at zero load and check β."
+          />
+          <Row
+            icon="speed"
+            title="Speed knob"
+            detail="Tap to pull the speed, tap again to manage it. Pulled, slide across the knob to turn it."
+          />
+          <Row
+            icon="flight-land"
+            title="Gear and flaps"
+            detail="Your orders move them. The pilot monitoring's hand is on them, so watch the levers and the lights."
+          />
+          <Row
+            icon="height"
+            title={aircraft === "A350" ? "ALT" : "V/S 0"}
+            detail={`${aircraft === "A350" ? "Press ALT" : "Press V/S 0"} to level off at the acceleration altitude, once the engine is secured.`}
           />
           <Row
             icon="tune"

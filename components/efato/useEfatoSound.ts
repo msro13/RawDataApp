@@ -2,23 +2,22 @@
 // (flightgame/sound/GameSound.ts): the engines as loud as the two of them
 // together, the bang and the buffet of damage, the A350's automatic V1, the
 // fire's repetitive chime, the caution's single chime and the AP's cavalry
-// charge; and the pilot monitoring, whose every line on the strip is heard
-// (27 Dec 2026, voice/crewVoice.ts).
+// charge; and the two pilots, whose every line on the strip is heard
+// (27 and 28 Dec 2026, voice/crewVoice.ts).
 import { useCallback, useEffect, useRef } from "react";
 import { AppState, Platform } from "react-native";
 
 import { GameSound } from "@/components/flightgame/sound/GameSound";
 import { mixFor, soundEvents } from "@/components/flightgame/sound/mix";
 import type { FwcSounds } from "@/sim/aircraft/fwc";
-import type { PmCall } from "@/sim/efato/calls";
+import type { CrewCall } from "@/sim/efato/calls";
 import { gameProfile } from "@/sim/aircraft/profiles/game";
 import { questionOf, type EfatoWorld } from "@/sim/efato/game";
 import { TECHNIQUE, type EfatoAircraft } from "@/sim/efato/technique";
 
-import { SILENT, voiceStep } from "./voice/crewVoice";
-import { CREW_CLIPS } from "./voice/crewVoice.data";
+import { clipOf, SILENT, voiceStep } from "./voice/crewVoice";
 
-const CREW = require("@/assets/sound/crew.mp3");
+const VOICES = { PM: require("@/assets/sound/crew.mp3"), PF: require("@/assets/sound/pf.mp3") };
 
 // The buffet of a damaged engine, dying away as it stops turning.
 const SHAKE_S = 6;
@@ -42,7 +41,9 @@ export function useEfatoSound(muted: boolean, aircraft: EfatoAircraft) {
     }
     soundRef.current = sound;
     sound.load().catch((e) => console.warn("Engine failure practice: the sounds did not load", e));
-    sound.add(CREW).catch((e) => console.warn("Engine failure practice: the crew's voice did not load", e));
+    for (const voice of Object.values(VOICES)) {
+      sound.add(voice).catch((e) => console.warn("Engine failure practice: a pilot's voice did not load", e));
+    }
     const app = AppState.addEventListener("change", (state) => (state === "active" ? sound.resume() : sound.suspend()));
     // Browsers only start audio after a tap or a click on the page.
     const unlock = () => sound.resume();
@@ -79,10 +80,13 @@ export function useEfatoSound(muted: boolean, aircraft: EfatoAircraft) {
       voiceRef.current = SILENT;
       return;
     }
-    const calls = w.lines.flatMap((l): PmCall[] => (l.call && l.id >= (prev?.nextLine ?? 0) ? [l.call] : []));
+    const calls = w.lines.flatMap((l): CrewCall[] => (l.call && l.id >= (prev?.nextLine ?? 0) ? [l.call] : []));
     const { voice, play } = voiceStep(voiceRef.current, calls, questionOf(w)?.call ?? null, now);
     voiceRef.current = voice;
-    if (play) sound.piece(CREW, ...CREW_CLIPS[play]);
+    if (play) {
+      const { voice: who, clip } = clipOf(play);
+      sound.piece(VOICES[who], ...clip);
+    }
   }, []);
 
   const reset = useCallback(() => {
