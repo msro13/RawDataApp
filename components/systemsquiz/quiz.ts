@@ -32,6 +32,9 @@ export type SystemsResult = {
   total: number;
   durationS: number;
   missed: number[];
+  // IDs answered correctly in this quiz or in unscored practice before
+  // the next quiz. Older records only know which questions were missed.
+  cleared?: number[];
 };
 
 export type SystemsAnswer = { questionId: number; chosen: SystemsLetter; right: boolean };
@@ -44,7 +47,36 @@ export function resultOf(answers: readonly SystemsAnswer[], startedAt: number, n
     total: answers.length,
     durationS: startedAt > 0 ? Math.max(0, Math.round((now - startedAt) / 1000)) : 0,
     missed: answers.filter((a) => !a.right).map((a) => a.questionId),
+    cleared: answers.filter((a) => a.right).map((a) => a.questionId),
   };
+}
+
+// Most recent misses first. A correct answer clears an earlier miss and a
+// later miss brings it back. Never change the score or the historical misses.
+export function reviewQuestions(results: readonly SystemsResult[], bank: readonly SystemsQuestion[]): SystemsQuestion[] {
+  const pending = new Set<number>();
+  for (const r of results) {
+    for (const id of r.missed) {
+      pending.delete(id);
+      pending.add(id);
+    }
+    for (const id of r.cleared ?? []) pending.delete(id);
+  }
+  const byId = new Map(bank.map(q => [q.id, q]));
+  return [...pending].reverse().flatMap(id => byId.get(id) ?? []);
+}
+
+export function afterReview(results: readonly SystemsResult[], answers: readonly SystemsAnswer[]): SystemsResult[] {
+  const last = results.at(-1);
+  if (!last) return [];
+  const cleared = new Set(last.cleared);
+  for (const a of answers) if (a.right) cleared.add(a.questionId);
+  return [...results.slice(0, -1), { ...last, cleared: [...cleared] }];
+}
+
+export function quizRound(practice: boolean, results: readonly SystemsResult[], bank: readonly SystemsQuestion[]) {
+  const questions = practice ? reviewQuestions(results, bank).slice(0, SYSTEMS_QUIZ_LENGTH) : drawQuestions(bank);
+  return { practice, questions };
 }
 
 export const scorePct = (r: Pick<SystemsResult, "correct" | "total">) => (r.total > 0 ? Math.round((100 * r.correct) / r.total) : 0);
@@ -67,6 +99,7 @@ export function parseResults(text: string | null): SystemsResult[] | null {
         total,
         durationS: n(r.durationS),
         missed: Array.isArray(r.missed) ? r.missed.filter((m: unknown): m is number => typeof m === "number") : [],
+        ...(Array.isArray(r.cleared) ? { cleared: r.cleared.filter(Number.isInteger) } : {}),
       });
     }
     return out;

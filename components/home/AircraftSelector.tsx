@@ -71,7 +71,10 @@ export default function AircraftSelector({ height, covered }: { height: number; 
           <RoundButton bare icon="chevron-left" label="Previous aircraft" size={44} iconSize={20} onPress={() => change(-1)} style={styles.arrow} />
           <View style={styles.label}>
             <Text accessibilityLiveRegion="polite" numberOfLines={1} style={styles.name}>Airbus {aircraft}<Text style={styles.airline}>{`  ${name}`}</Text></Text>
-            <View style={styles.pages}>{GAME_LIVERIES.map(l => <View key={l} style={[styles.dot, l === livery && styles.active]} />)}</View>
+            <View style={styles.pages}>
+              {GAME_LIVERIES.map(l => <View key={l} style={[styles.dot, l === livery && styles.active]} />)}
+              {aircraft === "A350" && <Text style={styles.modelNote}>A320-based model</Text>}
+            </View>
           </View>
           <RoundButton bare icon="chevron-right" label="Next aircraft" size={44} iconSize={20} onPress={() => change(1)} style={styles.arrow} />
         </View>
@@ -90,7 +93,8 @@ const useStyles = lookStyles(({ INK }) => StyleSheet.create({
   label: { alignItems: "center", gap: 7, width: 204 },
   name: { color: INK.text, fontSize: 19, fontWeight: "600" },
   airline: { color: INK.text2, fontWeight: "400" },
-  pages: { flexDirection: "row", gap: 5 },
+  pages: { flexDirection: "row", gap: 5, alignItems: "center" },
+  modelNote: { color: INK.text2, fontSize: 12, marginLeft: 4 },
   dot: { height: 5, width: 5, borderRadius: 3, backgroundColor: INK.text3 },
   active: { width: 15, backgroundColor: INK.text },
 }));

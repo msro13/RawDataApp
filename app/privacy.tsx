@@ -68,7 +68,7 @@ const SECTIONS: Section[] = [
         "Your profile (your username, your photo if you added one, and the aircraft and seat if you gave them), your approach setup, the landings, approaches and memory-item drills you flew with their debriefs, your Career progress, your changes to the procedures, your quiz results and the questions you flagged, the first-time hints you have seen, the interviews you held with their recordings, and a copy of the feedback you sent.",
       ],
       [
-        "These are saved in the app's own storage on your device, or in your browser's storage on the web, and are not sent to us except as described below. Reset tester profile, in Profile's Settings, removes your profile; deleting the app, or clearing the site's data in your browser, removes everything on that device.",
+        "These are saved in the app's own storage on your device, or in your browser's storage on the web, and are not sent to us except as described below. Reset local profile in Profile → Settings removes your profile and stops the daily reminder. It leaves local practice history in place. Delete the app or clear the site’s data in your browser to remove local history.",
       ],
     ],
   },
@@ -231,7 +231,7 @@ const SECTIONS: Section[] = [
     heading: "Your choices and rights",
     paragraphs: [
       [
-        "You can use Runway 35 without signing in, sign out at any time, change your username, and remove your photo, all in Profile and its Settings. Delete account, in Profile's Settings, deletes your account at Clerk and, on our server, your account, its devices, your ranking entries and your usage counts, at once. What is on your device stays until you reset your profile or delete the app.",
+        "You can use Runway 35 without signing in, sign out at any time, change your username, and remove your photo, all in Profile and its Settings. Delete account, in Profile's Settings, deletes your account at Clerk and, on our server, your account, its devices, your ranking entries and your usage counts, at once. Copies of account replays are removed from this device. Your local logbook and practice history stay.",
       ],
       [
         "We use your data to provide the features you choose to use, and to keep the service secure and within its daily limits. Depending on where you live, for example in the European Economic Area or the United Kingdom, you may have the right to access, correct, delete or receive a copy of your data, to object to or restrict its use, and to complain to your data protection authority. To use any of these rights, or to have your feedback emails deleted, write to us at the address below.",

@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { countKey, countsHere, parseSeen, seenText, SEEN_MAX, firstTime } from "../community/counts";
-import { installOffered, isInstallUrl, INSTALL_URL } from "../community/install";
+import { installDestination, installOffered, isInstallUrl, INSTALL_URL } from "../community/install";
 import { decodeInvite, invitation, inviteUrl, previewOf, senderName, shareCardOf, shareText } from "../community/invite";
 
 const now = new Date("2026-12-21T12:00:00Z");
@@ -35,7 +35,7 @@ describe("the message", () => {
   it("opens with the touchdown, then the runway's figures, the score and the link", () => {
     assert.equal(shareText(flown(1.12), "Marco", { thresholdFt: 52 }),
       "1.12 g touchdown, good luck beating that\n52 ft over the threshold, touchdown 420 m past it. Score 98/100.\n" +
-      "Your controls, from 340 ft · Calm and clear:\n" + inviteUrl(flown(1.12), "Marco"));
+      "Fly in your browser. No sign-in.\nYour controls, from 340 ft · Calm and clear:\n" + inviteUrl(flown(1.12), "Marco"));
   });
   it("without the height gives the landing distance alone", () => {
     assert.match(shareText(invite), /\nTouchdown 420 m past the threshold\. Score 98\/100\.\n/);
@@ -46,6 +46,8 @@ describe("the message", () => {
     assert.equal(shareCardOf(flown(1.61)).title, "1.61 g. Can you go softer?");
   });
   it("sent back, sets one touchdown against the other", () => {
+    const softer = { ...invite, target: { ...invite.target, g: 1.12, score: 80 } };
+    assert.match(shareText(softer, null, { replyTo: invite }), /Score 80\/100 vs your 98\/100\./);
     assert.equal(shareCardOf(flown(1.12), { replyTo: flown(1.24) }).title, "1.12 g to your 1.24. Your turn");
     assert.equal(shareCardOf(flown(1.24), { replyTo: flown(1.12) }).title, "1.24 g to your 1.12. Rematch?");
     assert.equal(shareCardOf(flown(1.12), { replyTo: flown(1.12) }).title, "1.12 g each. Go again?");
@@ -68,6 +70,18 @@ describe("the link's card", () => {
 });
 
 describe("Get Runway 35", () => {
+  it("keeps TestFlight until the listing is explicitly live and changes both labels with the URL", () => {
+    for (const flag of [undefined, "0", "true"]) {
+      const beta = installDestination(flag);
+      assert.match(beta.url, /^https:\/\/testflight\.apple\.com\//);
+      assert.match(beta.link, /TestFlight/);
+      assert.match(beta.detail, /TestFlight/);
+    }
+    const live = installDestination("1");
+    assert.equal(live.url, "https://apps.apple.com/app/id6832934485");
+    assert.match(live.link, /App Store/);
+    assert.match(live.detail, /App Store/);
+  });
   it("takes only Apple's addresses", () => {
     assert.ok(isInstallUrl("https://testflight.apple.com/join/AbCd1234"));
     assert.ok(isInstallUrl("https://apps.apple.com/app/id6832934485"));

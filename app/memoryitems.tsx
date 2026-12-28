@@ -58,10 +58,9 @@ export default function MemoryItemsScreen() {
   const best = bestByFailure(failureHistoryStore.use() ?? []);
   return (
     <View style={styles.fill}>
-      <Sheet title="Memory items" modal onClose={() => router.back()}>
+      <Sheet title="A320 memory items" modal onClose={() => router.canGoBack() ? router.back() : router.replace("/train")}>
         <Text style={styles.intro}>
-          The failure comes on the approach, in its descent or on the landing roll: act from memory with the cockpit&apos;s controls, in the
-          QRH&apos;s order, and tap the callout. The debrief times each item against the QRH.
+          Recall the actions on a card or fly a drill and review your timing. These practice items use A320ceo material from 2013–14. Check your operator’s current procedures.
         </Text>
         {/* Review first, or after a drill (8 Dec 2026, the user): every
             memory item as a flashcard, the items in their order. */}

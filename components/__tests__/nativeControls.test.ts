@@ -7,7 +7,7 @@
 // Run with: npm run test:app
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join, relative, sep } from "node:path";
 import { describe, it } from "node:test";
 
 const ROOT = join(__dirname, "..", "..");
@@ -17,7 +17,7 @@ function screens(dir: string): string[] {
   return readdirSync(join(ROOT, dir), { withFileTypes: true }).flatMap((e) => {
     const file = join(dir, e.name);
     if (e.isDirectory()) return e.name === "__tests__" ? [] : screens(file);
-    return e.name.endsWith(".tsx") ? [relative(".", file)] : [];
+    return e.name.endsWith(".tsx") ? [relative(".", file).split(sep).join("/")] : [];
   });
 }
 

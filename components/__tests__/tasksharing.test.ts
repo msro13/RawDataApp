@@ -152,11 +152,14 @@ describe("history", () => {
   });
 
   it("says when a run was", () => {
-    const now = new Date("2026-11-11T12:00:00Z");
-    assert.equal(whenText("2026-11-11T08:00:00Z", new Date(now)), "today");
-    assert.equal(whenText("2026-11-10T23:00:00Z", new Date(now)), "yesterday");
-    assert.equal(whenText("2026-11-01T23:00:00Z", new Date(now)), "10 days ago");
-    assert.equal(whenText("garbage", new Date(now)), "");
+    const now = new Date("2026-11-11T12:00:00");
+    assert.equal(whenText("2026-11-11T08:00:00", now), "today");
+    assert.equal(whenText("2026-11-10T23:00:00", now), "yesterday");
+    assert.equal(whenText("2026-11-01T23:00:00", now), "10 days ago");
+    assert.equal(whenText("garbage", now), "");
+    assert.equal(now.getHours(), 12);
+    // Sunday was a 23-hour day in Europe/Paris.
+    assert.equal(whenText("2026-03-29T12:00:00", new Date("2026-03-30T12:00:00")), "yesterday");
   });
 });
 

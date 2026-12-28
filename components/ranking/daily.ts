@@ -82,14 +82,15 @@ export async function syncDaily(a: { userId: string | null; getToken: () => Prom
 // and a read that failed does not count); kept only when the board has the
 // pilot on it.
 const FRESH_MS = 60_000;
-let lastRead: { userId: string; at: number } | null = null;
+let lastRead: { userId: string; day: string; at: number } | null = null;
 
 export async function refreshDailyStanding(a: { userId: string | null; getToken: () => Promise<string | null> }): Promise<void> {
   if (!rankingAvailable() || !a.userId) return;
   const userId = a.userId;
-  if (lastRead && lastRead.userId === userId && Date.now() - lastRead.at < FRESH_MS) return;
   const day = utcDay();
+  if (lastRead && lastRead.userId === userId && lastRead.day === day && Date.now() - lastRead.at < FRESH_MS) return;
   const board = await fetchDaily(day, a.getToken);
-  lastRead = { userId, at: Date.now() };
+  if (day !== utcDay()) return;
+  lastRead = { userId, day, at: Date.now() };
   if (board.me && !board.tokenRefused) dailyStandingStore.set({ day, userId, me: board.me, total: board.total });
 }

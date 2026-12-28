@@ -102,7 +102,7 @@ export default function Deck({
 
   return (
     <GestureDetector gesture={pan}>
-      <View style={[styles.deck, { width, height }]} accessibilityRole="adjustable">
+      <View style={[styles.deck, { width, height }]}>
         {shown.map((i) => (
           <DeckCard key={i} i={i} pos={pos} width={width} height={height} top={i === index}>
             <FaceContext.Provider value={faceOf(i, scheme)}>{renderCard(i, i === index)}</FaceContext.Provider>
@@ -155,7 +155,7 @@ function DeckCard({
     <Animated.View
       style={[styles.card, { width, height }, style]}
       pointerEvents={top ? "box-none" : "none"}
-      accessibilityElementsHidden={!top}
+      aria-hidden={!top}
       importantForAccessibility={top ? "auto" : "no-hide-descendants"}
     >
       {children}

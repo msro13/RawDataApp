@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useReducedMotion } from "react-native-reanimated";
 import { MaterialIcons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 
 import { SPACING } from "@/components/flightgame/theme";
 import { lookStyles, useLook } from "@/components/ui/scheme";
-import { drawQuestions, resultOf, scorePct, summarizeResults, SYSTEMS_QUIZ_LENGTH, type SystemsAnswer } from "@/components/systemsquiz/quiz";
+import { afterReview, quizRound, resultOf, reviewQuestions, scorePct, summarizeResults, SYSTEMS_QUIZ_LENGTH, type SystemsAnswer } from "@/components/systemsquiz/quiz";
 import { recordSystemsResult, systemsResultsStore } from "@/components/systemsquiz/store";
 import { Card, SectionLabel } from "@/components/tester/Cards";
 import Sheet from "@/components/tester/Sheet";
@@ -22,63 +23,81 @@ const DIFFICULTY: Record<SystemsQuestion["difficulty"], string> = { easy: "Easy"
 // pilot's record (components/systemsquiz/store.ts), shown in Profile.
 export default function SystemsQuizScreen() {
   const router = useRouter();
+  const { review } = useLocalSearchParams<{ review?: string }>();
+  const reduce = useReducedMotion();
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const toTop = useCallback(() => scroll.current?.scrollTo({ y: 0, animated: false }), []);
+  const showAnswer = useCallback(() => scroll.current?.scrollToEnd({ animated: !reduce }), [reduce]);
+  const close = () => router.canGoBack() ? router.back() : router.replace("/train");
   return (
-    <Sheet title="A320 Systems" modal onClose={() => router.back()} scrollRef={scroll}>
+    <Sheet title="A320 Systems" modal onClose={close} scrollRef={scroll}>
       {/* Drawn at random, so only once the page is live (Sheet holds its
           children until then): the web's static page and its first render
           agree. */}
-      <QuizRun onExit={() => router.back()} toTop={toTop} />
+      <QuizRun review={review === "1"} onExit={close} toTop={toTop} showAnswer={showAnswer} />
     </Sheet>
   );
 }
 
-function QuizRun({ onExit, toTop }: { onExit: () => void; toTop: () => void }) {
+function round(review: boolean) {
+  return quizRound(review, systemsResultsStore.get(), A320_SYSTEMS_QUESTIONS);
+}
+
+function QuizRun({ review, onExit, toTop, showAnswer }: { review: boolean; onExit: () => void; toTop: () => void; showAnswer: () => void }) {
   const { HOME } = useLook();
   const styles = useStyles();
-  const [questions, setQuestions] = useState(() => drawQuestions(A320_SYSTEMS_QUESTIONS));
+  const [{ questions, practice }, setRound] = useState(() => round(review));
   const [answers, setAnswers] = useState<SystemsAnswer[]>([]);
   const [index, setIndex] = useState(0);
   const startedAt = useRef(0); // the first answer starts the clock
-  const [saved, setSaved] = useState<ReturnType<typeof resultOf> | null>(null);
+  const answered = useRef(-1);
 
   const question = questions[index] as SystemsQuestion | undefined;
   const answer = answers[index] as SystemsAnswer | undefined;
 
   const choose = useCallback(
     (letter: SystemsLetter) => {
-      if (!question || answers[index]) return;
+      if (!question || answered.current === index) return;
+      answered.current = index;
       if (!startedAt.current) startedAt.current = Date.now();
-      setAnswers((prev) => [...prev, { questionId: question.id, chosen: letter, right: letter === question.answer }]);
+      const next = [...answers, { questionId: question.id, chosen: letter, right: letter === question.answer }];
+      setAnswers(next);
+      // The final answer completes the round, even if the pilot closes
+      // the sheet while reading its explanation.
+      if (next.length === questions.length) {
+        if (practice) systemsResultsStore.set(afterReview(systemsResultsStore.get(), next));
+        else recordSystemsResult(resultOf(next, startedAt.current));
+      }
     },
-    [question, answers, index],
+    [question, answers, index, questions.length, practice],
   );
 
-  const next = useCallback(() => {
-    const nextIndex = index + 1;
-    if (nextIndex >= questions.length && !saved) {
-      const result = resultOf(answers, startedAt.current);
-      recordSystemsResult(result);
-      setSaved(result);
-    }
-    setIndex(nextIndex);
-  }, [index, questions.length, answers, saved]);
-
-  const restart = useCallback(() => {
-    setQuestions(drawQuestions(A320_SYSTEMS_QUESTIONS));
+  const restart = (review: boolean) => {
+    setRound(round(review));
     setAnswers([]);
     setIndex(0);
-    setSaved(null);
+    answered.current = -1;
     startedAt.current = 0;
-  }, []);
+  };
   // A new question, or the score: from the top, once it is drawn.
   useEffect(toTop, [index, questions, toTop]);
 
-  if (saved || !question) {
+  // A saved review link can be opened after the last miss was cleared.
+  if (practice && !questions.length) {
+    return (
+      <View style={styles.gap}>
+        <Text style={styles.endPct}>No missed questions to review on this device.</Text>
+        <PillButton title="Start a scored quiz" onPress={() => restart(false)} />
+        <PillButton dark title="Done" onPress={onExit} />
+      </View>
+    );
+  }
+  if (!question) {
     const correct = answers.filter((a) => a.right).length;
     const pct = scorePct({ correct, total: answers.length });
-    const sofar = summarizeResults(systemsResultsStore.get());
+    const results = systemsResultsStore.get();
+    const sofar = summarizeResults(results);
+    const pending = reviewQuestions(results, A320_SYSTEMS_QUESTIONS).length;
     const missed = answers
       .map((a, i) => ({ a, q: questions[i] }))
       .filter(({ a }) => !a.right);
@@ -88,14 +107,23 @@ function QuizRun({ onExit, toTop }: { onExit: () => void; toTop: () => void }) {
           <Text style={styles.endScore} accessibilityLabel={`${correct} of ${answers.length} correct`}>
             {correct} / {answers.length}
           </Text>
-          <Text style={styles.endPct}>{pct}% correct</Text>
+          <Text style={styles.endPct}>{practice ? "Practice · quiz scores unchanged" : `${pct}% correct`}</Text>
           <View style={styles.bar}>
             <View style={[styles.barFill, { width: `${pct}%` }]} />
           </View>
           <Text style={styles.endLine}>
-            {sofar && sofar.count > 1 ? `Saved to your profile · best ${sofar.bestPct}% over ${sofar.count} quizzes` : "Saved to your profile"}
+            {practice
+              ? pending ? `${pending} still to review` : "You’ve cleared every missed question."
+              : sofar && sofar.count > 1 ? `Saved on this device · best ${sofar.bestPct}% over ${sofar.count} quizzes` : "Saved to Profile on this device"}
           </Text>
         </Card>
+        {pending > 0 && (
+          <PillButton title={`Review missed (${Math.min(pending, SYSTEMS_QUIZ_LENGTH)})`} onPress={() => restart(true)} />
+        )}
+        <View style={styles.buttons}>
+          <PillButton dark title="Done" onPress={onExit} style={styles.flex} />
+          <PillButton dark={pending > 0} title="New quiz" onPress={() => restart(false)} style={styles.flex} />
+        </View>
         {missed.length > 0 ? (
           <>
             <SectionLabel>{missed.length === 1 ? "The one you missed" : `The ${missed.length} you missed`}</SectionLabel>
@@ -113,13 +141,7 @@ function QuizRun({ onExit, toTop }: { onExit: () => void; toTop: () => void }) {
               ))}
             </Card>
           </>
-        ) : (
-          <Text style={styles.allRight}>All ten right. Well flown.</Text>
-        )}
-        <View style={styles.buttons}>
-          <PillButton dark title="Done" onPress={onExit} style={styles.flex} />
-          <PillButton title="New quiz" onPress={restart} style={styles.flex} />
-        </View>
+        ) : !practice && <Text style={styles.allRight}>All ten right. Well flown.</Text>}
       </View>
     );
   }
@@ -128,7 +150,7 @@ function QuizRun({ onExit, toTop }: { onExit: () => void; toTop: () => void }) {
   return (
     <View style={styles.gap}>
       <View style={styles.progressHead}>
-        <Text style={styles.counter}>{`Question ${index + 1} of ${questions.length}`}</Text>
+        <Text style={styles.counter} accessibilityLiveRegion="polite">{`${practice ? "Review" : "Question"} ${index + 1} of ${questions.length}`}</Text>
         <Text style={styles.counter}>{`${correctSoFar} correct`}</Text>
       </View>
       <View style={styles.bar}>
@@ -154,7 +176,7 @@ function QuizRun({ onExit, toTop }: { onExit: () => void; toTop: () => void }) {
                 onPress={() => choose(letter)}
                 disabled={!!answer}
                 accessibilityRole="button"
-                accessibilityLabel={`${letter}: ${question.options[letter]}`}
+                accessibilityLabel={`${letter}: ${question.options[letter]}${state === "right" ? ". Correct answer" : state === "wrong" ? ". Incorrect answer" : ""}`}
                 accessibilityState={{ disabled: !!answer, selected: isChosen }}
                 style={({ pressed }) => [
                   styles.option,
@@ -177,19 +199,19 @@ function QuizRun({ onExit, toTop }: { onExit: () => void; toTop: () => void }) {
       </Card>
 
       {answer ? (
-        <>
+        <View style={styles.gap} onLayout={showAnswer}>
           <Card style={styles.explain}>
             <View style={styles.verdict}>
               <Dot color={answer.right ? HOME.green : HOME.red} />
-              <Text style={styles.verdictText}>{answer.right ? "Correct" : `Not quite: the answer is ${question.answer}`}</Text>
+              <Text accessibilityRole="alert" style={styles.verdictText}>{answer.right ? "Correct" : `Incorrect · ${question.answer} is correct`}</Text>
             </View>
             <Text style={styles.explanation}>{question.explanation}</Text>
             <Text style={styles.reference}>{`FCOM ${question.reference}`}</Text>
           </Card>
-          <PillButton title={index + 1 < questions.length ? "Next question" : "See your score"} onPress={next} />
-        </>
+          <PillButton title={index + 1 < questions.length ? "Next question" : "See results"} onPress={() => setIndex(index + 1)} />
+        </View>
       ) : (
-        <Text style={styles.hint}>{`${SYSTEMS_QUIZ_LENGTH} questions drawn at random from ${A320_SYSTEMS_QUESTIONS.length}. Tap an answer.`}</Text>
+        <Text style={styles.hint}>{practice ? "Missed questions · Practice won’t change your quiz scores." : `${SYSTEMS_QUIZ_LENGTH} questions drawn at random from ${A320_SYSTEMS_QUESTIONS.length}. Tap an answer.`}</Text>
       )}
     </View>
   );
@@ -244,7 +266,7 @@ const useStyles = lookStyles(({ HOME, INK }) => StyleSheet.create({
   optionText: { flex: 1, color: HOME.text, fontSize: 16, lineHeight: 22 },
   explain: { padding: INK.margin, gap: SPACING.sm },
   verdict: { flexDirection: "row", alignItems: "center", gap: SPACING.sm },
-  verdictText: { color: HOME.text, fontSize: 17, fontWeight: "700" },
+  verdictText: { color: HOME.text, fontSize: 17, fontWeight: "700", flexShrink: 1 },
   explanation: { color: HOME.text, fontSize: 16, lineHeight: 22 },
   reference: { color: HOME.text2, fontSize: 13 },
   hint: { color: HOME.text2, fontSize: 14, textAlign: "center" },

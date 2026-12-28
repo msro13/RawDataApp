@@ -42,6 +42,7 @@ export function useJoystick({ active, detents, now, onOrders }: {
     if (!gamepadsHere) return;
     const stop = startPads();
     let memory = JOY_INIT;
+    let firstPad: string | null = null;
     let last = 0;
     let frame = 0;
     const read = (ms: number) => {
@@ -49,7 +50,15 @@ export function useJoystick({ active, detents, now, onOrders }: {
       const dt = last > 0 ? Math.min(0.1, (ms - last) / 1000) : 0;
       last = ms;
       const pads = readPads();
-      setName(pads.length > 0 ? padName(pads[0].id) : null);
+      const id = pads[0]?.id ?? null;
+      // Touch-only flights still poll for a new controller. One empty
+      // frame after disconnect releases the brakes and centres the stick.
+      // Keep the initial empty button state for the first press on wake.
+      if (id === null && firstPad === null && memory.buttons !== null) return;
+      if (id !== firstPad) {
+        firstPad = id;
+        setName(id === null ? null : padName(id));
+      }
       const o = opts.current;
       const r = joystickStep(memory, readFrame(resolveSetup(joystickStore.get(), pads), pads), o.now(), o.detents, dt, o.active);
       memory = r.memory;

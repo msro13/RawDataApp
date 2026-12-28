@@ -128,6 +128,10 @@ Both share `CockpitView`, `CockpitCanvas`, `Glass.tsx`, `look.ts` and the statio
 
 ### A320: the user's model
 
+**Train → A320 cockpit preparation** (28 Dec 2026) opens `app/cockpitprep.tsx` over the tabs, independently of Home's aircraft. Watch follows the external-power branch of FlyByWire's A320-251N `POWERUP_CONFIG_ON` through APU bleed. Practise waits for the pilot to tap each control in the same 3D deck or use the corresponding native button. This is a simulator example with illustrative lamps and displays, shortened computer and APU readiness times, and visual tests only. It runs locally and leaves flights and scores alone.
+
+`cockpit/preparation/flow.ts` links to the XML revision and holds the steps and timing. `targets.ts` takes the camera and tap positions from the actual panel cutouts and the fire TEST buttons in `EXTRAS`. `PrepCanvas.tsx` renders the parked cockpit with `deck.ts` supplying the moving fittings and lights. Tests live in `components/__tests__/cockpitPrep.test.ts`. Checked in Chrome, still to try on a phone.
+
 | File | Role |
 |---|---|
 | `scripts/aircraft/bake-a320-cockpit.py` | Bakes the user's USDZ (Sketchfab's "A320 Part Cockpit" by CloudHub, CC BY 4.0: credited in README and Settings; the file is not in the repository) into `cockpit/a320.data.json`: the geometry at life size, the lever groups, and every cutout of its 35 panels, measured. Run it with a Python that has `usd-core`, `numpy` and `scipy`. |

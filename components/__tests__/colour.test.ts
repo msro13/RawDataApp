@@ -2,7 +2,7 @@
 // apart from the verdicts: the rule over INK in theme.ts.
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import { describe, it } from "node:test";
 
 import { faceOf } from "@/components/flashcards/face";
@@ -96,7 +96,7 @@ describe("the screens' colours", () => {
   const SIZES = ["cardRadius", "insetRadius", "sheetRadius", "pillHeight", "pillHeightSmall", "fieldHeight", "margin"];
   const root = join(__dirname, "../..");
   const files = ["app", "components"]
-    .flatMap((dir) => readdirSync(join(root, dir), { recursive: true, encoding: "utf8" }).map((f) => `${dir}/${f}`))
+    .flatMap((dir) => readdirSync(join(root, dir), { recursive: true, encoding: "utf8" }).map((f) => `${dir}/${f.split(sep).join("/")}`))
     .filter((f) => /\.tsx?$/.test(f) && !f.includes("__tests__") && !ALWAYS_DARK.some((d) => f.startsWith(d)));
 
   it("come from the device's look, never from the dark one imported", () => {

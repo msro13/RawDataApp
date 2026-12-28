@@ -211,7 +211,7 @@ const readDisk: Read = (file) => (existsSync(file) && statSync(file).isFile() ? 
 describe("worklets", () => {
   it("finds a worklet's calls to plain functions, props and hook results", () => {
     const fixture: Record<string, string> = {
-      "/fx/a.tsx": `
+      [path.resolve("fx/a.tsx")]: `
         import { useAnimatedStyle } from "react-native-reanimated";
         import { scheduleOnRN } from "react-native-worklets";
         import { plain, marked } from "./b";
@@ -224,11 +224,11 @@ describe("worklets", () => {
           const h = () => { "worklet"; emit(2); };
           return null;
         }`,
-      "/fx/b.ts": `
+      [path.resolve("fx/b.ts")]: `
         export function plain(x: number) { return x; }
         export function marked(x: number) { "worklet"; return x; }`,
     };
-    const calls = nonWorkletCalls(["/fx/a.tsx"], (f) => fixture[f]).map((c) => c.split(": ")[1]);
+    const calls = nonWorkletCalls([path.resolve("fx/a.tsx")], (f) => fixture[f]).map((c) => c.split(": ")[1]);
     assert.deepEqual(calls.sort(), ["emit", "local", "onMove", "plain"]);
   });
 

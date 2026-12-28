@@ -97,7 +97,7 @@ describe("the replay in Unity", () => {
   // Stale after a change of filmCsv.ts, film.ts or shot.ts:
   // npx tsx scripts/scenery/replay-shots.ts
   it("draws the preview's pictures from what the app sends now", () => {
-    const kept = unity("Editor/ReplayShots.txt").trim().split("\n");
+    const kept = unity("Editor/ReplayShots.txt").trim().split(/\r?\n/);
     assert.equal(kept.length, SHOTS.length);
     assert.deepEqual(kept, lines(track));
   });
