@@ -1,5 +1,16 @@
-# Manual TestFlight release. Configure EXPO_TOKEN and ASC_API_KEY_P8
-# (the raw .p8 contents matching eas.json) as repository Actions secrets.
+# Manual TestFlight release, on main only. The app is compiled and signed on
+# GitHub's Mac by `eas build --local`, not on Expo's builders (28 Dec 2026,
+# the user: Expo's free plan makes 15 iOS builds a month, and they had run
+# out); Expo still keeps the signing credentials, the build number and the
+# App Store Connect key. Then scripts/asc/upload.py sends it to Apple.
+#
+# It needs one repository Actions secret, EXPO_TOKEN: a token of a robot of
+# final-approach (expo.dev, the account's settings, Access tokens) with the
+# Developer role. The key is Expo's production variable ASC_API_KEY_P8.
+#
+# This repository's logs are public, so the build's own log, which names the
+# Apple team's holder, stays on the runner: only its errors are printed, with
+# the names taken out.
 name: Build & Submit to TestFlight
 
 on:
@@ -16,25 +27,16 @@ jobs:
   testflight:
     # Do not expose release secrets to builds from development branches.
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    timeout-minutes: 180
+    # Xcode 27.1, the one Expo's image for SDK 58 has.
+    runs-on: xcode-27
+    timeout-minutes: 120
     steps:
       - name: Check release credentials
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-          ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
         run: |
-          set -euo pipefail
           if [[ -z "$EXPO_TOKEN" ]]; then
-            echo '::error::Configure EXPO_TOKEN in repository Actions secrets (Runway 35 Expo access).'
-            exit 1
-          fi
-          if [[ -z "$ASC_API_KEY_P8" ]]; then
-            echo '::error::Configure ASC_API_KEY_P8 in repository Actions secrets (the existing App Store Connect key).'
-            exit 1
-          fi
-          if [[ "$ASC_API_KEY_P8" != *'-----BEGIN PRIVATE KEY-----'* ]]; then
-            echo '::error::ASC_API_KEY_P8 must contain the raw .p8 private key text.'
+            echo '::error::Configure EXPO_TOKEN in repository Actions secrets (a robot token of final-approach on Expo).'
             exit 1
           fi
 
@@ -45,11 +47,17 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - name: Install dependencies and EAS CLI
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install dependencies, EAS CLI and the uploader's
         run: |
+          set -euo pipefail
           npm ci
           npm install --global eas-cli@latest
           eas --version
+          python -m pip install --quiet 'pyjwt[crypto]'
+          xcodebuild -version
 
       - name: Verify release target
         run: |
@@ -68,7 +76,7 @@ jobs:
           expected="unity-$(git rev-parse HEAD:unity | cut -c1-12)"
           test "$(cat unity/builds/ios/release.txt)" = "$expected"
 
-      - name: Build App Store archive
+      - name: Build and sign the App Store archive
         id: build
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
@@ -77,28 +85,38 @@ jobs:
         run: |
           set -euo pipefail
           umask 077
-          result=$(mktemp)
-          trap 'rm -f -- "$result"' EXIT
-          eas build --platform ios --profile production --non-interactive --wait --json > "$result"
-          build_id=$(jq -er 'if type == "array" and length == 1 and .[0].status == "FINISHED" and .[0].platform == "IOS" then .[0].id else error("Expected one finished iOS build") end' "$result")
-          [[ "$build_id" =~ ^[0-9a-fA-F-]{36}$ ]]
-          echo "id=$build_id" >> "$GITHUB_OUTPUT"
-          echo "EAS build: https://expo.dev/accounts/final-approach/projects/runway35/builds/$build_id" >> "$GITHUB_STEP_SUMMARY"
+          ipa="$RUNNER_TEMP/Runway35.ipa"
+          log="$RUNNER_TEMP/eas-build.log"
+          redact() { sed -E -e 's/P9325MZT5S \([^)]*\)/P9325MZT5S/g' -e 's/(Apple|iPhone|iOS) (Distribution|Development): [^("]*/\1 \2: … /g'; }
+          if ! eas build --local --platform ios --profile production --non-interactive --output "$ipa" > "$log" 2>&1; then
+            grep -nE 'error:|Error:|\*\* ARCHIVE FAILED|fatal' "$log" | redact | head -n 60 || true
+            echo '--- the end of the log'
+            tail -n 60 "$log" | redact
+            exit 1
+          fi
+          plist="$RUNNER_TEMP/Info.plist"
+          unzip -p "$ipa" 'Payload/*.app/Info.plist' > "$plist"
+          version=$(plutil -extract CFBundleShortVersionString raw "$plist")
+          number=$(plutil -extract CFBundleVersion raw "$plist")
+          test "$(plutil -extract CFBundleIdentifier raw "$plist")" = com.msro13.flighttrain
+          test "$version" = "$(jq -r .expo.version app.json)"
+          [[ "$number" =~ ^[0-9]+$ ]]
+          { echo "version=$version"; echo "number=$number"; echo "ipa=$ipa"; } >> "$GITHUB_OUTPUT"
+          echo "Built $version ($number) from ${GITHUB_SHA:0:7}." | tee -a "$GITHUB_STEP_SUMMARY"
 
-      - name: Submit exact build to App Store Connect
+      - name: Upload it to App Store Connect
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-          ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
-          BUILD_ID: ${{ steps.build.outputs.id }}
+          IPA: ${{ steps.build.outputs.ipa }}
+          VERSION: ${{ steps.build.outputs.version }}
+          NUMBER: ${{ steps.build.outputs.number }}
           CI: '1'
         run: |
           set -euo pipefail
           umask 077
-          key_dir=.asc
-          key_path="$key_dir/AuthKey_855QSDAN34.p8"
-          mkdir -p "$key_dir"
-          trap 'rm -f -- "$key_path"; rmdir "$key_dir" 2>/dev/null || true' EXIT
-          printf '%s\n' "$ASC_API_KEY_P8" > "$key_path"
-          unset ASC_API_KEY_P8
-          eas submit --platform ios --profile production --id "$BUILD_ID" --non-interactive --wait
-          echo 'Submitted to App Store Connect; Apple processing and TestFlight availability are separate.' >> "$GITHUB_STEP_SUMMARY"
+          trap 'rm -rf .eas/.env .env.asc.local' EXIT
+          eas env:pull production --non-interactive --path .env.asc.local > /dev/null
+          key=.eas/.env/ASC_API_KEY_P8
+          grep -q -- '-----BEGIN PRIVATE KEY-----' "$key" || { echo "::error::Expo's production variable ASC_API_KEY_P8 is missing or is not a .p8 key."; exit 1; }
+          python scripts/asc/upload.py "$key" "$IPA" "$VERSION" "$NUMBER"
+          echo "Apple has processed $VERSION ($NUMBER): it is in TestFlight for the internal groups." | tee -a "$GITHUB_STEP_SUMMARY"

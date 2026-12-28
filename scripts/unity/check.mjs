@@ -19,8 +19,8 @@ if (process.env.EAS_BUILD_PLATFORM !== "ios" || process.env.EAS_BUILD_PROFILE ==
 // The regular TestFlight workflow already supplies the matching framework.
 // Pin the public binary for source-only builds, including builders without .git.
 if (process.env.EAS_BUILD === "true" && !existsSync(path.join(out, "UnityFramework.framework"))) {
-  const tag = "unity-46963259eb8e";
-  const digest = "d8cc0f336c2838b52f7964e261279fc0bd868771adbd0421198697b937e965e3";
+  const tag = "unity-e683b3f76494";
+  const digest = "d0e519a71f29757ce7eeb35c3e3d25c4848f3b384eabff8785f16da3576fdbe7";
   if (existsSync(path.join(root, ".git"))) {
     const tree = execFileSync("git", ["rev-parse", "HEAD:unity"], { cwd: root, encoding: "utf8" });
     if (tag !== "unity-" + tree.slice(0, 12)) throw Error("Update the pinned Unity release and digest for this commit.");
