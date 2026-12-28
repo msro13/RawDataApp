@@ -68,8 +68,9 @@ export function flowStep(f: ChallengeFlow, e: FlowEvent): ChallengeFlow {
       if (f.phase !== "landed" || f.tdT === null) return f;
       const since = e.t - f.tdT;
       const stamp = since >= PEAK_G_S && since < PEAK_G_S + STAMP_S ? { g: Math.round(e.peakG * 100) / 100, bounced: e.bounced, crashed: e.crashed, ...(e.tailStrike ? { tailStrike: true } : {}) } : null;
-      // The figure is the one at the window's close: kept while it shows.
-      if (stamp && f.stamp) return f;
+      // The figure is the one at the window's close: kept while it shows. A
+      // tail struck later, as the nose is held up in the roll, still shows.
+      if (stamp && f.stamp) return stamp.tailStrike && !f.stamp.tailStrike ? { ...f, stamp: { ...f.stamp, tailStrike: true } } : f;
       return sameStamp(stamp, f.stamp) ? f : { ...f, stamp };
     }
     case "report":

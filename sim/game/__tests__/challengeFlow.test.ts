@@ -42,6 +42,15 @@ describe("challengeFlow", () => {
     assert.equal(f.stamp, null);
   });
 
+  it("says a tail strike that comes while the figure shows, the figure kept", () => {
+    const at = 30 + PEAK_G_S;
+    const f = run(flowInit(false), { type: "touchdown", t: 30 }, tick(at, 1.074));
+    const struck = run(f, { type: "tick", t: at + 1, peakG: 1.3, bounced: true, crashed: false, tailStrike: true });
+    assert.deepEqual(struck.stamp, { g: 1.07, bounced: false, crashed: false, tailStrike: true });
+    // Once said, a later tick changes nothing.
+    assert.equal(run(struck, { type: "tick", t: at + 1.5, peakG: 1.3, bounced: true, crashed: false, tailStrike: true }), struck);
+  });
+
   it("returns the same state for a tick that changes nothing", () => {
     const f = flowInit(false);
     assert.equal(run(f, tick(5)), f); // not landed yet
