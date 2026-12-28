@@ -9,11 +9,11 @@ import { PM_CALLS } from "../calls";
 import { canHurry, cueOf } from "../coach";
 import { EGT_RED_C, indications, leverN1, OIL_RED_PSI, VIB_ADVISORY } from "../engines";
 import { flightInit, flightStep, HANDS_OFF, NO_CUTS, P, readings, START_KT, type EfatoPlan, type Flight, type FlightControls } from "../flight";
-import { apOn, betaTarget, efatoInit, efatoTick, questionOf, trimOff, type EfatoWorld, type Hands, type Tap } from "../game";
+import { apOn, betaTarget, efatoInit, efatoTick, questionOf, type EfatoWorld, type Hands, type Tap } from "../game";
 import { CHOICES_DEFAULT, drawPlan } from "../plan";
 import { judge } from "../score";
 import { ecamLines, EFATO_KINDS, TAKEOFF, TECHNIQUE, type Side } from "../technique";
-import { fly, PLAN } from "./pilot";
+import { fly, PLAN, trimOff } from "./pilot";
 
 const DT = 1 / 60;
 const has = (w: EfatoWorld, text: string) => w.lines.some((l) => l.text.includes(text));
@@ -152,7 +152,7 @@ describe("the whole exercise, flown as the manuals have it", () => {
           const w = fly({ aircraft, kind, at, side: kind === "FIRE" ? "R" : "L" });
           const s = judge(w);
           assert.equal(w.ended?.how, "DONE");
-          assert.ok(s.total >= 95, `${s.total}: ${s.items.filter((i) => i.points < i.of).map((i) => `${i.label}: ${i.said}`)}`);
+          assert.ok(s.total === 100, `${s.total}: ${s.items.filter((i) => i.points < i.of).map((i) => `${i.label}: ${i.said}`)}`);
           assert.equal(w.flapsLever, 0);
           assert.equal(w.gearDown, false);
           assert.equal(w.f.af.af.vertical, "OP CLB");
@@ -236,7 +236,7 @@ describe("the pilot monitoring", () => {
     assert.equal(points(w, "ecam"), 0.5);
   });
 
-  it("does not move the flaps below F, nor stop the ECAM before the engine is secured", () => {
+  it("holds flaps below F and lets the PF interrupt and resume before securing", () => {
     let flaps = false;
     let stop = false;
     const { w, lines } = saying({}, { taps: (x, usual) => {
@@ -244,13 +244,14 @@ describe("the pilot monitoring", () => {
         flaps = true;
         return ["FLAPS_1"];
       }
+      if (stop && !x.ecam.on && !x.ecam.secured) return ["CONTINUE_ECAM"];
       if (!stop && x.ecam.on && x.ecam.step === "RELIGHT") {
         stop = true;
         return ["STOP_ECAM"];
       }
       return usual;
     } });
-    assert.ok(lines.includes("PM: Below F speed") && lines.includes("PM: The engine is not secured yet"));
+    assert.ok(lines.includes("PM: Below F speed") && lines.includes("PF: CONTINUE ECAM"));
     assert.equal(w.ended?.how, "DONE");
     assert.equal(points(w, "flaps"), 0.5);
   });
@@ -319,6 +320,7 @@ describe("the pilot monitoring", () => {
         "PM: ONE HUNDRED KNOTS",
         "PF: CHECKED",
         aircraft === "A350" ? "A/C: V1" : "PM: V1",
+        "PM: ENGINE FAILURE",
         "PM: ROTATE",
         "PM: ENG 1 FAIL",
         "PM: POSITIVE CLIMB",
@@ -328,6 +330,7 @@ describe("the pilot monitoring", () => {
         "PM: CHECKED",
         "PM: THR LEVER 1, IDLE",
         "PM: CONFIRM",
+        "PM: Any engine damage?",
         "PM: ENG MASTER 1, confirm?",
         "PM: OFF",
         aircraft === "A350" ? "PF: PRESS ALT" : "PF: PUSH V/S",
@@ -339,8 +342,7 @@ describe("the pilot monitoring", () => {
         "PF: FLAPS ZERO",
         "PM: SPEED CHECKED",
         "PM: FLAPS ZERO",
-        "PF: OP CLIMB",
-        "PF: THR MCT",
+        "PF: THR MCT, OP CLB, A/THR",
         "PM: CHECKED",
         "PF: CONTINUE ECAM",
         "PM: ENG 1 SHUT DOWN",
@@ -348,6 +350,12 @@ describe("the pilot monitoring", () => {
         "PF: CLEAR ENGINE",
         "PM: STATUS",
         "PF: AFTER TAKEOFF/CLIMB C/L",
+        "PM: Landing gear",
+        "PF: UP",
+        "PM: Flaps",
+        "PF: ZERO",
+        "PM: Down to the line",
+        "PM: Engine relight, consider",
         "PM: REMOVE STATUS?",
         "PF: REMOVE STATUS",
         "PM: ECAM ACTIONS COMPLETED",
@@ -411,9 +419,10 @@ describe("the pilot monitoring", () => {
     assert.equal(read.lines.filter((l) => l === "PM: ONE THOUSAND TO GO").length, 1);
   });
 
-  it("carries on with the ECAM when nobody stops it", () => {
+  it("holds for acceleration when nobody stops ECAM", () => {
     const w = fly({ kind: "DAMAGE" }, { maxS: 110, taps: never("STOP_ECAM") });
-    assert.ok(w.ecam.status !== null);
+    assert.equal(w.ecam.status, null);
+    assert.equal(w.levelled, false);
     assert.equal(points(w, "secure"), 0.5);
   });
 });
@@ -442,10 +451,10 @@ describe("how it ends badly", () => {
 });
 
 describe("the hands and the feet", () => {
-  it("engaging the AP untrimmed costs half of it", () => {
+  it("engaging the AP untrimmed loses the trim item", () => {
     const w = fly({}, { maxS: 60, hands: (_, h) => ({ ...h, trim: 0 }), taps: when("AP", (x) => x.r.raFt > 130) });
     assert.ok(apOn(w));
-    assert.equal(points(w, "ap"), 0.5);
+    assert.equal(points(w, "ap"), 0);
     // The AP's own trim has taken the yaw over by then.
     assert.ok(Math.abs(trimOff(w)) < 0.02);
   });
@@ -471,12 +480,12 @@ describe("the hands and the feet", () => {
     assert.equal(points(w, "beta"), 0);
   });
 
-  it("and with it missed outright the flight is safe at most, whatever the rest adds up to", () => {
+  it("an unstable, untrimmed handoff cannot earn a good grade", () => {
     const w = fly({}, { hands: (x, h) => (x.f.s.onGround ? h : { ...h, pedals: (h.pedals ?? 0) * 0.5, trim: 0 }), taps: when("AP", (x) => x.r.raFt > 130) });
     const s = judge(w);
     assert.equal(points(w, "beta"), 0);
-    assert.ok(s.total >= 75, `${s.total}`);
-    assert.deepEqual([s.grade, s.heading], ["fair", "Safe, not tidy"]);
+    assert.equal(points(w, "ap"), 0);
+    assert.notEqual(s.grade, "good");
   });
 
   it("trims faster the longer it is held on the A350, at one rate on the A320", () => {
@@ -549,7 +558,7 @@ describe("the coach", () => {
       if (w.marks.liftoff && w.marks.positiveT === null) ids.add(cueOf(w).id);
     } });
     assert.ok(ids.has("lift"));
-    for (const id of ids) assert.ok(["lift", "beta", "fd", "level"].includes(id), id);
+    for (const id of ids) assert.ok(["rotate", "lift", "beta", "fd", "level"].includes(id), id);
   });
 
   it("the levers brought back before green dot: up again, before anything the ECAM asks", () => {

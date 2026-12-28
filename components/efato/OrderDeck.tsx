@@ -27,7 +27,14 @@ type Props = {
 function OrderDeck({ width, height, tall, buttons, answers, target, onTap }: Props) {
   const [lever, ap, atc, ecam, vertical] = buttons;
   const rows = tall ? [[lever, ap], [atc, vertical], [ecam]] : [[lever, ap, atc], [ecam, vertical]];
-  if (answers) rows[rows.length - 1] = [...answers];
+  // Keep STOP reachable during a guarded confirmation or damage check.
+  if (answers) {
+    if (ecam.tap === "STOP_ECAM") {
+      if (tall) rows[1] = [atc, ecam];
+      else rows[0] = [lever, ap, ecam];
+    }
+    rows[rows.length - 1] = [...answers];
+  }
   const h = (height - (rows.length - 1) * GAP) / rows.length;
   return (
     <View style={[styles.deck, { width, height }]}>

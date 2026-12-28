@@ -14,6 +14,7 @@ import { Segmented } from "@/components/tester/Segmented";
 import Sheet from "@/components/tester/Sheet";
 import { Footer, PillButton } from "@/components/ui/Ink";
 import { efatoNotes, efatoSteps, type EfatoStep } from "@/data/efato";
+import { TAKEOFF } from "@/sim/efato/technique";
 import { WHEN } from "@/sim/efato/plan";
 
 const COACH = ["COACHED", "CHECK"] as const;
@@ -43,7 +44,7 @@ export default function EfatoPage() {
     <View style={styles.fill}>
       <Sheet title="Engine failure" modal onClose={() => router.back()}>
         <Text style={styles.intro}>
-          Fly the take-off, lose an engine, and take it to green dot: rudder, trim, thrust levers, crew and ECAM, scored against the FCOM and the FCTM.
+          Fly the failure from the take-off roll through clean-up and the after take-off checklist. Then brief the diversion.
         </Text>
         {record.flown > 0 && (
           <Card>
@@ -63,8 +64,18 @@ export default function EfatoPage() {
         <Segmented value={setup.when} options={WHEN} labelOf={(w) => WHEN_LABEL[w]} label="When the engine fails" onChange={(when) => choose({ when })} />
         <Text style={styles.note}>{WHEN_NOTE[setup.when]}</Text>
         <FieldLabel>What happens to it</FieldLabel>
-        <Segmented value={setup.what} options={WHATS} labelOf={(w) => WHAT_LABEL[w]} label="What happens to it" onChange={(what) => choose({ what })} />
-        <Text style={styles.note}>{WHAT_NOTE[setup.what]}</Text>
+        <Segmented
+          value={setup.what}
+          options={WHATS}
+          labelOf={(w) => WHAT_LABEL[w]}
+          label="What happens to it"
+          onChange={(what) => choose({ what })}
+        />
+        <Text style={styles.note}>
+          {aircraft === "A350" && setup.what === "FLAMEOUT"
+            ? "The engine runs down. Assess damage and consider relight at STATUS if undamaged."
+            : WHAT_NOTE[setup.what]}
+        </Text>
         <FieldLabel>Weather</FieldLabel>
         <Segmented value={setup.sky} options={SKIES} labelOf={(s) => SKY_LABEL[s]} label="Weather" onChange={(sky) => choose({ sky })} />
         <FieldLabel>Coach</FieldLabel>
@@ -77,30 +88,76 @@ export default function EfatoPage() {
         />
         <Text style={styles.note}>
           {setup.coached
-            ? "The view goes to the next thing to press or move, and the coach says why. Time slows down while you read."
+            ? "Fly in real time. The coach highlights the next control and explains why. Only quiet waits with AP engaged can run faster."
             : "No hints, and time never slows down. The best of these is your score."}
         </Text>
 
+        <SectionLabel>Departure and emergency briefing</SectionLabel>
+        <Card>
+          <Row
+            first
+            icon="flight-takeoff"
+            title={`CONF 2 · FLEX ${TAKEOFF.flexTempC}°C`}
+            detail={`V1 ${TAKEOFF.v1Kt} · VR ${TAKEOFF.vrKt} · V2 ${TAKEOFF.v2Kt} kt. At or after V1 continue. Consider TOGA and anticipate more yaw.`}
+          />
+          <Row
+            icon="navigation"
+            title="Straight ahead on runway track"
+            detail="Standard engine-out departure. Managed speed, cleared to 5,000 ft. Brief the decision point, MSA and any special turn from the actual chart. This exercise assigns no turn or holding fix."
+          />
+          <Row
+            icon="height"
+            title="EO acceleration at 1,000 ft AGL"
+            detail="Climb until the engine is secured and the acceleration height is reached. Finish clean-up and establish MCT within ten minutes of brake release."
+          />
+        </Card>
         <SectionLabel>Step by step</SectionLabel>
         <Steps steps={efatoSteps(aircraft)} numbered />
         <SectionLabel>Worth knowing</SectionLabel>
         <Steps steps={efatoNotes(aircraft)} />
         <SectionLabel>The controls</SectionLabel>
         <Card>
-          <Row first icon="swap-horiz" title="Rudder" detail="Your left thumb, on the slide along the foot of the screen. In the air it stays where you leave it." />
-          <Row icon="tune" title="Rudder trim" detail="Hold L or R until the blue mark is under the rudder: from there your feet carry nothing." />
-          <Row icon="control-camera" title="Sidestick" detail="Your right thumb. Let go and the aircraft holds what it has." />
-          <Row icon="vertical-align-bottom" title="Thrust levers" detail="They move together, until the ECAM asks for one: then each moves on its own, and the right one is up to you." />
+          <Row
+            first
+            icon="swap-horiz"
+            title="Rudder"
+            detail="Slide left or right and hold. Lift your thumb to unload toward trim. At positive climb, slide up without lifting to order gear up. Slide back down to keep steering."
+          />
+          <Row
+            icon="tune"
+            title="Rudder trim"
+            detail="Once gear is selected up and β centred, slide up again and hold to trim toward the held pedal. Come back down to stop. Or hold L or R. Release at zero load and check β."
+          />
+          <Row
+            icon="tune"
+            title={aircraft === "A350" ? "AFS control panel" : "FCU"}
+            detail="After AP engagement, verify track, managed speed and altitude. Slide across a window to turn, tap to push, drag down to pull. The top button reopens the panel."
+          />
+          <Row
+            icon="control-camera"
+            title="Sidestick"
+            detail="Pull back smoothly at VR while holding rudder. Keep the wings level, then follow SRS. Use small bank corrections for track."
+          />
+          <Row
+            icon="vertical-align-bottom"
+            title="Thrust levers"
+            detail="Move both together until ECAM asks for one. Confirm the engine number and drag only that lever to idle."
+          />
           <Row
             icon="touch-app"
             title="The flight deck"
             detail="The view turns to the control being worked, with a hand on it: the pilot monitoring's, waiting for your word on a guarded one, or yours. What has a blue ring is yours to do, on the control itself: tap it, pull it down or drag the lever. The buttons do the same."
           />
-          <Row icon="fast-forward" title="4×" detail="The waits run four times as fast: the 30 seconds for a relight, the climb, the acceleration. They stop short of the next thing to do." />
+          <Row
+            icon="fast-forward"
+            title="4×"
+            detail="Speed up quiet waits with the autopilot on. Flight returns to real time before the next action."
+          />
         </Card>
         {aircraft === "A350" && (
           <Text style={styles.note}>
-            The A350 is flown with its own technique and words, on the A320&apos;s flight model and with the A320&apos;s ECAM lines.
+            A350 technique uses the same training speeds and performance as the A320 with slower responses. The ECAM is simplified and
+            shares A320 indications.
           </Text>
         )}
         <Text style={styles.note}>For practice only: the aircraft&apos;s own manuals and your airline&apos;s procedures come first.</Text>

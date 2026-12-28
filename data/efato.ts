@@ -14,12 +14,12 @@ export function efatoSteps(aircraft: EfatoAircraft): EfatoStep[] {
   return [
     {
       title: "Past V1, go",
-      text: "The take-off goes on. Rudder holds the centreline, used as on any crosswind day.",
+      text: "The take-off goes on. As the nose swings, press toward the operating engine. Arrest the swing, then adjust to hold the centreline.",
       ref: ref.ground,
     },
     {
       title: `VR, rotate to ${pitchDeg}°`,
-      text: `One continuous pull, ${pull}. Then the SRS bars, which may ask for a little less to hold the speed.`,
+      text: `One continuous pull, ${pull}. Keep the wings level and hold rudder. Follow SRS for speed after the initial pitch target.`,
       ref: ref.pitch,
     },
     {
@@ -29,40 +29,38 @@ export function efatoSteps(aircraft: EfatoAircraft): EfatoStep[] {
     },
     {
       title: "Centre the blue index",
-      text: "The β target is the least drag. Normal law already gives part of the rudder, so there is no rush: push toward the index, then hold the track with small bank angles. If full rudder does not centre it, accelerate.",
+      text: "The β target is the least drag. Push toward the index and hold. Use small bank corrections for track. If full rudder does not centre it, accelerate.",
       ref: ref.beta,
     },
     {
       title: "Trim, then the autopilot",
-      text: `Trim until your feet carry nothing, then AP on: it is ${a350 ? "the next step once trimmed" : "strongly recommended"}. From there the trim is the AP's, and your feet are off the pedals.`,
+      text: `Trim until your feet carry nothing, then AP on: it is ${a350 ? "the next step once trimmed" : "strongly recommended"}. Check the FMA. Verify runway track, managed speed and 5,000 ft. Declare MAYDAY and advise ATC of the engine-out route when workload allows.`,
       ref: ref.ap,
     },
     {
       title: `${feet(TAKEOFF.ecamMinFt)}, ECAM actions`,
-      text: `Below it the PM only cancels the warning. Above it, with the path stable, you order the ECAM.${
-        a350 ? " It may start sooner if the flight path is already safe; the practice waits for the 400." : ""
-      } The thrust lever is yours to move; the engine master and the FIRE pushbutton wait for your confirmation.`,
+      text: `At or above it, once stable and the PM has read the title, order ECAM actions. Interrupt as needed to fly. You move the thrust lever. Confirm the engine master and FIRE pushbutton before the PM operates them.`,
       ref: ref.ecam,
     },
     {
       title: "Secure the engine",
-      text: "No damage: the master is off. Damage: agent 1 is discharged. Fire: it is out, or agent 2 is discharged. The acceleration may wait for this, and for nothing else.",
+      text: "With no damage, check the master is off. With damage, check agent 1 has discharged. For a fire, confirm it is out or agent 2 has discharged.",
       ref: ref.secure,
     },
     {
       title: `${feet(TAKEOFF.eoAccFt)}, level off`,
-      text: `Stop ECAM and ${levelOff.how}. Flaps 1 at F, flaps 0 at S. The faster you go, the less rudder it takes, and with the flaps in the index is the ordinary sideslip again.`,
+      text: `Stop ECAM once secured. At or above that height, ${levelOff.how}. Flaps 1 at F, flaps 0 at S. The faster you go, the less rudder it takes, and with the flaps in the index is the ordinary sideslip again.`,
       ref: ref.accelerate,
     },
     {
       title: "Green dot, open climb and MCT",
-      text: "Pull the altitude knob as the trend arrow reaches green dot. LVR MCT flashes: lever to MCT, by way of CL if it was already in the FLX/MCT gate.",
+      text: "At green dot, pull ALT for open climb. When LVR MCT flashes, move from FLEX through CL and back to MCT, or from TOGA back to MCT. Check THR MCT, OP CLB and A/THR.",
       ref: ref.climb,
     },
     {
       title: "Continue ECAM",
       text: a350
-        ? "Down to STATUS: the PM asks before clearing the engine's lines. Then the acceleration flow and its checklist, a relight if there was no damage, and the status review; the PM asks again before removing the status."
+        ? "Down to STATUS: the PM asks before clearing the engine's lines. Then the acceleration flow and its checklist, consider relight if there was no damage, and the status review; the PM asks again before removing the status."
         : "Down to STATUS: the PM asks before clearing the engine's lines. Then the after take-off checklist, a computer reset if one is worth it, and the status review; the PM asks again before removing the status.",
       ref: ref.status,
     },
@@ -76,7 +74,7 @@ export function efatoNotes(aircraft: EfatoAircraft): EfatoStep[] {
   return [
     {
       title: "The PM's calls",
-      text: `You will hear them all. The PM answers CHECKED to each mode you read on the FMA, and says SPEED, PITCH, BANK (past ${bankCallDeg}°), HEADING or SINK RATE when one drifts: correct it, no answer needed.`,
+      text: `The PM answers CHECKED to each mode you read on the FMA, and says SPEED, PITCH, BANK (past ${bankCallDeg}°), HEADING or SINK RATE when one drifts: correct it, no answer needed.`,
       ref: ref.calls,
     },
     {
@@ -88,7 +86,7 @@ export function efatoNotes(aircraft: EfatoAircraft): EfatoStep[] {
     },
     {
       title: "Ten minutes",
-      text: "The limit on take-off thrust with an engine out. It also sets the highest altitude you may put the acceleration off to.",
+      text: "From brake release to clean configuration and MCT. A delay securing the engine does not restart this clock.",
       ref: ref.secure,
     },
     {
@@ -105,6 +103,46 @@ export function efatoNotes(aircraft: EfatoAircraft): EfatoStep[] {
       title: "Afterwards",
       text: "A decision on where to land, the nearest suitable airport, then the cabin, the passengers and the company.",
       ref: "EFATO briefing (EBT)",
+    },
+  ];
+}
+
+// What the crew decides once it is flown, asked in the debrief
+// (components/efato/DecisionReview.tsx) and not scored with the flying: the
+// briefing's DODAR, NITS and engine-out routes (EBT, slides 12 to 17).
+export type EfatoDecision = { title: string; options: readonly [string, string]; right: 0 | 1; brief: string };
+export const DECISIONS_REF = "EFATO briefing (EBT), slides 12–17";
+
+export function efatoDecisions(aircraft: EfatoAircraft): EfatoDecision[] {
+  return [
+    {
+      title: "Where will you land?",
+      options: ["Continue to destination", "Nearest suitable aerodrome"],
+      right: 1,
+      brief:
+        "One engine left of two: the nearest suitable aerodrome. Work it through with DODAR: diagnose, options, decide, assign tasks, review.",
+    },
+    {
+      title: "What governs the first turn?",
+      options: ["The briefed route and decision point", "Reaching acceleration altitude"],
+      right: 0,
+      brief:
+        "Runway track here. Elsewhere the engine-out SID or the SID, by the decision point: a special one names the time, height or place of its turn. Select no altitude below the MSA, and 5 NM legs if it ends in a hold.",
+    },
+    {
+      title: "What does the cabin manager need?",
+      options: ["Only the destination", "A NITS briefing"],
+      right: 1,
+      brief:
+        "Nature of the emergency, intentions, time available, special instructions. Then the passengers, and the company if time permits.",
+    },
+    {
+      title: "What goes into the approach briefing?",
+      options: ["STATUS and landing distance", "Only the normal arrival"],
+      right: 0,
+      brief: `The standard briefing, the STATUS page, the landing distance and a possible overweight landing.${
+        aircraft === "A350" ? " No soft go-around with an engine out: set TOGA." : ""
+      }`,
     },
   ];
 }

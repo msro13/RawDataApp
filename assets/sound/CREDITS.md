@@ -29,7 +29,7 @@
   7 Dec 2026 the voices came from [Piper](https://github.com/OHF-Voice/piper1-gpl)
   and a LibriTTS voice (CC BY 4.0); the script still makes them that way.
 - **The pilot monitoring** (`crew.mp3`): made
-  with [ElevenLabs](https://elevenlabs.io) (model `eleven_v4`) on 27 Dec 2026
+  with [ElevenLabs](https://elevenlabs.io) (model `eleven_v4`) on 27 and 28 Dec 2026
   in its library voice "David - Airline Captain", on the owner's paid Starter
   plan, which licenses commercial use. The takes are kept in
   `scripts/sound/recordings/crew/`; `scripts/sound/crew.py` cuts them into

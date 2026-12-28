@@ -17,6 +17,9 @@ export const PM_CALLS = {
   KNOTS_100: "ONE HUNDRED KNOTS",
   V1: "V1",
   ROTATE: "ROTATE",
+  // Whoever sees it first says so (28 Dec 2026, the user: "make sure all the
+  // PM appropriate callouts are there"; the A350's tutorial, p. 11).
+  ENGINE_FAILURE: "ENGINE FAILURE",
   POSITIVE_CLIMB: "POSITIVE CLIMB",
   GEAR_UP: "GEAR UP",
   CHECKED: "CHECKED",
@@ -59,7 +62,11 @@ export const PM_CALLS = {
   TCAS: "TCAS MODE SEL, TA",
   CLEAR_ENG: "CLEAR ENGINE?",
   STATUS: "STATUS",
-  AFTER_TO: "Gear up, flaps zero, packs on: down to the line",
+  // The after take-off checklist, item by item: the pilot flying answers.
+  CHECK_GEAR: "Landing gear",
+  CHECK_FLAPS: "Flaps",
+  DOWN_LINE: "Down to the line",
+  CONSIDER_RELIGHT: "Engine relight, consider",
   REMOVE_STATUS: "REMOVE STATUS?",
   ECAM_DONE: "ECAM ACTIONS COMPLETED",
   // The answers
@@ -75,7 +82,6 @@ export const PM_CALLS = {
   BELOW_ECAM: `We are below ${TAKEOFF.ecamMinFt} ft`,
   ECAM_EMPTY: "Nothing on the ECAM",
   NOT_SECURED: "The engine is not secured yet",
-  TOO_LOW: `Not below ${TAKEOFF.ecamMinFt} ft`,
   BELOW_F: "Below F speed",
   BELOW_S: "Below S speed",
   FLAPS_FIRST: "Flaps first",

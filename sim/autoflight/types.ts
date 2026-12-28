@@ -27,6 +27,7 @@ export type ThrustMode =
   | "MAN MCT"
   | "MAN THR"
   | "THR CLB"
+  | "THR MCT"
   | "THR IDLE"
   | "IDLE" // in an autoland's flare, about 30 ft RA (PRO-NOR-SRP-01-70 p.678)
   | "SPEED"

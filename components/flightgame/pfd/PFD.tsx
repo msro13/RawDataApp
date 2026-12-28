@@ -16,6 +16,7 @@ import SpeedTape from "./SpeedTape";
 import { COLORS, CX, CY } from "./theme";
 import { COCKPIT } from "@/components/flightgame/theme";
 import { gradient } from "@/components/ui/gradient";
+import RudTrim from "./RudTrim";
 import VSI from "./VSI";
 import { A350_900 } from "@/sim/aircraft/profiles/a350-900";
 import type { Fma } from "@/sim/autoflight/fma";
@@ -92,6 +93,9 @@ export type PFDData = {
   // Engine out with the flaps extended: the sideslip index is the blue
   // β target (components/efato).
   betaTarget?: boolean;
+  // The A350's rudder trim, −1..1, right +: shown once an engine has failed
+  // (components/efato).
+  rudTrim?: number;
   // The take-off's V1 and VR, cyan on the speed scale.
   v1Kt?: number;
   vrKt?: number;
@@ -373,6 +377,7 @@ export default function PFD({
             selTrackDeg={data.selTrackDeg}
             selBeside={locY < LOC_Y}
           />
+          {data.rudTrim !== undefined && <RudTrim k={k} trim={data.rudTrim} />}
         </Shift>
         <FMA
           k={k}

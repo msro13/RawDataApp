@@ -95,14 +95,54 @@ describe("what is heard", () => {
   });
 
   it("a deviation does not wait", () => {
-    const heard = hear([{ at: 0, calls: ["AFTER_TO", "CHECKED"] }, { at: 0.5, calls: ["BANK"] }], 5);
-    assert.deepEqual(heard.map((h) => h.call), ["AFTER_TO", "BANK", "CHECKED"]);
+    const heard = hear(
+      [
+        { at: 0, calls: ["AP_MIN", "CHECKED"] },
+        { at: 0.5, calls: ["BANK"] },
+      ],
+      5
+    );
+    assert.deepEqual(
+      heard.map((h) => h.call),
+      ["AP_MIN", "BANK", "CHECKED"]
+    );
     assert.ok(heard[1].at < 0.6);
   });
 
+  it("a question a deviation cut short is asked again, and one kept waiting is still asked", () => {
+    const cut = hear(
+      [
+        { at: 0, calls: ["ANY_DAMAGE"], asking: "ANY_DAMAGE" },
+        { at: 0.3, calls: ["PITCH"], asking: "ANY_DAMAGE" },
+      ],
+      5
+    );
+    assert.deepEqual(
+      cut.map((h) => h.call),
+      ["ANY_DAMAGE", "PITCH", "ANY_DAMAGE"]
+    );
+    const calls: PmCall[] = ["AP_MIN", "RELIGHT", "AGENT1_WAIT", "TCAS", "ANY_DAMAGE"];
+    const late = hear([{ at: 0, calls, asking: "ANY_DAMAGE" }], 15);
+    assert.equal(late.at(-1)?.call, "ANY_DAMAGE");
+    assert.ok(late.at(-1)!.at > 5);
+    // Answered while it waited: not asked.
+    assert.ok(
+      !hear(
+        [
+          { at: 0, calls, asking: "ANY_DAMAGE" },
+          { at: 1, calls: [] },
+        ],
+        15
+      ).some((h) => h.call === "ANY_DAMAGE")
+    );
+  });
+
   it("what waited too long is left to the strip", () => {
-    const heard = hear([{ at: 0, calls: ["AFTER_TO", "AP_MIN", "RELIGHT"] }], 12);
-    assert.deepEqual(heard.map((h) => h.call), ["AFTER_TO", "AP_MIN"]);
+    const heard = hear([{ at: 0, calls: ["AP_MIN", "RELIGHT", "TCAS"] }], 12);
+    assert.deepEqual(
+      heard.map((h) => h.call),
+      ["AP_MIN", "RELIGHT"]
+    );
   });
 
   it("a whole flight is heard, every call of it, and soon", () => {
@@ -119,6 +159,10 @@ describe("what is heard", () => {
           asked = asking;
         } });
         const heard = hear(said, w.f.t);
+        if (kind !== "FIRE") {
+          assert.ok(heard.some((h) => h.call === "ENGINE_FAILURE"));
+          assert.ok(heard.some((h) => h.call === "ANY_DAMAGE"));
+        }
         const left = [...heard];
         for (const { at, calls } of said) {
           for (const call of calls) {

@@ -122,6 +122,9 @@ export function profileOf(trace: readonly Sample[], moments: readonly FlightMome
       { x: d.x + 9, y: d.y - 3, w, h, align: "left" },
       { x: d.x - w / 2, y: d.y - h - 9, w, h, align: "center" },
       { x: d.x - w / 2, y: d.y + 9, w, h, align: "center" },
+      { x: d.x - w, y: d.y + 14, w, h, align: "right" },
+      { x: d.x + 5, y: d.y - h - 15, w, h, align: "left" },
+      { x: d.x - w - 5, y: d.y + 17, w, h, align: "right" },
     ];
     const taken: Label[] = [
       ...levels.map((l) => l.at),

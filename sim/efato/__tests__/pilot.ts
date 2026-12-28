@@ -2,12 +2,16 @@
 // flight director by hand, keeps the index centred with the feet, trims,
 // and gives each order when the manuals ask for it. A test takes away or
 // changes a habit to see what the crew and the debrief make of it.
+import { stable } from "../handling";
 import { P, type EfatoPlan } from "../flight";
-import { apOn, efatoInit, efatoTick, questionOf, trimOff, yawing, type EfatoWorld, type Hands, type Tap } from "../game";
+import { apOn, efatoInit, efatoTick, questionOf, yawing, type EfatoWorld, type Hands, type Tap } from "../game";
 import { TAKEOFF } from "../technique";
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const DT = 1 / 60;
+// How far the trim is from the rudder needed, which a pilot reads off the
+// index and the marks.
+export const trimOff = (w: EfatoWorld) => w.f.need - w.f.trim;
 
 export const PLAN: EfatoPlan = {
   aircraft: "A320",
@@ -65,10 +69,21 @@ export function goodTaps(w: EfatoWorld): Tap[] {
   }
   if (m.positiveT !== null && w.gearDown && w.f.t - m.positiveT > 1) return ["GEAR_UP"];
   if (!m.fail) return [];
+  if (m.mayday && w.f.af.af.athr === "OFF" && w.f.s.thrustCmd > 0) return ["ATHR"];
   const trimmed = Math.abs(trimOff(w)) < 0.04;
-  if (!m.ap && !apOn(w) && r.raFt > 120 && w.f.t - (m.liftoff?.t ?? Infinity) > 6 && (trimmed || !yawing(w)) && w.f.t - m.fail.t > 4) return ["AP"];
+  if (
+    stable(w) &&
+    !m.ap &&
+    !apOn(w) &&
+    r.raFt > 120 &&
+    w.f.t - (m.liftoff?.t ?? Infinity) > 6 &&
+    (trimmed || !yawing(w)) &&
+    w.f.t - m.fail.t > 4
+  )
+    return ["AP"];
+  if (apOn(w) && !w.handling.verified) return ["VERIFY"];
   if (m.ap && !m.mayday && w.f.t - m.ap.t > 2) return ["MAYDAY"];
-  if (!m.ecam && r.heightFt > TAKEOFF.ecamMinFt + 10 && m.alertT !== null && e.title) return ["ECAM"];
+  if (stable(w) && !m.ecam && r.heightFt > TAKEOFF.ecamMinFt + 10 && m.alertT !== null && e.title) return ["ECAM"];
   if (e.secured && !m.stop && w.f.t - e.secured.t > 1) return ["STOP_ECAM"];
   if (!w.levelled && e.secured && r.heightFt >= TAKEOFF.eoAccFt) return ["LEVEL_OFF"];
   if (w.levelled && !m.flaps1 && r.casKt >= r.fKt) return ["FLAPS_1"];

@@ -11,8 +11,9 @@ import { lookStyles, useLook } from "@/components/ui/scheme";
 import { Dot, PillButton } from "@/components/ui/Ink";
 import type { EfatoWorld } from "@/sim/efato/game";
 import type { EfatoScore } from "@/sim/efato/score";
-import { engineNo, KIND_LABEL } from "@/sim/efato/technique";
+import { engineNo, KIND_LABEL, TAKEOFF } from "@/sim/efato/technique";
 
+import DecisionReview from "./DecisionReview";
 import type { Insets } from "./layout";
 import ProfileChart from "./ProfileChart";
 import { momentsOf, toneOf, type Tone } from "./trace";
@@ -42,7 +43,14 @@ export default function Debrief({ world, score, insets, wide, onAgain, onExit }:
   const moments = useMemo(() => momentsOf(world, score), [world, score]);
   const short = score.items.filter((i) => i.points < i.of);
   const right = score.items.filter((i) => i.points >= i.of);
-  const where = plan.at.on === "RUNWAY" ? "at V1" : world.marks.fail ? `at ${Math.round(world.marks.fail.ft)} ft` : "in the climb";
+  const where =
+    plan.at.on === "RUNWAY"
+      ? plan.at.kt === TAKEOFF.v1Kt
+        ? "at V1"
+        : `at ${plan.at.kt} kt`
+      : world.marks.fail
+        ? `at ${Math.round(world.marks.fail.ft)} ft`
+        : "in the climb";
   useEffect(() => {
     AccessibilityInfo.announceForAccessibility(`${score.heading}. ${score.total} out of 100. ${score.line}`);
   }, [score]);
@@ -109,11 +117,7 @@ export default function Debrief({ world, score, insets, wide, onAgain, onExit }:
         </>
       )}
 
-      {score.how === "DONE" && (
-        <Text style={styles.note}>
-          In the aircraft the work goes on: decide where to land, the nearest suitable airport, then brief the cabin, the passengers and the company.
-        </Text>
-      )}
+      {score.how === "DONE" && <DecisionReview aircraft={plan.aircraft} />}
     </>
   );
 

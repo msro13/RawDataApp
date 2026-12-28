@@ -35,6 +35,7 @@ const seconds = (v: number) => `${Math.max(0, Math.round(v))} s`;
 
 export function judge(w: EfatoWorld): EfatoScore {
   const { marks: m, plan, ecam: e } = w;
+  const a = w.handling;
   const tech = TECHNIQUE[plan.aircraft];
   const no = engineNo(plan.side);
   const fire = plan.kind === "FIRE";
@@ -51,18 +52,22 @@ export function judge(w: EfatoWorld): EfatoScore {
       "ground",
       "Runway centreline",
       10,
-      !m.liftoff ? 0 : off <= 5 ? 1 : off <= 10 ? 0.5 : 0,
-      `${s0(off)} m off it at most`,
+      !m.liftoff || a.wrongFoot || a.responseS === null ? 0 : off <= 5 && a.responseS <= 1 ? 1 : off <= 10 ? 0.5 : 0,
+      `${s0(off)} m maximum offset · ${a.wrongFoot ? "wrong pedal first" : a.responseS === null ? "no correction" : a.responseS.toFixed(2) + " s to correct rudder"}`,
       `Engine ${no} quits, ${plan.side === "L" ? "right" : "left"} rudder straight away, and hold it: past V1 the take-off goes on.`,
       tech.ref.ground
     );
   }
   if (onRunway) {
     const target = fire ? 15 : tech.pitchDeg;
+    // The flight director takes over from the first attitude, and asks the
+    // A350 for some 2.6° more within the seconds the peak is read over.
+    const spare = fire ? 5 : 3.2;
     const wrong =
+      (a.interrupted || a.rotationBank > tech.bankCallDeg ? 1 : 0) +
       (m.rotateKt === null || m.rotateKt < TAKEOFF.vrKt - 4 || m.rotateKt > TAKEOFF.vrKt + 8 ? 1 : 0) +
       (m.rotateDegS === null || m.rotateDegS < 1.5 || m.rotateDegS > 4.6 ? 1 : 0) +
-      (Math.abs(m.pitchPeak - target) > (fire ? 5 : 3.2) ? 1 : 0);
+      (Math.abs(m.pitchPeak - target) > spare ? 1 : 0);
     const tail = w.f.s.gear?.tailStrike === true;
     item(
       "rotate",
@@ -73,7 +78,11 @@ export function judge(w: EfatoWorld): EfatoScore {
         ? "The tail struck the runway"
         : m.rotateKt === null
           ? "Never rotated"
-          : `From ${s0(m.rotateKt)} kt${m.rotateDegS === null ? "" : `, ${m.rotateDegS.toFixed(1)}° a second`}, to ${s0(m.pitchPeak)}°`,
+          : a.interrupted
+            ? "The pull stopped during rotation"
+            : a.rotationBank > tech.bankCallDeg
+              ? "Excess bank at rotation"
+              : `From ${s0(m.rotateKt)} kt${m.rotateDegS === null ? "" : `, ${m.rotateDegS.toFixed(1)}° a second`}, to ${s0(m.pitchPeak)}°`,
       `At VR, one steady pull, ${fire ? "about 3° a second" : tech.pull}, toward ${target}°, then the flight director.`,
       tech.ref.pitch
     );
@@ -92,6 +101,25 @@ export function judge(w: EfatoWorld): EfatoScore {
     "Order it on the positive climb: the gear is most of the drag you can lose.",
     tech.ref.gear
   );
+  if (m.liftoff && (a.rollS > 0.6 || a.reversals >= 4 || a.released || a.wrongTrim || a.earlyTrim)) {
+    item(
+      "inputs",
+      "Rudder technique",
+      8,
+      0,
+      [
+        a.rollS > 0.6 && "Roll with β displaced",
+        a.reversals >= 4 && "Repeated pedal reversals",
+        a.released && "Early release",
+        a.wrongTrim && "Opposite trim",
+        a.earlyTrim && "Trim before β centred",
+      ]
+        .filter(Boolean)
+        .join(" · "),
+      "Centre β with steady pedal pressure, trim the load away and ease off. Use bank for track.",
+      tech.ref.trim
+    );
+  }
   if (m.betaS >= 2) {
     const share = m.betaOkS / m.betaS;
     item(
@@ -128,12 +156,12 @@ export function judge(w: EfatoWorld): EfatoScore {
       tech.ref.beta
     );
     const byHand = m.betaS > 0 && m.betaOkS / m.betaS >= 0.7;
-    const trimmed = m.ap !== null && m.ap.trimOff <= 0.12;
+    const trimmed = m.ap !== null && !a.apUnsafe;
     item(
       "ap",
       "Trim, then the autopilot",
       10,
-      m.ap ? (trimmed && m.apLost === 0 ? 1 : 0.5) : byHand && m.handS > 60 ? 0.5 : 0,
+      m.ap ? (!trimmed ? 0 : m.apLost === 0 && !a.apRefused ? 1 : 0.5) : byHand && m.handS > 60 ? 0.5 : 0,
       m.ap
         ? `AP at ${feet(m.ap.ft)}, ${trimmed ? "trimmed" : "before the rudder was trimmed"}${m.apLost > 0 ? ", lost again" : ""}`
         : "Flown by hand throughout",
@@ -146,15 +174,27 @@ export function judge(w: EfatoWorld): EfatoScore {
     );
   }
 
+  if (m.ap) {
+    item(
+      "clearance",
+      "Departure clearance",
+      5,
+      !a.verified ? 0 : a.failedCheck ? 0.5 : 1,
+      a.verified ? "Runway track, managed speed, 5,000 ft" : "Clearance not verified",
+      "Check the actual lateral mode, managed speed and altitude on the FCU or AFS CP.",
+      "EFATO briefing (EBT), slides 14, 17"
+    );
+  }
+
   // --- The ECAM ---
   const ecamS = m.ecam && m.ecamFromT !== null ? m.ecam.t - m.ecamFromT : null;
   item(
     "ecam",
     "ECAM from 400 ft",
     10,
-    ecamS === null ? 0 : ecamS <= 20 && m.ecamEarly === 0 ? 1 : ecamS <= 45 ? 0.5 : 0,
+    ecamS === null ? 0 : ecamS <= 20 && m.ecamEarly === 0 && !a.unstableEcam ? 1 : ecamS <= 45 ? 0.5 : 0,
     m.ecam
-      ? `Ordered at ${feet(m.ecam.ft)}${m.ecamEarly > 0 ? ", first asked below 400" : ""}`
+      ? `Ordered at ${feet(m.ecam.ft)}${m.ecamEarly > 0 ? ", first asked below 400" : a.unstableEcam ? ", first asked before stable and confirmed" : ""}`
       : m.ecamEarly > 0
         ? "Only asked for below 400 ft"
         : "Never ordered",
@@ -218,8 +258,14 @@ export function judge(w: EfatoWorld): EfatoScore {
     "level",
     "Acceleration altitude",
     8,
-    !lvl ? 0 : lvl.secured && lvl.ft >= TAKEOFF.eoAccFt - 60 && lvl.ft <= due + 200 ? 1 : lvl.ft >= 1000 && lvl.ft <= due + 700 ? 0.5 : 0,
-    !lvl ? "Never levelled off" : `Levelled off at ${feet(lvl.ft)}${lvl.secured ? "" : ", the engine not secured"}`,
+    !lvl
+      ? 0
+      : !a.earlyLevel && lvl.secured && lvl.ft >= TAKEOFF.eoAccFt && lvl.ft <= due + 200
+        ? 1
+        : lvl.ft >= TAKEOFF.eoAccFt && lvl.ft <= due + 700
+          ? 0.5
+          : 0,
+    !lvl ? "Never levelled off" : `Levelled off at ${feet(lvl.ft)}${a.earlyLevel ? ", attempted early" : ""}`,
     `At ${feet(TAKEOFF.eoAccFt)}, ${tech.levelOff.how}. Go above it only to finish securing the engine.`,
     tech.ref.accelerate
   );
@@ -247,10 +293,10 @@ export function judge(w: EfatoWorld): EfatoScore {
     "climb",
     "Green dot, MCT",
     10,
-    near && mctS !== null && mctS <= 15 ? 1 : m.climb ? 0.5 : 0,
+    near && !a.earlyThrust && mctS !== null && mctS <= 15 ? 1 : m.climb ? 0.5 : 0,
     !m.climb
       ? "The climb was not resumed"
-      : `Open climb at ${s0(m.climb.kt)} kt, ${mctS === null ? "the lever left out of MCT" : mctS < 2 ? "MCT with it" : `MCT ${seconds(mctS)} after green dot`}`,
+      : `Open climb at ${s0(m.climb.kt)} kt, ${a.earlyThrust ? "thrust reduced before green dot" : mctS === null ? "the lever left out of MCT" : mctS < 2 ? "MCT with it" : `MCT ${seconds(mctS)} after green dot`}`,
     "At green dot pull the altitude knob, and when LVR MCT flashes move the lever to CL and back to MCT.",
     tech.ref.climb
   );
@@ -289,7 +335,7 @@ export function judge(w: EfatoWorld): EfatoScore {
     total,
     grade,
     heading: how !== "DONE" ? LOST_HEADING[how] : grade === "poor" ? "Fly it again" : grade === "fair" ? "Safe, not tidy" : total >= 90 ? "By the book" : "Well flown",
-    line: how === "DONE" ? (worst?.tip ?? "Flown as the book has it, from V1 to the checklist.") : LOST[how],
+    line: how === "DONE" ? (a.first ?? worst?.tip ?? "Flown as the book has it, from V1 to the checklist.") : LOST[how],
     items,
   };
 }

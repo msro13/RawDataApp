@@ -57,6 +57,7 @@ export function ecamPage(w: EfatoWorld): EcamPage {
   const title = ecamTitle(plan.kind, no);
   // Once judged, only the lines that go with it.
   const off: EcamStep[] = fire || e.damage === null ? [] : e.damage ? ["RELIGHT"] : ["DAMAGE", "FIRE_PB", "AGENT1"];
+  if (plan.aircraft === "A350") off.push("RELIGHT");
   return {
     rows: [
       { key: "title", text: title.text, tone: title.red ? "RED" : "AMBER" },
@@ -151,7 +152,9 @@ export function deckOf(w: EfatoWorld): DeckButton[] {
   const vertical: DeckButton = w.levelled
     ? { tap: "OP_CLB", title: "Pull ALT", off: w.climbing }
     : { tap: "LEVEL_OFF", title: TECHNIQUE[w.plan.aircraft].levelOff.button };
-  return [lever, { tap: "AP", title: "AP 1", on: apOn(w) }, { tap: "MAYDAY", title: "Mayday", off: m.mayday !== null }, ecam, vertical];
+  const radio: DeckButton =
+    m.mayday && w.f.af.af.athr === "OFF" ? { tap: "ATHR", title: "A/THR" } : { tap: "MAYDAY", title: "Mayday", off: m.mayday !== null };
+  return [lever, { tap: "AP", title: "AP 1", on: apOn(w) }, radio, ecam, vertical];
 }
 
 // The answers to the pilot monitoring's question, one where there is only
@@ -178,28 +181,18 @@ export function answersOf(w: EfatoWorld): DeckButton[] | null {
 
 // --- The coach, and the time ---
 
-// The coached flight slows down as something urgent comes up, once for
-// each, to leave the time to read it; and with nothing to do but wait it
-// may run faster.
-export const SLOW = 0.3;
-export const SLOW_S = 2.6; // of real time
+// Flown in real time, coached or not (28 Dec 2026, the user: "On the
+// simulator, it's not like that. It is immediate. So immediate rudder pedal
+// input is required."; the coached flight slowed to 30% as something urgent
+// came up before). Only the waits with the autopilot on, where there is
+// nothing to do, may run faster.
 export const FAST = 4;
-export type Pace = { seen: readonly string[]; slowLeft: number; cue: Cue };
-export const paceInit = (w: EfatoWorld): Pace => ({ seen: [], slowLeft: 0, cue: cueOf(w) });
-
-export function paceStep(p: Pace, w: EfatoWorld, coached: boolean, realS: number): Pace {
+export const rateOf = (w: EfatoWorld, fast: boolean) => (fast && canHurry(w) ? FAST : 1);
+// The cue as it was while it says the same, so that nothing redraws for it.
+export function nextCue(was: Cue, w: EfatoWorld): Cue {
   const cue = cueOf(w);
-  const fresh = coached && cue.urgent === true && !p.seen.includes(cue.id);
-  if (!fresh && cue.id === p.cue.id && cue.text === p.cue.text && p.slowLeft === 0) return p;
-  // What was asked is being done: back to its own pace.
-  const over = !cue.urgent;
-  return {
-    seen: fresh ? [...p.seen, cue.id] : p.seen,
-    slowLeft: fresh ? SLOW_S : over ? 0 : Math.max(0, p.slowLeft - realS),
-    cue,
-  };
+  return cue.id === was.id && cue.text === was.text && cue.why === was.why && cue.side === was.side ? was : cue;
 }
-export const rateOf = (p: Pace, w: EfatoWorld, fast: boolean) => (p.slowLeft > 0 ? SLOW : fast && canHurry(w) ? FAST : 1);
 
 // --- The PFD ---
 
@@ -224,8 +217,8 @@ export function efatoPfd(w: EfatoWorld, headingDeg: number, accelMs2: number, me
     mdaFt: undefined,
     speedTargetKt: speedTargetKt(w),
     betaTarget: betaTarget(w),
-    // The runway's track stays the reference until green dot.
-    selTrackDeg: COURSE_DEG,
+    rudTrim: w.plan.aircraft === "A350" && f.dead ? f.trim : undefined,
+    selTrackDeg: f.af.af.lateral === "HDG" ? f.af.af.fcu.headingDeg : COURSE_DEG,
     ...(up ? {} : { v1Kt: TAKEOFF.v1Kt, vrKt: TAKEOFF.vrKt }),
     speedTrendKt: r.casKt > 60 ? accelMs2 * 10 * 1.944 : 0,
   };
@@ -233,14 +226,6 @@ export function efatoPfd(w: EfatoWorld, headingDeg: number, accelMs2: number, me
   return { data, memory: a.memory };
 }
 
-// The FMA where the practice's crew acts for the FCU: LVR MCT flashing at
-// green dot, THR MCT once it is set (A320 FCTM AO-020), ALT after the
-// A350's ALT pushbutton.
+// The engine-out lever prompt comes from the actual detent and configuration.
 type Fma = NonNullable<PFDData["fma"]>;
-function fmaOf(w: EfatoWorld, was: Fma): Fma {
-  let next = was;
-  if (w.lvrMct) next = { ...next, thrustMessage: "LVR MCT" };
-  else if (w.marks.mct) next = { ...next, thrust: ["THR MCT"], thrustMessage: undefined };
-  if (w.plan.aircraft === "A350" && w.levelled && !w.climbing) next = { ...next, vertical: "ALT" };
-  return next;
-}
+const fmaOf = (w: EfatoWorld, was: Fma): Fma => (w.lvrMct ? { ...was, thrustMessage: "LVR MCT" } : was);
