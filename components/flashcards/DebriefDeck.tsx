@@ -5,7 +5,7 @@
 // A swipe or the arrows go through them; the actions stay at the foot.
 import React, { useCallback, useMemo, useState } from "react";
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type LayoutChangeEvent } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useSafeAreaInsets, type EdgeInsets } from "react-native-safe-area-context";
 import { MaterialIcons } from "@expo/vector-icons";
 import { BlurView } from "expo-blur";
 import * as Haptics from "expo-haptics";
@@ -47,6 +47,7 @@ export default function DebriefDeck({
   onReplay,
   modal = false,
   onClose,
+  insets: given,
 }: {
   report: DebriefReport;
   kicker?: string;
@@ -56,11 +57,15 @@ export default function DebriefDeck({
   actions: ReportAction[];
   onReplay?: () => void; // a drill that ended on the runway: its landing, seen from outside
   // Over a page with a tab bar (the Logbook): a modal of its own, over it
-  // all, inside the safe area. In the game, an overlay of the cockpit.
+  // all. In the game, an overlay of the cockpit, which runs from edge to
+  // edge. Both inside the safe area (28 Dec 2026, the user: the title was
+  // under an iPhone 15 Pro's Dynamic Island after a drill).
   modal?: boolean;
   onClose?: () => void; // the modal's back gesture or button (Android)
+  insets?: EdgeInsets; // the game's, which a web address can preview
 }) {
-  const insets = useSafeAreaInsets();
+  const measured = useSafeAreaInsets();
+  const insets = given ?? measured;
   const short = useWindowDimensions().height < 500; // a phone's landscape
   const cards = useMemo(() => debriefCards(report), [report]);
   const [index, setIndex] = useState(0);
@@ -93,7 +98,7 @@ export default function DebriefDeck({
           <View style={[StyleSheet.absoluteFill, styles.wash]} />
         </>
       )}
-      <View style={[styles.column, modal && { paddingTop: insets.top + SPACING.md, paddingBottom: insets.bottom + SPACING.md }]}>
+      <View style={[styles.column, { paddingTop: Math.max(SPACING.lg, insets.top + SPACING.sm), paddingBottom: Math.max(SPACING.lg, insets.bottom) }]}>
         <View style={styles.head}>
           <Text style={styles.kicker} numberOfLines={1}>
             {kicker ?? `${report.title} · memory items`}
@@ -294,7 +299,6 @@ const styles = StyleSheet.create({
     flex: 1,
     width: "100%",
     maxWidth: 520,
-    paddingVertical: SPACING.lg,
   },
   head: {
     alignItems: "center",

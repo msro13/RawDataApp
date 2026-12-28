@@ -18,6 +18,28 @@ export const HEADLINES: Record<string, string> = {
 
 const fmt = (n: number) => Math.round(n).toLocaleString("en-GB");
 
+// Over a tail strike's tip, whatever the grade.
+export const TAIL_STRIKE_HEADLINE = "The tail hit the runway. The aircraft needs an inspection.";
+
+// What led to it, from the touchdown's own figures: FCTM NO-170 p.209 gives a
+// prolonged hold-off or a high flare, the speed lost with it, and the pitch
+// that follows. The touchdown's attitude is about 7.6° (p.208), the PM calls
+// PITCH at 10° (FCOM PRO-NOR-SOP-19 p.565), and with no normal touchdown in
+// reach a go-around is due (p.209).
+const TAIL = { longM: 600, slowKt: 8, pitchDeg: 10 };
+function tailStrikeTip(td: Touchdown): string {
+  if (td.pitchDeg < TAIL.pitchDeg)
+    return `The nose was ${td.pitchDeg.toFixed(1)}° up as the wheels touched and rose after it. Once down, or after a bounce, stop pulling: hold the attitude, then lower the nosewheel.`;
+  const slow = td.vappKt - td.casKt;
+  const led = [
+    ...(td.distM > TAIL.longM ? [`you floated to ${fmt(td.distM)} m`] : []),
+    ...(slow > TAIL.slowKt ? [`the speed fell ${fmt(slow)} kt below VAPP`] : []),
+    `the nose rose to ${td.pitchDeg.toFixed(1)}°`,
+  ];
+  const chain = led.length > 1 ? `${led.slice(0, -1).join(", ")} and ${led[led.length - 1]}` : led[0];
+  return `${chain[0].toUpperCase()}${chain.slice(1)}. Don't hold it off for a softer touchdown: let it land at about 7°, never past 10°. If it keeps floating, go around.`;
+}
+
 // Each tip from the touchdown's facts and where the aircraft's flare begins; null when it has nothing to say.
 export const TIPS: Record<string, (td: Touchdown, flareFt: number) => string | null> = {
   "Load factor": (td, flareFt) =>
@@ -49,7 +71,7 @@ export const TIPS: Record<string, (td: Touchdown, flareFt: number) => string | n
       ? null
       : `${Math.abs(td.crabDeg).toFixed(1)}° of crab at the touchdown. In the flare, rudder lines the nose up with the runway.`,
   Bounce: () => `It bounced. Once the wheels touch, stop pulling: hold the attitude and let the nose come down.`,
-  "Tail strike": () => `Tail strike. Keep the pitch under 10° in the flare: flare less and touch down sooner.`,
+  "Tail strike": tailStrikeTip,
 };
 
 // When nothing cost a point.

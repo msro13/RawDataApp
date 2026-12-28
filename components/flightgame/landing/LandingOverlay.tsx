@@ -47,6 +47,7 @@ function stampEntering(word: string) {
     case "Bounced":
       return BounceIn.duration(700);
     case "Hard landing":
+    case "Tail strike":
     case "Crash":
       return STAMP_SHAKE;
     default:
@@ -70,7 +71,7 @@ export function TouchdownStamp({ stamp, centreY }: { stamp: Stamp; centreY?: num
         style={[styles.stamp, centreY !== undefined && { marginTop: Math.max(0, centreY - STAMP_H / 2) }]}
         accessibilityLiveRegion="polite"
       >
-        <Text style={styles.stampWord}>{word}</Text>
+        <Text style={[styles.stampWord, stamp.tailStrike && !stamp.crashed && styles.stampStruck]}>{word}</Text>
         {!stamp.crashed && <Text style={styles.stampG}>{stamp.g.toFixed(2)} g</Text>}
       </Animated.View>
     </View>
@@ -243,6 +244,10 @@ const useStyles = lookStyles(({ HOME, INK }) => StyleSheet.create({
     color: HOME.sunlit,
     fontSize: 20,
     fontWeight: "700",
+  },
+  stampStruck: {
+    color: HOME.red,
+    fontSize: 24,
   },
   stampG: {
     color: HOME.text,

@@ -5,6 +5,8 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { debriefOfEntry, sameSetup, shortResult } from "@/components/flightgame/debrief/log";
 import { useApproachLog } from "@/components/flightgame/debrief/logStore";
 import { SPACING } from "@/components/flightgame/theme";
+import { recordOf } from "@/components/efato/history";
+import { efatoHistoryStore } from "@/components/efato/store";
 import { useAccount } from "@/components/account/useAccount";
 import { historySummary } from "@/components/flightgame/landing/history";
 import { landingHistoryStore } from "@/components/flightgame/landing/historyStore";
@@ -17,6 +19,7 @@ import CareerCard from "@/components/home/CareerCard";
 import ChallengeCard from "@/components/home/ChallengeCard";
 import ChallengePeek from "@/components/home/ChallengePeek";
 import DailyCard from "@/components/home/DailyCard";
+import EfatoCard from "@/components/home/EfatoCard";
 import { homeLayout } from "@/components/home/columns";
 import ProgressLine from "@/components/home/ProgressLine";
 import { homeCurrency, resetText, todayStatus } from "@/components/home/today";
@@ -71,7 +74,11 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
 // and a row is two groups, Train (the quiz, the memory items, Tasksharing,
 // the command interview) and Your record (the Logbook, Progress).
 // Since 26 Dec 2026 (the user) the Daily Challenge is a card of its own
-// under the Challenge's (DailyCard), under the pair on an iPad.
+// under the Challenge's (DailyCard).
+// Since 28 Dec 2026 (the user: "Engine failure should be second on the main
+// menu") the engine failure after take-off is the second card (EfatoCard),
+// the Daily Challenge the third; on an iPad both beside the Challenge, the
+// Career and the approach side by side under them.
 export default function HomeTab() {
   const router = useRouter();
   const profile = useTesterProfile();
@@ -121,6 +128,7 @@ export default function HomeTab() {
       onFly={() => router.push({ pathname: "/flightgame/play", params: { mode: "daily" } })}
     />
   );
+  const efato = <EfatoCard record={recordOf(efatoHistoryStore.use() ?? [])} onFly={() => router.push("/efato")} />;
   const debriefs = failureHistoryStore.use() ?? [];
   const interviews = interviewStore.use() ?? [];
   const [saved, setSaved] = useState<SetupChoices | null>(null);
@@ -151,7 +159,7 @@ export default function HomeTab() {
       fill={two}
     />
   );
-  const approach = <ApproachCard saved={saved} last={last} onSetup={() => router.push("/setup")} />;
+  const approach = <ApproachCard saved={saved} last={last} onSetup={() => router.push("/setup")} fill={two} />;
   useEffect(() => {
     if (start !== "challenge" && start !== "first") return;
     router.setParams({ start: undefined });
@@ -235,14 +243,20 @@ export default function HomeTab() {
         <>
           <View style={styles.pair}>
             {challenge}
-            {career}
+            <View style={styles.stack}>
+              {efato}
+              {daily}
+            </View>
           </View>
-          {daily}
-          {approach}
+          <View style={styles.pair}>
+            {career}
+            {approach}
+          </View>
         </>
       ) : (
         <>
           {challenge}
+          {efato}
           {daily}
           {career}
           {approach}
@@ -283,6 +297,13 @@ const styles = StyleSheet.create({
   pair: {
     flexDirection: "row",
     alignItems: "stretch",
+    gap: SPACING.md,
+  },
+  // As wide as the card beside it, whose padding is its least width.
+  stack: {
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 2 * (SPACING.lg + 4),
     gap: SPACING.md,
   },
   rank: {

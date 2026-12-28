@@ -377,6 +377,13 @@ describe("approach debrief: in words", () => {
     assert.deepEqual(d.sections[1].rows, [{ label: "None", value: "all within limits", tone: "good" }]);
   });
 
+  it("a tail strike before all else, however stable the approach", () => {
+    const f = facts({});
+    const d = debriefOf({ ...f, landing: { ...f.landing!, tailStrike: true } });
+    assert.deepEqual([d.headline, d.tone], ["Tail strike", "poor"]);
+    assert.match(d.line, /inspection/);
+  });
+
   it("callouts on final, counted, each with its worst value and height", () => {
     const d = debriefOf(
       facts({

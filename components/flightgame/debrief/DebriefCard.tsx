@@ -6,6 +6,7 @@
 // bubble over the cockpit's opens its replay (replay/ReplayOverlay.tsx).
 import React, { useEffect } from "react";
 import { AccessibilityInfo, ScrollView, StyleSheet, Text, View } from "react-native";
+import type { EdgeInsets } from "react-native-safe-area-context";
 
 import ReplayBubble from "@/components/flightgame/replay/ReplayBubble";
 import { SPACING } from "@/components/flightgame/theme";
@@ -68,14 +69,15 @@ export function DebriefBody({ debrief, kicker = "Approach debrief", setup, extra
 const TONE_WORD: Record<Tone, string> = { good: "Good", fair: "Watch it", poor: "Out of limits", info: "" };
 
 // Over the cockpit when the approach has ended: the debrief scrolls, the
-// two buttons stay at the card's foot.
-export function DebriefOverlay({ debrief, onReplay, onAgain, onExit, extra }: { extra?: React.ReactNode; debrief: Debrief; onReplay?: () => void; onAgain: () => void; onExit: () => void }) {
+// two buttons stay at the card's foot. A long one stops short of the Dynamic
+// Island and the home indicator (`insets`).
+export function DebriefOverlay({ insets, debrief, onReplay, onAgain, onExit, extra }: { insets: EdgeInsets; extra?: React.ReactNode; debrief: Debrief; onReplay?: () => void; onAgain: () => void; onExit: () => void }) {
   const styles = useStyles();
   useEffect(() => {
     AccessibilityInfo.announceForAccessibility(`${debrief.headline}. ${debrief.line}`);
   }, [debrief]);
   return (
-    <View style={styles.dim}>
+    <View style={[styles.dim, { paddingTop: Math.max(SPACING.md, insets.top), paddingBottom: Math.max(SPACING.md, insets.bottom) }]}>
       <View style={styles.card} accessibilityViewIsModal>
         <ScrollView contentContainerStyle={styles.body} bounces={false}>
           <DebriefBody debrief={debrief} extra={extra} />
@@ -100,12 +102,12 @@ const useStyles = lookStyles(({ HOME, INK }) => StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: HOME.scrim,
-    padding: SPACING.md,
+    paddingHorizontal: SPACING.md,
   },
   card: {
     width: "100%",
     maxWidth: 440,
-    maxHeight: "94%",
+    maxHeight: "100%",
     backgroundColor: HOME.sheet,
     borderRadius: HOME.cardRadius,
     borderCurve: "continuous",

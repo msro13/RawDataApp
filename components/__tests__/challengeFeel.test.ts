@@ -6,9 +6,10 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { FEEL, MAX_STARS } from "@/data/feel";
-import { HEADLINES, PRAISE, TIPS } from "@/data/coachTips";
+import { HEADLINES, PRAISE, TAIL_STRIKE_HEADLINE, TIPS } from "@/data/coachTips";
 import { crowdOf, joltFt, starsOf, touchdownWord } from "@/components/flightgame/feel";
 import { coach } from "@/components/flightgame/landing/coach";
+import { costsOf } from "@/components/flightgame/landing/runwayTrace";
 import { celebrationOf, type Landed } from "@/components/flightgame/landing/celebration";
 import { burstAt, burstPieces, GRAVITY, glintPieces } from "@/components/ui/confetti";
 import { landingReport, RECORD_INIT, type LandingRecord, type Touchdown } from "@/sim/game/landing";
@@ -93,8 +94,19 @@ describe("the touchdown's word and the stars", () => {
     assert.equal(at(4, false, true), "scream");
   });
 
+  it("calls a tail strike one, however soft (28 Dec 2026, the user)", () => {
+    const s = { g: 1.21, bounced: false, crashed: false, tailStrike: true };
+    assert.equal(touchdownWord(s), "Tail strike");
+    assert.equal(touchdownWord({ ...s, bounced: true }), "Tail strike");
+    assert.equal(touchdownWord({ ...s, crashed: true }), "Crash");
+    assert.equal(crowdOf(s), "boo"); // no cheers for a soft one
+    assert.equal(crowdOf({ ...s, g: 2.4 }), "hard");
+    const c = celebrationOf({ ...s, grade: "Butter", score: 95, celebrate: true });
+    assert.deepEqual([c.kind, c.confetti, c.glints, c.flash], ["tail", null, 0, "warning"]);
+  });
+
   it("has a word for every touchdown's sound", () => {
-    for (const w of [...FEEL.words.map((x) => x.word), "Bounced", "Crash"]) assert.ok(w in FEEL.crowd, w);
+    for (const w of [...FEEL.words.map((x) => x.word), "Bounced", "Tail strike", "Crash"]) assert.ok(w in FEEL.crowd, w);
   });
 });
 
@@ -129,6 +141,20 @@ describe("the coach", () => {
     const c = coach(reportOf(rec), rec.touchdown!);
     assert.equal(c.about, "Load factor");
     assert.match(c.tip, /690 fpm/);
+  });
+
+  it("speaks of a tail strike first, and of what led to it", () => {
+    // The user's landing of 28 Dec 2026: the long touchdown cost a point more.
+    const rec = record({ sinkFpm: 174, distM: 872, casKt: 110, vappKt: 136, pitchDeg: 13.7 }, { peakG: 1.21, tailStrike: true });
+    const c = coach(reportOf(rec), rec.touchdown!);
+    assert.equal(c.about, "Tail strike");
+    assert.equal(c.headline, TAIL_STRIKE_HEADLINE);
+    assert.match(c.tip, /^You floated to 872 m, the speed fell 26 kt below VAPP and the nose rose to 13\.7°\./);
+    assert.equal(costsOf(reportOf(rec), rec.touchdown!)[0].label, "Tail strike");
+    const after = record({ pitchDeg: 5 }, { tailStrike: true, bounced: true });
+    assert.match(coach(reportOf(after), after.touchdown!).tip, /rose after it/);
+    const crash = record({}, { tailStrike: true, crashed: true });
+    assert.equal(coach(reportOf(crash), crash.touchdown!).headline, HEADLINES.Crash);
   });
 
   it("knows which way a figure went", () => {

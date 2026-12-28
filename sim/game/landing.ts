@@ -227,6 +227,8 @@ const LOAD_LOST = [
 // not scored as a greaser.
 const leastG = (sinkFpm: number) => 1 + Math.max(0, sinkFpm - 60) * 0.0017;
 
+export const TAIL_STRIKE = "Tail strike"; // the item's label, and the touchdown's word
+
 // The verdicts are on the landing as a pilot would judge it, and wider than
 // what costs nothing: a figure can be good and still lose a point or two.
 export function landingReport(r: LandingRecord): LandingReport | null {
@@ -306,10 +308,14 @@ export function landingReport(r: LandingRecord): LandingReport | null {
     });
   }
   if (r.bounced) items.push({ label: "Bounce", value: "bounced", verdict: "poor", lost: 15 });
-  if (r.tailStrike) items.push({ label: "Tail strike", value: "tail strike", verdict: "poor", lost: 25 });
+  if (r.tailStrike) items.push({ label: TAIL_STRIKE, value: "inspection needed", verdict: "poor", lost: 25 });
   const crashed = td.crashed || r.crashed;
   const score = scoreOf(items, crashed);
   return { score, grade: crashed ? "Crash" : gradeOf(score), crashed, items, scoring: SCORING };
 }
+
+// Damage, not a figure among others (28 Dec 2026, the user: "should be
+// mentioned more seriously"): what a report shows first, whatever it cost.
+export const struckTail = (r: Pick<LandingReport, "items">) => r.items.some((i) => i.label === TAIL_STRIKE);
 
 export { gradeOf };

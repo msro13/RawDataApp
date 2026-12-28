@@ -36,7 +36,8 @@ export type TiltTuning = {
 };
 
 // Estimates for a phone held in both hands; the setup's stick sensitivity
-// scales them (Low 1.5 times, as for the sidestick's thumb travel).
+// scales them (Normal as they are, Low 1.5 times, as for the sidestick's
+// thumb travel).
 export const TILT: TiltTuning = { rollFullDeg: 32, pitchFullDeg: 22, deadDeg: 1.5 };
 // The reading followed with this time constant: the hands' tremor out.
 export const TILT_SMOOTH_S = 0.08;
