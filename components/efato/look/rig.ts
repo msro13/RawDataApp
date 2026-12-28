@@ -101,16 +101,11 @@ export type Rig = {
   dispose(): void;
 };
 
-export function rigOf(aircraft: EfatoAircraft, deck: DeckModel): Rig {
-  const places = PLACES[aircraft];
-  const parts = new Map<PartId, { spot: Spot; group: Group }>();
-  for (const c of TWO) for (const side of SIDES) parts.set(partId(c, side), { spot: places.spot(c, side, REST), group: new Group() });
-  for (const c of ONE) parts.set(c, { spot: places.spot(c, null, REST), group: new Group() });
-  const list = [...parts.values()];
+// The parts of a deck that move by their own: each spot's box taken out of
+// the cabin's meshes into a group. `like` makes another piece of a mesh.
+export function carve(cabin: DeckModel["cabin"], list: readonly { spot: Spot; group: Group }[], still: readonly string[]) {
   const made: BufferGeometry[] = [];
-  const { cabin } = deck;
   cabin.updateMatrixWorld(true);
-
   const meshes: Mesh[] = [];
   cabin.traverse((o) => {
     if ((o as Mesh).isMesh) meshes.push(o as Mesh);
@@ -128,8 +123,9 @@ export function rigOf(aircraft: EfatoAircraft, deck: DeckModel): Rig {
   };
   for (const mesh of meshes) {
     const name = nameOf(mesh.material);
-    if (name !== null && places.still.includes(name)) continue;
-    const boxes = list.map(({ spot }) => (name !== null && spot.still?.includes(name) ? null : cubeOf(spot, mesh.matrixWorld)));
+    const boxes = list.map(({ spot }) =>
+      name !== null && (spot.still?.includes(name) || (still.includes(name) && !spot.moves?.includes(name))) ? null : cubeOf(spot, mesh.matrixWorld)
+    );
     for (const [b, g] of parted(mesh.geometry, boxes)) {
       const m = like(mesh, g);
       m.matrixAutoUpdate = false;
@@ -141,6 +137,15 @@ export function rigOf(aircraft: EfatoAircraft, deck: DeckModel): Rig {
     group.matrixAutoUpdate = false;
     cabin.add(group);
   }
+  return { like, dispose: () => made.forEach((g) => g.dispose()) };
+}
+
+export function rigOf(aircraft: EfatoAircraft, deck: DeckModel): Rig {
+  const places = PLACES[aircraft];
+  const parts = new Map<PartId, { spot: Spot; group: Group }>();
+  for (const c of TWO) for (const side of SIDES) parts.set(partId(c, side), { spot: places.spot(c, side, REST), group: new Group() });
+  for (const c of ONE) parts.set(c, { spot: places.spot(c, null, REST), group: new Group() });
+  const { like, dispose } = carve(deck.cabin, [...parts.values()], places.still);
 
   // The thrust levers, one engine's from the other's.
   const pair = [new Group(), new Group()];
@@ -184,7 +189,7 @@ export function rigOf(aircraft: EfatoAircraft, deck: DeckModel): Rig {
     },
     dispose() {
       for (const l of lamps.values()) l.dispose();
-      for (const g of made) g.dispose();
+      dispose();
     },
   };
 }

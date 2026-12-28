@@ -4,7 +4,9 @@
 // memory item (data/memoryitems.ts): the front what is heard and seen and
 // the callout, tapped over to the items; a swipe for the next. Learn shows
 // the actions; Test hides each until it is tapped. A card with a drill
-// offers it (Practice; one of them at random, the GPWS cautions' three). `card` opens the deck at that card.
+// offers it (Practice; one of them at random, the GPWS cautions' three), and
+// every card its actions in the 3D cockpit (components/memoryflow).
+// `card` opens the deck at that card.
 import React, { useCallback, useMemo, useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -128,6 +130,8 @@ export default function FlashcardsScreen() {
 
       <View style={[styles.foot, { paddingBottom: insets.bottom + SPACING.md }]}>
         {hydrated && <RoundButton icon="chevron-left" label="Previous card" size={INK.pillHeight} iconSize={24} disabled={index === 0} onPress={() => go(index - 1)} />}
+        {/* Its actions one by one in the 3D cockpit (28 Dec 2026, the user). */}
+        {hydrated && <RoundButton icon="view-in-ar" label={`${card.title} in the 3D cockpit`} size={INK.pillHeight} iconSize={24} onPress={() => router.push({ pathname: "/memoryflow", params: { card: card.id } })} />}
         {drills.length > 0 ? (
           <PillButton
             title="Practice"

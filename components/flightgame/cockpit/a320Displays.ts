@@ -275,8 +275,9 @@ const ddrmi: Paint = (c, w, h, d) => {
   put(c, "VOR 2", w * 0.8, h - 6, 4, white, "center", SANS);
 };
 
-const brakes: Paint = (c, w, h) => {
-  // The accumulator full, no pressure on the alternate brakes.
+const brakePsi = (d: Readings) => Math.round((d.brakePsi ?? 0) / 50) * 50;
+const brakes: Paint = (c, w, h, d) => {
+  // The accumulator full, no pressure on the alternate brakes unless said.
   c.fillStyle = "#101316";
   c.fillRect(0, 0, w, h);
   put(c, "ACCU PRESS", w / 2, h * 0.4, 4, white, "center", SANS);
@@ -288,7 +289,9 @@ const brakes: Paint = (c, w, h) => {
   for (const s of [-1, 1]) {
     const x = w / 2 + s * 14;
     arc(c, x, h * 0.74, 10, s > 0 ? -70 : 110, s > 0 ? 70 : 250, white, 1.2);
-    line(c, white, 1.3, [x - s * 4, h * 0.74], [x + s * 3, h * 0.74 + 9]);
+    // From nothing at the foot to 3,000 psi at the top.
+    const a = (72 - 144 * Math.min(1, brakePsi(d) / 3000)) * rad;
+    line(c, white, 1.3, [x - s * 4, h * 0.74], [x + s * Math.cos(a) * 9.5, h * 0.74 + Math.sin(a) * 9.5]);
   }
 };
 
@@ -421,7 +424,7 @@ const FACES: Record<string, Face> = {
   },
   clock: { paint: clockFace, key: (d) => String(clock(d).s), res: 3 },
   ddrmi: { paint: ddrmi, key: (d) => [Math.round(d.pose.headingDeg), d.nd.dmeNm, d.nd.to?.brgDeg].join(), res: 3 },
-  brakes: { paint: brakes, key: () => "", res: 3 },
+  brakes: { paint: brakes, key: (d) => String(brakePsi(d)), res: 3 },
   gear: { paint: gear, key: (d) => JSON.stringify([gearText(d.panel.gearPos), d.a320?.autobrake, d.a320?.decel]), res: 4, plate: true },
   terr1: terr,
   terr2: terr,

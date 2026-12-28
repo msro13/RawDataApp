@@ -4,7 +4,7 @@
 // and the agents. From the exercise's state.
 import { gaugesOf } from "@/components/flightgame/cockpit/feed";
 import type { Gauges } from "@/components/flightgame/cockpit/instruments";
-import { panelData } from "@/components/flightgame/Ecam";
+import { panelData } from "@/components/flightgame/ecamData";
 import { fcuView } from "@/components/flightgame/fcu/display";
 import type { PfdLive } from "@/components/flightgame/pfd/liveData";
 import type { EcamLine } from "@/sim/failures/airdata";

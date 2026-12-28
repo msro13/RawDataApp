@@ -3,7 +3,8 @@
 // and from where it is looked at. Millimetres on the control's own panel:
 // right, up the panel, and out of it toward the crew; the frames bring them
 // to the deck's metres. Checked against both models in
-// components/__tests__/efatoLook.test.ts. Pure.
+// components/__tests__/efatoLook.test.ts. The memory items' flows add theirs
+// (components/memoryflow/places.ts). Pure.
 import { Matrix4, Vector3 } from "three";
 
 import { panelFrame, type PanelName } from "@/components/flightgame/cockpit/a320Kit";
@@ -14,7 +15,7 @@ import type { EfatoAircraft, Side } from "@/sim/efato/technique";
 
 import type { Control } from "./look";
 
-type P = readonly [number, number, number];
+export type P = readonly [number, number, number];
 // [from, to] on each axis: every triangle wholly inside moves.
 export type Box = readonly [readonly [number, number], readonly [number, number], readonly [number, number]];
 // How far a control is moved (`k`, 0 as it was, 1 as it is left) and
@@ -27,6 +28,7 @@ export type Spot = {
   face: P; // the middle of it
   box?: Box;
   still?: readonly string[]; // materials inside the box that stay
+  moves?: readonly string[]; // and those of the deck's own `still` that do not
   move?: (k: number, p: number) => Moved;
   lamp?: Lamp;
 };
@@ -51,23 +53,23 @@ const ONE = new Matrix4();
 const engine = (side: Side | null) => (side === "R" ? 1 : 0);
 
 // A panel's frame at a point of it, from the way up it and out of it.
-function framed(at: P, up: P, out: P): Matrix4 {
+export function framed(at: P, up: P, out: P): Matrix4 {
   const v = new Vector3(...up).normalize(), n = new Vector3(...out).normalize();
   return new Matrix4().makeBasis(new Vector3().crossVectors(v, n), v, n).scale(new Vector3(0.001, 0.001, 0.001)).setPosition(...at);
 }
-const press = (mm: number) => (_k: number, p: number): Moved => ({ by: [0, 0, -mm * p] });
+export const press = (mm: number) => (_k: number, p: number): Moved => ({ by: [0, 0, -mm * p] });
 const clockwise = (deg: number, about: P) => (k: number): Moved => ({ turn: { axis: "out", deg: -deg * k, about } });
 // A switch that leans forward as it is and aft as it is left.
-const thrown = (from: number, to: number, about: P, lift: number) => (k: number, p: number): Moved => ({
+export const thrown = (from: number, to: number, about: P, lift: number) => (k: number, p: number): Moved => ({
   by: [0, 0, lift * p],
   turn: { axis: "right", deg: from + (to - from) * k, about },
 });
 
 // --- The A350 ----------------------------------------------------------------
 
-const PEDESTAL: [P, P] = [[0, 0.066, -0.998], [0, 0.998, 0.066]];
-const OVERHEAD: [P, P] = [[0, 0.32, 0.95], [0, -0.95, 0.32]];
-const GLARE: [P, P] = [[0, 1, -0.09], [0, 0.09, 1]];
+export const PEDESTAL: [P, P] = [[0, 0.066, -0.998], [0, 0.998, 0.066]];
+export const OVERHEAD: [P, P] = [[0, 0.32, 0.95], [0, -0.95, 0.32]];
+export const GLARE: [P, P] = [[0, 1, -0.09], [0, 0.09, 1]];
 const GEAR_TILT = (13 * Math.PI) / 180;
 
 function a350Spot(control: Control, side: Side | null, set: Handles): Spot {
@@ -198,7 +200,7 @@ function a350Shot(control: Control, side: Side | null): Shot {
 
 // --- The A320 ----------------------------------------------------------------
 
-const on = (panel: PanelName, x: number, y: number) => panelFrame(panel).multiply(new Matrix4().makeTranslation(x, y, 0));
+export const on = (panel: PanelName, x: number, y: number) => panelFrame(panel).multiply(new Matrix4().makeTranslation(x, y, 0));
 const slid = (at: Matrix4, y: number) => new Matrix4().copy(at).multiply(new Matrix4().makeTranslation(0, y, 0));
 // A thrust lever's grip, from the shaft: up, and aft.
 const GRIP = [0.17, 0.031] as const;
