@@ -145,7 +145,7 @@ export const MEMORY_FLOWS: readonly Flow[] = [
     id: "pull-up",
     card: "egpws-warning",
     title: "PULL UP",
-    cue: "In cloud, descending in a turn with the speedbrakes out",
+    cue: "In cloud, descending in a turn, speedbrakes out",
     inCloud: true,
     start: level({
       altFt: 3200, outNm: 11, vsFpm: -1200, iasKt: 210, pitchDeg: -0.5, bankDeg: 14, n1Pct: 34, flaps: 1, speedbrake: 0.5, alt: 1500, vs: -1200,
@@ -184,7 +184,7 @@ export const MEMORY_FLOWS: readonly Flow[] = [
     id: "sink-rate",
     card: "egpws-cautions",
     title: "Sink rate",
-    cue: "On final by hand, the descent too steep for the height",
+    cue: "On final by hand, descending too fast",
     drill: "GPWS_SINK_RATE",
     start: final({
       altFt: 1050, outNm: 3, vsFpm: -1750, iasKt: 148, pitchDeg: -2.5, thrust: 0.2, n1Pct: 30, ap: false, athr: false, spd: 137,

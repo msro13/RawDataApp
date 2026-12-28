@@ -160,7 +160,7 @@ function Playback({ aircraft, flow, onFlow }: { aircraft: GameAircraft; flow: Fl
           ) : (
             <Text style={styles.situation}>{flow.title}</Text>
           )}
-          <Text style={styles.count}>{playing.at < 0 ? `${flow.steps.length} actions` : `${playing.at + 1} of ${flow.steps.length}`}</Text>
+          <Text style={styles.count}>{playing.at < 0 ? flow.steps.length === 1 ? "1 action" : `${flow.steps.length} actions` : `${playing.at + 1} of ${flow.steps.length}`}</Text>
         </View>
         <Segments flow={flow} playing={playing} />
         <Line flow={flow} at={playing.at} over={over} />
@@ -210,7 +210,7 @@ function Line({ flow, at, over }: { flow: Flow; at: number; over: boolean }) {
     return (
       <View style={styles.line} accessibilityLiveRegion="polite">
         <Text style={styles.when}>How it begins</Text>
-        <Text style={styles.action} numberOfLines={2} adjustsFontSizeToFit>{flow.cue}</Text>
+        <Text style={styles.action} numberOfLines={3} adjustsFontSizeToFit>{flow.cue}</Text>
         {card.callout && flow.callout !== false ? <Text style={styles.note}>Call: “{card.callout}”</Text> : null}
         {card.caution ? <Text style={styles.note} numberOfLines={2}>{card.caution}</Text> : null}
       </View>
