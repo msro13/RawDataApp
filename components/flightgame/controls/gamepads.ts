@@ -34,11 +34,18 @@ export function readPads(): Pad[] {
   if (!gamepadsHere) return NONE;
   try {
     if (paired) {
-      const pads = awakePads(awake, numberPads(paired.read().map(padOf)));
+      const connected = paired.read();
+      if (!connected.length) {
+        if (awake.length) awake = [];
+        return NONE;
+      }
+      const pads = awakePads(awake, numberPads(connected.map(padOf)));
       awake = pads.map((p) => p.id);
       return pads;
     }
-    return Array.from(navigator.getGamepads()).flatMap((g) =>
+    const devices = navigator.getGamepads();
+    if (!devices.some(g => g?.connected)) return NONE;
+    return devices.flatMap((g) =>
       g?.connected ? [{ id: g.id, standard: g.mapping === "standard", axes: [...g.axes], buttons: g.buttons.map((b) => b.pressed || b.value > 0.5) }] : []
     );
   } catch {

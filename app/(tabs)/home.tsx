@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Platform, StyleSheet, useWindowDimensions, View } from "react-native";
+import { AppState, Platform, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 
 import { debriefOfEntry, sameSetup, shortResult } from "@/components/flightgame/debrief/log";
@@ -18,7 +18,7 @@ import ChallengeCard from "@/components/home/ChallengeCard";
 import ChallengePeek from "@/components/home/ChallengePeek";
 import { homeLayout } from "@/components/home/columns";
 import ProgressLine from "@/components/home/ProgressLine";
-import { homeCurrency, resetText, todayStatus } from "@/components/home/today";
+import { homeCurrency, nextHomeRefresh, resetText, todayStatus } from "@/components/home/today";
 import { interviewStore } from "@/components/interview/historyStore";
 import { tileLine } from "@/components/interview/interview";
 import DetentSheet from "@/components/home/DetentSheet";
@@ -94,18 +94,33 @@ export default function HomeTab() {
     getToken.current = account.getToken;
   });
   const { userId } = account;
+  // The competition changes at midnight UTC. A pilot can leave Home open
+  // across that boundary or come back to it in another time zone.
+  const [now, setNow] = useState(() => new Date());
+  useFocusEffect(useCallback(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const wake = () => {
+      clearTimeout(timer);
+      const current = new Date();
+      setNow(current);
+      timer = setTimeout(wake, nextHomeRefresh(current));
+    };
+    wake();
+    const sub = AppState.addEventListener("change", state => {
+      if (state === "active") wake();
+      else clearTimeout(timer);
+    });
+    return () => { clearTimeout(timer); sub.remove(); };
+  }, []));
+  const day = utcDay(now);
   useFocusEffect(
     useCallback(() => {
+      if (day !== utcDay()) return; // On refocus the clock can still show yesterday for one render.
       refreshStanding({ userId, getToken: () => getToken.current() }).catch(() => {});
       refreshDailyStanding({ userId, getToken: () => getToken.current() }).catch(() => {});
-    }, [userId]),
+    }, [userId, day]),
   );
-  const progress = useProgress();
-  // The Daily Challenge's row: the day and its reset read again as Home
-  // comes into view.
-  const [now, setNow] = useState(() => new Date());
-  useFocusEffect(useCallback(() => setNow(new Date()), []));
-  const day = utcDay(now);
+  const progress = useProgress(now);
   const dailyStanding = todaysStanding(dailyStandingStore.use(), userId, now);
   const today = {
     conditions: dailyConditions(day),
@@ -129,7 +144,7 @@ export default function HomeTab() {
       ? { text: shortResult(lastFlown), tone: debriefOfEntry(lastFlown).tone }
       : null;
   const flyChallenge = () => router.push({ pathname: "/flightgame/play", params: { mode: "landing" } });
-  // The onboarding ends in the Challenge, over Home (app/onboarding.tsx).
+  // Start landing on the welcome screen starts the first Career flight.
   const { start, ipad } = useLocalSearchParams<{ start?: string; ipad?: string }>();
   const window = useWindowDimensions();
   const layout = homeLayout(Platform.OS, window.width, window.height, ipad === "1");
@@ -177,14 +192,14 @@ export default function HomeTab() {
     <Tile
       key="quiz"
       icon="quiz"
-      title="Quiz"
+      title="A350 quiz"
       detail={bestQuiz === null ? `${QUIZ_LENGTH} questions on who does what` : `${QUIZ_LENGTH} questions · Best ${bestQuiz}%`}
       onPress={() => router.push("/tasksharing/quiz")}
     />,
     <Tile
       key="memory"
       icon="warning"
-      title="Memory items"
+      title="A320 memory items"
       detail={
         debriefs.length
           ? `${count(debriefs.length, "drill", "drills")} flown · Last ${debriefs[debriefs.length - 1].report.score}`
@@ -195,7 +210,7 @@ export default function HomeTab() {
     <Tile
       key="tasksharing"
       icon="groups"
-      title="Tasksharing"
+      title="A350 task sharing"
       detail="Who does what, as CM1 and CM2"
       onPress={() => router.push("/tasksharing")}
     />,
@@ -259,7 +274,7 @@ export default function HomeTab() {
         />
         <Tile
           icon="insights"
-          title="Progress"
+          title="A350 progress"
           detail={
             runs.length
               ? `${count(practices, "practice run", "practice runs")} · ${count(quizzes.length, "quiz", "quizzes")}`

@@ -39,11 +39,11 @@ export default function SettingsScreen() {
     <Sheet title="Settings" modal onClose={close}>
       <FieldLabel>Username</FieldLabel>
       <UsernameField profile={profile} />
-      <FieldLabel>Current aircraft</FieldLabel>
+      <FieldLabel>Aircraft you fly at work</FieldLabel>
       <Dropdown
         value={profile.aircraft}
         options={AIRCRAFT}
-        label="Current aircraft"
+        label="Aircraft you fly at work"
         onChange={(aircraft) => saveProfile({ ...profile, aircraft })}
         labelOf={AIRCRAFT_LABEL}
         placeholder="Choose your aircraft"
@@ -57,6 +57,7 @@ export default function SettingsScreen() {
         labelOf={(r) => (r === "FO" ? "FO" : ROLE_NAME[r])}
       />
 
+      <Text style={styles.rule}>Choose your cockpit and livery on Home. Both aircraft use the A320 flight model in the landing game.</Text>
       <FieldLabel>Sidestick sensitivity</FieldLabel>
       <Segmented
         value={sens}
@@ -92,7 +93,7 @@ export default function SettingsScreen() {
             onPress={() =>
               confirmAction(
                 "Delete your account?",
-                "Your account and the results saved with it are deleted for good. What is on this iPhone stays, except the copies of your account’s replays.",
+                "Your account and the results saved with it are deleted for good. What is on this device stays, except the copies of your account’s replays.",
                 "Delete",
                 () => void account.deleteAccount().catch((e: Error) => Alert.alert("Not deleted", e.message))
               )
@@ -105,7 +106,7 @@ export default function SettingsScreen() {
             first
             icon="account-circle"
             title="Sign in"
-            detail="Optional: keeps your progress across reinstalls and devices. Apple or Google."
+            detail="Join the rankings and save replays to your account. Your logbook and quizzes stay on this device."
             onPress={() => router.push("/account")}
           />
         </Card>
@@ -172,11 +173,11 @@ export default function SettingsScreen() {
           first
           destructive
           icon="logout"
-          title="Reset tester profile"
+          title="Reset local profile"
           onPress={() =>
             confirmAction(
-              "Reset your tester profile?",
-              "Your username, photo, aircraft and seat are removed from this iPhone and the onboarding starts again. Your procedures and practice history stay.",
+              "Reset your local profile?",
+              "Your username, photo, aircraft and seat are removed from this device and the daily reminder stops. Your account, procedures and practice history stay.",
               "Reset",
               () => {
                 void stopReminder().catch(() => {});

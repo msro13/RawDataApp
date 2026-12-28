@@ -15,6 +15,7 @@ import { Card, Row, SectionLabel } from "@/components/tester/Cards";
 import { Performance } from "@/components/progress/Performance";
 import { summarizeResults, summaryLine } from "@/components/systemsquiz/quiz";
 import { useSystemsResults } from "@/components/systemsquiz/store";
+import ReviewRow from "@/components/systemsquiz/ReviewRow";
 import Sheet from "@/components/tester/Sheet";
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -38,7 +39,8 @@ export default function TrainTab() {
   const drills = failureHistoryStore.use() ?? [];
   const engineFailures = efatoHistoryStore.use() ?? [];
   const interviews = interviewStore.use() ?? [];
-  const systems = summarizeResults(useSystemsResults());
+  const results = useSystemsResults();
+  const systems = summarizeResults(results);
   return (
     <Sheet title="Train">
       <Performance practiceOnly />
@@ -48,20 +50,27 @@ export default function TrainTab() {
           first
           icon="groups"
           tint={HOME.sky}
-          title="Tasksharing"
-          detail={`${phases.length} phases: who does what, as CM1 and CM2 · ${
-            changes ? `${count(changes, "change", "changes")} for your airline` : "edit any phase to match your airline"
+          title="A350 task sharing"
+          detail={`CM1 and CM2 · ${phases.length} phases · ${
+            changes ? `${count(changes, "change", "changes")} for your airline` : "Adapt to your airline"
           }`}
           onPress={() => router.push("/tasksharing")}
         />
         <Row
+          icon="airline-seat-recline-normal"
+          tint={HOME.sky}
+          title="A320 cockpit preparation"
+          detail="Watch or practise the power-up flow in 3D"
+          onPress={() => router.push("/cockpitprep")}
+        />
+        <Row
           icon="warning"
           tint={HOME.sky}
-          title="Memory items"
+          title="A320 memory items"
           detail={
             drills.length
               ? `Flashcards and drills · ${count(drills.length, "drill", "drills")} flown`
-              : "Flashcards, then fly the drills: windshear, TCAS, EGPWS and more"
+              : "Recall the actions, then fly the drill"
           }
           onPress={() => router.push("/memoryitems")}
         />
@@ -80,7 +89,7 @@ export default function TrainTab() {
           first
           icon="quiz"
           tint={HOME.sky}
-          title="Quiz"
+          title="A350 task sharing quiz"
           detail={bestQuiz === null ? `${QUIZ_LENGTH} questions, the ones you missed first` : `${QUIZ_LENGTH} questions · Best ${bestQuiz}%`}
           onPress={() => router.push("/tasksharing/quiz")}
         />
@@ -91,6 +100,7 @@ export default function TrainTab() {
           detail={summaryLine(systems)}
           onPress={() => router.push("/systemsquiz")}
         />
+        <ReviewRow results={results} />
         <Row
           icon="record-voice-over"
           tint={HOME.sky}
@@ -106,7 +116,7 @@ export default function TrainTab() {
           first
           icon="insights"
           tint={HOME.sky}
-          title="Progress"
+          title="Task sharing progress"
           detail={
             runs.length
               ? `${count(practices, "practice run", "practice runs")} · ${count(quizzes.length, "quiz", "quizzes")}`

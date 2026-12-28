@@ -4,7 +4,13 @@
 // change with a deploy of the site, without an app update. The link is the
 // external group's in App Store Connect (TestFlight, Testers, Public Link);
 // Apple keeps it working only while that group has an approved build.
-export const INSTALL_URL: string = "https://testflight.apple.com/join/CfFwVcRy";
+// Opt in on the website only when the listing is available (ID in eas.json).
+export const installDestination = (live?: string) => live === "1"
+  ? { url: "https://apps.apple.com/app/id6832934485", link: "View on the App Store", detail: "For iPhone and iPad on the App Store" }
+  : { url: "https://testflight.apple.com/join/CfFwVcRy", link: "Join the TestFlight beta", detail: "Free on iPhone and iPad through Apple’s TestFlight" };
+
+export const INSTALL = installDestination(process.env.EXPO_PUBLIC_APP_STORE_LIVE);
+export const INSTALL_URL = INSTALL.url;
 
 export const isInstallUrl = (url: string) =>
   /^https:\/\/(testflight\.apple\.com\/join\/[A-Za-z0-9]+|apps\.apple\.com\/[A-Za-z0-9/_-]*id\d+)$/.test(url);

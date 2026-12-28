@@ -18,7 +18,7 @@ import { getPhaseStats } from "@/data/tasksharing";
 
 import { confirmAction } from "./confirm";
 import { summarize } from "./history";
-import { changeCount, EMPTY_OVERRIDES, isDefault, withPhaseRestored } from "./procedures";
+import { changeCount, EMPTY_OVERRIDES, isDefault, PRACTICE_NOTE, withPhaseRestored } from "./procedures";
 import { useHistory, useProcedures } from "./stores";
 import { HOME, INK } from "@/components/flightgame/theme";
 import { Dot } from "@/components/ui/Ink";
@@ -84,6 +84,9 @@ export default function PhaseListScreen() {
         {tile("chart.bar.fill", "Progress", "Your results", "/tasksharing/progress")}
       </View>
 
+      <Text style={[styles.meta, { color: p.secondary, marginTop: 16 }]}>
+        {PRACTICE_NOTE}
+      </Text>
       <Text style={styles.sectionHeader}>Flight phases</Text>
 
       <InkPanel clip>

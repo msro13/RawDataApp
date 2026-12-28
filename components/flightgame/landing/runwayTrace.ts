@@ -170,7 +170,8 @@ const SHORT: Record<string, ((td: Touchdown) => string) | undefined> = {
 // The figures that cost a point, the costliest first, in whole points that
 // add up to what the score is short of 100; none after a crash, which
 // scores 0 whatever they say.
-export function costsOf(report: LandingReport, td: Touchdown): Cost[] {
+// Logbook entries can lack the full touchdown. The points stay the same.
+export function costsOf(report: LandingReport, td?: Touchdown): Cost[] {
   if (report.crashed) return [];
   const items = report.items.filter((i) => i.lost > 0);
   const whole = items.map((i) => Math.floor(i.lost));
@@ -182,7 +183,7 @@ export function costsOf(report: LandingReport, td: Touchdown): Cost[] {
     left--;
   }
   return items
-    .map((i, k) => ({ label: i.label.replace(/ \(.*\)$/, ""), value: SHORT[i.label]?.(td) ?? i.value, lost: whole[k], verdict: i.verdict }))
+    .map((i, k) => ({ label: i.label.replace(/ \(.*\)$/, ""), value: (td && SHORT[i.label]?.(td)) ?? i.value, lost: whole[k], verdict: i.verdict }))
     .filter((c) => c.lost > 0)
     .sort((a, b) => b.lost - a.lost);
 }

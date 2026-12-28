@@ -78,7 +78,7 @@ export function ShareResult({ invite, replyTo, landing, icon }: { invite: Invite
         <ScrollView style={IOS ? s.fill : s.sheet} contentContainerStyle={s.content} bounces={false}>
           <RoundButton icon="close" label="Close sharing" size={36} onPress={close} />
           <View ref={ref} collapsable={false} style={[s.card, gradient(LIGHT.sunset)]}>
-            <Text style={s.brand}>RUNWAY 35   /   A320</Text>
+            <Text style={s.brand}>RUNWAY 35   /   MATCH</Text>
             <Text style={s.score}>{invite.target.g.toFixed(2)} g</Text>
             <Text style={s.title}>{invite.target.score}/100</Text>
             <Text style={s.runway}>{runwayText(invite.target, height)}</Text>
@@ -99,6 +99,7 @@ export function ShareResult({ invite, replyTo, landing, icon }: { invite: Invite
           }} />
           <PillButton small dark title="Pass the controls" onPress={launch} />
           {message ? <Text accessibilityLiveRegion="polite" style={s.hint}>{message}</Text> : null}
+          {landing && !id && <Text style={s.hint}>Challenge link only, without the report or replay</Text>}
           <Text selectable style={s.url}>{inviteUrl(invite, from, { landing: id })}</Text>
         </ScrollView>
       </View>

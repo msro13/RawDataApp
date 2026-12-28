@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 
 import Deck from "@/components/flashcards/Deck";
+import CardSurface from "@/components/flashcards/CardSurface";
 import FlipCard from "@/components/flashcards/FlipCard";
 import { CARD } from "@/components/flashcards/look";
 import { MemoryCardBack, MemoryCardFront } from "@/components/flashcards/MemoryCardFaces";
@@ -70,14 +71,14 @@ export default function FlashcardsScreen() {
 
   return (
     <View style={[styles.page, { paddingTop: top }]}>
-      <PageHead title="Memory items flashcards" />
+      <PageHead title="A320 memory items flashcards" />
       {/* The bar: close, where in the deck, Learn or Test. */}
       <View style={styles.bar}>
         <View style={styles.round}>{hydrated && <RoundButton icon="close" label="Close" onPress={close} />}</View>
         <View style={styles.barTitle}>
           <Text style={styles.title}>Memory items</Text>
           <Text style={styles.count}>
-            {index + 1} of {MEMORY_CARDS.length}
+            A320 · {index + 1} of {MEMORY_CARDS.length}
           </Text>
         </View>
         <Segmented
@@ -100,13 +101,16 @@ export default function FlashcardsScreen() {
             onIndex={go}
             width={size.w}
             height={size.h}
-            renderCard={(i) => {
+            renderCard={(i, top) => {
+              // Only adjacent cards can be pulled into view. The rest
+              // need the alternating surfaces, not every procedure step.
+              if (Math.abs(index - i) > 1) return <CardSurface style={styles.action} />;
               const c = MEMORY_CARDS[i];
               return (
                 <FlipCard
                   flipped={!!flipped[i]}
                   front={<MemoryCardFront card={c} onFlip={() => flip(i)} />}
-                  back={<MemoryCardBack card={c} onFlip={() => flip(i)} test={test} />}
+                  back={(top || flipped[i]) && <MemoryCardBack card={c} onFlip={() => flip(i)} test={test} />}
                 />
               );
             }}
@@ -117,7 +121,8 @@ export default function FlashcardsScreen() {
       {/* Where in the deck: a dot a card, the current one long. */}
       <View style={styles.dots}>
         {MEMORY_CARDS.map((c, i) => (
-          <Pressable key={c.id} onPress={() => go(i)} hitSlop={5} accessibilityRole="button" accessibilityLabel={c.title}>
+          <Pressable key={c.id} onPress={() => go(i)} style={styles.dotTarget} accessibilityRole="button"
+            accessibilityState={{ selected: i === index }} accessibilityLabel={`${i + 1} of ${MEMORY_CARDS.length}. ${c.title}`}>
             <View style={[styles.dot, i === index && styles.dotOn]} />
           </Pressable>
         ))}
@@ -184,8 +189,12 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",
-    gap: 6,
-    paddingTop: SPACING.sm,
+  },
+  dotTarget: {
+    width: 26,
+    height: 32,
+    alignItems: "center",
+    justifyContent: "center",
   },
   dot: {
     width: 7,
@@ -205,7 +214,7 @@ const styles = StyleSheet.create({
     maxWidth: CARD.maxWidth + 2 * SPACING.xl,
     alignSelf: "center",
     paddingHorizontal: SPACING.xl,
-    paddingTop: SPACING.lg,
+    paddingTop: SPACING.xs,
   },
   action: {
     flex: 1,

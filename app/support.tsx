@@ -11,7 +11,7 @@ const SECTIONS: Section[] = [
   {
     paragraphs: [
       [
-        "Runway 35 is a hand-flying trainer for raw-data ILS approaches in an A320-type airliner. Set up the approach (distance, intercept angle, wind, turbulence and ceiling), then fly it with the sidestick, thrust levers, flaps, gear and speedbrake, on a primary flight display and a navigation display with the view ahead.",
+        "Fly a raw-data ILS approach, challenge a colleague or practise systems and procedures. Choose an A320 or A350 cockpit and livery on Home. Both use the A320 flight model in the landing game. The aircraft and seat in Settings describe what you fly at work.",
       ],
     ],
   },
@@ -32,7 +32,10 @@ const SECTIONS: Section[] = [
     heading: "Common questions",
     paragraphs: [
       [
-        "How do I challenge a colleague? After a qualifying Challenge or Daily landing, choose Challenge a colleague on the report. After a customised approach it is in the debrief. Send the link: it opens your landing’s report and replay in Runway 35 on an iPhone or iPad that has the app, and in a browser anywhere else. Or pass the device to a guest. To send the replay itself, open Replay and choose Share replay in the ••• menu. Turn off Send it as to leave your name out. Friendly matches compare scores out of 100.",
+        "How do I challenge a colleague? After a qualifying Challenge or Daily landing, tap Share at the top right of the report. For a customised approach, open the debrief. Choose Challenge a colleague to share a 30-day link. Turn off Send it as to leave your name out. A colleague can fly in the app or a browser without signing in. For a local match, choose Pass the controls. To share a replay first, choose Share replay in the replay’s ••• menu.",
+      ],
+      [
+        "How do I win? In a friendly match the higher score out of 100 wins. A softer touchdown can still lose points for other parts of the landing. The Challenge and Daily rankings put the lowest qualifying touchdown g first.",
       ],
       [
         "Where are the weekly events? Open Ranking, then Community. Anyone can practise. Sign in on iPhone or iPad to post a score or join a crew. Enter the code from the crew owner there.",
@@ -50,7 +53,7 @@ const SECTIONS: Section[] = [
         "Can I fly it in a browser? Yes: open runway35.com in Safari or Chrome. On iPhone or iPad, use Share, then Add to Home Screen, to open it full screen.",
       ],
       [
-        "How do I delete my account? In Profile, tap Delete account. It deletes your sign-in and, on our server, your account and your ranking entries at once. What is saved on the device stays until you reset your profile or delete the app.",
+        "How do I delete my account? Go to Profile → Settings → Delete account. This removes your sign-in, server account, saved account replays and ranking entries. Your local logbook and practice history stay on this device. Reset local profile clears your profile and stops the daily reminder.",
       ],
       [
         "The app forgets my profile or my setup: they are saved on the device. In a browser, private browsing or clearing the site's data removes them.",
@@ -61,7 +64,7 @@ const SECTIONS: Section[] = [
     heading: "Privacy",
     paragraphs: [
       [
-        "Runway 35 has no ads, analytics or tracking. Your profile and results stay on your device; optional sign-in adds your best landings to the ranking. You choose when to share invitations, join crews or post event results. The interview sends your answers to Anthropic’s AI. Read the ",
+        "Runway 35 has no ads or tracking. We count challenge activity in anonymous daily totals. Signing in lets you post scores, save replays and join crews. Your logbook and quizzes stay on your device. The interview sends your answers to Anthropic with your permission. Read the ",
         { text: "privacy policy", href: "/privacy" as Href },
         ".",
       ],
@@ -71,7 +74,7 @@ const SECTIONS: Section[] = [
     heading: "Disclaimer",
     paragraphs: [
       [
-        "Runway 35 is a training aid and a game. It is not approved training material and does not replace your operator's manuals or training. Runway 35 is not affiliated with, endorsed by or sponsored by Airbus. Airbus and A320 are trademarks of their owner.",
+        "Runway 35 is a training aid and a game. It is not approved training material and does not replace your operator's manuals or training. Runway 35 is not affiliated with, endorsed by or sponsored by Airbus. Airbus, A320 and A350 are trademarks of their owner.",
       ],
     ],
   },

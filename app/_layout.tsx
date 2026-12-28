@@ -73,6 +73,7 @@ export default function RootLayout() {
         <Stack.Screen name="interview" options={{ presentation: "modal", statusBarStyle: "light" }} />
         {/* The A320 Systems Quiz, from Train (15 Dec 2026): ten random questions from the FCOM bank. */}
         <Stack.Screen name="systemsquiz" options={{ presentation: "modal", statusBarStyle: "light" }} />
+        <Stack.Screen name="cockpitprep" options={{ presentation: "fullScreenModal", gestureEnabled: false, statusBarHidden: true }} />
         {/* The engine failure after take-off, from Train (23 Dec 2026): its page, and the flight over it. */}
         <Stack.Screen name="efato" options={{ presentation: "modal", statusBarStyle: "light" }} />
         <Stack.Screen name="efatoflight" options={{ presentation: "fullScreenModal", gestureEnabled: false }} />

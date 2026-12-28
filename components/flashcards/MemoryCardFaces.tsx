@@ -19,65 +19,70 @@ export function MemoryCardFront({ card, onFlip, kicker }: { card: MemoryCard; on
   const face = useFace();
   const styles = stylesOf(face);
   const { icon } = TONE[card.tone];
+  const prompt = [card.title, card.subtitle, ...(card.hear ?? []), ...(card.see ?? []), card.callout]
+    .filter(Boolean).join(". ");
   return (
     <CardSurface style={styles.fill}>
-      <Pressable
-        style={styles.front}
-        onPress={onFlip}
-        accessibilityRole="button"
-        accessibilityLabel={`${card.title}. Turn over for the items.`}
-      >
-        <View style={styles.frontTop}>
-          <View style={styles.iconWell}>
-            <MaterialIcons name={icon} size={26} color={face.sky} />
-          </View>
-          <Text style={styles.phase}>{kicker ?? card.phase}</Text>
-          <View style={styles.stepsBadge}>
-            <Text style={styles.stepsBadgeText}>{stepCount(card)} items</Text>
-          </View>
-        </View>
-        <Text style={styles.title} adjustsFontSizeToFit numberOfLines={2}>
-          {card.title}
-        </Text>
-        {card.subtitle ? <Text style={styles.subtitle}>{card.subtitle}</Text> : null}
-
-        {/* Scrolled where the card is short (an iPhone SE): the callout stays. */}
-        <ScrollView style={styles.cues} contentContainerStyle={styles.cuesContent} showsVerticalScrollIndicator={false}>
-          {card.hear && card.hear.length > 0 ? (
-            <Cue icon="hearing" label="You hear">
-              <View style={styles.chips}>
-                {card.hear.map((h) => (
-                  <View key={h} style={styles.auralChip}>
-                    <Text style={styles.auralText}>{`“${h}”`}</Text>
-                  </View>
-                ))}
-              </View>
-            </Cue>
-          ) : null}
-          {card.see && card.see.length > 0 ? (
-            <Cue icon="remove-red-eye" label="You see">
-              {card.see.map((s) => (
-                <Text key={s} style={styles.seeText}>
-                  {s}
-                </Text>
-              ))}
-            </Cue>
-          ) : null}
-        </ScrollView>
-
-        <View style={styles.frontFoot}>
-          {card.callout ? (
-            <View style={styles.callout}>
-              <Text style={styles.calloutLabel}>Your callout</Text>
-              <Text style={styles.calloutText}>{card.callout}</Text>
+      {/* Keep the whole prompt reachable on a short screen or with larger
+          text. A tiny inner scroller used to hide the last visual cues. */}
+      <ScrollView style={styles.fill} contentContainerStyle={styles.scrollFront}>
+        <Pressable
+          style={styles.front}
+          onPress={onFlip}
+          accessibilityRole="button"
+          accessibilityLabel={`${prompt}. Turn over for the items.`}
+        >
+          <View style={styles.frontTop}>
+            <View style={styles.iconWell}>
+              <MaterialIcons name={icon} size={26} color={face.sky} />
             </View>
-          ) : null}
-          <View style={styles.hint}>
-            <MaterialIcons name="touch-app" size={16} color={face.text3} />
-            <Text style={styles.hintText}>Recall the items, then tap to turn over</Text>
+            <Text style={styles.phase}>{kicker ?? card.phase}</Text>
+            <View style={styles.stepsBadge}>
+              <Text style={styles.stepsBadgeText}>{stepCount(card)} items</Text>
+            </View>
           </View>
-        </View>
-      </Pressable>
+          <Text style={styles.title}>
+            {card.title}
+          </Text>
+          {card.subtitle ? <Text style={styles.subtitle}>{card.subtitle}</Text> : null}
+
+          <View style={styles.cues}>
+            {card.hear && card.hear.length > 0 ? (
+              <Cue icon="hearing" label="You hear">
+                <View style={styles.chips}>
+                  {card.hear.map((h) => (
+                    <View key={h} style={styles.auralChip}>
+                      <Text style={styles.auralText}>{`“${h}”`}</Text>
+                    </View>
+                  ))}
+                </View>
+              </Cue>
+            ) : null}
+            {card.see && card.see.length > 0 ? (
+              <Cue icon="remove-red-eye" label="You see">
+                {card.see.map((s) => (
+                  <Text key={s} style={styles.seeText}>
+                    {s}
+                  </Text>
+                ))}
+              </Cue>
+            ) : null}
+          </View>
+
+          <View style={styles.frontFoot}>
+            {card.callout ? (
+              <View style={styles.callout}>
+                <Text style={styles.calloutLabel}>Your callout</Text>
+                <Text style={styles.calloutText}>{card.callout}</Text>
+              </View>
+            ) : null}
+            <View style={styles.hint}>
+              <MaterialIcons name="touch-app" size={16} color={face.text3} />
+              <Text style={styles.hintText}>Tap to see the items</Text>
+            </View>
+          </View>
+        </Pressable>
+      </ScrollView>
     </CardSurface>
   );
 }
@@ -234,10 +239,10 @@ const stylesOf = faceStyles((face) => StyleSheet.create({
   fill: {
     flex: 1,
   },
+  scrollFront: { flexGrow: 1 },
   front: {
-    flex: 1,
-    padding: SPACING.xl,
-    paddingTop: 22,
+    flexGrow: 1,
+    padding: SPACING.lg,
   },
   frontTop: {
     flexDirection: "row",
@@ -272,11 +277,11 @@ const stylesOf = faceStyles((face) => StyleSheet.create({
   },
   title: {
     color: face.text,
-    fontSize: 34,
-    lineHeight: 38,
+    fontSize: 28,
+    lineHeight: 32,
     fontWeight: "700",
     letterSpacing: -0.6,
-    marginTop: SPACING.lg,
+    marginTop: SPACING.md,
   },
   subtitle: {
     color: face.text2,
@@ -285,12 +290,8 @@ const stylesOf = faceStyles((face) => StyleSheet.create({
     marginTop: 4,
   },
   cues: {
-    flexGrow: 0,
-    flexShrink: 1,
-    marginTop: SPACING.xl,
-  },
-  cuesContent: {
-    gap: SPACING.lg,
+    marginTop: SPACING.lg,
+    gap: SPACING.md,
   },
   cue: {
     gap: 6,
@@ -312,8 +313,8 @@ const stylesOf = faceStyles((face) => StyleSheet.create({
   },
   auralChip: {
     borderRadius: 999,
-    paddingHorizontal: 14,
-    paddingVertical: 7,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
     backgroundColor: face.field,
   },
   auralText: {
@@ -356,7 +357,8 @@ const stylesOf = faceStyles((face) => StyleSheet.create({
     gap: 6,
   },
   hintText: {
-    color: face.text3,
+    color: face.text2,
+    flexShrink: 1,
     fontSize: 13,
   },
   backHead: {

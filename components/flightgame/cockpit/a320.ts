@@ -11,7 +11,7 @@ import data from "./a320.data.json";
 import { CABIN, cabinPart, lit, modelSeen, modelShade } from "./a320Cabin";
 import { a320Breakers } from "./a320Breakers";
 import { a320Displays } from "./a320Displays";
-import { a320Fittings } from "./a320Fittings";
+import { a320Fittings, type MovingParts } from "./a320Fittings";
 import { kit, softShadows } from "./a320Kit";
 import { a320Levers } from "./a320Layout";
 import { a320Light } from "./a320Light";
@@ -56,7 +56,7 @@ function one(build: (h: Hardware) => void) {
   return solid;
 }
 
-export async function a320Interior(weather: OutsideWeather) {
+export async function a320Interior(weather: OutsideWeather, parked?: { moving: MovingParts }) {
   const cabin = new Scene();
   const finish = deckMaterials();
   const geometry: BufferGeometry[] = [];
@@ -82,7 +82,7 @@ export async function a320Interior(weather: OutsideWeather) {
   add(lining(), cabin, finish.lining);
 
   const k = kit();
-  a320Fittings(k);
+  a320Fittings(k, parked?.moving);
   a320Markings(k);
   a320Breakers(k);
   a320Shell(k);
@@ -118,7 +118,13 @@ export async function a320Interior(weather: OutsideWeather) {
   cabin.add(...light.lights);
   cabin.environment = light.around;
   cabin.environmentIntensity = light.shine;
-  const displays = a320Displays(cabin);
+  // The preparation exercise supplies its own cold and powered faces.
+  const displays = parked ? null : a320Displays(cabin);
+  if (parked) {
+    const o = a320Levers.at({ thrust: 0, speedbrake: 0, flaps: 0, gearDown: true });
+    levers.thrust.rotation.x = o.thrust;
+    gear.position.y = -o.gearMm;
+  }
   let moved = "";
   return {
     cabin,
@@ -129,14 +135,14 @@ export async function a320Interior(weather: OutsideWeather) {
       flaps.position.y = -o.flapsMm;
       gear.position.y = -o.gearMm;
       for (const side of sides) side.update(d.stick);
-      displays.update(d);
+      displays?.update(d);
       // The sun's shadows are drawn again only when a lever has moved.
       const now = [o.thrust.toFixed(2), o.speedbrake.toFixed(3), o.flapsMm, o.gearMm].join();
       if (now !== moved) light.redraw();
       moved = now;
     },
     dispose() {
-      displays.dispose();
+      displays?.dispose();
       soft.dispose();
       dusk.dispose();
       for (const side of sides) side.dispose();

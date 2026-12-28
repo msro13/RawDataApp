@@ -11,6 +11,9 @@
 // and hooks are in stores.ts.
 import type { CrewRole, FlightPhase, TaskItem } from "@/data/tasksharing";
 
+// Date of the source noted in data/tasksharing.ts, shared by both lists.
+export const PRACTICE_NOTE = "A350 · December 2023 baseline. Check your operator’s current procedures before practising. Local edits apply to practice and quizzes.";
+
 export type AddedItem = {
   id: string;
   sectionId: string;

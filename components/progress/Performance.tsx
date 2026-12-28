@@ -6,7 +6,7 @@ import { HOME, INK } from "@/components/flightgame/theme";
 import { TOUCHDOWN_ZONE_M } from "@/sim/game/landing";
 import { Card, Row, SectionLabel } from "@/components/tester/Cards";
 import { levelRoute } from "./career";
-import { trends } from "./trends";
+import { markLabel, trends } from "./trends";
 import { useCareer } from "./useProgress";
 
 export function Performance({ practiceOnly = false }: { practiceOnly?: boolean }) {
@@ -31,7 +31,7 @@ export function Performance({ practiceOnly = false }: { practiceOnly?: boolean }
         <Text style={s.detail}>Oldest to newest{scores.length > 1 ? " · Score standard deviation " + spread.toFixed(1) : ""}</Text>
         {offset !== null && <Text style={s.title}>Average offset {offset.toFixed(1)} m</Text>}
         {marks.length > 0 && <>
-          <View style={s.runway} accessible accessibilityLabel={marks.map(m => m.y + " m down, " + m.x + " m right of centre").join(". ")}>
+          <View style={s.runway} accessible accessibilityLabel={marks.map(markLabel).join(". ")}>
             <View style={s.axis} />
             <View style={[s.zone, { left: `${(100 * TOUCHDOWN_ZONE_M[0]) / length}%`, width: `${(100 * (TOUCHDOWN_ZONE_M[1] - TOUCHDOWN_ZONE_M[0])) / length}%` }]} />
             {marks.map((m, i) => <View key={i} style={[s.mark, {
@@ -47,7 +47,7 @@ export function Performance({ practiceOnly = false }: { practiceOnly?: boolean }
     {focus && level && <>
       <SectionLabel>Suggested practice</SectionLabel>
       <Card><Row first icon="track-changes" title={focus.lateral ? "Practise centreline control" : "Practise the touchdown"}
-        detail={focus.issue + " cost points on " + focus.count + " of your last " + focus.total + " Challenges. Try " + level.level.title + "."}
+        detail={focus.issue + " cost " + focus.points + " points across " + focus.count + " of your last " + focus.total + " Challenges. Try " + level.level.title + "."}
         onPress={() => router.push(levelRoute(level.level))} /></Card>
     </>}
   </>;

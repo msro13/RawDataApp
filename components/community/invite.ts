@@ -94,12 +94,15 @@ export const shareCardOf = (i: Invite, sent: Sent = {}): ShareCard => ({
 });
 export const shareText = (i: Invite, from?: string | null, sent: Sent = {}) =>
   opening(i, sent).opening + "\n" +
-  (sent.thresholdFt == null ? "Touchdown " + i.target.distance + " m past the threshold" : sent.thresholdFt + " ft over the threshold, touchdown " + i.target.distance + " m past it") + ". Score " + i.target.score + "/100.\n" +
+  (sent.thresholdFt == null ? "Touchdown " + i.target.distance + " m past the threshold" : sent.thresholdFt + " ft over the threshold, touchdown " + i.target.distance + " m past it") +
+  ". Score " + i.target.score + "/100" + (sent.replyTo ? " vs your " + sent.replyTo.target.score + "/100" : "") + ".\n" +
+  "Fly in your browser. No sign-in.\n" +
   (sent.landing && sent.watch ? "Watch it, then fly it" : "Your controls") + ", from " + describe(i) + ":\n" + inviteUrl(i, from, sent);
 // The card WhatsApp and the like show for the link (server/web).
 export const previewOf = (i: Invite, from: string | null, shown: Shown = {}) => ({
   title: landingToBeat(i, from, !!shown.landing && shown.watch) + ".",
-  description: "Touchdown at " + i.target.distance + " m. " + describe(i) + (shown.landing ? ". See the landing’s report and replay, then fly it yourself." : ". Fly the same A320 landing in your browser, no app needed."),
+  description: "Touchdown at " + i.target.distance + " m. " + describe(i) + ". " +
+    (shown.landing ? "See the landing’s report and replay. " : "") + "Fly in your browser without signing in. Highest score wins.",
 });
 
 export function weeklyScenario(week: string): Scenario {

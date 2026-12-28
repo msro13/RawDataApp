@@ -30,6 +30,7 @@ import { currencyLine } from "@/components/progress/streak";
 import { useProgress } from "@/components/progress/useProgress";
 import { scorePct, summarizeResults, summaryLine, weakestSystems } from "@/components/systemsquiz/quiz";
 import { useSystemsResults } from "@/components/systemsquiz/store";
+import ReviewRow from "@/components/systemsquiz/ReviewRow";
 import { A320_SYSTEMS_QUESTIONS } from "@/data/a320Systems";
 
 const BADGE_COUNT = BADGES.length;
@@ -118,13 +119,13 @@ export default function ProfileTab() {
         </View>
         <Text style={styles.name}>{profile.username}</Text>
         {line ? <Text style={styles.line}>{line}</Text> : null}
-        <Text style={styles.since}>Beta tester since {since}</Text>
+        <Text style={styles.since}>Flying here since {since}</Text>
       </View>
 
       <Card style={styles.rank}>
         <RankBar rank={progress.rank} xp={progress.xp} />
         <Text style={styles.currency}>
-          {`Current: ${currencyLine(progress.currency)} · ${progress.currency.recent} ${progress.currency.recent === 1 ? "landing" : "landings"} in 90 days`}
+          {`${currencyLine(progress.currency)} · ${progress.currency.recent} ${progress.currency.recent === 1 ? "landing" : "landings"} in 90 days`}
         </Text>
       </Card>
 
@@ -135,7 +136,7 @@ export default function ProfileTab() {
             icon="account-circle"
             tint={HOME.sky}
             title="Sign in"
-            detail="Optional: joins the ranking and keeps your progress across devices. Apple or Google."
+            detail="Join the rankings and save replays to your account. Your logbook and quizzes stay on this device."
             onPress={() => router.push("/account")}
           />
         </Card>
@@ -198,7 +199,7 @@ export default function ProfileTab() {
               </View>
             ))}
           </View>
-          {weakest.length ? <Text style={styles.weak}>{`To review: ${weakest.map((w) => w.system).join(", ")}`}</Text> : null}
+          {weakest.length ? <Text style={styles.weak}>{`Most missed in quizzes · ${weakest.map((w) => w.system).join(", ")}`}</Text> : null}
         </Card>
       ) : null}
       <Card>
@@ -216,6 +217,7 @@ export default function ProfileTab() {
           detail={systems ? undefined : summaryLine(null)}
           onPress={() => router.push("/systemsquiz")}
         />
+        <ReviewRow results={systemsResults} />
       </Card>
 
       <SectionLabel>{`Badges · ${progress.badges.size} of ${BADGE_COUNT}`}</SectionLabel>

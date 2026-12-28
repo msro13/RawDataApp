@@ -40,6 +40,7 @@ Every action, callout, limit and value comes from the documents the user will su
 | Topic | Decision |
 |---|---|
 | Aircraft | **A320ceo, CFM56-5B** |
+| A320 cockpit preparation example | **28 Dec 2026.** The user specified FlyByWire's [A320-251N preset procedures](https://github.com/flybywiresim/aircraft/blob/02965600e2cffa71dbed3aa9b166b5077a3881b7/fbw-a32nx/src/base/flybywire-aircraft-a320-neo/config/a32nx/a320-251n/aircraft_preset_procedures.xml) for an example in the 3D cockpit. Train opens a separate parked exercise on the existing A320 deck. Watch runs the normal `POWERUP_CONFIG_ON` sequence and Practise waits for taps on the highlighted fittings. The example assumes external power is available and ends at APU bleed. The flight warning computers and APU use shortened readiness times. The desktop session and both flight models are unchanged. |
 | User role | **Watch only.** The AI crew does everything. No prompts, no hand-flying, no scoring. |
 | Before-take-off items | Normal items only: briefing/review, T.O CONFIG test, cabin report, line-up checklist. No failures. |
 | Platform | **Desktop web browser**, built from the **same Expo app** (web export). |

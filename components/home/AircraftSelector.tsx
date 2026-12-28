@@ -8,6 +8,7 @@ import { scheduleOnRN } from "react-native-worklets";
 import { DEFAULT_GAME_LIVERY, GAME_LIVERIES, LIVERY_INFO, type GameLivery } from "../aircraft/choice";
 import { LIVERY_STILLS } from "../aircraft/stills";
 import { setGameLivery, useGameLivery } from "../aircraft/store";
+import { HOME } from "../flightgame/theme";
 import { RoundButton } from "../ui/Ink";
 import AircraftCanvas from "./AircraftCanvas";
 
@@ -67,7 +68,10 @@ export default function AircraftSelector({ height, covered }: { height: number; 
           <RoundButton bare icon="chevron-left" label="Previous aircraft" size={44} iconSize={20} onPress={() => change(-1)} style={styles.arrow} />
           <View style={styles.label}>
             <Text accessibilityLiveRegion="polite" numberOfLines={1} style={styles.name}>Airbus {aircraft}<Text style={styles.airline}>{`  ${name}`}</Text></Text>
-            <View style={styles.pages}>{GAME_LIVERIES.map(l => <View key={l} style={[styles.dot, l === livery && styles.active]} />)}</View>
+            <View style={styles.pages}>
+              {GAME_LIVERIES.map(l => <View key={l} style={[styles.dot, l === livery && styles.active]} />)}
+              {aircraft === "A350" && <Text style={styles.modelNote}>A320 flight model</Text>}
+            </View>
           </View>
           <RoundButton bare icon="chevron-right" label="Next aircraft" size={44} iconSize={20} onPress={() => change(1)} style={styles.arrow} />
         </View>
@@ -86,7 +90,8 @@ const styles = StyleSheet.create({
   label: { alignItems: "center", gap: 7, width: 204 },
   name: { color: "white", fontSize: 19, fontWeight: "600" },
   airline: { color: "#ffffffa6", fontWeight: "400" },
-  pages: { flexDirection: "row", gap: 5 },
+  pages: { flexDirection: "row", gap: 5, alignItems: "center" },
+  modelNote: { color: HOME.text, fontSize: 12, marginLeft: 4 },
   dot: { height: 5, width: 5, borderRadius: 3, backgroundColor: "#ffffff66" },
   active: { width: 15, backgroundColor: "white" },
 });
