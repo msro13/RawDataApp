@@ -11,9 +11,9 @@ import { GameSound } from "@/components/flightgame/sound/GameSound";
 import { mixFor, soundEvents } from "@/components/flightgame/sound/mix";
 import type { FwcSounds } from "@/sim/aircraft/fwc";
 import type { PmCall } from "@/sim/efato/calls";
-import { P } from "@/sim/efato/flight";
+import { gameProfile } from "@/sim/aircraft/profiles/game";
 import { questionOf, type EfatoWorld } from "@/sim/efato/game";
-import { TECHNIQUE } from "@/sim/efato/technique";
+import { TECHNIQUE, type EfatoAircraft } from "@/sim/efato/technique";
 
 import { SILENT, voiceStep } from "./voice/crewVoice";
 import { CREW_CLIPS } from "./voice/crewVoice.data";
@@ -27,7 +27,7 @@ export const shakeOf = (w: EfatoWorld) => {
   return Math.max(0, 1 - (w.f.t - w.f.dead.t) / SHAKE_S);
 };
 
-export function useEfatoSound(muted: boolean) {
+export function useEfatoSound(muted: boolean, aircraft: EfatoAircraft) {
   const soundRef = useRef<GameSound | null>(null);
   const prevRef = useRef<EfatoWorld | null>(null);
   const voiceRef = useRef(SILENT);
@@ -35,7 +35,7 @@ export function useEfatoSound(muted: boolean) {
   useEffect(() => {
     let sound: GameSound;
     try {
-      sound = new GameSound();
+      sound = new GameSound("off", aircraft === "A320");
     } catch (e) {
       console.warn("Engine failure practice: no sound", e);
       return;
@@ -53,11 +53,11 @@ export function useEfatoSound(muted: boolean) {
       sound.close();
       soundRef.current = null;
     };
-  }, []);
+  }, [aircraft]);
 
   useEffect(() => {
     soundRef.current?.setMuted(muted);
-  }, [muted]);
+  }, [muted, aircraft]);
 
   const update = useCallback((w: EfatoWorld, attention: FwcSounds) => {
     const sound = soundRef.current;
@@ -65,12 +65,11 @@ export function useEfatoSound(muted: boolean) {
     prevRef.current = w;
     if (!sound) return;
     const { s, dead } = w.f;
-    const n1 = dead ? (s.n1 + dead.n1) / 2 : s.n1;
-    const mix = mixFor(P, { ...s, n1 });
+    const mix = mixFor(gameProfile(w.plan.aircraft), s, dead ? { side: w.plan.side, n1: dead.n1 } : undefined);
     const shake = shakeOf(w);
     if (shake > 0) mix.buffet = { gain: Math.max(mix.buffet.gain, 0.9 * shake), rate: 0.7 };
     const events = prev ? soundEvents(prev.f.s, s) : {};
-    if (prev && !prev.f.dead && dead && w.plan.kind === "DAMAGE") events.touchdown = 1;
+    if (prev && !prev.f.dead && dead && w.plan.kind === "DAMAGE") events.damage = true;
     const v1 = TECHNIQUE[w.plan.aircraft].autoV1 && prev && prev.called.v1 === undefined && w.called.v1 !== undefined;
     sound.update(mix, v1 ? [{ phrase: "V1" }] : [], attention.crc, false, events);
     sound.attention(attention);

@@ -74,6 +74,7 @@ const LIMITS: Record<string, number> = {
   glide_slope: 1.4,
   stall: 1.95,
   v1: 1.0,
+  autobrake_off: 1.5,
 };
 
 // The voice files the game requires, from its source.
@@ -82,7 +83,7 @@ const voiceNames = [...gameSound.matchAll(/require\("@\/assets\/sound\/v_([a-z0-
 
 describe("callouts", () => {
   it("the game requires every phrase's file", () => {
-    assert.equal(voiceNames.length, 30);
+    assert.equal(voiceNames.length, 31);
     assert.equal(new Set(voiceNames).size, voiceNames.length);
   });
 
@@ -251,4 +252,30 @@ describe("the cabin's reaction", () => {
       });
     });
   }
+});
+
+describe("A320 cockpit pack", () => {
+  const sources = [...gameSound.matchAll(/require\("@\/assets\/sound\/a320\/([a-zA-Z]+)\.wav"\)/g)].map(m => m[1]);
+  it("loads the cockpit set, without exterior engine samples", () => {
+    assert.deepEqual([...sources].sort(), [
+      "approach", "approachRight", "click", "climb", "climbRight", "flaps", "gear",
+      "idle", "idleRight", "roll", "takeoff", "takeoffRight", "touch", "wind",
+    ]);
+  });
+  for (const name of sources) it(name + " is audible, has headroom and has a clean join", () => {
+    const { samples, rate, bits, channels } = readWav(join(SOUND, "a320", name + ".wav"));
+    assert.deepEqual([rate, bits, channels], [22050, 16, 1]);
+    const peak = samples.reduce((m, n) => Math.max(m, Math.abs(n)), 0) / 32768;
+    assert.ok(peak > 0.1 && peak < 0.9, String(peak));
+    if (name === "touch" || name === "click") {
+      assert.equal(samples[0], 0);
+      assert.equal(samples[samples.length - 1], 0);
+      return;
+    }
+    const rms = Math.sqrt(samples.reduce((sum, n) => sum + (n / 32768) ** 2, 0) / samples.length);
+    assert.ok(rms > 0.05 && rms < 0.14);
+    const steps = samples.slice(1).map((n, i) => Math.min(32767, Math.abs(n - samples[i])));
+    steps.sort();
+    assert.ok(Math.abs(samples[0] - samples[samples.length - 1]) <= steps[Math.floor(steps.length * 0.999)]);
+  });
 });

@@ -12,7 +12,7 @@
 import sys
 import wave
 
-if sys.argv[1]:
+if __name__ == "__main__" and sys.argv[1]:
     sys.path.insert(0, sys.argv[1])
 import numpy as np  # noqa: E402
 

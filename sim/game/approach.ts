@@ -346,14 +346,15 @@ export function approachStep(
   s: AircraftState,
   out: AutoflightOutput,
   dt: number,
-  c: ApproachContext
+  c: ApproachContext,
+  recordedLanding?: LandingRecord // gameTick has already stepped the landing recorder
 ): ApproachRecord {
   if (r.due) return r;
   const ils = c.ils ?? GAME_ILS;
   const t = r.t + dt;
   const raFt = radioHeightOr(c.p, s, groundElevAt(ils, s.x, s.y));
   const apOn = out.af.ap1 || out.af.ap2;
-  const landing = recordStep(r.landing, prev, s, dt, { p: c.p, vappKt: c.vappKt, ils, ap: apOn });
+  const landing = recordedLanding ?? recordStep(r.landing, prev, s, dt, { p: c.p, vappKt: c.vappKt, ils, ap: apOn });
   const next: ApproachRecord = { ...r, t, raFt, landing };
   // The autopilot below 1,000 ft, until the touchdown.
   if (!r.goAround && r.landing.touchdown === null) {

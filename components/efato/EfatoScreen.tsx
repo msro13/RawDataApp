@@ -124,7 +124,7 @@ export default function EfatoScreen() {
   const runRef = useRef<Running>(begin);
   const live = useSharedValue<PfdLive>(begin.cur);
   const [hud, setHud] = useState(() => hudOf(first, begin.pace, begin.heading, 0, null).hud);
-  const { update: updateSound, reset: resetSound, resume: resumeSound } = useEfatoSound(muted);
+  const { update: updateSound, reset: resetSound, resume: resumeSound } = useEfatoSound(muted, aircraft);
 
   // --- The hands and the feet ---
   const stickRef = useRef(START);

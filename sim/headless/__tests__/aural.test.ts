@@ -113,6 +113,16 @@ function descent(fromFt: number, toFt: number, vsFpm: number, o: Partial<Aircraf
 }
 
 describe("flight game aural alerts", () => {
+  it("AUTOBRAKE OFF once when active braking ends on rollout, never for a selection alone", () => {
+    const off = at(0, { onGround: true, landed: true, thrustCmd: 0, autobrake: "OFF", autobrakeActive: false });
+    const armed = { ...off, autobrake: "LO" as const };
+    const braking = { ...armed, autobrakeActive: true };
+    assert.deepEqual(hear([armed, 1], [braking, 1], [off, 3]).phrases, ["AUTOBRAKE OFF"]);
+    assert.deepEqual(hear([armed, 1], [off, 1]).phrases, []);
+    assert.deepEqual(hear([braking, 1], [{ ...off, crashed: true }, 1]).phrases, []);
+    assert.deepEqual(hear([at(500, { autobrake: "LO" }), 1], [at(500, { autobrake: "OFF" }), 1]).phrases, []);
+  });
+
   it("a normal approach and manual landing: the Airbus basic callouts and ONE HUNDRED, the minimum, TWENTY RETARD, nothing else", () => {
     const { final, phrases, crc } = fly("a320-game-approach");
     assert.ok(final.landed && !final.crashed);

@@ -12,12 +12,13 @@ import {
   type AudioBuffer,
   type AudioBufferSourceNode,
   type GainNode,
+  type StereoPannerNode,
 } from "react-native-audio-api";
 
 import type { CrowdSound } from "@/data/feel";
 import type { Phrase, Say } from "@/sim/aircraft/aural";
 
-import { LOOP_NAMES, type LoopName, type Mix, type SoundEvents } from "./mix";
+import { A320_LOOPS, A350_LOOPS, CFM, CFM_RIGHT, type LoopName, type Mix, type SoundEvents } from "./mix";
 import { sweepAt, WIPERS } from "../outside/rain";
 import type { Rain } from "../setup/conditions";
 
@@ -25,6 +26,17 @@ const RAIN = require("@/assets/sound/rain.wav");
 const WIPER = require("@/assets/sound/wiper.wav");
 
 const LOOPS: Record<LoopName, number> = {
+  idle: require("@/assets/sound/a320/idle.wav"),
+  approach: require("@/assets/sound/a320/approach.wav"),
+  climb: require("@/assets/sound/a320/climb.wav"),
+  takeoff: require("@/assets/sound/a320/takeoff.wav"),
+  idleRight: require("@/assets/sound/a320/idleRight.wav"),
+  approachRight: require("@/assets/sound/a320/approachRight.wav"),
+  climbRight: require("@/assets/sound/a320/climbRight.wav"),
+  takeoffRight: require("@/assets/sound/a320/takeoffRight.wav"),
+  wind: require("@/assets/sound/a320/wind.wav"),
+  gear: require("@/assets/sound/a320/gear.wav"),
+  flaps: require("@/assets/sound/a320/flaps.wav"),
   engine: require("@/assets/sound/engine.wav"),
   buffet: require("@/assets/sound/buffet.wav"),
   runway: require("@/assets/sound/runway.wav"),
@@ -61,8 +73,12 @@ const VOICES: Record<Phrase, number> = {
   "TERRAIN AHEAD PULL UP": require("@/assets/sound/v_terrain_ahead_pull_up.wav"),
   "GLIDE SLOPE": require("@/assets/sound/v_glide_slope.wav"),
   STALL: require("@/assets/sound/v_stall.wav"),
+  "AUTOBRAKE OFF": require("@/assets/sound/v_autobrake_off.wav"),
   V1: require("@/assets/sound/v_v1.wav"),
 };
+const A320_ROLL = require("@/assets/sound/a320/roll.wav");
+const A320_TOUCH = require("@/assets/sound/a320/touch.wav");
+const A320_CLICK = require("@/assets/sound/a320/click.wav");
 const TOUCHDOWN = require("@/assets/sound/touchdown.wav");
 const GEAR_LOCK = require("@/assets/sound/gear_lock.wav");
 // The cabin's reaction to the landing, by its load (data/feel.ts's crowd;
@@ -104,6 +120,7 @@ const PRIORITY: Record<Phrase, number> = {
   "MONITOR RADAR DISPLAY": 4,
   "TRAFFIC TRAFFIC": 5,
   "CLEAR OF CONFLICT": 5,
+  "AUTOBRAKE OFF": 5,
   "20 RETARD": 6,
   RETARD: 7,
   "HUNDRED ABOVE": 8,
@@ -131,7 +148,9 @@ export class GameSound {
   private readonly ctx: AudioContext;
   private readonly master: GainNode;
   private readonly voice: GainNode;
-  private readonly touchdownBus: GainNode;
+  private readonly engines = new Map<LoopName, StereoPannerNode>();
+  private readonly loopNames: readonly LoopName[];
+  private lastClick = -Infinity;
   private readonly gearBus: GainNode;
   private readonly chime: GainNode;
   private readonly buffers = new Map<number, AudioBuffer>();
@@ -149,28 +168,43 @@ export class GameSound {
   private rainLoop?: { src: AudioBufferSourceNode; gain: GainNode };
   private blade?: { src: AudioBufferSourceNode; gain: GainNode; start: number };
 
-  constructor(private readonly rain: Rain = "off") {
+  constructor(private readonly rain: Rain = "off", private readonly a320 = true) {
+    this.loopNames = a320 ? A320_LOOPS : A350_LOOPS;
     // iOS: a game's sound, silenced by the ring switch and mixed with other audio.
     if (Platform.OS === "ios") AudioManager.setAudioSessionOptions({ iosCategory: "ambient" });
     this.ctx = new AudioContext();
     this.master = this.bus(MASTER);
+    // One equal-power panner per engine. Leave some of each engine in
+    // both ears, as heard from the flight deck.
+    if (a320) {
+      for (const names of [CFM, CFM_RIGHT]) {
+        const panner = this.ctx.createStereoPanner();
+        panner.pan.value = names === CFM ? -0.35 : 0.35;
+        panner.connect(this.master);
+        for (const name of names) this.engines.set(name, panner);
+      }
+    }
     this.voice = this.bus(1, this.master);
-    this.touchdownBus = this.bus(1, this.master);
     this.gearBus = this.bus(0.5, this.master);
     this.chime = this.bus(0.5, this.master);
   }
 
-  private bus(gain: number, to?: GainNode): GainNode {
+  private bus(gain: number, to?: GainNode | StereoPannerNode): GainNode {
     const g = this.ctx.createGain();
     g.gain.value = gain;
     g.connect(to ?? this.ctx.destination);
     return g;
   }
 
-  // Decodes every sound, then starts the loops silent.
+  private loopFile(name: LoopName): number {
+    return this.a320 && name === "runway" ? A320_ROLL : LOOPS[name];
+  }
+
+  // Decode just the selected aircraft's sounds, then start the loops silent.
   async load(): Promise<void> {
     const all = [
-      ...Object.values(LOOPS),
+      ...this.loopNames.map(name => this.loopFile(name)),
+      ...(this.a320 ? [A320_TOUCH, A320_CLICK] : []),
       ...Object.values(VOICES),
       TOUCHDOWN,
       GEAR_LOCK,
@@ -216,7 +250,10 @@ export class GameSound {
     const src = this.ctx.createBufferSource();
     src.buffer = buffer;
     src.connect(gain);
-    src.onEnded = () => gain.disconnect();
+    src.onEnded = () => {
+      if (this.pieceSrc?.src === src) this.pieceSrc = null;
+      gain.disconnect();
+    };
     src.start(this.ctx.currentTime, from, length);
     this.pieceSrc = { src, gain };
   }
@@ -233,6 +270,11 @@ export class GameSound {
   // page that has not been tapped yet).
   get clock(): number | null {
     return this.closed || this.ctx.state !== "running" ? null : this.ctx.currentTime;
+  }
+
+  // Check after update(), so even a callout started this frame has priority.
+  get aircraftSpeaking(): boolean {
+    return this.queue.length > 0 || this.ctx.currentTime < this.voiceFreeAt;
   }
 
   // A continuous wash with individual impacts. Start each swish at its
@@ -287,9 +329,9 @@ export class GameSound {
   // The loops, silent until the next update sets their gains.
   private startLoops(): void {
     const now = this.ctx.currentTime;
-    this.loops = LOOP_NAMES.map((name) => {
-      const buffer = this.buffers.get(LOOPS[name])!;
-      const gain = this.bus(0, this.master);
+    this.loops = this.loopNames.map((name) => {
+      const buffer = this.buffers.get(this.loopFile(name))!;
+      const gain = this.bus(0, this.engines.get(name) ?? this.master);
       const src = this.ctx.createBufferSource();
       src.buffer = buffer;
       src.loop = true;
@@ -297,6 +339,15 @@ export class GameSound {
       src.start(now, Math.random() * buffer.duration);
       return { name, src, gain };
     });
+  }
+
+  // A fast turn can send several commands for the same physical detent.
+  click(): void {
+    if (!this.a320 || !this.loaded || this.muted) return;
+    const now = this.clock;
+    if (now === null || now - this.lastClick < 0.045) return;
+    this.lastClick = now;
+    this.play(A320_CLICK, this.gearBus, now);
   }
 
   update(mix: Mix, say: Say[], crc: boolean, overspeed: boolean, events: SoundEvents): void {
@@ -307,11 +358,13 @@ export class GameSound {
       gain.gain.setTargetAtTime(mix[name].gain, now, SMOOTH_S);
       src.playbackRate.setTargetAtTime(mix[name].rate, now, SMOOTH_S);
     }
-    const thump = events.touchdown ?? events.noseGear;
+    const thump = events.damage ? 1 : events.touchdown ?? events.noseGear;
     if (thump !== undefined) {
-      this.touchdownBus.gain.setValueAtTime(thump, now);
-      this.play(TOUCHDOWN, this.touchdownBus, now);
+      // The nose wheel must not lower the main wheels' still-audible impact.
+      const bus = this.bus(thump, this.master);
+      this.play(this.a320 && !events.damage ? A320_TOUCH : TOUCHDOWN, bus, now, () => bus.disconnect());
     }
+    if (events.click) this.click();
     if (events.gearLock) this.play(GEAR_LOCK, this.gearBus, now);
     this.setChime(crc || overspeed, now);
     for (const s of say) {
@@ -381,6 +434,7 @@ export class GameSound {
     if (this.closed) return;
     const now = this.ctx.currentTime;
     this.queue = [];
+    this.lastClick = -Infinity;
     this.hushPiece();
     this.stopRain(now);
     this.setChime(false, now);
@@ -414,12 +468,13 @@ export class GameSound {
   }
 
   // Plays a sound once; returns its length in seconds.
-  private play(mod: number, to: GainNode, when: number): number {
+  private play(mod: number, to: GainNode, when: number, ended?: () => void): number {
     const buffer = this.buffers.get(mod);
     if (!buffer) return 0;
     const src = this.ctx.createBufferSource();
     src.buffer = buffer;
     src.connect(to);
+    if (ended) src.onEnded = ended;
     src.start(when);
     return buffer.duration;
   }

@@ -766,9 +766,8 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
   const replayRef = useRef<ReplayRecord>(REPLAY_INIT);
   const [replay, setReplay] = useState<ReplayTrack | null>(null);
   const [ghost, setGhost] = useState<ReplayTrack | null>(null);
-  // An approach (not the landing game): its recorder from the start, and
-  // the debrief once it has ended (sim/game/approach.ts), kept in the
-  // Approach tab's log.
+  // Both modes use the approach recorder for the pilot's calls. Only
+  // practice shows its debrief and keeps it in the Approach tab's log.
   const ceilingFt = outsideWeather.cloudBaseFt ?? null;
   const approachContext = useMemo(
     () => ({ p: model, vappKt: autoflight.ctx.perf.vappKt, approachWind: autoflight.ctx.perf.approachWind }),
@@ -1033,7 +1032,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
     const t = setTimeout(() => setDeckFailed(false), CONFIRM_MS);
     return () => clearTimeout(t);
   }, [deckFailed]);
-  const { update: updateSound, say: sayFailure, reset: resetSound, crowd, hushCrowd } = useGameSound(model, muted || paused, autoflight.ctx.ils, conditions.rain);
+  const { update: updateSound, say: sayFailure, reset: resetSound, crowd, hushCrowd, click: clickSound } = useGameSound(model, muted || paused, autoflight.ctx.ils, conditions.rain);
   // Once a report or a debrief has stopped the flight: no sound updates
   // from the steps the loop still runs before it stops (they started the
   // engines again under the report), until the next flight.
@@ -1182,6 +1181,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
       const stick = stickRef.current;
       const commands = commandsRef.current;
       commandsRef.current = [];
+      if (commands.length && !hushedRef.current) clickSound();
       const taps = tapsRef.current;
       tapsRef.current = [];
       const pb = autobrakePbRef.current ?? undefined;
@@ -1302,10 +1302,10 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
       // has ended it shows over the cockpit, the simulation and its sounds
       // stop, and it is kept in the Approach tab's log. After a failure's
       // alert (a W/S AHEAD caution too) the failure's debrief takes its place.
-      if (!landing && !debriefedRef.current && !failureAlerted(failureRef.current)) {
-        const ar = approachStep(approachRef.current, before, stateRef.current, af, dt, approachContext);
-        approachRef.current = ar;
-        const facts = approachFacts(ar);
+      const monitoring = !failureAlerted(failureRef.current);
+      if (monitoring && !debriefedRef.current) {
+        approachRef.current = approachStep(approachRef.current, before, stateRef.current, af, dt, approachContext, r.world.record);
+        const facts = landing ? null : approachFacts(approachRef.current);
         if (facts) {
           debriefedRef.current = true;
           setDebrief(facts);
@@ -1505,7 +1505,8 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
       if (soundCountRef.current === 0 && !hushedRef.current) {
         const afNow = afRef.current.af;
         const autolanding = (afNow.ap1 || afNow.ap2) && (afNow.vertical === "FLARE" || afNow.vertical === "ROLL OUT");
-        updateSound(stateRef.current, SOUND_EVERY_N_FRAMES * dt, autolanding, attentionRef.current, timeRef.current);
+        updateSound(stateRef.current, SOUND_EVERY_N_FRAMES * dt, autolanding, attentionRef.current, timeRef.current,
+          monitoring && !drillId ? approachRef.current : null);
         attentionRef.current = { ...NO_ATTENTION, crc: attentionRef.current.crc };
       }
     }, [
@@ -1515,6 +1516,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
       autoflight,
       route,
       updateSound,
+      clickSound,
       crowd,
       send,
       landing,
@@ -1604,12 +1606,12 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
     joltRef.current = null;
     cueRef.current = null;
     setCue(null);
+    approachRef.current = approachInit(approachContext, s, { ceilingFt });
     if (landing) {
       setReport(null);
       teach({ type: "finish" });
       send({ type: "retry" });
     } else {
-      approachRef.current = approachInit(approachContext, s, { ceilingFt });
       debriefedRef.current = false;
       setDebrief(null);
     }
