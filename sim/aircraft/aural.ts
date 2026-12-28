@@ -32,7 +32,7 @@ import { gearNotDown, overspeedWarning } from "./warnings";
 export const HEIGHT_CALLOUTS = [2500, 1000, 400, 100, 50, 40, 30, 20, 10, 5] as const;
 export type HeightCallout = (typeof HEIGHT_CALLOUTS)[number];
 
-type Callout = `${HeightCallout}` | "20 RETARD" | "RETARD" | "HUNDRED ABOVE" | "MINIMUM";
+type Callout = `${HeightCallout}` | "20 RETARD" | "RETARD" | "HUNDRED ABOVE" | "MINIMUM" | "AUTOBRAKE OFF";
 type Alert = "SINK RATE" | "PULL UP" | "TOO LOW GEAR" | "SPEED SPEED SPEED";
 // The windshear warnings (sim/failures/windshear.ts): the FAC's reactive
 // WINDSHEAR, said three times, and the predictive system's alerts on the
@@ -72,6 +72,7 @@ export type AuralState = {
   below20S: number; // s below 20 ft (RETARD confirmation)
   next: Partial<Record<Alert | "RETARD", number>>; // s until each repeating phrase may be said again
   overspeed: boolean;
+  braking: boolean; // autobrake actually braking on the landing roll
 };
 
 export const AURAL_INIT: AuralState = {
@@ -87,6 +88,7 @@ export const AURAL_INIT: AuralState = {
   below20S: 0,
   next: {},
   overspeed: false,
+  braking: false,
 };
 
 export type AuralOut = {
@@ -135,7 +137,7 @@ export function auralStep(
   autoland = false
 ): AuralOut {
   const ra = radioHeightFt(p, s, groundElevAt(ils, s.x, s.y));
-  if (s.crashed) return { state: { ...a, raFt: ra, next: {}, overspeed: false }, say: [], crc: false, overspeed: false };
+  if (s.crashed) return { state: { ...a, raFt: ra, next: {}, overspeed: false, braking: false }, say: [], crc: false, overspeed: false };
   const say: Say[] = [];
   const first = a.raFt === null;
   const h = ra ?? 8192;
@@ -283,6 +285,10 @@ export function auralStep(
   if (twentyJustSaid) next.RETARD = 1.4;
   else repeat("RETARD", retardHolds && !retardInhibit, 1.1);
 
+  // Disarming a mode before it ever braked (including in flight) is silent.
+  const rolling = s.onGround && s.landed;
+  if (rolling && a.braking && s.autobrake === "OFF") say.push({ phrase: "AUTOBRAKE OFF" });
+
   const overspeed = overspeedWarning(p, s, a.overspeed) !== null;
 
   return {
@@ -299,6 +305,7 @@ export function auralStep(
       below20S,
       next,
       overspeed,
+      braking: rolling && s.autobrakeActive,
     },
     say,
     crc: gearNotDown(p, s, h),
