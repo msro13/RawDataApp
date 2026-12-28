@@ -23,7 +23,7 @@ export const STAMP_S = 2.6; // how long the touchdown's figure shows
 export type FlowPhase = "brief" | "flying" | "landed" | "report";
 
 // The touchdown's figure, stamped over the windshield.
-export type Stamp = { g: number; bounced: boolean; crashed: boolean };
+export type Stamp = { g: number; bounced: boolean; crashed: boolean; tailStrike?: boolean };
 
 export type ChallengeFlow = {
   phase: FlowPhase;
@@ -35,7 +35,7 @@ export type ChallengeFlow = {
 export type FlowEvent =
   | { type: "start" } // the lesson's stick practice done, or skipped
   | { type: "touchdown"; t: number }
-  | { type: "tick"; t: number; peakG: number; bounced: boolean; crashed: boolean }
+  | { type: "tick"; t: number; peakG: number; bounced: boolean; crashed: boolean; tailStrike?: boolean }
   | { type: "report" }
   | { type: "retry" };
 
@@ -52,7 +52,7 @@ const fly = (f: ChallengeFlow): ChallengeFlow => ({
 });
 
 const sameStamp = (a: Stamp | null, b: Stamp | null) =>
-  a === b || (a !== null && b !== null && a.g === b.g && a.bounced === b.bounced && a.crashed === b.crashed);
+  a === b || (a !== null && b !== null && a.g === b.g && a.bounced === b.bounced && a.crashed === b.crashed && !!a.tailStrike === !!b.tailStrike);
 
 // The next state; the same object when nothing changes, so a screen can
 // send every frame's tick and redraw only on a change.
@@ -67,9 +67,10 @@ export function flowStep(f: ChallengeFlow, e: FlowEvent): ChallengeFlow {
     case "tick": {
       if (f.phase !== "landed" || f.tdT === null) return f;
       const since = e.t - f.tdT;
-      const stamp = since >= PEAK_G_S && since < PEAK_G_S + STAMP_S ? { g: Math.round(e.peakG * 100) / 100, bounced: e.bounced, crashed: e.crashed } : null;
-      // The figure is the one at the window's close: kept while it shows.
-      if (stamp && f.stamp) return f;
+      const stamp = since >= PEAK_G_S && since < PEAK_G_S + STAMP_S ? { g: Math.round(e.peakG * 100) / 100, bounced: e.bounced, crashed: e.crashed, ...(e.tailStrike ? { tailStrike: true } : {}) } : null;
+      // The figure is the one at the window's close: kept while it shows. A
+      // tail struck later, as the nose is held up in the roll, still shows.
+      if (stamp && f.stamp) return stamp.tailStrike && !f.stamp.tailStrike ? { ...f, stamp: { ...f.stamp, tailStrike: true } } : f;
       return sameStamp(stamp, f.stamp) ? f : { ...f, stamp };
     }
     case "report":

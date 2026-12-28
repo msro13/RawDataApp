@@ -51,7 +51,7 @@ export default function ChallengeCard({
         <Text style={styles.line}>{CHALLENGE_BRIEFING.clearance}</Text>
       </View>
       {fresh ? <Text style={styles.first}>{FIRST_LANDING}</Text> : null}
-      <View style={styles.buttons}>
+      <View style={[styles.buttons, fill && styles.buttonsApart]}>
         <PillButton style={{ flex: 1.25 }} title="Fly Now!" onPress={onFly} />
         <PillButton dark style={{ flex: 1 }} title="Ranking" onPress={onRanking} />
       </View>
@@ -144,6 +144,10 @@ const useStyles = lookStyles(({ HOME_SHEET, INK }) => StyleSheet.create({
     flexDirection: "row",
     gap: SPACING.sm,
     marginTop: SPACING.lg,
+  },
+  // The figures at the foot keep off them when nothing else makes the card tall.
+  buttonsApart: {
+    marginBottom: SPACING.md,
   },
   // The best and the first three on one inset, a hairline between them.
   figures: {

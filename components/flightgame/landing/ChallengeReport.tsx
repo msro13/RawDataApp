@@ -7,7 +7,9 @@
 // (coach.ts); then the score and what cost points, the costliest first,
 // every figure a tap away, and the ranking's line with the way to the
 // board. The report's second verdict (Butter, Smooth, Firm, Hard, by the
-// score) is not shown since: it could contradict the touchdown's word. In
+// score) is not shown since: it could contradict the touchdown's word. A
+// tail strike is that word, large and red, over a smaller load factor, and
+// first in the advice and the costs (28 Dec 2026, the user). In
 // landscape and on a wide window, two columns: the landing, then what to
 // make of it.
 // Its celebration goes by the landing (15 Dec 2026, the user;
@@ -32,7 +34,7 @@ import { lookStyles, useLook } from "@/components/ui/scheme";
 import Confetti from "@/components/ui/Celebration";
 import { Dot, PillButton, TextLink } from "@/components/ui/Ink";
 import { FEEL, MAX_STARS } from "@/data/feel";
-import type { LandingReport, Touchdown } from "@/sim/game/landing";
+import { struckTail, type LandingReport, type Touchdown } from "@/sim/game/landing";
 import type { ReplayTrack } from "@/sim/game/replay";
 
 import CloseButton from "./CloseButton";
@@ -56,6 +58,7 @@ const HERO_EM = 2.4; // "1.17 g"'s width by its size
 const STARS_W = MAX_STARS * STAR + 6; // the stars' and the best's room beside it
 const WORD_H = 30;
 const SHORT_BEST = 18; // characters: a longer line goes under the figure
+const STRUCK_HERO = 0.6; // the load factor under "Tail strike", of its own size
 const COSTS_SHOWN = 4;
 const REPLAY_W = 128;
 
@@ -126,7 +129,7 @@ export default function ChallengeReport({
   detailed?: boolean; // every figure shown from the start
   insets: EdgeInsets;
 }) {
-  const { INK } = useLook();
+  const { INK, VERDICT_TINT } = useLook();
   const styles = useStyles();
   const [all, setAll] = useState(detailed);
   const { width, height } = useWindowDimensions();
@@ -135,12 +138,13 @@ export default function ChallengeReport({
   const onFigure = () => figureRef.current?.measureInWindow((x, y, w, h) => setFigure({ x, y, w, h }));
   const crashed = report.crashed;
   const g = Math.round(peakG * 100) / 100;
-  const word = touchdownWord({ g, bounced, crashed });
+  const struck = struckTail(report) && !crashed;
+  const word = touchdownWord({ g, bounced, crashed, tailStrike: struck });
   const stars = starsGiven ?? starsOf(report.score, crashed);
   const coaching = coach(report, touchdown, flareFt);
   const words = wordsGiven ?? coaching;
   if (contest && coaching.about === null) coaching.tip = "Compare the scores or try another landing in the same conditions.";
-  const show = celebrationOf({ grade: report.grade, score: report.score, g, bounced, crashed, celebrate });
+  const show = celebrationOf({ grade: report.grade, score: report.score, g, bounced, crashed, tailStrike: struck, celebrate });
   const motion = useCardMotion(show.motion);
   useEffect(() => {
     if (show.haptic) reportFeel(show.haptic);
@@ -158,7 +162,7 @@ export default function ChallengeReport({
   const heroW = wide ? leftW - TOP_BUTTON - SPACING.md : across - 2 * INK.margin;
   // In two columns the figure also leaves the picture its height.
   const heroH = wide ? height - pad.paddingTop - pad.paddingBottom - WORD_H - PICTURE_H : HERO_MAX * 2;
-  const heroSize = Math.round(Math.min(HERO_MAX, (heroW - STARS_W) / HERO_EM, Math.max(56, heroH / 1.1)));
+  const heroSize = Math.round((struck ? STRUCK_HERO : 1) * Math.min(HERO_MAX, (heroW - STARS_W) / HERO_EM, Math.max(56, heroH / 1.1)));
   const roomy = !wide && width >= COLUMNS_MIN_W; // an iPad upright
   const bestInRow = subtitle.length <= SHORT_BEST;
 
@@ -168,7 +172,12 @@ export default function ChallengeReport({
   const hero = (
     <View style={!wide && styles.margins}>
       <Animated.View entering={FadeIn.duration(200)}>
-        <Text style={[styles.word, crashed && { fontSize: heroSize * 0.6, lineHeight: heroSize * 0.7 }]} accessibilityRole="header">
+        <Text
+          style={[styles.word, crashed && { fontSize: heroSize * 0.6, lineHeight: heroSize * 0.7 }, struck && styles.struck, struck && { color: VERDICT_TINT.poor }]}
+          numberOfLines={struck ? 1 : undefined}
+          adjustsFontSizeToFit={struck}
+          accessibilityRole="header"
+        >
           {contest && !crashed && !bounced ? `${word} · ${g.toFixed(2)} g` : word}
         </Text>
       </Animated.View>
@@ -433,6 +442,11 @@ const useStyles = lookStyles(({ HOME, INK }) => StyleSheet.create({
     lineHeight: WORD_H,
     fontWeight: "700",
     letterSpacing: -0.4,
+  },
+  struck: {
+    fontSize: 44,
+    lineHeight: 50,
+    letterSpacing: -1,
   },
   heroRow: {
     flexDirection: "row",

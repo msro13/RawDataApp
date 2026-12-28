@@ -1323,7 +1323,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
       // is in.
       if (landing && rec.tdT !== null) {
         if (flowRef.current.phase === "flying") send({ type: "touchdown", t: rec.tdT });
-        send({ type: "tick", t: rec.t, peakG: rec.peakG, bounced: rec.bounced, crashed: rec.crashed });
+        send({ type: "tick", t: rec.t, peakG: rec.peakG, bounced: rec.bounced, crashed: rec.crashed, tailStrike: rec.tailStrike });
       }
       if (reportDue(rec) && !reportedRef.current) {
         reportedRef.current = true;
@@ -1384,7 +1384,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
             hushedRef.current = true;
             resetSound(); // the simulation stops: so do its sounds
             // The cabin's reaction, by the landing's load (landing/celebration.ts).
-            const heard = celebrationOf({ grade: rep.grade, score: rep.score, g: Math.round(rec.peakG * 100) / 100, bounced: rec.bounced, crashed: rep.crashed, celebrate: false }).crowd;
+            const heard = celebrationOf({ grade: rep.grade, score: rep.score, g: Math.round(rec.peakG * 100) / 100, bounced: rec.bounced, crashed: rep.crashed, tailStrike: rec.tailStrike, celebrate: false }).crowd;
             if (heard) crowd(heard);
           }
         }
@@ -2861,6 +2861,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
         )}
         {failureDebrief && (
           <DebriefDeck
+            insets={insets}
             report={failureDebrief.report}
             kicker={`${failureDebrief.report.title} · memory items`}
             best={failureDebrief.best}
@@ -2920,7 +2921,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
           />
           </DeviceLook>
         )}
-        {!landing && debriefShown && <DeviceLook><DebriefOverlay extra={extra} debrief={debriefShown} onReplay={replay ? onReplay : undefined} onAgain={onReset} onExit={onClose} /></DeviceLook>}
+        {!landing && debriefShown && <DeviceLook><DebriefOverlay insets={insets} extra={extra} debrief={debriefShown} onReplay={replay ? onReplay : undefined} onAgain={onReset} onExit={onClose} /></DeviceLook>}
         {replaying && replay && <ReplayOverlay ghost={ghost} invite={result} replyTo={round?.invite} landing={sharedLanding} score={report?.report.score ?? debriefShown?.landing?.score} track={replay} weather={filmWeather} insets={insets} onClose={onReplayDone} />}
       </View>
     </View>

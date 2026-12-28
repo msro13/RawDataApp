@@ -45,6 +45,7 @@ export const FEEL = {
     Firm: "boo",
     "Hard landing": "hard",
     Bounced: "boo",
+    "Tail strike": "boo", // however soft (28 Dec 2026)
     Crash: "scream",
   } as Record<string, CrowdSound | null>,
   // The report's celebration by the landing (15 Dec 2026, the user: "no

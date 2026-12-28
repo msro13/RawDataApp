@@ -4,6 +4,7 @@
 // data/feel.ts. Pure; tested in components/__tests__/feel.test.ts.
 import { FEEL, type CrowdSound } from "@/data/feel";
 import type { Stamp } from "@/sim/game/challengeFlow";
+import { TAIL_STRIKE } from "@/sim/game/landing";
 
 // The eye height's change (ft) `sinceS` after a touchdown at `sinkFpm`:
 // down first, as the gear compresses, then a damped bounce.
@@ -14,9 +15,11 @@ export function joltFt(sinceS: number, sinkFpm: number): number {
   return -amp * Math.sin(2 * Math.PI * j.hz * sinceS) * Math.exp(-sinceS / j.tauS);
 }
 
-// What the touchdown was, in a word, by its load factor.
+// What the touchdown was, in a word, by its load factor; the damage first
+// (a 1.21 g touchdown on the tail was "Soft" until 28 Dec 2026, the user).
 export function touchdownWord(s: Stamp): string {
   if (s.crashed) return "Crash";
+  if (s.tailStrike) return TAIL_STRIKE;
   if (s.bounced) return "Bounced";
   return (FEEL.words.find((w) => s.g <= w.maxG) ?? FEEL.words[FEEL.words.length - 1]).word;
 }
@@ -31,5 +34,5 @@ export function starsOf(score: number, crashed: boolean): number {
 // celebration has it.
 export function crowdOf(s: Stamp): CrowdSound | null {
   const hard = s.g > FEEL.words.find((w) => w.word === "Firm")!.maxG;
-  return FEEL.crowd[touchdownWord({ ...s, bounced: s.bounced && !hard })] ?? null;
+  return FEEL.crowd[touchdownWord({ ...s, bounced: s.bounced && !hard, tailStrike: s.tailStrike && !hard })] ?? null;
 }

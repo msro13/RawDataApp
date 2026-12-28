@@ -82,6 +82,13 @@ describe("Setup's choices", () => {
     assert.equal(c?.ceilingFt, null); // not a stop on the slider
   });
 
+  it("a stick kept at the old default takes Normal; a Low chosen since stays (28 Dec 2026, the user)", () => {
+    assert.equal(DEFAULT_CHOICES.sens, "normal");
+    const old = (sens: string) => parseChoices(JSON.stringify({ v: 2, sens }))?.sens;
+    assert.deepEqual([old("low"), old("normal"), old("high")], ["normal", "normal", "high"]);
+    assert.equal(parseChoices(serializeChoices({ ...DEFAULT_CHOICES, sens: "low" }))?.sens, "low");
+  });
+
   it("save the surprise failure; a save without it reads as off, and only on adds it to the link", () => {
     const on = { ...DEFAULT_CHOICES, surprise: true };
     assert.deepEqual(parseChoices(serializeChoices(on)), on);

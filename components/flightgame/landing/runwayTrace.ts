@@ -4,7 +4,7 @@
 // have room, and what each figure cost. Pure; drawn by RunwayPicture.tsx,
 // tested in components/__tests__/runwayTrace.test.ts.
 import type { LandingReport, Touchdown } from "@/sim/game/landing";
-import { TOUCHDOWN_ZONE_M } from "@/sim/game/landing";
+import { TAIL_STRIKE, TOUCHDOWN_ZONE_M } from "@/sim/game/landing";
 import type { ReplayTrack } from "@/sim/game/replay";
 import type { Verdict } from "@/sim/game/score";
 import { FT_TO_M } from "@/sim/units";
@@ -149,10 +149,10 @@ export const SIDE = { left: PAD_X + 6, right: EDGE } as const;
 // ---- The touchdown's light ----
 
 // The one colour in the picture: the app's own light on a Butter, a
-// caution's yellow while something was lost, red for a hard landing or a
-// crash (the verdicts' colours).
+// caution's yellow while something was lost, red for a hard landing, a tail
+// strike or a crash (the verdicts' colours).
 export type Glow = "light" | "fair" | "poor";
-export const glowOf = (kind: CelebrationKind): Glow => (kind === "butter" ? "light" : kind === "hard" || kind === "crash" ? "poor" : "fair");
+export const glowOf = (kind: CelebrationKind): Glow => (kind === "butter" ? "light" : kind === "hard" || kind === "tail" || kind === "crash" ? "poor" : "fair");
 
 // ---- What cost points ----
 
@@ -167,7 +167,7 @@ const SHORT: Record<string, ((td: Touchdown) => string) | undefined> = {
   },
 };
 
-// The figures that cost a point, the costliest first, in whole points that
+// The figures that cost a point, a tail strike and then the costliest first, in whole points that
 // add up to what the score is short of 100; none after a crash, which
 // scores 0 whatever they say.
 export function costsOf(report: LandingReport, td: Touchdown): Cost[] {
@@ -184,7 +184,7 @@ export function costsOf(report: LandingReport, td: Touchdown): Cost[] {
   return items
     .map((i, k) => ({ label: i.label.replace(/ \(.*\)$/, ""), value: SHORT[i.label]?.(td) ?? i.value, lost: whole[k], verdict: i.verdict }))
     .filter((c) => c.lost > 0)
-    .sort((a, b) => b.lost - a.lost);
+    .sort((a, b) => Number(b.label === TAIL_STRIKE) - Number(a.label === TAIL_STRIKE) || b.lost - a.lost);
 }
 
 // The picture in words, for VoiceOver.

@@ -17,6 +17,8 @@
 //   bounced  the card hops in, twice
 //   hard     a hard landing (the touchdown's word): the card jolts, the
 //            screen's edges flash amber, the warning haptic
+//   tail     a tail strike, however soft (28 Dec 2026, the user): the card
+//            jolts, the edges flash red, the error haptic
 //   crash    the card shakes, the edges flash red twice, the error haptic
 //
 // The cabin's sound goes by the load alone (15 Dec 2026, the user:
@@ -30,7 +32,7 @@ import { crowdOf } from "../feel";
 // A hard landing, as the touchdown's word has it: past Firm's load factor.
 const HARD_G = FEEL.words.find((w) => w.word === "Firm")!.maxG;
 
-export type CelebrationKind = "butter" | "smooth" | "firm" | "rough" | "bounced" | "hard" | "crash";
+export type CelebrationKind = "butter" | "smooth" | "firm" | "rough" | "bounced" | "hard" | "tail" | "crash";
 
 export type Celebration = {
   kind: CelebrationKind;
@@ -48,6 +50,7 @@ export type Landed = {
   g: number;
   bounced: boolean;
   crashed: boolean;
+  tailStrike?: boolean;
   // A new best, a level opened or a new rank: more on a good landing,
   // nothing more on a poor one.
   celebrate: boolean;
@@ -55,6 +58,7 @@ export type Landed = {
 
 export function celebrationKind(l: Landed): CelebrationKind {
   if (l.crashed) return "crash";
+  if (l.tailStrike) return "tail";
   if (l.g > HARD_G) return "hard"; // bounced or not
   if (l.bounced) return "bounced";
   if (l.grade === "Butter") return "butter";
@@ -98,6 +102,8 @@ function look(l: Landed): Omit<Celebration, "crowd"> {
       return { ...NONE, kind, motion: "hop" };
     case "hard":
       return { ...NONE, kind, motion: "jolt", flash: "caution", haptic: "warning" };
+    case "tail":
+      return { ...NONE, kind, motion: "jolt", flash: "warning", haptic: "error" };
     case "crash":
       return { ...NONE, kind, motion: "shake", flash: "warning", haptic: "error" };
   }

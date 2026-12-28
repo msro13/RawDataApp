@@ -721,6 +721,13 @@ export function debriefOf(f: ApproachFacts): Debrief {
         title: `The minimum · ${minimum}`,
         rows: [{ label: `In cloud at ${minimum}`, value: "a go-around was due", tone: "poor" }],
       });
+    }
+    if (f.landing?.tailStrike) {
+      // Damage before how the approach was flown, which its sections say.
+      headline = "Tail strike";
+      tone = "poor";
+      line = "The tail hit the runway: the aircraft needs an inspection";
+    } else if (belowMinima) {
       headline = "Landed under the minimum";
       tone = "poor";
       line = `No visual reference at ${minimum}: a go-around was due`;

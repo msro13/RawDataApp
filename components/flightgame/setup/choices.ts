@@ -7,7 +7,8 @@
 // read into it.
 import {
   DEFAULT_SENSITIVITY,
-  parseSensitivity,
+  savedSensitivity,
+  SENSITIVITY_MARK,
   type StickSensitivity,
 } from "@/components/flightgame/controls/sensitivity";
 import type { GameStart } from "@/sim/headless/scenarios";
@@ -95,7 +96,7 @@ export function parseChoices(text: string | null): SetupChoices | null {
       wind: wind && wind.speedKt > 0 ? clampWind({ fromDeg: wind.fromDeg, speedKt: wind.speedKt, gustKt: wind.gustKt }) : DEFAULT_CHOICES.wind,
       turbulence: TURBULENCE.find((t) => t.value === o.turbulence)?.value ?? DEFAULT_CHOICES.turbulence,
       ceilingFt,
-      sens: parseSensitivity(o.sens),
+      sens: savedSensitivity(o.sens, o.sensMark),
       surprise: o.surprise === true,
     };
   } catch {
@@ -115,6 +116,7 @@ export function serializeChoices(c: SetupChoices): string {
     turbulence: c.turbulence,
     ceilingFt: c.ceilingFt,
     sens: c.sens,
+    sensMark: SENSITIVITY_MARK,
     surprise: c.surprise,
   });
 }
