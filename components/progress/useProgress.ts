@@ -21,14 +21,14 @@ export function progressSources(): ProgressSources {
   };
 }
 
-export function useProgress(): Progress {
+export function useProgress(now?: Date): Progress {
   const landings = landingHistoryStore.use();
   const drills = failureHistoryStore.use();
   const runs = runsStore.use();
   const interviews = interviewStore.use();
   return useMemo(
-    () => progressOf({ landings: landings ?? [], drills: drills ?? [], runs: runs ?? [], interviews: interviews ?? [] }),
-    [landings, drills, runs, interviews]
+    () => progressOf({ landings: landings ?? [], drills: drills ?? [], runs: runs ?? [], interviews: interviews ?? [] }, now),
+    [landings, drills, runs, interviews, now]
   );
 }
 

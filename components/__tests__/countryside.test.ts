@@ -50,7 +50,7 @@ const toSegment = ([a, r]: P, [a0, r0]: P, [a1, r1]: P) => {
 describe("the countryside under short final", () => {
   it("is what the Unity windshield builds (rerun scripts/scenery/countryside.ts)", () => {
     const file = readFileSync(join(__dirname, "../../unity/Windshield/Assets/Scripts/CountrysideData.cs"), "utf8");
-    assert.ok(file === countrysideCs(land), "CountrysideData.cs is out of date: npx tsx scripts/scenery/countryside.ts");
+    assert.ok(file.replace(/\r\n/g, "\n") === countrysideCs(land), "CountrysideData.cs is out of date: npx tsx scripts/scenery/countryside.ts");
   });
 
   it("keeps the lake right of runway 35, clear of the service road, radar and towns", () => {

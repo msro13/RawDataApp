@@ -7,7 +7,7 @@ import { useLook } from "@/components/ui/scheme";
 import { PillButton } from "@/components/ui/Ink";
 
 import { countInvite } from "./countInvite";
-import { INSTALL_URL, installOffered } from "./install";
+import { INSTALL, installOffered } from "./install";
 
 export default function GetApp() {
   const { HOME } = useLook();
@@ -20,10 +20,10 @@ export default function GetApp() {
         accessibilityLabel="Get Runway 35 for iPhone and iPad"
         onPress={() => {
           countInvite("get");
-          void Linking.openURL(INSTALL_URL);
+          void Linking.openURL(INSTALL.url);
         }}
       />
-      <Text style={{ color: HOME.text2, fontSize: 13, textAlign: "center" }}>Free on iPhone and iPad, through Apple’s TestFlight</Text>
+      <Text style={{ color: HOME.text2, fontSize: 13, textAlign: "center" }}>{INSTALL.detail}</Text>
     </View>
   );
 }

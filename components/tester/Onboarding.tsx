@@ -16,14 +16,16 @@ import { DEFAULT_USERNAME, newProfile, type TesterProfile } from "./profile";
 
 const PICTURE = require("@/assets/images/home-night.jpg");
 
-export default function Onboarding({ onDone }: { onDone: (p: TesterProfile, fly: boolean) => void }) {
+type Destination = "first" | "/train" | "/home";
+
+export default function Onboarding({ onDone }: { onDone: (p: TesterProfile, destination: Destination) => void }) {
   const insets = useSafeAreaInsets();
   const account = useAccount();
   const { height, width } = useWindowDimensions();
 
-  const finish = (fly: boolean) => {
-    if (fly && account.available && !account.signedIn) setSignInOffer((landingHistoryStore.get() ?? []).length);
-    onDone(newProfile({ username: DEFAULT_USERNAME, aircraft: null, role: null }), fly);
+  const finish = (destination: Destination) => {
+    if (destination === "first" && account.available && !account.signedIn) setSignInOffer((landingHistoryStore.get() ?? []).length);
+    onDone(newProfile({ username: DEFAULT_USERNAME, aircraft: null, role: null }), destination);
   };
 
   const compact = height < 540;
@@ -37,15 +39,16 @@ export default function Onboarding({ onDone }: { onDone: (p: TesterProfile, fly:
       )}
       <View style={[styles.top, { marginTop: insets.top + SPACING.sm }]}>
         <Text style={styles.brand}>RUNWAY 35</Text>
-        <TextLink title="Skip" accessibilityLabel="Skip, straight to Home" tint="#C2C2C8" text="callout" onPress={() => finish(false)} style={styles.skip} />
+        <TextLink title="Skip" accessibilityLabel="Skip, straight to Home" tint={HOME.text2} text="callout" onPress={() => finish("/home")} style={styles.skip} />
       </View>
-      <View style={{ flexGrow: 1, minHeight: compact ? 16 : height * 0.38 }} />
+      <View style={{ flexGrow: 1, minHeight: compact ? 16 : height * 0.32 }} />
       <Animated.View entering={FadeIn.duration(400)} style={[styles.body, { paddingBottom: Math.max(insets.bottom, 28) }]}>
         <Text accessibilityRole="header" style={[styles.title, { fontSize: width < 380 ? 34 : 40 }]}>Your first landing</Text>
         <Text style={styles.lead}>
           You’re lined up at {LANDING_START_RA_FT} feet. Keep the runway centred and follow the cues to touch down.
         </Text>
-        <PillButton title="Start landing" onPress={() => finish(true)} style={{ marginTop: compact ? 24 : 44 }} />
+        <PillButton title="Start landing" onPress={() => finish("first")} style={{ marginTop: compact ? 16 : 28 }} />
+        <TextLink title="Practise systems and procedures" text="callout" tint={HOME.sky} onPress={() => finish("/train")} style={styles.train} />
       </Animated.View>
     </ScrollView>
   );
@@ -67,6 +70,7 @@ const styles = StyleSheet.create({
   brand: { color: HOME.text, fontSize: 14, fontWeight: "700", letterSpacing: 2.4 },
   skip: { minWidth: 44, minHeight: 44, justifyContent: "flex-end" },
   body: { width: "100%", maxWidth: 520 },
+  train: { minHeight: 44, marginTop: 6, alignSelf: "center" },
   title: { color: HOME.text, fontWeight: "700", letterSpacing: -1.3 },
   lead: { marginTop: 14, color: "#BCBCC4", fontSize: 18, lineHeight: 26 },
 });

@@ -44,10 +44,12 @@ export default function FlipCard({
 
   return (
     <View style={styles.fill}>
-      <Animated.View style={[styles.face, frontStyle]} pointerEvents={flipped ? "none" : "auto"}>
+      <Animated.View style={[styles.face, frontStyle]} pointerEvents={flipped ? "none" : "auto"}
+        aria-hidden={flipped} importantForAccessibility={flipped ? "no-hide-descendants" : "auto"}>
         {front}
       </Animated.View>
-      <Animated.View style={[styles.face, backStyle]} pointerEvents={flipped ? "auto" : "none"}>
+      <Animated.View style={[styles.face, backStyle]} pointerEvents={flipped ? "auto" : "none"}
+        aria-hidden={!flipped} importantForAccessibility={flipped ? "auto" : "no-hide-descendants"}>
         {back}
       </Animated.View>
     </View>

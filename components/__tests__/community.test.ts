@@ -4,7 +4,7 @@ import { decodeInvite, encodeInvite, gameFor, invitation, inviteUrl, outcome, re
 import { parseStartParams, startParams, DEFAULT_CHOICES } from "../flightgame/setup/choices";
 import { filmTime } from "../flightgame/replay/clip";
 import { landingFigures, parseHistory, serializeHistory, type LandingEntry } from "../flightgame/landing/history";
-import { trends } from "../progress/trends";
+import { markLabel, trends } from "../progress/trends";
 import { weekOf, weeklyEvent, eventPoints, eventValue } from "../../sim/game/events";
 import { windInit } from "../../sim/world/wind";
 import { dailyGame } from "../flightgame/landing/games";
@@ -86,6 +86,21 @@ describe("community practice", () => {
     assert.equal(stats.focus?.count, 5);
     assert.equal(trends([{ ...h[0], td: undefined }])?.marks.length, 0);
     assert.equal(trends([h[12]]), null);
+  });
+  it("recommends the most costly repeated issue using the report’s rounded deductions", () => {
+    const h: LandingEntry[] = Array.from({ length: 5 }, (_, i) => ({
+      id: String(i), at: now.toISOString(), kind: "challenge", title: "", detail: "",
+      report: { grade: "Smooth", score: i < 3 ? 93 : 79, crashed: false, items: [
+        { label: "Load factor", value: "", lost: 1.05, verdict: "good" },
+        { label: "Centreline", value: "", lost: i < 3 ? 5.85 : 0, verdict: "fair" },
+        { label: "Touchdown", value: "", lost: i < 3 ? 0 : 20, verdict: "poor" },
+      ] },
+    }));
+    assert.deepEqual(trends(h)?.focus, { issue: "Centreline", count: 3, total: 5, points: 18, lateral: true });
+    assert.equal(trends(h.slice(0, 2))?.focus, null);
+    assert.equal(trends(h.map(e => ({ ...e, report: { ...e.report, crashed: true } })))?.focus, null);
+    assert.equal(markLabel({ x: -3.14, y: 382 }), "382 m past the threshold, 3.14 m left of centre");
+    assert.equal(markLabel({ x: 0, y: -3 }), "3 m short, on the centreline");
   });
   it("plays the two seconds around touchdown at 40 percent speed", () => {
     assert.equal(filmTime(-4, 3), -1);

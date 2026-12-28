@@ -11,7 +11,7 @@ import { drawsTabPill, TAB_BAR_ROOM, tabPillRoom } from "../tabs/pill";
 import { BLOOMS, bloomSize, energyOf, LIGHTS, placeBloom, placeLight, STRETCH, travelOf, wrap } from "../home/bloomField";
 import { DETENTS, detentTops, OPENS, rubberBand, snapIndex, wheelStep } from "../home/detents";
 import { glideslopeFt, INTERCEPT_NM, PAD, profileFt, profileView, RANGE_NM } from "../home/profileView";
-import { CHALLENGE_BRIEFING, FIRST_LANDING, homeCurrency, resetText, todayStatus } from "../home/today";
+import { CHALLENGE_BRIEFING, FIRST_LANDING, homeCurrency, nextHomeRefresh, resetText, todayStatus } from "../home/today";
 import { gameStartPlan } from "../../sim/headless/scenarios";
 
 const W = 353;
@@ -321,6 +321,13 @@ describe("Home's Today row and progress line (today.ts)", () => {
     assert.equal(resetText(6.5 * 3_600_000), "6 h");
     assert.equal(resetText(40 * 60_000 + 5_000), "40 min");
     assert.equal(resetText(20_000), "under a minute");
+  });
+
+  it("refreshes the countdown and changes days on both sides of UTC midnight", () => {
+    assert.equal(nextHomeRefresh(new Date("2026-12-26T23:59:58.000Z")), 2000);
+    assert.equal(nextHomeRefresh(new Date("2026-12-27T00:00:00.000Z")), 100);
+    assert.equal(nextHomeRefresh(new Date("2026-12-27T23:46:50.000Z")), 10100);
+    assert.equal(nextHomeRefresh(new Date(2026, 11, 26, 23, 59, 59)), 1000);
   });
 
   it("puts the place on today's board first, then the day's best, then not flown", () => {

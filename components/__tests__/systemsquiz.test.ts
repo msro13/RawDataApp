@@ -8,6 +8,9 @@ import { describe, it } from "node:test";
 
 import { A320_SYSTEMS_QUESTIONS, SYSTEMS_LETTERS } from "../../data/a320Systems";
 import {
+  afterReview,
+  quizRound,
+  reviewQuestions,
   drawQuestions,
   MAX_RESULTS,
   parseResults,
@@ -86,7 +89,46 @@ describe("results", () => {
     assert.equal(r.total, 4);
     assert.equal(r.durationS, 60);
     assert.deepEqual(r.missed, [2, 4]);
+    assert.deepEqual(r.cleared, [1, 3]);
     assert.equal(scorePct(r), 50);
+  });
+
+  it("reviews outstanding misses once each, including older results and excluding retired questions", () => {
+    const bank = A320_SYSTEMS_QUESTIONS;
+    const ids = (rs: SystemsResult[]) => reviewQuestions(rs, bank).map(q => q.id);
+    const legacy = { ...resultOf(answers, 0), missed: [99999, 1, 2, 5], cleared: undefined };
+    const rs = parseResults(serializeResults([legacy, resultOf(answers, 0)]))!;
+    assert.deepEqual(ids(rs), [4, 2, 5]);
+    const retry = afterReview(rs, [
+      { questionId: 2, chosen: "A", right: true },
+      { questionId: 4, chosen: "D", right: false },
+    ]);
+    assert.deepEqual(ids(parseResults(serializeResults(retry))!), [4, 5]);
+    assert.deepEqual(summarizeResults(retry), summarizeResults(rs));
+    assert.deepEqual(weakestSystems(retry, bank), weakestSystems(rs, bank));
+    assert.deepEqual(ids(rs), [4, 2, 5]);
+    assert.deepEqual(ids([...retry, resultOf(answers, 0)]), [4, 2, 5]);
+    assert.deepEqual(ids(afterReview([], answers)), []);
+  });
+
+  it("runs two ten-question reviews to completion without awarding extra scores", () => {
+    const bank = A320_SYSTEMS_QUESTIONS;
+    const results = [0, 10].map(start => resultOf(bank.slice(start, start + 10).map(q => ({
+      questionId: q.id, chosen: q.answer === "A" ? "B" as const : "A" as const, right: false,
+    })), 0));
+    const before = summarizeResults(results);
+    let history = results;
+    for (const remaining of [10, 0]) {
+      const { practice, questions } = quizRound(true, history, bank);
+      assert.equal(practice, true);
+      assert.equal(questions.length, 10);
+      history = afterReview(history, questions.map(q => ({ questionId: q.id, chosen: q.answer, right: true })));
+      history = parseResults(serializeResults(history))!;
+      assert.equal(reviewQuestions(history, bank).length, remaining);
+      assert.deepEqual(summarizeResults(history), before);
+    }
+    assert.deepEqual(quizRound(true, history, bank), { practice: true, questions: [] });
+    assert.equal(quizRound(false, history, bank).questions.length, SYSTEMS_QUIZ_LENGTH);
   });
 
   it("survives a round trip through the device's text, and refuses junk", () => {

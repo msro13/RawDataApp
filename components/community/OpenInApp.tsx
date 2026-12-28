@@ -8,7 +8,7 @@ import { PillButton } from "@/components/ui/Ink";
 import { useHydrated } from "@/components/ui/useHydrated";
 
 import { appLink, appLinkOffered } from "./appLinks";
-import { INSTALL_URL } from "./install";
+import { INSTALL } from "./install";
 
 export default function OpenInApp() {
   const { HOME } = useLook();
@@ -21,8 +21,8 @@ export default function OpenInApp() {
       <PillButton small dark title="Open in Runway 35" onPress={() => void Linking.openURL(link)} />
       <Text style={{ color: HOME.text2, fontSize: 13, textAlign: "center" }}>
         No app yet?{" "}
-        <Text accessibilityRole="link" style={{ color: HOME.text }} onPress={() => void Linking.openURL(INSTALL_URL)}>
-          Get it free
+        <Text accessibilityRole="link" style={{ color: HOME.text }} onPress={() => void Linking.openURL(INSTALL.url)}>
+          {INSTALL.link}
         </Text>
       </Text>
     </View>

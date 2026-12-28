@@ -52,7 +52,7 @@ function fluted(h: Hardware, r: number, deep: number, high: number, ink: number)
   h.loft(0, 0, [[0, ring(1)], [high - 1.2, ring(0.95)], [high, ring(0.84)]], ink);
 }
 
-function knob(h: Hardware, k: Knob, c: Cutout) {
+export function knob(h: Hardware, k: Knob, c: Cutout) {
   const r = knobRadius(k, c);
   h.at(c.x, -c.y, 0, "Z", pointer(k), () => {
     switch (k.look) {
@@ -125,7 +125,11 @@ function bezel(h: Hardware, { x, y, w, h: height }: Cutout, lip: number) {
   }
 }
 
-function fill(h: Hardware, f: Fitting, c: Cutout) {
+export function toggleArm(h: Hardware, r: number) {
+  h.spindle(0, 0, 0, [[0, r * 0.3], [r * 1.4, r * 0.3], [r * 2, r * 0.5], [r * 2.7, r * 0.52], [r * 2.9, r * 0.36]], SILVER, 12);
+}
+
+function fill(h: Hardware, f: Fitting, c: Cutout, moving = false, parked = false) {
   // The hardware's second axis runs down the panel.
   const x = c.x, y = -c.y;
   switch (f.kind) {
@@ -161,16 +165,16 @@ function fill(h: Hardware, f: Fitting, c: Cutout) {
       break;
     }
     case "knob":
-      knob(h, f, c);
+      if (!moving) knob(h, f, c);
       break;
     case "toggle": {
       const r = c.w > 8 ? 5 : 2.9;
+      if (parked) h.disc(x, y, -1, c.w / 2 + 0.4, 1.2, RIM, 0, 20);
       h.disc(x, y, 0, r, 1.6, SILVER, 0.4, 6);
       h.disc(x, y, 1.6, r * 0.72, 1, SHADE, 0.3, 12);
       // The lever leans up its panel: the first of its marks.
-      h.at(x, y, 2, "X", 0.42, () => {
-        h.spindle(0, 0, 0, [[0, r * 0.3], [r * 1.4, r * 0.3], [r * 2, r * 0.5], [r * 2.7, r * 0.52], [r * 2.9, r * 0.36]], SILVER, 12);
-      });
+      const down = parked && ["BEACON", "WING", "RWY TURN OFF", "LAND L", "LAND R", "NOSE", "ICE IND", "DOME"].includes(f.title);
+      if (!moving) h.at(x, y, 2, "X", down ? -0.42 : parked && f.title === "ANN LT" ? 0 : 0.42, () => toggleArm(h, r));
       break;
     }
     case "fire": {
@@ -265,7 +269,7 @@ function scale(k: Kit, f: Knob, c: Cutout) {
   });
 }
 
-function letter(k: Kit, f: Fitting, c: Cutout) {
+function letter(k: Kit, f: Fitting, c: Cutout, parked = false) {
   const over = c.y + c.h / 2;
   const lines = (title: string, y: number, size: number, max: number) =>
     title.split("\n").reverse().forEach((t, i) => k.text(t, c.x, y + i * size * 1.25, PRINT_MM, size, WHITE, "center", max));
@@ -278,7 +282,7 @@ function letter(k: Kit, f: Fitting, c: Cutout) {
       const z = 4.65, small = c.w < 18.5 || c.h < 16;
       const size = small ? 2.9 : 3.5;
       const half = (t: string, y: number) => {
-        const ink = LEGEND[OF_WORD[t] ?? (t === "ON" && f.blue ? "blue" : "white")];
+        const ink = parked ? "#424950" : LEGEND[OF_WORD[t] ?? (t === "ON" && f.blue ? "blue" : "white")];
         k.text(t, c.x, y, z, size, ink, "center", c.w - 5);
         if (BOXED.test(t)) k.box(c.x, y, Math.min(c.w - 3.6, t.length * size * 0.72 + 2.6), size * 1.4, 0.3, ink, z);
       };
@@ -371,7 +375,11 @@ function standing(f: Fitting, c: Cutout): [[number, number] | null, number] {
   }
 }
 
-export function a320Fittings(k: Kit) {
+// A stationary exercise can mount a selector or switch arm separately.
+// The live deck still merges every fitting into the same mesh.
+export type MovingParts = (panel: PanelName, index: number, f: Fitting, c: Cutout) => boolean;
+
+export function a320Fittings(k: Kit, moving?: MovingParts) {
   for (const name of Object.keys(FITTINGS) as PanelName[]) {
     const at = panelFrame(name);
     const { fittings, screws } = cutouts(name);
@@ -383,7 +391,7 @@ export function a320Fittings(k: Kit) {
     // Clear the baked face with the entire screw head, including its slot.
     const head = 0.7;
     k.solids(at, (h) => {
-      for (const [f, c] of all) fill(h, f, c);
+      all.forEach(([f, c], i) => fill(h, f, c, moving?.(name, i, f, c), !!moving));
       for (const c of screws) h.disc(c.x, -c.y, -0.5, c.w / 2 + 0.5, head + 0.5, SILVER, 0.25, 10);
     }, name);
     // Their slots, each as it was left.
@@ -392,7 +400,7 @@ export function a320Fittings(k: Kit) {
       k.rule(c.x - dx, c.y - dy, c.x + dx, c.y + dy, 0.6, "#20272d", head + 0.1);
     });
     for (const [f, c] of all) {
-      letter(k, f, c);
+      letter(k, f, c, !!moving);
       const [size, high] = standing(f, c);
       if (size) k.shadow(c.x, c.y, size[0], size[1], f.kind === "knob" || f.kind === "toggle" || f.kind === "digit" || f.kind === "push", high);
     }

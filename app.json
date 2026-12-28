@@ -74,15 +74,15 @@
       [
         "expo-speech-recognition",
         {
-          "microphonePermission": "Runway 35 listens only while you answer in the command interview, when you tap the microphone or in a live interview, to turn your spoken answer into text on this device. What you say is not recorded or sent anywhere.",
-          "speechRecognitionPermission": "Runway 35 turns your spoken interview answers into text with speech recognition on this device. Your voice is not recorded or sent anywhere; only the text of your answer is shared, as a typed answer is."
+          "microphonePermission": "Runway 35 uses the microphone for spoken command interview answers. Audio stays on this device. The answer text goes to Anthropic for feedback when you send it, or automatically in a live interview.",
+          "speechRecognitionPermission": "Speech recognition turns your command interview answers into text on this device. Only the text goes to Anthropic for feedback, automatically in a live interview."
         }
       ],
       [
         "react-native-audio-api",
         {
           "iosBackgroundMode": false,
-          "iosMicrophonePermission": "Runway 35 listens only while you answer in the command interview, when you tap the microphone or in a live interview, to turn your spoken answer into text on this device. What you say is not recorded or sent anywhere.",
+          "iosMicrophonePermission": "Runway 35 uses the microphone for spoken command interview answers. Audio stays on this device. The answer text goes to Anthropic for feedback when you send it, or automatically in a live interview.",
           "androidForegroundService": false,
           "androidPermissions": [],
           "disableFFmpeg": true

@@ -4,6 +4,17 @@
 // stands today, and the time to the next day's. Pure: tested in
 // components/__tests__/home.test.ts.
 import { formatG, ordinal } from "@/components/ranking/ranking";
+import { msToNextDay } from "@/sim/game/daily";
+
+// The countdown rounds down. Wake just past its next boundary, or sooner
+// for a new UTC challenge or a new local day in the pilot's streak.
+export function nextHomeRefresh(now: Date) {
+  const left = msToNextDay(now);
+  const midnight = new Date(now);
+  midnight.setHours(24, 0, 0, 0);
+  const unit = left > 3_600_000 ? 3_600_000 : 60_000;
+  return Math.min(left, left % unit + 100, midnight.getTime() - now.getTime());
+}
 
 // The Challenge's briefing, the user's own words (26 Dec 2026, in the place
 // of "Perfect Touchdowns" and "Short final · 340 ft · Calm and clear"): the
@@ -31,7 +42,7 @@ export function todayStatus(a: { place: { position: number; total: number } | nu
 }
 
 // The landing game's draw on a new pilot's Home, in place of empty figures.
-export const FIRST_LANDING = "Your first landing takes 35 seconds.";
+export const FIRST_LANDING = "About 35 seconds. Aim for the centreline.";
 
 // The run of days on Home's progress line: "5 days", "5 days · fly
 // today" while today is still to fly, "Fly today" with no run.

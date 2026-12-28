@@ -63,9 +63,9 @@ export default function MemoryItemsScreen() {
   const best = bestByFailure(failureHistoryStore.use() ?? []);
   return (
     <View style={styles.fill}>
-      <Sheet title="Memory items" modal onClose={() => router.back()}>
+      <Sheet title="A320 memory items" modal onClose={() => router.canGoBack() ? router.back() : router.replace("/train")}>
         <Text style={styles.intro}>
-          See each memory item worked in the 3D cockpit, control by control in the QRH&apos;s order. Then, if you like, fly it.
+          See each memory item worked in the 3D cockpit, control by control in the QRH&apos;s order, or recall the actions on a card. Then, if you like, fly it and review your timing. These practice items use A320ceo material from 2013–14; check your operator’s current procedures.
         </Text>
         <SectionLabel>Step by step in the 3D cockpit</SectionLabel>
         <Card>
