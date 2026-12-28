@@ -1,7 +1,7 @@
 import type { OutsidePose } from "../outside/scene";
 import type { FcuView } from "../fcu/display";
 import type { NdData } from "../nd/GameNavDisplay";
-import type { PanelData } from "../Ecam";
+import type { PanelData } from "../ecamData";
 
 export type EngineReading = { n1: number; egtC: number; n2: number; ff: number };
 
@@ -34,6 +34,7 @@ export type Readings = {
   speedbrake: number;
   gearDown: boolean;
   gearLever?: number; // on its way, 0 up … 1 down; else as gearDown has it
+  brakePsi?: number; // the alternate brakes', on the A320's triple indicator (the memory items' flows)
   lateral: string;
   vertical: string;
 };

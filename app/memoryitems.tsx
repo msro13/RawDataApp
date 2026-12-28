@@ -46,7 +46,12 @@ const ROWS: readonly DrillRow[] = [
   },
 ];
 
-// Memory items, a modal sheet from Home's tile (decided 18 Nov 2026, the
+// Memory items, a modal sheet from Home's tile. First every memory item's
+// actions, one after the other in the 3D cockpit (28 Dec 2026, the user: "I
+// want to show the flow of the required actions during each memory in the 3d
+// cockpit. As an option, the user can practice the memory item flying the
+// plane": components/memoryflow, which offers the drill), then the drills
+// (decided 18 Nov 2026, the
 // user: the failures where the memory items must be used, flown in the
 // game; the TCAS drill added 20 Nov 2026, LOSS OF BRAKING, the EGPWS, the GPWS cautions, STALL RECOVERY and UNRELIABLE SPEED 8 Dec 2026): the drills, each with what happens, its FCOM and QRH pages and the
 // best score so far. One tapped starts it; the debrief at its end is kept
@@ -60,18 +65,34 @@ export default function MemoryItemsScreen() {
     <View style={styles.fill}>
       <Sheet title="Memory items" modal onClose={() => router.back()}>
         <Text style={styles.intro}>
-          The failure comes on the approach, in its descent or on the landing roll: act from memory with the cockpit&apos;s controls, in the
-          QRH&apos;s order, and tap the callout. The debrief times each item against the QRH.
+          See each memory item worked in the 3D cockpit, control by control in the QRH&apos;s order. Then, if you like, fly it.
         </Text>
+        <SectionLabel>Step by step in the 3D cockpit</SectionLabel>
+        <Card>
+          {MEMORY_CARDS.map((c, i) => (
+            <Row
+              key={c.id}
+              first={i === 0}
+              icon={TONE[c.tone].icon}
+              title={c.title}
+              detail={`${stepCount(c)} items · ${c.phase}`}
+              onPress={() => router.push({ pathname: "/memoryflow", params: { card: c.id } })}
+            />
+          ))}
+        </Card>
         {/* Review first, or after a drill (8 Dec 2026, the user): every
             memory item as a flashcard, the items in their order. */}
         <ActionCard
           icon="style"
           title="Flashcards"
-          detail={`Every memory item, step by step · ${MEMORY_CARDS.length} cards`}
+          detail={`Every memory item, to learn or to test yourself · ${MEMORY_CARDS.length} cards`}
           onPress={() => router.push("/flashcards")}
         />
-        <SectionLabel>Approach and landing</SectionLabel>
+        <SectionLabel>Fly it</SectionLabel>
+        <Text style={styles.note}>
+          The failure comes on the approach, in its descent or on the landing roll: act from memory with the cockpit&apos;s controls, in the
+          QRH&apos;s order, and tap the callout. The debrief times each item against the QRH.
+        </Text>
         <Card>
           {ROWS.map((row, i) => {
             const scores = row.ids.map((id) => best[id]).filter((b): b is number => b !== undefined);
@@ -95,19 +116,6 @@ export default function MemoryItemsScreen() {
         <Text style={styles.note}>
           Unannounced: turn on Surprise failure in Setup, and one of these (the EGPWS&apos;s terrain and the GPWS cautions excepted) may come on any approach, or none.
         </Text>
-        <SectionLabel>Review a procedure</SectionLabel>
-        <Card>
-          {MEMORY_CARDS.map((c, i) => (
-            <Row
-              key={c.id}
-              first={i === 0}
-              icon={TONE[c.tone].icon}
-              title={c.title}
-              detail={`${stepCount(c)} items · ${c.phase}`}
-              onPress={() => router.push({ pathname: "/flashcards", params: { card: c.id } })}
-            />
-          ))}
-        </Card>
       </Sheet>
     </View>
   );
