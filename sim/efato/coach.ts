@@ -3,8 +3,10 @@
 // the path, then the ECAM). The same rules tell the screen when the flight
 // may be hurried along: nothing to do but wait. Pure.
 import { DETENT } from "../aircraft/engines";
+import { clearanceError } from "./fcu";
 import { P } from "./flight";
-import { airborne, apOn, BETA_CENTRED_DEG, countdownS, failedNo, questionOf, trimOff, yawing, type EfatoWorld, type Tap } from "./game";
+import { apOn, BETA_CENTRED_DEG, countdownS, failedNo, questionOf, yawing, type EfatoWorld, type Tap } from "./game";
+import { aloft, pedalLoad, runwayCue, stable, trimmed, TRIM_FREE } from "./handling";
 import { TAKEOFF, TECHNIQUE, type Side } from "./technique";
 
 // Where to act: an order or an answer, or a control.
@@ -15,15 +17,14 @@ export type Cue = {
   why: string;
   target: CueTarget | null;
   side?: Side; // which way, for the rudder and its trim
-  // Seconds count (the runway, the rotation): the coached flight slows down
-  // while it is read.
-  urgent?: boolean;
   wait?: boolean; // nothing to do
 };
 
 // Right for a rudder order of this sign.
 const toward = (v: number) => (v > 0 ? "Right" : "Left");
 const sideOf = (v: number): Side => (v > 0 ? "R" : "L");
+// From the lift-off to the flight director's attitude, s.
+const ROTATED_S = 2.5;
 const ft = (v: number) => `${v.toLocaleString("en-US")} ft`;
 
 export function cueOf(w: EfatoWorld): Cue {
@@ -33,31 +34,40 @@ export function cueOf(w: EfatoWorld): Cue {
   const fire = w.plan.kind === "FIRE";
   const wait = (id: string, text: string, why: string): Cue => ({ id, text, why, target: null, wait: true });
 
+  // The attitude to rotate to. Until it is there the pull goes on, also in
+  // the first moments off the ground: let go early, the aircraft sinks back.
+  const aim = m.fail && !fire ? tech.pitchDeg : 15;
+  const sinceLiftoffS = f.t - (m.liftoff?.t ?? f.t);
+  if (m.liftoff && sinceLiftoffS <= ROTATED_S && r.pitchDeg < aim - 1.5) {
+    return {
+      id: "rotate",
+      text: `Keep pulling, to ${aim}°`,
+      why: yawing(w) ? "Not at the attitude yet. Wings level, and the same rudder." : "Not at the attitude yet. Wings level.",
+      target: "STICK",
+    };
+  }
+
   // --- On the runway ---
-  if (!airborne(w)) {
-    if (r.casKt >= TAKEOFF.vrKt - 1 && !m.liftoff) {
+  if (!aloft(w)) {
+    if (r.casKt >= TAKEOFF.vrKt && !m.liftoff) {
       return m.fail && !fire
         ? {
             id: "rotate",
             text: `Stick back, to ${tech.pitchDeg}°`,
-            why: `One steady pull, ${tech.pull}. Keep the rudder in.`,
+            why: `Smooth pull, wings level. ${runwayCue(w).text}.`,
             target: "STICK",
-            urgent: true,
           }
-        : { id: "rotate", text: "Stick back, to 15°", why: "Both engines still pull: a normal rotation, 3° a second.", target: "STICK", urgent: true };
+        : { id: "rotate", text: "Stick back, to 15°", why: "Both engines still pull: a normal rotation, 3° a second.", target: "STICK" };
     }
-    if (m.fail && yawing(w)) {
-      const short = f.need - f.rudder;
-      return Math.abs(short) > 0.18
-        ? {
-            id: "ground",
-            text: `${toward(f.need)} rudder, now`,
-            why: `Engine ${no} has failed. Past V1 the take-off goes on: hold the centreline.`,
-            target: "RUDDER",
-            side: sideOf(f.need),
-            urgent: true,
-          }
-        : wait("hold", "Hold it there", "On the centreline until the PM calls rotate.");
+    if (m.fail && !fire) {
+      const cue = runwayCue(w);
+      return {
+        id: "ground",
+        text: cue.text,
+        why: "Hold the centreline with pedals. Keep the wings level at rotation.",
+        target: "RUDDER",
+        side: cue.side,
+      };
     }
     if (m.fail && fire) return wait("fire", "Keep going", "A fire past V1 is dealt with in the air. The engine still pulls.");
     return wait("roll", "Keep straight", "Take-off thrust is set. The failure comes at V1 or later.");
@@ -73,31 +83,36 @@ export function cueOf(w: EfatoWorld): Cue {
       text: `${which} up to FLX/MCT`,
       why: "Take-off thrust stays set until green dot.",
       target: "LEVER",
-      urgent: true,
     };
+  }
+  if (f.af.af.athr === "OFF" && m.mayday) {
+    return { id: "athr", text: "Re-arm A/THR", why: "The levers went to idle. Confirm A/THR on the FMA.", target: "ATHR" };
   }
   const ap = apOn(w);
   const fd = f.af.fd;
-  const up = f.t - (m.liftoff?.t ?? f.t);
-  if (!ap && fd && up > 1.5 && Math.abs(fd.pitchDeg - r.pitchDeg) > 4) {
+  if (!ap && fd && sinceLiftoffS > ROTATED_S && Math.abs(fd.pitchDeg - r.pitchDeg) > 4) {
     const low = fd.pitchDeg > r.pitchDeg;
     return {
       id: "fd",
       text: low ? "Pitch up to the green bar" : "Pitch down to the green bar",
       why: "SRS gives the attitude that holds V2, or the speed the engine failed at.",
       target: "STICK",
-      urgent: true,
     };
   }
-  if (!ap && Math.abs(r.bankDeg) > 12) {
-    return { id: "level", text: "Wings level", why: "Bank holds the heading, 15° at most at this speed.", target: "STICK", urgent: true };
+  if (!ap && Math.abs(r.bankDeg) > tech.bankCallDeg) {
+    return { id: "level", text: "Wings level", why: "Bank holds the heading, 15° at most at this speed.", target: "STICK" };
   }
   const slipping = !ap && yawing(w) && Math.abs(r.slipDeg) > BETA_CENTRED_DEG;
-  if (slipping && up > 1) {
+  if (slipping && sinceLiftoffS > 1) {
     return {
       id: "beta",
       text: `${toward(r.slipDeg)} rudder: centre the blue index`,
-      why: "The β target is the least drag. Push toward it, no hurry, then keep it there.",
+      why:
+        w.handling.rollS > 0.6
+          ? "Use rudder for sideslip and small bank corrections for track."
+          : w.handling.released
+            ? "Pressure came off early. Re-centre β and hold while trimming."
+            : "Push toward β, then hold steady. Use bank for track.",
       target: "RUDDER",
       side: sideOf(r.slipDeg),
     };
@@ -107,19 +122,44 @@ export function cueOf(w: EfatoWorld): Cue {
   }
   if (!m.fail) return wait("climb", "Follow the flight director", "It is still to come. Runway track, V2 and a little more.");
   if (m.positiveT === null) return wait("lift", "Hold the attitude", "The PM calls the positive climb.");
-  if (!ap && yawing(w) && Math.abs(trimOff(w)) > 0.06) {
+  if (!ap && Math.abs(r.trackErrDeg) > 5) {
     return {
-      id: "trim",
-      text: `Hold rudder trim ${sideOf(trimOff(w))}`,
-      why: "Until its mark meets the pedals: then your feet carry nothing.",
-      target: "TRIM",
-      side: sideOf(trimOff(w)),
+      id: "track",
+      text: "Recover runway track",
+      why: `A small bank ${r.trackErrDeg > 0 ? "left" : "right"}. Keep β centred with rudder.`,
+      target: "STICK",
     };
   }
-  if (!ap && r.raFt >= TAKEOFF.apMinFt && up > 5.2 && !m.apLost && !(q || r.heightFt > TAKEOFF.ecamMinFt + 150)) {
-    return { id: "ap", text: "AP 1", why: "Trimmed and stable: the autopilot is strongly recommended.", target: "AP" };
+  const load = pedalLoad(w);
+  if (!ap && yawing(w) && Math.abs(load) > TRIM_FREE) {
+    return {
+      id: "trim",
+      text: `Hold rudder trim ${sideOf(load)}`,
+      why: "β is centred: trim until the marks meet. Hold the key, or slide up on the pedals and hold.",
+      target: "TRIM",
+      side: sideOf(load),
+    };
+  }
+  if (!ap && trimmed(w) && r.raFt < TAKEOFF.apMinFt) {
+    return wait("apMin", `AP 1 from ${TAKEOFF.apMinFt} ft`, "Nothing left on the pedals. Follow the flight director meanwhile.");
+  }
+  if (!ap && trimmed(w) && r.raFt >= TAKEOFF.apMinFt && sinceLiftoffS > 5.2 && stable(w) && !q && !w.levelled && !e.on) {
+    return {
+      id: "ap",
+      text: "AP 1",
+      why: `${yawing(w) ? "The marks meet: feet off, and β stays centred. " : "The path is stable. "}The autopilot is strongly recommended.`,
+      target: "AP",
+    };
   }
 
+  if (ap && !q && !e.on && !w.levelled && !w.handling.verified) {
+    return {
+      id: "verify",
+      text: clearanceError(w) ?? "Check and verify the clearance",
+      why: "Runway track, managed speed, 5,000 ft. Slide to turn, tap to push, drag down to pull.",
+      target: "VERIFY",
+    };
+  }
   // --- The ECAM ---
   if (q) {
     if (q.ask === "LEVER") {
@@ -136,10 +176,13 @@ export function cueOf(w: EfatoWorld): Cue {
       ? { id: `confirm-${e.step}`, text: "Confirm", why: `Engine ${no} failed, and the PM's hand is on it.`, target: "CONFIRM" }
       : { id: `wrong-${e.step}`, text: "Negative", why: `The hand is on the good engine. Engine ${no} failed.`, target: "NEGATIVE" };
   }
-  if (!m.ecam && m.alertT !== null && r.heightFt >= TAKEOFF.ecamMinFt) {
+  if (!e.secured && m.ecam && !e.on && stable(w)) {
+    return { id: "resume", text: "Continue ECAM", why: "The path is stable: take up the action where it stopped.", target: "CONTINUE_ECAM" };
+  }
+  if (!m.ecam && e.title && r.heightFt >= TAKEOFF.ecamMinFt && stable(w)) {
     return { id: "ecam", text: "ECAM actions", why: "Above 400 ft with the path stable, and not before.", target: "ECAM" };
   }
-  if (!m.mayday && (ap || r.heightFt > 600) && m.alertT !== null) {
+  if (!m.mayday && (ap || r.heightFt > 600) && e.title) {
     return { id: "mayday", text: "Tell ATC", why: "Flown, then steered, now said: Mayday, the failure, standby.", target: "MAYDAY" };
   }
   if (e.on && e.secured && !m.stop) {
@@ -148,15 +191,22 @@ export function cueOf(w: EfatoWorld): Cue {
 
   // --- The acceleration ---
   if (!w.levelled) {
-    if (r.heightFt >= TAKEOFF.eoAccFt - 20 && e.secured) {
+    if (r.heightFt >= TAKEOFF.eoAccFt && e.secured) {
       return { id: "accelerate", text: tech.levelOff.button, why: `${ft(TAKEOFF.eoAccFt)}: level off and let the speed build.`, target: "LEVEL_OFF" };
+    }
+    if (!m.ecam && r.heightFt >= TAKEOFF.ecamMinFt) {
+      return wait("path", "Settle the path first", "SRS, bank, runway track and β, and the title read, before the ECAM.");
     }
     if (!m.ecam) return wait("to400", "Climb to 400 ft", "Nothing but the gear and the path before it.");
     if (!e.secured) {
       const left = countdownS(w);
       return wait("secure", left === null ? "The ECAM is being worked" : `${Math.ceil(left)} s`, "The acceleration waits until the engine is secured.");
     }
-    return wait("to1500", `Climb to ${ft(TAKEOFF.eoAccFt)}`, "The engine-out acceleration altitude. Take-off thrust is good for 10 minutes.");
+    return wait(
+      "toAcceleration",
+      `Climb to ${ft(TAKEOFF.eoAccFt)}`,
+      "The engine-out acceleration altitude. Take-off thrust is good for 10 minutes."
+    );
   }
   if (w.flapsLever === 2) {
     return r.casKt >= r.fKt && !w.hands.length
@@ -171,14 +221,21 @@ export function cueOf(w: EfatoWorld): Cue {
 
   // --- The climb ---
   if (!w.climbing) {
-    return r.casKt >= r.greenDotKt - 3
+    const wrong = ap ? clearanceError(w) : null;
+    if (wrong) return { id: "verify", text: wrong, why: "The clearance first, then the open climb.", target: "VERIFY" };
+    return r.casKt >= r.greenDotKt - 1
       ? { id: "opclb", text: "Pull altitude: open climb", why: "Green dot, the best climb with one engine.", target: "OP_CLB" }
       : wait("toGD", "Accelerate to green dot", "The index is yellow again: the flaps are in.");
   }
   if (w.lvrMct) {
     return f.s.flexFrac > 0
       ? { id: "cl", text: "Lever back to CL", why: "LVR MCT flashes. From FLX, MCT comes by way of CL.", target: "LEVER" }
-      : { id: "mct", text: "Lever to MCT", why: "Maximum continuous thrust, for as long as you need it.", target: "LEVER" };
+      : {
+          id: "mct",
+          text: f.s.thrustCmd > P.leverMct ? "Lever back to MCT" : "Lever to MCT",
+          why: "Maximum continuous thrust, for as long as you need it.",
+          target: "LEVER",
+        };
   }
   if (!e.on && e.status === null) {
     return { id: "continue", text: "Continue ECAM", why: "Climbing at green dot: finish it, to the status page.", target: "CONTINUE_ECAM" };
@@ -194,7 +251,7 @@ export function cueOf(w: EfatoWorld): Cue {
 // itself is still the pilot's to see).
 export function canHurry(w: EfatoWorld): boolean {
   const { r, ecam: e } = w;
-  if (!apOn(w) || w.ended || w.doomed || w.master !== null || w.hands.length > 0 || w.soon.length > 0) return false;
+  if (!apOn(w) || !w.handling.verified || w.ended || w.doomed || w.master !== null || w.hands.length > 0 || w.soon.length > 0) return false;
   if (cueOf(w).wait !== true) return false;
   const left = countdownS(w);
   if (left !== null) return left > 5;

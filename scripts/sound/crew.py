@@ -38,17 +38,19 @@ TAKES = {
         "FIRE_OUT", "AGENT2", "AGENT2+", "SHUT_DOWN_1", "SHUT_DOWN_2", "FUEL", None,
     ],
     "c": [
-        "AFTER_TO", "NEGATIVE_1", "NEGATIVE_2", "FAILED_1", "FAILED_2", "CORRECTION", "BOTH_RUNNING", "NO_CLIMB",
-        "AP_MIN", "BELOW_ECAM", None, "NOT_SECURED", "TOO_LOW", "BELOW_F", "BELOW_S", "FLAPS_FIRST", "BELOW_GD",
+        None, "NEGATIVE_1", "NEGATIVE_2", "FAILED_1", "FAILED_2", "CORRECTION", "BOTH_RUNNING", "NO_CLIMB",
+        "AP_MIN", "BELOW_ECAM", None, "NOT_SECURED", None, "BELOW_F", "BELOW_S", "FLAPS_FIRST", "BELOW_GD",
         "AFTER_STATUS",
     ],
     "d": [None, "ECAM_EMPTY", "TCAS", None, None],
     # SPEED CHECKED, which it says twice, and a first go at the call.
     "e": [None, None, None, "ECAM_DONE", None],
+    # 28 Dec 2026: the failure called, and the checklist item by item.
+    "f": ["ENGINE_FAILURE", "CONSIDER_RELIGHT", "CHECK_GEAR", "CHECK_FLAPS", "DOWN_LINE"],
 }
 TEMPO = 1.1  # the takes are read a little slowly for a flight deck
 MAX_GAP_S = 0.14  # the longest pause kept inside a call
-LONGER_GAP_S = {"AFTER_TO": 0.26, "AGENT2": 0.26}  # item by item
+LONGER_GAP_S = {"AGENT2": 0.26}  # item by item
 LEAD_S = 0.02  # before the first sound
 TAIL_S = 0.12  # after the last: also what a decoder that keeps the MP3's start-up delay needs
 BETWEEN_S = 0.3

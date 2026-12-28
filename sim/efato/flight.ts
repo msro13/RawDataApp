@@ -58,7 +58,7 @@ export const NO_CUTS: Cuts = { lever: false, master: false, wrongMaster: false }
 const ASYM_AT_V2 = 0.55;
 const ASYM_MAX = 1.3;
 // On the runway: strong enough that a failure at V1 left alone leaves it.
-const ASYM_GROUND = 1.1;
+export const ASYM_GROUND = 1.1;
 // Hands off, normal law lets the aircraft bank about 5° toward the dead
 // engine and holds it there (A320 FCTM AO-020).
 const HANDS_OFF_BANK_DEG = 5;
@@ -94,6 +94,9 @@ export type FlightControls = {
   pedals: number | null;
   trim: -1 | 0 | 1;
   trimReset?: boolean;
+  // EFATO level-off height in ft AGL. The cleared altitude stays in the window.
+  levelFt?: number;
+  openClimb?: boolean;
   flapsLever: number;
   gearDown: boolean;
 };
@@ -261,7 +264,43 @@ export function flightStep(
   const ctx = dead ? CTX_OUT : CTX;
   for (const cmd of commands) af0 = applyCommand(P, af0, s0, cmd, ctx);
   const flown = gameProfile(plan.aircraft);
+  // Use the real ALT hold law at the captured height on the A350 (Efato
+  // p.6). During level-off the managed acceleration target replaces SRS.
+  // Keep the pilot's FCU windows intact, including a speed preselection.
+  const windows = af0.fcu;
+  if (c.levelFt !== undefined) {
+    const hold = plan.aircraft === "A350";
+    af0 = {
+      ...af0,
+      vertical: hold ? "ALT" : "V/S",
+      fcu: {
+        ...windows,
+        altitudeFt: hold ? c.levelFt + ELEV_M * M_TO_FT : windows.altitudeFt,
+        speedManaged: false,
+        speedKt: windows.speedManaged ? TAKEOFF.initialClimbKt : windows.speedKt,
+      },
+    };
+  }
   const af = autoflightStep(flown, af0, s0, { lever: c.lever, stickX: c.stickX, stickY: c.stickY }, ctx, dt);
+  if (c.levelFt !== undefined) {
+    af.af.fcu = windows;
+    if (af.speed) af.speed.managed = windows.speedManaged;
+  }
+  // With one engine, MCT is the active upper detent. The integrator
+  // already limits the demand to the actual lever (engines.ts).
+  if (
+    dead &&
+    c.openClimb &&
+    s0.flexFrac === 0 &&
+    Math.abs(c.lever - P.leverMct) < DETENT &&
+    af.af.vertical === "OP CLB" &&
+    af.af.athr === "ARMED" &&
+    s0.thrustLock === "NONE"
+  ) {
+    af.af.athr = "ACTIVE";
+    af.af.thrustMode = "THR MCT";
+    af.athr = 1;
+  }
   const ap = af.af.ap1 || af.af.ap2;
 
   // --- The rudder: the trim, and the pedals over it ---
@@ -276,7 +315,9 @@ export function flightStep(
   } else if (c.trim !== 0) {
     trim = clamp(trim + c.trim * (trimHeldS > tr.fastAfterS ? tr.fast : tr.slow) * dt, -1, 1);
   }
-  const rudder = ap || c.pedals === null ? trim : clamp(c.pedals, -1, 1);
+  // The AP takes up the existing deflection while its trim runs. No
+  // discontinuity on engagement, and no instantaneous correction of yaw.
+  const rudder = ap ? f.rudder + clamp(need - f.rudder, -tr.fast * dt, tr.fast * dt) : c.pedals === null ? trim : clamp(c.pedals, -1, 1);
   const net = rudder - need * (s0.onGround ? ASYM_GROUND : 1);
 
   // --- The thrust left, less the drag of the slip and the dead engine ---

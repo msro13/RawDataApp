@@ -9,11 +9,11 @@ import { before, describe, it } from "node:test";
 import { type Group, type Mesh, PerspectiveCamera, Vector3 } from "three";
 
 import { fly, goodHands, PLAN } from "@/sim/efato/__tests__/pilot";
+import { cueOf } from "@/sim/efato/coach";
 import { P, type EfatoPlan } from "@/sim/efato/flight";
 import { apOn, efatoInit, efatoTick, questionOf, type EfatoWorld } from "@/sim/efato/game";
 import type { EfatoAircraft, Side } from "@/sim/efato/technique";
 
-import { paceInit, paceStep } from "../efato/display";
 import { efatoLayout, type Rect } from "../efato/layout";
 import { lookLayout } from "../efato/look/frame";
 import { CONTROLS, HOLD_S, lookInit, lookStep, tapOf, type Control, type Look } from "../efato/look/look";
@@ -31,7 +31,6 @@ type Seen = { look: Look; wide: boolean; from: EfatoWorld; done: boolean; words:
 function looks(plan: Partial<EfatoPlan>): { seen: Seen[]; end: EfatoWorld } {
   const w0 = efatoInit({ ...PLAN, ...plan });
   const coached = plan.coached === true;
-  let pace = paceInit(w0);
   let s = lookInit(w0);
   const seen: Seen[] = [];
   let climb = Infinity;
@@ -43,8 +42,7 @@ function looks(plan: Partial<EfatoPlan>): { seen: Seen[]; end: EfatoWorld } {
       return { ...h, lever: since > 3 && since < 6 ? P.leverCl : P.leverMct };
     },
     each: (w) => {
-      pace = paceStep(pace, w, coached, 1 / 60);
-      const next = lookStep(s, w, coached ? pace.cue : null, 1 / 60);
+      const next = lookStep(s, w, coached ? cueOf(w) : null, 1 / 60);
       const { look } = next;
       if (look && look.key !== s.look?.key) seen.push({ look, wide: next.wide, from: w, done: look.done, words: new Set([look.words]) });
       else if (look) {

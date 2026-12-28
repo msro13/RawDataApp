@@ -36,10 +36,14 @@ import { savedChoices } from "@/components/flightgame/setup/saved";
 import { COCKPIT, COLORS, GPWS_PB, PFD_FONT, PFD_FONT_BOLD, RADIUS, SPACING, UI } from "@/components/flightgame/theme";
 import { useGameLoop } from "@/components/flightgame/useGameLoop";
 import { PillButton } from "@/components/ui/Ink";
+import { DeviceLook } from "@/components/ui/scheme";
 import { NO_ATTENTION, type FwcSounds } from "@/sim/aircraft/fwc";
 import { noseHeading } from "@/sim/aircraft/kinematics";
+import { cueOf, type Cue } from "@/sim/efato/coach";
+import type { Selection } from "@/sim/efato/fcu";
 import { P } from "@/sim/efato/flight";
-import { airborne, apOn, efatoInit, efatoTick, type EfatoWorld, type Hands, type Tap } from "@/sim/efato/game";
+import { apOn, efatoInit, efatoTick, type EfatoWorld, type Hands, type Tap } from "@/sim/efato/game";
+import { pedalLoad, strokeOf } from "@/sim/efato/handling";
 import { drawPlan } from "@/sim/efato/plan";
 import { judge, type EfatoScore } from "@/sim/efato/score";
 import { TAKEOFF, type EfatoAircraft, type Side } from "@/sim/efato/technique";
@@ -48,11 +52,10 @@ import { R2D } from "@/sim/units";
 
 import { setupOf, weatherOf } from "./choices";
 import CrewStrip from "./CrewStrip";
-import { DeviceLook } from "@/components/ui/scheme";
-
 import Debrief from "./Debrief";
-import { efatoLive, paceInit, paceStep, rateOf, type Pace } from "./display";
+import { efatoLive, nextCue, rateOf } from "./display";
 import EngineDisplay from "./EngineDisplay";
+import { GuidancePanel, HandlingStrip, PANEL_H, STRIP_H } from "./GuidancePanel";
 import { hudOf } from "./hud";
 import { efatoLayout, insetsOf, type Rect } from "./layout";
 import { lookLayout } from "./look/frame";
@@ -61,6 +64,7 @@ import type { LeverTouch } from "./look/LookCanvas";
 import LookView from "./look/LookView";
 import { sceneOf } from "./look/scene";
 import OrderDeck from "./OrderDeck";
+import { releasedPedal } from "./pedalInput";
 import { Pedals, RudderTrim } from "./Pedals";
 import { noteEfato } from "./store";
 import TwinLevers, { type LeversHandle } from "./TwinLevers";
@@ -69,11 +73,10 @@ import { shakeOf, useEfatoSound } from "./useEfatoSound";
 const HUD_EVERY = 6; // steps of the loop
 const SOUND_EVERY = 3;
 const TREND_TAU_S = 1.5; // the speed trend's smoothing, as the flight game's
-// The feet off the pedals once the trim holds the rudder this near them.
-const FEET_OFF = 0.04;
 const CONFIRM_MS = 3500;
 const MOVE_MS = 320; // the displays, as the view goes to a control
 const BUTTON = 30;
+const LIGHT_H = 34;
 
 // The web page under the cockpit: no browser gestures or text selection
 // while the thumbs are on the controls (as the flight game's).
@@ -87,7 +90,7 @@ type Params = Record<"when" | "what" | "sky" | "coached" | "aircraft" | "seed" |
 
 // All of a flight that the loop moves on, apart from the exercise's state.
 type Running = {
-  pace: Pace;
+  cue: Cue; // the coach's
   prev: PfdLive;
   cur: PfdLive;
   heading: number;
@@ -117,13 +120,15 @@ export default function EfatoScreen() {
   const [failed, setFailed] = useState<Side>(first.plan.side); // which lever is the dead engine's
   const [over, setOver] = useState<{ world: EfatoWorld; score: EfatoScore } | null>(null);
   const [paused, setPaused] = useState(false);
+  // null lets the initial clearance check open as the camera returns.
+  const [panel, setPanel] = useState<boolean | null>(null);
   const [muted, setMuted] = useState(false);
   const [fast, setFast] = useState(setup.coached);
   const worldRef = useRef<EfatoWorld>(first);
   const [begin] = useState(() => running(first));
   const runRef = useRef<Running>(begin);
   const live = useSharedValue<PfdLive>(begin.cur);
-  const [hud, setHud] = useState(() => hudOf(first, begin.pace, begin.heading, 0, null).hud);
+  const [hud, setHud] = useState(() => hudOf(first, begin.cue, begin.heading, 0, null).hud);
   const { update: updateSound, reset: resetSound, resume: resumeSound } = useEfatoSound(muted, aircraft);
 
   // --- The hands and the feet ---
@@ -132,6 +137,11 @@ export default function EfatoScreen() {
   const pedalsRef = useRef<number | null>(null);
   const feetOnRef = useRef(false); // a thumb on the slide
   const trimRef = useRef<-1 | 0 | 1>(0);
+  const selections = useRef<Selection[]>([]);
+  const liftTrim = useRef<-1 | 0 | 1>(0);
+  const onSelect = useCallback((sel: Selection) => {
+    selections.current.push(sel);
+  }, []);
   const trimResetRef = useRef(false);
   const tapsRef = useRef<Tap[]>([]);
   const rudderAt = useSharedValue(0);
@@ -151,6 +161,16 @@ export default function EfatoScreen() {
   const onFeet = useCallback((on: boolean) => {
     feetOnRef.current = on;
     if (on) pedalsRef.current = worldRef.current.f.rudder;
+    else liftTrim.current = 0;
+  }, []);
+  const onLift = useCallback((raised: boolean) => {
+    liftTrim.current = 0;
+    const w = worldRef.current;
+    const stroke = raised ? strokeOf(w) : null;
+    if (stroke === null) return;
+    if (stroke === "GEAR") tapsRef.current.push("GEAR_UP");
+    else liftTrim.current = pedalLoad(w) > 0 ? 1 : -1;
+    detent();
   }, []);
   const onTrim = useCallback((dir: -1 | 0 | 1) => {
     trimRef.current = dir;
@@ -190,7 +210,7 @@ export default function EfatoScreen() {
 
   const show = useCallback(() => {
     const run = runRef.current;
-    const h = hudOf(worldRef.current, run.pace, run.heading, run.accel, run.memory);
+    const h = hudOf(worldRef.current, run.cue, run.heading, run.accel, run.memory);
     run.memory = h.memory;
     setHud(h.hud);
     if (run.look.look) setScene(sceneOf(worldRef.current, run.cur, [lever1.get(), lever2.get()]));
@@ -204,19 +224,31 @@ export default function EfatoScreen() {
         const was = worldRef.current;
         if (was.ended) return;
         const coached = was.plan.coached;
-        const rate = rateOf(run.pace, was, fast);
+        const busy =
+          feetOnRef.current || tapsRef.current.length || selections.current.length || stickRef.current.stickX || stickRef.current.stickY;
+        const rate = busy || panel ? 1 : rateOf(was, fast);
         const steps = Math.max(1, Math.round(rate));
-        const stepS = rate < 1 ? dt * rate : dt;
+        const stepS = dt;
         let w = was;
         for (let i = 0; i < steps && !w.ended; i++) {
+          const releasing = !feetOnRef.current && pedalsRef.current !== null;
+          if (releasing) pedalsRef.current = apOn(w) ? null : releasedPedal(pedalsRef.current, w.f.trim, dt);
           const hands: Hands = {
+            releasing,
             ...stickRef.current,
             lever: leverRef.current,
             pedals: pedalsRef.current,
-            trim: trimRef.current,
+            trim: trimRef.current || liftTrim.current,
             trimReset: trimResetRef.current,
           };
-          const out = efatoTick(w, hands, tapsRef.current, stepS);
+          const out = efatoTick(w, hands, tapsRef.current, stepS, selections.current);
+          selections.current = [];
+          // A tactile stop at the held pedal, independent of engine demand.
+          // Further adjustment always remains available via the trim keys.
+          if (liftTrim.current && (apOn(out.world) || hands.pedals === null || (hands.pedals - out.world.f.trim) * liftTrim.current <= 0)) {
+            liftTrim.current = 0;
+            detent(true);
+          }
           tapsRef.current = [];
           w = out.world;
           const a = run.attention;
@@ -229,16 +261,11 @@ export default function EfatoScreen() {
           };
         }
         worldRef.current = w;
-        // The feet: let go on the runway the pedals centre; in the air they
-        // stay, until the trim or the AP holds the rudder for them.
-        const feet = pedalsRef.current;
-        if (!feetOnRef.current && feet !== null && (!airborne(w) || apOn(w) || Math.abs(feet - w.f.trim) < FEET_OFF)) {
-          pedalsRef.current = null;
-        }
+        if (apOn(was) && !apOn(w)) setPanel(null);
         const s = w.f.s;
-        run.pace = paceStep(run.pace, w, coached, dt);
+        run.cue = nextCue(run.cue, w);
         const was3d = run.look;
-        run.look = lookStep(was3d, w, coached ? run.pace.cue : null, dt);
+        run.look = lookStep(was3d, w, coached ? run.cue : null, dt);
         const turned = run.look.look !== was3d.look;
         if (turned) setLook(run.look);
         run.accel += ((s.vDot - run.accel) * stepS * steps) / TREND_TAU_S;
@@ -254,11 +281,12 @@ export default function EfatoScreen() {
           run.shook = 0;
           buffetFeel(shakeOf(w));
         }
-        if (run.steps % SOUND_EVERY === 0 || w.ended) {
+        const event = was.nextLine !== w.nextLine || (!was.f.dead && w.f.dead) || apOn(was) !== apOn(w);
+        if (event || run.steps % SOUND_EVERY === 0 || w.ended) {
           updateSound(w, run.attention);
           run.attention = { ...NO_ATTENTION, crc: run.attention.crc };
         }
-        if (run.steps % HUD_EVERY === 0 || turned || w.ended) show();
+        if (event || run.steps % HUD_EVERY === 0 || turned || w.ended) show();
         if (w.ended) {
           const score = judge(w);
           noteEfato(w, score);
@@ -267,7 +295,7 @@ export default function EfatoScreen() {
           resetSound();
         }
       },
-      [fast, show, updateSound, resetSound]
+      [fast, panel, show, updateSound, resetSound]
     ),
     useCallback(
       (alpha: number) => {
@@ -295,6 +323,8 @@ export default function EfatoScreen() {
     pedalsRef.current = null;
     feetOnRef.current = false;
     trimRef.current = 0;
+    liftTrim.current = 0;
+    selections.current = [];
     trimResetRef.current = false;
     tapsRef.current = [];
     live.set(runRef.current.cur);
@@ -309,6 +339,7 @@ export default function EfatoScreen() {
     setFailed(w.plan.side);
     setAttempt((n) => n + 1);
     show();
+    setPanel(null);
     setPhase("READY");
   }, [draw, live, rudderAt, trimAt, lever1, lever2, resetSound, show]);
   const onExit = useCallback(() => {
@@ -372,24 +403,44 @@ export default function EfatoScreen() {
   const l = efatoLayout(win, insets);
   const at = (r: Rect): ViewStyle => ({ position: "absolute", left: r.x, top: r.y, width: r.w, height: r.h });
   const ready = phase === "READY";
-  const looking = deck3d === "READY" ? look.look : null;
-  const aside = lookLayout(l, look.wide);
+  const displayPanel = hud.ap && (panel ?? (!hud.verified && !look.look));
+  const looking = deck3d === "READY" && !displayPanel && (hud.ap || !hud.correcting) ? look.look : null;
+  const aside = lookLayout(l, look.wide && hud.ap);
   const seen = looking ? aside : null;
   // In landscape the deck goes on behind the orders and the stick.
+  const band = { left: l.pfd.x, width: l.ewd.x + l.ewd.w - l.pfd.x };
+  const top = l.bar.y + l.bar.h;
+  const panelTop = Math.max(top, l.viewFoot - PANEL_H - 1);
+  // MASTER WARN or CAUT over the panel, or where a phone on its side has no
+  // room for it there, on the bar.
+  const lightTop = !displayPanel
+    ? Math.max(top, l.viewFoot - LIGHT_H - 23)
+    : panelTop - LIGHT_H - 2 < top && l.landscape
+      ? l.bar.y + (l.bar.h - LIGHT_H) / 2
+      : Math.max(top, panelTop - LIGHT_H - 2);
   const backed = seen && look.wide && l.landscape ? styles.backed : null;
   const strip = ready
     ? {
         lines: [],
         cue: {
-          text: "Left thumb on the rudder, right on the stick",
-          why: `The roll starts at 70 kt with FLX set. V1 ${TAKEOFF.v1Kt}, VR ${TAKEOFF.vrKt}, V2 ${TAKEOFF.v2Kt}. ${
-            setup.coached ? "The coach says what comes next." : "Fly the whole procedure on your own."
-          }`,
+          text: "Slide and hold rudder · Pull back to rotate",
+          why: `Start at 70 kt in FLX. V1 ${TAKEOFF.v1Kt}, VR ${TAKEOFF.vrKt}, V2 ${TAKEOFF.v2Kt}. Runway track · EO ACC 1,000 ft AGL · cleared 5,000 ft.`,
           wait: false,
         },
         guarded: null,
       }
-    : { lines: hud.lines, cue: hud.cue, guarded: looking ? null : hud.guarded };
+    : {
+        lines: hud.lines,
+        cue:
+          hud.tap === "VERIFY" && panel === false && hud.cue
+            ? {
+                ...hud.cue,
+                text: aircraft === "A350" ? "Open AFS CP" : "Open FCU",
+                why: "Tap the top left button to check your clearance.",
+              }
+            : hud.cue,
+        guarded: looking ? null : hud.guarded,
+      };
 
   return (
     <View style={[styles.root, NO_BROWSER_GESTURES]} onLayout={onLayout}>
@@ -428,7 +479,7 @@ export default function EfatoScreen() {
         {hud.damage && <View pointerEvents="none" style={styles.ring} />}
       </Animated.View>
       <Animated.View pointerEvents="none" style={[at(l.strip), moved(l.strip, seen ? seen.strip : l.strip)]}>
-        <CrewStrip width={l.strip.w} height={l.strip.h} {...strip} />
+        <CrewStrip width={l.strip.w} height={l.strip.h} {...strip} notice={displayPanel || looking ? hud.notice : null} />
       </Animated.View>
       <View style={[at(l.deck), backed]}>
         {ready ? (
@@ -457,7 +508,15 @@ export default function EfatoScreen() {
         />
       </View>
       <View style={at(l.trim)}>
-        <RudderTrim width={l.trim.w} height={l.trim.h} deg={hud.trimDeg} off={hud.ap} highlight={hud.trim} onRun={onTrim} onReset={onTrimReset} />
+        <RudderTrim
+          width={l.trim.w}
+          height={l.trim.h}
+          deg={hud.trimDeg}
+          off={hud.ap || !hud.airborne}
+          highlight={hud.trim}
+          onRun={onTrim}
+          onReset={onTrimReset}
+        />
       </View>
       <View style={[at(l.stick), backed]}>
         <Sidestick
@@ -473,21 +532,62 @@ export default function EfatoScreen() {
         />
       </View>
       <View style={at(l.rudder)}>
-        <Pedals key={attempt} width={l.rudder.w} height={l.rudder.h} at={rudderAt} trim={trimAt} highlight={hud.rudder} onChange={onPedals} onHold={onFeet} />
+        <Pedals
+          key={attempt}
+          width={l.rudder.w}
+          height={l.rudder.h}
+          at={rudderAt}
+          trim={trimAt}
+          highlight={hud.rudder}
+          onChange={onPedals}
+          onHold={onFeet}
+          onLift={onLift}
+          liftLabel={hud.lift}
+          captionSide={hud.captionSide}
+        />
       </View>
 
-      {hud.master && <MasterLight kind={hud.master} on={hud.ewd.flashOn || hud.master === "CAUT"} style={{ left: l.pfd.x + 4, top: l.viewFoot - 40 }} />}
+      {displayPanel && (
+        <View style={{ position: "absolute", ...band, top: panelTop }}>
+          <GuidancePanel
+            hud={hud}
+            select={onSelect}
+            verify={() => {
+              if (!hud.verified) onTap("VERIFY");
+              setPanel(null);
+            }}
+          />
+        </View>
+      )}
+      {!ready && !looking && !displayPanel && (
+        <View pointerEvents="none" style={{ position: "absolute", ...band, top: Math.max(top, l.viewFoot - STRIP_H) }}>
+          <HandlingStrip hud={hud} />
+        </View>
+      )}
+      {hud.master && (
+        <MasterLight kind={hud.master} on={hud.ewd.flashOn || hud.master === "CAUT"} style={{ left: l.pfd.x + 4, top: lightTop }} />
+      )}
 
       <View pointerEvents="box-none" style={[styles.bar, BAR_SHADE, { paddingTop: l.bar.y, paddingLeft: l.bar.x + 4, paddingRight: win.w - l.bar.x - l.bar.w + 4 }]}>
         <View style={[styles.barRow, { height: l.bar.h }]}>
-          <BarCapsule height={BUTTON} style={styles.capsule}>
-            <Text style={styles.barText} numberOfLines={1}>
-              {`${aircraft}  ${setup.coached ? "Coached" : "Check"}`}
-            </Text>
-            <Text style={styles.barClock} numberOfLines={1}>
-              {ready ? "" : hud.clock}
-            </Text>
-          </BarCapsule>
+          {hud.ap ? (
+            <PillButton
+              small
+              glass
+              title={(aircraft === "A350" ? "AFS CP" : "FCU") + " · " + hud.clock}
+              onPress={() => setPanel(!displayPanel)}
+              style={{ height: BUTTON, marginRight: "auto" }}
+            />
+          ) : (
+            <BarCapsule height={BUTTON} style={styles.capsule}>
+              <Text style={styles.barText} numberOfLines={1}>
+                {`${aircraft}  ${setup.coached ? "Coached" : "Check"}`}
+              </Text>
+              <Text style={styles.barClock} numberOfLines={1}>
+                {ready ? "" : hud.clock}
+              </Text>
+            </BarCapsule>
+          )}
           <PillButton
             small
             glass={!fast}
@@ -518,7 +618,18 @@ export default function EfatoScreen() {
 function running(w: EfatoWorld): Running {
   const heading = noseHeading(w.f.s) * R2D;
   const cur = efatoLive(w, heading);
-  return { pace: paceInit(w), prev: cur, cur, heading, accel: w.f.s.vDot, memory: null, attention: NO_ATTENTION, steps: 0, shook: 0, look: lookInit(w) };
+  return {
+    cue: cueOf(w),
+    prev: cur,
+    cur,
+    heading,
+    accel: w.f.s.vDot,
+    memory: null,
+    attention: NO_ATTENTION,
+    steps: 0,
+    shook: 0,
+    look: lookInit(w),
+  };
 }
 
 // A display standing aside, smaller, or away, while the view is on a control.
@@ -609,7 +720,7 @@ const styles = StyleSheet.create({
   light: {
     position: "absolute",
     width: 60,
-    height: 34,
+    height: LIGHT_H,
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 5,

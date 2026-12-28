@@ -20,7 +20,7 @@ export function drawPlan(c: EfatoChoices, aircraft: EfatoAircraft, random: () =>
   const air = c.when === "AIR" || (c.when === "SURPRISE" && random() < 0.5);
   const at: FailureAt = air
     ? { on: "AIR", raFt: Math.round(AIR_FT[0] + random() ** 1.5 * (AIR_FT[1] - AIR_FT[0])) }
-    : { on: "RUNWAY", kt: TAKEOFF.v1Kt + Math.round(random() * 5) };
+    : { on: "RUNWAY", kt: TAKEOFF.v1Kt + (c.when === "SURPRISE" ? Math.round(random() * 5) : 0) };
   const slips = random() < SLIP_CHANCE;
   const first = random() < 0.5;
   return {

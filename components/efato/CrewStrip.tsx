@@ -18,13 +18,18 @@ type Props = {
   width: number;
   height: number;
   lines: readonly Line[];
+  notice: string | null;
   cue: { text: string; why: string; wait: boolean } | null; // the coach's, when it is on
   guarded: Guarded | null;
 };
 
-function CrewStrip({ width, height, lines, cue, guarded }: Props) {
+function CrewStrip({ width, height, lines, cue, guarded, notice }: Props) {
   const roomy = height >= 86;
-  const rows = cue ? lines.slice(-1) : lines.slice(-(roomy ? 4 : 3));
+  // The PM call and PF readback can arrive on the same frame.
+  const last = lines[lines.length - 1];
+  const before = lines[lines.length - 2];
+  const pair = cue && before?.who === "PM" && last.who === "PF" && last.t === before.t;
+  const rows = cue ? (pair ? [before] : lines.slice(-1)) : lines.slice(-(roomy ? 4 : 3) + (notice ? 1 : 0));
   return (
     <View style={[styles.strip, { width, height }]}>
       <View style={styles.words} accessibilityLiveRegion="polite">
@@ -36,16 +41,28 @@ function CrewStrip({ width, height, lines, cue, guarded }: Props) {
             <Text style={[styles.text, i < rows.length - 1 && styles.old]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
               {l.text}
             </Text>
+            {pair && (
+              <Text style={styles.text} numberOfLines={1} adjustsFontSizeToFit>
+                PF {last.text}
+              </Text>
+            )}
           </Animated.View>
         ))}
+        {notice && (
+          <Text numberOfLines={1} adjustsFontSizeToFit style={styles.notice}>
+            {notice}
+          </Text>
+        )}
         {cue && (
           <View style={styles.cue}>
             <Text style={[styles.cueText, cue.wait && styles.cueWait]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
               {cue.text}
             </Text>
-            <Text style={styles.why} numberOfLines={guarded ? 2 : roomy ? 3 : 2}>
-              {cue.why}
-            </Text>
+            {!notice && (
+              <Text style={styles.why} numberOfLines={guarded ? 2 : roomy ? 3 : 2}>
+                {cue.why}
+              </Text>
+            )}
           </View>
         )}
       </View>
@@ -122,6 +139,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: "600",
   },
+  notice: { color: COLORS.amber, fontWeight: "600", fontSize: 13 },
   old: {
     opacity: 0.55,
   },

@@ -16,7 +16,7 @@ export const WHEN_LABEL: Record<When, string> = { V1: "At V1", AIR: "Airborne", 
 export const WHAT_LABEL: Record<What, string> = { ...KIND_LABEL, DAMAGE: "Damage", FIRE: "Fire", SURPRISE: "Surprise" };
 // What each choice brings, under it.
 export const WHEN_NOTE: Record<When, string> = {
-  V1: "On the runway, from V1 on: keep it straight, then rotate.",
+  V1: "At V1 on the runway. Hold the centreline through rotation.",
   AIR: "Somewhere in the first 800 ft of the climb, with both engines pulling until then.",
   SURPRISE: "On the runway or in the climb-out. You find out when it goes.",
 };

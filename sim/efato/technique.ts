@@ -67,7 +67,7 @@ export const TECHNIQUE: Record<EfatoAircraft, Technique> = {
       ecam: "FCOM PRO-ABN-10, FCTM AO-020",
       confirm: "FCTM OP-040",
       secure: "FCTM AO-020",
-      accelerate: "FCTM AO-020",
+      accelerate: "FCTM AO-020, EFATO briefing (EBT)",
       flaps: "FCOM PRO-ABN-10",
       climb: "FCOM PRO-ABN-10, FCTM AO-020",
       status: "FCTM AO-020",
@@ -92,7 +92,7 @@ export const TECHNIQUE: Record<EfatoAircraft, Technique> = {
       ecam: "A350 FCTM AOP-30-30",
       confirm: "A350 FCTM AOP-30-20",
       secure: "A350 FCTM PR-AEP-ENG",
-      accelerate: "A350 FCTM PR-AEP-ENG",
+      accelerate: "A350 FCTM PR-AEP-ENG, EFATO briefing (EBT)",
       flaps: "A350 FCTM PR-AEP-ENG",
       climb: "A350 FCTM PR-AEP-ENG",
       status: "A350 FCTM PR-AEP-ENG, AOP-30-30",
@@ -111,7 +111,7 @@ export const TAKEOFF = {
   v2Kt: 135,
   flexTempC: 52,
   flexFrac: 0.9, // FLX thrust as a share of TOGA (an estimate, for the game)
-  eoAccFt: 1500, // the engine-out acceleration altitude above the runway: the default (A320 FCTM NO-020)
+  eoAccFt: 1000, // the EFATO briefing's default minimum (EBT, slide 13; 28 Dec 2026, the user: "Use the EBT default minimum of 1,000 ft AGL"), 1,500 ft before
   ecamMinFt: 400,
   apMinFt: 100,
   clearedFt: 5000,

@@ -10,16 +10,18 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { efatoNotes, efatoSteps } from "../../data/efato";
+import { efatoDecisions, efatoNotes, efatoSteps } from "../../data/efato";
 import { noseHeading } from "../../sim/aircraft/kinematics";
-import { efatoInit, type EfatoWorld } from "../../sim/efato/game";
+import { cueOf } from "../../sim/efato/coach";
+import { apOn, efatoInit, type EfatoWorld } from "../../sim/efato/game";
 import { WHEN } from "../../sim/efato/plan";
 import { judge } from "../../sim/efato/score";
 import { engineNo, TAKEOFF } from "../../sim/efato/technique";
 import { fly, PLAN } from "../../sim/efato/__tests__/pilot";
 import { R2D } from "../../sim/units";
 import { paramsOf, parseSetup, SETUP_DEFAULT, setupOf, SKIES, SKY_LABEL, weatherOf, WHAT_LABEL, WHAT_NOTE, WHATS, WHEN_LABEL, WHEN_NOTE } from "../efato/choices";
-import { answersOf, deckOf, ecamPage, ecamText, FAST, paceInit, paceStep, rateOf, SLOW, SLOW_S } from "../efato/display";
+import { pedalPosition, pedalTravel, releasedPedal } from "../efato/pedalInput";
+import { answersOf, deckOf, ecamPage, ecamText, FAST, nextCue, rateOf } from "../efato/display";
 import { EFATO_HISTORY_MAX, efatoLine, entryOf, parseEfatoHistory, recordOf, withEntry, type EfatoEntry } from "../efato/history";
 import { hudOf } from "../efato/hud";
 import { BAR_H, efatoLayout, insetsOf, STRIP_H, type EfatoLayout, type Rect } from "../efato/layout";
@@ -96,13 +98,13 @@ function film(plan: Partial<typeof PLAN>) {
   const shots: Record<string, Shot> = {};
   let n = 0;
   let memory: Parameters<typeof hudOf>[4] = null;
-  let pace = paceInit(efatoInit({ ...PLAN, ...plan }));
+  let cue = cueOf(efatoInit({ ...PLAN, ...plan }));
   const pages: ReturnType<typeof ecamPage>[] = [];
   const w = fly(plan, {
     each: (now) => {
-      pace = paceStep(pace, now, now.plan.coached, 1 / 60);
-      if (n++ % 6 !== 0) return;
-      const h = hudOf(now, pace, noseHeading(now.f.s) * R2D, now.f.s.vDot, memory);
+      cue = nextCue(cue, now);
+      if (n++ % 6 !== 0 && !now.lvrMct) return;
+      const h = hudOf(now, cue, noseHeading(now.f.s) * R2D, now.f.s.vDot, memory);
       memory = h.memory;
       const key = !now.marks.fail
         ? "roll"
@@ -147,6 +149,10 @@ describe("the displays, as the flight goes", () => {
     assert.deepEqual(damage.shots.roll.hud.pfd.fma?.thrust, ["MAN", "FLX +52"]);
     assert.equal(damage.shots.lvr.hud.pfd.fma?.thrustMessage, "LVR MCT");
     assert.deepEqual(damage.shots.mct.hud.pfd.fma?.thrust, ["THR MCT"]);
+    const { spd, hdg, alt } = damage.shots.level.hud.fcu;
+    assert.ok(spd.dot && spd.text === "---");
+    assert.equal(hdg.text, "---");
+    assert.equal(alt.text, "05000");
     assert.match(damage.shots.level.hud.clock, /^\d:\d\d$/);
     assert.equal(damage.shots.mct.hud.clock, "MCT");
   });
@@ -265,16 +271,15 @@ describe("the thrust levers, apart while the ECAM asks for one", () => {
 
   it("pulled back too far, the coach points at both while they go together, then at the good one", () => {
     const ring: Record<string, Set<string | null>> = {};
-    let p = paceInit(efatoInit({ ...PLAN, side: "R", coached: true }));
     fly(
       { side: "R", coached: true },
       {
         maxS: 90,
         hands: (w, h) => (w.marks.ecam && w.f.t - w.marks.ecam.t < 5 ? { ...h, lever: 0 } : h),
         each: (w) => {
-          p = paceStep(p, w, true, 1 / 60);
-          if (p.cue?.id !== "thrust") return;
-          const { hud } = hudOf(w, p, 0, 0, null);
+          const cue = cueOf(w);
+          if (cue.id !== "thrust") return;
+          const { hud } = hudOf(w, cue, 0, 0, null);
           (ring[hud.levers] ??= new Set()).add(hud.lever);
         },
       }
@@ -283,31 +288,56 @@ describe("the thrust levers, apart while the ECAM asks for one", () => {
   });
 });
 
-// ---- The pace ----
+// ---- On a check ----
 
-describe("the coached flight's pace", () => {
-  it("slows once for each urgent thing, and comes back", () => {
-    const w0 = efatoInit({ ...PLAN, coached: true });
-    let p = paceInit(w0);
-    const rates: number[] = [];
+describe("on a check", () => {
+  it("nothing points at what to do, on the runway or after", () => {
     fly(
-      { coached: true },
+      {},
       {
-        maxS: 25,
         each: (w) => {
-          p = paceStep(p, w, true, 1 / 60);
-          rates.push(rateOf(p, w, false));
+          const { hud } = hudOf(w, cueOf(w), 0, 0, null);
+          assert.equal(hud.cue, null);
+          for (const at of [hud.tap, hud.rudder, hud.trim, hud.lever]) assert.equal(at, null);
+          assert.equal(hud.stick, false);
+          if (w.f.s.onGround) assert.ok(!hud.motion);
         },
       }
     );
-    assert.ok(rates.includes(SLOW), "it slowed");
-    assert.ok(rates.filter((r) => r === SLOW).length / 60 <= SLOW_S * p.seen.length + 0.1, "no longer than it takes to read");
-    assert.equal(rates[rates.length - 1], 1);
-    assert.equal(new Set(p.seen).size, p.seen.length);
+  });
+});
+
+describe("the rudder trim on the PFD", () => {
+  it("shows on the A350 from the failure, where the trim is", () => {
+    const seen = new Set<string>();
+    fly(
+      { aircraft: "A350" },
+      {
+        maxS: 60,
+        each: (w) => {
+          const { rudTrim } = hudOf(w, cueOf(w), 0, 0, null).hud.pfd;
+          assert.equal(rudTrim, w.f.dead ? w.f.trim : undefined);
+          seen.add(typeof rudTrim);
+        },
+      }
+    );
+    assert.deepEqual([...seen], ["undefined", "number"]);
+    fly({}, { maxS: 30, each: (w) => assert.equal(hudOf(w, cueOf(w), 0, 0, null).hud.pfd.rudTrim, undefined) });
+  });
+});
+
+// ---- The pace ----
+
+describe("the flight's pace", () => {
+  it("is real time while it is flown by hand, coached or not, whatever was asked", () => {
+    for (const coached of [true, false]) {
+      const rates = new Set<number>();
+      fly({ coached }, { each: (w) => void (apOn(w) || rates.add(rateOf(w, true))) });
+      assert.deepEqual([...rates], [1]);
+    }
   });
 
-  it("never on a check, and runs faster only where there is nothing to do and it was asked", () => {
-    let p = paceInit(efatoInit(PLAN));
+  it("runs faster only where there is nothing to do and it was asked", () => {
     const slow = new Set<number>();
     const asked = new Set<number>();
     const busy = new Set<number>();
@@ -315,10 +345,9 @@ describe("the coached flight's pace", () => {
       {},
       {
         each: (w) => {
-          p = paceStep(p, w, false, 1 / 60);
-          slow.add(rateOf(p, w, false));
-          asked.add(rateOf(p, w, true));
-          if (answersOf(w) || w.f.s.onGround) busy.add(rateOf(p, w, true));
+          slow.add(rateOf(w, false));
+          asked.add(rateOf(w, true));
+          if (answersOf(w) || w.f.s.onGround) busy.add(rateOf(w, true));
         },
       }
     );
@@ -369,6 +398,7 @@ describe("the procedure, step by step", () => {
       const steps = efatoSteps(aircraft);
       assert.equal(steps.length, 10);
       for (const s of [...steps, ...efatoNotes(aircraft)]) assert.ok(s.title && s.text.length > 20 && s.ref, `${aircraft}: ${s.title}`);
+      for (const d of efatoDecisions(aircraft)) assert.ok(d.title.endsWith("?") && d.options[d.right] && d.brief.length > 40, d.title);
     }
     assert.notEqual(efatoSteps("A320")[1].title, efatoSteps("A350")[1].title); // 12.5° and 10°
   });
@@ -453,7 +483,8 @@ describe("the flight in the debrief", () => {
       assert.ok(level);
       const on = readingAt(p, f.w.trace, moments, p.x(level.t));
       assert.equal(on.said, "Level off");
-      assert.match(on.ft, /^1,5\d\d ft$/);
+      assert.equal(on.ft, Math.round(level.ft).toLocaleString("en-US") + " ft");
+      assert.ok(level.ft >= Math.max(TAKEOFF.eoAccFt, f.w.ecam.secured!.ft));
       const start = readingAt(p, f.w.trace, [], 0);
       assert.equal(start.said, null);
       assert.match(start.clock, /^[−+]\d:\d\d$/);
@@ -463,5 +494,25 @@ describe("the flight in the debrief", () => {
   it("a flight that ended at once has no picture", () => {
     assert.equal(profileOf([], [], 320), null);
     assert.equal(profileOf(damage.w.trace.slice(0, 1), [], 320), null);
+  });
+});
+describe("EFATO pedal travel", () => {
+  it("takes up where the rudder was, with no dead zone or jump on re-grip", () => {
+    let last = -Infinity;
+    for (let i = -100; i <= 100; i++) {
+      const v = pedalPosition(i / 100);
+      assert.ok(v > last && Math.abs(pedalTravel(v) - i / 100) < 1e-9);
+      last = v;
+    }
+  });
+  it("unloads in either direction to the trim and never holds the input in flight", () => {
+    for (const side of [1, -1]) {
+      let p: number | null = 0.6 * side;
+      for (let i = 0; i < 12; i++) {
+        p = releasedPedal(p, 0.2 * side, 1 / 60);
+        if (p !== null) assert.ok(p * side >= 0.2 && p * side < 0.6);
+      }
+      assert.equal(p, null);
+    }
   });
 });
