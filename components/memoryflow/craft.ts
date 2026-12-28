@@ -6,7 +6,7 @@
 import type { Craft, Flow, FlowStep } from "@/data/memoryFlows";
 import { GAME_ILS } from "@/sim/world/runways";
 
-import { DEED_S, stepS } from "./player";
+import { CONF_S, DEED_S, GEAR_S, HAND_S, overOf, stepS } from "./player";
 
 const FT = 0.3048;
 export const RUNWAY_FT = GAME_ILS.thresholdElevation_m / FT;
@@ -15,13 +15,8 @@ export const RUNWAY_FT = GAME_ILS.thresholdElevation_m / FT;
 export type Shown = Craft & { conf: number; gearPos: number; along: number };
 type Num = { [K in keyof Shown]: Shown[K] extends number ? K : never }[keyof Shown];
 
-// Moved by hand in a moment, whatever the aircraft takes to answer.
-const HAND_S: Partial<Record<Num, number>> = {
-  thrust: 0.9, flaps: 0.5, gear: 0.45, speedbrake: 0.9, roll: 0.4, pull: 0.5, signs: 0.2, askid: 0.2, park: 0.3, mask: 0.6, pedals: 0.5,
-};
-const CONF_S = 3.2;
-const GEAR_S = 4;
 const ENTER_S = 1;
+const handS = (key: Num): number | undefined => (key in HAND_S ? HAND_S[key as keyof Craft] : undefined);
 
 const ease = (k: number) => (k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k));
 // Its area from 0 to k: what a rate that eases adds up to.
@@ -51,15 +46,15 @@ const total = (v: number, ramps: readonly Ramp[], t: number) => ramps.reduce((x,
 function within(from: Shown, step: FlowStep | undefined, t: number): Shown {
   const enter = whole(step?.enter ?? {});
   const by = whole(step?.by ?? {});
-  const over = step?.over ?? 2;
+  const over = overOf(step);
   const done = t >= DEED_S;
   const now: Shown = { ...from };
   const ramps = {} as Record<string, Ramp[]>;
   for (const key of NUMBERS) {
     const list: Ramp[] = [];
     const a = from[key], b = enter[key] ?? a, c = by[key] ?? b;
-    if (b !== a) list.push({ from: a, to: b, t0: 0, s: HAND_S[key] ?? ENTER_S });
-    if (c !== b) list.push({ from: b, to: c, t0: DEED_S, s: key === "conf" ? CONF_S : key === "gearPos" ? GEAR_S : (HAND_S[key] ?? over) });
+    if (b !== a) list.push({ from: a, to: b, t0: 0, s: handS(key) ?? ENTER_S });
+    if (c !== b) list.push({ from: b, to: c, t0: DEED_S, s: key === "conf" ? CONF_S : key === "gearPos" ? GEAR_S : (handS(key) ?? over) });
     ramps[key] = list;
     now[key] = sum(a, list, t);
   }

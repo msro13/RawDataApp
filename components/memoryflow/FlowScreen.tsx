@@ -6,7 +6,7 @@
 // who does it and how far along it is; held, taken back or skipped with the
 // buttons. Fly it opens the memory item's drill in the game.
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -27,13 +27,11 @@ import { type Flow, flowById, flowsOf, MEMORY_FLOWS } from "@/data/memoryFlows";
 import { cardDrills } from "@/data/memoryitems";
 
 import FlowView from "./FlowView";
+import { flowLayout } from "./layout";
 import { cardOf, goTo, isOver, lastOf, lineOf, type Playing, START, stepS, tick, toggle } from "./player";
 import { useFlowSound } from "./useFlowSound";
 
 const BAR_H = 44;
-const CARD_H = 318; // in portrait, over the home indicator
-const SIDE_W = 380; // the card beside the view
-const WIDE_W = 700;
 
 export default function FlowScreen() {
   const { card, flow: id } = useLocalSearchParams<{ card?: string; flow?: string }>();
@@ -99,10 +97,7 @@ function Playback({ aircraft, flow, onFlow }: { aircraft: GameAircraft; flow: Fl
   const over = isOver(flow, playing);
   const close = () => (router.canGoBack() ? router.back() : router.replace("/home"));
 
-  const wide = width >= WIDE_W && width > height;
-  const view = wide
-    ? { w: width - SIDE_W - insets.right, h: height }
-    : { w: width, h: Math.max(240, height - CARD_H - Math.max(insets.bottom, SPACING.lg) + INK.cardRadius) };
+  const { wide, view, side, foot } = flowLayout(width, height, insets);
   const top = insets.top + SPACING.xs;
 
   return (
@@ -142,7 +137,7 @@ function Playback({ aircraft, flow, onFlow }: { aircraft: GameAircraft; flow: Fl
         </View>
       </View>
 
-      <View style={[styles.card, wide ? { width: SIDE_W + insets.right, paddingRight: SPACING.xl + insets.right, justifyContent: "center" } : styles.sheet, { paddingBottom: Math.max(insets.bottom, SPACING.lg) }]}>
+      <View style={[styles.card, wide ? { width: side + insets.right, paddingRight: SPACING.xl + insets.right, justifyContent: "center" } : styles.sheet, { paddingBottom: foot }]}>
         <View style={styles.head}>
           {flows.length > 1 ? (
             <View style={styles.choice}>
@@ -202,8 +197,20 @@ function Playback({ aircraft, flow, onFlow }: { aircraft: GameAircraft; flow: Fl
   );
 }
 
-// The card's line: what, the action, and what helps to do it.
+// The card's line, scrolled where the window or the device's text size leaves
+// it too little room, so that the buttons under it stay in reach.
 function Line({ flow, at, over }: { flow: Flow; at: number; over: boolean }) {
+  const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  useEffect(() => scroll.current?.scrollTo({ y: 0, animated: false }), [flow, at]);
+  return (
+    <ScrollView ref={scroll} style={styles.scroll} alwaysBounceVertical={false}>
+      <Words flow={flow} at={at} over={over} />
+    </ScrollView>
+  );
+}
+
+// What, the action, and what helps to do it.
+function Words({ flow, at, over }: { flow: Flow; at: number; over: boolean }) {
   const card = cardOf(flow);
   const step = flow.steps[at];
   if (!step) {
@@ -341,6 +348,10 @@ const styles = StyleSheet.create({
   },
   full: {
     width: "100%",
+  },
+  scroll: {
+    flexGrow: 0,
+    flexShrink: 1,
   },
   line: {
     minHeight: 132,

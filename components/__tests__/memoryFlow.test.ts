@@ -18,6 +18,7 @@ import { carve } from "../efato/look/rig";
 import { type DeckModel, DECKS } from "../flightgame/cockpit/decks";
 import { craftAt, difference, EASE_OFF_S, eased, NUMBERS, type Shown } from "../memoryflow/craft";
 import { sceneOf } from "../memoryflow/displays";
+import { flowLayout } from "../memoryflow/layout";
 import { pieceOf, pieceSpots, shotOf, sideOf, spotOf } from "../memoryflow/places";
 import { CUE_S, DEED_S, goTo, isOver, lastOf, lineOf, type Playing, START, stepS, tick, toggle } from "../memoryflow/player";
 
@@ -68,6 +69,33 @@ describe("the memory items' flows", () => {
       // A card with several says which of them flies the situation.
       assert.ok(drills.length <= 1 || f.drill, f.id);
       if (f.drill) assert.ok(FAILURE_IDS.includes(f.drill), f.id);
+    }
+  });
+});
+
+// ---- The window ----
+
+describe("the flow's screen", () => {
+  // The card's head, its action, the buttons and the gaps between them.
+  const CARD = 290, BUTTONS = 200;
+  const phones = [[667, 375, 0, 0], [740, 360, 0, 0], [844, 390, 47, 21], [932, 430, 59, 21]] as const;
+  it("puts the card beside the view on every phone on its side, with its buttons on the screen", () => {
+    for (const [w, h, right, bottom] of phones) {
+      const l = flowLayout(w, h, { right, bottom });
+      assert.ok(l.wide, `${w} × ${h}`);
+      assert.ok(l.view.w >= 240 && l.side >= 320 && l.view.w + l.side + right === w, `${w} × ${h}: ${l.view.w} and ${l.side}`);
+      assert.ok(l.view.h - l.foot >= CARD, `${w} × ${h}`);
+    }
+  });
+  it("puts it under the view upright, and leaves the buttons their room in any window", () => {
+    for (const [w, h, bottom] of [[375, 667, 0], [390, 844, 34], [440, 956, 34], [744, 1133, 20], [1024, 1366, 20]]) {
+      const l = flowLayout(w, h, { right: 0, bottom });
+      assert.ok(!l.wide && l.view.w === w && l.view.h >= 240, `${w} × ${h}`);
+      assert.ok(h - l.view.h - l.foot >= CARD, `${w} × ${h}: ${h - l.view.h - l.foot}`);
+    }
+    for (const [w, h] of [[320, 480], [500, 400], [540, 360], [560, 300]]) {
+      const l = flowLayout(w, h, { right: 0, bottom: 0 });
+      assert.ok((l.wide ? h : h - l.view.h) - l.foot >= (l.wide ? 0 : BUTTONS - 28) && l.view.h > 0, `${w} × ${h}: ${l.view.h}`);
     }
   });
 });
@@ -134,7 +162,7 @@ describe("a step of a flow", () => {
         }
         // What it does is done, and seen, before the next.
         const c = end(flow, i), after = craftAt(flow, i, s + 30);
-        for (const k of ["pitchDeg", "bankDeg", "thrust", "flaps", "speedbrake", "roll", "pull"] as const) {
+        for (const k of NUMBERS) {
           assert.ok(Math.abs(c[k] - after[k]) < 1e-6, `${flow.id} ${i}: ${k} is still moving`);
         }
       }
