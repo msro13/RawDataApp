@@ -44,7 +44,8 @@ import { useTilt } from "@/components/flightgame/controls/useTilt";
 import type { JoyNow, JoyOrders } from "@/components/flightgame/controls/joystick";
 import { useJoystick } from "@/components/flightgame/controls/useJoystick";
 import ThrustLever from "@/components/flightgame/controls/ThrustLever";
-import { autobrakeColumnHeight, EcamColumn, EcamStrip, panelData, type PanelData } from "@/components/flightgame/Ecam";
+import { autobrakeColumnHeight, EcamColumn, EcamStrip } from "@/components/flightgame/Ecam";
+import { panelData, type PanelData } from "@/components/flightgame/ecamData";
 import {
   fcuPress,
   fcuPull,

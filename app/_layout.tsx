@@ -94,6 +94,7 @@ function Root() {
         {/* The engine failure after take-off, from Train (23 Dec 2026): its page, and the flight over it. */}
         <Stack.Screen name="efato" options={{ presentation: "modal", statusBarStyle: bar }} />
         <Stack.Screen name="efatoflight" options={{ presentation: "fullScreenModal", gestureEnabled: false }} />
+        <Stack.Screen name="memoryflow" options={{ presentation: "fullScreenModal", gestureEnabled: false }} />
         {/* Signing in from Profile, a modal (the onboarding shows the same sheet itself). */}
         <Stack.Screen name="account" options={{ presentation: "modal", statusBarStyle: bar }} />
         <Stack.Screen name="tasksharing" />

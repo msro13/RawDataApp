@@ -38,11 +38,12 @@ type Props = {
   height: number;
   // Its way out, where the cockpit's own is about to be.
   close: { top: number; right: number; size: number };
+  leave?: string; // what that leaves, for VoiceOver
   note?: string; // in place of its line
   onClose: () => void;
 };
 
-export default function CockpitLoading({ aircraft, width, height, close, note, onClose }: Props) {
+export default function CockpitLoading({ aircraft, width, height, close, leave = "the approach", note, onClose }: Props) {
   const livery = useGameLivery() ?? DEFAULT_GAME_LIVERY; // its aircraft is the one above
   const still = useReducedMotion();
   const run = useSharedValue(0);
@@ -61,7 +62,7 @@ export default function CockpitLoading({ aircraft, width, height, close, note, o
         {Array.from({ length: LIGHTS }, (_, i) => <Light key={i} i={i} run={run} still={still} />)}
       </View>
       <Text style={styles.line} accessibilityLiveRegion="polite">{note ?? "Preparing the cockpit"}</Text>
-      <CloseButton onPress={onClose} size={close.size} label="Leave the approach" style={{ position: "absolute", top: close.top, right: close.right }} />
+      <CloseButton onPress={onClose} size={close.size} label={`Leave ${leave}`} style={{ position: "absolute", top: close.top, right: close.right }} />
     </Animated.View>
   );
 }

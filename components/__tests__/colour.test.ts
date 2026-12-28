@@ -89,6 +89,7 @@ describe("the screens' colours", () => {
     "components/flightgame/GameError.tsx",
     "components/flightgame/replay/",
     "components/flightgame/theme.ts",
+    "components/memoryflow/", // the memory items over the 3D cockpit
     "components/session/",
     "components/splash/",
     "components/tester/Onboarding.tsx", // over the night approach's picture
