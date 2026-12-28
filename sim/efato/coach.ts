@@ -3,14 +3,14 @@
 // the path, then the ECAM). The same rules tell the screen when the flight
 // may be hurried along: nothing to do but wait. Pure.
 import { DETENT } from "../aircraft/engines";
-import { clearanceError } from "./fcu";
+import { clearanceError, MANAGE_SPEED } from "./fcu";
 import { P } from "./flight";
 import { apOn, BETA_CENTRED_DEG, countdownS, failedNo, questionOf, yawing, type EfatoWorld, type Tap } from "./game";
 import { aloft, pedalLoad, runwayCue, stable, trimmed, TRIM_FREE } from "./handling";
 import { TAKEOFF, TECHNIQUE, type Side } from "./technique";
 
 // Where to act: an order or an answer, or a control.
-export type CueTarget = Tap | "STICK" | "RUDDER" | "TRIM" | "LEVER";
+export type CueTarget = Tap | "STICK" | "RUDDER" | "TRIM" | "LEVER" | "SPEED";
 export type Cue = {
   id: string;
   text: string; // what to do
@@ -152,11 +152,23 @@ export function cueOf(w: EfatoWorld): Cue {
     };
   }
 
+  // A selected speed is the pilot flying's to choose. The clearance has it
+  // managed, and so does the open climb; in between the thrust is set and
+  // the speed only builds.
+  const atGreenDot = w.levelled && w.flapsLever === 0 && r.casKt >= r.greenDotKt - 1;
+  if (!f.af.af.fcu.speedManaged && !w.climbing && !q && (atGreenDot || !w.levelled)) {
+    return {
+      id: "speed",
+      text: MANAGE_SPEED,
+      why: atGreenDot ? "Managed, the climb is flown at green dot." : "SRS holds the climb-out speed. Managed is what the climb to come needs.",
+      target: "SPEED",
+    };
+  }
   if (ap && !q && !e.on && !w.levelled && !w.handling.verified) {
     return {
       id: "verify",
       text: clearanceError(w) ?? "Check and verify the clearance",
-      why: "Runway track, managed speed, 5,000 ft. Slide to turn, tap to push, drag down to pull.",
+      why: "Runway track, managed speed, 5,000 ft. HDG and ALT: slide to turn, drag down to pull.",
       target: "VERIFY",
     };
   }
@@ -192,7 +204,7 @@ export function cueOf(w: EfatoWorld): Cue {
   // --- The acceleration ---
   if (!w.levelled) {
     if (r.heightFt >= TAKEOFF.eoAccFt && e.secured) {
-      return { id: "accelerate", text: tech.levelOff.button, why: `${ft(TAKEOFF.eoAccFt)}: level off and let the speed build.`, target: "LEVEL_OFF" };
+      return { id: "accelerate", text: tech.levelOff.cue, why: `${ft(TAKEOFF.eoAccFt)}: level off and let the speed build.`, target: "LEVEL_OFF" };
     }
     if (!m.ecam && r.heightFt >= TAKEOFF.ecamMinFt) {
       return wait("path", "Settle the path first", "SRS, bank, runway track and β, and the title read, before the ECAM.");

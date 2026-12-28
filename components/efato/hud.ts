@@ -36,6 +36,8 @@ export type Hud = {
   cue: { text: string; why: string; wait: boolean } | null;
   guarded: Guarded | null;
   damage: boolean; // the pilot monitoring asks what the E/WD shows
+  // The gear and the flaps as the pilot monitoring has set them.
+  config: { gearDown: boolean; gearPos: number; flaps: number };
   deck: readonly DeckButton[];
   answers: readonly DeckButton[] | null;
   // Where the coach points.
@@ -43,6 +45,7 @@ export type Hud = {
   stick: boolean;
   rudder: Side | null;
   trim: Side | null;
+  speed: boolean; // the speed knob
   lever: Side | "BOTH" | null;
   levers: LeverMode;
   trimDeg: number;
@@ -125,17 +128,19 @@ export function hudOf(
           ? { control: e.step, hand: q.side, fire: plan.kind === "FIRE" ? plan.side : null }
           : null,
       damage: q?.ask === "DAMAGE",
+      config: { gearDown: w.gearDown, gearPos: Math.round(f.s.gearPos * 20) / 20, flaps: w.flapsLever },
       deck: deckOf(w),
       answers: answersOf(w),
       tap:
         gearDue && plan.coached
           ? "GEAR_UP"
-          : target === null || target === "STICK" || target === "RUDDER" || target === "TRIM" || target === "LEVER"
+          : target === null || target === "STICK" || target === "RUDDER" || target === "TRIM" || target === "LEVER" || target === "SPEED"
             ? null
             : target,
       stick: target === "STICK",
       rudder: runway?.side ?? (target === "RUDDER" ? (cue?.side ?? null) : null),
       trim: target === "TRIM" ? (cue?.side ?? null) : null,
+      speed: target === "SPEED",
       lever: target === "LEVER" ? (levers === "TOGETHER" ? "BOTH" : plan.side === "L" ? "R" : "L") : target === "LEVER_1" ? "L" : target === "LEVER_2" ? "R" : null,
       levers,
       trimDeg: Math.round(f.trim * TRIM_FULL_DEG * 10) / 10,

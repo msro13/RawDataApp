@@ -7,6 +7,7 @@
 // Both aircraft have the A320's performance, as in the rest of the game, the
 // A350 only slower to answer (sim/aircraft/profiles/a350-game.ts): its
 // figures here are its technique (attitude, trim, words).
+import type { PfCall } from "./calls";
 
 export type EfatoAircraft = "A320" | "A350";
 export const EFATO_KINDS = ["FLAMEOUT", "DAMAGE", "FIRE"] as const;
@@ -26,7 +27,10 @@ export type Technique = {
   // Rudder trim, as a share of full rudder a second: slow, then fast once
   // the switch has been held for `fastAfterS`.
   trim: { slow: number; fast: number; fastAfterS: number };
-  levelOff: { button: string; how: string; fma: string }; // and the mode it gives, read out
+  // The level-off (28 Dec 2026, the user: "press Alt on the 350 or vertical
+  // speed 0 on the 320"): its button, the coach's words, what is said as it
+  // is pressed (nothing in the A350), and the mode it gives, read on the FMA.
+  levelOff: { button: string; cue: string; how: string; order?: PfCall; fma: PfCall };
   bankCallDeg: number; // the pilot monitoring's BANK, over this
   autoV1: boolean; // the aircraft calls V1 itself
   ref: {
@@ -53,7 +57,7 @@ export const TECHNIQUE: Record<EfatoAircraft, Technique> = {
     pitchDeg: 12.5,
     pull: "slower than with both engines",
     trim: { slow: 0.09, fast: 0.09, fastAfterS: 0 },
-    levelOff: { button: "Push V/S", how: "push the V/S knob to level off", fma: "V/S 0" },
+    levelOff: { button: "V/S 0", cue: "Press V/S 0: level off", how: "push the V/S knob to level off", order: "PF_LEVEL_OFF", fma: "PF_VS_0" },
     bankCallDeg: 7,
     autoV1: false,
     ref: {
@@ -78,7 +82,7 @@ export const TECHNIQUE: Record<EfatoAircraft, Technique> = {
     pitchDeg: 10,
     pull: "about 3° a second",
     trim: { slow: 0.08, fast: 0.16, fastAfterS: 1.5 },
-    levelOff: { button: "Press ALT", how: "press the ALT pushbutton to level off", fma: "ALT" },
+    levelOff: { button: "ALT", cue: "Press ALT: level off", how: "press the ALT pushbutton to level off", fma: "PF_ALT" },
     bankCallDeg: 6,
     autoV1: true,
     ref: {

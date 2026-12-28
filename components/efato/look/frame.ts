@@ -13,6 +13,7 @@ export type LookLayout = {
   pfd: Rect;
   ewd: Rect | null; // null: away meanwhile
   strip: Rect;
+  speed: Rect;
 };
 
 const SMALL = { portrait: 0.6, landscape: 0.5 };
@@ -22,13 +23,15 @@ export function lookLayout(l: EfatoLayout, wide: boolean): LookLayout {
   const foot = l.pfd.y + l.pfd.h;
   const area = { x: 0, y: 0, w: l.view.w, h: l.landscape ? l.view.h : l.strip.y - GAP };
   if (!wide) {
-    if (l.landscape) return { area, clip: l.ewd, clear: l.ewd, pfd: l.pfd, ewd: null, strip: l.strip };
+    if (l.landscape) return { area, clip: l.ewd, clear: l.ewd, pfd: l.pfd, ewd: null, strip: l.strip, speed: l.speed };
     const clip = { ...l.view, h: l.viewFoot };
-    return { area, clip, clear: { x: l.pfd.x, y: top, w: l.view.w - 2 * l.pfd.x, h: clip.h - top }, pfd: l.pfd, ewd: l.ewd, strip: l.strip };
+    return { area, clip, clear: { x: l.pfd.x, y: top, w: l.view.w - 2 * l.pfd.x, h: clip.h - top }, pfd: l.pfd, ewd: l.ewd, strip: l.strip, speed: l.speed };
   }
   const k = l.landscape ? SMALL.landscape : SMALL.portrait;
-  // In landscape the crew's strip goes under it, to the displays' foot.
+  // In landscape the crew's strip and the speed knob go under it, to the
+  // displays' foot.
   const strip = l.landscape ? { ...l.strip, y: foot - l.strip.h } : l.strip;
+  const speed = l.landscape ? { ...l.speed, y: strip.y } : l.speed;
   const under = l.landscape ? strip.y - GAP : foot;
   const small = (r: Rect, right: boolean): Rect => {
     const w = r.w * k, h = r.h * k;
@@ -37,5 +40,5 @@ export function lookLayout(l: EfatoLayout, wide: boolean): LookLayout {
   const pfd = small(l.pfd, false);
   const x = l.landscape ? l.pfd.x : GAP;
   const w = l.landscape ? l.ewd.x + l.ewd.w - x : l.view.w - 2 * GAP;
-  return { area, clip: area, clear: { x, y: top, w, h: pfd.y - GAP - top }, pfd, ewd: small(l.ewd, true), strip };
+  return { area, clip: area, clear: { x, y: top, w, h: pfd.y - GAP - top }, pfd, ewd: small(l.ewd, true), strip, speed };
 }

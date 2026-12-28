@@ -1,8 +1,10 @@
-# The pilot monitoring's voice in the engine failure practice (27 Dec 2026,
-# the user: "add the standard callouts from the PM in each situation"): cuts
-# the takes in scripts/sound/recordings/crew into one piece a call, shapes
-# them as heard on a headset, and writes them one after the other into
-# assets/sound/crew.mp3, with where each one is in
+# The two pilots' voices in the engine failure practice: the pilot
+# monitoring's (27 Dec 2026, the user: "add the standard callouts from the PM
+# in each situation") and the pilot flying's (28 Dec 2026, the user: "I need
+# to listen as well to the voice of the pilot flying"). Cuts the takes in
+# scripts/sound/recordings/crew into one piece a call, shapes them as heard
+# on a headset, and writes each voice's one after the other into its own
+# file, assets/sound/crew.mp3 and pf.mp3, with where each one is in
 # components/efato/voice/crewVoice.data.ts.
 #
 # The takes were made with ElevenLabs (assets/sound/CREDITS.md), each a list
@@ -19,14 +21,14 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "scripts/sound/recordings/crew"
-OUT = ROOT / "assets/sound/crew.mp3"
+SOUND = ROOT / "assets/sound"
 DATA = ROOT / "components/efato/voice/crewVoice.data.ts"
 SR = 24000
 
 # Each take's phrases, in order; None is left out (another take has it
 # better), and a phrase with a pause as long as those between them is two,
 # the second marked "+".
-TAKES = {
+PM_TAKES = {
     "a": [
         "THRUST_SET", "KNOTS_100", "V1", "ROTATE", "POSITIVE_CLIMB", "GEAR_UP", "CHECKED", "SPEED_CHECKED",
         "FLAPS_1", "FLAPS_0", "TO_GO", "AP_OFF", "SPEED", "BANK", "PITCH", "HEADING", "SINK_RATE", "STATUS",
@@ -47,6 +49,18 @@ TAKES = {
     "e": [None, None, None, "ECAM_DONE", None],
     # 28 Dec 2026: the failure called, and the checklist item by item.
     "f": ["ENGINE_FAILURE", "CONSIDER_RELIGHT", "CHECK_GEAR", "CHECK_FLAPS", "DOWN_LINE"],
+}
+PF_TAKES = {
+    "pf_a": [
+        None, "PF_CHECKED", "PF_GEAR_UP", "PF_RWY_TRK", "PF_AP_ON", "PF_AP_OFF", "PF_ATHR", "PF_CLEARANCE",
+        "PF_CLEARANCE_HDG", "PF_HDG", "PF_PULL_SPEED", "PF_MANAGE_SPEED", "PF_LEVEL_OFF", "PF_VS_0", "PF_ALT",
+        "PF_FLAPS_1", "PF_FLAPS_0", "PF_OP_CLB", "PF_UP", "PF_ZERO", None,
+    ],
+    "pf_b": [
+        None, "PF_CONFIRM", "PF_NEGATIVE", "PF_ECAM", "PF_STOP_ECAM", "PF_CONTINUE_ECAM", "PF_LEVER_1", "PF_LEVER_2",
+        "PF_DAMAGE", "PF_NO_DAMAGE", "PF_CLEAR_ENG", "PF_REMOVE_STATUS", "PF_AFTER_TO", "PF_MCT",
+        "PF_MAYDAY_FAILURE", "PF_MAYDAY_FIRE", "PF_DEPARTURE", None,
+    ],
 }
 TEMPO = 1.1  # the takes are read a little slowly for a flight deck
 MAX_GAP_S = 0.14  # the longest pause kept inside a call
@@ -124,9 +138,9 @@ def shape(x):
     return x
 
 
-def main():
+def voice(takes, out):
     clips = {}
-    for take, keys in TAKES.items():
+    for take, keys in takes.items():
         print(take)
         for key, part in zip(keys, split(decode(SRC / f"{take}.mp3"), len(keys))):
             if key is None:
@@ -147,15 +161,23 @@ def main():
         print(f"  {key:15} {len(x) / SR:.2f} s")
     pcm = (np.clip(np.concatenate(line), -1, 1) * 32767).astype("<i2").tobytes()
     cmd = ["ffmpeg", "-v", "error", "-y", "-f", "s16le", "-ar", str(SR), "-ac", "1", "-i", "-"]
-    subprocess.run([*cmd, "-c:a", "libmp3lame", "-b:a", "64k", str(OUT)], input=pcm, check=True)
-    rows = "\n".join(f"  {k}: [{a:g}, {n:g}]," for k, (a, n) in where.items())
+    subprocess.run([*cmd, "-c:a", "libmp3lame", "-b:a", "64k", str(out)], input=pcm, check=True)
+    print(json.dumps({"calls": len(where), "s": round(at, 1), "KB": out.stat().st_size // 1024}))
+    return "\n".join(f"  {k}: [{a:g}, {n:g}]," for k, (a, n) in where.items())
+
+
+def main():
+    pm = voice(PM_TAKES, SOUND / "crew.mp3")
+    pf = voice(PF_TAKES, SOUND / "pf.mp3")
     DATA.write_text(
-        "// Written by scripts/sound/crew.py: where each of the pilot monitoring's\n"
-        "// calls is in assets/sound/crew.mp3, and how long it lasts, s.\n"
-        'import type { PmCall } from "@/sim/efato/calls";\n\n'
-        f"export const CREW_CLIPS: Record<PmCall, readonly [from: number, length: number]> = {{\n{rows}\n}};\n"
+        "// Written by scripts/sound/crew.py: where each of the two pilots' calls is\n"
+        "// in its voice's recording, assets/sound/crew.mp3 (the pilot monitoring's)\n"
+        "// and pf.mp3 (the pilot flying's), and how long it lasts, s.\n"
+        'import type { PfCall, PmCall } from "@/sim/efato/calls";\n\n'
+        "type Clip = readonly [from: number, length: number];\n"
+        f"export const CREW_CLIPS: Record<PmCall, Clip> = {{\n{pm}\n}};\n\n"
+        f"export const PF_CLIPS: Record<PfCall, Clip> = {{\n{pf}\n}};\n"
     )
-    print(json.dumps({"calls": len(where), "s": round(at, 1), "KB": OUT.stat().st_size // 1024}))
 
 
 if __name__ == "__main__":

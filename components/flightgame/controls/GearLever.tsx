@@ -32,16 +32,19 @@ const UNLIT = 0.08;
 // black inside of the DOWN arrow: shaft x0, x1, y0, y1, then the head.
 // The frame is the placard itself, plus room for the knob's tyres below
 // it with the lever down.
-const ART: Art = { w: 264, h: 462, frame: [8, 14, 242, 418] };
+export const GEAR_ART: Art = { w: 264, h: 462, frame: [8, 14, 242, 418] };
 const KNOB_UP = -180;
 const ARROW = { shaft: [165, 177, 289, 336], head: [159, 183, 334, 355] };
-const plate = require("@/assets/pedestal/slate/gear_plate.png");
-const knob = require("@/assets/pedestal/gear_knob.png");
-const shaft = require("@/assets/pedestal/gear_shaft.png");
+export const GEAR_PICTURES = {
+  plate: require("@/assets/pedestal/slate/gear_plate.png"),
+  knob: require("@/assets/pedestal/gear_knob.png"),
+  shaft: require("@/assets/pedestal/gear_shaft.png"),
+};
+const { plate, knob, shaft } = GEAR_PICTURES;
 
 // Height of the placard drawn across a column this wide.
 export function gearPlacardHeight(width: number): number {
-  const [x0, y0, x1, y1] = ART.frame;
+  const [x0, y0, x1, y1] = GEAR_ART.frame;
   return (width * (y1 - y0)) / (x1 - x0);
 }
 
@@ -84,7 +87,7 @@ function GearLever({ width, height, down, warning, onChange, caption = false }: 
   return (
     <GestureDetector gesture={pan}>
       <View style={{ width, height }}>
-        <PosterPart width={width} height={artH} art={ART} plate={plate} parts={parts}>
+        <PosterPart width={width} height={artH} art={GEAR_ART} plate={plate} parts={parts}>
           {({ s, left, top }) => {
             if (!warning) return null;
             const [sx0, sx1, sy0, sy1] = ARROW.shaft;

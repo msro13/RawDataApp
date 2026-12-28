@@ -1,8 +1,9 @@
 // What lies at the foot of the windshield (28 Dec 2026, the user: "The
 // difficulty should come from flying the aircraft, never from the
 // interface"): by hand, a strip with the offset, the load on the pedals and
-// the trim; with the AP on, the FCU's windows (the A350's AFS CP) to check the
-// clearance on, turned, pushed and pulled as the game's own.
+// the trim; with the AP on, the FCU's heading and altitude (the A350's AFS
+// CP) to check the clearance on, turned, pushed and pulled as the game's own.
+// The speed has a knob of its own, always there (SpeedKnob.tsx).
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { GestureDetector } from "react-native-gesture-handler";
@@ -57,7 +58,6 @@ export function GuidancePanel({ hud, select, verify }: Props) {
   const { fcu, track } = hud;
   return (
     <View style={styles.panel}>
-      <Selector name="SPD" value={fcu.spd.text} managed={fcu.spd.dot} select={select} />
       <Selector name="HDG" value={fcu.hdg.text} managed={fcu.hdg.dot} select={select} />
       <Selector name="ALT" value={fcu.alt.text} managed={fcu.alt.dot} select={select} />
       <View style={[styles.check, hud.tap === "VERIFY" && styles.focus]}>

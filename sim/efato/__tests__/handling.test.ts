@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { cueOf } from "../coach";
-import { clearanceError } from "../fcu";
+import { clearanceError, type Selection } from "../fcu";
 import { HANDS_OFF } from "../flight";
 import { apOn, efatoInit, efatoTick, type EfatoWorld } from "../game";
 import { observe, runwayCue, strokeOf, trimmed } from "../handling";
@@ -107,6 +107,54 @@ describe("EFATO control handoffs", () => {
       efatoTick(expired, HANDS_OFF, [], dt, [{ fcu: "SPD", action: "pull" }]).world.f.af.af.fcu.speedKt,
       Math.round(turned.f.af.speed!.kt)
     );
+  });
+  // 28 Dec 2026, the user: "display a knob. So that the pilot flying can pull
+  // speed or manage speed", by hand as with the AP on.
+  it("pulls and manages the speed on the pilot flying's word, with the AP or by hand, never on the runway", () => {
+    const pull = [{ fcu: "SPD", action: "pull" }] as const;
+    const push = [{ fcu: "SPD", action: "push" }] as const;
+    const said = (w: EfatoWorld, was: EfatoWorld) => w.lines.filter((l) => l.id >= was.nextLine).map((l) => `${l.who}: ${l.text}`);
+    const roll = fly(PLAN, { maxS: 5 });
+    assert.ok(efatoTick(roll, HANDS_OFF, [], dt, pull).world.f.af.af.fcu.speedManaged);
+    for (const maxS of [24, 32]) {
+      const w = fly(PLAN, { maxS });
+      assert.equal(apOn(w), maxS === 32);
+      const pulled = efatoTick(w, goodHands(w), [], dt, pull).world;
+      assert.equal(pulled.f.af.af.fcu.speedManaged, false);
+      assert.deepEqual(said(pulled, w), ["PF: PULL SPEED"]);
+      assert.equal(pulled.handling.verified, w.handling.verified);
+      assert.equal(cueOf(pulled).id === "speed", maxS === 32); // by hand, the flying first
+      // Pulled again: nothing to say.
+      assert.deepEqual(said(efatoTick(pulled, goodHands(pulled), [], dt, pull).world, pulled), []);
+      let back = efatoTick(pulled, goodHands(pulled), [], dt, push).world;
+      assert.ok(back.f.af.af.fcu.speedManaged);
+      assert.deepEqual(said(back, pulled), ["PF: MANAGE SPEED"]);
+      for (let i = 0; i < 2.2 / dt; i++) back = efatoTick(back, goodHands(back), [], dt).world;
+      assert.ok(said(back, w).includes("PM: CHECKED"));
+    }
+  });
+  it("a selected speed is left alone in the acceleration, managed for the open climb, and flown in it", () => {
+    const knob = (w: EfatoWorld, ...sel: Selection[]) => efatoTick(w, goodHands(w), [], dt, sel).world;
+    let pulled = false;
+    let cue = "";
+    let w = efatoInit(PLAN);
+    // To the open climb, with the speed pulled just after the level-off.
+    w = fly(PLAN, {
+      from: (x) => {
+        if (pulled || !x.levelled) return x;
+        pulled = true;
+        return knob(x, { fcu: "SPD", action: "pull" });
+      },
+      maxS: 400,
+      taps: (x, t) => {
+        if (x.levelled && !x.climbing && !x.f.af.af.fcu.speedManaged) cue ||= cueOf(x).id === "speed" ? `${x.flapsLever}` : "";
+        return t.filter((a) => a !== "CONTINUE_ECAM");
+      },
+    });
+    assert.ok(pulled && !w.climbing, "no open climb on a selected speed");
+    assert.equal(cue, "0"); // the coach waits for green dot
+    w = knob(w, { fcu: "SPD", action: "push" });
+    assert.equal(cueOf(w).id, "opclb");
   });
   it("rejects premature level-off and unstable ECAM, then accepts a corrected clearance", () => {
     let w = fly(PLAN, { maxS: 54, taps: (x, t) => t.filter((a) => a !== "ECAM") });

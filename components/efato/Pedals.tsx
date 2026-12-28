@@ -1,6 +1,6 @@
 // The rudder pedals and the rudder trim of the engine failure practice.
 //
-// The pedals are a slide across the foot of the screen, measured from where
+// The pedals are a slide under the left thumb, measured from where
 // the thumb lands (as the 3D cockpit's knob, controls/RudderKnob.tsx), so
 // the thumb need not look for a knob; past full pedal the neutral point
 // follows it. A deliberate upward stroke gives the gear order on positive
@@ -25,7 +25,7 @@ import { COLORS, EFIS, PFD_FONT, PFD_FONT_BOLD, RADIUS, UI } from "@/components/
 const TRAVEL = 96;
 const KNOB_W = 34;
 const TRACK_PAD = 6;
-const CAPTION_FROM = 260; // narrower, the knob would be on it
+const CAPTION_FROM = 170; // narrower, the knob would be on it
 
 type PedalsProps = {
   width: number;
@@ -132,7 +132,7 @@ export const Pedals = React.memo(function Pedals({
         <Text style={[styles.side, styles.sideRight]}>R</Text>
         {width >= CAPTION_FROM && (
           <Text style={[styles.caption, captionSide === "L" ? styles.captionLeft : styles.captionRight]} numberOfLines={1}>
-            {liftLabel || "‹ RUDDER ›"}
+            {liftLabel || "RUDDER"}
           </Text>
         )}
         <View style={[styles.centre, { height: height * 0.4 }]} />
@@ -160,43 +160,34 @@ type TrimProps = {
   onReset: (held: boolean) => void;
 };
 
+// One row over the sidestick, for the right thumb (28 Dec 2026, the user: "on
+// top of the side stick, place the rudder trim").
 export const RudderTrim = React.memo(function RudderTrim({ width, height, deg, off, highlight, onRun, onReset }: TrimProps) {
-  const wide = width > height * 1.35; // landscape: the window beside the switch
-  const low = !wide && height < 126; // a short phone: each arrow beside its letter
   // Kept from render to render: the window changes while a switch is held.
   const runLeft = useCallback((held: boolean) => onRun(held ? -1 : 0), [onRun]);
   const runRight = useCallback((held: boolean) => onRun(held ? 1 : 0), [onRun]);
-  const windowH = wide ? height - 24 : Math.max(20, height * 0.19);
   const text = `${Math.abs(deg) < 0.05 ? "" : deg < 0 ? "L" : "R"}${Math.abs(deg).toFixed(1)}`;
   return (
-    <Module width={width} height={height} padding={7}>
-      <View style={[styles.trim, wide && styles.trimWide]}>
-        <View style={wide ? styles.windowSide : styles.windowTop}>
-          <Text style={[styles.trimCaption, wide && styles.trimCaptionSide]} numberOfLines={1}>
-            RUD TRIM
-          </Text>
-          <View style={[styles.window, { height: Math.min(30, windowH) }]}>
-            <Text style={[styles.windowText, off && styles.windowOff]} numberOfLines={1} adjustsFontSizeToFit>
-              {text}
-            </Text>
-          </View>
-        </View>
-        <View style={styles.switches}>
-          <View style={styles.switchRow}>
-            <Hold label="Rudder trim left" lit={highlight === "L"} beside={low} off={off} onHold={runLeft}>
-              <Text style={styles.switchText}>L</Text>
-              <View style={[styles.arrow, styles.arrowLeft]} />
-            </Hold>
-            <Hold label="Rudder trim right" lit={highlight === "R"} beside={low} off={off} onHold={runRight}>
-              <Text style={styles.switchText}>R</Text>
-              <View style={[styles.arrow, styles.arrowRight]} />
-            </Hold>
-          </View>
-          <Hold label="Rudder trim reset" small off={off} onHold={onReset}>
-            <Text style={styles.resetText}>RESET</Text>
-          </Hold>
-        </View>
+    <Module width={width} height={height} padding={4} style={styles.trim}>
+      <Hold label="Rudder trim left" lit={highlight === "L"} off={off} onHold={runLeft}>
+        <View style={[styles.arrow, styles.arrowLeft]} />
+        <Text style={styles.switchText}>L</Text>
+      </Hold>
+      <View style={styles.window}>
+        <Text style={[styles.trimCaption, width < 175 && styles.trimCaptionSmall]} numberOfLines={1}>
+          RUD TRIM
+        </Text>
+        <Text style={[styles.windowText, off && styles.windowOff]} numberOfLines={1}>
+          {text}
+        </Text>
       </View>
+      <Hold label="Rudder trim right" lit={highlight === "R"} off={off} onHold={runRight}>
+        <Text style={styles.switchText}>R</Text>
+        <View style={[styles.arrow, styles.arrowRight]} />
+      </Hold>
+      <Hold label="Rudder trim reset" small off={off} onHold={onReset}>
+        <Text style={styles.resetText}>RESET</Text>
+      </Hold>
     </Module>
   );
 });
@@ -206,7 +197,6 @@ function Hold({
   label,
   lit = false,
   small = false,
-  beside = false,
   off,
   onHold,
   children,
@@ -214,7 +204,6 @@ function Hold({
   label: string;
   lit?: boolean;
   small?: boolean;
-  beside?: boolean;
   off: boolean;
   onHold: (held: boolean) => void;
   children: React.ReactNode;
@@ -248,7 +237,7 @@ function Hold({
   const face = useAnimatedStyle(() => ({ opacity: down.get() ? 0.55 : 1 }));
   return (
     <GestureDetector gesture={press}>
-      <Animated.View style={[small ? styles.reset : styles.switch, beside && styles.beside, lit && styles.lit, off && styles.off, face]} accessible accessibilityRole="button" accessibilityLabel={label}>
+      <Animated.View style={[small ? styles.reset : styles.switch, lit && styles.lit, off && styles.off, face]} accessible accessibilityRole="button" accessibilityLabel={label}>
         {children}
       </Animated.View>
     </GestureDetector>
@@ -270,11 +259,10 @@ const styles = StyleSheet.create({
     position: "absolute",
     color: UI.label,
     fontFamily: PFD_FONT,
-    fontSize: 11,
-    letterSpacing: 1,
+    fontSize: 10,
   },
-  captionLeft: { left: 32 },
-  captionRight: { right: 32 },
+  captionLeft: { left: 24 },
+  captionRight: { right: 24 },
   side: {
     position: "absolute",
     color: UI.label,
@@ -327,32 +315,20 @@ const styles = StyleSheet.create({
     backgroundColor: UI.knobEdge,
   },
   trim: {
-    flex: 1,
-    gap: 5,
-  },
-  trimWide: {
     flexDirection: "row",
-    alignItems: "stretch",
-    gap: 8,
-  },
-  windowTop: {
-    gap: 2,
-  },
-  windowSide: {
-    width: "38%",
-    justifyContent: "center",
     gap: 4,
   },
   trimCaption: {
     color: COLORS.white,
     fontFamily: PFD_FONT,
-    fontSize: 10,
-    textAlign: "center",
+    fontSize: 8,
+    lineHeight: 10,
   },
-  trimCaptionSide: {
-    fontSize: 8.5,
+  trimCaptionSmall: {
+    fontSize: 7,
   },
   window: {
+    flex: 1.15,
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 4,
@@ -362,32 +338,21 @@ const styles = StyleSheet.create({
     color: COLORS.green,
     fontFamily: PFD_FONT_BOLD,
     fontSize: 15,
+    lineHeight: 18,
   },
   windowOff: {
     color: COLORS.grey,
   },
-  switches: {
-    flex: 1,
-    gap: 5,
-  },
-  switchRow: {
-    flex: 1,
-    flexDirection: "row",
-    gap: 5,
-  },
   switch: {
     flex: 1,
+    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 3,
-    borderRadius: RADIUS.sm,
+    gap: 5,
+    borderRadius: RADIUS.md,
     backgroundColor: UI.knob,
     borderWidth: 1,
     borderColor: UI.knobEdge,
-  },
-  beside: {
-    flexDirection: "row",
-    gap: 5,
   },
   switchText: {
     color: COLORS.white,
@@ -411,10 +376,10 @@ const styles = StyleSheet.create({
     borderLeftColor: COLORS.white,
   },
   reset: {
-    height: 24,
+    width: "18%",
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 6,
+    borderRadius: RADIUS.md,
     backgroundColor: UI.knob,
     borderWidth: 1,
     borderColor: UI.knobEdge,
@@ -422,7 +387,7 @@ const styles = StyleSheet.create({
   resetText: {
     color: COLORS.white,
     fontFamily: PFD_FONT,
-    fontSize: 10,
+    fontSize: 8,
   },
   lit: {
     borderWidth: 2,

@@ -18,10 +18,11 @@ export function turned(name: WindowName, current: number, clicks: number) {
   return Math.min(399, Math.max(100, current + clicks));
 }
 
+export const MANAGE_SPEED = "Tap SPD: managed speed";
 // Runway track, managed speed, cleared altitude. No invented turn or MSA.
 export function clearanceError(w: EfatoWorld): string | null {
   const af = w.f.af.af;
-  if (!af.fcu.speedManaged) return "Push SPD for managed speed";
+  if (!af.fcu.speedManaged) return MANAGE_SPEED;
   if (af.lateral !== "RWY TRK" && af.lateral !== "HDG" && af.lateral !== "TRK") return "Check lateral mode";
   const track = af.lateral === "RWY TRK" ? af.holdTrackDeg : af.fcu.headingDeg;
   if (Math.abs(((track - COURSE_DEG + 540) % 360) - 180) > 1) return "Set " + Math.round(COURSE_DEG) + "° and pull HDG";

@@ -1,10 +1,11 @@
 // The engine failure after take-off, flown by hand (23 Dec 2026, the user:
 // "an interactive and dynamic Hands on Game to practice EFATO"): the
 // take-off roll from 70 kt, the failure at V1 or in the climb-out, then the
-// whole procedure to green dot and the after take-off checklist. The thumbs
-// have the stick, the rudder, its trim and the two thrust levers; the crew
-// takes the orders and asks for the confirmations; the debrief judges it
-// all against the manuals.
+// whole procedure to green dot and the after take-off checklist. The left
+// thumb has the rudder and the two thrust levers, the right one the stick
+// and the trim over it; the crew takes the orders and asks for the
+// confirmations, and moves the gear and the flaps; the debrief judges it all
+// against the manuals.
 //
 // The view goes to what the crew is working at (27 Dec 2026, the user: "The
 // view should point automatically towards the item and then expect an action
@@ -51,6 +52,7 @@ import { rng } from "@/sim/failures/catalog";
 import { R2D } from "@/sim/units";
 
 import { setupOf, weatherOf } from "./choices";
+import ConfigLevers from "./ConfigLevers";
 import CrewStrip from "./CrewStrip";
 import Debrief from "./Debrief";
 import { efatoLive, nextCue, rateOf } from "./display";
@@ -66,6 +68,7 @@ import { sceneOf } from "./look/scene";
 import OrderDeck from "./OrderDeck";
 import { releasedPedal } from "./pedalInput";
 import { Pedals, RudderTrim } from "./Pedals";
+import SpeedKnob from "./SpeedKnob";
 import { noteEfato } from "./store";
 import TwinLevers, { type LeversHandle } from "./TwinLevers";
 import { shakeOf, useEfatoSound } from "./useEfatoSound";
@@ -489,6 +492,20 @@ export default function EfatoScreen() {
         ) : (
           <OrderDeck width={l.deck.w} height={l.deck.h} tall={l.landscape} buttons={hud.deck} answers={hud.answers} target={hud.tap} onTap={onTap} />
         )}
+      </View>
+      <Animated.View style={[at(l.speed), moved(l.speed, seen ? seen.speed : l.speed)]}>
+        <SpeedKnob
+          width={l.speed.w}
+          height={l.speed.h}
+          value={hud.fcu.spd.text}
+          managed={hud.fcu.spd.dot}
+          off={!hud.airborne}
+          highlight={hud.speed}
+          onSelect={onSelect}
+        />
+      </Animated.View>
+      <View style={at(l.config)}>
+        <ConfigLevers width={l.config.w} height={l.config.h} {...hud.config} />
       </View>
       <View style={[at(l.levers), styles.plate]}>
         <TwinLevers

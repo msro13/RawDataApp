@@ -1,6 +1,9 @@
-// What the pilot monitoring says in the engine failure practice (27 Dec
-// 2026, the user: "add the standard callouts from the PM in each
-// situation"): every line, as the crew's strip shows it. The keys name the
+// What the two pilots say in the engine failure practice: every line, as the
+// crew's strip shows it. The pilot monitoring's (27 Dec 2026, the user: "add
+// the standard callouts from the PM in each situation"), then the pilot
+// flying's (28 Dec 2026, the user: "I need to listen as well to the voice of
+// the pilot flying. Whenever he's commanding anything or checking any
+// parameter, always following the standard callouts"). The keys name the
 // recordings too (components/efato/voice/crewVoice.data.ts, one for each), so
 // a new line needs its words in scripts/sound/crew.py.
 //
@@ -89,6 +92,55 @@ export const PM_CALLS = {
   AFTER_STATUS: "After the ECAM's status page",
 } as const;
 export type PmCall = keyof typeof PM_CALLS;
+
+// The pilot flying's: the orders, the answers to the pilot monitoring's
+// questions, and what they read on the FMA, as the manuals above word them
+// (the A350's level-off, STOP and CONTINUE ECAM: its engine failure
+// tutorial). PULL and MANAGE are the user's words for the speed knob.
+export const PF_CALLS = {
+  PF_CHECKED: "CHECKED",
+  PF_GEAR_UP: "GEAR UP",
+  PF_FLAPS_1: "FLAPS ONE",
+  PF_FLAPS_0: "FLAPS ZERO",
+  // The FMA, as it changes
+  PF_RWY_TRK: "RWY TRK",
+  PF_HDG: "HDG",
+  PF_AP_ON: "AP 1 ON",
+  PF_AP_OFF: "AP OFF",
+  PF_ATHR: "A/THR",
+  PF_VS_0: "V/S 0",
+  PF_ALT: "ALT",
+  PF_OP_CLB: "OP CLB",
+  PF_MCT: "THR MCT, OP CLB, A/THR",
+  // The guidance
+  PF_CLEARANCE: `Runway track, managed speed, ${TAKEOFF.clearedFt.toLocaleString("en-US")} blue`,
+  PF_CLEARANCE_HDG: `Heading, managed speed, ${TAKEOFF.clearedFt.toLocaleString("en-US")} blue`,
+  PF_PULL_SPEED: "PULL SPEED",
+  PF_MANAGE_SPEED: "MANAGE SPEED",
+  PF_LEVEL_OFF: "PUSH TO LEVEL OFF",
+  // The radio
+  PF_MAYDAY_FAILURE: "MAYDAY, MAYDAY, MAYDAY, engine failure, standby",
+  PF_MAYDAY_FIRE: "MAYDAY, MAYDAY, MAYDAY, engine fire, standby",
+  PF_DEPARTURE: "Engine-out departure, straight ahead",
+  // The ECAM
+  PF_ECAM: "ECAM ACTIONS",
+  PF_STOP_ECAM: "STOP ECAM",
+  PF_CONTINUE_ECAM: "CONTINUE ECAM",
+  PF_LEVER_1: "Thrust lever 1, confirm?",
+  PF_LEVER_2: "Thrust lever 2, confirm?",
+  PF_DAMAGE: "Engine damage",
+  PF_NO_DAMAGE: "No damage",
+  PF_CONFIRM: "CONFIRM",
+  PF_NEGATIVE: "NEGATIVE",
+  PF_CLEAR_ENG: "CLEAR ENGINE",
+  PF_REMOVE_STATUS: "REMOVE STATUS",
+  // The after take-off checklist
+  PF_AFTER_TO: "AFTER TAKEOFF/CLIMB C/L",
+  PF_UP: "UP",
+  PF_ZERO: "ZERO",
+} as const;
+export type PfCall = keyof typeof PF_CALLS;
+export type CrewCall = PmCall | PfCall;
 
 // What waits for the pilot flying's answer.
 export const ASKS: readonly PmCall[] = [

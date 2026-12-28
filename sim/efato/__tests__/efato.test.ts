@@ -326,6 +326,8 @@ describe("the pilot monitoring", () => {
         "PM: POSITIVE CLIMB",
         "PF: GEAR UP",
         "PM: GEAR UP",
+        "PF: RWY TRK",
+        "PM: CHECKED",
         "PF: AP 1 ON",
         "PM: CHECKED",
         "PM: THR LEVER 1, IDLE",
@@ -333,8 +335,8 @@ describe("the pilot monitoring", () => {
         "PM: Any engine damage?",
         "PM: ENG MASTER 1, confirm?",
         "PM: OFF",
-        aircraft === "A350" ? "PF: PRESS ALT" : "PF: PUSH V/S",
-        aircraft === "A350" ? "PF: ALT" : "PF: V/S 0",
+        // Pressed, then read on the FMA: the A350 says no more than the mode.
+        ...(aircraft === "A350" ? ["PF: ALT"] : ["PF: PUSH TO LEVEL OFF", "PF: V/S 0"]),
         "PM: CHECKED",
         "PF: FLAPS ONE",
         "PM: SPEED CHECKED",
@@ -342,6 +344,8 @@ describe("the pilot monitoring", () => {
         "PF: FLAPS ZERO",
         "PM: SPEED CHECKED",
         "PM: FLAPS ZERO",
+        "PF: OP CLB",
+        "PM: CHECKED",
         "PF: THR MCT, OP CLB, A/THR",
         "PM: CHECKED",
         "PF: CONTINUE ECAM",
@@ -528,7 +532,7 @@ describe("the coach", () => {
       if (cue.id === "cl") h.lever = P.leverCl;
       const taps: Tap[] = [];
       const t = cue.target;
-      if (t && t !== "STICK" && t !== "RUDDER" && t !== "TRIM" && t !== "LEVER" && w.f.t - last > 1) {
+      if (t && t !== "STICK" && t !== "RUDDER" && t !== "TRIM" && t !== "LEVER" && t !== "SPEED" && w.f.t - last > 1) {
         taps.push(t);
         last = w.f.t;
       }
