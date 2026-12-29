@@ -18,6 +18,7 @@ import { a320Light } from "./a320Light";
 import { a320Markings } from "./a320Markings";
 import { deckMaterials, FINISH, PAINT, panelOverlay, sorted, texturePlanes } from "./a320Materials";
 import { A320_SIDE, a320Shell, flapLever, flapLeverAt, gearLever, gearLeverAt, lining } from "./a320Shell";
+import { finishes } from "./finishes";
 import type { Readings } from "./instruments";
 import type { Hardware } from "./sideGeometry";
 import { sideGraphics } from "./sideGraphics";
@@ -109,9 +110,14 @@ export async function a320Interior(weather: OutsideWeather, parked?: { moving: M
   const flaps = hung(flapLever, flapLeverAt);
   const gear = hung(gearLever, gearLeverAt);
   const art = sideGraphics();
-  const sides = [cockpitSide(1, art, A320_SIDE), cockpitSide(-1, art, A320_SIDE)];
+  const hands = finishes(weather);
+  const sides = [1, -1].map((sign) => cockpitSide(sign, art, A320_SIDE, hands));
   for (const { mesh } of sides) {
-    mesh.traverse((o) => { o.castShadow = o.receiveShadow = true; });
+    mesh.traverse((o) => {
+      const { material } = o as Mesh;
+      o.castShadow = material !== hands.shadow;
+      o.receiveShadow = o.castShadow && material !== hands.gloss; // black already
+    });
     cabin.add(mesh);
   }
   const light = a320Light(weather);
@@ -147,6 +153,7 @@ export async function a320Interior(weather: OutsideWeather, parked?: { moving: M
       soft.dispose();
       dusk.dispose();
       for (const side of sides) side.dispose();
+      hands.dispose();
       art.dispose();
       light.dispose();
       geometry.forEach((g) => g.dispose());

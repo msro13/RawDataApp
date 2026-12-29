@@ -9,7 +9,9 @@ import type { OutsideWeather } from "../outside/scene";
 import data from "./a350.data.json";
 import { a350Displays } from "./a350Displays";
 import { leverOffsets } from "./a350Layout";
+import { a350Levers } from "./a350Levers";
 import { cabinLight } from "./cabinLight";
+import { finishes } from "./finishes";
 import { cockpitSide } from "./sides";
 import { sideGraphics } from "./sideGraphics";
 import type { Readings } from "./instruments";
@@ -59,8 +61,10 @@ export async function a350Interior(weather: OutsideWeather) {
       metalness: m.metal, roughness: m.rough, emissive: new Color().fromArray(m.glow), emissiveMap: map,
     });
   });
-  const levers = { thrust: new Group(), flaps: new Group(), speedbrake: new Group(), gear: new Group() };
-  cabin.add(...Object.values(levers));
+  const finish = finishes(weather);
+  const handles = a350Levers(finish);
+  const levers = { speedbrake: new Group(), gear: new Group() };
+  cabin.add(handles.fixed, handles.thrust, handles.flaps, ...Object.values(levers));
   const geometry = data.parts.map(p => {
     const geo = unpack(p);
     const parent = p.motion ? levers[p.motion as keyof typeof levers] : cabin;
@@ -68,7 +72,7 @@ export async function a350Interior(weather: OutsideWeather) {
     return geo;
   });
   const legends = sideGraphics();
-  const sides = [cockpitSide(1, legends), cockpitSide(-1, legends)];
+  const sides = [1, -1].map((sign) => cockpitSide(sign, legends, undefined, finish));
   for (const side of sides) cabin.add(side.mesh);
   // Close the aft edge of the display model so the sky stays outside the windows.
   const lining = new MeshStandardMaterial({ color: 0x8292a5, roughness: 0.9, side: DoubleSide });
@@ -82,11 +86,10 @@ export async function a350Interior(weather: OutsideWeather) {
   const displays = a350Displays(cabin);
   return {
     cabin,
-    thrust: levers.thrust,
+    thrust: handles.thrust,
     show(d: Readings) {
       const o = leverOffsets(d);
-      levers.thrust.position.z = o.thrust;
-      levers.flaps.position.z = o.flaps;
+      handles.show(d);
       levers.speedbrake.position.z = o.speedbrake;
       levers.gear.position.set(0, o.gearY, o.gearZ);
       for (const side of sides) side.update(d.stick);
@@ -94,6 +97,8 @@ export async function a350Interior(weather: OutsideWeather) {
     },
     dispose() {
       for (const side of sides) side.dispose();
+      handles.dispose();
+      finish.dispose();
       legends.dispose();
       displays.dispose();
       roof.geometry.dispose();

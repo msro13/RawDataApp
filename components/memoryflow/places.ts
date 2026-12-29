@@ -15,6 +15,7 @@ import { leverOffsets } from "@/components/flightgame/cockpit/a350Layout";
 import { SIDE } from "@/components/flightgame/cockpit/glassProjection";
 import { A350_SIDE } from "@/components/flightgame/cockpit/sides";
 import { DECKS } from "@/components/flightgame/cockpit/decks";
+import { TAKEOVER_AT } from "@/components/flightgame/cockpit/stick";
 import { framed, GLARE, on, OVERHEAD, type P, PEDESTAL, PLACES, press, type Shot, type Spot, thrown } from "@/components/efato/look/places";
 import type { FlowControl } from "@/data/memoryFlows";
 import type { CardActor } from "@/data/memoryitems";
@@ -55,8 +56,8 @@ function grip([x, y, z]: readonly [number, number, number], c: Worked, at: P): M
     .multiply(new Matrix4().makeRotationZ(-c.roll * 0.32))
     .multiply(new Matrix4().makeTranslation(...at));
 }
-const GRIP: P = [-6, 88, -14];
-const TAKEOVER: P = [-32, 110, 2];
+const GRIP: P = [-8, 100, -12];
+const TAKEOVER: P = [...TAKEOVER_AT];
 const TOES = { turn: { axis: "right", about: [0, -30, -20] } } as const;
 const toes = (k: number) => ({ turn: { ...TOES.turn, deg: -15 * k } });
 const PEDAL_BOX = [[-245, 245], [-60, 195], [-60, 30]] as const;

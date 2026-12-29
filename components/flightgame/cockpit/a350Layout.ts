@@ -72,8 +72,19 @@ export function stationFocal(view: Station, w: number, h: number, zoom: number, 
   return w * h * zoom / extent;
 }
 
-// Local offsets along the engraved tracks. The source has the throttle
-// handles at idle, both speedbrake and flap handles at 456, and gear down.
+// The thrust and flap levers turn about a shaft under the pedestal, at `y`
+// and `z`, and their guides' faces curve about it `r` away: metres.
+export const QUADRANT = { y: 0.324, z: 0.416, r: 0.3 } as const;
+export const FLAP_GUIDE = { x: 0.1289, y: 0.5045, z: 0.8071, r: 0.11 } as const;
+// How far up the levers the pilots' hands are.
+export const THRUST_GRIP_R = 0.388, FLAP_HANDLE_R = 0.161;
+const IDLE_Z = 0.4679, FLAPS_Z = 0.7715; // where offsets of nothing leave them
+// How far aft of upright they lean, radians, from leverOffsets().
+export const thrustTurn = (offset: number) => (IDLE_Z - QUADRANT.z + offset) / QUADRANT.r;
+export const flapTurn = (offset: number) => (FLAPS_Z - FLAP_GUIDE.z + offset) / FLAP_GUIDE.r;
+
+// Offsets along the engraved tracks: the thrust levers from idle, the
+// speedbrake and flap levers from 456 on the poster, the gear from down.
 export function leverOffsets(d: Pick<Readings, "thrust" | "flaps" | "speedbrake" | "gearDown" | "gearLever">) {
   const travel = d.thrust < 0 ? -34 * d.thrust : -133 * d.thrust;
   const gear = (1 - (d.gearLever ?? (d.gearDown ? 1 : 0))) * 43 * 0.00122;
