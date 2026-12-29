@@ -2,6 +2,7 @@
 // headers so the glass content runs under them. iOS 26 draws its own scroll
 // edge effect there; earlier versions get a blur.
 import { Stack } from "expo-router";
+import { ACTIVITIES } from "@/components/ui/activities";
 import { useColorScheme } from "@/components/ui/scheme";
 
 import { liquidGlass } from "@/components/ios/Glass";
@@ -27,7 +28,7 @@ export default function TaskSharingLayout() {
       <Stack.Screen
         name="index"
         options={{
-          title: "Procedures",
+          title: ACTIVITIES.tasks.title,
           headerLargeTitle: true,
           headerLargeTitleShadowVisible: false,
           headerLargeStyle: { backgroundColor: "transparent" },

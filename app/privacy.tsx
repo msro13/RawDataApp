@@ -27,7 +27,8 @@
 //   step, nothing about who; shared_landings (sharedLanding.ts, 23 Dec 2026):
 //   the report and the replay behind the link, no account, until it expires;
 // - no ads, analytics or tracking SDK; feedback by the tester's own mail app;
-//   expo-updates' installation ID; TestFlight.
+//   expo-updates' installation ID; what Apple passes
+//   on, from TestFlight and from its crash reports.
 // The App Store Connect privacy answers that match it are in
 // docs/store/app-privacy.md: change both together.
 import React from "react";
@@ -103,7 +104,7 @@ const SECTIONS: Section[] = [
       ["When you choose to share a challenge, anyone with the link can read its settings, weather seed, expiry, landing score, g figure, centreline offset and touchdown distance. It also carries your username, if you have chosen one, unless you turn off “Send it as” on the sharing sheet. The link carries no account or device identifier. It works through its expiry date, at most 30 days. So that the link can show your landing’s report and replay, sharing also sends our server the touchdown’s figures, the flight path, the aircraft’s movements, the aircraft shown and the weather. Anyone with the link can watch them. They are kept without your name, account or device, so we cannot tell whose they are, and are not available after the expiry date. Deleting an account cannot recall links, images or clips others have received."],
       ["To see whether challenges are used, our server keeps a daily total of how many were sent, opened, flown and answered, how many pilots sent their first, and how many people tapped Get Runway 35. Each adds one to that day’s total. The totals hold nothing about you, your device or your landing, and cannot be traced back to you. Your device remembers which links it has counted, so that none is counted twice."],
       ["Your automatic personal best and the replays saved on this device, as a guest or without a connection, stay on it. Anyone using this device profile can watch them. When you export an image or video, you choose where it goes. The optional Daily reminder is scheduled locally."],
-      ["When you save a replay while signed in, we store its flight path, aircraft movements, the aircraft shown, weather, score, time and any playable challenge with your account. Saved replays start private. Friends lets everyone who currently shares a crew with you watch, including new members. Public lets anyone with the link watch. Viewers can export clips and share challenge links. Your device keeps a copy of them, so that you can watch without a connection, until you sign out. You can change access or delete recordings in Profile → Replays. Deleting your account removes your saved recordings. These changes cannot recall copies already shared."],
+      ["When you save a replay while signed in, we store its flight path, aircraft movements, the aircraft shown, weather, score, time and any playable challenge with your account. Saved replays start private. Crews lets everyone who currently shares a crew with you watch, including new members. Public lets anyone with the link watch. Viewers can export clips and share challenge links. Your device keeps a copy of them, so that you can watch without a connection, until you sign out. You can change access or delete recordings in Profile → Replays. Deleting your account removes your saved recordings. These changes cannot recall copies already shared."],
       ["Posting a weekly result sends your username, score, centreline offset and stability flag for the entry to our server. We keep the best points, name, time and associated account for each event, and award winner badges. Public event results are visible to everyone. A featured guest’s name and result can also appear as the target."],
       ["For private crews we store the crew name, invitation code, member accounts and any challenge set for that week. Crew boards and challenges are visible to members. Anyone with a valid code can join. Leaving removes your crew results and any challenge you set, including its board. Deleting a crew or its owner’s account removes the whole crew. Deleting your account removes your memberships, results and badges."],
     ],
@@ -193,12 +194,12 @@ const SECTIONS: Section[] = [
     ],
   },
   {
-    heading: "TestFlight",
+    heading: "Reports from Apple",
     paragraphs: [
       [
-        "If you installed the app through Apple's TestFlight, Apple passes on to us the crash reports and the feedback you send through TestFlight, with technical details of your device; if you were invited by email, we know that address. ",
+        "Apple may pass on to us crash reports and the feedback you send through Apple, with technical details of your device. If we invited you by email to install the app through Apple, we know that address. ",
         { text: "Apple's privacy policy", href: "https://www.apple.com/legal/privacy/" },
-        " covers TestFlight.",
+        " covers what Apple collects.",
       ],
     ],
   },

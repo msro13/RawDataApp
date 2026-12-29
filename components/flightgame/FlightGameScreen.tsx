@@ -2769,7 +2769,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
 
   // Keep the first report focused on replay without changing Career unlocks.
   const nextLevel = report?.firstLanding ? null : report?.opened;
-  const replayTip = !!report?.firstLanding && !!replay;
+  const replayFirst = !!report?.firstLanding && !!replay;
 
   // The status bar is hidden by the route (app/flightgame/_layout.tsx).
   return (
@@ -2869,7 +2869,7 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
             onReplay={replay ? onReplay : undefined}
             actions={[
               { label: "Exit", onPress: onClose },
-              { label: "Fly it again", onPress: onReset, primary: true },
+              { label: "Fly again", onPress: onReset, primary: true },
             ]}
           />
         )}
@@ -2897,7 +2897,6 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
             peakG={report.peakG}
             bounced={report.bounced}
             subtitle={report.firstLanding && report.opened ? "" : report.subtitle}
-            replayTip={replayTip}
             stars={report.stars}
             newBest={report.newBest}
             celebrate={report.celebrate}
@@ -2908,14 +2907,14 @@ export default function FlightGameScreen({ round }: { round?: Round }) {
             // Exit's former place (13 Dec 2026, the user).
             onClose={onClose}
             actions={[
-              ...(replay ? [{ label: "Replay", icon: "play-arrow" as const, onPress: onReplay, primary: replayTip }] : []),
+              ...(replay ? [{ label: "Replay", icon: "play-arrow" as const, onPress: onReplay, primary: replayFirst }] : []),
               ...(game.kind === "career"
                 ? [
-                    { label: "Try again", onPress: onReset, primary: !nextLevel && !replayTip },
+                    { label: "Fly again", onPress: onReset, primary: !nextLevel && !replayFirst },
                     ...(nextLevel ? [{ label: "Next level", onPress: () => onLevel(nextLevel), primary: true }] : []),
                   ]
                 : [
-                    { label: "Try again", onPress: onReset, primary: !replayTip },
+                    { label: "Fly again", onPress: onReset, primary: !replayFirst },
                   ]),
             ]}
           />

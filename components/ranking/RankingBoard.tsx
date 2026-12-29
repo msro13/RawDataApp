@@ -222,7 +222,7 @@ export default function RankingBoard({ tab = false }: { tab?: boolean }) {
         </Text>
         {!rankingAvailable() ? (
           <Card>
-            <Row first icon="schedule" title="The ranking opens soon" detail="This version of the app is not connected to it yet." />
+            <Row first icon="wifi-off" title="The ranking is unavailable" detail="Update Runway 35 and try again." />
           </Card>
         ) : (
           <>

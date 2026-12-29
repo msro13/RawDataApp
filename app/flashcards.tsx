@@ -77,13 +77,12 @@ export default function FlashcardsScreen() {
   return (
     <View style={[styles.page, { paddingTop: top }]}>
       <PageHead title="A320 memory items flashcards" />
-      {/* The bar: close, where in the deck, Learn or Test. */}
+      {/* The bar: where in the deck, Learn or Test, and the way out. */}
       <View style={styles.bar}>
-        <View style={styles.round}>{hydrated && <RoundButton icon="close" label="Close" onPress={close} />}</View>
         <View style={styles.barTitle}>
-          <Text style={styles.title}>Memory items</Text>
+          <Text style={styles.title} accessibilityRole="header">Flashcards</Text>
           <Text style={styles.count}>
-            A320 · {index + 1} of {MEMORY_CARDS.length}
+            {index + 1} of {MEMORY_CARDS.length}
           </Text>
         </View>
         <Segmented
@@ -96,6 +95,7 @@ export default function FlashcardsScreen() {
             setTest(m === "Test");
           }}
         />
+        <View style={styles.round}>{hydrated && <RoundButton glass icon="close" label="Close" size={44} onPress={close} />}</View>
       </View>
 
       <View style={styles.area} onLayout={onArea}>
@@ -139,10 +139,10 @@ export default function FlashcardsScreen() {
         {hydrated && <RoundButton icon="view-in-ar" label={`${card.title} in the 3D cockpit`} size={INK.pillHeight} iconSize={24} onPress={() => router.push({ pathname: "/memoryflow", params: { card: card.id } })} />}
         {drills.length > 0 ? (
           <PillButton
-            title="Practice"
+            title="Fly it"
             onPress={() => router.push({ pathname: "/flightgame/play", params: { mode: "drill", failure: drills[Math.floor(Math.random() * drills.length)] } })}
             style={styles.action}
-            accessibilityLabel={`Practice ${card.title} in the simulator`}
+            accessibilityLabel={`Fly it, ${card.title}`}
           />
         ) : (
           <PillButton
@@ -171,20 +171,21 @@ const useStyles = lookStyles(({ INK }) => StyleSheet.create({
     gap: SPACING.md,
   },
   round: {
-    width: 46,
-    height: 46,
+    width: 44,
+    height: 44,
   },
   barTitle: {
     flex: 1,
   },
   title: {
     color: INK.text,
-    fontSize: 17,
+    fontSize: 22,
     fontWeight: "700",
+    letterSpacing: -0.3,
   },
   count: {
     color: INK.text2,
-    fontSize: 13,
+    fontSize: 15,
     fontVariant: ["tabular-nums"],
   },
   area: {

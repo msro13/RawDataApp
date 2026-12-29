@@ -1,4 +1,5 @@
 import { Stack } from "expo-router";
+import { ACTIVITIES } from "@/components/ui/activities";
 import { useLook } from "@/components/ui/scheme";
 
 // Opened deep (Home's Quiz and Progress), the phases' page lies under the
@@ -21,7 +22,7 @@ export default function TaskSharingLayout() {
         // layout (_layout.ios.tsx); on the web a transparent header sat
         // over the first row.
         options={{
-          title: "Procedures",
+          title: ACTIVITIES.tasks.title,
         }}
       />
       <Stack.Screen

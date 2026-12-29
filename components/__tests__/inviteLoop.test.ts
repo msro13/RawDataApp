@@ -72,10 +72,10 @@ describe("the link's card", () => {
 describe("Get Runway 35", () => {
   it("keeps TestFlight until the listing is explicitly live and changes both labels with the URL", () => {
     for (const flag of [undefined, "0", "true"]) {
-      const beta = installDestination(flag);
-      assert.match(beta.url, /^https:\/\/testflight\.apple\.com\//);
-      assert.match(beta.link, /TestFlight/);
-      assert.match(beta.detail, /TestFlight/);
+      const before = installDestination(flag);
+      assert.match(before.url, /^https:\/\/testflight\.apple\.com\//);
+      // Nothing the app says calls it a beta (29 Dec 2026, the user).
+      assert.doesNotMatch(before.link + before.detail, /TestFlight|beta/i);
     }
     const live = installDestination("1");
     assert.equal(live.url, "https://apps.apple.com/app/id6832934485");

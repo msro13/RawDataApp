@@ -191,29 +191,27 @@ export const AUTOBRK = {
   unlit: 0.13, // the opacity of an unlit legend
 };
 
-// The app's look, in the dark: black and white (decided 11 Dec 2026, the user: "replace
-// the current color style and palette from all the app to make it like the
-// one on the latest interview functionality"; the interview's own since 10
-// Dec 2026, from the user's screenshots of another app). Pure black, bold
-// white headlines, grey secondary text, big white pill buttons with black
-// text, dark rounded cards, round dark buttons and translucent glass labels
-// over a picture. A verdict's colours (green, yellow, red) say something:
-// a rating, a result, a caution, in a dot or an icon rather than a fill.
-// And a little colour of the app's own since the evening of 11 Dec 2026 (the
-// user: "adding some color (not much) to the screens"), the icon's two
-// halves: `sky`, its blue, on what is here or leads on (the chosen tab, a
-// slider's and a step's filled part, a tile's icon, the stars to give, a
-// link), never a fill
-// under text, never a verdict, and not among the interview's ratings, whose
-// cyan is its neighbour (its one fill: the interview's speak button, a
-// deeper blue, `voice`, the user's choice of 13 Dec 2026); and the sunset, a
-// light on the Challenge and its ranking (LIGHT below). Home's background
-// alone has more: its blooms (BLOOM, 23 Dec 2026, the user). No orange beyond that: a solid
-// one sits beside the red verdict and the bronze, and is a caution to a
-// pilot. Its pieces: components/ui/Ink.tsx. The cockpit's displays and
-// panels keep the aircraft's colours (COLORS, EFIS, FCU and the others
-// above). Its light twin, for a device set to light, is INK_LIGHT below;
-// a screen takes whichever is on from components/ui/scheme.tsx.
+// The app's look, in the dark: Apple's own apps' (29 Dec 2026, the user, with
+// screenshots of Apple Games, Apple Support and the App Store: "Redesign the
+// menus to look like menus Apple would use for it's software"). Pure black
+// pages, bold white titles, grey secondary text, dark rounded cards of rows
+// between hairlines, round glass buttons, all of the black and white look
+// of 11 Dec 2026; and since that day's evening, colour in four places:
+// - `prominent`, the blue of a page's one action and of a chosen chip, white
+//   on it (white pills with black text before);
+// - `sky`, a lighter blue, on words and thin things: what is here or leads on
+//   (the chosen tab, a slider's filled part, a link), never a fill under text;
+// - HUE below, each thing to do's own, on its icon's tile and on the wide
+//   cards (components/ui/activities.ts), never a verdict;
+// - SKY and LIGHT below, Home's sky and the sunset on the Challenge.
+// A verdict's colours (green, yellow, red) say something: a rating, a result,
+// a caution, in a dot, an icon or a word. The interview's cyan is among its
+// ratings, and its speak button has a blue of its own (`voice`).
+// Its pieces: components/tester/Cards.tsx, Sheet.tsx and components/ui. The
+// cockpit's displays and panels keep the aircraft's colours (COLORS, EFIS,
+// FCU and the others above). Its light twin, for a device set to light, is
+// INK_LIGHT below; a screen takes whichever is on from
+// components/ui/scheme.tsx.
 export const INK = {
   bg: "#000000",
   card: "#1C1C1E", // a card, the fleet manager's bubble, a chip
@@ -225,7 +223,7 @@ export const INK = {
   text: "#FFFFFF",
   text2: "rgba(235, 235, 245, 0.62)", // white on black 12:1 or better, text2 7:1
   text3: "rgba(235, 235, 245, 0.38)",
-  button: "#FFFFFF", // the pill, the pilot's bubble, a chosen chip
+  button: "#FFFFFF", // the pilot's bubble, a filled button that is not the page's action
   buttonPressed: "#D1D1D6",
   onButton: "#000000",
   onButton2: "rgba(0, 0, 0, 0.62)", // a second line on white
@@ -239,15 +237,15 @@ export const INK = {
   // The app's own colour: on black 8.3:1, a card 6.7:1, an inset 5.5:1.
   sky: "#5AA5FF",
   skyOnButton: "#0A5FD0", // the same on the button's white: 5.9:1
-  // The interview's speak button (13 Dec 2026, the user's screenshot of a
-  // chat app's composer): a round blue fill, deeper than sky so that its
-  // white waveform reads (3.5:1); the one fill of the app's blue.
   // The page's one action (29 Dec 2026, the user: "menus Apple would use for
   // its software"): the blue of the App Store's Open, a step deeper so that
   // its white words read (4.6:1). White, black on it, from 10 Dec 2026.
   prominent: "#1F6FEB",
   prominentPressed: "#1A5CC4",
   onProminent: "#FFFFFF",
+  // The interview's speak button (13 Dec 2026, the user's screenshot of a
+  // chat app's composer): a round blue fill, deeper than sky so that its
+  // white waveform reads (3.5:1).
   voice: "#3C86F7",
   voicePressed: "#2F6CD0",
   onVoice: "#FFFFFF",
@@ -290,12 +288,10 @@ export const HOME = {
   gold: "#FFD60A",
   silver: "#D1D1D6",
   bronze: "#D69A66",
-  grabber: "rgba(255, 255, 255, 0.4)", // the sheet's handle (Home)
   glassEdge: "rgba(255, 255, 255, 0.16)",
   tabBar: "rgba(28, 28, 30, 0.92)", // the web's floating tab bar: the chosen tab's blue 3:1 over a white pill
   tabOn: "rgba(255, 255, 255, 0.14)", // its chosen tab
   tabShadow: "rgba(0, 0, 0, 0.45)",
-  sheetRadius: 38,
   cardRadius: INK.cardRadius,
   // Over the cockpit, under the post-flight cards (the debrief's and the
   // report's: one since 1 Dec 2026).
@@ -311,7 +307,7 @@ export const HOME = {
 // look. Never a verdict: those are dots, words and glyphs (VERDICT_TINT).
 const HUE_BASE = {
   red: { base: "#FF453A", tile: ["#FF7A70", "#E0362C"] },
-  orange: { base: "#FF9F0A", tile: ["#FFB648", "#EE6C0C"] },
+  orange: { base: "#FF9F0A", tile: ["#FFB648", "#E2620A"] },
   green: { base: "#30D158", tile: ["#5EDB7C", "#1E9E43"] },
   teal: { base: "#40C8E0", tile: ["#5FD2E4", "#1787A6"] },
   blue: { base: "#3D9BFF", tile: ["#62B0FF", "#1F6FEB"] },
@@ -366,8 +362,8 @@ export const SKY = {
 
 // The sunset (Home's picture until 14 Dec 2026) falling on a card from its
 // top left: a radial gradient laid on the card's own fill
-// (components/ui/gradient.ts). Only on the Challenge (its card, its line on
-// the low sheet, How to land) and the pilot's place on its ranking. At its
+// (components/ui/gradient.ts). Only on the Challenge
+// (How to land, its report) and the pilot's place on its ranking. At its
 // peak on a card white keeps 12:1 and text2 5:1: no fainter text in it,
 // and no stronger. It ends in its own colour at nothing, not in
 // `transparent`, which greys the middle.
@@ -496,7 +492,6 @@ const HOME_LIGHT: Twin<typeof HOME> = {
   gold: "#856300",
   silver: "#6E6E73",
   bronze: "#96572A",
-  grabber: "rgba(0, 0, 0, 0.28)",
   glassEdge: "rgba(0, 0, 0, 0.1)",
   tabBar: "rgba(255, 255, 255, 0.94)",
   tabOn: "rgba(0, 0, 0, 0.08)",

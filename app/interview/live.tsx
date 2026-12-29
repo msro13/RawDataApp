@@ -26,7 +26,7 @@ export default function LiveInterviewScreen() {
   const [entry] = useState(() => interviewById(id));
   if (entry) return <Room entry={entry} demo={__DEV__ && demo === "1"} />;
   return (
-    <InkScreen left={<RoundButton icon="chevron-left" label="Back to your interviews" onPress={() => router.back()} />}>
+    <InkScreen left={<RoundButton glass size={44} icon="chevron-left" label="Back to your interviews" onPress={() => router.back()} />}>
       <View style={styles.missing}>
         <Text style={styles.line}>This interview is no longer on this device.</Text>
       </View>
@@ -56,7 +56,7 @@ function Room({ entry, demo }: { entry: InterviewEntry; demo: boolean }) {
 
   return (
     <InkScreen
-      left={<RoundButton icon="chevron-left" label="Leave the interview" onPress={() => router.back()} />}
+      left={<RoundButton glass size={44} icon="chevron-left" label="Leave the interview" onPress={() => router.back()} />}
       center={
         <Text style={styles.question} accessibilityRole="header">
           {leaving ? "Interview over" : questionLine(state.entry)}

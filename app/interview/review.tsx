@@ -60,7 +60,7 @@ export default function InterviewReview() {
   };
 
   return (
-    <InkScreen left={<RoundButton icon="chevron-left" label="Back to your interviews" onPress={() => router.back()} />}>
+    <InkScreen left={<RoundButton glass size={44} icon="chevron-left" label="Back to your interviews" onPress={() => router.back()} />}>
       <ScrollView style={styles.flex} contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + SPACING.xl }]}>
         {entry ? (
           <>

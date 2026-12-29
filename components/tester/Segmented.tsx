@@ -36,7 +36,7 @@ export function Segmented<T extends string>({
             hitSlop={compact ? 6 : { top: 5, bottom: 5 }}
             style={({ pressed }) => [styles.segment, compact && styles.segmentCompact, on ? styles.on : pressed && styles.pressed]}
           >
-            <Text style={[styles.text, compact && styles.textCompact, on && styles.textOn]} numberOfLines={1}>
+            <Text style={[styles.text, compact && styles.textCompact, on && styles.textOn]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
               {labelOf(o)}
             </Text>
           </Pressable>
@@ -56,7 +56,7 @@ const useStyles = lookStyles(({ HOME, INK }) => StyleSheet.create({
   segment: {
     flex: 1,
     minHeight: 34,
-    paddingHorizontal: 4,
+    paddingHorizontal: 2,
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 17,

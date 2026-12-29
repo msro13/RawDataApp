@@ -55,7 +55,7 @@ export function TextLink({ title, onPress, tint, disabled, icon, strong, text = 
       title={title}
       trailing={icon && SYMBOL[icon]}
       look="borderless"
-      color={tint ?? INK.text2}
+      color={tint ?? INK.sky}
       text={text}
       weight={strong ? "semibold" : "regular"}
       wrap

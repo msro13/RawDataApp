@@ -18,6 +18,8 @@
 # - assets/images/icon.png (1024, opaque): the icon for iOS (app.json's
 #   ios.icon since 23 Dec 2026), where iOS rounds the corners and makes the
 #   dark and tinted versions itself, and for all that takes `icon`.
+# - assets/images/icon-small.png (264, 88 pt at 3x): the welcome sheet's
+#   (components/tester/Onboarding.tsx).
 # - assets/images/adaptive-icon.png and adaptive-icon-background.png
 #   (Android, 1024 on the 108 dp canvas): the picture fills the 72 dp in
 #   view; behind it its sky and its foot, for the launcher's parallax.
@@ -100,6 +102,7 @@ def write_pngs():
     public = os.path.join(ROOT, "public")
     scaled(pic, SIZE).save(os.path.join(images, "icon.png"), optimize=True)
     for path, size in (
+        (os.path.join(images, "icon-small.png"), 264),
         (os.path.join(images, "favicon.png"), 48),
         (os.path.join(public, "icon-512.png"), 512),
         (os.path.join(public, "icon-192.png"), 192),

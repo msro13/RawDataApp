@@ -31,10 +31,9 @@ const HAND_MADE = /<(Pressable|HoverPressable|InkButton|TouchableOpacity|Touchab
 
 // A whole card, row or answer, which opens or marks itself.
 const CONTENT = [
-  "app/interview/index.tsx",
   "app/systemsquiz.tsx",
+  "components/InfoPage.tsx", // Support's questions, each opening its answer
   "components/flashcards/MemoryCardFaces.tsx",
-  "components/home/ProgressLine.tsx",
   "components/interview/Composer.tsx", // a problem's own words, tapped away
   "components/tasksharing/PhaseListScreen.ios.tsx",
   "components/tasksharing/PracticeScreen.ios.tsx",
@@ -60,7 +59,6 @@ const COCKPIT = [
   "components/flightgame/nd/EfisPanel.tsx",
 ];
 const OTHER = [
-  "components/home/DetentSheet.tsx", // the sheet's handle
   "components/ios/Glass.tsx", // what the cards above are made of
   "components/session/SessionScreen.tsx", // the simulator session's own page, not in the app's menus
   "components/splash/AnimatedSplash.tsx", // a tap anywhere skips it

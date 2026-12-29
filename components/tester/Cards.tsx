@@ -203,7 +203,7 @@ export function PlayRow({ icon, hue, title, detail, action, actionLabel, onActio
       <View style={[styles.playBody, !first && styles.separator]}>
         <View style={styles.rowText}>
           <Text style={styles.playTitle} numberOfLines={2}>{title}</Text>
-          {detail ? <Text style={styles.playDetail} numberOfLines={3}>{detail}</Text> : null}
+          {detail ? <Text style={styles.playDetail} numberOfLines={4}>{detail}</Text> : null}
         </View>
         <PillButton small dark text="subheadline" title={action} accessibilityLabel={actionLabel ?? `${action}, ${title}`} onPress={onAction} style={styles.capsule} />
       </View>

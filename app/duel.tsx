@@ -19,7 +19,9 @@ import ChallengeReport from "@/components/flightgame/landing/ChallengeReport";
 import ReplayOverlay from "@/components/flightgame/replay/ReplayOverlay";
 import { LIGHT } from "@/components/flightgame/theme";
 import { AlwaysDark, lookStyles, useLook } from "@/components/ui/scheme";
+import { IconTile } from "@/components/tester/Cards";
 import { useTesterProfile } from "@/components/tester/store";
+import { ACTIVITIES } from "@/components/ui/activities";
 import { gradient } from "@/components/ui/gradient";
 import { PillButton } from "@/components/ui/Ink";
 import PageHead from "@/components/PageHead";
@@ -75,8 +77,11 @@ function Shared({ flight, pass, from: sender, landing: kept, view }: Params) {
   return <SafeAreaView style={s.fill}>
     <ScrollView contentContainerStyle={s.wrap}>
       <View style={[s.card, gradient(LIGHT.sunset)]}>
-        <Text style={s.brand}>RUNWAY 35   /   MATCH</Text>
-        <Text style={s.title}>{invite ? "Your controls" : "Challenge unavailable"}</Text>
+        <View style={s.head}>
+          <IconTile icon={ACTIVITIES.challenge.icon} hue={ACTIVITIES.challenge.hue} size={56} />
+          <Text style={s.brand}>{invite && from ? from + " challenges you" : "Runway 35 challenge"}</Text>
+          <Text accessibilityRole="header" style={s.title}>{invite ? "Your controls" : "Challenge unavailable"}</Text>
+        </View>
         {invite ? <>
           <Text style={s.detail}>{describe(invite)}</Text>
           <Text style={s.score}>{invite.target.score}/100</Text>
@@ -157,12 +162,13 @@ function Landing({ invite, landing, from, watch, onFly, onClose, onSeen }: {
 const useStyles = lookStyles(({ HOME }) => StyleSheet.create({
   fill: { flex: 1, backgroundColor: HOME.backdrop },
   wrap: { flexGrow: 1, justifyContent: "center", padding: 18 },
-  card: { borderRadius: HOME.cardRadius, backgroundColor: HOME.card, alignSelf: "center", maxWidth: 440, width: "100%", padding: 22, gap: 18 },
-  brand: { color: HOME.sunlit, textAlign: "center", fontWeight: "700", letterSpacing: 1.4 },
-  title: { color: HOME.text, fontSize: 32, fontWeight: "700", textAlign: "center" },
+  card: { borderRadius: HOME.cardRadius, backgroundColor: HOME.card, alignSelf: "center", borderCurve: "continuous", maxWidth: 440, width: "100%", padding: 22, gap: 18 },
+  head: { alignItems: "center", gap: 8 },
+  brand: { color: HOME.sunlit, fontSize: 15, textAlign: "center", fontWeight: "600", marginTop: 4 },
+  title: { color: HOME.text, fontSize: 34, fontWeight: "700", letterSpacing: -0.6, textAlign: "center" },
   score: { color: HOME.text, fontSize: 60, fontWeight: "800", letterSpacing: -2, textAlign: "center" },
   detail: { color: HOME.text2, fontSize: 17, lineHeight: 23, textAlign: "center" },
-  small: { color: HOME.text2, textAlign: "center" },
+  small: { color: HOME.text2, fontSize: 15, lineHeight: 20, textAlign: "center" },
   loading: { gap: 8 },
   fly: { position: "absolute", alignSelf: "center", zIndex: 11 },
 }));

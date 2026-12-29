@@ -73,7 +73,7 @@ export function RoundButton({ icon, label, onPress, size = 46, disabled, bare, g
 
 export function TextLink({ title, onPress, tint: own, disabled, icon, strong, text = "body", style, accessibilityLabel }: TextLinkProps) {
   const { INK } = useLook();
-  const tint = own ?? INK.text2;
+  const tint = own ?? INK.sky;
   const styles = useStyles();
   return (
     <Pressable

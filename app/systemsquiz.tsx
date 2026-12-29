@@ -10,6 +10,7 @@ import { afterReview, quizRound, resultOf, reviewQuestions, scorePct, summarizeR
 import { recordSystemsResult, systemsResultsStore } from "@/components/systemsquiz/store";
 import { Card, SectionLabel } from "@/components/tester/Cards";
 import Sheet from "@/components/tester/Sheet";
+import { ACTIVITIES } from "@/components/ui/activities";
 import { Dot, PillButton } from "@/components/ui/Ink";
 import { A320_SYSTEMS_QUESTIONS, SYSTEMS_LETTERS, type SystemsLetter, type SystemsQuestion } from "@/data/a320Systems";
 
@@ -30,7 +31,7 @@ export default function SystemsQuizScreen() {
   const showAnswer = useCallback(() => scroll.current?.scrollToEnd({ animated: !reduce }), [reduce]);
   const close = () => router.canGoBack() ? router.back() : router.replace("/train");
   return (
-    <Sheet title="A320 Systems" modal onClose={close} scrollRef={scroll}>
+    <Sheet title={ACTIVITIES.systems.title} modal onClose={close} scrollRef={scroll}>
       {/* Drawn at random, so only once the page is live (Sheet holds its
           children until then): the web's static page and its first render
           agree. */}

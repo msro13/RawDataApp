@@ -51,13 +51,16 @@ export default function Sheet({ title, eyebrow, intro, right, hero, maxWidth, mo
   const hydrated = useHydrated(); // the content has icons: see useHydrated
   // An iOS modal sheet starts below the status bar; elsewhere a modal is
   // the whole screen.
-  const top = modal && Platform.OS === "ios" ? SPACING.sm : insets.top;
+  const top = modal && Platform.OS === "ios" ? SPACING.sm : Math.max(insets.top, modal ? SPACING.sm : 0);
   const scrollY = useSharedValue(0);
   const onScroll = useAnimatedScrollHandler((e) => {
     scrollY.set(e.contentOffset.y);
   });
   // The large title's foot, from the content's top: past it the small one shows.
   const gone = (modal ? BAR : 0) + (eyebrow ? 22 : 0) + 34;
+  // Once the page is live: what the web's static page was given stays
+  // otherwise, and it knows no window.
+  const width = hydrated && maxWidth ? { maxWidth } : null;
   const barStyle = useAnimatedStyle(() => ({ opacity: interpolate(scrollY.get(), [modal ? 4 : gone - 30, modal ? 24 : gone - 6], [0, 1], Extrapolation.CLAMP) }));
   const nameStyle = useAnimatedStyle(() => ({ opacity: interpolate(scrollY.get(), [gone - 12, gone + 4], [0, 1], Extrapolation.CLAMP) }));
   return (
@@ -73,7 +76,7 @@ export default function Sheet({ title, eyebrow, intro, right, hero, maxWidth, mo
         contentContainerStyle={[fill && styles.fill, { paddingBottom: insets.bottom + (modal ? SPACING.xl : TAB_BAR_ROOM) }]}
       >
         {hero ? <View style={styles.hero}>{hydrated ? hero(scrollY) : null}</View> : null}
-        <View style={[styles.content, maxWidth ? { maxWidth } : null, fill && styles.fill, { paddingTop: top + (modal ? BAR : SPACING.sm) }, hero ? styles.overHero : null]} pointerEvents="box-none">
+        <View style={[styles.content, width, fill && styles.fill, { paddingTop: top + (modal ? BAR : SPACING.sm) }, hero ? styles.overHero : null]} pointerEvents="box-none">
           <View style={styles.header}>
             <View style={styles.titles}>
               {eyebrow ? <Text style={styles.eyebrow}>{eyebrow}</Text> : null}
@@ -86,7 +89,7 @@ export default function Sheet({ title, eyebrow, intro, right, hero, maxWidth, mo
           {intro ? <Text style={styles.intro}>{intro}</Text> : null}
           {hero ? null : hydrated ? children : null}
         </View>
-        {hero ? <View style={[styles.content, maxWidth ? { maxWidth } : null]}>{hydrated ? children : null}</View> : null}
+        {hero ? <View style={[styles.content, width]}>{hydrated ? children : null}</View> : null}
       </Animated.ScrollView>
       <View style={[styles.bar, { height: top + BAR }]} pointerEvents="box-none">
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.fade, barStyle]} />

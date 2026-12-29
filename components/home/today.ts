@@ -44,9 +44,9 @@ export function todayStatus(a: { place: { position: number; total: number } | nu
 // The landing game's draw on a new pilot's Home, in place of empty figures.
 export const FIRST_LANDING = "About 35 seconds. Aim for the centreline.";
 
-// Under the Daily Challenge's name: where the pilot stands today, with the
-// run of days it would keep, else how long the day's still has.
+// Under the Daily Challenge's name: the run of days it would keep, else
+// where the pilot stands today and how long the day's still has.
 export function dailyLine(status: string, run: { days: number; today: boolean }, left: string): string {
-  if (run.days > 1 && !run.today) return `${status} · keep your ${run.days}-day run`;
+  if (run.days > 1 && !run.today) return `Fly today to keep your ${run.days}-day run`;
   return `${status} · ends in ${left}`;
 }

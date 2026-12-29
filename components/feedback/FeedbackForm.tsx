@@ -1,22 +1,22 @@
-// The Feedback tab's form: a few quick taps (stars, chips) and two short
+// The Feedback sheet's form: a few quick taps (stars, chips) and two short
 // texts, then Send, which opens Mail with everything filled in (the share
 // sheet where there is no Mail). What was sent is kept on the device for
-// the database to come. The quiz questions the tester flagged as possibly
+// the database to come. The quiz questions the pilot flagged as possibly
 // incorrect (components/tasksharing/flags.ts) are listed above Send and go
 // with it, then are cleared; with some waiting, Send needs no answers.
 import React, { useState } from "react";
 import { Linking, Platform, Share, StyleSheet, Text, TextInput, View } from "react-native";
 import Constants from "expo-constants";
-import { MaterialIcons } from "@expo/vector-icons";
 
 import { SPACING } from "@/components/flightgame/theme";
 import { lookStyles, useLook } from "@/components/ui/scheme";
 import { createStore } from "@/components/storage/store";
 import { flagsStore } from "@/components/tasksharing/stores";
-import { Card, FieldLabel, SectionLabel } from "@/components/tester/Cards";
+import { Card, FieldLabel, Footnote, SectionLabel } from "@/components/tester/Cards";
 import { seatLine } from "@/components/tester/profile";
 import { useTesterProfile } from "@/components/tester/store";
 import { Chip, PillButton, RoundButton, TextLink } from "@/components/ui/Ink";
+import Glyph from "@/components/ui/Glyph";
 import Toggle from "@/components/ui/Toggle";
 
 import {
@@ -55,7 +55,7 @@ export default function FeedbackForm() {
     const { subject, body } = feedbackEmail(
       f,
       {
-      username: profile?.username ?? "tester",
+      username: profile?.username ?? "Pilot",
       seat: (profile && seatLine(profile)) ?? "–",
       appVersion: Constants.expoConfig?.version ?? "?",
       platform: `${Platform.OS} ${Platform.Version ?? ""}`.trim(),
@@ -78,7 +78,7 @@ export default function FeedbackForm() {
   if (justSent) {
     return (
       <Card style={styles.thanks}>
-        <MaterialIcons name="check-circle" size={48} color={HOME.green} />
+        <Glyph name="check-circle" size={48} color={HOME.green} />
         <Text style={styles.thanksTitle}>Thank you</Text>
         <Text style={styles.thanksText}>
           Your answers are in Mail, ready to send. Every one is read, and they decide what comes next.
@@ -90,10 +90,7 @@ export default function FeedbackForm() {
 
   return (
     <View style={styles.form}>
-      <Text style={styles.intro}>
-        You are flying an early version. Tell us what works, what does not, and what you want next: it shapes the app.
-        {sent.length > 0 ? ` You have sent ${sent.length} so far, thank you.` : ""}
-      </Text>
+      {sent.length > 0 ? <Footnote>{`You have sent ${sent.length} so far. Thank you.`}</Footnote> : null}
 
       <FieldLabel>How useful is it for your training?</FieldLabel>
       <Card style={styles.pad}>
@@ -181,7 +178,7 @@ export default function FeedbackForm() {
               </View>
             ))}
           </Card>
-          <Text style={styles.small}>They go with this feedback, with your notes.</Text>
+          <Footnote>They go with this feedback, with your notes.</Footnote>
         </>
       ) : null}
 
@@ -191,7 +188,7 @@ export default function FeedbackForm() {
       </Card>
 
       <PillButton title="Send feedback" onPress={send} disabled={!canSend} style={styles.send} />
-      <Text style={styles.small}>Opens Mail with your answers, your username and the app version; nothing is sent until you tap Send there.</Text>
+      <Footnote>Opens Mail with your answers, your username and the app version. Nothing is sent until you tap Send there.</Footnote>
     </View>
   );
 }
@@ -210,12 +207,6 @@ function Chips({ options, selected, onToggle }: { options: Option[]; selected: s
 const useStyles = lookStyles(({ HOME }) => StyleSheet.create({
   form: {
     gap: SPACING.md,
-  },
-  intro: {
-    color: HOME.text2,
-    fontSize: 17,
-    lineHeight: 23,
-    marginTop: -SPACING.sm,
   },
   pad: {
     padding: 20,
@@ -288,12 +279,6 @@ const useStyles = lookStyles(({ HOME }) => StyleSheet.create({
   },
   send: {
     marginTop: SPACING.sm,
-  },
-  small: {
-    color: HOME.text3,
-    fontSize: 13,
-    lineHeight: 18,
-    textAlign: "center",
   },
   thanks: {
     alignItems: "center",

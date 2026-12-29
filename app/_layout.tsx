@@ -66,7 +66,7 @@ function Root() {
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="index" options={{ statusBarStyle: bar }} />
         {/* The tester's first launch, then the dashboard sliding up as a sheet. */}
-        <Stack.Screen name="onboarding" options={{ statusBarStyle: "light", gestureEnabled: false, animation: "fade" }} />
+        <Stack.Screen name="onboarding" options={{ statusBarStyle: bar, gestureEnabled: false, animation: "fade" }} />
         <Stack.Screen name="(tabs)" options={{ statusBarStyle: bar, animation: "slide_from_bottom", gestureEnabled: false }} />
         {/* Modal sheets over the tabs: Setup (three steps, then the approach), the Challenge's ranking (from Home and the report; the Ranking tab shows the same boards), and a logged approach's debrief. From Profile (14 Dec 2026, the user: Profile a tab, Feedback off the tab bar): the logbook, Settings and Feedback. */}
         <Stack.Screen name="community" options={{ presentation: "modal", statusBarStyle: bar }} />
