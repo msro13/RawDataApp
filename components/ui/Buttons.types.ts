@@ -39,6 +39,8 @@ export type PillButtonProps = {
   dark?: boolean;
   small?: boolean;
   glass?: boolean; // over the windshield
+  fill?: string; // the pill's colour, in place of the app's blue
+  tint?: string; // the words', over a fill of its own
   icon?: ButtonIcon; // before the words
   busy?: boolean; // a spinner in the icon's place
   text?: TextSize;
@@ -53,6 +55,7 @@ export type RoundButtonProps = {
   size?: number;
   disabled?: boolean;
   bare?: boolean; // the icon alone
+  glass?: boolean; // over a page that scrolls under it: Liquid Glass on iOS
   fill?: string; // filled with a colour, in place of the dark circle
   tint?: string; // the icon's
   iconSize?: number;

@@ -39,7 +39,7 @@ export default function Reminder() {
     finally { setBusy(false); }
   }
   return active === undefined ? null : <Card>
-    <Row first icon="notifications-none" title="Daily Challenge reminder" value={busy ? "…" : active ? "On" : "Off"}
+    <Row first icon="notifications-none" hue="red" title="Daily Challenge reminder" value={busy ? "…" : active ? "On" : "Off"}
       detail="One local notification at 18:00 each day" onPress={() => void toggle()} />
   </Card>;
 }

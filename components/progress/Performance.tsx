@@ -10,6 +10,9 @@ import { levelRoute } from "./career";
 import { markLabel, trends } from "./trends";
 import { useCareer } from "./useProgress";
 
+// The Challenge's last landings drawn (Profile), or the level that would win
+// back what they lose (`practiceOnly`, Train's): each on its one page since 29
+// Dec 2026.
 export function Performance({ practiceOnly = false }: { practiceOnly?: boolean }) {
   const { HOME, INK } = useLook();
   const s = useStyles();
@@ -22,7 +25,7 @@ export function Performance({ practiceOnly = false }: { practiceOnly?: boolean }
   const length = Math.max(1000, ...marks.map(m => m.y));
   return <>
     {!practiceOnly && <>
-      <SectionLabel>{`Challenge · Last ${scores.length}`}</SectionLabel>
+      <SectionLabel>{scores.length === 1 ? "Your last Challenge" : `Your last ${scores.length} Challenges`}</SectionLabel>
       <Card style={s.card}>
         <Text style={s.title}>Average {average.toFixed(1)}/100</Text>
         <View style={s.bars} accessible accessibilityLabel={"Scores, oldest first. " + scores.join(", ")}>
@@ -47,9 +50,9 @@ export function Performance({ practiceOnly = false }: { practiceOnly?: boolean }
         </>}
       </Card>
     </>}
-    {focus && level && <>
+    {practiceOnly && focus && level && <>
       <SectionLabel>Suggested practice</SectionLabel>
-      <Card><Row first icon="track-changes" title={focus.lateral ? "Practise centreline control" : "Practise the touchdown"}
+      <Card><Row first icon="track-changes" hue="teal" title={focus.lateral ? "Practise centreline control" : "Practise the touchdown"}
         detail={focus.issue + " cost " + focus.points + " points across " + focus.count + " of your last " + focus.total + " Challenges. Try " + level.level.title + "."}
         onPress={() => router.push(levelRoute(level.level))} /></Card>
     </>}

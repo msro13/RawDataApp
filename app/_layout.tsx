@@ -76,6 +76,7 @@ function Root() {
         <Stack.Screen name="setup" options={{ presentation: "modal", statusBarStyle: bar }} />
         <Stack.Screen name="ranking" options={{ presentation: "modal", statusBarStyle: bar }} />
         <Stack.Screen name="logbook" options={{ presentation: "modal", statusBarStyle: bar }} />
+        <Stack.Screen name="badges" options={{ presentation: "modal", statusBarStyle: bar }} />
         <Stack.Screen name="settings" options={{ presentation: "modal", statusBarStyle: bar }} />
         {/* A computer's joystick or a paired controller, from Settings and the game's bar (23 and 25 Dec 2026). */}
         <Stack.Screen name="joystick" options={{ presentation: "modal", statusBarStyle: bar }} />

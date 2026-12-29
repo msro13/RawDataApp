@@ -11,53 +11,69 @@ const SECTIONS: Section[] = [
   {
     paragraphs: [
       [
-        "Fly a raw-data ILS approach by hand, replay your landing, challenge a colleague or practise systems and procedures. Choose an A320 or A350 and its livery on Home. The aircraft and seat in Settings describe what you fly at work.",
+        "Fly a raw-data ILS approach by hand, replay your landing, challenge a colleague or practise systems and procedures.",
       ],
     ],
   },
   {
     heading: "Get help",
-    paragraphs: [
-      [
-        "Email the developer at ",
-        { text: SUPPORT_EMAIL, href: SUPPORT_MAILTO },
-        ". Please include your device, its operating system or browser version, and what happened. You will get a reply as soon as possible.",
-      ],
-      [
-        "For ideas and opinions, use Feedback in Profile: it writes your answers into an email to the developer, which you send from your own mail app.",
-      ],
+    actions: [
+      { icon: "email", hue: "blue", title: "Email the developer", detail: SUPPORT_EMAIL, href: SUPPORT_MAILTO },
+      { icon: "rate-review", hue: "pink", title: "Send feedback", detail: "Ideas and opinions, from your own mail app", href: "/feedback" as Href },
     ],
+    paragraphs: [["Please include your device, its operating system or browser version, and what happened. You will get a reply as soon as possible."]],
   },
   {
     heading: "Common questions",
-    paragraphs: [
-      [
-        "How do I challenge a colleague? After a qualifying Challenge or Daily landing, tap Share at the top right of the report. For a customised approach, open the debrief. Choose Challenge a colleague to share a 30-day link. Turn off Send it as to leave your name out. A colleague can fly in the app or a browser without signing in. For a local match, choose Pass the controls. To share a replay first, choose Share replay in the replay’s ••• menu.",
-      ],
-      [
-        "How do I win? In a friendly match the higher score out of 100 wins. A softer touchdown can still lose points for other parts of the landing. The Challenge and Daily rankings put the lowest qualifying touchdown g first.",
-      ],
-      [
-        "Where are the weekly events? Open Ranking, then Community. Anyone can practise. Sign in on iPhone or iPad to post a score or join a crew. Enter the code from the crew owner there.",
-      ],
-      [
-        "Where is the navigation display? Swipe left across the primary flight display; swipe right to come back. The two dots at the top of the game screen do the same.",
-      ],
-      [
-        "How do I restart or leave an approach? Use the restart and close buttons at the top of the game screen. In flight they ask for a second tap, so a slip of the thumb does not end the approach.",
-      ],
-      [
-        "There is no sound: check the volume and the silent mode, and that the sound button at the top of the game screen is not muted.",
-      ],
-      [
-        "Can I fly it in a browser? Yes: open runway35.com in Safari or Chrome. On iPhone or iPad, use Share, then Add to Home Screen, to open it full screen.",
-      ],
-      [
-        "How do I delete my account? Go to Profile → Settings → Delete account. This removes your sign-in, server account, saved account replays and ranking entries. Your local logbook and practice history stay on this device. Reset local profile clears your profile and stops the daily reminder.",
-      ],
-      [
-        "The app forgets my profile or my setup: they are saved on the device. In a browser, private browsing or clearing the site's data removes them.",
-      ],
+    questions: [
+      {
+        q: "How do I challenge a colleague?",
+        a: [
+          "After a qualifying Challenge or Daily landing, tap Share at the top right of the report. For a customised approach, open the debrief. Choose Challenge a colleague to share a 30-day link. Turn off Send it as to leave your name out. A colleague can fly in the app or a browser without signing in. For a local match, choose Pass the controls. To share a replay first, choose Share replay in the replay’s ••• menu.",
+        ],
+      },
+      {
+        q: "How do I win?",
+        a: [
+          "In a friendly match the higher score out of 100 wins. A softer touchdown can still lose points for other parts of the landing. The Challenge and Daily rankings put the lowest qualifying touchdown g first.",
+        ],
+      },
+      {
+        q: "Where are Crews and the week’s event?",
+        a: [
+          "Open Ranking and scroll to This week, or choose Crews in Profile. Anyone can practise. Sign in on iPhone or iPad to post a score or join a crew. Enter the code from the crew’s owner there.",
+        ],
+      },
+      {
+        q: "How do I choose the A320 or the A350?",
+        a: ["Swipe the aircraft at the top of Home, or tap it under Your aircraft. The aircraft and seat in Settings describe what you fly at work."],
+      },
+      {
+        q: "Where is the navigation display?",
+        a: ["Swipe left across the primary flight display; swipe right to come back. The two dots at the top of the game screen do the same."],
+      },
+      {
+        q: "How do I restart or leave an approach?",
+        a: ["Use the restart and close buttons at the top of the game screen. In flight the app asks before it does either, so a slip of the thumb does not end the approach."],
+      },
+      {
+        q: "Why is there no sound?",
+        a: ["Check the volume and the silent mode, and that the sound button at the top of the game screen is not muted."],
+      },
+      {
+        q: "Can I fly in a browser?",
+        a: ["Yes: open runway35.com in Safari or Chrome. On iPhone or iPad, use Share, then Add to Home Screen, to open it full screen."],
+      },
+      {
+        q: "How do I delete my account?",
+        a: [
+          "Go to Profile, then Settings, then Delete account. This removes your sign-in, server account, saved account replays and ranking entries. Your local logbook and practice history stay on this device. Reset local profile clears your profile and stops the daily reminder.",
+        ],
+      },
+      {
+        q: "Why has the app forgotten my profile or my setup?",
+        a: ["They are saved on the device. In a browser, private browsing or clearing the site’s data removes them."],
+      },
     ],
   },
   {

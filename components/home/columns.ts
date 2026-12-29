@@ -1,6 +1,6 @@
 // Home on an iPad (8 Dec 2026, the user, on a screenshot of Home on an
-// iPad): the Challenge and the approach side by side, each a card of its
-// own height, the Challenge's Fly Now and Ranking only as wide as its card.
+// iPad): its cards side by side; since 29 Dec 2026 what to continue beside
+// the ranking, under the page's head.
 // The cards ending above the tab bar (the same day) went with the system's
 // flat bar: since 9 Dec 2026 an iPad floats the app's pill over them as an
 // iPhone floats its glass bar (components/tabs).
@@ -13,8 +13,8 @@ export const TABLET_MIN = 600;
 // Two columns from this window width: an iPad mini upright (744 pt) has
 // them; an iPad's window in Split View or Slide Over keeps one column.
 export const TWO_COLUMNS_MIN = 700;
-// The sheet's content with two columns: an iPad Pro 13" upright, its sheet
-// inset, is about this wide (one column keeps SHEET_CONTENT.maxWidth, 720).
+// The content with two columns: an iPad Pro 13" upright is about this wide
+// (one column keeps the page's own, 720: components/tester/Sheet.tsx).
 export const WIDE_MAX_WIDTH = 960;
 
 export type HomeLayout = {
@@ -31,4 +31,14 @@ export function homeLayout(platform: string, width: number, height: number, ipad
   if (!ios || Math.min(width, height) < TABLET_MIN) return PHONE;
   if (width < TWO_COLUMNS_MIN) return PHONE;
   return { columns: 2, maxWidth: WIDE_MAX_WIDTH };
+}
+
+// The page's head, the aircraft and the Challenge (HomeHero.tsx): about two
+// thirds of the page, so that what comes under it shows as Home opens; on a
+// short page its words and an aircraft no less than a small phone's.
+const HERO_MIN = 400; // under the status bar
+const HERO_MAX = 640;
+export function heroHeight(width: number, height: number, top: number): number {
+  const wide = width >= TWO_COLUMNS_MIN;
+  return Math.round(Math.min(HERO_MAX, Math.max(HERO_MIN + top, height * (wide ? 0.54 : 0.7))));
 }

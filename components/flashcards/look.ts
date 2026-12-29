@@ -4,13 +4,13 @@
 // caution, and the app's blue on the procedure's icon and the deck's place
 // (INK.sky). The cards are black and white by turns (face.ts; 23 Dec 2026,
 // the user).
-import type { MaterialIcons } from "@expo/vector-icons";
+import type { GlyphName } from "@/components/ui/Glyph";
 
 import type { CardActor, CardTone } from "@/data/memoryitems";
 import { INK, VERDICT_TINT } from "@/components/flightgame/theme";
 import type { Verdict } from "@/sim/game/score";
 
-export type IconName = keyof typeof MaterialIcons.glyphMap;
+export type IconName = GlyphName;
 
 export const TONE: Record<CardTone, { icon: IconName }> = {
   terrain: { icon: "terrain" },

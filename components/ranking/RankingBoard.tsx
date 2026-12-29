@@ -18,6 +18,8 @@ import { syncRanking, useSyncError } from "@/components/ranking/sync";
 import { Card, Row, SectionLabel } from "@/components/tester/Cards";
 import Sheet from "@/components/tester/Sheet";
 import { useTesterProfile } from "@/components/tester/store";
+import { ACTIVITIES } from "@/components/ui/activities";
+import { TextLink } from "@/components/ui/Buttons";
 import { gradient } from "@/components/ui/gradient";
 
 const useMedal = lookStyles(({ HOME }) => [HOME.gold, HOME.silver, HOME.bronze]);
@@ -29,13 +31,17 @@ const day = (at: string) => {
 
 function EntryRow({ e, first }: { e: RankingEntry; first: boolean }) {
   const { HOME } = useLook();
+  const styles = useStyles();
   const medal = useMedal();
   return (
     <Row
       first={first}
-      icon={e.position <= 3 ? "emoji-events" : e.me ? "person" : "flight-land"}
-      tint={e.position <= 3 ? medal[e.position - 1] : e.me ? HOME.sunlit : undefined}
-      title={`${e.position}. ${e.name}${reviewMark(e)}${e.me ? " (you)" : ""}`}
+      lead={
+        <Text style={[styles.place, { color: e.position <= 3 ? medal[e.position - 1] : e.me ? HOME.sunlit : HOME.text2 }]} numberOfLines={1} adjustsFontSizeToFit>
+          {e.position}
+        </Text>
+      }
+      title={`${e.name}${reviewMark(e)}${e.me ? " (you)" : ""}`}
       titleTint={e.me ? HOME.sunlit : undefined}
       detail={[day(e.landedAt), e.score === null ? null : `Score ${e.score}`].filter(Boolean).join(" · ")}
       value={formatG(e.g)}
@@ -46,7 +52,7 @@ function EntryRow({ e, first }: { e: RankingEntry; first: boolean }) {
 type BoardId = "challenge" | "daily";
 const BOARDS: readonly BoardId[] = ["challenge", "daily"];
 
-// The Challenge's ranking, a modal sheet from Home's tile and the
+// The Challenge's ranking, a modal sheet from the
 // Challenge's report (decided 21 Nov 2026, the user): every signed-in
 // pilot's best Challenge landing, the softest touchdown first, under the
 // pilot's own place. Anyone may look; signing in (iPhone and iPad) puts
@@ -55,7 +61,8 @@ const BOARDS: readonly BoardId[] = ["challenge", "daily"];
 // (13 Dec 2026), beside it (`board=daily` opens on it). Since 14 Dec 2026
 // the same boards are the Ranking tab (`tab`, app/(tabs)/leaderboard.tsx),
 // a page without the close button; the modal (app/ranking.tsx) stays for
-// Home's card and the report, which open it over themselves.
+// the report, which opens it over itself. The board comes first, the week's
+// event and the crews under it (29 Dec 2026).
 export default function RankingBoard({ tab = false }: { tab?: boolean }) {
   const { HOME } = useLook();
   const styles = useStyles();
@@ -201,9 +208,6 @@ export default function RankingBoard({ tab = false }: { tab?: boolean }) {
   return (
     <View style={styles.fill}>
       <Sheet {...(tab ? { title: "Ranking" } : { title: "Ranking", modal: true as const, onClose: () => router.back() })}>
-        <Card>
-          <Row first icon="groups" title="Community" detail={weeklyEvent(weekOf(new Date(day))).title + " · Private crews"} onPress={() => router.push("/community")} />
-        </Card>
         <Segmented
           value={boardId}
           options={BOARDS}
@@ -223,10 +227,12 @@ export default function RankingBoard({ tab = false }: { tab?: boolean }) {
         ) : (
           <>
             {you}
-            {me && nearby && <Card><Row first icon="people" title={around ? "Show leaders" : "Around you"}
-              detail={nextPilot ? "Next place · " + formatG(nextPilot.g) : "You’re leading"}
-              onPress={() => setAround(a => !a)} /></Card>}
-            <SectionLabel>{daily ? "Today" : "Challenge"}</SectionLabel>
+            <SectionLabel
+              detail={me && nearby ? (nextPilot ? `Next place: ${formatG(nextPilot.g)}` : "You’re leading") : undefined}
+              right={me && nearby ? <TextLink title={around ? "Leaders" : "Around you"} tint={HOME.sky} onPress={() => setAround((a) => !a)} /> : undefined}
+            >
+              {around ? "Around you" : "Leaders"}
+            </SectionLabel>
             {state === "loading" && !board ? (
               <ActivityIndicator color={HOME.text2} style={styles.spinner} />
             ) : state === "failed" && !board ? (
@@ -269,6 +275,17 @@ export default function RankingBoard({ tab = false }: { tab?: boolean }) {
             </Text>
           </>
         )}
+        <SectionLabel>This week</SectionLabel>
+        <Card>
+          <Row
+            first
+            icon={ACTIVITIES.crews.icon}
+            hue={ACTIVITIES.crews.hue}
+            title={weeklyEvent(weekOf(new Date(day))).title}
+            detail="The week’s event, and your crews"
+            onPress={() => router.push("/community")}
+          />
+        </Card>
       </Sheet>
     </View>
   );
@@ -278,10 +295,17 @@ const useStyles = lookStyles(({ HOME }) => StyleSheet.create({
   fill: {
     flex: 1,
   },
+  place: {
+    width: 32,
+    fontSize: 20,
+    fontWeight: "700",
+    textAlign: "center",
+    fontVariant: ["tabular-nums"],
+  },
   lead: {
     color: HOME.text2,
-    fontSize: 17,
-    lineHeight: 23,
+    fontSize: 15,
+    lineHeight: 20,
     marginBottom: SPACING.xs,
   },
   // The place and the best on one card, one light over both.

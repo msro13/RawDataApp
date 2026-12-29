@@ -1,10 +1,10 @@
-// Home's approach card, in the app's black and white (INK; 11 Dec 2026, the
-// user): "Customised approach", what Setup chooses, the last approach drawn from the side on
-// an inset instrument (profileView.ts; before the first, Setup's defaults,
-// 3 NM straight in), and one button, Setup (8 Dec 2026, the user, on a
-// screenshot: the words, and Fly it again gone). `fill`: beside the
-// Challenge on an iPad (columns.ts), as tall as it, the side view taking
-// the height the card has over its words and its button.
+// Home's approach card: "Customised approach", what Setup chooses, the last
+// approach drawn from the side on an instrument (profileView.ts; before the
+// first, Setup's defaults, 3 NM straight in), and one button, Setup (8 Dec
+// 2026, the user, on a screenshot: the words, and Fly it again gone). Since
+// 29 Dec 2026 the drawing runs to the card's edges and the words stand under
+// it. `fill`: beside another card on an iPad (columns.ts), as tall as it,
+// the drawing taking the height the card has over its words.
 import React, { useState } from "react";
 import { StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
@@ -14,7 +14,8 @@ import { lookStyles, useLook } from "@/components/ui/scheme";
 import { DEFAULT_CHOICES, type SetupChoices } from "@/components/flightgame/setup/choices";
 import { labelOf } from "@/components/flightgame/setup/conditions";
 import { RUNWAY_ID } from "@/components/flightgame/setup/describe";
-import { PillButton } from "@/components/ui/Ink";
+import { ACTIVITIES } from "@/components/ui/activities";
+import { PillButton } from "@/components/ui/Buttons";
 import type { Tone } from "@/sim/game/approach";
 import { windText } from "@/sim/world/wind";
 
@@ -34,23 +35,24 @@ export default function ApproachCard({
   const { VERDICT_TINT } = useLook();
   const styles = useStyles();
   const c = saved ?? DEFAULT_CHOICES;
+  const detail = saved ? `${labelOf(c.timeOfDay)} · ${c.rain === "off" ? "Dry" : labelOf(c.rain) + " rain"} · ${c.dist} NM` : "Distance, intercept, wind, rain and time of day";
   return (
     <View style={[styles.card, fill && styles.fill]}>
-      <Text style={styles.title}>Customised approach</Text>
-      <Text style={styles.detail}>
-        {saved ? `${labelOf(c.timeOfDay)} · ${c.rain === "off" ? "Dry" : labelOf(c.rain) + " rain"} · ${c.dist} NM` : "Distance, intercept, wind, rain and time of day"}
-      </Text>
-      {saved && last ? (
-        <View style={styles.last} accessible accessibilityLabel={`Last time: ${last.text}`}>
-          <View style={[styles.lastDot, { backgroundColor: VERDICT_TINT[last.tone] }]} />
-          <Text style={styles.lastText} numberOfLines={1}>
-            Last time: {last.text}
-          </Text>
-        </View>
-      ) : null}
       <Profile choices={c} fill={fill} />
-      <View style={styles.buttons}>
-        <PillButton dark title="Setup" onPress={onSetup} />
+      <View style={styles.foot}>
+        <View style={styles.words}>
+          <Text style={styles.title}>{ACTIVITIES.approach.title}</Text>
+          <Text style={styles.detail}>{detail}</Text>
+          {saved && last ? (
+            <View style={styles.last} accessible accessibilityLabel={`Last time: ${last.text}`}>
+              <View style={[styles.lastDot, { backgroundColor: VERDICT_TINT[last.tone] }]} />
+              <Text style={styles.lastText} numberOfLines={2}>
+                Last time: {last.text}
+              </Text>
+            </View>
+          ) : null}
+        </View>
+        <PillButton dark small text="subheadline" title="Setup" accessibilityLabel="Set up the approach" onPress={onSetup} style={styles.setup} />
       </View>
     </View>
   );
@@ -157,22 +159,20 @@ function Line({ a, b }: { a: Pt; b: Pt }) {
   );
 }
 
-const useStyles = lookStyles(({ HOME_SHEET, INK }) => StyleSheet.create({
+const useStyles = lookStyles(({ HOME, INK }) => StyleSheet.create({
   card: {
     borderRadius: INK.cardRadius,
     borderCurve: "continuous",
-    padding: SPACING.lg + 4,
-    gap: 4,
-    backgroundColor: HOME_SHEET.card,
+    backgroundColor: HOME.card,
+    overflow: "hidden",
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: HOME_SHEET.cardEdge,
+    borderColor: HOME.edge,
   },
+  // The instrument, black in either look: the card's rim closes it on the
+  // dark page.
   instrument: {
     backgroundColor: COLORS.black,
-    borderRadius: INK.insetRadius,
-    borderCurve: "continuous",
     overflow: "hidden",
-    marginTop: SPACING.md,
   },
   instrumentFill: {
     flexGrow: 1,
@@ -276,35 +276,46 @@ const useStyles = lookStyles(({ HOME_SHEET, INK }) => StyleSheet.create({
     height: 22,
     transform: [{ rotate: "90deg" }], // the glyph points up: towards the runway
   },
+  foot: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: SPACING.md,
+    padding: SPACING.lg,
+  },
+  words: {
+    flex: 1,
+    gap: 2,
+  },
   title: {
-    color: INK.text,
-    fontSize: 26,
-    fontWeight: "700",
-    letterSpacing: -0.4,
+    color: HOME.text,
+    fontSize: 17,
+    fontWeight: "600",
+    lineHeight: 22,
   },
   detail: {
-    color: INK.text2,
+    color: HOME.text2,
     fontSize: 15,
     lineHeight: 20,
   },
-  buttons: {
-    marginTop: SPACING.lg,
+  setup: {
+    height: 34,
+    borderRadius: 17,
+    minWidth: 72,
   },
   last: {
     flexDirection: "row",
     alignItems: "center",
     gap: SPACING.sm,
-    marginTop: SPACING.xs,
   },
   lastDot: {
-    width: 9,
-    height: 9,
-    borderRadius: 4.5,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
   },
   lastText: {
     flexShrink: 1,
-    color: INK.text,
+    color: HOME.text,
     fontSize: 15,
-    fontWeight: "600",
+    lineHeight: 20,
   },
 }));

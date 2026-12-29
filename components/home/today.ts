@@ -1,6 +1,6 @@
-// The words of Home's Challenge card and of its Daily Challenge card
-// (DailyCard.tsx; 13 Dec 2026, the plan's "Fun and progression" row, Phase
-// 2): the Challenge as a crew reads it, the day's conditions, where the pilot
+// The words of the Challenge on Home's head and of the Daily Challenge under
+// it (13 Dec 2026, the plan's "Fun and progression" row, Phase 2): the
+// Challenge as a crew reads it, the day's conditions, where the pilot
 // stands today, and the time to the next day's. Pure: tested in
 // components/__tests__/home.test.ts.
 import { formatG, ordinal } from "@/components/ranking/ranking";
@@ -44,10 +44,9 @@ export function todayStatus(a: { place: { position: number; total: number } | nu
 // The landing game's draw on a new pilot's Home, in place of empty figures.
 export const FIRST_LANDING = "About 35 seconds. Aim for the centreline.";
 
-// The run of days on Home's progress line: "5 days", "5 days · fly
-// today" while today is still to fly, "Fly today" with no run.
-export function homeCurrency(c: { days: number; today: boolean }): string {
-  if (c.days === 0) return "Fly today";
-  const days = `${c.days} ${c.days === 1 ? "day" : "days"}`;
-  return c.today ? days : `${days} · fly today`;
+// Under the Daily Challenge's name: where the pilot stands today, with the
+// run of days it would keep, else how long the day's still has.
+export function dailyLine(status: string, run: { days: number; today: boolean }, left: string): string {
+  if (run.days > 1 && !run.today) return `${status} · keep your ${run.days}-day run`;
+  return `${status} · ends in ${left}`;
 }

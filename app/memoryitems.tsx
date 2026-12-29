@@ -1,14 +1,12 @@
 import React from "react";
-import { StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 
 import { bestByFailure } from "@/components/flightgame/failures/history";
 import { failureHistoryStore } from "@/components/flightgame/failures/historyStore";
-import { SPACING } from "@/components/flightgame/theme";
-import { lookStyles } from "@/components/ui/scheme";
-import { ActionCard, Card, Row, SectionLabel } from "@/components/tester/Cards";
-import Sheet from "@/components/tester/Sheet";
 import { TONE } from "@/components/flashcards/look";
+import { Card, Footnote, Row, SectionLabel, TintCard } from "@/components/tester/Cards";
+import Sheet from "@/components/tester/Sheet";
+import { ACTIVITIES } from "@/components/ui/activities";
 import { MEMORY_CARDS, stepCount } from "@/data/memoryitems";
 import { DRILLS, GPWS_CAUTION_ROW } from "@/sim/failures/catalog";
 import { FAILURE_IDS, GPWS_CAUTION_IDS, isGpwsCautionId, type FailureId } from "@/sim/failures/types";
@@ -46,96 +44,73 @@ const ROWS: readonly DrillRow[] = [
   },
 ];
 
-// Memory items, a modal sheet from Home's tile. First every memory item's
-// actions, one after the other in the 3D cockpit (28 Dec 2026, the user: "I
-// want to show the flow of the required actions during each memory in the 3d
-// cockpit. As an option, the user can practice the memory item flying the
-// plane": components/memoryflow, which offers the drill), then the drills
-// (decided 18 Nov 2026, the
-// user: the failures where the memory items must be used, flown in the
-// game; the TCAS drill added 20 Nov 2026, LOSS OF BRAKING, the EGPWS, the GPWS cautions, STALL RECOVERY and UNRELIABLE SPEED 8 Dec 2026): the drills, each with what happens, its FCOM and QRH pages and the
-// best score so far. One tapped starts it; the debrief at its end is kept
-// in Statistics. The same failures can come unannounced on any approach
-// (Setup's Surprise failure).
+// The A320's memory items, a modal sheet from Train and Home. The flashcards
+// first, then every memory item's actions, one after the other in the 3D
+// cockpit (28 Dec 2026, the user: "I want to show the flow of the required
+// actions during each memory in the 3d cockpit. As an option, the user can
+// practice the memory item flying the plane": components/memoryflow, which
+// offers the drill), then the drills (decided 18 Nov 2026, the user: the
+// failures where the memory items must be used, flown in the game; the TCAS
+// drill added 20 Nov 2026, LOSS OF BRAKING, the EGPWS, the GPWS cautions,
+// STALL RECOVERY and UNRELIABLE SPEED 8 Dec 2026), each with what happens,
+// its FCOM and QRH pages and the best score so far. One tapped starts it; the
+// debrief at its end is kept in the Logbook. The same failures can come
+// unannounced on any approach (Setup's Surprise failure).
 export default function MemoryItemsScreen() {
-  const styles = useStyles();
   const router = useRouter();
   const best = bestByFailure(failureHistoryStore.use() ?? []);
   return (
-    <View style={styles.fill}>
-      <Sheet title="A320 memory items" modal onClose={() => router.canGoBack() ? router.back() : router.replace("/train")}>
-        <Text style={styles.intro}>
-          See each memory item worked in the 3D cockpit, control by control in the QRH&apos;s order, or recall the actions on a card. Then, if you like, fly it and review your timing. These practice items use A320ceo material from 2013–14; check your operator’s current procedures.
-        </Text>
-        <SectionLabel>Step by step in the 3D cockpit</SectionLabel>
-        <Card>
-          {MEMORY_CARDS.map((c, i) => (
+    <Sheet
+      title="A320 memory items"
+      intro="See each one worked in the 3D cockpit, recall it on a card, then fly it."
+      modal
+      onClose={() => router.canGoBack() ? router.back() : router.replace("/train")}
+    >
+      {/* Review first, or after a drill (8 Dec 2026, the user): every
+          memory item as a flashcard, the items in their order. */}
+      <TintCard icon="style" hue={ACTIVITIES.memory.hue} title="Flashcards" detail={`${MEMORY_CARDS.length} cards, to learn or to test yourself`} onPress={() => router.push("/flashcards")} />
+
+      <SectionLabel detail="Control by control, in the QRH’s order">Step by step in 3D</SectionLabel>
+      <Card>
+        {MEMORY_CARDS.map((c, i) => (
+          <Row
+            key={c.id}
+            first={i === 0}
+            icon={TONE[c.tone].icon}
+            hue={ACTIVITIES.memory.hue}
+            title={c.title}
+            detail={`${stepCount(c)} items · ${c.phase}`}
+            onPress={() => router.push({ pathname: "/memoryflow", params: { card: c.id } })}
+          />
+        ))}
+      </Card>
+
+      <SectionLabel detail="Act from memory and tap the callout. The debrief times each item against the QRH.">Fly it</SectionLabel>
+      <Card>
+        {ROWS.map((row, i) => {
+          const scores = row.ids.map((id) => best[id]).filter((b): b is number => b !== undefined);
+          const b = scores.length ? Math.max(...scores) : undefined;
+          return (
             <Row
-              key={c.id}
+              key={row.key}
               first={i === 0}
-              icon={TONE[c.tone].icon}
-              title={c.title}
-              detail={`${stepCount(c)} items · ${c.phase}`}
-              onPress={() => router.push({ pathname: "/memoryflow", params: { card: c.id } })}
+              icon={ICON[row.ids[0]]}
+              hue={ACTIVITIES.memory.hue}
+              title={row.title}
+              detail={row.detail}
+              value={b === undefined ? undefined : `Best ${b}`}
+              onPress={() => {
+                const id = row.ids[Math.floor(Math.random() * row.ids.length)];
+                router.push({ pathname: "/flightgame/play", params: { mode: "drill", failure: id } });
+              }}
             />
-          ))}
-        </Card>
-        {/* Review first, or after a drill (8 Dec 2026, the user): every
-            memory item as a flashcard, the items in their order. */}
-        <ActionCard
-          icon="style"
-          title="Flashcards"
-          detail={`Every memory item, to learn or to test yourself · ${MEMORY_CARDS.length} cards`}
-          onPress={() => router.push("/flashcards")}
-        />
-        <SectionLabel>Fly it</SectionLabel>
-        <Text style={styles.note}>
-          The failure comes on the approach, in its descent or on the landing roll: act from memory with the cockpit&apos;s controls, in the
-          QRH&apos;s order, and tap the callout. The debrief times each item against the QRH.
-        </Text>
-        <Card>
-          {ROWS.map((row, i) => {
-            const scores = row.ids.map((id) => best[id]).filter((b): b is number => b !== undefined);
-            const b = scores.length ? Math.max(...scores) : undefined;
-            return (
-              <Row
-                key={row.key}
-                first={i === 0}
-                icon={ICON[row.ids[0]]}
-                title={row.title}
-                detail={row.detail}
-                value={b === undefined ? undefined : `Best ${b}`}
-                onPress={() => {
-                  const id = row.ids[Math.floor(Math.random() * row.ids.length)];
-                  router.push({ pathname: "/flightgame/play", params: { mode: "drill", failure: id } });
-                }}
-              />
-            );
-          })}
-        </Card>
-        <Text style={styles.note}>
-          Unannounced: turn on Surprise failure in Setup, and one of these (the EGPWS&apos;s terrain and the GPWS cautions excepted) may come on any approach, or none.
-        </Text>
-      </Sheet>
-    </View>
+          );
+        })}
+      </Card>
+      <Footnote>
+        To meet one unannounced, turn on Surprise failure in Setup: one of these may come on any approach, or none (never the EGPWS’s terrain or the GPWS cautions).
+      </Footnote>
+      <Footnote>These practice items use A320ceo material from 2013–14. Check your operator’s current procedures.</Footnote>
+    </Sheet>
   );
 }
-
-const useStyles = lookStyles(({ HOME }) => StyleSheet.create({
-  fill: {
-    flex: 1,
-  },
-  intro: {
-    color: HOME.text2,
-    fontSize: 17,
-    lineHeight: 23,
-    marginBottom: SPACING.xs,
-  },
-  note: {
-    color: HOME.text2,
-    fontSize: 13,
-    lineHeight: 18,
-    marginHorizontal: SPACING.xs,
-    marginTop: SPACING.sm,
-  },
-}));

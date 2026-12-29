@@ -1,6 +1,12 @@
+// The aircraft on Home's head (29 Dec 2026): the one the pilot flies, live in
+// 3D and turning, a swipe across it bringing the next. Its picture while the
+// 3D loads, with Reduce Motion, and once the page has scrolled past it
+// (`covered`), when nothing is drawn. The dots under the Challenge's button
+// say which of them is on (Dots); its card further down says its name
+// (Liveries.tsx).
 import { useFocusEffect } from "expo-router";
 import React, { useCallback, useState } from "react";
-import { Image, StyleSheet, Text, View } from "react-native";
+import { Image, StyleSheet, View } from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
@@ -8,12 +14,12 @@ import { scheduleOnRN } from "react-native-worklets";
 import { DEFAULT_GAME_LIVERY, GAME_LIVERIES, LIVERY_INFO, type GameLivery } from "../aircraft/choice";
 import { LIVERY_STILLS } from "../aircraft/stills";
 import { setGameLivery, useGameLivery } from "../aircraft/store";
-import { RoundButton } from "../ui/Ink";
-import { lookStyles, useColorScheme } from "../ui/scheme";
+import { useColorScheme, useLook } from "../ui/scheme";
 import AircraftCanvas from "./AircraftCanvas";
 
+export const liveryName = (l: GameLivery) => `Airbus ${LIVERY_INFO[l].aircraft}, ${LIVERY_INFO[l].name}`;
+
 function Preview({ livery }: { livery: GameLivery }) {
-  const styles = useStyles();
   const light = useColorScheme() === "light";
   const [shown, setShown] = useState<GameLivery | null>(null);
   const onFrame = useCallback(async (value: GameLivery | null) => setShown(value), []);
@@ -27,10 +33,8 @@ function Preview({ livery }: { livery: GameLivery }) {
   );
 }
 
-export default function AircraftSelector({ height, covered }: { height: number; covered: boolean }) {
-  const styles = useStyles();
+export default function AircraftSelector({ covered }: { covered: boolean }) {
   const livery = useGameLivery() ?? DEFAULT_GAME_LIVERY;
-  const { aircraft, name } = LIVERY_INFO[livery];
   const [focused, setFocused] = useState(false);
   useFocusEffect(useCallback(() => {
     setFocused(true);
@@ -60,41 +64,44 @@ export default function AircraftSelector({ height, covered }: { height: number; 
     },
   });
   const drag = useAnimatedStyle(() => ({ transform: [{ translateX: offset.get() }] }));
-  if (covered || height < 42) return null;
   return (
-    <GestureDetector gesture={pan}>
-      <View style={[styles.selector, { height }]}>
-        <Animated.View pointerEvents="none" style={[styles.model, height < 150 && { maxWidth: 250 }, drag]}>
-          {focused && !still ? <Preview livery={livery} /> : <Image source={LIVERY_STILLS[livery]} resizeMode="contain" style={styles.image} />}
+    <GestureDetector gesture={pan} touchAction="pan-y">
+      <View
+        style={styles.stage}
+        accessible
+        accessibilityRole="adjustable"
+        accessibilityLabel="Your aircraft"
+        accessibilityValue={{ text: liveryName(livery) }}
+        accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
+        onAccessibilityAction={(e) => change(e.nativeEvent.actionName === "increment" ? 1 : -1)}
+      >
+        <Animated.View pointerEvents="none" style={[styles.model, drag]}>
+          {focused && !still && !covered ? <Preview livery={livery} /> : <Image source={LIVERY_STILLS[livery]} resizeMode="contain" style={styles.image} />}
         </Animated.View>
-        <View style={styles.controls}>
-          <RoundButton bare icon="chevron-left" label="Previous aircraft" size={44} iconSize={20} onPress={() => change(-1)} style={styles.arrow} />
-          <View style={styles.label}>
-            <Text accessibilityLiveRegion="polite" numberOfLines={1} style={styles.name}>Airbus {aircraft}<Text style={styles.airline}>{`  ${name}`}</Text></Text>
-            <View style={styles.pages}>
-              {GAME_LIVERIES.map(l => <View key={l} style={[styles.dot, l === livery && styles.active]} />)}
-              {aircraft === "A350" && <Text style={styles.modelNote}>A320-based model</Text>}
-            </View>
-          </View>
-          <RoundButton bare icon="chevron-right" label="Next aircraft" size={44} iconSize={20} onPress={() => change(1)} style={styles.arrow} />
-        </View>
       </View>
     </GestureDetector>
   );
 }
 
-const useStyles = lookStyles(({ INK }) => StyleSheet.create({
-  selector: { position: "absolute", left: 0, right: 0, alignItems: "center" },
-  model: { width: "100%", maxWidth: 720, flex: 1, minHeight: 0 },
+// Which of the aircraft is on, as a page's dots. The swipe and the cards
+// change it; VoiceOver has it from the aircraft itself.
+export function Dots() {
+  const { SKY } = useLook();
+  const livery = useGameLivery() ?? DEFAULT_GAME_LIVERY;
+  return (
+    <View style={styles.dots} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {GAME_LIVERIES.map((l) => (
+        <View key={l} style={[styles.dot, { backgroundColor: SKY.text, opacity: l === livery ? 1 : 0.4 }]} />
+      ))}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  stage: { flex: 1, alignSelf: "stretch", alignItems: "center", cursor: "auto" },
+  model: { width: "100%", maxWidth: 760, flex: 1, minHeight: 0 },
   clear: { flex: 1, backgroundColor: "transparent" },
   image: { position: "absolute", width: "100%", height: "100%" },
-  controls: { flexDirection: "row", alignItems: "center", height: 44, marginBottom: 6 },
-  arrow: { marginHorizontal: 3 },
-  label: { alignItems: "center", gap: 7, width: 204 },
-  name: { color: INK.text, fontSize: 19, fontWeight: "600" },
-  airline: { color: INK.text2, fontWeight: "400" },
-  pages: { flexDirection: "row", gap: 5, alignItems: "center" },
-  modelNote: { color: INK.text2, fontSize: 12, marginLeft: 4 },
-  dot: { height: 5, width: 5, borderRadius: 3, backgroundColor: INK.text3 },
-  active: { width: 15, backgroundColor: INK.text },
-}));
+  dots: { flexDirection: "row", gap: 8, height: 8, alignItems: "center" },
+  dot: { height: 7, width: 7, borderRadius: 3.5 },
+});

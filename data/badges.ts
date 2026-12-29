@@ -2,7 +2,7 @@
 // progression" row, Phase 2): each earned once, by flying or training well,
 // worked out from the histories (components/progress/badges.ts). Their
 // figures here; nothing is bought.
-import type { MaterialIcons } from "@expo/vector-icons";
+import type { GlyphName } from "@/components/ui/Glyph";
 
 export type BadgeId =
   | "first"
@@ -23,7 +23,7 @@ export type Badge = {
   id: BadgeId;
   title: string;
   how: string; // what earns it
-  icon: keyof typeof MaterialIcons.glyphMap;
+  icon: GlyphName;
   group: "landing" | "training" | "habit";
 };
 
@@ -48,7 +48,7 @@ export const BADGES: readonly Badge[] = [
   { id: "cat1", title: "CAT I", how: "Win a star breaking out at 250 ft.", icon: "cloud", group: "landing" },
   { id: "windshear", title: "Windshear escape", how: "Score 75 in the WINDSHEAR drill.", icon: "storm", group: "training" },
   { id: "brakes", title: "Brakes recovered", how: "Score 75 in LOSS OF BRAKING.", icon: "do-not-disturb-on", group: "training" },
-  { id: "quiz", title: "Ten out of ten", how: "Answer all ten of a Tasksharing quiz.", icon: "quiz", group: "training" },
+  { id: "quiz", title: "Ten out of ten", how: "Answer all ten of an A350 task sharing quiz.", icon: "quiz", group: "training" },
   { id: "command", title: "Command ready", how: "Be recommended for command at interview.", icon: "workspace-premium", group: "training" },
   { id: "current7", title: "Current", how: "Fly seven days in a row.", icon: "event-available", group: "habit" },
   { id: "hundred", title: "Hundred landings", how: "Log 100 landings.", icon: "military-tech", group: "habit" },

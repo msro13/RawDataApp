@@ -1,17 +1,9 @@
 import React, { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import type { MaterialIcons } from "@expo/vector-icons";
 
-import {
-  debriefOfEntry,
-  logSummary,
-  MAX_APPROACHES,
-  setupLine,
-  whenFlown,
-  type LogSummary,
-  type LoggedApproach,
-} from "@/components/flightgame/debrief/log";
+import FlightRow from "@/components/flightgame/logbook/LogRow";
+import { logSummary, MAX_APPROACHES, whenFlown, type LogSummary } from "@/components/flightgame/debrief/log";
 import { clearApproachLog, useApproachLog } from "@/components/flightgame/debrief/logStore";
 import type { FailureEntry } from "@/components/flightgame/failures/history";
 import { failureHistoryStore } from "@/components/flightgame/failures/historyStore";
@@ -19,27 +11,17 @@ import type { LandingEntry } from "@/components/flightgame/landing/history";
 import { landingHistoryStore } from "@/components/flightgame/landing/historyStore";
 import { ReportCard } from "@/components/flightgame/landing/LandingOverlay";
 import DebriefDeck from "@/components/flashcards/DebriefDeck";
-import { isLogFilter, LOG_FILTERS, logBest, logCounts, logRows, type LogFilter, type LogSources } from "@/components/flightgame/logbook/logbook";
-import { SPACING, type Look } from "@/components/flightgame/theme";
-import { lookStyles, useLook } from "@/components/ui/scheme";
+import { isLogFilter, LOG_FILTERS, logBest, logRows, type LogFilter, type LogSources } from "@/components/flightgame/logbook/logbook";
+import { SPACING } from "@/components/flightgame/theme";
+import { ACTIVITIES } from "@/components/ui/activities";
+import { lookStyles } from "@/components/ui/scheme";
 import { confirmAction } from "@/components/tasksharing/confirm";
-import { ActionCard, Card, Row, SectionLabel } from "@/components/tester/Cards";
-import CircleButton from "@/components/tester/CircleButton";
+import { Card, Figures, Footnote, Row, SectionLabel, TintCard } from "@/components/tester/Cards";
 import Sheet from "@/components/tester/Sheet";
-import { Chips } from "@/components/ui/Ink";
-import type { Outcome, Tone } from "@/sim/game/approach";
+import { Segmented } from "@/components/tester/Choice";
+import { PillButton } from "@/components/ui/Buttons";
 
-const OUTCOME_ICON: Record<Outcome, keyof typeof MaterialIcons.glyphMap> = {
-  landed: "flight-land",
-  "go-around": "flight-takeoff",
-  crash: "report",
-};
-const useRowTint = lookStyles<Record<Tone, string>>(({ HOME, VERDICT_TINT }) => ({ ...VERDICT_TINT, info: HOME.text }));
 const PAGE = 20; // approaches shown, then "Show more"
-
-// The score's colour, as the report card's verdicts.
-const scoreTint = (e: LandingEntry | FailureEntry, { HOME }: Look) =>
-  e.report.crashed || e.report.score < 40 ? HOME.red : e.report.score >= 75 ? HOME.green : HOME.orange;
 
 // The Approach tab (13 Nov 2026; the approaches flown, 18 Nov 2026, the
 // design critique's finding 7, one job per tab: Home's card flies the next
@@ -48,7 +30,7 @@ const scoreTint = (e: LandingEntry | FailureEntry, { HOME }: Look) =>
 // here): the approaches, each with its debrief (components/flightgame/
 // debrief), opened to read again and fly again; the Challenge's landings and
 // the memory items' debriefs, each opening on its report card; one best for
-// each (components/flightgame/logbook). "+" sets up a new approach.
+// each (components/flightgame/logbook). New approach sets another up.
 // A tab until 14 Dec 2026, then a modal sheet from Profile's "Your flights"
 // (the user: the Logbook was not intuitive as a tab; `filter` opens it on
 // one of its three lists).
@@ -63,8 +45,7 @@ export default function LogbookScreen() {
   const [shown, setShown] = useState(PAGE);
   const [open, setOpen] = useState<LandingEntry | FailureEntry | null>(null);
   const src: LogSources = { approaches: log, landings, failures };
-  const counts = logCounts(src);
-  const recent = [...log].reverse();
+  const recent = logRows(src, "approaches");
   const setup = () => router.push("/setup");
   const pick = (f: LogFilter) => {
     setFilter(f);
@@ -73,19 +54,13 @@ export default function LogbookScreen() {
 
   return (
     <View style={styles.fill}>
-      <Sheet title="Logbook" modal onClose={() => router.back()} right={<CircleButton icon="plus" label="New approach" onPress={setup} />}>
-        <Chips
-          value={filter}
-          options={LOG_FILTERS.map((f) => f.id)}
-          label="Logbook"
-          labelOf={(id) => LOG_FILTERS.find((f) => f.id === id)!.label + (counts[id] > 0 ? ` ${counts[id]}` : "")}
-          onChange={pick}
-        />
+      <Sheet title="Logbook" modal onClose={() => router.back()}>
+        <Segmented value={filter} options={LOG_FILTERS.map((f) => f.id)} label="Logbook" labelOf={(id) => LOG_FILTERS.find((f) => f.id === id)!.label} onChange={pick} />
         {filter !== "approaches" ? (
           <OtherLog filter={filter} src={src} shown={shown} onMore={() => setShown((n) => n + PAGE)} onOpen={setOpen} />
         ) : log.length === 0 ? (
           <>
-            <ActionCard icon="tune" title="Set up an approach" detail="Choose the approach, wind, weather and time of day in three steps" onPress={setup} />
+            <TintCard icon={ACTIVITIES.approach.icon} hue={ACTIVITIES.approach.hue} title="Set up an approach" detail="The approach, the wind, the weather and the time of day" onPress={setup} />
             <Card>
               <Row
                 first
@@ -98,10 +73,10 @@ export default function LogbookScreen() {
         ) : (
           <>
             <Stats summary={logSummary(log)} />
-            <SectionLabel>Flown</SectionLabel>
+            <SectionLabel right={<PillButton dark small text="subheadline" title="New approach" onPress={setup} style={styles.fresh} />}>Flown</SectionLabel>
             <Card>
-              {recent.slice(0, shown).map((e, i) => (
-                <FlownRow key={e.id} entry={e} first={i === 0} onPress={() => router.push({ pathname: "/debrief", params: { id: e.id } })} />
+              {recent.slice(0, shown).map((r, i) => (
+                <FlightRow key={r.e.id} row={r} first={i === 0} onPress={() => router.push({ pathname: "/debrief", params: { id: r.e.id } })} />
               ))}
               {recent.length > shown && (
                 <Row icon="expand-more" title={`Show ${Math.min(PAGE, recent.length - shown)} more`} onPress={() => setShown((n) => n + PAGE)} />
@@ -127,9 +102,7 @@ export default function LogbookScreen() {
           </Card>
         )}
         {filter === "approaches" && log.length > 0 && (
-          <View style={styles.foot}>
-            <Text style={styles.footText}>Kept on this device: the latest {MAX_APPROACHES} approaches.</Text>
-          </View>
+          <Footnote>Kept on this device: the latest {MAX_APPROACHES} approaches.</Footnote>
         )}
       </Sheet>
       {open &&
@@ -168,8 +141,6 @@ function OtherLog({
   onMore: () => void;
   onOpen: (e: LandingEntry | FailureEntry) => void;
 }) {
-  const styles = useStyles();
-  const look = useLook();
   const rows = logRows(src, filter);
   const best = logBest(src, filter);
   if (rows.length === 0) {
@@ -177,12 +148,13 @@ function OtherLog({
       <Card>
         <Row
           first
-          icon={filter === "challenge" ? "emoji-events" : "warning"}
+          icon={filter === "challenge" ? ACTIVITIES.challenge.icon : ACTIVITIES.memory.icon}
+          hue={filter === "challenge" ? ACTIVITIES.challenge.hue : ACTIVITIES.memory.hue}
           title={filter === "challenge" ? "No Challenge flown yet" : "No memory items flown yet"}
           detail={
             filter === "challenge"
               ? "Fly the Challenge from Home: each landing is scored and kept here."
-              : "Fly a drill from Home's Memory items, or a surprise failure from Setup."
+              : "Fly a drill from A320 memory items, or a surprise failure from Setup."
           }
         />
       </Card>
@@ -191,56 +163,25 @@ function OtherLog({
   return (
     <>
       {best && (
-        <Card style={styles.stats}>
-          <View style={styles.figures}>
-            <Figure value={String(rows.length)} label={filter === "challenge" ? (rows.length === 1 ? "landing" : "landings") : rows.length === 1 ? "debrief" : "debriefs"} />
-            <Figure value={best.value} label={best.label} />
-          </View>
+        <Card>
+          <Figures
+            items={[
+              { value: String(rows.length), label: filter === "challenge" ? (rows.length === 1 ? "landing" : "landings") : rows.length === 1 ? "debrief" : "debriefs" },
+              best,
+            ]}
+          />
         </Card>
       )}
       <SectionLabel>{filter === "challenge" ? "Landings" : "Debriefs"}</SectionLabel>
       <Card>
-        {rows.slice(0, shown).map((r, i) => {
-          const e = r.e as LandingEntry | FailureEntry;
-          const memory = r.kind === "memory";
-          const detail = memory
-            ? [whenFlown(e.at), (e as FailureEntry).mode === "drill" ? "Drill" : `Surprise, ${(e as FailureEntry).detail}`]
-            : [whenFlown(e.at), (e as LandingEntry).rankingG ? `${(e as LandingEntry).rankingG!.toFixed(2)} g` : ""];
-          return (
-            <Row
-              key={e.id}
-              first={i === 0}
-              icon={memory ? "warning" : "emoji-events"}
-              tint={scoreTint(e, look)}
-              title={memory ? (e as FailureEntry).report.title : (e as LandingEntry).title || "Challenge"}
-              detail={detail.filter(Boolean).join(" · ")}
-              value={`${e.report.score} · ${e.report.grade}`}
-              onPress={() => onOpen(e)}
-            />
-          );
-        })}
+        {rows.slice(0, shown).map((r, i) => (
+          <FlightRow key={r.e.id} row={r} first={i === 0} onPress={() => onOpen(r.e as LandingEntry | FailureEntry)} />
+        ))}
         {rows.length > shown && (
           <Row icon="expand-more" title={`Show ${Math.min(PAGE, rows.length - shown)} more`} onPress={onMore} />
         )}
       </Card>
     </>
-  );
-}
-
-// An approach flown: how it went, where from and when; its landing's score.
-function FlownRow({ entry, first, onPress }: { entry: LoggedApproach; first: boolean; onPress: () => void }) {
-  const rowTint = useRowTint();
-  const d = debriefOfEntry(entry);
-  return (
-    <Row
-      first={first}
-      icon={OUTCOME_ICON[entry.facts.outcome]}
-      tint={rowTint[d.tone]}
-      title={d.headline}
-      detail={`${setupLine(entry.setup)}\n${whenFlown(entry.at)}`}
-      value={entry.facts.outcome === "landed" && d.landing ? String(d.landing.score) : undefined}
-      onPress={onPress}
-    />
   );
 }
 
@@ -254,24 +195,16 @@ function Stats({ summary: s }: { summary: LogSummary }) {
     ...(s.crashes > 0 ? [`${s.crashes} crash${s.crashes === 1 ? "" : "es"}`] : []),
   ].join(" · ");
   return (
-    <Card style={styles.stats}>
-      <View style={styles.figures}>
-        <Figure value={String(s.flown)} label={s.flown === 1 ? "approach" : "approaches"} />
-        <Figure value={pct} label="stable at the gate" />
-        <Figure value={s.bestLanding ? String(s.bestLanding.score) : "–"} label={s.bestLanding ? `best landing, ${s.bestLanding.grade}` : "best landing"} />
-      </View>
+    <Card>
+      <Figures
+        items={[
+          { value: String(s.flown), label: s.flown === 1 ? "approach" : "approaches" },
+          { value: pct, label: "stable at the gate" },
+          { value: s.bestLanding ? String(s.bestLanding.score) : "–", label: s.bestLanding ? `best landing, ${s.bestLanding.grade}` : "best landing" },
+        ]}
+      />
       <Text style={styles.ended}>{ended}</Text>
     </Card>
-  );
-}
-
-function Figure({ value, label }: { value: string; label: string }) {
-  const styles = useStyles();
-  return (
-    <View style={styles.figure} accessible accessibilityLabel={`${value} ${label}`}>
-      <Text style={styles.figureValue}>{value}</Text>
-      <Text style={styles.figureLabel}>{label}</Text>
-    </View>
   );
 }
 
@@ -279,39 +212,14 @@ const useStyles = lookStyles(({ HOME }) => StyleSheet.create({
   fill: {
     flex: 1,
   },
-  stats: {
-    padding: 20,
-    gap: SPACING.md,
-  },
-  figures: {
-    flexDirection: "row",
-    gap: SPACING.sm,
-  },
-  figure: {
-    flex: 1,
-    gap: 2,
-  },
-  figureValue: {
-    color: HOME.text,
-    fontSize: 30,
-    fontWeight: "700",
-    letterSpacing: -0.4,
-    fontVariant: ["tabular-nums"],
-  },
-  figureLabel: {
-    color: HOME.text2,
-    fontSize: 15,
-    lineHeight: 20,
+  fresh: {
+    height: 34,
+    borderRadius: 17,
   },
   ended: {
     color: HOME.text2,
     fontSize: 15,
-  },
-  foot: {
-    paddingHorizontal: SPACING.xs,
-  },
-  footText: {
-    color: HOME.text3,
-    fontSize: 13,
+    paddingHorizontal: SPACING.lg,
+    paddingBottom: SPACING.lg,
   },
 }));

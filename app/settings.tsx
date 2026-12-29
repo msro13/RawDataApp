@@ -9,12 +9,13 @@ import { STICK_SENSITIVITIES, type StickSensitivity } from "@/components/flightg
 import { DEFAULT_CHOICES } from "@/components/flightgame/setup/choices";
 import { savedChoices, saveChoices } from "@/components/flightgame/setup/saved";
 import { SPACING } from "@/components/flightgame/theme";
-import { lookStyles, useLook } from "@/components/ui/scheme";
+import { ACTIVITIES } from "@/components/ui/activities";
+import { lookStyles } from "@/components/ui/scheme";
 import { askVoiceConsent } from "@/components/interview/askVoiceConsent";
 import { AI_PROVIDERS, interviewAllowed, voiceAllowed } from "@/components/interview/consent";
 import { consentStore, setInterviewConsent, setVoiceConsent } from "@/components/interview/consentStore";
 import { confirmAction } from "@/components/tasksharing/confirm";
-import { Card, FieldLabel, Row, SectionLabel } from "@/components/tester/Cards";
+import { Card, Field, Footnote, Row, SectionLabel } from "@/components/tester/Cards";
 import { Dropdown, Segmented } from "@/components/tester/Choice";
 import { AIRCRAFT, AIRCRAFT_LABEL, ROLE_NAME, ROLES, USERNAME_MAX, USERNAME_MIN, usernameProblem, type TesterProfile } from "@/components/tester/profile";
 import Sheet from "@/components/tester/Sheet";
@@ -28,8 +29,6 @@ import { resetProfile, saveProfile, useTesterProfile } from "@/components/tester
 // sensitivity, the account, the command interview's permissions, and a
 // reset back to the onboarding.
 export default function SettingsScreen() {
-  const { HOME } = useLook();
-  const styles = useStyles();
   const router = useRouter();
   const profile = useTesterProfile();
   const account = useAccount();
@@ -40,55 +39,63 @@ export default function SettingsScreen() {
 
   return (
     <Sheet title="Settings" modal onClose={close}>
-      <FieldLabel>Username</FieldLabel>
-      <UsernameField profile={profile} />
-      <FieldLabel>Aircraft you fly at work</FieldLabel>
-      <Dropdown
-        value={profile.aircraft}
-        options={AIRCRAFT}
-        label="Aircraft you fly at work"
-        onChange={(aircraft) => saveProfile({ ...profile, aircraft })}
-        labelOf={AIRCRAFT_LABEL}
-        placeholder="Choose your aircraft"
-      />
-      <FieldLabel>Seat</FieldLabel>
-      <Segmented
-        value={profile.role}
-        options={ROLES}
-        label="Seat"
-        onChange={(role) => saveProfile({ ...profile, role })}
-        labelOf={(r) => (r === "FO" ? "FO" : ROLE_NAME[r])}
-      />
+      <SectionLabel>You</SectionLabel>
+      <Card>
+        <Field first label="Username">
+          <UsernameField profile={profile} />
+        </Field>
+        <Field label="Aircraft you fly at work">
+          <Dropdown
+            inset
+            value={profile.aircraft}
+            options={AIRCRAFT}
+            label="Aircraft you fly at work"
+            onChange={(aircraft) => saveProfile({ ...profile, aircraft })}
+            labelOf={AIRCRAFT_LABEL}
+            placeholder="Choose your aircraft"
+          />
+        </Field>
+        <Field label="Seat">
+          <Segmented
+            value={profile.role}
+            options={ROLES}
+            label="Seat"
+            onChange={(role) => saveProfile({ ...profile, role })}
+            labelOf={(r) => (r === "FO" ? "FO" : ROLE_NAME[r])}
+          />
+        </Field>
+      </Card>
+      <Footnote>Train puts your aircraft first. The one you fly in the app, and its livery, is chosen on Home.</Footnote>
 
-      <Text style={styles.rule}>Choose your cockpit and livery on Home. The A350 uses a version of the A320 flight model with slower responses and an earlier flare.</Text>
-      <FieldLabel>Sidestick sensitivity</FieldLabel>
-      <Segmented
-        value={sens}
-        options={STICK_SENSITIVITIES.map((s) => s.value)}
-        label="Sidestick sensitivity"
-        onChange={(v) => {
-          setSens(v);
-          saveChoices({ ...(savedChoices() ?? DEFAULT_CHOICES), sens: v });
-        }}
-        labelOf={(v) => STICK_SENSITIVITIES.find((s) => s.value === v)?.label ?? v}
-      />
-
-      {/* A computer's joystick (23 Dec 2026, the user), or a controller paired
-          with the iPhone or iPad (25 Dec 2026, the user). */}
-      {gamepadsHere && (
-        <Card>
-          <Row first icon="sports-esports" title={pairedHere ? "Game controller" : "Joystick or controller"}
-            detail={pairedHere ? "Fly with a PS4, PS5, Xbox or other controller paired by Bluetooth." : "Fly with a joystick, throttle, pedals or a game controller connected to this computer."}
+      <SectionLabel>Controls</SectionLabel>
+      <Card>
+        <Field first label="Sidestick sensitivity">
+          <Segmented
+            value={sens}
+            options={STICK_SENSITIVITIES.map((s) => s.value)}
+            label="Sidestick sensitivity"
+            onChange={(v) => {
+              setSens(v);
+              saveChoices({ ...(savedChoices() ?? DEFAULT_CHOICES), sens: v });
+            }}
+            labelOf={(v) => STICK_SENSITIVITIES.find((s) => s.value === v)?.label ?? v}
+          />
+        </Field>
+        {/* A computer's joystick (23 Dec 2026, the user), or a controller paired
+            with the iPhone or iPad (25 Dec 2026, the user). */}
+        {gamepadsHere && (
+          <Row icon="sports-esports" hue="grey" title={pairedHere ? "Game controller" : "Joystick or controller"}
+            detail={pairedHere ? "A PS4, PS5, Xbox or other controller paired by Bluetooth" : "A joystick, throttle, pedals or a game controller on this computer"}
             onPress={() => router.push("/joystick")} />
-        </Card>
-      )}
+        )}
+      </Card>
 
       <Reminder />
       {account.available && <SectionLabel>Account</SectionLabel>}
       {account.available && account.signedIn ? (
         <Card>
-          <Row first icon="account-circle" tint={HOME.green} title={account.name ?? "Signed in"} detail={account.email ?? undefined} />
-          <Row icon="logout" title="Sign out" onPress={() => void account.signOut()} />
+          <Row first icon="account-circle" hue="blue" title={account.name ?? "Signed in"} detail={account.email ?? undefined} />
+          <Row icon="logout" hue="grey" title="Sign out" onPress={() => void account.signOut()} />
           <Row
             destructive
             icon="delete"
@@ -108,6 +115,7 @@ export default function SettingsScreen() {
           <Row
             first
             icon="account-circle"
+            hue="blue"
             title="Sign in"
             detail="Join the rankings and save replays to your account. Your logbook and quizzes stay on this device."
             onPress={() => router.push("/account")}
@@ -124,6 +132,7 @@ export default function SettingsScreen() {
         <Row
           first
           icon="smart-toy"
+          hue={ACTIVITIES.interview.hue}
           title={`Share answers with ${AI_PROVIDERS.interview.name}`}
           detail={`${AI_PROVIDERS.interview.product} writes the fleet manager and the coach from your answers.`}
           value={interviewAllowed(consent) ? "On" : "Off"}
@@ -140,6 +149,7 @@ export default function SettingsScreen() {
         />
         <Row
           icon="record-voice-over"
+          hue={ACTIVITIES.interview.hue}
           title={`Fleet manager's voice by ${AI_PROVIDERS.voice.name}`}
           detail="Their messages, never your answers, when you tap Listen and in a live interview."
           value={voiceAllowed(consent) ? "On" : "Off"}
@@ -147,34 +157,30 @@ export default function SettingsScreen() {
         />
       </Card>
 
-      <SectionLabel>3D model credits</SectionLabel>
+      <SectionLabel>Credits</SectionLabel>
       <Card>
         <Row
           first
-          icon="flight"
           title="Lufthansa A320"
           detail="A320 Cockpit 2 by davidmarton1987. Exterior adapted and animated for replay."
           onPress={() => void Linking.openURL("https://sketchfab.com/3d-models/a320-cockpit-2-5fb0c671a91042c1a9d8f2cf3e2df021")}
         />
         <Row
-          icon="flight"
           title="Delta A350-900"
           detail="Model by Outpiston, textures by Dave Love SketchFab. Adapted for replay."
           onPress={() => void Linking.openURL("https://sketchfab.com/3d-models/delta-airlines-airbus-a350-900-b108d460122f4113960e000fc6f2ad44")}
         />
         <Row
-          icon="flight"
           title="A320 cockpit"
           detail="A320 Part Cockpit by CloudHub. Its panels fitted with instruments, displays and controls for the 3D cockpit."
           onPress={() => void Linking.openURL("https://sketchfab.com/3d-models/a320-part-cockpit-a31a149df8f344ca9a688dbc07b9f4df")}
         />
         <Row
-          icon="sports-esports"
           title="Game controller"
           detail="ps5 controller by Fred Drabble. Its buttons made separate and marked, to move as you press them."
           onPress={() => void Linking.openURL("https://sketchfab.com/3d-models/ps5-controller-f75caead1dc1474195eb32a7f4c71117")}
         />
-        <Row icon="copyright" title="CC BY 4.0" onPress={() => void Linking.openURL("https://creativecommons.org/licenses/by/4.0/")} />
+        <Row title="CC BY 4.0" detail="The licence of the 3D models above" onPress={() => void Linking.openURL("https://creativecommons.org/licenses/by/4.0/")} />
       </Card>
 
       <Card style={{ marginTop: SPACING.md }}>
@@ -253,19 +259,19 @@ const useStyles = lookStyles(({ HOME, INK }) => StyleSheet.create({
     gap: SPACING.sm,
   },
   username: {
-    minHeight: INK.fieldHeight,
-    paddingHorizontal: 20,
-    borderRadius: INK.fieldHeight / 2,
-    backgroundColor: HOME.card,
+    minHeight: 48,
+    paddingHorizontal: SPACING.lg,
+    borderRadius: INK.insetRadius,
+    borderCurve: "continuous",
+    backgroundColor: HOME.field,
     color: HOME.text,
     fontSize: 17,
     fontWeight: "500",
   },
   rule: {
     color: HOME.text2,
-    fontSize: 14,
-    lineHeight: 19,
-    paddingHorizontal: 20,
+    fontSize: 13,
+    lineHeight: 18,
   },
   problem: {
     color: HOME.red,

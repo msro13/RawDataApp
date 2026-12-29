@@ -5,14 +5,19 @@
 // and to the game at the bottom, and a back button at the top when the page
 // was opened from inside the app (Profile): the pages have no header, and
 // the edge swipe was the only way back (the design critique, 14 Nov 2026).
+// Since 29 Dec 2026 a section can hold questions, each a row that opens its
+// answer, and `actions`, rows that do something (Support's), as Apple's own
+// support pages.
 import { Link, useRouter, type Href } from "expo-router";
-import React from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import React, { useState } from "react";
+import { Linking, Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type TextStyle } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { SUPPORT_EMAIL } from "@/constants/contact";
-import { SPACING, TYPE } from "@/components/flightgame/theme";
-import { lookStyles } from "@/components/ui/scheme";
+import { SPACING, TYPE, type Hue } from "@/components/flightgame/theme";
+import { Card, Row } from "@/components/tester/Cards";
+import Glyph, { type GlyphName } from "@/components/ui/Glyph";
+import { lookStyles, useLook } from "@/components/ui/scheme";
 import PageHead from "@/components/PageHead";
 import { RoundButton } from "@/components/ui/Ink";
 import { useHydrated } from "@/components/ui/useHydrated";
@@ -23,7 +28,9 @@ export const SUPPORT_MAILTO = `mailto:${SUPPORT_EMAIL}` as Href;
 // A paragraph: text, with links as { text, href } parts (a route, or a
 // mailto: or https: address).
 export type Part = string | { text: string; href: Href };
-export type Section = { heading?: string; paragraphs: Part[][] };
+export type Question = { q: string; a: Part[] };
+export type Action = { icon: GlyphName; hue: Hue; title: string; detail?: string; href: Href };
+export type Section = { heading?: string; paragraphs?: Part[][]; questions?: Question[]; actions?: Action[] };
 
 const COLUMN_MAX = 680;
 
@@ -59,7 +66,7 @@ export default function InfoPage({
         <View style={styles.column}>
           {canGoBack && (
             <View style={styles.back}>
-              <RoundButton icon="chevron-left" label="Back" onPress={() => router.back()} />
+              <RoundButton glass icon="chevron-left" label="Back" size={44} onPress={() => router.back()} />
             </View>
           )}
           <Text style={styles.title} accessibilityRole="header">
@@ -73,19 +80,21 @@ export default function InfoPage({
                   {s.heading}
                 </Text>
               )}
-              {s.paragraphs.map((parts, j) => (
-                <Text key={j} style={styles.body}>
-                  {parts.map((p, k) =>
-                    typeof p === "string" ? (
-                      p
-                    ) : (
-                      <Link key={k} href={p.href} style={styles.link}>
-                        {p.text}
-                      </Link>
-                    )
-                  )}
-                </Text>
-              ))}
+              {s.actions && hydrated ? (
+                <Card>
+                  {s.actions.map((a, j) => (
+                    <Row key={a.title} first={j === 0} icon={a.icon} hue={a.hue} title={a.title} detail={a.detail} onPress={() => (String(a.href).startsWith("mailto:") ? void Linking.openURL(String(a.href)).catch(() => {}) : router.push(a.href))} />
+                  ))}
+                </Card>
+              ) : null}
+              {s.paragraphs?.map((parts, j) => <Words key={j} parts={parts} style={s.actions ? [styles.body, styles.answer] : styles.body} />)}
+              {s.questions ? (
+                <Card>
+                  {s.questions.map((q, j) => (
+                    <Asked key={q.q} question={q} first={j === 0} hydrated={hydrated} />
+                  ))}
+                </Card>
+              ) : null}
             </View>
           ))}
           <View style={styles.footer}>
@@ -98,6 +107,40 @@ export default function InfoPage({
         </View>
       </ScrollView>
     </SafeAreaView>
+  );
+}
+
+function Words({ parts, style }: { parts: Part[]; style: StyleProp<TextStyle> }) {
+  const styles = useStyles();
+  return (
+    <Text style={style}>
+      {parts.map((p, k) =>
+        typeof p === "string" ? (
+          p
+        ) : (
+          <Link key={k} href={p.href} style={styles.link}>
+            {p.text}
+          </Link>
+        )
+      )}
+    </Text>
+  );
+}
+
+// A question; tapped, its answer under it. Written out open in the page the
+// server sends, for whoever reads it without the app running.
+function Asked({ question, first, hydrated }: { question: Question; first: boolean; hydrated: boolean }) {
+  const { HOME } = useLook();
+  const styles = useStyles();
+  const [open, setOpen] = useState(false);
+  return (
+    <View style={!first && styles.rule}>
+      <Pressable onPress={() => setOpen((o) => !o)} accessibilityRole="button" accessibilityState={{ expanded: open }} style={({ pressed }) => [styles.question, pressed && styles.pressed]}>
+        <Text style={styles.questionText}>{question.q}</Text>
+        {hydrated ? <Glyph name={open ? "expand-less" : "expand-more"} size={20} color={HOME.text3} /> : null}
+      </Pressable>
+      {open || !hydrated ? <Words parts={question.a} style={[styles.body, styles.answer]} /> : null}
+    </View>
   );
 }
 
@@ -144,6 +187,33 @@ const useStyles = lookStyles(({ HOME, INK }) => StyleSheet.create({
     fontSize: 17,
     lineHeight: 24,
     color: HOME.text2,
+  },
+  rule: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: HOME.edge,
+  },
+  question: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: SPACING.md,
+    minHeight: 54,
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: SPACING.md,
+  },
+  pressed: {
+    backgroundColor: HOME.cardPressed,
+  },
+  questionText: {
+    flex: 1,
+    color: HOME.text,
+    fontSize: 17,
+    lineHeight: 22,
+  },
+  answer: {
+    fontSize: 15,
+    lineHeight: 21,
+    paddingHorizontal: SPACING.lg,
+    paddingBottom: SPACING.lg,
   },
   link: {
     color: HOME.sky,

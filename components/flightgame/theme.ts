@@ -242,6 +242,12 @@ export const INK = {
   // The interview's speak button (13 Dec 2026, the user's screenshot of a
   // chat app's composer): a round blue fill, deeper than sky so that its
   // white waveform reads (3.5:1); the one fill of the app's blue.
+  // The page's one action (29 Dec 2026, the user: "menus Apple would use for
+  // its software"): the blue of the App Store's Open, a step deeper so that
+  // its white words read (4.6:1). White, black on it, from 10 Dec 2026.
+  prominent: "#1F6FEB",
+  prominentPressed: "#1A5CC4",
+  onProminent: "#FFFFFF",
   voice: "#3C86F7",
   voicePressed: "#2F6CD0",
   onVoice: "#FFFFFF",
@@ -249,8 +255,8 @@ export const INK = {
   litInset: "rgba(255, 255, 255, 0.08)", // an inset in the sunset's light: raised, the light coming through
   cardRadius: 28,
   insetRadius: 20, // a panel inside a card
-  pillHeight: 60,
-  pillHeightSmall: 50, // side by side on a card over the cockpit
+  pillHeight: 52,
+  pillHeightSmall: 44, // side by side on a card over the cockpit
   fieldHeight: 52,
   margin: 20, // the pages' side margins
 } as const;
@@ -264,6 +270,7 @@ export const HOME = {
   cardPressed: INK.cardPressed,
   field: INK.raised, // what is inset in a card: a segmented control, an icon's well
   fieldEdge: "#48484A", // a track
+  segment: "#636366", // the chosen one of a segmented control, as iOS's
   plot: "#111114", // a small drawing's ground, in a card
   plotLine: "#777777",
   edge: INK.edge,
@@ -295,32 +302,66 @@ export const HOME = {
   scrim: "rgba(0, 0, 0, 0.6)",
 } as const;
 
-// Home's background (23 Dec 2026, the user: "a black background with color
-// blooms", in the place of the night approach's photo): the evening sky's
-// colours, as the r, g, b of the gradients in components/home/Blooms.tsx.
-// Light only, never a fill, a word or a verdict, and Home's alone.
-export const BLOOM = {
-  azure: "38, 122, 255", // the icon's sky
-  ember: "255, 106, 48", // the icon's ground, the sunset below
-  rose: "226, 48, 122",
-  teal: "0, 178, 168",
-  indigo: "82, 70, 255",
+// The menus' hues (29 Dec 2026, the user, from Apple Games, Apple Support and
+// the App Store: "redesign the menus to look like menus Apple would use"):
+// each thing to do has one of its own, on its icon wherever it is listed
+// (components/ui/activities.ts). `tile` is the icon's ground, white on it,
+// the same in both looks as iOS's own icons are; `card` the wide card in its
+// light (Apple Games' Library) and `words` that card's second line, both by
+// look. Never a verdict: those are dots, words and glyphs (VERDICT_TINT).
+const HUE_BASE = {
+  red: { base: "#FF453A", tile: ["#FF7A70", "#E0362C"] },
+  orange: { base: "#FF9F0A", tile: ["#FFB648", "#EE6C0C"] },
+  green: { base: "#30D158", tile: ["#5EDB7C", "#1E9E43"] },
+  teal: { base: "#40C8E0", tile: ["#5FD2E4", "#1787A6"] },
+  blue: { base: "#3D9BFF", tile: ["#62B0FF", "#1F6FEB"] },
+  indigo: { base: "#7D7AFF", tile: ["#9A98FF", "#4F4BD8"] },
+  purple: { base: "#BF5AF2", tile: ["#D38CFF", "#8F37CF"] },
+  pink: { base: "#FF5C8A", tile: ["#FF8DB0", "#DD2F69"] },
+  grey: { base: "#98989D", tile: ["#A9A9AE", "#6A6A70"] },
 } as const;
+export type Hue = keyof typeof HUE_BASE;
+export const HUES = Object.keys(HUE_BASE) as Hue[];
 
-// Home's sheet: black glass over the blooms (23 Dec 2026; over the airport
-// from 11 Dec 2026), nearly black, a little of their colour showing through
-// all the way down, as at full height the sheet is all there is to see. `tint` lies over the glass
-// (Liquid Glass on iOS 26, a dark blur before and on the web); `solid` takes
-// its place with Reduce Transparency on; `edge` is its rim; `card` Home's
-// cards, which let a little of the colour through as it passes under them.
-export const HOME_SHEET = {
-  tint: "linear-gradient(180deg, rgba(0, 0, 0, 0.46) 0%, rgba(0, 0, 0, 0.52) 100%)",
-  solid: INK.bg,
-  edge: "rgba(255, 255, 255, 0.2)",
-  card: "rgba(36, 36, 40, 0.6)",
-  cardEdge: "rgba(255, 255, 255, 0.09)", // their hairline, which keeps them apart from the glass
-  // What scrolls up under the grabber fades into this.
-  head: "linear-gradient(180deg, rgba(0, 0, 0, 0.92) 0%, rgba(0, 0, 0, 0.7) 45%, rgba(0, 0, 0, 0) 100%)",
+const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const mixed = (c: string, under: string, a: number) => {
+  const u = channels(under);
+  return "#" + channels(c).map((v, i) => Math.round(u[i] * (1 - a) + v * a).toString(16).padStart(2, "0")).join("").toUpperCase();
+};
+export type HueLook = { tile: string; card: string; cardLit: string; cardDim: string; words: string; glyph: string };
+// `dim` lies under the card's far end, `near` under the end its icon lights.
+const huesOn = (near: string, dim: string, lit: number, far: number, ink: string, words: number) =>
+  Object.fromEntries(
+    HUES.map((h) => {
+      const { base, tile } = HUE_BASE[h];
+      const cardLit = mixed(base, near, lit);
+      const cardDim = mixed(base, dim, far);
+      return [h, {
+        tile: `linear-gradient(180deg, ${tile[0]} 0%, ${tile[1]} 100%)`,
+        card: `radial-gradient(circle at 12% 60%, ${cardLit} 0%, ${cardDim} 78%)`,
+        cardLit,
+        cardDim,
+        words: mixed(ink, base, words),
+        glyph: tile[1],
+      }];
+    })
+  ) as Record<Hue, HueLook>;
+const HUE = huesOn("#1C1C1E", "#3A3A3D", 0.42, 0.16, "#FFFFFF", 0.74);
+const HUE_LIGHT = huesOn("#FFFFFF", "#FFFFFF", 0.3, 0.12, "#000000", 0.58);
+
+// Home's sky, behind the aircraft (29 Dec 2026; the colour blooms of 23 Dec
+// before): Apple Games' hero in the icon's two halves, its blue over its
+// brown, out of the page and back into it at the foot. `streak` is the light
+// drawn across it, `button` the clear capsule on it.
+export const SKY = {
+  ground: "linear-gradient(180deg, #000000 0%, #03101F 22%, #0A2E5C 48%, #1B4C86 62%, #5B4A5E 74%, #6E3A22 82%, #2A150C 92%, #000000 100%)",
+  glow: "radial-gradient(ellipse 85% 42% at 50% 40%, rgba(90, 165, 255, 0.34) 0%, rgba(90, 165, 255, 0) 100%)",
+  streak: "rgba(255, 199, 161, 0.5)",
+  text: "#FFFFFF",
+  words: "#FFD9BF", // the line over and the line under the title: on the brown 6:1
+  button: "rgba(255, 255, 255, 0.24)",
+  buttonPressed: "rgba(255, 255, 255, 0.36)",
+  onButton: "#FFFFFF",
 } as const;
 
 // The sunset (Home's picture until 14 Dec 2026) falling on a card from its
@@ -436,6 +477,7 @@ const HOME_LIGHT: Twin<typeof HOME> = {
   cardPressed: INK_LIGHT.cardPressed,
   field: INK_LIGHT.raised,
   fieldEdge: "#C7C7CC",
+  segment: "#FFFFFF",
   plot: "#F2F2F7",
   plotLine: "#8E8E93",
   edge: INK_LIGHT.edge,
@@ -462,13 +504,15 @@ const HOME_LIGHT: Twin<typeof HOME> = {
   scrim: "rgba(0, 0, 0, 0.45)",
 };
 
-const HOME_SHEET_LIGHT: Twin<typeof HOME_SHEET> = {
-  tint: "linear-gradient(180deg, rgba(242, 242, 247, 0.5) 0%, rgba(242, 242, 247, 0.62) 100%)",
-  solid: INK_LIGHT.bg,
-  edge: "rgba(255, 255, 255, 0.9)",
-  card: "rgba(255, 255, 255, 0.78)",
-  cardEdge: "rgba(0, 0, 0, 0.06)",
-  head: "linear-gradient(180deg, rgba(242, 242, 247, 0.94) 0%, rgba(242, 242, 247, 0.74) 45%, rgba(242, 242, 247, 0) 100%)",
+const SKY_LIGHT: Twin<typeof SKY> = {
+  ground: "linear-gradient(180deg, #F2F2F7 0%, #DCEBFB 20%, #A9CFF5 46%, #BFD8F0 62%, #F3D9C6 78%, #F5E6DB 88%, #F2F2F7 100%)",
+  glow: "radial-gradient(ellipse 85% 42% at 50% 40%, rgba(255, 255, 255, 0.6) 0%, rgba(255, 255, 255, 0) 100%)",
+  streak: "rgba(255, 255, 255, 0.9)",
+  text: "#000000",
+  words: "#6B2E10",
+  button: "rgba(0, 0, 0, 0.84)",
+  buttonPressed: "rgba(0, 0, 0, 0.7)",
+  onButton: "#FFFFFF",
 };
 
 // A round glass button on a page (landing/CloseButton.tsx, off iOS): in the
@@ -476,14 +520,15 @@ const HOME_SHEET_LIGHT: Twin<typeof HOME_SHEET> = {
 const GLASS_BUTTON = { fill: UI.glass, pressed: UI.glassPressed, edge: UI.glassEdge, text: UI.text };
 
 // The two looks, by the names the screens use (components/ui/scheme.tsx).
-const DARK = { INK, HOME, HOME_SHEET, VERDICT_TINT, ROLE_TINT, GLASS_BUTTON };
-export type Look = { [K in keyof typeof DARK]: Twin<(typeof DARK)[K]> };
+const DARK = { INK, HOME, HUE, SKY, VERDICT_TINT, ROLE_TINT, GLASS_BUTTON };
+export type Look = { [K in Exclude<keyof typeof DARK, "HUE">]: Twin<(typeof DARK)[K]> } & { HUE: Record<Hue, HueLook> };
 export const LOOKS: { dark: Look; light: Look } = {
   dark: DARK,
   light: {
     INK: INK_LIGHT,
     HOME: HOME_LIGHT,
-    HOME_SHEET: HOME_SHEET_LIGHT,
+    HUE: HUE_LIGHT,
+    SKY: SKY_LIGHT,
     VERDICT_TINT: { good: INK_LIGHT.strong, fair: INK_LIGHT.fair, poor: INK_LIGHT.weak, info: "#6E6E73" },
     ROLE_TINT: { left: INK_LIGHT.button, right: "#6E6E73", both: INK_LIGHT.button },
     GLASS_BUTTON: { fill: "rgba(0, 0, 0, 0.05)", pressed: "rgba(0, 0, 0, 0.16)", edge: "rgba(0, 0, 0, 0.12)", text: INK_LIGHT.text },

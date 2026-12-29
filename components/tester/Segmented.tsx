@@ -1,9 +1,7 @@
-// A few choices side by side, one of them chosen: the chosen one white with
-// black text on a dark track, as the interview's chips (components/ui/Ink.tsx),
-// equal widths so they stay on one line. The same on every platform since 11
-// Dec 2026 (iOS had SwiftUI's segmented picker, which keeps its own greys).
-// With no value yet (null), none is lit. Compact: a small pill as wide as its
-// words, to sit on a line of text (Home's aircraft switch).
+// A few choices side by side, one of them chosen: iOS's segmented control as
+// the web and Android draw it (iOS has SwiftUI's, Segmented.ios.tsx), equal
+// widths so they stay on one line. With no value yet (null), none is lit.
+// Compact: a small one as wide as its words, to sit on a line of text.
 import React from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import * as Haptics from "expo-haptics";
@@ -35,7 +33,7 @@ export function Segmented<T extends string>({
             }}
             accessibilityRole="radio"
             accessibilityState={{ checked: on }}
-            hitSlop={compact ? 6 : undefined}
+            hitSlop={compact ? 6 : { top: 5, bottom: 5 }}
             style={({ pressed }) => [styles.segment, compact && styles.segmentCompact, on ? styles.on : pressed && styles.pressed]}
           >
             <Text style={[styles.text, compact && styles.textCompact, on && styles.textOn]} numberOfLines={1}>
@@ -48,20 +46,20 @@ export function Segmented<T extends string>({
   );
 }
 
-const useStyles = lookStyles(({ INK }) => StyleSheet.create({
+const useStyles = lookStyles(({ HOME, INK }) => StyleSheet.create({
   track: {
     flexDirection: "row",
-    padding: 4,
-    borderRadius: 24,
+    padding: 3,
+    borderRadius: 20,
     backgroundColor: INK.raised,
   },
   segment: {
     flex: 1,
-    minHeight: 40,
+    minHeight: 34,
     paddingHorizontal: 4,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 20,
+    borderRadius: 17,
   },
   trackCompact: {
     flexShrink: 0,
@@ -83,15 +81,15 @@ const useStyles = lookStyles(({ INK }) => StyleSheet.create({
     backgroundColor: INK.raisedPressed,
   },
   on: {
-    backgroundColor: INK.button,
+    backgroundColor: HOME.segment,
+    boxShadow: "0 1px 4px rgba(0, 0, 0, 0.14)",
   },
   text: {
     color: INK.text,
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: "500",
   },
   textOn: {
-    color: INK.onButton,
     fontWeight: "600",
   },
 }));
