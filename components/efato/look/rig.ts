@@ -7,7 +7,7 @@
 import { BufferAttribute, BufferGeometry, CanvasTexture, Group, type Material, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace, Vector3 } from "three";
 
 import { a320Levers } from "@/components/flightgame/cockpit/a320Layout";
-import { leverOffsets } from "@/components/flightgame/cockpit/a350Layout";
+import { leverOffsets, thrustTurn } from "@/components/flightgame/cockpit/a350Layout";
 import type { DeckModel } from "@/components/flightgame/cockpit/decks";
 import { COLORS, GPWS_PB } from "@/components/flightgame/theme";
 import type { EfatoAircraft, Side } from "@/sim/efato/technique";
@@ -176,7 +176,7 @@ export function rigOf(aircraft: EfatoAircraft, deck: DeckModel): Rig {
     levers(kind, base, at) {
       const rest = { flaps: 0, speedbrake: 0, gearDown: true };
       at.forEach((t, i) => {
-        if (kind === "A350") pair[i].position.z = leverOffsets({ ...rest, thrust: t }).thrust - leverOffsets({ ...rest, thrust: base }).thrust;
+        if (kind === "A350") pair[i].rotation.x = thrustTurn(leverOffsets({ ...rest, thrust: t }).thrust) - thrustTurn(leverOffsets({ ...rest, thrust: base }).thrust);
         else pair[i].rotation.x = a320Levers.at({ ...rest, thrust: t }).thrust - a320Levers.at({ ...rest, thrust: base }).thrust;
       });
     },

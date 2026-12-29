@@ -1,16 +1,19 @@
 import {
+  type BufferGeometry,
   ExtrudeGeometry,
+  type Material,
   Mesh,
   MeshStandardMaterial,
   Path,
+  PlaneGeometry,
   Shape,
   type Texture,
 } from "three";
+import type { Finishes } from "./finishes";
 import type { Readings } from "./instruments";
-import { hardware, type Point } from "./sideGeometry";
-import { stickParts } from "./stick";
+import { hardware, type Point, type XYZ } from "./sideGeometry";
+import { FOLD_LEANS, stickParts } from "./stick";
 
-type XYZ = [number, number, number];
 type Point3 = readonly [number, number, number];
 const half = Math.PI / 2;
 const panel = 0x7890a3,
@@ -26,11 +29,12 @@ const panel = 0x7890a3,
 
 // Mount both consoles in the deck's frame, by default the A350's (the
 // A320's stand further in and lower, a320Shell.ts). Mirror the hardware
-// but keep the legends readable on the captain's side.
+// but keep the legends readable on the captain's side. The sidestick is of
+// the deck's `finishes`, or as plain as the console without them.
 export const A350_SIDE: Point3 = [0.765, 1.5, 0.911];
-export function cockpitSide(sign: number, map: Texture, [x0, y0, z0] = A350_SIDE) {
+export function cockpitSide(sign: number, map: Texture, [x0, y0, z0] = A350_SIDE, finishes?: Finishes) {
   const tools = hardware();
-  const { at, block, disc, axle, spindle, append, decal, geometry } = tools;
+  const { at, block, disc, axle, spindle, append, decal, geometry, finished } = tools;
   function tag(id: number, x: number, y: number, z: number, w: number, h: number) {
     decal(
       x,
@@ -42,7 +46,7 @@ export function cockpitSide(sign: number, map: Texture, [x0, y0, z0] = A350_SIDE
       sign < 0,
     );
   }
-  const { tube, bolt, corners, sidestick, gripGeometry, tiller } = stickParts(tools, () => tag(9, 0, 0, 54.3, 40, 7));
+  const { tube, bolt, corners, sidestick, fold, gripGeometry, gripFittings, tiller } = stickParts(tools, () => tag(9, 0, 0, 54.3, 40, 7));
   function knob(x: number, y: number, z: number, r: number) {
     disc(x, y, z, r + 4, 2, shade);
     disc(x, y, z + 2, r + 1, 3, silver);
@@ -309,19 +313,40 @@ export function cockpitSide(sign: number, map: Texture, [x0, y0, z0] = A350_SIDE
   mesh.position.set(sign * x0, y0, z0);
   mesh.scale.set(sign * 0.001, 0.001, 0.001);
   mesh.rotation.x = -half;
+  const made: BufferGeometry[] = [shape];
+  const piece = (g: BufferGeometry, material: Material = mesh.material) => {
+    made.push(g);
+    return new Mesh(g, material);
+  };
   gripGeometry();
-  const stick = new Mesh(geometry(), mesh.material);
-  stick.position.set(398, 292, -552);
+  const stick = piece(finished(0.6), finishes?.gloss);
+  gripFittings();
+  stick.add(piece(finished(0.6), finishes?.satin));
   mesh.add(stick);
+  const folds = FOLD_LEANS.map((_, i) => {
+    fold(i);
+    return piece(finished(0.9), finishes?.matt);
+  });
+  mesh.add(...folds);
+  for (const o of [stick, ...folds]) o.position.set(398, 292, -552);
+  if (finishes) {
+    // The boot's shadow on the console.
+    const dusk = piece(new PlaneGeometry(236, 254), finishes.shadow);
+    dusk.position.set(398, 286, -626);
+    dusk.renderOrder = 1;
+    mesh.add(dusk);
+  }
   return {
     mesh,
     update(input: Readings["stick"]) {
       const active = input?.side === (sign > 0 ? 2 : 1);
-      stick.rotation.set(active ? input.pitch * 0.28 : 0, active ? sign * input.roll * 0.32 : 0, 0);
+      const pitch = active ? input.pitch * 0.28 : 0, roll = active ? sign * input.roll * 0.32 : 0;
+      stick.rotation.set(pitch, roll, 0);
+      // The boot gives with it, less the lower the fold.
+      folds.forEach((f, i) => f.rotation.set(pitch * FOLD_LEANS[i], roll * FOLD_LEANS[i], 0));
     },
     dispose() {
-      shape.dispose();
-      stick.geometry.dispose();
+      for (const g of made) g.dispose();
       mesh.material.dispose();
     },
   };

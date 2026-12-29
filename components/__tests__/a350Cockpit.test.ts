@@ -7,11 +7,13 @@ import { unpack } from "../flightgame/cockpit/a350";
 import data from "../flightgame/cockpit/a350.data.json";
 import { RUNWAY_FAR_DEG, RUNWAY_NEAR_DEG } from "../flightgame/outside/scene";
 import { flightFrame, leverOffsets, NAV_SHARE, stationFocal, stationLook, stations, views } from "../flightgame/cockpit/a350Layout";
+import { a350Levers } from "../flightgame/cockpit/a350Levers";
+import type { Finishes } from "../flightgame/cockpit/finishes";
 import { cockpitSide } from "../flightgame/cockpit/sides";
 import { drag } from "../flightgame/cockpit/look";
 
 describe("A350 cockpit", () => {
-  it("loads every material batch and all four movable assemblies offline", () => {
+  it("loads every material batch and its movable assemblies offline", () => {
     const moving = new Set<string>();
     for (const p of data.parts) {
       const g = unpack(p);
@@ -29,7 +31,8 @@ describe("A350 cockpit", () => {
       assert.ok(g.boundingSphere!.radius > 0);
       g.dispose();
     }
-    assert.deepEqual(moving, new Set(["thrust", "gear", "flaps", "speedbrake"]));
+    // The thrust and flap levers are made in a350Levers.ts.
+    assert.deepEqual(moving, new Set(["gear", "speedbrake"]));
   });
 
   it("moves each lever in the direction of its selected detent", () => {
@@ -41,6 +44,61 @@ describe("A350 cockpit", () => {
     assert.ok(Math.abs((b.flaps - a.flaps) - 0.08208) < 1e-6);
     assert.equal(b.flaps, b.speedbrake);
     assert.ok(b.gearY > a.gearY && b.gearZ < a.gearZ);
+  });
+
+  it("makes the thrust and flap levers sound, moving over their guides without touching them", () => {
+    const g = globalThis as Record<string, unknown>;
+    const pen: unknown = new Proxy({}, { get: (_, name) => (name === "measureText" ? () => ({ width: 40 }) : () => pen), set: () => true });
+    const was = g.document;
+    g.document = { createElement: () => ({ getContext: () => pen }) };
+    const plain = new MeshBasicMaterial();
+    const made = a350Levers({ gloss: plain, satin: plain, matt: plain, shadow: plain, dispose() {} } as unknown as Finishes);
+    g.document = was;
+    const p = new Vector3();
+    let triangles = 0;
+    for (const group of [made.fixed, made.thrust, made.flaps]) for (const o of group.children as Mesh[]) {
+      const { index, attributes } = o.geometry;
+      triangles += index!.count / 3;
+      assert.ok(index!.array.every(v => v < attributes.position.count));
+      assert.ok(attributes.position.array.every(Number.isFinite));
+      for (let i = 0; i < attributes.normal.count; i++) {
+        assert.ok(Math.abs(p.fromBufferAttribute(attributes.normal as never, i).length() - 1) < 1e-3);
+      }
+    }
+    assert.ok(triangles < 14000, `${triangles} triangles`);
+    // The engine failure practice parts the levers down the middle.
+    for (const o of made.thrust.children as Mesh[]) {
+      const { index, attributes: { position } } = o.geometry;
+      for (let i = 0; i < index!.count; i += 3) {
+        const [a, b, c] = [0, 1, 2].map(j => Math.sign(position.getX(index!.getX(i + j))));
+        assert.ok(a === b && b === c, "a triangle across the middle");
+      }
+    }
+    // Each stands on its gate, forward for more thrust and aft for more flap.
+    let before = Infinity;
+    for (const thrust of [-1, 0, 25 / 45, 35 / 45, 1]) {
+      made.show({ thrust, flaps: 0 });
+      assert.ok(made.thrust.rotation.x < before);
+      before = made.thrust.rotation.x;
+    }
+    before = -Infinity;
+    for (const flaps of [0, 1, 2, 3, 4]) {
+      made.show({ thrust: 0, flaps });
+      assert.ok(made.flaps.rotation.x > before);
+      before = made.flaps.rotation.x;
+    }
+    // The handles clear the pedestal at every stop.
+    for (const [thrust, flaps] of [[-1, 0], [1, 4]]) {
+      made.show({ thrust, flaps });
+      made.thrust.updateMatrixWorld(true);
+      made.flaps.updateMatrixWorld(true);
+      for (const o of [made.thrust.children[1], made.flaps.children[1]] as Mesh[]) {
+        const { position } = o.geometry.attributes;
+        for (let i = 0; i < position.count; i++) assert.ok(p.fromBufferAttribute(position as never, i).applyMatrix4(o.matrixWorld).y > 0.62);
+      }
+    }
+    made.dispose();
+    plain.dispose();
   });
 
   it("mirrors the side stations and moves only the flying pilot's grip", () => {

@@ -10,7 +10,7 @@ import { Matrix4, Vector3 } from "three";
 import { panelFrame, type PanelName } from "@/components/flightgame/cockpit/a320Kit";
 import { a320Levers } from "@/components/flightgame/cockpit/a320Layout";
 import { flapLeverAt, gearLeverAt } from "@/components/flightgame/cockpit/a320Shell";
-import { leverOffsets } from "@/components/flightgame/cockpit/a350Layout";
+import { FLAP_GUIDE, FLAP_HANDLE_R, flapTurn, leverOffsets, QUADRANT, THRUST_GRIP_R, thrustTurn } from "@/components/flightgame/cockpit/a350Layout";
 import type { EfatoAircraft, Side } from "@/sim/efato/technique";
 
 import type { Control } from "./look";
@@ -71,6 +71,9 @@ export const PEDESTAL: [P, P] = [[0, 0.066, -0.998], [0, 0.998, 0.066]];
 export const OVERHEAD: [P, P] = [[0, 0.32, 0.95], [0, -0.95, 0.32]];
 export const GLARE: [P, P] = [[0, 1, -0.09], [0, 0.09, 1]];
 const GEAR_TILT = (13 * Math.PI) / 180;
+// `r` up a lever that leans `a` aft of upright about its shaft, off to `x`.
+const swung = (x: number, shaft: { y: number; z: number }, r: number, a: number) =>
+  framed([x, shaft.y + r * Math.cos(a), shaft.z + r * Math.sin(a)], ...PEDESTAL);
 
 function a350Spot(control: Control, side: Side | null, set: Handles): Spot {
   const i = engine(side);
@@ -83,11 +86,11 @@ function a350Spot(control: Control, side: Side | null, set: Handles): Spot {
         face: [0, 0, 18],
       };
     case "FLAPS":
-      return { frame: framed([0.129, 0.653, 0.771 + moved.flaps], ...PEDESTAL), size: [42, 26], face: [0, 0, 12] };
+      return { frame: swung(FLAP_GUIDE.x, FLAP_GUIDE, FLAP_HANDLE_R, flapTurn(moved.flaps)), size: [58, 30], face: [0, 0, 8] };
     case "LEVER":
       return {
-        frame: framed([side === null ? 0 : [-0.029, 0.029][i], 0.695, 0.424 + moved.thrust], ...PEDESTAL),
-        size: [side === null ? 112 : 54, 88],
+        frame: swung(side === null ? 0 : [-0.0395, 0.0395][i], QUADRANT, THRUST_GRIP_R, thrustTurn(moved.thrust)),
+        size: [side === null ? 154 : 74, 48],
         face: [0, 0, 14],
       };
     case "MODE":
@@ -170,9 +173,9 @@ function a350Shot(control: Control, side: Side | null): Shot {
     case "GEAR":
       return { eye: [0.31, 1.13, 0.62], at: [0.235, 0.8, 0.02], span: [150, 125] };
     case "FLAPS":
-      return { eye: [0.11, 1.3, 1.2], at: [0.119, 0.665, 0.79], span: [180, 130] };
+      return { eye: [0.112, 1.3, 1.215], at: [0.121, 0.655, 0.802], span: [190, 145] };
     case "LEVER":
-      return { eye: [0, 1.42, 0.98], at: [0, 0.7, 0.35], span: [270, 200] };
+      return { eye: [0, 1.42, 1.0], at: [0, 0.69, 0.375], span: [300, 210] };
     case "MODE":
       return { eye: [0, 1.34, 1.02], at: [0, 0.613, 0.585], span: [240, 130] };
     case "MASTER": {

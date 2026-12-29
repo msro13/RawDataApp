@@ -2,6 +2,7 @@ import { BufferGeometry, Color, Float32BufferAttribute, Matrix4, Vector3 } from 
 
 // Millimetres outboard, aft and up, before reflecting the left assembly.
 export type Point = [number, number];
+export type XYZ = [number, number, number];
 type Ring = [height: number, outline: Point[]];
 // `sides`: a circle's corners.
 function rounded(w: number, d: number, r: number, sides = 20): Point[] {
@@ -154,6 +155,34 @@ export function hardware(flat = false) {
     }
     indices.push(a, a + 2, a + 1, a, a + 3, a + 2);
   }
+  // Rings of points anywhere, joined one to the next, in a loft's order: what
+  // curves more ways than one. An open strip of them unless `round`.
+  function skin(rings: XYZ[][], ink: number, round = true, caps = round) {
+    const n = rings[0].length;
+    const start = positions.length / 3;
+    for (const ring of rings) for (const p of ring) vertex(...p, ink);
+    for (let i = 1; i < rings.length; i++) {
+      for (let j = 0; j < (round ? n : n - 1); j++) {
+        const u = start + (i - 1) * n + j, v = start + (i - 1) * n + ((j + 1) % n);
+        indices.push(u, u + n, v, v, u + n, v + n);
+      }
+    }
+    if (!caps) return;
+    const last = start + (rings.length - 1) * n;
+    for (let j = 1; j < n - 1; j++) indices.push(start, start + j, start + j + 1, last, last + j + 1, last + j);
+  }
+  // Smooth where the faces round a point meet within `crease` radians, and
+  // sharp beyond it.
+  function finished(crease: number) {
+    const g = new BufferGeometry();
+    const { positions: p, colors: c, normals: n, indices: ix } = creased(positions, colors, indices, crease);
+    g.setAttribute("position", new Float32BufferAttribute(p, 3));
+    g.setAttribute("color", new Float32BufferAttribute(c, 3));
+    g.setAttribute("normal", new Float32BufferAttribute(n, 3));
+    g.setIndex(ix);
+    positions.length = colors.length = uv.length = indices.length = 0;
+    return g;
+  }
   function geometry() {
     const g = new BufferGeometry();
     g.setAttribute("position", new Float32BufferAttribute(positions, 3));
@@ -165,7 +194,52 @@ export function hardware(flat = false) {
     positions.length = colors.length = uv.length = indices.length = 0;
     return g;
   }
-  return { append, decal, at, loft, block, disc, spindle, axle, geometry, rounded };
+  return { append, decal, at, loft, skin, block, disc, spindle, axle, geometry, finished, rounded };
 }
 
 export type Hardware = ReturnType<typeof hardware>;
+
+function creased(positions: number[], colors: number[], indices: number[], crease: number) {
+  const key = (...v: number[]) => v.map((x) => Math.round(x * 500)).join();
+  const least = Math.cos(crease);
+  // The corners that are at one place, and the faces round it.
+  const places = new Map<string, number[]>();
+  const placeOf: number[][] = [];
+  for (let i = 0; i < positions.length; i += 3) {
+    const k = key(positions[i], positions[i + 1], positions[i + 2]);
+    let round = places.get(k);
+    if (!round) places.set(k, (round = []));
+    placeOf.push(round);
+  }
+  const face: Vector3[] = [], unit: Vector3[] = [];
+  const [a, b, c] = [new Vector3(), new Vector3(), new Vector3()];
+  for (let i = 0; i < indices.length; i += 3) {
+    a.fromArray(positions, indices[i] * 3);
+    b.fromArray(positions, indices[i + 1] * 3).sub(a);
+    c.fromArray(positions, indices[i + 2] * 3).sub(a);
+    const n = b.clone().cross(c);
+    face.push(n);
+    unit.push(n.clone().normalize());
+    if (n.lengthSq() > 1e-10) for (let j = 0; j < 3; j++) placeOf[indices[i + j]].push(i / 3);
+  }
+  const out = { positions: [] as number[], colors: [] as number[], normals: [] as number[], indices: [] as number[] };
+  const made = new Map<string, number>();
+  indices.forEach((v, i) => {
+    const f = (i / 3) | 0;
+    if (face[f].lengthSq() <= 1e-10) return; // nothing of it to see
+    a.set(0, 0, 0);
+    for (const o of placeOf[v]) if (unit[o].dot(unit[f]) >= least) a.add(face[o]);
+    a.normalize();
+    const at = positions.slice(v * 3, v * 3 + 3), ink = colors.slice(v * 3, v * 3 + 3);
+    const k = key(...at, ...ink, a.x, a.y, a.z);
+    let id = made.get(k);
+    if (id === undefined) {
+      made.set(k, (id = out.positions.length / 3));
+      out.positions.push(...at);
+      out.colors.push(...ink);
+      out.normals.push(a.x, a.y, a.z);
+    }
+    out.indices.push(id);
+  });
+  return out;
+}

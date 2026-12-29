@@ -50,6 +50,11 @@ def moving_parts(name, pos, triangles):
     return parts
 
 
+# The thrust and flap levers are made in a350Levers.ts: the source's boxes
+# are found, so as not to be left on the pedestal, and dropped.
+REMADE = {'thrust', 'flaps'}
+
+
 # The two new side assemblies (sides.ts) sit on the original console
 # supports. Leave out their Blender counterparts before material batching.
 SIDE_FITTINGS = {
@@ -97,7 +102,7 @@ def bake(path):
             uv = acc(a['TEXCOORD_0']) if 'TEXCOORD_0' in a else np.zeros((len(pos), 2))
             indices = acc(p['indices']).reshape(-1, 3)
             parts = moving_parts(node['name'], pos, indices)
-            for part in np.unique(parts):
+            for part in set(np.unique(parts)) - REMADE:
                 ids, ix = np.unique(indices[parts == part].ravel(), return_inverse=True)
                 groups[p['material'], part].append((pos[ids], normal[ids], uv[ids], ix.ravel()))
 
