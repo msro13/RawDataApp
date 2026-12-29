@@ -17,7 +17,6 @@
 import React, { useMemo, useState } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type LayoutChangeEvent } from "react-native";
 import Animated, { FadeInLeft, FadeInRight } from "react-native-reanimated";
-import { MaterialIcons } from "@expo/vector-icons";
 
 import type { PfdLive, PfdLiveValue } from "@/components/flightgame/pfd/live";
 import OutsideView from "@/components/flightgame/outside/OutsideView";
@@ -26,6 +25,7 @@ import { gradient } from "@/components/ui/gradient";
 import { COLORS, SPACING } from "@/components/flightgame/theme";
 import { lookStyles, useLook } from "@/components/ui/scheme";
 import { Segmented } from "@/components/tester/Choice";
+import Glyph from "@/components/ui/Glyph";
 import { Footer, InkScreen, PillButton, RoundButton } from "@/components/ui/Ink";
 import Slider from "@/components/ui/Slider";
 import { GAME_GA_ACC_FT, GAME_GA_ALT_FT, gameStartPlan, type GameStart } from "@/sim/headless/scenarios";
@@ -102,7 +102,8 @@ export default function SetupSheet({ choices, onChange, onStep, onStart, onClose
 
   return (
     <InkScreen
-      left={<RoundButton icon={step === 0 ? "close" : "chevron-left"} label={step === 0 ? "Close" : "Back"} onPress={step === 0 ? onClose : () => go(step - 1)} />}
+      left={step > 0 ? <RoundButton glass icon="chevron-left" label="Back" size={44} onPress={() => go(step - 1)} /> : null}
+      right={<RoundButton glass icon="close" label="Close" size={44} onPress={onClose} />}
       center={
         <View style={styles.dots} accessibilityLabel={`Step ${step + 1} of ${STEPS.length}`}>
           {STEPS.map((s, i) => (
@@ -217,7 +218,7 @@ function WindStep({ c, onChange }: StepProps) {
       {/* Under the sliders, so none moves as a warning comes or goes. */}
       {warnings.map((t) => (
         <View key={t} style={styles.warning}>
-          <MaterialIcons name="warning-amber" size={18} color={HOME.orange} />
+          <Glyph name="warning-amber" size={18} color={HOME.orange} />
           <Text style={styles.warningText}>{t}</Text>
         </View>
       ))}
@@ -441,14 +442,14 @@ const useStyles = lookStyles(({ HOME, INK }) => StyleSheet.create({
     backgroundColor: COLORS.black,
   },
   caption: {
-    color: HOME.text3,
+    color: HOME.text2,
     fontSize: 12,
     textAlign: "center",
     marginTop: SPACING.xs,
   },
   field: {
     gap: SPACING.sm,
-    padding: 20,
+    padding: SPACING.lg,
     borderRadius: HOME.cardRadius,
     borderCurve: "continuous",
     backgroundColor: HOME.card,
@@ -464,9 +465,9 @@ const useStyles = lookStyles(({ HOME, INK }) => StyleSheet.create({
     fontWeight: "600",
   },
   value: {
-    color: HOME.text,
-    fontSize: 20,
-    fontWeight: "700",
+    color: HOME.text2,
+    fontSize: 17,
+    fontWeight: "600",
     fontVariant: ["tabular-nums"],
   },
   note: {

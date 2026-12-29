@@ -11,9 +11,9 @@ import { lookStyles } from "@/components/ui/scheme";
 import Sheet from "@/components/tester/Sheet";
 import { PillButton } from "@/components/ui/Ink";
 
-// A logged approach's debrief, a modal sheet from the Approach tab: when
+// A logged approach's debrief, a modal sheet from the Logbook: when
 // and how it was set up, the debrief as it showed after the approach, and
-// Fly it again, which flies that setup (the game takes the sheet's place,
+// Fly again, which flies that setup (the game takes the sheet's place,
 // so leaving it returns to the tabs).
 export default function DebriefRoute() {
   const styles = useStyles();
@@ -28,7 +28,7 @@ export default function DebriefRoute() {
             <DebriefBody debrief={debriefOfEntry(entry)} kicker={whenFlown(entry.at)} setup={setupText(entry.setup)} />
           </View>
           <PillButton
-            title="Fly it again"
+            title="Fly again"
             onPress={() => router.replace({ pathname: "/flightgame/play", params: flyAgainParams(entry.setup) })}
             style={styles.again}
           />

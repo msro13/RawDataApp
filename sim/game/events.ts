@@ -8,10 +8,12 @@ export function weekOf(date = new Date()) {
   return utcDay(new Date(EPOCH + Math.floor((date.getTime() - EPOCH) / WEEK) * WEEK));
 }
 
+// By index, which the server scores by. The third is a guest captain's own
+// challenge in a week that has one (app/community.tsx).
 const events = [
-  ["Crosswind Wednesday", "Highest landing score in gusty conditions."],
-  ["Centreline Sunday", "Closest to the centreline wins."],
-  ["The Captain’s Challenge", "Beat the guest captain’s landing score."],
+  ["Crosswind Week", "Highest landing score in gusty conditions."],
+  ["Centreline Week", "Closest to the centreline wins."],
+  ["Landing Cup", "Highest landing score wins."],
   ["Consistency Cup", "Best average of three consecutive qualifying landings."],
   ["Perfect Approach", "80% landing score plus 20 points for a stable approach."],
 ] as const;

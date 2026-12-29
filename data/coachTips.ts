@@ -53,4 +53,4 @@ export const TIPS: Record<string, (td: Touchdown, flareFt: number) => string | n
 };
 
 // When nothing cost a point.
-export const PRAISE = "Nothing to fix. Fly it again for an even softer touchdown: the lowest g tops the ranking.";
+export const PRAISE = "Nothing to fix. Fly again for an even softer touchdown: the lowest g tops the ranking.";

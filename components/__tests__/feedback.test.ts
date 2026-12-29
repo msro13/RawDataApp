@@ -17,7 +17,7 @@ describe("the feedback", () => {
     assert.equal(hasAnswers({ ...EMPTY_FEEDBACK, rating: 4 }), true);
   });
 
-  it("makes a readable email with the tester and the version", () => {
+  it("makes a readable email with the pilot and the version", () => {
     const { subject, body } = feedbackEmail(
       { ...EMPTY_FEEDBACK, rating: 4, improve: ["controls", "sound"], features: ["failures"], screens: " Bigger ND ", usage: "checks", recommend: "yes", contact: false },
       CTX
@@ -25,11 +25,11 @@ describe("the feedback", () => {
     assert.equal(subject, "Runway 35 feedback: ana.pilot (1.6.0)");
     assert.match(body, /HOW USEFUL \(1-5\)\n4 \/ 5/);
     assert.match(body, /IMPROVE FIRST\n- Sidestick & levers\n- Sound & callouts/);
-    assert.match(body, /ADD NEXT\n- Failures & abnormal procedures/);
+    assert.match(body, /ADD NEXT\n- More failures & abnormal procedures/);
     assert.match(body, /CHANGE IN THE SCREENS\nBigger ND\n/);
     assert.match(body, /HOW I USE IT\nPreparing for sim checks/);
     assert.match(body, /ANYTHING ELSE\n–/);
-    assert.match(body, /Tester: ana\.pilot \(A320 · First Officer\)\nMay contact: no/);
+    assert.match(body, /Pilot: ana\.pilot \(A320 · First Officer\)\nMay contact: no/);
     const url = mailtoUrl("a@b.c", subject, body);
     assert.ok(url.startsWith("mailto:a@b.c?subject=Runway%2035"));
     assert.ok(!url.includes("\n"));

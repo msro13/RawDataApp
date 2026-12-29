@@ -71,7 +71,6 @@ export default function ChallengeReport({
   onFootnote,
   onClose,
   actions,
-  replayTip = false,
   kicker = "The Challenge",
   stars: starsGiven,
   awards,
@@ -103,7 +102,6 @@ export default function ChallengeReport({
   onRanking?: () => void; // the board
   onClose: () => void; // the cross at the top-left: out of the game
   actions: ReportAction[];
-  replayTip?: boolean;
   // The Career's and the Daily Challenge's (13 Dec 2026): the line over
   // the word, the stars by the level's own thresholds, and what the
   // landing earned (progress/Awards.tsx) under the tip.
@@ -255,11 +253,6 @@ export default function ChallengeReport({
   const few = actions.length <= 2;
   const foot = (
     <View style={!wide && styles.margins}>
-      {replayTip && (
-        <Text style={styles.replayTip}>
-          Tap <Text style={styles.strong}>Replay</Text> to watch your landing from outside the aircraft.
-        </Text>
-      )}
       <View style={styles.buttons}>
         {actions.map((a) => (
           <PillButton
@@ -543,13 +536,6 @@ const useStyles = lookStyles(({ HOME, INK }) => StyleSheet.create({
     color: HOME.text,
     fontSize: 15,
     lineHeight: 20,
-  },
-  replayTip: {
-    color: INK.text,
-    fontSize: 15,
-    lineHeight: 20,
-    paddingTop: SPACING.sm,
-    textAlign: "center",
   },
   strong: {
     fontWeight: "700",

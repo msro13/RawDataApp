@@ -17,12 +17,12 @@ export { Segmented } from "./Segmented";
 
 const NONE = ""; // the placeholder's tag
 
-export function Dropdown<T extends string>({ value, options, onChange, labelOf = (v) => v, placeholder = "Choose" }: ChoiceProps<T>) {
+export function Dropdown<T extends string>({ value, options, onChange, labelOf = (v) => v, placeholder = "Choose", inset }: ChoiceProps<T>) {
   const { HOME } = useLook();
   const styles = useStyles();
   const scheme = useColorScheme();
   return (
-    <View style={styles.field}>
+    <View style={[styles.field, inset && styles.inset]}>
       <Host colorScheme={scheme} matchContents>
         <Picker<string>
           selection={value ?? NONE}
@@ -51,5 +51,11 @@ const useStyles = lookStyles(({ HOME, INK }) => StyleSheet.create({
     paddingHorizontal: SPACING.sm,
     borderRadius: INK.fieldHeight / 2,
     backgroundColor: HOME.card,
+  },
+  inset: {
+    minHeight: 48,
+    borderRadius: INK.insetRadius,
+    borderCurve: "continuous",
+    backgroundColor: HOME.field,
   },
 }));

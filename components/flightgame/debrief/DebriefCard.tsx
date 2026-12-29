@@ -1,7 +1,7 @@
 // The approach's debrief on screen (sim/game/approach.ts makes it): the
 // headline, a dot beside it for how it went, and its line, then each
 // section's rows with a dot each, and the limits they are judged on. Over the cockpit when an
-// approach ends (DebriefOverlay, with Fly it again and Exit), and as a
+// approach ends (DebriefOverlay, with Fly again and Exit), and as a
 // page from the Approach tab's log (app/debrief.tsx). After a landing a
 // bubble over the cockpit's opens its replay (replay/ReplayOverlay.tsx).
 import React, { useEffect } from "react";
@@ -83,7 +83,7 @@ export function DebriefOverlay({ debrief, onReplay, onAgain, onExit, extra }: { 
         </ScrollView>
         <View style={styles.buttons}>
           <PillButton small dark title="Exit" onPress={onExit} style={styles.button} />
-          <PillButton small title="Fly it again" onPress={onAgain} style={styles.button} />
+          <PillButton small title="Fly again" onPress={onAgain} style={styles.button} />
         </View>
       </View>
     </View>

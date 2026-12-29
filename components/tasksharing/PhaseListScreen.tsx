@@ -15,6 +15,7 @@ import { confirmAction } from "./confirm";
 import { summarize } from "./history";
 import { changeCount, EMPTY_OVERRIDES, isDefault, PRACTICE_NOTE, withPhaseRestored } from "./procedures";
 import { useHistory, useProcedures } from "./stores";
+import Ways from "./Ways";
 import { lookStyles, useLook } from "@/components/ui/scheme";
 import { Card } from "@/components/tester/Cards";
 import { Dot } from "@/components/ui/Ink";
@@ -32,33 +33,9 @@ export default function PhaseListScreen() {
       update(EMPTY_OVERRIDES)
     );
 
-  const tile = (
-    icon: keyof typeof MaterialIcons.glyphMap,
-    title: string,
-    sub: string,
-    pathname: "/tasksharing/practice" | "/tasksharing/quiz" | "/tasksharing/progress"
-  ) => (
-    <Pressable
-      onPress={() => router.push({ pathname })}
-      accessibilityRole="button"
-      accessibilityLabel={title}
-      style={({ pressed }) => [styles.tile, { backgroundColor: pressed ? colors.pressed : colors.card }]}
-    >
-      <View style={[styles.number, { backgroundColor: colors.iconBg }]}>
-        <MaterialIcons name={icon} size={20} color={HOME.sky} />
-      </View>
-      <Text style={styles.tileTitle}>{title}</Text>
-      <Text style={styles.tileSub}>{sub}</Text>
-    </Pressable>
-  );
-
   return (
     <ScrollView style={[styles.container, { backgroundColor: colors.bg }]} contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
-      <View style={styles.modes}>
-        {tile("touch-app", "Practice", "Tap to reveal", "/tasksharing/practice")}
-        {tile("quiz", "Quiz", "Test yourself", "/tasksharing/quiz")}
-        {tile("insights", "Progress", "Your results", "/tasksharing/progress")}
-      </View>
+      <Ways />
 
       <Text style={[styles.meta, { color: colors.secondaryText, marginTop: 16 }]}>
         {PRACTICE_NOTE}
@@ -159,7 +136,6 @@ const useStyles = lookStyles(({ HOME, INK }) => StyleSheet.create({
     fontSize: 22,
     fontWeight: "700",
     letterSpacing: -0.3,
-    paddingHorizontal: 4,
     paddingTop: 28,
     paddingBottom: 12,
   },
@@ -204,19 +180,6 @@ const useStyles = lookStyles(({ HOME, INK }) => StyleSheet.create({
     paddingTop: 12,
     paddingBottom: 40,
   },
-  modes: {
-    flexDirection: "row",
-    gap: 10,
-  },
-  tile: {
-    flex: 1,
-    alignItems: "center",
-    gap: 2,
-    paddingVertical: 16,
-    paddingHorizontal: 8,
-    borderRadius: INK.cardRadius,
-    borderCurve: "continuous",
-  },
   row: {
     flexDirection: "row",
     alignItems: "center",
@@ -252,16 +215,5 @@ const useStyles = lookStyles(({ HOME, INK }) => StyleSheet.create({
     fontSize: 15,
     lineHeight: 20,
     marginTop: 2,
-  },
-  tileTitle: {
-    color: HOME.text,
-    fontSize: 17,
-    fontWeight: "600",
-    marginTop: 10,
-  },
-  tileSub: {
-    color: HOME.text2,
-    fontSize: 13,
-    textAlign: "center",
   },
 }));

@@ -1,6 +1,6 @@
 // The Task Sharing phases on iOS: the same content as PhaseListScreen.tsx
-// (the user's procedures, with Practice, Quiz and Progress as
-// dark tiles, the phases as a list on a card with their edits and best
+// (the user's procedures, with Practice, Quiz and Progress in
+// a card, the phases as a list on a card with their edits and best
 // practice result, the deleted phases to restore, and a reset of
 // everything). On the iPad (a window 760 pt wide or more) the list is a
 // sidebar and the chosen phase's duties sit beside it.
@@ -8,11 +8,11 @@ import React, { useState } from "react";
 import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { useRouter } from "expo-router";
 import * as Haptics from "expo-haptics";
-import { SymbolView, type SFSymbol } from "expo-symbols";
+import { SymbolView } from "expo-symbols";
 
 // The iOS screen itself (the import without .ios types as the shared one).
 import BrowseScreen from "@/components/tasksharing/BrowseScreen.ios";
-import { HoverPressable, InkButton, InkPanel, backdrop, usePalette } from "@/components/ios/Glass";
+import { HoverPressable, InkPanel, backdrop, usePalette } from "@/components/ios/Glass";
 import { NativeButton } from "@/components/ios/NativeButton";
 import { getPhaseStats } from "@/data/tasksharing";
 
@@ -20,6 +20,7 @@ import { confirmAction } from "./confirm";
 import { summarize } from "./history";
 import { changeCount, EMPTY_OVERRIDES, isDefault, PRACTICE_NOTE, withPhaseRestored } from "./procedures";
 import { useHistory, useProcedures } from "./stores";
+import Ways from "./Ways";
 import { lookStyles, useLook } from "@/components/ui/scheme";
 import { Dot } from "@/components/ui/Ink";
 
@@ -52,39 +53,13 @@ export default function PhaseListScreen() {
       update(EMPTY_OVERRIDES)
     );
 
-  const tile = (
-    symbol: SFSymbol,
-    title: string,
-    sub: string,
-    pathname: "/tasksharing/practice" | "/tasksharing/quiz" | "/tasksharing/progress"
-  ) => (
-    <InkButton
-      onPress={() => router.push({ pathname })}
-      accessibilityLabel={title}
-      tint={HOME.card}
-      radius={INK.cardRadius}
-      containerStyle={styles.tileBox}
-      style={styles.tile}
-    >
-      <View style={[styles.number, { backgroundColor: p.fill }]}>
-        <SymbolView name={symbol} size={18} tintColor={p.sky} weight="semibold" />
-      </View>
-      <Text style={styles.tileTitle}>{title}</Text>
-      <Text style={styles.tileSub}>{sub}</Text>
-    </InkButton>
-  );
-
   const list = (
     <ScrollView
       style={split ? [styles.sidebar, { borderRightColor: p.separator }] : backdrop(p)}
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={styles.content}
     >
-      <View style={styles.modes}>
-        {tile("hand.tap.fill", "Practice", "Tap to reveal", "/tasksharing/practice")}
-        {tile("questionmark.bubble.fill", "Quiz", "Test yourself", "/tasksharing/quiz")}
-        {tile("chart.bar.fill", "Progress", "Your results", "/tasksharing/progress")}
-      </View>
+      <Ways />
 
       <Text style={[styles.meta, { color: p.secondary, marginTop: 16 }]}>
         {PRACTICE_NOTE}
@@ -205,36 +180,11 @@ const useStyles = lookStyles(({ HOME, INK }) => StyleSheet.create({
     paddingTop: 12,
     paddingBottom: 40,
   },
-  modes: {
-    flexDirection: "row",
-    gap: 10,
-  },
-  tileBox: {
-    flex: 1,
-  },
-  tile: {
-    alignItems: "center",
-    gap: 2,
-    paddingVertical: 16,
-    paddingHorizontal: 8,
-  },
-  tileTitle: {
-    color: HOME.text,
-    fontSize: 17,
-    fontWeight: "600",
-    marginTop: 10,
-  },
-  tileSub: {
-    color: HOME.text2,
-    fontSize: 13,
-    textAlign: "center",
-  },
   sectionHeader: {
     color: HOME.text,
     fontSize: 22,
     fontWeight: "700",
     letterSpacing: -0.3,
-    paddingHorizontal: 4,
     paddingTop: 28,
     paddingBottom: 12,
   },

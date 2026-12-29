@@ -10,15 +10,16 @@ import { Segmented } from "@/components/tester/Segmented";
 
 import { SYMBOL, type ChipProps, type ChipsProps, type PillButtonProps, type RoundButtonProps, type TextLinkProps } from "./Buttons.types";
 
-export function PillButton({ title, onPress, disabled, dark, small, glass, icon, busy, text, style, accessibilityLabel }: PillButtonProps) {
+export function PillButton({ title, onPress, disabled, dark, small, glass, fill, tint, icon, busy, text, style, accessibilityLabel }: PillButtonProps) {
   const { INK } = useLook();
   return (
     <NativeButton
       title={title}
       symbol={icon && SYMBOL[icon]}
       look={glass ? "glass" : dark ? "bordered" : "prominent"}
-      color={glass || dark ? INK.text : INK.onButton}
-      text={text ?? (small ? "body" : "title3")}
+      fill={fill ?? (glass || dark ? undefined : INK.prominent)}
+      color={tint ?? (glass || dark ? INK.text : INK.onProminent)}
+      text={text ?? (small ? "callout" : "body")}
       busy={busy}
       disabled={disabled}
       label={accessibilityLabel}
@@ -29,12 +30,12 @@ export function PillButton({ title, onPress, disabled, dark, small, glass, icon,
   );
 }
 
-export function RoundButton({ icon, label, onPress, size = 46, disabled, bare, fill, tint, iconSize = size * 0.4, busy, style }: RoundButtonProps) {
+export function RoundButton({ icon, label, onPress, size = 46, disabled, bare, glass, fill, tint, iconSize = size * 0.4, busy, style }: RoundButtonProps) {
   return (
     <NativeButton
       symbol={SYMBOL[icon]}
       symbolSize={iconSize}
-      look={bare ? "borderless" : fill ? "prominent" : "bordered"}
+      look={bare ? "borderless" : glass ? "glass" : fill ? "prominent" : "bordered"}
       fill={fill}
       color={tint}
       round
@@ -54,7 +55,7 @@ export function TextLink({ title, onPress, tint, disabled, icon, strong, text = 
       title={title}
       trailing={icon && SYMBOL[icon]}
       look="borderless"
-      color={tint ?? INK.text2}
+      color={tint ?? INK.sky}
       text={text}
       weight={strong ? "semibold" : "regular"}
       wrap
@@ -74,7 +75,8 @@ export function Chip({ title, on, onPress, many }: ChipProps) {
       symbol={many && on ? SYMBOL.check : undefined}
       symbolSize={13}
       look={on ? "prominent" : "bordered"}
-      color={on ? INK.onButton : INK.text}
+      fill={on ? INK.prominent : undefined}
+      color={on ? INK.onProminent : INK.text}
       text="callout"
       weight={on ? "semibold" : "medium"}
       selected={on}

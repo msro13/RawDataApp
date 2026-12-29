@@ -10,7 +10,7 @@ import { describe, it } from "node:test";
 import { newApproach, type LoggedApproach } from "../flightgame/debrief/log";
 import type { FailureEntry } from "../flightgame/failures/history";
 import type { LandingEntry } from "../flightgame/landing/history";
-import { isLogFilter, logBest, logCounts, logRows, type LogSources } from "../flightgame/logbook/logbook";
+import { isLogFilter, logBest, logCounts, logRows, recentRows, type LogSources } from "../flightgame/logbook/logbook";
 import type { ApproachFacts } from "@/sim/game/approach";
 
 const FACTS: ApproachFacts = {
@@ -85,6 +85,15 @@ describe("the logbook", () => {
     assert.equal(logBest(none, "approaches"), null);
     assert.equal(logBest(none, "challenge"), null);
     assert.equal(logBest(none, "memory"), null);
+  });
+
+  it("the latest of everything flown, for Home", () => {
+    assert.deepEqual(recentRows(SRC, 3).map((r) => [r.kind, r.at]), [
+      ["approach", "2026-12-01T10:00:00Z"],
+      ["challenge", "2026-12-01T09:30:00Z"],
+      ["challenge", "2026-12-01T09:00:00Z"],
+    ]);
+    assert.deepEqual(recentRows({ approaches: [], landings: [], failures: [] }, 3), []);
   });
 
   it("a filter from the address", () => {

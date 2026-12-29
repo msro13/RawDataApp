@@ -116,5 +116,5 @@ export default function AircraftCanvas({ livery, light, onFrame }: {
     };
   }, []);
   useEffect(() => { select.current(livery); }, [livery]);
-  return <canvas ref={canvas} aria-hidden style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", filter: `drop-shadow(2px 14px 6px rgba(0,0,0,${light ? 0.22 : 0.9}))` }} />;
+  return <canvas ref={canvas} aria-hidden style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", filter: `drop-shadow(2px 14px 6px rgba(0,0,0,${light ? 0.22 : 0.4}))` }} />;
 }

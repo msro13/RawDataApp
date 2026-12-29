@@ -1,7 +1,8 @@
-// The app's buttons on the web and Android, in its black and white (INK):
-// the big white pill (dark for a second choice beside it, small on a card
-// over the cockpit), the round dark button, the grey link under a pill, and
-// the option chip. iOS has SwiftUI's (Buttons.ios.tsx), same props.
+// The app's buttons on the web and Android: the blue pill of a page's main
+// action (29 Dec 2026, as Apple's own; white with black words before), grey
+// for a second choice beside it, small on a card over the cockpit, the round
+// grey button, the link under a pill, and the option chip. iOS has SwiftUI's
+// (Buttons.ios.tsx), same props.
 import React from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
@@ -11,13 +12,14 @@ import { lookStyles, useLook } from "@/components/ui/scheme";
 
 import { TEXT, type ChipProps, type ChipsProps, type PillButtonProps, type RoundButtonProps, type TextLinkProps } from "./Buttons.types";
 
-// The page's one action: white, full width, black text. `dark`: a second
-// choice beside or under it; `small`: on a card over the cockpit, or
+// The page's one action: blue, full width, white words (`fill` and `tint`
+// for a page with a colour of its own). `dark`: a second choice beside or
+// under it, on grey; `small`: on a card over the cockpit, or
 // inside a page's card; `glass`: on the windshield.
-export function PillButton({ title, onPress, disabled, dark, small, glass, icon, busy, text, style, accessibilityLabel }: PillButtonProps) {
+export function PillButton({ title, onPress, disabled, dark, small, glass, fill, tint, icon, busy, text, style, accessibilityLabel }: PillButtonProps) {
   const { INK } = useLook();
   const styles = useStyles();
-  const color = dark || glass ? INK.text : INK.onButton;
+  const color = tint ?? (dark || glass ? INK.text : INK.onProminent);
   return (
     <Pressable
       onPress={onPress}
@@ -31,7 +33,8 @@ export function PillButton({ title, onPress, disabled, dark, small, glass, icon,
         small && styles.pillSmall,
         dark && styles.pillDark,
         glass && styles.pillGlass,
-        pressed && (glass ? styles.pillGlassPressed : dark ? styles.pillDarkPressed : styles.pillPressed),
+        fill ? { backgroundColor: fill } : null,
+        pressed && (fill ? styles.pressed : glass ? styles.pillGlassPressed : dark ? styles.pillDarkPressed : styles.pillPressed),
         disabled && styles.off,
         style,
       ]}>
@@ -43,7 +46,7 @@ export function PillButton({ title, onPress, disabled, dark, small, glass, icon,
   );
 }
 
-export function RoundButton({ icon, label, onPress, size = 46, disabled, bare, fill, tint: own, iconSize, busy, style }: RoundButtonProps) {
+export function RoundButton({ icon, label, onPress, size = 46, disabled, bare, glass, fill, tint: own, iconSize, busy, style }: RoundButtonProps) {
   const { INK } = useLook();
   const tint = own ?? INK.text;
   const styles = useStyles();
@@ -58,7 +61,7 @@ export function RoundButton({ icon, label, onPress, size = 46, disabled, bare, f
       style={({ pressed }) => [
         styles.round,
         { width: size, height: size, borderRadius: size / 2 },
-        bare ? styles.bare : fill ? { backgroundColor: fill } : null,
+        bare ? styles.bare : fill ? { backgroundColor: fill } : glass ? styles.floating : null,
         pressed && (fill || bare ? styles.pressed : styles.roundPressed),
         disabled && styles.off,
         style,
@@ -70,7 +73,7 @@ export function RoundButton({ icon, label, onPress, size = 46, disabled, bare, f
 
 export function TextLink({ title, onPress, tint: own, disabled, icon, strong, text = "body", style, accessibilityLabel }: TextLinkProps) {
   const { INK } = useLook();
-  const tint = own ?? INK.text2;
+  const tint = own ?? INK.sky;
   const styles = useStyles();
   return (
     <Pressable
@@ -87,7 +90,7 @@ export function TextLink({ title, onPress, tint: own, disabled, icon, strong, te
   );
 }
 
-// A choice switched on and off: on, it is white with black text.
+// A choice switched on and off: on, it is the app's blue.
 export function Chip({ title, on, onPress, many }: ChipProps) {
   const { INK } = useLook();
   const styles = useStyles();
@@ -97,7 +100,7 @@ export function Chip({ title, on, onPress, many }: ChipProps) {
       accessibilityRole={many ? "checkbox" : "radio"}
       accessibilityState={{ checked: on }}
       style={({ pressed }) => [styles.chip, on ? styles.chipOn : pressed && styles.chipPressed]}>
-      {many && on ? <MaterialIcons name="check" size={16} color={INK.onButton} /> : null}
+      {many && on ? <MaterialIcons name="check" size={16} color={INK.onProminent} /> : null}
       <Text style={[styles.chipText, on && styles.chipTextOn]}>{title}</Text>
     </Pressable>
   );
@@ -129,10 +132,10 @@ const useStyles = lookStyles(({ INK }) => StyleSheet.create({
     justifyContent: "center",
     gap: 4,
     paddingHorizontal: SPACING.lg,
-    backgroundColor: INK.button,
+    backgroundColor: INK.prominent,
   },
   pillPressed: {
-    backgroundColor: INK.buttonPressed,
+    backgroundColor: INK.prominentPressed,
   },
   pillSmall: {
     height: INK.pillHeightSmall,
@@ -153,11 +156,11 @@ const useStyles = lookStyles(({ INK }) => StyleSheet.create({
     backgroundColor: UI.glassPressed,
   },
   pillText: {
-    fontSize: 19,
+    fontSize: 17,
     fontWeight: "600",
   },
   pillTextSmall: {
-    fontSize: 17,
+    fontSize: 16,
   },
   off: {
     opacity: 0.35,
@@ -175,6 +178,10 @@ const useStyles = lookStyles(({ INK }) => StyleSheet.create({
   },
   bare: {
     backgroundColor: "transparent",
+  },
+  // Lifted off the page that scrolls under it.
+  floating: {
+    boxShadow: "0 1px 6px rgba(0, 0, 0, 0.16)",
   },
   link: {
     minHeight: 36,
@@ -203,7 +210,7 @@ const useStyles = lookStyles(({ INK }) => StyleSheet.create({
     backgroundColor: INK.raisedPressed,
   },
   chipOn: {
-    backgroundColor: INK.button,
+    backgroundColor: INK.prominent,
   },
   chipText: {
     color: INK.text,
@@ -211,7 +218,7 @@ const useStyles = lookStyles(({ INK }) => StyleSheet.create({
     fontWeight: "500",
   },
   chipTextOn: {
-    color: INK.onButton,
+    color: INK.onProminent,
     fontWeight: "600",
   },
 }));

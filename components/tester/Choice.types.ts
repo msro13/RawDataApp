@@ -5,4 +5,5 @@ export type ChoiceProps<T extends string> = {
   onChange: (v: T) => void;
   labelOf?: (v: T) => string;
   placeholder?: string; // the dropdown's text while nothing is chosen
+  inset?: boolean; // the dropdown inside a card
 };

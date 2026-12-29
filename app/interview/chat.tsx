@@ -98,7 +98,7 @@ export default function InterviewChat() {
 
   if (!entry) {
     return (
-      <InkScreen left={<RoundButton icon="chevron-left" label="Back to your interviews" onPress={() => router.back()} />}>
+      <InkScreen left={<RoundButton glass size={44} icon="chevron-left" label="Back to your interviews" onPress={() => router.back()} />}>
         <View style={styles.missing}>
           <Text style={styles.missingText}>This interview is no longer on this device.</Text>
         </View>
@@ -152,7 +152,7 @@ export default function InterviewChat() {
 
   return (
     <InkScreen
-      left={<RoundButton icon="chevron-left" label="Back to your interviews" onPress={() => router.back()} />}
+      left={<RoundButton glass size={44} icon="chevron-left" label="Back to your interviews" onPress={() => router.back()} />}
       center={
         <View style={styles.who} accessibilityRole="header">
           <InterviewerAvatar size={34} />

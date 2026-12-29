@@ -2,8 +2,8 @@
 // own button and sheet, or Google in an in-app browser; Apple and Google
 // only, the email code gone, the text shorter (21 Nov 2026, the user).
 // Never required: the skip button carries on without an account (App
-// Review 5.1.1, no login wall). It fills the space it is given: the text at
-// the top, the buttons and the skip at the foot, in reach of the thumb (8
+// Review 5.1.1, no login wall). It fills the space it is given: the
+// buttons and the skip at the foot, in reach of the thumb (8
 // Dec 2026, the user: they were about the middle of the screen); the name
 // step's field and buttons too, riding up with the keyboard (KeyboardRoom).
 //
@@ -20,7 +20,7 @@ import { isClerkAPIResponseError, useAuth, useClerk, useSSO } from "@clerk/expo"
 import { useSignInWithApple } from "@clerk/expo/apple";
 
 import { SPACING } from "@/components/flightgame/theme";
-import { lookStyles, useLook } from "@/components/ui/scheme";
+import { lookStyles, useColorScheme, useLook } from "@/components/ui/scheme";
 import { PillButton, TextLink } from "@/components/ui/Ink";
 import {
   ACCOUNT_NAME_KEY,
@@ -40,8 +40,9 @@ const messageOf = (e: unknown) =>
   isClerkAPIResponseError(e) ? (e.errors[0]?.longMessage ?? e.errors[0]?.message ?? "Something went wrong") : (e as Error)?.message ?? "Something went wrong";
 const cancelled = (e: unknown) => (e as { code?: string })?.code === "ERR_REQUEST_CANCELED";
 
-export default function AccountSheet({ onDone, skipLabel, currentName, title, lead }: AccountSheetProps) {
+export default function AccountSheet({ onDone, skipLabel, currentName }: AccountSheetProps) {
   const { HOME, INK } = useLook();
+  const scheme = useColorScheme();
   const styles = useStyles();
   const { getToken } = useAuth();
   const clerk = useClerk();
@@ -149,15 +150,11 @@ export default function AccountSheet({ onDone, skipLabel, currentName, title, le
 
   return (
     <View style={styles.root}>
-      {/* The ranking is the reason to sign in (28 Nov 2026, the user: the Challenge first). */}
-      <Text style={styles.big}>{title ?? "Join the ranking"}</Text>
-      <Text style={styles.lead}>{lead ?? "Put your softest Challenge on the board, and keep your results on any iPhone or iPad."}</Text>
-
       <View style={styles.space} />
       <View style={styles.buttons}>
         <AppleAuthentication.AppleAuthenticationButton
           buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
-          buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.WHITE}
+          buttonStyle={scheme === "dark" ? AppleAuthentication.AppleAuthenticationButtonStyle.WHITE : AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
           cornerRadius={INK.pillHeight / 2}
           style={styles.appleButton}
           onPress={busy ? () => {} : apple}
@@ -199,7 +196,7 @@ function KeyboardRoom({ children }: { children: React.ReactNode }) {
 
 const useStyles = lookStyles(({ HOME, INK }) => StyleSheet.create({
   root: { flex: 1, gap: SPACING.md },
-  big: { color: HOME.text, fontSize: 30, fontWeight: "700", letterSpacing: -0.4 },
+  big: { color: HOME.text, fontSize: 22, fontWeight: "700", letterSpacing: -0.3 },
   lead: { color: HOME.text2, fontSize: 17, lineHeight: 23 },
   space: { flex: 1 },
   buttons: { gap: SPACING.md },
@@ -207,8 +204,9 @@ const useStyles = lookStyles(({ HOME, INK }) => StyleSheet.create({
   error: { color: HOME.red, fontSize: 15, lineHeight: 20 },
   field: {
     minHeight: INK.fieldHeight,
-    paddingHorizontal: 20,
-    borderRadius: INK.fieldHeight / 2,
+    paddingHorizontal: SPACING.lg,
+    borderRadius: INK.insetRadius,
+    borderCurve: "continuous",
     backgroundColor: HOME.card,
     color: HOME.text,
     fontSize: 17,

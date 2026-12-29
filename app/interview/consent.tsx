@@ -1,7 +1,6 @@
 import React, { useState } from "react";
 import { Linking, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { MaterialIcons } from "@expo/vector-icons";
 
 import { SPACING } from "@/components/flightgame/theme";
 import { lookStyles, useLook } from "@/components/ui/scheme";
@@ -9,6 +8,7 @@ import { AI_PROVIDERS, CONSENT_COPY, voiceAllowed } from "@/components/interview
 import { consentStore, setInterviewConsent, setVoiceConsent } from "@/components/interview/consentStore";
 import { interviewById } from "@/components/interview/historyStore";
 import { isLive } from "@/components/interview/interview";
+import Glyph from "@/components/ui/Glyph";
 import { Footer, InkScreen, PillButton, RoundButton, TextLink } from "@/components/ui/Ink";
 import Toggle from "@/components/ui/Toggle";
 import { useHydrated } from "@/components/ui/useHydrated";
@@ -38,7 +38,7 @@ export default function InterviewConsent() {
   };
 
   return (
-    <InkScreen left={<RoundButton icon="close" label={CONSENT_COPY.decline} onPress={() => router.back()} />}>
+    <InkScreen right={<RoundButton glass icon="close" label={CONSENT_COPY.decline} size={44} onPress={() => router.back()} />}>
       <ScrollView style={styles.flex} contentContainerStyle={styles.content}>
         <Text style={styles.headline} accessibilityRole="header">
           {CONSENT_COPY.title}
@@ -49,17 +49,17 @@ export default function InterviewConsent() {
           <Text style={styles.fieldLabel}>{`Shared with ${AI_PROVIDERS.interview.name} (${AI_PROVIDERS.interview.product})`}</Text>
           {CONSENT_COPY.shared.map((line) => (
             <View key={line} style={styles.item}>
-              {hydrated ? <MaterialIcons name="check" size={18} color={INK.text} /> : <View style={styles.icon} />}
+              {hydrated ? <Glyph name="check" size={18} color={INK.button} /> : <View style={styles.icon} />}
               <Text style={styles.itemText}>{line}</Text>
             </View>
           ))}
           <View style={styles.item}>
-            {hydrated ? <MaterialIcons name="block" size={18} color={INK.text2} /> : <View style={styles.icon} />}
+            {hydrated ? <Glyph name="block" size={18} color={INK.text2} /> : <View style={styles.icon} />}
             <Text style={[styles.itemText, styles.dim]}>{CONSENT_COPY.notShared}</Text>
           </View>
           <View style={styles.rule} />
           <Text style={styles.detail}>{CONSENT_COPY.where}</Text>
-          <TextLink title={`${AI_PROVIDERS.interview.name}'s privacy policy`} tint={INK.text} onPress={() => void Linking.openURL(AI_PROVIDERS.interview.policy)} />
+          <TextLink title={`${AI_PROVIDERS.interview.name}'s privacy policy`} onPress={() => void Linking.openURL(AI_PROVIDERS.interview.policy)} />
         </View>
 
         <View style={styles.card}>
@@ -69,7 +69,7 @@ export default function InterviewConsent() {
           </View>
           <Text style={styles.detail}>{CONSENT_COPY.voiceDetail}</Text>
           {live ? <Text style={styles.detail}>{CONSENT_COPY.voiceLive}</Text> : null}
-          <TextLink title={`${AI_PROVIDERS.voice.name}'s privacy policy`} tint={INK.text} onPress={() => void Linking.openURL(AI_PROVIDERS.voice.policy)} />
+          <TextLink title={`${AI_PROVIDERS.voice.name}'s privacy policy`} onPress={() => void Linking.openURL(AI_PROVIDERS.voice.policy)} />
         </View>
 
         <Text style={styles.note}>{`The AI can be wrong: check what matters against your OM-A and FCOM. ${CONSENT_COPY.revoke}`}</Text>
@@ -88,7 +88,7 @@ const useStyles = lookStyles(({ INK }) => StyleSheet.create({
     flex: 1,
   },
   content: {
-    paddingHorizontal: SPACING.xl,
+    paddingHorizontal: INK.margin,
     paddingTop: SPACING.sm,
     paddingBottom: SPACING.xl,
     gap: SPACING.lg,
@@ -102,18 +102,14 @@ const useStyles = lookStyles(({ INK }) => StyleSheet.create({
     lineHeight: 40,
     fontWeight: "700",
     letterSpacing: -0.6,
-    textAlign: "center",
-    marginTop: SPACING.md,
   },
   lead: {
     color: INK.text2,
-    fontSize: 18,
-    lineHeight: 25,
-    textAlign: "center",
-    marginBottom: SPACING.sm,
+    fontSize: 17,
+    lineHeight: 23,
   },
   card: {
-    padding: SPACING.xl - 4,
+    padding: SPACING.lg,
     gap: SPACING.md,
     borderRadius: INK.cardRadius,
     borderCurve: "continuous",
@@ -157,9 +153,9 @@ const useStyles = lookStyles(({ INK }) => StyleSheet.create({
     gap: SPACING.md,
   },
   note: {
-    color: INK.text3,
+    color: INK.text2,
     fontSize: 13,
     lineHeight: 18,
-    textAlign: "center",
+    paddingHorizontal: SPACING.lg,
   },
 }));

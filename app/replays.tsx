@@ -15,13 +15,17 @@ import ReplayOverlay from "@/components/flightgame/replay/ReplayOverlay";
 import { AlwaysDark, lookStyles } from "@/components/ui/scheme";
 import { Card, Row, SectionLabel } from "@/components/tester/Cards";
 import Sheet from "@/components/tester/Sheet";
+import { ACTIVITIES } from "@/components/ui/activities";
 import { Chips, PillButton } from "@/components/ui/Ink";
+
+// "29 Dec 2026, 14:05", in the pilot's own time.
+const when = (at: string) => new Date(at).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
 type Library = { items: Entry[]; friends: Entry[] };
 const audiences = ["private", "friends", "public"] as const;
 const NO_CONNECTION = "No connection. The replays kept on this device still play.";
 const LOAD_MS = 4000; // without a connection the account never loads
-const labels = { private: "Private", friends: "Friends", public: "Public" };
+const labels = { private: "Private", friends: "Crews", public: "Public" };
 
 export default function Replays() {
   const account = useAccount();
@@ -130,14 +134,14 @@ function ReplayLibrary({ owner, link }: { owner: string | null; link?: string })
       });
     };
     return <Card key={id}>
-      <Row first icon="play-circle" title={score == null ? "Landing" : score + "/100"}
-        detail={new Date(created).toLocaleString()} value={local ? "Device only" : labels[audience]}
+      <Row first icon="play-arrow" hue={ACTIVITIES.replays.hue} title={score == null ? "Landing" : score + "/100"}
+        detail={when(created)} value={local ? "Device only" : labels[audience]}
         onPress={() => !working && void run(async () => play({ ...(recording ?? await watch(id)), mine: kind !== "friend" }))} />
-      {kind !== "friend" && <Row icon="more-horiz" title={active === id ? "Done" : "Manage replay"}
+      {kind !== "friend" && <Row icon="more-horiz" title={active === id ? "Done" : kind === "mine" ? "Share or delete" : "Save or delete"} right={<View />}
         onPress={() => { select(active === id ? "" : id); ask(""); }} />}
       {active === id && <View style={styles.manage}>
         {kind === "mine" && <>
-          <Text style={styles.note}>Friends includes everyone in your crews. Anyone with a public link can watch.</Text>
+          <Text style={styles.note}>Crews: everyone in yours can watch. Public: anyone with the link.</Text>
           <Chips label="Who can watch" value={audience} options={audiences} labelOf={value => labels[value]} onChange={changeAudience} />
           {audience === "public" && <PillButton small disabled={busy} title="Share replay link" onPress={async () =>
             show(await shareMessage("Watch my landing on Runway 35\n" + webOrigin + "/replays?id=" + id,
@@ -158,20 +162,20 @@ function ReplayLibrary({ owner, link }: { owner: string | null; link?: string })
     </Card>;
   }
 
-  return <Sheet modal title="Replays" onClose={close}>
+  return <Sheet modal title={ACTIVITIES.replays.title} intro="The landings you saved, and what your crews share." onClose={close}>
     <OpenInApp />
     {!!message && <Text accessibilityLiveRegion="polite" style={styles.note}>{message}</Text>}
     {offline && <Text accessibilityLiveRegion="polite" style={styles.note}>{NO_CONNECTION}</Text>}
     {(working || (loading && !library.items.length)) && <Text style={styles.note}>Loading…</Text>}
     {!busy && !library.items.length && !device.length && <Card>
-      <Row first icon="movie" title="Keep your best landings" detail="Open Replay after landing and choose Save in the ••• menu. Watch again or export a clip here." />
+      <Row first icon="movie" hue={ACTIVITIES.replays.hue} title="Keep your best landings" detail="Open Replay after landing and choose Save in the ••• menu. Watch again or export a clip here." />
     </Card>}
     {library.items.length > 0 && <SectionLabel>My replays</SectionLabel>}
     {library.items.map(item => entry(item, "mine"))}
     {device.length > 0 && <SectionLabel>On this device</SectionLabel>}
     {device.map(item => entry(item, "device"))}
-    <SectionLabel>Friends</SectionLabel>
-    <Card><Row first icon="groups" title="Invite friends to a crew" detail={signedIn || owner ? "Your crews’ shared landings appear here." : "Use an iPhone or iPad account to share saved replays."}
+    <SectionLabel>From your crews</SectionLabel>
+    <Card><Row first icon={ACTIVITIES.crews.icon} hue={ACTIVITIES.crews.hue} title="Invite colleagues to a crew" detail={signedIn || owner ? "Your crews’ shared landings appear here." : "Sign in on iPhone or iPad to share your replays."}
       onPress={() => router.push("/community")} /></Card>
     {library.friends.map(item => entry(item, "friend"))}
     {playing && <Modal visible onRequestClose={() => play(undefined)}>
@@ -190,7 +194,7 @@ function ReplayLibrary({ owner, link }: { owner: string | null; link?: string })
 }
 
 const useStyles = lookStyles(({ HOME }) => StyleSheet.create({
-  manage: { padding: 14, gap: 12 },
+  manage: { padding: 16, paddingTop: 4, gap: 12 },
   note: { color: HOME.text2, fontSize: 15, lineHeight: 21 },
   fly: { position: "absolute", alignSelf: "center", zIndex: 11 },
 }));

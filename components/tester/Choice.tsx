@@ -15,7 +15,7 @@ import type { ChoiceProps } from "./Choice.types";
 
 export { Segmented } from "./Segmented";
 
-export function Dropdown<T extends string>({ value, options, label, onChange, labelOf = (v) => v, placeholder = "Choose" }: ChoiceProps<T>) {
+export function Dropdown<T extends string>({ value, options, label, onChange, labelOf = (v) => v, placeholder = "Choose", inset }: ChoiceProps<T>) {
   const { HOME } = useLook();
   const styles = useStyles();
   const [open, setOpen] = useState(false);
@@ -26,13 +26,13 @@ export function Dropdown<T extends string>({ value, options, label, onChange, la
         accessibilityRole="button"
         accessibilityLabel={`${label}: ${value === null ? "not chosen" : labelOf(value)}`}
         accessibilityState={{ expanded: open }}
-        style={({ pressed }) => [styles.field, pressed && styles.pressed]}
+        style={({ pressed }) => [styles.field, inset && styles.inset, pressed && styles.pressed]}
       >
         <Text style={[styles.value, value === null && styles.placeholder]}>{value === null ? placeholder : labelOf(value)}</Text>
-        <MaterialIcons name={open ? "expand-less" : "expand-more"} size={24} color={HOME.text2} />
+        <MaterialIcons name="unfold-more" size={20} color={HOME.text2} />
       </Pressable>
       {open && (
-        <View style={styles.list} accessibilityRole="menu">
+        <View style={[styles.list, inset && styles.listInset]} accessibilityRole="menu">
           {options.map((o, i) => (
             <Pressable
               key={o}
@@ -45,7 +45,7 @@ export function Dropdown<T extends string>({ value, options, label, onChange, la
               style={({ pressed }) => [styles.option, i > 0 && styles.separator, pressed && styles.pressed]}
             >
               <Text style={styles.optionText}>{labelOf(o)}</Text>
-              {o === value ? <MaterialIcons name="check" size={20} color={HOME.accent} /> : null}
+              {o === value ? <MaterialIcons name="check" size={20} color={HOME.sky} /> : null}
             </Pressable>
           ))}
         </View>
@@ -63,6 +63,13 @@ const useStyles = lookStyles(({ HOME, INK }) => StyleSheet.create({
     paddingHorizontal: 20,
     borderRadius: INK.fieldHeight / 2,
     backgroundColor: HOME.card,
+  },
+  inset: {
+    minHeight: 48,
+    paddingHorizontal: SPACING.lg,
+    borderRadius: INK.insetRadius,
+    borderCurve: "continuous",
+    backgroundColor: HOME.field,
   },
   pressed: {
     backgroundColor: HOME.cardPressed,
@@ -82,6 +89,10 @@ const useStyles = lookStyles(({ HOME, INK }) => StyleSheet.create({
     borderCurve: "continuous",
     backgroundColor: HOME.card,
     overflow: "hidden",
+  },
+  listInset: {
+    borderRadius: INK.insetRadius,
+    backgroundColor: HOME.field,
   },
   option: {
     flexDirection: "row",

@@ -6,7 +6,7 @@ import { join, sep } from "node:path";
 import { describe, it } from "node:test";
 
 import { faceOf } from "@/components/flashcards/face";
-import { CARD_FACES, LIGHT, LOOKS } from "@/components/flightgame/theme";
+import { CARD_FACES, HUES, LIGHT, LOOKS } from "@/components/flightgame/theme";
 
 type Rgb = [number, number, number];
 const rgb = (hex: string): Rgb => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as Rgb;
@@ -32,7 +32,7 @@ const shown = (colour: string, under: Rgb): Rgb => {
   return over(under, c, a);
 };
 
-for (const [name, { INK, HOME, VERDICT_TINT }] of Object.entries(LOOKS)) {
+for (const [name, { INK, HOME, HUE, SKY, VERDICT_TINT }] of Object.entries(LOOKS)) {
   describe(`the ${name} look`, () => {
     it("has words that read on the page, a card and an inset", () => {
       for (const under of [INK.bg, INK.card, INK.raised]) {
@@ -58,6 +58,37 @@ for (const [name, { INK, HOME, VERDICT_TINT }] of Object.entries(LOOKS)) {
       }
       assert.ok(ratio(rgb(INK.skyOnButton), rgb(INK.button)) >= 4.5);
       assert.ok(ratio(rgb(INK.sky), rgb(HOME.fieldEdge)) >= 3, "a slider's filled part on its track");
+    });
+
+    it("has a main button and a chosen chip that read, and stand out of the page and a card", () => {
+      assert.ok(ratio(rgb(INK.onProminent), rgb(INK.prominent)) >= 4.5);
+      for (const under of [INK.bg, INK.card]) assert.ok(ratio(rgb(INK.prominent), rgb(under)) >= 3, `on ${under}`);
+    });
+
+    it("has a hue for each thing to do whose card reads from end to end, and whose bare icon shows", () => {
+      for (const h of HUES) {
+        const { cardLit, cardDim, words, glyph } = HUE[h];
+        for (const under of [cardLit, cardDim]) {
+          assert.ok(ratio(rgb(INK.text), rgb(under)) >= 4.5, `a ${h} card's title on ${under}`);
+          assert.ok(ratio(rgb(words), rgb(under)) >= 4.5, `a ${h} card's words on ${under}`);
+        }
+        assert.ok(ratio(rgb(glyph), rgb(INK.bg)) >= 3, `a ${h} icon on the page`);
+      }
+    });
+
+    it("has words that read over Home's sky, wherever they stand on it", () => {
+      const stops = [...SKY.ground.matchAll(/(#[0-9A-F]{6}) (\d+)%/gi)].map((m) => ({ c: rgb(m[1]), at: Number(m[2]) }));
+      const at = (y: number) => {
+        const i = Math.max(1, stops.findIndex((s) => s.at >= y));
+        const [a, b] = [stops[i - 1], stops[i]];
+        return over(a.c, b.c, (y - a.at) / (b.at - a.at));
+      };
+      // The words from the line over the title to the clearance, then the button.
+      for (let y = 55; y <= 80; y++) {
+        assert.ok(ratio(rgb(SKY.text), at(y)) >= 4.5, `the title at ${y}%`);
+        assert.ok(ratio(rgb(SKY.words), at(y)) >= 4.5, `the lines at ${y}%`);
+      }
+      for (let y = 78; y <= 94; y++) assert.ok(ratio(rgb(SKY.onButton), shown(SKY.button, at(y))) >= 4.5, `the button at ${y}%`);
     });
 
     it("leaves the grey text readable where the sunset is strongest", () => {
@@ -92,9 +123,8 @@ describe("the screens' colours", () => {
     "components/memoryflow/", // the memory items over the 3D cockpit
     "components/session/",
     "components/splash/",
-    "components/tester/Onboarding.tsx", // over the night approach's picture
   ];
-  const SIZES = ["cardRadius", "insetRadius", "sheetRadius", "pillHeight", "pillHeightSmall", "fieldHeight", "margin"];
+  const SIZES = ["cardRadius", "insetRadius", "pillHeight", "pillHeightSmall", "fieldHeight", "margin"];
   const root = join(__dirname, "../..");
   const files = ["app", "components"]
     .flatMap((dir) => readdirSync(join(root, dir), { recursive: true, encoding: "utf8" }).map((f) => `${dir}/${f.split(sep).join("/")}`))

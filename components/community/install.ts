@@ -7,7 +7,7 @@
 // Opt in on the website only when the listing is available (ID in eas.json).
 export const installDestination = (live?: string) => live === "1"
   ? { url: "https://apps.apple.com/app/id6832934485", link: "View on the App Store", detail: "For iPhone and iPad on the App Store" }
-  : { url: "https://testflight.apple.com/join/CfFwVcRy", link: "Join the TestFlight beta", detail: "Free on iPhone and iPad through Apple’s TestFlight" };
+  : { url: "https://testflight.apple.com/join/CfFwVcRy", link: "Get Runway 35", detail: "Free on iPhone and iPad" };
 
 export const INSTALL = installDestination(process.env.EXPO_PUBLIC_APP_STORE_LIVE);
 export const INSTALL_URL = INSTALL.url;

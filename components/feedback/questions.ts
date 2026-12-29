@@ -1,4 +1,4 @@
-// The testers' feedback (decided 13 Nov 2026, the user: "very important":
+// The pilots' feedback (decided 13 Nov 2026, the user: "very important":
 // what to improve, what to add, what to change in the screens, and what
 // will help decide what comes next). The questions, and the email they
 // make: sent with the iPhone's Mail to the user's address (the user chose
@@ -23,12 +23,11 @@ export const AREAS: Option[] = [
 
 // What to add next (several).
 export const FEATURES: Option[] = [
-  { id: "night", label: "Night approaches" },
   { id: "airports", label: "Real airports & charts" },
   { id: "full", label: "Full flights, take-off to landing" },
-  { id: "failures", label: "Failures & abnormal procedures" },
-  { id: "autoflight", label: "Autopilot & FMA practice" },
-  { id: "instructor", label: "Instructor feedback on my flight" },
+  { id: "failures", label: "More failures & abnormal procedures" },
+  { id: "autoflight", label: "More autopilot & FMA practice" },
+  { id: "instructor", label: "More instructor feedback on my flights" },
   { id: "crew", label: "Two-crew practice with a colleague" },
   { id: "aircraft", label: "Other Airbus types" },
   { id: "npa", label: "Non-precision approaches (RNP, VOR)" },
@@ -98,7 +97,7 @@ const one = (id: string | null, options: Option[]) => options.find((o) => o.id =
 
 // The email: a subject that sorts in an inbox, and a plain body a person
 // (or a script, later) can read.
-// The quiz questions the tester flagged as possibly incorrect
+// The quiz questions the pilot flagged as possibly incorrect
 // (components/tasksharing/flags.ts) go with it, when there are any.
 export function feedbackEmail(f: Feedback, ctx: FeedbackContext, flags: QuestionFlag[] = []): { subject: string; body: string } {
   const lines: string[] = [];
@@ -116,7 +115,7 @@ export function feedbackEmail(f: Feedback, ctx: FeedbackContext, flags: Question
   if (flags.length > 0) section("Quiz questions that may be wrong", flagLines(flags));
   lines.push(
     "--",
-    `Tester: ${ctx.username} (${ctx.seat})`,
+    `Pilot: ${ctx.username} (${ctx.seat})`,
     `May contact: ${f.contact ? "yes" : "no"}`,
     `App: Runway 35 ${ctx.appVersion}, ${ctx.platform}`,
     `Sent: ${ctx.date.toISOString()}`

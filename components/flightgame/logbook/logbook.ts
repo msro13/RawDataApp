@@ -42,6 +42,13 @@ export function logRows(src: LogSources, filter: LogFilter): LogRow[] {
   return rows.reverse();
 }
 
+// The latest of everything flown, newest first (Home's recent flights).
+export function recentRows(src: LogSources, count: number): LogRow[] {
+  return LOG_FILTERS.flatMap((f) => logRows(src, f.id).slice(0, count))
+    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
+    .slice(0, count);
+}
+
 // How many each filter holds (the chips' counts).
 export function logCounts(src: LogSources): Record<LogFilter, number> {
   return {
